@@ -741,16 +741,17 @@ async function caDraftRun(a){
   try { cands = draftCandidates() || []; } catch (_){ cands = []; }
   if (!cands.length){ a.state = 'none'; a.why = _caT('wz_no_templates_role'); paint(); return; }
   a.all = cands;
-  /* READ WITHOUT AI (owner picked "One sheet" by name, round 4, 17 Oct 2026):
-     the sentence is matched against our paper's names and its "with …" read
-     from the words; Jambo spends only on the form's own press, "Let Jambo fill
-     the form", its cost said on it. */
+  /* READ WITHOUT AI FIRST (owner picked "One sheet" by name, round 4, 17 Oct 2026): the sentence is matched against
+     our paper's names and its "with …" read from the words; then, in the SAME press, Jambo fills what is still empty
+     (owner's pick "The Legora + Stripe way", 28 Nov 2026: the green "Let Jambo fill the form" left — fillNow) */
   a.options = caDraftRank(a.sentence, cands, null);
   a.bestId = null;
   /* ASKING BRINGS THE PAGE: the one form comes straight to the desk; the
      panel says what was read, in a line, with the way back to the form */
+  a.fillNow = true;
   if (a.options.length && caDraftForm(a)){ a.state = 'opened'; caDraftOneExchange(a); }
   else a.state = a.options.length ? 'ready' : 'none';
+  a.fillNow = false;
   paint();
 }
 /* ONE SHEET, ONE EXCHANGE (the gaps, round 4, 18 Oct 2026: the panel shows
@@ -912,7 +913,8 @@ function caDraftForm(a){
   /* their paper is a file to drop, so none of ours is picked for it */
   const clear = a.paper !== 'theirs' && !!best && !caDraftPairOf(opts.map(key)) && sc(best) > 0 && opts.every(o => o === best || sc(o) < sc(best));
   a.picked = clear;
-  openNewAgreement({ pick: clear ? key(best) : null, prefill, asked: a.sentence, streamAsk: true, paper: a.paper || '',
+  /* Jambo fills the gaps only on the press that asked (caDraftRun), never on a sheet opened again from the card */
+  openNewAgreement({ pick: clear ? key(best) : null, prefill, asked: a.sentence, streamAsk: true, paper: a.paper || '', jamboFill: a.fillNow === true,
     closest: opts.map(key), best: best ? key(best) : null,
     words: { what: caDraftKindOf(a.sentence) || (a.paper === 'theirs' ? caDraftTheirKind(a.sentence) : '') || (best ? (caDraftTitleOf(best) || best.name) : ''), who, known, purpose, facts } });
   return true;

@@ -942,6 +942,9 @@ function openNewAgreement(o){
   let paper=(o.paper==='theirs'||o.paper==='kept')?'theirs':'ours', theirFile=null;
   /* what the free reader found in the words (draftWordsRead), each with the words it came from */
   const facts=(o.words&&Array.isArray(o.words.facts))?o.words.facts:[];
+  /* JAMBO FILLS THE GAPS IN THE SAME PRESS (owner's pick "The Legora + Stripe way", 28 Nov 2026): '' · 'reading' ·
+     'done' · 'none' · 'failed'; what he filled, by the box's key, with the words he read it from (naJamboFill) */
+  const naJb={ state:'', facts:{}, why:'', tok:0 };
   /* The answers typed in this sitting, by the box's key — see pick. */
   const kept={};
   /* ---- NOTHING TYPED IS LOST WITHOUT A QUESTION (9 Oct 2026) ----
@@ -1061,7 +1064,6 @@ function openNewAgreement(o){
   /* FROM SCRATCH LEFT THIS SHEET (owner, 14 Nov 2026: "in the new agreement page, delete the from scratch option. This
      will only be featured in the our paper page and only if you have been granted access to it"): a new paper is made
      on Our paper (New standard contract → From scratch → the builder), for those given the new-paper grant. */
-  const naFillCost=()=>i18t('na_words_cost');
   const naReadCost=()=>i18t('na_file_read');
   const naCap=t=>{ const x=String(t||'').trim(); return x?x.charAt(0).toUpperCase()+x.slice(1):''; };
   /* THE ASK BOX AND ITS TWO TABS (the Legora way): the words as said, editable; the
@@ -1070,9 +1072,10 @@ function openNewAgreement(o){
   const naAskHtml=()=>`<section class="na-field na-ask" id="na-words">
       <div class="na-ask-top"><div class="na-ptabs" role="tablist" aria-label="${esc(i18t('na_ptabs'))}">${['ours','theirs'].map(k=>
         `<button type="button" role="tab" class="na-ptab" data-na-paper="${k}" aria-selected="${paper===k}">${esc(i18t('na_tab_'+k))}</button>`).join('')}${naNewPaperDoorHtml()}</div>
-        <span class="na-ask-r"><span class="na-hint">${esc(i18t('na_ask_noai'))}</span><button type="button" id="dr-read" class="ui-link na-fill"${ready?'':` disabled title="${esc(i18t('dr_no_ai'))}"`}>${icon('sparkle','w-3.5 h-3.5')} ${esc(i18t(asked?'na_words_fill_rest':'na_words_fill'))} <em id="na-w-cost">${naFillCost()?'· '+esc(naFillCost()):''}</em></button></span></div>
+        ${''/* ONE PRESS (owner's pick "The Legora + Stripe way", 28 Nov 2026): the green "Let Jambo fill the form" left; the
+             arrow or Enter matches the words at once, then Jambo fills what is still missing (naJamboFill) */}</div>
       <div class="na-askbox"><textarea id="dr-say" class="na-say" rows="1" maxlength="${(typeof DRAFT_SENTENCE_MAX==='number')?DRAFT_SENTENCE_MAX:2000}" placeholder="${esc(i18t('na_say_ph'))}" autocomplete="off" aria-label="${esc(i18t('na_say_ph'))}">${esc(asked)}</textarea>
-        ${typeof jamboSendHtml==='function'?jamboSendHtml('id="na-reask"', i18t('na_ask_go')):`<button type="button" id="na-reask" class="ui-btn ui-btn-sm">${esc(i18t('na_ask_go'))}</button>`}</div>${naNewPaperPaneHtml()}</section>`;
+        ${typeof jamboSendHtml==='function'?jamboSendHtml('id="na-reask"', i18t('na_ask_go')):`<button type="button" id="na-reask" class="ui-btn ui-btn-sm">${esc(i18t('na_ask_go'))}</button>`}</div><p class="na-jb-say" id="na-jb-say" hidden></p>${naNewPaperPaneHtml()}</section>`;
   /* WHAT I READ FROM YOUR WORDS: each fact, what it says and the words it came from
      (the Legora way: every fact shows where it was read). With, the kind and what it
      is for are the old readings (caDraftWith, caDraftKindOf, caDraftForOf); the rest
@@ -1087,7 +1090,8 @@ function openNewAgreement(o){
     if(purpose) L.push({ k:'for', t:i18t('na_rd_k_for'), say:naCap(purpose), quote:naQuoteOf(purpose) });
     return L; };
   /* YOUR WORDS QUOTED AND LIT (P-36): “Nandi Dairy” your words */
-  const naQuoteHtml=q=>q?`<span class="na-q1">“<mark>${esc(q)}</mark>” <span class="na6-yw">${esc(i18t('na6_your_words'))}</span></span>`:`<span class="na-src-m">${esc(i18t('na_rd_from_words'))}</span>`;
+  const naQuoteHtml=(q,jb)=>q?`<span class="na-q1${jb?' is-jb':''}">“<mark>${esc(q)}</mark>” <span class="na6-yw">${esc(i18t('na6_your_words'))}</span></span>`
+    :jb?`<span class="na-src-jb">${esc(i18t('na_jb_badge'))}</span>`:`<span class="na-src-m">${esc(i18t('na_rd_from_words'))}</span>`;
   const naReadHtml=()=>{ const L=naReadRows(); if(!L.length) return '';
     return `<section class="na-field na-read" id="na-read"><div class="na-read-h"><b>${esc(i18t('na_rd_head'))}</b></div>
       <div class="na-kt" role="table"><div class="na-kt-h" role="row"><span role="columnheader">${esc(i18t('na_kt_term'))}</span><span role="columnheader">${esc(i18t('na_kt_says'))}</span><span role="columnheader">${esc(i18t('na_kt_where_words'))}</span></div>
@@ -1472,6 +1476,8 @@ function openNewAgreement(o){
     if(fk==='for'){ const p=String((o.words&&o.words.purpose)||'').trim(); return p?{ val:p, quote:naQuoteOf(p) }:null; }
     if(fk==='term'&&naExpiryAuto&&naTerm) return { val:naExpiryAuto, quote:naTerm.quote };
     const f=facts.find(x=>x.k===fk); return (f&&f.put&&f.put[k]!=null)?{ val:String(f.put[k]), quote:f.quote }:null; };
+  /* the free reading first; what Jambo filled where it read nothing */
+  const naFactOf=k=>naFactFor(k)||(naJb.facts[k]?Object.assign({ jb:true }, naJb.facts[k]):null);
   /* HOW LONG IT RUNS, READ FROM THE WORDS, ENDS IT: the end date is the start the form holds plus the
      term, less a day, written only while the end box is empty or still holds that same reading */
   const naTerm=facts.find(f=>f.k==='term'&&f.months)||null;
@@ -1512,9 +1518,17 @@ function openNewAgreement(o){
       const k=box?naCarryKey(box.id):'', v=box?String(box.value||'').trim():'', drawn=box?String(box.getAttribute('data-na-drawn')||'').trim():'';
       /* needed to Create (the label's star) is owed and counted; owed later (data-need, the details) is said, not counted */
       const need=!!el.querySelector('span[style*="ruby"]'), later=!!(box&&box.hasAttribute('data-need'));
-      const f=naFactFor(k);
+      const f=naFactOf(k);
       let html='', owed=false;
-      if(f&&v&&v===String(f.val).trim()) html=naQuoteHtml(f.quote);
+      /* WHILE JAMBO READS, an empty box waits for him in violet; once he is done one still empty is typed in its row */
+      const wait=naJb.state==='reading'&&!v&&box&&box.tagName!=='SELECT'&&(need||later);
+      if(box&&box.tagName==='INPUT'&&box.type!=='date'&&!v&&box.hasAttribute('data-na-drawn')){
+        if(!box.hasAttribute('data-na-ph')) box.setAttribute('data-na-ph', String(box.getAttribute('placeholder')||''));
+        const ph=wait?i18t('na_jb_wait_ph'):(naJb.state&&naJb.state!=='reading'&&(need||later))?i18t('na_jb_type_ph'):box.getAttribute('data-na-ph');
+        if(box.getAttribute('placeholder')!==ph) box.setAttribute('placeholder', ph); }
+      el.classList.toggle('is-jb-wait', wait);
+      if(wait){ if(src.innerHTML!=='') src.innerHTML=''; el.classList.toggle('is-owed', need||later); return; }
+      if(f&&v&&v===String(f.val).trim()) html=naQuoteHtml(f.quote, f.jb);
       else if(v&&v!==drawn) html=`<span class="na-src-m">${esc(i18t(box&&box.tagName==='SELECT'?'na_src_picked':'na_src_typed'))}</span>`;
       /* P-36, AS DRAWN: the paper's own is a grey badge; not said yet an amber badge with its dot */
       /* who pays whom is "the paper's own" only where the paper answered it (wzPaperPaysWho); unanswered it is not */
@@ -1557,18 +1571,75 @@ function openNewAgreement(o){
       else if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&typeof fmtDocDate==='function') v=fmtDocDate(v)||v;
       const name=k==='value'?i18t('na6_need_value'):(t?String(t.textContent||'').replace(/\s*\*\s*$/,'').trim():'');
       const done=!!v&&v!=='0';
-      if(name&&!out.some(x=>x.t===name)) out.push({ t:name, v:k==='value'?(done?i18t('na6_said'):''):(v==='0'?'':v), done, want:i18t('na6_not_said'), money:k==='value' }); });
+      if(name&&!out.some(x=>x.t===name)) out.push({ t:name, v:k==='value'?(done?i18t('na6_said'):''):(v==='0'?'':v), done, want:i18t('na6_not_said'), wait:!done&&naJb.state==='reading', money:k==='value' }); });
     /* the stream as Create reads it: the form's own stream box, else the one picked (light's own test) */
     const sbx=naStreamBox(host); const sv=sbx&&sbx.value&&sbx.value!=='__new__'?sbx.value:streamPicked;
     const f=sv&&window.FOLDERS&&FOLDERS[sv];
     out.push({ t:i18t('na6_need_stream'), v:f?String(f.name||''):'', done:!!f, want:i18t('na6_to_pick') });
     return out; }
   /* how many of the sentence's words were read (the lit quotes), for "N details read from it" */
-  function naSentenceReadN(){ if(!asked) return 0; return new Set(naReadRows().map(x=>String(x.quote||'').toLowerCase()).filter(Boolean)).size; }
+  function naSentenceReadN(){ if(!asked) return 0; return new Set(naReadRows().map(x=>String(x.quote||'').toLowerCase()).concat(naJbQuotes().map(q=>q.toLowerCase())).filter(Boolean)).size; }
+  /* Jambo's quotes still standing in their boxes (one he filled and the reader then changed no longer counts) */
+  function naJbQuotes(){ const host=document.getElementById('na-form'); if(!host) return [];
+    return Object.entries(naJb.facts).filter(([k,f])=>{ const b=[...host.querySelectorAll(NA_CARRY_SEL+',select[id]')].find(x=>naCarryKey(x.id)===k);
+      return b&&String(b.value||'').trim()===String(f.val).trim()&&!naFactFor(k); }).map(([,f])=>String(f.quote||'')).filter(Boolean); }
   /* the sentence as said, the words read from it lit (each fact's own quote) */
   function naSentenceLitHtml(){ if(!asked) return ''; const qs=naReadRows().map(x=>String(x.quote||'')).filter(Boolean).sort((a,b)=>b.length-a.length);
-    let h=esc(asked); qs.forEach(q=>{ const e=esc(q); const at=h.indexOf(e); if(at>=0&&!/<mark>/.test(h.slice(Math.max(0,at-6),at))) h=h.slice(0,at)+'<mark>'+e+'</mark>'+h.slice(at+e.length); }); return h; }
+    let h=esc(asked); qs.forEach(q=>{ const e=esc(q); const at=h.indexOf(e); if(at>=0&&!/<mark>/.test(h.slice(Math.max(0,at-6),at))) h=h.slice(0,at)+'<mark>'+e+'</mark>'+h.slice(at+e.length); });
+    naJbQuotes().sort((a,b)=>b.length-a.length).forEach(q=>{ const e=esc(q); const at=h.indexOf(e); if(at>=0&&!/<mark[^>]*>$/.test(h.slice(Math.max(0,at-20),at))) h=h.slice(0,at)+'<mark class="is-jb">'+e+'</mark>'+h.slice(at+e.length); });
+    return h; }
   root._naPick=pick;
+  /* JAMBO FILLS THE GAPS: the paper chosen at once is the only one he reads for (none chosen, he picks among the closest
+     ones); he writes only into a box still empty, and the free reading's facts stand. A slow answer for a sheet that
+     moved on is dropped. No paper fits, or he could not read it: one grey line under the box says so, the match stays. */
+  async function naJamboFill(){
+    const say=document.getElementById('na-jb-say');
+    const line=(t,k)=>{ if(!say) return; say.hidden=!t; say.className='na-jb-say'+(k?' is-'+k:''); say.innerHTML=t; };
+    if(!ready){ naJb.state=''; return; }
+    const tok=++naJb.tok; naJb.state='reading'; naJb.facts={}; naJb.why='';
+    const here=()=>tok===naJb.tok&&document.body.contains(root);
+    const repaint=()=>{ const host=document.getElementById('na-form'); if(host){ naSrcPaint(host); naCountPaint(host); } light();
+      /* the panel beside the sheet says his part too (the dock writes nothing where nothing moved, igDockSame) */
+      if(typeof window.renderIntelDock==='function') try{ window.renderIntelDock(); }catch(_){ } };
+    line(`<span class="na-jb-dots" aria-hidden="true"><i></i><i></i><i></i></span>${esc(i18t('na_jb_reading'))}`, 'busy'); repaint();
+    let cands=[];
+    try{ if(typeof tplLibReady==='function') await tplLibReady(); cands=(typeof draftCandidates==='function'?draftCandidates():[])||[]; }catch(_){ cands=[]; }
+    const kOf=c=>c.kind==='builtin'?'tid':c.kind;
+    const was=sel?{ kind:sel.kind, id:String(sel.id) }:null;
+    const near=closestRows().map(r=>r.kind+':'+r.id);
+    const ask=was?cands.filter(c=>kOf(c)===was.kind&&String(c.id)===was.id):cands.filter(c=>near.includes(kOf(c)+':'+c.id));
+    const list=ask.length?ask:cands;
+    if(!list.length){ naJb.state='none'; line(''); repaint(); return; }
+    let r=null;
+    try{ r=await window.api('ai/draft','POST',{ sentence:asked, candidates:list.map(c=>({ id:c.id, name:c.name, blurb:c.blurb, fields:c.fields, kind:c.kind })) }); }
+    catch(e){ if(!here()) return; naJb.state='failed';
+      line(esc(i18t('na_jb_failed',{ why:String((e&&e.message)||i18t('dr_failed')).replace(/[.\s]+$/,'') })), 'quiet'); repaint(); return; }
+    if(!here()) return;
+    const c=list.find(x=>String(x.id)===String(r&&r.templateId||''));
+    if(!c){ naJb.state='none'; line(sel?'':esc(i18t('na_jb_none')), 'quiet'); repaint(); return; }
+    const keys=new Set((c.fields||[]).map(f=>f.key));
+    const got=(Array.isArray(r.fields)?r.fields:[]).filter(f=>f&&keys.has(f.key)&&String(f.value||'').trim());
+    /* the reader moved to another paper while he read: his answers were for the one asked about, so none are written */
+    if(sel&&!(sel.kind===kOf(c)&&String(sel.id)===String(c.id))){ naJb.state='done'; line(''); repaint(); return; }
+    const facts={}; got.forEach(f=>{ facts[f.key]={ val:String(f.value).trim(), quote:String(f.quote||'').trim() }; });
+    if(!sel){
+      /* nothing was clear at once: his pick is chosen, the free reading's prefill with his answers under it */
+      const pre=Object.assign({}, ...Object.entries(facts).map(([k,f])=>({ [k]:f.val })), o.prefill||{});
+      pick(kOf(c), c.id, pre);
+    }
+    const host=document.getElementById('na-form');
+    const boxes=host?[...host.querySelectorAll(NA_CARRY_SEL+',select[id]')]:[];
+    Object.entries(facts).forEach(([k,f])=>{ const b=boxes.find(x=>naCarryKey(x.id)===k); if(!b) return;
+      const v=String(b.value||'').trim();
+      /* a box already answered (the free reading, the paper, the reader) keeps its answer */
+      if(v&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
+      if(b.tagName==='SELECT'&&![...b.options].some(op=>op.value===f.val)) return;
+      if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return;
+      if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)) return;
+      if(v!==f.val){ b.value=f.val; b.dispatchEvent(new Event('input',{ bubbles:true })); b.dispatchEvent(new Event('change',{ bubbles:true })); }
+      naJb.facts[k]=f; });
+    naJb.state='done'; line(''); repaint();
+  }
   /* a needed box filled while typing wakes the panel too (light's own key; nothing is drawn where nothing moved) */
   document.getElementById('na-form')?.addEventListener('input',()=>{ clearTimeout(root._naPT); root._naPT=setTimeout(()=>{ if(document.body.contains(root)) light(); },250); });
   /* the stream box is the form's; a change to it wakes or greys Create (light) */
@@ -1748,7 +1819,9 @@ function openNewAgreement(o){
       party:()=>{ const host=document.getElementById('na-form'); const b=host?[...host.querySelectorAll(NA_CARRY_SEL)].find(x=>naCarryKey(x.id)==='counterparty'):null;
         return String((b&&b.value)||(o.words&&o.words.who)||'').trim(); },
       need:()=>naNeedRows(),
-      sentence:()=>naSentenceLitHtml(), readN:()=>naSentenceReadN() };
+      sentence:()=>naSentenceLitHtml(), readN:()=>naSentenceReadN(),
+      /* Jambo's part of the one press: his state, and how many of the read details are his */
+      jb:()=>({ state:naJb.state, n:naJbQuotes().length||Object.keys(naJb.facts).length, ready:!!ready }) };
     /* Their paper's own words for the panel (the five parts, 18 Nov 2026): the file added and the stream picked, the two
        Create needs (light's own test), read as they stand — the panel says them, the sheet is where they are given */
     /* FROM SCRATCH'S OWN HAND (P-36: the panel follows the screen on every tab): the start chosen among the four */
@@ -1832,6 +1905,10 @@ function openNewAgreement(o){
   if(one) naFilePaint();
   naSayFit(say);
   if(o.say && say) say.focus();
+  /* ONE PRESS, TWO STEPS (owner's pick "The Legora + Stripe way", 28 Nov 2026): the words were matched at once (the sheet
+     as it opened); Jambo then reads the same sentence and fills only what is still empty, each answer quoting the words
+     it came from. Only a person's press starts it (o.jamboFill: the arrow, Enter, a sentence to Jambo); nowhere else. */
+  if(one && o.jamboFill && asked && paper==='ours') naJamboFill();
   /* The company standards may still be in flight (the same race the draft
      dialog closes): repaint the LISTS when they land, never the card. */
   if(typeof tplLibReady==='function' && typeof tplLibPublished==='function'){
@@ -1866,14 +1943,17 @@ function naNewNow(){ try { return _naNew && _naNew.up() ? _naNew : null; } catch
 function naSheetFive(){
   const O=naOursNow(), T=naTheirsNow(), N=naNewNow(); if(!O&&!T&&!N) return null;
   const E=s=>String(s==null?'':s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
-  let need=[], title='', sub='', sentence='', readN=0;
+  let need=[], title='', sub='', sentence='', readN=0, jb=null, noai='';
   if(O){ need=O.need(); const P=O.paper(), party=O.party();
     title=P?(party?i18t('na6_t_for',{ paper:P.name, party }):P.name):i18t('jov5_na_t');
     /* AS DRAWN: "Read from your sentence \u00b7 1 amount still to say" \u2014 what is still owed, never a figure */
     const left=need.filter(x=>!x.done&&x.want===i18t('na6_not_said'));
     const leftSay=!left.length?'':(left.length===1&&left[0].money)?i18t('na6_s_amount'):i18tn('na6_s_left',left.length,{ n:left.length });
     sub=P?[i18t(O.asked()?'na6_s_read':'na6_s_chosen'), leftSay].filter(Boolean).join(' \u00b7 '):(O.asked()?i18t('na6_s_pick'):i18t('jov5_na_s'));
-    sentence=P&&O.asked()?O.sentence():''; readN=sentence&&O.readN?O.readN():0; }
+    sentence=P&&O.asked()?O.sentence():''; readN=sentence&&O.readN?O.readN():0;
+    jb=O.jb?O.jb():null;
+    /* NOT CONNECTED, said once where the reader looks: the same press matched the words without AI */
+    if(O.asked()&&jb&&!jb.ready) noai=i18t('na_jb_noai'); }
   else if(T){ const file=T.kept?T.kept()||T.file():T.file(), stream=T.stream();
     need=[{ t:i18t('na6_need_file'), v:file, done:!!file, want:i18t('na6_not_added') }, { t:i18t('na6_need_stream'), v:stream, done:!!stream, want:i18t('na6_to_pick') }];
     title=file?file:i18t('na6_t_theirs'); sub=i18t('na6_s_theirs'); }
@@ -1897,15 +1977,21 @@ function naSheetFive(){
      "Ready to create", "Needed before Create", "After Create" with its three stops */
   const badge=`<span class="na6-badge is-${ready?'green':'amber'}">${E(ready?'\u2713 '+i18t('na6_ready'):i18t('na6_n_ready',{ n:done, m:all }))}</span>`;
   const bar=`<div class="na6-seg" aria-hidden="true">${need.map(x=>`<i class="${x.done?'is-done':'is-need'}"></i>`).join('')}</div>`;
-  const rows=need.map(x=>`<div class="na6-nr${x.done?' is-done':''}"><i aria-hidden="true"></i><span>${E(x.t)}</span><b title="${E(x.v||'')}">${E(x.done?x.v:(x.want||i18t('na6_still')))}</b></div>`).join('');
+  const rows=need.map(x=>`<div class="na6-nr${x.done?' is-done':''}${x.wait?' is-jb-wait':''}"><i aria-hidden="true"></i><span>${E(x.t)}</span><b title="${E(x.v||'')}">${E(x.done?x.v:x.wait?i18t('na_jb_reading_s'):(x.want||i18t('na6_still')))}</b></div>`).join('');
   const groups=[{ key:'need', label:i18t('na6_need_h'), html:`${bar}<div class="na6-need">${rows}</div>` }];
-  if(sentence) groups.push({ key:'words', label:i18t('na6_words_h'), html:`<p class="na6-said">\u201c${sentence}\u201d</p>${readN?`<p class="na6-readn">${E(i18tn('na6_read_n',readN,{ n:readN }))}</p>`:''}` });
+  const jbN=jb&&jb.state==='done'?jb.n:0;
+  const readSay=jb&&jb.state==='reading'?i18t('na6_read_jb_wait',{ n:readN }):readN?(jbN?i18t('na6_read_n_jb',{ n:readN, m:jbN }):i18tn('na6_read_n',readN,{ n:readN })):'';
+  if(sentence) groups.push({ key:'words', label:i18t('na6_words_h'), html:`<p class="na6-said">\u201c${sentence}\u201d</p>${readSay?`<p class="na6-readn">${E(readSay)}</p>`:''}` });
   /* AFTER CREATE AS A TIMELINE (as drawn): the first stop lit amber, a thin line down to the next; the first stop's own
      words beside it in grey */
   const tl=[[i18t('na6_tl_create'),i18t('na6_tl_create_s')],[i18t('na6_tl_lands'),''],[i18t('na6_tl_reads'),i18t('na6_tl_reads_s')]];
   groups.push({ key:'after', label:i18t('nao_p_after_h'), html:`<ol class="na6-tl">${tl.map(([t,s],i)=>`<li${i===0?' class="is-now"':''}><i aria-hidden="true"></i><span>${E(t)}${s?` <small>\u00b7 ${E(s)}</small>`:''}</span></li>`).join('')}</ol>` });
   /* nothing at the foot but Jambo's own box (as drawn: no button, no small print) */
-  return { before:`<div class="na6-pb">${badge}</div>`, title, sub, groups };
+  /* THE RING HEAD (owner's pick "The Legora + Stripe way", 28 Nov 2026): a ring of what Create needs, "N of M ready" as
+     the head, the paper (for whom) under it — the badge it replaces said the same count */
+  void badge;
+  return { ring:all?Math.round(100*done/all):0, ringBare:true, title:ready?i18t('na6_ready'):i18t('na6_n_ready',{ n:done, m:all }),
+    sub:O&&!O.paper()?[sub, noai].filter(Boolean).join(' \u00b7 '):[title, noai].filter(Boolean).join(' \u00b7 '), groups };
 }
 function naTheirsNow(){ try { return _naTheirs && _naTheirs.up() ? _naTheirs : null; } catch (_){ return null; } }
 function naHomeFirst(){
