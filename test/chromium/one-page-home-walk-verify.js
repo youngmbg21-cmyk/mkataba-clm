@@ -135,6 +135,23 @@ const WATCH = () => { window._walk = {}; const tick = () => {
     await page.waitForFunction(() => !!document.querySelector('#ig-dock #pd-glance'), null, { timeout: 5000 }).catch(() => {});
 
     /* ===== 2. FILL IN ===== */
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "add a plan if you want or not then it reads"; #1035/#1042
+       every upload is their paper, Fill in after the read): an unread upload's card offers the read and nothing else
+       (pd2DrawnFaceOf: Change the plan · Read without a plan; its Fill in is only the "then" line's words). So the reader
+       first starts the one read on the card, as a person would, pressed, never called; the wait asks for the read to have
+       landed, bounded, then for the card's Fill in door to stand. A read that does not land, or a card with no Fill in
+       door after it, is said on 2's line (readStart, readLanded, cardActs). */
+    let readStart = false, readLanded = false, cardActs = null;
+    if (id){
+      readStart = await waitFor(page, () => !!document.querySelector('#ig-dock [data-pd2-card] [data-pd2-plan-read]'), 6000)
+        && await page.click('#ig-dock [data-pd2-card] [data-pd2-plan-read]', { timeout: 3000 }).then(() => true, () => false);
+      readLanded = readStart && !!(await waitFor(page, i => { const c = getContract(i); return !!c && !readOnceBusy(c) && pd2ReadDone(c) && !!(c.triage && c.triage.at); }, 30000, id));
+      /* Jambo may speak first once the read lands: the reader goes back to the Dossier by its own tab */
+      await page.evaluate(() => { const d = document.getElementById('ig-dock'); const b = d && d.classList.contains('is-talk') ? d.querySelector('[data-pd-back]') : null; if (b) b.click(); });
+      await page.click('#ig-dock [data-pd-tab="copilot"]', { timeout: 4000 }).catch(() => {});
+      await waitFor(page, () => !!document.querySelector('#ig-dock [data-pd2-card] [data-pd-ds-fill], #ig-dock .ds-nx [data-pd-ds-fill]'), 6000);
+      cardActs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-pd2-card] button')].map(b => [...b.attributes].filter(a => a.name.indexOf('data-') === 0).map(a => a.name).join(' ') + ':' + b.textContent.replace(/\s+/g, ' ').trim().slice(0, 30)));
+    }
     const left0 = id ? await page.evaluate(i => detailsOf(getContract(i)).left, id) : 0;
     /* RE-POINTED 28 Oct 2026 (owner picked "Fill in the contract"): the Next card's one button opens the form beside
        the paper; every owed box stands there */
@@ -174,8 +191,8 @@ const WATCH = () => { window._walk = {}; const tick = () => {
       await page.evaluate(() => pd2FillStop());
       await waitFor(page, () => !document.getElementById('pd2-fill-head') && !!document.querySelector('#ig-strip #ws-share'), 5000);
     }
-    check('2 every owed box is filled in beside the paper, nothing owed after', left0 > 0 && filled && await page.evaluate(() => state.view === 'dashboard'),
-      JSON.stringify({ before: left0, open: id && await page.evaluate(i => detailsOf(getContract(i)).items.filter(x => x.open).map(x => x.key), id),
+    check('2 every owed box is filled in beside the paper, nothing owed after', readLanded && left0 > 0 && filled && await page.evaluate(() => state.view === 'dashboard'),
+      JSON.stringify({ readStart, readLanded, cardActs, before: left0, open: id && await page.evaluate(i => detailsOf(getContract(i)).items.filter(x => x.open).map(x => x.key), id),
         boxes: await page.evaluate(() => [...document.querySelectorAll('#pd-og [data-kt], #pd-og [data-blankf]')].map(b => (b.getAttribute('data-kt') || b.getAttribute('data-blankf')) + ':' + b.tagName + ':' + (b.type || '') + ':' + String(b.value || '').slice(0, 12) + (b.offsetParent ? '' : ':hidden'))) }));
     await shot('2-filled-in');
 
