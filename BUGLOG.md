@@ -23084,3 +23084,9 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - A plain-text contract loses the empty line between clauses when Fill in's answers are written in ("…\n\n2. Payment" becomes "…\n2. Payment"); the words are all there. Not changed.
 - test/f672-jambos-words.test.js (7) "the word reader, the trail and the "/" rows call no route" is red on main as well; not this change.
 - Opening a contract's Plan or Dossier tab with no AI connection sends POST /api/ai/breakdown (502 in a test copy) on a signed contract too; not traced.
+
+## Fixed (28 Nov 2026, walk me through, pull request 1084)
+- Fixed: the colour check (f965) counted an emoji's HTML number such as &#128200; as a hand-typed colour, so adding the weekly walk's chart emoji to the bell broke it. Root cause in the check's pattern: a # right after & is a character code, never a colour. The check now says so, and proves it in its own "the check bites" test.
+- Fixed: the Why? sentence's word was named ls_why_one, which the language check (f148) reads as half of a one/other plural pair. It is not a plural; renamed ls_why_single in both books.
+- Fixed (already red on main): f230 read "the first quote field in the server" and expected the duties reader's; main's New agreement fill added a quote field higher up the file. The test now reads inside the duties reader by name (list_obligations).
+- Fixed (already red on main): f679 3d did not expect the jamboFill field main's "one press fills the form" added to the form's opening; the test now expects it, false, because only a person's asking press sets it.

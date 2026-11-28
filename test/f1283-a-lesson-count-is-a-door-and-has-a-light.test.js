@@ -129,7 +129,7 @@ describe('f1283 (2)(3) a light only against your target; days to sign says it, a
     assert.match(box.querySelector('.lsn-why-say').textContent, /^ls_why_without:.*"d":40.*"v":16/, 'without the slowest: (20 + 12) / 2');
     assert.ok(win.lessonGo(L, 0, 'why:0')); assert.deepEqual(calls.show[0].ids, ['S1']);
     const one = frag(win.lessonBoardHtml({ type: 'line', unit: 'days', tk: 'days_to_sign', pts: [{ k: 'a', m: '2026-01', n: 9, ids: ['S4'], each: [{ id: 'S4', t: 'Signed four', d: 9 }] }] }, 0, 1e9));
-    assert.match(one.querySelector('.lsn-why-say').textContent, /^ls_why_one/);
+    assert.match(one.querySelector('.lsn-why-say').textContent, /^ls_why_single/);
   });
   test('the Board\'s figures: a column against your targets only once one is set', () => {
     const without = world(); const b0 = without.win.lessonBoard('book_figures');
@@ -208,7 +208,7 @@ describe('f1283 (5) the server is the wall', () => {
 
 test('f1283 (6) every new word in both books; the browser\'s measures are the server\'s', () => {
   const keys = ['ls_late_key', 'ls_go_aria', 'ls_go_label', 'ls_h_target', 'ls_lt_on', 'ls_lt_watch', 'ls_lt_act', 'ls_tgt_k_days', 'ls_tgt_set', 'ls_tgt_change', 'ls_tgt_title',
-    'ls_tgt_sub', 'ls_tgt_ph', 'ls_tgt_save', 'ls_tgt_bad', 'ls_tgt_saved', 'ls_tgt_line', 'ls_why_q', 'ls_why_without', 'ls_why_one'];
+    'ls_tgt_sub', 'ls_tgt_ph', 'ls_tgt_save', 'ls_tgt_bad', 'ls_tgt_saved', 'ls_tgt_line', 'ls_why_q', 'ls_why_without', 'ls_why_single'];
   for (const k of keys) assert.equal((I18N.match(new RegExp('^    ' + k + ': ', 'mg')) || []).length, 2, k + ' in English and Swedish');
   const { win } = world();
   const srv = /const WALK_TARGET_KEYS_SRV = (\[[^\]]*\]);/.exec(SERVER);

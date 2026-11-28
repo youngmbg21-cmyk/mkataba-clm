@@ -613,7 +613,7 @@ function _lnWhyHtml(p){
   const each = (p && p.each) || []; if (!each.length) return '';
   const mw = _lnMonthWord(p.m, true), rows = each.slice(0, LS_ROWS), more = each.length - rows.length;
   const rest = each.slice(1), without = rest.length ? Math.round(rest.reduce((t, x) => t + x.d, 0) / rest.length) : null;
-  const say = rest.length ? _lnT('ls_why_without', { name: each[0].t, d: each[0].d, m: mw, v: without }) : _lnT('ls_why_one', { m: mw, name: each[0].t });
+  const say = rest.length ? _lnT('ls_why_without', { name: each[0].t, d: each[0].d, m: mw, v: without }) : _lnT('ls_why_single', { m: mw, name: each[0].t });
   const vw = _lnVw([_lnT('ls_h_days')].concat(rows.map(x => _lnFig(x.d, { unit: 'days' }))));
   return `<div class="lsn-why"><button type="button" class="ui-link" data-lsn-act="why" aria-expanded="false">${_lnE(_lnT('ls_why_q', { m: mw, n: _lnFig(p.n, { unit: 'days' }) }))}</button>`
     + `<div class="lsn-why-b" hidden><p class="lsn-why-say">${_lnE(say)}</p><div class="lsn-why-tbl" style="--lsn-vw:${vw}"><table><thead><tr><th>${_lnE(_lnT('ls_h_agreement'))}</th><th class="is-r">${_lnE(_lnT('ls_h_days'))}</th></tr></thead><tbody>`
