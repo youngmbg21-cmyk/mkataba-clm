@@ -190,11 +190,16 @@ const CONTRACTS = [
         if (!(at && at.hit)){
           check('5b a Home answer\'s press shown in the side panel can be pressed there (nothing stands over it)', false, JSON.stringify(at));
         } else {
+          /* RE-POINTED 28 Nov 2026: the press is handed home (jamboForeignPress: Home first, then the same press there), and a
+             press that is itself a move (a chapter, since #1041's directions) then moves on — so every view is RECORDED and
+             Home must be among them, the press pressed there */
+          await page.evaluate(() => { window.__jbViews = []; const sv = window.setView; if (typeof sv === 'function' && !sv.__jbRec){
+            const rec = function (v){ try { window.__jbViews.push(String(v)); } catch (_){} return sv.apply(this, arguments); }; rec.__jbRec = true; window.setView = rec; } });
           const err = await page.click(IG_SEL, { timeout: 10000 }).then(() => null, e => String(e && e.message || e));
           if (err) check('5b a Home answer\'s press shown in the side panel takes the press', false,
             JSON.stringify({ at, after: await page.evaluate(hitOf).catch(() => null), playwright: err.slice(-700) }));
           else {
-            const back = await until(() => state.view === 'dashboard' ? true : null, null, 6000);
+            const back = await until(() => (state.view === 'dashboard' || (window.__jbViews || []).includes('dashboard')) ? true : null, null, 6000);
             check('5b a Home answer\'s press shown in the side panel takes you to Home', !!back, igBtn);
           }
         }
