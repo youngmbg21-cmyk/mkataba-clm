@@ -63,6 +63,14 @@ const check = (name, pass, detail) => {
         }
         return real(p, m, b);
       };
+      /* RE-POINTED 28 Nov 2026 (P-54, "Jambo's status line while he works"): the chat beside the Board is STREAMED
+         (copilotAsk → apiStream('ai/chat/stream'), the plain ai/chat only when the stream fails), so the stream is
+         written down and answered here too — else a question sent to the chat was never seen */
+      const realStream = window.apiStream;
+      window.apiStream = async (p, b, onEvent, o) => {
+        if (/^ai\/chat/.test(p)){ window.__asked.push({ p, ask: b && (b.ask || b.q || b.question || '') }); return { kind: 'map', say: 'An answer about your contracts.', acts: [] }; }
+        return realStream(p, b, onEvent, o);
+      };
     });
     const asked = () => page.evaluate(() => window.__asked.slice());
     const toCalendar = async () => { await page.evaluate(() => setView('calendar')); return until(() => calOnScreen() && !!document.getElementById('cal-plan-in')); };
@@ -139,7 +147,7 @@ const check = (name, pass, detail) => {
     await page.press('#igd-input', 'Enter');
     const q1 = await until(() => !intel.busy && window.__asked.length ? window.__asked.slice() : null, null, 10000);
     /* RE-POINTED 24 Oct 2026 (one Jambo, two layers): a question on the Board is the chat's (ai/chat), not the graph route's */
-    check('5a a question that mentions a template is not sent to the template adviser', !!q1 && !q1.some(a => a.p === 'ai/template'), JSON.stringify(q1));
+    check('5a a question that mentions a template is not sent to the template adviser — the chat answers it', !!q1 && !q1.some(a => a.p === 'ai/template') && q1.some(a => /^ai\/chat/.test(a.p)), JSON.stringify(q1));
     await page.evaluate(() => { window.__asked.length = 0; });
     await until(() => !intel.busy);
     /* RE-PINNED 26 Oct 2026 (owner: on the Board short commands are Overview's, everything typed on the Jambo tab goes to the AI, igBoardTalkFirst): this check is about the free readers, so it types under Overview — an answer turns the panel to his tab, and one press on it turns back */

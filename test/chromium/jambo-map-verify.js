@@ -6,9 +6,9 @@
      1 the Counter's box: everyday words open the page at once — "which
        contracts are expiring soon?" is the Contracts place narrowed to the
        next 90 days; "where do I change my language?" is your Language;
-       "how do I set signing limits?" is the Signing limits drawer (an admin)
+       "how do I set signing limits?" is the people-and-grants chapter's steps (re-pointed 28 Nov 2026, #1058)
      2 Jambo's panel beside a paper: "how do I get them to sign?" is the
-       send-for-signing card, waiting for its press
+       Who-signs chapter's steps, waiting for its press (re-pointed 28 Nov 2026, #1058)
      3 not sure: "approval" is a "which did you mean?" card, drawn as
        Jambo's other cards, that fits the panel on the owner's three screens;
        a press opens that page
@@ -59,7 +59,6 @@ const check = (name, pass, detail) => {
     const lastCard = () => page.evaluate(() => { const cs = document.querySelectorAll('#igd-feed .ca-card'); const k = cs[cs.length - 1];
       return k ? { jm: k.hasAttribute('data-jm-card'), title: ((k.querySelector('.ca-ct') || {}).textContent || '').trim(),
         btns: [...k.querySelectorAll('button')].map(b => ({ t: b.textContent.trim(), act: b.getAttribute('data-ca-act'), lead: b.classList.contains('ui-btn-primary') })) } : null; });
-    const drawerTitle = () => page.evaluate(() => { const t = [...document.querySelectorAll('.rvd-title')].find(x => x.getBoundingClientRect().width > 0); return t ? t.textContent.trim() : ''; });
 
     await page.goto(h.base + '/', { waitUntil: 'networkidle' });
     await page.fill('#li-email', 'admin@example.co.ke'); await page.fill('#li-pass', 'adminpassword1'); await page.click('#li-go');
@@ -95,20 +94,37 @@ const check = (name, pass, detail) => {
     await page.screenshot({ path: path.join(OUT, '1b-language-1440x780.png') });
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     await toCounter();
-    await counterAsk('how do I set signing limits?');
-    const cap = await until(() => state.view === 'team' && [...document.querySelectorAll('.rvd-title')].some(t => t.getBoundingClientRect().width > 0 && /signing limits/i.test(t.textContent)));
-    check('1c "how do I set signing limits?" opens the Signing limits drawer (an admin)', !!cap, await drawerTitle());
+    /* RE-POINTED 28 Nov 2026 (#1058, owner, 27 Nov 2026: "the walk me through, show me, how do I, and any other reasonable
+       phrase should help you get the guidance for direction to do something"): "how do I …" is the instructor's — the
+       Handbook chapter's own numbered steps, answered in the page's one conversation, free, with Walk me through it; it
+       no longer opens the drawer. Typed in the list page's box (jlAsk), as a person asks it; nothing moves */
+    await page.evaluate(q => jlAsk(q, { typed: true }), 'how do I set signing limits?');
+    const cap = await until(() => { const hs = [...document.querySelectorAll('[data-teach-how]')].filter(x => x.getBoundingClientRect().height > 0); const k = hs[hs.length - 1];
+      if (!k) return null;
+      const want = teachWalkSteps(teachChapter('7.1')).length;
+      return { k: k.getAttribute('data-teach-how'), steps: k.querySelectorAll('.teach-how-i').length, want, view: state.view,
+        walk: [...((k.closest('.jb-turn') || k.parentElement || document).querySelectorAll('button'))].some(b => b.textContent.trim() === i18t('teach_walk')) }; });
+    check('1c "how do I set signing limits?" is the people-and-grants chapter\'s steps, beside the list, nothing moved (an admin)',
+      !!cap && cap.k === '7.1' && cap.steps === cap.want && cap.want > 0 && cap.walk && cap.view === 'approvals', JSON.stringify(cap));
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
     console.log('\n2 · beside a paper');
     check('2 · MK-B2 is on the paper', !!(await onPaper('MK-B2')));
+    /* RE-POINTED 28 Nov 2026 (#1058, owner, 27 Nov 2026: "… how do I, and any other reasonable phrase should help you get
+       the guidance for direction to do something"): "how do I get them to sign?" beside a paper is the Who-signs chapter's
+       own steps in Jambo's conversation (teachHowOf), waiting for its press — Walk me through it, the chapter — nothing
+       outlined, nothing moved */
+    const howBefore = await page.evaluate(() => document.querySelectorAll('#igd-feed [data-teach-how]').length);
     await panelAsk('how do I get them to sign?');
-    const sl = await until(() => { const cs = document.querySelectorAll('#igd-feed .ca-card'); const k = cs[cs.length - 1];
-      return k && /sign/i.test((k.querySelector('.ca-ct') || {}).textContent || '') ? true : null; }, null, 6000);
-    const slCard = await lastCard();
-    const slWant = await page.evaluate(() => i18t('ca_door_signlink'));
-    check('2a "how do I get them to sign?" is the send-for-signing card', !!sl && slCard.title === slWant, JSON.stringify(slCard));
-    check('2b it waits for its press: one button, the act', !!slCard && slCard.btns.length === 1 && slCard.btns[0].act === 'door', JSON.stringify(slCard && slCard.btns));
+    const slCard = await until(n0 => { const hs = [...document.querySelectorAll('#igd-feed [data-teach-how]')]; const k = hs[hs.length - 1];
+      if (!k || hs.length <= n0) return null;
+      const turn = k.closest('.jb-turn') || k.parentElement;
+      return { k: k.getAttribute('data-teach-how'), steps: k.querySelectorAll('.teach-how-i').length, want: teachWalkSteps(teachChapter('4.3')).length,
+        btns: [...turn.querySelectorAll('button')].map(b => b.textContent.trim()).filter(Boolean), walk: i18t('teach_walk'), read: i18t('teach_read'),
+        marked: !!document.querySelector('.teach-mark') }; }, howBefore, 6000);
+    check('2a "how do I get them to sign?" is the Who-signs chapter\'s steps', !!slCard && slCard.k === '4.3' && slCard.want > 0 && slCard.steps === slCard.want, JSON.stringify(slCard));
+    check('2b it waits for its press: Walk me through it and the chapter, nothing outlined', !!slCard && slCard.btns.includes(slCard.walk) && slCard.btns.includes(slCard.read) && !slCard.marked,
+      JSON.stringify(slCard && slCard.btns));
     check('2c nothing moved: still on the paper', await page.evaluate(() => state.view === 'dashboard' && intel.paper && intel.paper.id === 'MK-B2'));
 
     console.log('\n3 · not sure');

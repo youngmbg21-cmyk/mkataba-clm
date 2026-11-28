@@ -141,10 +141,14 @@ const SAY = "Two-year supply agreement with Nandi Dairy, 45-day payment, 90 days
     await page.click('#na-create');
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): the Dossier's top is ONE card ([data-pd2-card]) with
        its line of steps (.pd2-spine), not the old spine's rows (.ds-sp-st) */
-    const land = await until(() => !document.getElementById('na-root') && window.intel && intel.paper && document.querySelector('#ig-dock [data-pd2-card] [data-pd2-spine]')
-      ? { view: state.view, face: window.hbS && hbS().face, tab: window.pdTab && pdTab(), talk: !!document.querySelector('#ig-dock [data-jb-turns]'), fill: !!document.querySelector('#ig-dock [data-pd2-card] [data-pd2-spine]') } : null, null, 15000);
-    check('5 Create lands in the Workspace with the Dossier beside the paper, not on the conversation',
-      !!land && land.face === 'paper' && land.tab === 'copilot' && !land.talk, JSON.stringify(land));
+    /* RE-POINTED 28 Nov 2026 ("Jambo reads a contract once", owner's yes to the drawing, 27 Nov 2026): a new contract opens
+       clean on its Plan tab — nothing read yet, the plan offered (pdLandOnDossier → 'plan', pd2PlanBeforeHtml) — beside
+       the paper, not on the conversation */
+    const land = await until(() => !document.getElementById('na-root') && window.intel && intel.paper && document.querySelector('#ig-dock [data-pd2-plan]')
+      ? { view: state.view, face: window.hbS && hbS().face, tab: window.pdTab && pdTab(), talk: !!document.querySelector('#ig-dock [data-jb-turns]'),
+        before: !!document.querySelector('#ig-dock .pd2-plan.is-before[data-pd2-plan="none"]') } : null, null, 15000);
+    check('5 Create lands in the Workspace on its Plan tab beside the paper, nothing read yet, not on the conversation',
+      !!land && land.face === 'paper' && land.tab === 'plan' && land.before && !land.talk, JSON.stringify(land));
     await still(); await page.screenshot({ path: path.join(OUT, '05-landed.png') });
 
     /* 8 their paper, read from the words: the sheet opens on Their paper, says who sent it, and the file is filed under that name */
