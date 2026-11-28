@@ -2137,6 +2137,8 @@ function openCommandPalette(prefill){
   /* AN × IN THE TOP RIGHT CORNER (owner, 23 Nov 2026): the same close as Esc and a press outside */
   { const x=ov.querySelector('#lp-x'); if(x) x.addEventListener('click',e=>{ e.preventDefault(); close(); }); }
   const openItem=it=>{
+    /* a page chosen here opens on its own Overview; Jambo's conversation is kept behind "Jambo ›" (owner, 28 Nov 2026) */
+    if(it.kind!=='ask'&&typeof window.jamboTalkLeave==='function') window.jamboTalkLeave();
     if(it.kind==='ask'){
       close();
       if(window.openAI) openAI();

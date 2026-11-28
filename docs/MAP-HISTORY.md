@@ -41052,3 +41052,12 @@ Owner, three pictures: a chart coming back after its ×; Still open's badges "Wi
 (`.ca-cmd-bar`) now has 14px above its line and 12px under it; the source line 12px under the pills. The chart ×:
 six ways of adding a chart (the Charts remote's 14 rows, "show me", a typed show-me, with "How this is drawn" or the
 ⋯ menu open) all removed it for good — not reproduced; asked the owner how that chart was added. f1277.
+
+## THE SHELL — RAIL, BAR, PANELS — A NEW PAGE OPENS ON ITS OWN OVERVIEW (28 Nov 2026)
+The owner's bug sweep found the side panel keeping the old page's Jambo conversation after a page change (6 of 192 moves, all
+starting with the conversation open: Approvals → Approvals/Settings/Duties/Parties, Board → Settings; Contracts showed a blank
+Jambo panel). The owner ruled: "the conversation history should stay but the overview panel should conform to the page's
+overview". Cause measured in a browser: the answer to a question asked just before the move landed after the new page was
+drawn; `jlTalkSync` saw more turns than `_jlTalk.seen` and opened the talk view on the new page. Fix: the jump window calls
+`jamboTalkLeave` on every page choice (not on an ask), and `jlTalkLand` starts quiet while `ai.busy`, so the late answer waits
+in the conversation behind "Jambo ›". Checked: 8 moves land on the Overview, Jambo › brings the conversation back. f1278.
