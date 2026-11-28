@@ -63,10 +63,17 @@ const TONES = sels => {
    Dossier beside it: which screen stood in the window ('fill' = Fill in
    opened unasked). */
 /* RE-POINTED 22 Oct 2026 (the first-timer rounds, "He speaks"): Jambo's first words beside the new paper ('jb') are a landing too */
+/* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you create a new agreement, the [notes] do not appear
+   until the contract is read … add a plan if you want or not then it reads"): a new paper lands beside its Plan tab, the
+   plan offered and nothing read yet ('plan' — the panel's Plan tab before the read, data-pd2-plan="none"); the Dossier
+   ('cd') and his words ('jb') stay landings for a paper that was read */
+const PLAN_UP = () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]');
 const WATCH = () => { window._frames = []; let n = 0;
+  const planUp = () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]');
   const tick = () => { const s = document.getElementById('na-root') ? 'na' : document.getElementById('pd-fillface') ? 'fill' : document.getElementById('pd-glance') ? 'cd'
+      : (state.view === 'dashboard' && planUp()) ? 'plan'
       : (state.view === 'dashboard' && document.querySelector('#ig-dock .pd-trail .pd-back') && document.querySelector('#ig-dock .jb-turn')) ? 'jb' : ('other:' + state.view);
-    window._frames.push(s); if (s !== 'cd' && s !== 'jb' && n++ < 2000) requestAnimationFrame(tick); };
+    window._frames.push(s); if (s !== 'cd' && s !== 'jb' && s !== 'plan' && n++ < 2000) requestAnimationFrame(tick); };
   requestAnimationFrame(tick); };
 
 /* RE-POINTED 22 Oct 2026 (the first-timer rounds, round 4 "He speaks"): a new draft's panel turns to
@@ -74,8 +81,8 @@ const WATCH = () => { window._frames = []; let n = 0;
 const pastFirstWords = async page => {
   const end = Date.now() + 8000;
   while (Date.now() < end){
-    const s = await page.evaluate(() => document.getElementById('pd-glance') ? 'cd' : document.querySelector('#ig-dock .jb-turn') ? 'jb' : '').catch(() => '');
-    if (s === 'cd') return true;
+    const s = await page.evaluate(PLAN_UP).catch(() => false) ? 'plan' : await page.evaluate(() => document.getElementById('pd-glance') ? 'cd' : document.querySelector('#ig-dock .jb-turn') ? 'jb' : '').catch(() => '');
+    if (s === 'cd' || s === 'plan') return true;
     if (s === 'jb'){ await page.evaluate(() => { const b = document.querySelector('#ig-dock .pd-trail .pd-back'); if (b) b.click(); }).catch(() => {}); }
     await new Promise(r => setTimeout(r, 120));
   }
@@ -132,11 +139,11 @@ const pastFirstWords = async page => {
       return { up: !!document.getElementById('na-root'), disabled: !!(b && b.disabled), ring: !!(b && b.querySelector('.ob-spin')) }; });
     check('3a while the server makes it, the page stays and the pressed button turns',
       busy.up && busy.disabled && busy.ring, JSON.stringify(busy));
-    const cd1 = await waitFor(page, () => !!(document.getElementById('pd-glance') || document.querySelector('#ig-dock .jb-turn')) && !document.getElementById('na-root'), 10000);
+    const cd1 = await waitFor(page, () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]') && !document.getElementById('na-root'), 10000);
     await pause(200);
     let frames = await page.evaluate(() => window._frames || []);
-    const others1 = frames.filter(f => f !== 'na' && f !== 'cd' && f !== 'jb');
-    check('3b New agreement hands straight over to Home\'s paper, Jambo\'s Dossier beside it, Fill in not opened — no frame of another screen',
+    const others1 = frames.filter(f => f !== 'na' && f !== 'plan');
+    check('3b New agreement hands straight over to Home\'s paper, Jambo\'s Plan tab beside it before anything is read, Fill in not opened — no frame of another screen',
       cd1 && others1.length === 0 && frames.includes('na'), `${frames.length} frames · others ${JSON.stringify([...new Set(others1)])} · landed ${cd1}`);
     await page.screenshot({ path: path.join(OUT, '02-complete.png') });
     await pastFirstWords(page);
@@ -175,10 +182,10 @@ const pastFirstWords = async page => {
     await page.fill('#wz-counterparty', 'Popup Test Ltd');
     await page.evaluate(WATCH);
     await page.click('#na-create');
-    const cd2 = await waitFor(page, () => !!(document.getElementById('pd-glance') || document.querySelector('#ig-dock .jb-turn')) && !document.getElementById('na-root'), 10000);
+    const cd2 = await waitFor(page, () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]') && !document.getElementById('na-root'), 10000);
     await pause(200);
     frames = await page.evaluate(() => window._frames || []);
-    const others2 = frames.filter(f => f !== 'na' && f !== 'cd' && f !== 'jb');
+    const others2 = frames.filter(f => f !== 'na' && f !== 'plan');
     const left2 = await page.evaluate(() => { const c = getContract(intel.paper && intel.paper.id); return c ? detailsOf(c).left : -1; });
     check('4a a HaTi template hands straight over too', cd2 && others2.length === 0,
       `${frames.length} frames · others ${JSON.stringify([...new Set(others2)])} · landed ${cd2} · details left ${left2}`);

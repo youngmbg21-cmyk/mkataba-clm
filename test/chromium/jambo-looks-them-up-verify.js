@@ -194,6 +194,14 @@ const TEXT = [
     }
     go();
     check(!!id, '3a an upload through Jambo\'s drop area', id);
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not
+       appear until the contract is read … add a plan if you want or not then it reads"): nothing is read on arrival; the
+       upload waits on its Plan tab and the reader presses "Read without a plan" — a real press — whose reading ends in
+       his first words */
+    const onPlan = await until(P, i => !!(window.pdContract && pdContract() && String(pdContract().id) === String(i)) && pdTab() === 'plan'
+      && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-read]'), id, 20000);
+    const readPressed = onPlan && await P.click('#ig-dock .pd2-plan [data-pd2-plan-read]', { timeout: 4000 }).then(() => true).catch(() => false);
+    check(onPlan && readPressed, '3a2 it waits on its Plan tab, nothing read, and "Read without a plan" is pressed', { onPlan, readPressed });
     const spoke = await until(P, i => (intel.history || []).some(m => m && m.firstRead === i) && !!document.querySelector('#ig-dock [data-ig-choice]'), id, 60000);
     check(spoke, '3b his first words are in his panel');
     const offer = await drive(() => { const b = [...document.querySelectorAll('#ig-dock [data-ig-choice]')].find(x => /Look them up online/.test(x.innerText));

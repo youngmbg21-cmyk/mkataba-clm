@@ -141,20 +141,14 @@ const AGREED = [
        details" over the room's Details tab): this stage finishes later, as a
        person would, and opens the room where it measures the room. */
     /* RE-POINTED 20 Oct 2026 (the owner: no Fill in unasked; then the Legora way): it lands on the Dossier */
-    await page.waitForFunction(() => !!document.querySelector('#ig-dock #pd-glance') || !!document.getElementById('cd-page'), null, { timeout: 4000 }).catch(() => {});
-    await page.evaluate(() => { const b = document.getElementById('cd-later'); if (b) b.click(); });
-    await page.waitForTimeout(400);
-    /* RE-POINTED 22 Oct 2026 (Jambo's journey, round 1: he speaks first on an upload, in his panel): once the
-       arrival reading has landed he may have turned the panel to his words; the reader goes back to the
-       Dossier with its ‹ Dossier, as a person would, before filling it in */
-    await page.waitForFunction(i => { const c = getContract(i); return !!(c && c.triage && c.triage.hash !== undefined && !c._triaging); }, await page.evaluate(() => state.activeId), { timeout: 20000 }).catch(() => {});
-    await page.waitForTimeout(300);
-    await page.evaluate(() => { const d = document.getElementById('ig-dock'); const b = d && d.classList.contains('is-talk') ? d.querySelector('[data-pd-back]') : null; if (b) b.click(); });
-    await page.waitForFunction(() => !!document.querySelector('#ig-dock #pd-glance'), null, { timeout: 5000 }).catch(() => {});
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not
+       appear until the contract is read … add a plan if you want or not then it reads"): nothing is read on arrival, so
+       the working file lands beside its paper with the Plan tab up, the plan offered; the wait asks for that, bounded */
+    await page.waitForFunction(() => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]'), null, { timeout: 10000 }).catch(() => {});
     const made = await page.evaluate(() => { const c = getContract(state.activeId);
-      return c ? { id: c.id, route: c.signRoute || '', no: c.contractNo || '', view: state.view, dossier: !!document.querySelector('#ig-dock #pd-glance') } : null; });
-    check('1c it opens a working file with a working reference and no contract number yet',
-      made && /^RL-\d{3}$/.test(made.id) && made.route === 'outside' && !made.no && made.view === 'dashboard' && made.dossier, JSON.stringify(made));
+      return c ? { id: c.id, route: c.signRoute || '', no: c.contractNo || '', view: state.view, tab: pdTab(), plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]'), unread: !!c.readFirst && !c.triage } : null; });
+    check('1c it opens a working file with a working reference and no contract number yet, its Plan tab beside it',
+      made && /^RL-\d{3}$/.test(made.id) && made.route === 'outside' && !made.no && made.view === 'dashboard' && made.tab === 'plan' && made.plan && made.unread, JSON.stringify(made));
     const RL = made && made.id;
 
     /* ===== 2. IT LIVES ON NEGOTIATIONS ===== */

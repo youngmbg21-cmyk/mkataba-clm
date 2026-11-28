@@ -846,7 +846,13 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
        card does not draw is reported, never skipped. */
     const gid = (await known()).find(i => !ids.includes(i)) || null;
     if (gid){
-      await waitFor(page, i => { const c = getContract(i); return !!(c && c.scan); }, 15000, gid);
+      /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "add a plan if you want or not then it reads"): nothing
+         is read on arrival, so the scan the risks door counts comes from the one read, started as a reader starts it — the
+         Plan tab's "Read without a plan", pressed; a read that never lands is recorded, never skipped */
+      await page.evaluate(i => { pdOpenOnHome(i, 'plain'); pdSetTab('plan'); renderIntelDock(); }, gid);
+      const readPressed = await waitFor(page, () => !!document.querySelector('#ig-dock [data-pd2-plan-read]'), 6000) && await domClick('#ig-dock [data-pd2-plan-read]');
+      const readLanded = readPressed && await waitFor(page, i => { const c = getContract(i); return !!(c && c.scan && !readOnceBusy(c) && pd2ReadDone(c)); }, 30000, gid);
+      if (!readLanded) record(D, 'the dropped contract read once, on the Plan tab\'s press', false, JSON.stringify({ pressed: !!readPressed }), 'the one read did not land');
       await page.evaluate(async i => { const c = getContract(i); const cl = negoClauseList(c)[0]; if (!cl) return;
         const now = negoClauseNowById(c, cl.clauseId); const body = (now && now.bodyHtml) || '<p>' + ((now && now.text) || cl.text || '') + '</p>';
         await negoEditClause(c, cl.clauseId, body.replace(/<\/p>(?![\s\S]*<\/p>)/, ' Both parties shall keep a copy.</p>'), { side: 'owner' }); }, gid);

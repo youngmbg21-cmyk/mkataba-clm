@@ -76,6 +76,15 @@ const TEXT = [
     await P.click('#li-go');
     await until(P, () => !!(window.currentUser && currentUser() && typeof getContract === 'function'), null, 15000);
     await P.evaluate(() => { state.aiConfigured = true; });
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): the dropped file lands on its Plan tab with nothing read; the reader presses
+       "Read without a plan" — the ONE read, whose arrival reading ends in his first words. Pressed, never called. */
+    const readOnPlan = async i => {
+      const up = await until(P, i => !!(window.pdContract && pdContract() && String(pdContract().id) === String(i)) && pdTab() === 'plan'
+        && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-read]') && !(getContract(i) || {}).triage, i, 20000);
+      /* a real press, pointer and all, as the reader's hand presses it */
+      const pressed = up && await P.click('#ig-dock .pd2-plan [data-pd2-plan-read]', { timeout: 4000 }).then(() => true).catch(() => false);
+      return { up, pressed: !!pressed };
+    };
 
     /* ============ 1 · THE DROP, THE READING, HIS WORDS ============ */
     const got = await drive(async t => {
@@ -85,11 +94,14 @@ const TEXT = [
     }, TEXT, {});
     const id = got && got.id;
     check(!!id, '1a the drop area filed the file as a contract', got);
+    const r1 = await readOnPlan(id);
+    check(r1.up, '1a2 it lands on its Plan tab beside the paper, nothing read on arrival', r1);
+    check(r1.pressed, '1a3 "Read without a plan" is there to press', r1);
     const spoke = await until(P, i => {
       const H = (window.intel && intel.history) || [];
       return H.some(m => m && m.firstRead === i) && !!document.querySelector('#ig-dock .jb-turn');
     }, id, 60000);
-    check(spoke, '1b when the arrival reading lands, he speaks in his panel');
+    check(spoke, '1b when the one read lands, he speaks in his panel');
     /* the panel finishes its repaint before it is measured or photographed (no dimmed frame) */
     await until(P, () => { const t = document.querySelector('#ig-dock .jb-turn'); if (!t) return false;
       for (let n = t; n && n !== document.body; n = n.parentElement){ const cs = getComputedStyle(n); if (cs.opacity !== '1' || cs.filter !== 'none') return false; } return true; }, null, 8000);
@@ -158,6 +170,8 @@ const TEXT = [
       const r = await uploadFromDrop(f, {}); return r && r.id ? { id: r.id } : { r: JSON.stringify(r) };
     }, TEXT, {});
     const id2 = got2 && got2.id;
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): its one read, pressed as the first's was */
+    await readOnPlan(id2);
     await until(P, i => (intel.history || []).some(m => m && m.firstRead === i) && !!document.querySelector('#ig-dock [data-ig-choice]'), id2, 60000);
     let sends = 0;
     P.on('request', r => { if (r.method() === 'POST' && /\/api\/(shares\b|contracts\/[^/]+\/(share|send|pass))/.test(r.url())) sends++; });
