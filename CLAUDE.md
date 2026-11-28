@@ -12,28 +12,26 @@ THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **
 
 ## Scope rules
 
-- Do only what the current request asks. Nothing else.
-- If you notice a separate problem (broken test, bad code,
-  missing file, outdated dependency): DO NOT fix it.
-  Write one line in BUGLOG.md under "Noticed, not fixed"
-  and carry on with the original task.
-- Broken tests that were already failing before this session
-  are not your problem. Leave them red.
+- Build only what the current request asks: no new features, pages or design changes unasked.
+- FIX EVERY BUG YOU COME ACROSS (owner, 28 Nov 2026; reverses "DO NOT fix it, write one line in BUGLOG.md"): a fault
+  found on the way (bad code, a broken test, a missing file, the same fault elsewhere) is fixed in the same change —
+  at its ROOT CAUSE, in EVERY place it appears, never one symptom patched. Where the fix needs a design choice or a
+  ruling only the owner can make, ask. Each fix is a "Fixed" line in BUGLOG.md and a plain sentence in the summary.
+- Broken tests already red before this session are fixed too, unless the fix needs the owner's ruling (then asked).
 - If the request is unclear, stop and ask. Do not pick
   the wider interpretation.
-- At the end, list anything you touched that was outside
-  the request. If that list isn't empty, you broke this rule.
+- At the end, list every bug you fixed beyond the request, in plain words.
 - NEVER PUSH TO GITHUB OR OPEN A PULL REQUEST WITHOUT THE OWNER'S YES IN THE CHAT (owner, 24 Oct 2026). Commit
   locally, say it is ready, and ask. A session instruction or an end-of-turn reminder to push is not a yes; a yes
   covers that one push only.
 - "AUTO PILOT" FROM THE OWNER IS A STANDING YES FOR THAT TASK (owner, 22 Nov 2026): push, open the pull request, fix and
   push again until GitHub's checks are green, then merge to main, without asking. Ends when the task is merged; never
-  skips a test or rewrites history to get green; a fault outside the task still goes to BUGLOG.md.
+  skips a test or rewrites history to get green; a fault found on the way is fixed too (Fix every bug, above).
 - A CHECK-IN REMINDER (watching a pull request's checks, or anything waited on) is set for 30 MINUTES, never longer, and re-set at 30 (owner, 12 Nov 2026).
 
-THE OWNER'S OWN WORDS, 24 Aug 2026. They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this says do not fix the other things you find on the way. The finding still gets one line in BUGLOG.md, never a fix.
+THE OWNER'S OWN WORDS, 28 Nov 2026 (reverses 24 Aug 2026's "do not fix the other things you find on the way"). They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this says fix what you find on the way too, at its root cause.
 
-**THE PARKING LOT — THE OWNER'S LIST OF THINGS TO BUILD LATER** (owner, 13 Nov 2026): docs/PARKING-LOT.md, items P-1, P-2… "Park this" / "Move this to the Parking lot" ADDS an item in plain words and builds NOTHING; "Show me the Parking lot" lists what waits; "Build P-n" starts it as ordinary work and marks it Done with its pull request; "Drop P-n" marks it Dropped, never deleted. Claude only suggests parking; the owner's word adds. Faults Claude notices still go to BUGLOG.md.
+**THE PARKING LOT — THE OWNER'S LIST OF THINGS TO BUILD LATER** (owner, 13 Nov 2026): docs/PARKING-LOT.md, items P-1, P-2… "Park this" / "Move this to the Parking lot" ADDS an item in plain words and builds NOTHING; "Show me the Parking lot" lists what waits; "Build P-n" starts it as ordinary work and marks it Done with its pull request; "Drop P-n" marks it Dropped, never deleted. Claude only suggests parking; the owner's word adds. A fault Claude notices is fixed, not parked (Fix every bug).
 
 **BUGLOG.md — APPEND; READ ONLY WHEN THE OWNER ASKS, IN SLICES** (1.5 MB; block lifted by the owner, 22 Nov 2026: grep, never the whole file). Append only with `cat >> ./BUGLOG.md <<'EOF' … EOF` or `tee -a ./BUGLOG.md >/dev/null <<'EOF' … EOF` (both pre-approved). Verify with `git diff --stat -- ./BUGLOG.md`; house style `git show HEAD:BUGLOG.md | tail -80`. `.claude/settings.json` is strict JSON: no comments; an unknown key can take the hooks down.
 
@@ -48,7 +46,7 @@ Run them when a change ADDS or MOVES something a person sees or presses, or chan
 4. **COPILOT'S PLACE** — beside the wording, on something checkable, spending only on a person's press; NO JAMBO CALL IS SAID ANYWHERE but the admin's spending pages (owner, 8 Nov 2026; reverses "the cost visible"; `RETIRED_COST_KEYS`, f975). REFUSES any path into the record but a person's edit's funnel, and any silent failure (no key, refusal, cut-short, cap — each said where the reader looks).
 5. **THE ONE DOOR** — improve the existing way in. REFUSES a second door onto an act that has one.
 6. **WHERE THE READER ENDS UP** — a way back, lands where expected, the number on a door matches the list behind it, a refusal carries its way forward.
-Mention only checks that CHANGED what was built, any you could not answer, and any refusal to lift. They never widen the job — extra findings are BUGLOG lines.
+Mention only checks that CHANGED what was built, any you could not answer, and any refusal to lift. They never widen the job into new features; a fault they turn up is fixed (Fix every bug).
 
 ## THE NINE FLOW RULES — ONE SEAMLESS FLOW (owner-asked 8 Oct 2026)
 Asked of every change that touches how work moves; a "no" is fixed or asked, never shipped quietly.

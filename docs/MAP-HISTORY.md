@@ -41078,3 +41078,20 @@ calling `negoInit`, which set up a negotiation on the screen's copy. Opening Not
 saves; the save carried the made-up negotiation and the server refused it (409, "negotiation cannot be changed after
 signature"). Fix: the two Send-screen readers read RAW; `negoInit` on an executed record (`negoExecuted`) makes its
 negotiation not enumerable, so the readers still get one and no save, copy or link carries it. Measured: the 409 gone. f1279.
+
+## Scope rules — FIX EVERY BUG YOU COME ACROSS (owner, 28 Nov 2026)
+The owner, on reading why the pop-up and Back faults had only been patched where asked ("the house rules say to fix only
+what you ask and note everything else in the bug log"): "change this house rule to fix bugs when you come across them".
+Reverses the 24 Aug 2026 rule. What it replaced, verbatim:
+- Do only what the current request asks. Nothing else.
+- If you notice a separate problem (broken test, bad code, missing file, outdated dependency): DO NOT fix it. Write one
+  line in BUGLOG.md under "Noticed, not fixed" and carry on with the original task.
+- Broken tests that were already failing before this session are not your problem. Leave them red.
+- At the end, list anything you touched that was outside the request. If that list isn't empty, you broke this rule.
+- (auto pilot) "a fault outside the task still goes to BUGLOG.md." (parking lot) "Faults Claude notices still go to
+  BUGLOG.md." (six questions) "extra findings are BUGLOG lines."
+- THE OWNER'S OWN WORDS, 24 Aug 2026. They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this
+  says do not fix the other things you find on the way. The finding still gets one line in BUGLOG.md, never a fix.
+Kept: build only what is asked (no unasked features, pages or design changes); a fix needing a design choice or the
+owner's ruling is asked. Parking-lot work orders saved before today (e.g. P-23 step 6) keep their words as given; the
+new rule governs over them.
