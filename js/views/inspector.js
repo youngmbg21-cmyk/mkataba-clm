@@ -1561,9 +1561,13 @@ const _jlAiLen = () => (typeof ai === 'object' && ai && Array.isArray(ai.history
 function jlTalkKey(){ return 'list:' + ((typeof state !== 'undefined' && state && state.view) || ''); }
 function jlTalkLand(){
   /* ONE CONVERSATION EVERYWHERE (owner, 21 Oct 2026): a page draws the whole conversation; only new words turn it */
-  if (typeof jamboTalkLand === 'function' && jamboTalkLand(jlTalkKey())){ const n = _jlAiLen(); _jlTalk = { from: 0, seen: n }; return true; }
+  /* A NEW PAGE OPENS ON ITS OWN OVERVIEW (owner, 28 Nov 2026): an answer still on its way when the page changed waits
+     in the conversation behind "Jambo ›" (quiet), never turns the new page's panel back to the talk */
+  if (typeof jamboTalkLand === 'function' && jamboTalkLand(jlTalkKey())){ const n = _jlAiLen(); _jlTalk = { from: 0, seen: n, quiet: !!(typeof ai === 'object' && ai && ai.busy) }; return true; }
   return false;
 }
+/* the jump window took the reader somewhere (jamboTalkLeave): what was said is kept, a late answer waits */
+function jlTalkLeft(){ _jlTalk.seen = _jlAiLen(); _jlTalk.quiet = !!(typeof ai === 'object' && ai && ai.busy); }
 /* his words on a one-window panel stand at the top of the conversation (data-jl-greet), not in the landing */
 /* HIS GREETING IS THE JAMBO TAB'S FIRST WORDS (owner, 26 Oct 2026), never the Overview's: `on` puts it at the
    top of the conversation; a page's words passed as a string (Import's older call) go to its landing instead */
@@ -2034,4 +2038,4 @@ Object.assign(window, { jlPagePh, JL_PAGE_ASKS, INS_MIN_W, INS_ASKS_MAX, INS_LAT
   insListOff, insWatchWidth, insActsHtml, insMoreHtml, insDoorActs, insNegoDoorState, insMenuItemHtml, insItemHeadHtml, INS_TONE, insKvHtml, insChipHtml, insViewTabsHtml,
   INS_PAGE_REPAINT, insLetGo, insLetGone, insActBtnHtml, insRowsHtml, JL_READ_ORDER, jlReadsHtml, jlReadSaid,
   INS_NARROW_MIN, insRoom, insRoomForget, insNarrow, jlNarrowApply, jlPageWideSet, jlPageWideNow, JL_W, JL_FOLDED, JL_MIN, JL_LIST_MIN, JL_FLEX_MIN, JL_SPLIT_KEY, JL_SPLIT, jlListMin, jlWidthNow, jlFolded, jlFoldSet, jlHost, jlOnScreen, jlReserved, jlLayout, jlCount, jlAskHtml, jlFrame, jlHeadPaint, jlWordsHtml, jlNeedsHtml,
-  JL_LAND, jlLand, jlPageWord, jlToWords, jlTalkKey, jlTalkLand, jlGreetPut, jlTalkShows, jlTalkHtml, jlTalkPaint, jlTalkOpen, jlTalkPress, jlTalkSync, jlTalkBack, jlHeldContract, jlBoardReads, jlIsQuestion, jlBusySay, jlSayFound, jlSayBoard, jlAsk, jlMapCard, jlFocus, jlPopRead, jlPopClose, jlPopTake, jlDayWord, jlDayRange, jlAwayOf });
+  JL_LAND, jlLand, jlPageWord, jlToWords, jlTalkKey, jlTalkLand, jlGreetPut, jlTalkShows, jlTalkHtml, jlTalkPaint, jlTalkOpen, jlTalkPress, jlTalkSync, jlTalkLeft, jlTalkBack, jlHeldContract, jlBoardReads, jlIsQuestion, jlBusySay, jlSayFound, jlSayBoard, jlAsk, jlMapCard, jlFocus, jlPopRead, jlPopClose, jlPopTake, jlDayWord, jlDayRange, jlAwayOf });

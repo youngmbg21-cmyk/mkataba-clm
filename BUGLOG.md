@@ -23065,3 +23065,12 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - 28 Nov 2026 · Noticed, not fixed (PR #1078): with only the start date owed, Jambo says "One thing is owed: the effective." — the label ov_f_effective is the bare word "Effective".
 - 28 Nov 2026 · Noticed, not fixed (PR #1078): since #1051 a company-standard field that has no space on its paper is no longer in the form, so nothing fills it.
 - 28 Nov 2026 · Noticed, not fixed (PR #1078): after "Read with this plan" the panel stays on the Plan tab; pressing the Dossier tab counts as a hand, so Jambo's first words after an upload may never show on that path. No ruling covers it.
+
+## Noticed, not fixed (28 Nov 2026, the owner's bug sweep — collected only, nothing fixed)
+- STALE SIDE PANEL (owner's report, reproduced): with Jambo's conversation up, moving to another page by the jump window leaves the panel on the conversation view — the old page's conversation over the new page (Approvals talking → Approvals, Settings, Duties, Parties; Board talking → Settings), or an empty Jambo panel (Approvals talking → Contracts). 6 of 192 real moves; the other 186 (contract tabs, middle pages, chosen rows, the Charts list, Alerts) arrived clean.
+- From a contract's Duties page, the paper's or Board's door for the same contract (CA_GO.document / board with that contract) leaves the Duties page and its "No duties yet" panel standing.
+- The bar's ‹ after Duties page → Board went to Settings (the page before both), not back to Duties. Seen once.
+- A save of a signed contract (PUT MK-B1) was refused as out of date (409) while only browsing its pages and Jambo's commands: something writes while reading. Not traced.
+- Needs you: an "Answer an approval" row for a contract made that day shows no "Waited" value where the other rows say "today".
+- The chart that returns after its × (owner's picture): not reproduced in six ways of adding one.
+- Nightly run on main (28 Nov, 08:55, before the day's merges) red: detail-round ipad 2b (Email is not set up… gap 0), board-remote 7 (a ninth chart, nine on the Board), one-door 8a–8c (their paper by a sentence; upload step timed out), the-letter 5b, jambo-one-conversation (a press timed out), jambo-follows-the-ask 5a, f830 (5), f866 (2), f883, f977 (6, 7), "no label speaks of calls…"; and checks the day's "/" ruling outdated (jambo-words 2a/4a/4c, four-decisions Q1b).
