@@ -1341,3 +1341,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## WHERE THE DEAL STANDS (With them; command bar room, 28 Nov 2026)
 - f1277 (1) Still open badge With them / With you, both books; (2) the command bar's spacing.
+
+## THE SHELL — RAIL, BAR, PANELS (28 Nov 2026)
+- f1278-new-page-opens-on-overview: jump-window page choice puts the talk away; a late answer waits quiet; history kept.
