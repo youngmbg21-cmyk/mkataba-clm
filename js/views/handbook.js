@@ -363,10 +363,13 @@ function hbknPartBadge(k){ return `<span class="hbkn-bd is-${hbknPartTone(k)}">$
 function hbknPlain(v){ return String(_hbkW(v)).replace(HBK_MARK_RE, (m, kind, key) => kind === 'ui' ? hbkLabel(key) : hbkDoorInfo(key).word); }
 /* the chapter's own first sentence: what it is, in its own words (never a summary) */
 function hbknFirst(c){ const w = hbknPlain(c.what).trim(); const m = /^(.+?[.!?])(\s|$)/.exec(w); return m ? m[1] : w; }
-/* a step's own opening words, for the panel's timeline: up to its first stop, never a word invented */
+/* A STEP'S SHORT NAME, for the panel's timeline (owner, 28 Nov 2026: "fix the issue … where the sentence is not
+   finished"): the name written for it beside the step in this book (`short`, both books), NEVER CUT; a step written
+   without one falls back to its own opening words up to its first stop, whole, never a word invented or "…" added */
 function hbknStepShort(h){
+  if (h && typeof h === 'object' && h.short){ const s = hbknPlain(h.short).trim(); if (s) return s; }
   const w = hbknPlain(h).trim(); const m = /^(.{6,}?)(?::\s|;\s|\.\s|\s\(|\.$)/.exec(w);
-  const t = m ? m[1] : w; return t.length > 70 ? t.slice(0, 68).replace(/\s+\S*$/, '') + '…' : t;
+  return m ? m[1] : w;
 }
 /* the door a chapter lives behind (its path's first door) and the rest of its path in its own words */
 function hbknWhereOf(c){
