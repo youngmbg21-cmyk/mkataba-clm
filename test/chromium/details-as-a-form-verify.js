@@ -171,6 +171,12 @@ const check = (name, pass, detail) => {
       const saveMid = '[data-pd-mid^="form:"] [data-pd-fm-save]';
       if (await page.isVisible(saveMid).catch(() => false)) await page.click(saveMid); else await ckConfirm(page, 'counterparty'); }
     await page.waitForTimeout(500);
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it"): the
+       form counts the deal's details only, the Dossier's card every owed thing (the paper's spaces too) — so the count is
+       read where it was read before, on the form: opened again by its own door, it asks one fewer */
+    const stored = await until(() => getContract('MK-DF1').counterparty === 'Juno Foods Ltd' && !pdOgFacts(getContract('MK-DF1')).some(f => f.key === 'counterparty'));
+    if (stored) await page.evaluate(() => pdFillOpen('MK-DF1', {}));
+    await until(h => { const n = (new Function('return (' + h + ')()'))(); return /^\d+$/.test(String(n)) && [...document.querySelectorAll('[data-pd-mid^="form:"] [data-pd-fm-count], #ig-dock .pd-fm [data-pd-fm-count], #pd2-fm-under')].some(e => e.getBoundingClientRect().width > 0); }, headOf.toString());
     const after = await page.evaluate(h => ({ tab: (new Function('return (' + h + ')()'))(),
       /* RE-POINTED 28 Oct 2026 (Fill in the contract): after the one Save the Dossier is back; the fact is owed no more */
       open: pdOgFacts(getContract('MK-DF1')).some(f => f.key === 'counterparty'),

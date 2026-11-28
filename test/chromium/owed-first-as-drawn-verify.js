@@ -179,9 +179,18 @@ const upload = { id: 'MK-0405', name: 'Framework agreement', counterparty: 'Balt
     await openFill('MK-0410');
     /* RE-POINTED 26 Nov 2026 (owner, #1035): OUR STANDARD AS THE READING IN THE BOX, held on our own paper's question —
        the company form's notice period (owed, a paper question like the upload's space was) */
-    const N4 = await page.evaluate(() => { const r = document.querySelector('#pd-og tr[data-pd-og-row="notice"]');
-      return { std: ((r && r.querySelector('[data-pd-ff-std]')) || {}).innerText || '', box: ((r && r.querySelector('[data-tplf]')) || {}).value, kind: pdFillStdKind(getContract('MK-0410')), cls: (r || {}).className || '' }; });
-    check('2c our paper\'s owed notice period: "Our position for <the kind of contract>: 90 days", in the box as the reading', !!N4.kind && N4.std.trim() === `Our position for ${N4.kind}: 90 days` && N4.box === '90 days' && /is-read/.test(N4.cls), JSON.stringify(N4));
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every
+       blank in the wording is then filled only on the paper"): the notice period is no row of the form; Fill in on the
+       paper offers our position for it, said as ours (not as Jambo's reading), and nothing is put in until it is pressed */
+    const N4f = await page.evaluate(() => ({ row: !!document.querySelector('#pd-og tr[data-pd-og-row="notice"]') }));
+    await page.evaluate(() => { if (pdFormShows()) pdFormClose(); pdFillGo('MK-0410', 'notice'); });
+    await until(() => pd2FillOn('MK-0410') && !!document.querySelector('#ig-dock .pd2-fp[data-pd2-fp-row="notice"]'), null, 8000);
+    const N4 = await page.evaluate(() => { const r = document.querySelector('#ig-dock .pd2-fp[data-pd2-fp-row="notice"]'), u = r && r.querySelector('[data-pd2-fp-use]');
+      return { on: pd2FillOn('MK-0410'), chip: ((u || {}).textContent || '').trim(), v: u ? u.getAttribute('data-pd2-fp-v') : null, kind: pdFillStdKind(getContract('MK-0410')),
+        stored: ((getContract('MK-0410').templateForm || {}).values || {}).notice || '' }; });
+    check('2c our paper\'s owed notice period: no row of the form; on the paper "Suggest: 90 days · our position for <the kind of contract>", nothing put in',
+      !N4f.row && N4.on && !!N4.kind && N4.chip === `Suggest: 90 days · our position for ${N4.kind}` && N4.v === '90 days' && !N4.stored, JSON.stringify(Object.assign(N4f, N4)));
+    await page.evaluate(() => { if (pd2FillOn('MK-0410')) pd2FillStop(); });
     /* RE-POINTED 28 Oct 2026 (Fill in the contract): "Fill the document" stays the Dossier's line; the form put away */
     await page.evaluate(() => { if (pdFormShows()) pdFormClose(); });
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): no "Still owed" card (#pd-needs); the line is looked
