@@ -43,8 +43,9 @@ const FORM = () => {
 const pastFirstWords = async page => {
   const end = Date.now() + 8000;
   while (Date.now() < end){
-    const s = await page.evaluate(() => document.getElementById('pd-glance') ? 'cd' : document.querySelector('#ig-dock .jb-turn') ? 'jb' : '').catch(() => '');
-    if (s === 'cd') return true;
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026): a paper not read yet stands beside its Plan tab ('plan') */
+    const s = await page.evaluate(() => (typeof pdTab === 'function' && pdTab() === 'plan' && document.querySelector('#ig-dock .pd2-plan')) ? 'plan' : document.getElementById('pd-glance') ? 'cd' : document.querySelector('#ig-dock .jb-turn') ? 'jb' : '').catch(() => '');
+    if (s === 'cd' || s === 'plan') return true;
     if (s === 'jb'){ await page.evaluate(() => { const b = (document.querySelector('#ig-dock [data-jb-door] .jb-door-back') || document.querySelector('#ig-dock .pd-trail .pd-back')); if (b) b.click(); }).catch(() => {}); }
     await new Promise(r => setTimeout(r, 120));
   }
@@ -159,14 +160,20 @@ const pastFirstWords = async page => {
     face: !!document.getElementById('pd-fillface'), grid: !!document.querySelector('#ig-dock #pd-glance #pd-og')
       /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): the Dossier's top is ONE card (pd2CardHtml) whose
          headline says what is owed and whose ONE black button asks it (.pd2-card-go) — the Still owed grid's place */
-      || !!document.querySelector('#ig-dock #pd-glance [data-pd2-card] .pd2-card-go') }));
+      || !!document.querySelector('#ig-dock #pd-glance [data-pd2-card] .pd2-card-go'),
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you create a new agreement, the [notes] do not
+       appear until the contract is read … add a plan if you want or not then it reads"): a new draft lands on its Plan tab,
+       nothing read yet, the suggested plan's ONE black button (Read with this plan) its way on */
+    tab: typeof pdTab === 'function' ? pdTab() : null,
+    plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] .ui-btn-primary[data-pd2-plan-usesug]'),
+    unread: !!(intel.paper && getContract(intel.paper.id) && getContract(intel.paper.id).readFirst) }));
   /* RE-POINTED 14 Oct 2026 (the one-page Home plan, stage 2, owner picked
      "Form"): a new draft lands on Home's paper with Jambo's panel on Fill in
      (12 Oct 2026: the room's Details tab) */
   /* RE-POINTED 20 Oct 2026 (the owner: "it pushes me to fill without my asking"; then the Legora way):
      the Dossier, its Still owed grid asking what is owed — never a face opened unasked */
-  check('a new draft lands beside the paper, Jambo\'s panel on its Dossier and its Still owed grid',
-    landed.view === 'dashboard' && landed.paper === skipped.id && !landed.face && landed.grid, JSON.stringify(landed));
+  check('a new draft lands beside the paper, Jambo\'s panel on its Plan tab, the plan offered before anything is read',
+    landed.view === 'dashboard' && landed.paper === skipped.id && !landed.face && landed.tab === 'plan' && landed.plan && landed.unread, JSON.stringify(landed));
   /* the room's head is what 2c measures: opened as a reader opens it */
   await page.evaluate(id => window.openWorkspace(id, { room: true }), skipped.id);
   await page.waitForTimeout(600);

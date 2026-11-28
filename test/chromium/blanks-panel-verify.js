@@ -107,6 +107,34 @@ const typeInto = async (page, sel, value, ev) => {
   return true;
 };
 
+/* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper, after negotiation"): a space of the paper is
+   no row of the form; its line is Fill in on the paper's walk (pdFillGo → pd2FillStart), each space a row in the panel
+   (.pd2-fp[data-pd2-fp-row]) and a box on the paper. Started by its one door, read, and put away with nothing typed. */
+const fillWalk = async (page, id) => {
+  await page.evaluate(x => { if (typeof pdFillGo === 'function') pdFillGo(x); }, id);
+  await page.waitForFunction(x => pd2FillOn(x) && !!document.querySelector('#ig-dock .pd2-fp[data-pd2-fp-row]'), id, { timeout: 6000 }).catch(() => {});
+  const w = await page.evaluate(x => ({ on: pd2FillOn(x), keys: [...document.querySelectorAll('#ig-dock .pd2-fp[data-pd2-fp-row]')].map(r => r.getAttribute('data-pd2-fp-row'))
+      .filter(k => k.indexOf('sg:') !== 0),   /* the signature lines' rows are the signers', not spaces of the wording */
+    boxes: [...new Set([...document.querySelectorAll('#ig-canvas :is(input, select)[data-pd2-bl]')].map(b => b.getAttribute('data-pd2-bl')))] }), id);
+  /* RE-POINTED 28 Nov 2026 (owner, 26 Nov 2026: "its bar's one button is Exit", pd2FillExit): the walk is put away by
+     the bar's Exit, as a person would; nothing typed, so no question is asked (one asked is reported in w.exit) */
+  const exitBtn = await page.$('[data-pd2-fill-exit]');
+  if (exitBtn) await exitBtn.click().catch(() => {}); else await page.evaluate(x => { if (pd2FillOn(x)) pd2FillExit(); }, id);
+  await page.waitForFunction(x => !pd2FillOn(x) && !document.querySelector('#ig-canvas [data-pd2-bl]'), id, { timeout: 4000 }).catch(() => {});
+  w.exit = { bar: !!exitBtn, asked: !!(await page.$('#modal-root [data-pd2-fl-save]')), still: await page.evaluate(x => pd2FillOn(x), id) };
+  return w;
+};
+/* and a space answered there: typed in its box on the paper, saved through Fill in's own Exit question */
+const fillOnPaper = async (page, id, k, value) => {
+  await page.evaluate(([x, key]) => { if (typeof pdFillGo === 'function') pdFillGo(x, key); }, [id, k]);
+  const box = `#ig-canvas input[data-pd2-bl="${k}"]`;
+  if (!(await page.waitForSelector(box, { timeout: 6000 }).catch(() => null))) return false;
+  await page.fill(box, value);
+  await page.click('[data-pd2-fill-exit]').catch(() => {});
+  if (await page.waitForSelector('#modal-root [data-pd2-fl-save]', { timeout: 4000 }).catch(() => null)) await page.click('#modal-root [data-pd2-fl-save]');
+  return page.waitForFunction(x => !pd2FillOn(x) && !document.querySelector('#ig-canvas [data-pd2-bl]'), id, { timeout: 6000 }).then(() => true, () => false);
+};
+
 /* RE-POINTED 12 Oct 2026: the fill form lives on the contract room's Details
    tab (#pd-fill, owner: "paper on the left and the entry fields on the
    right"), beside the room's paper (#ig-canvas, read-only answers). */
@@ -173,6 +201,11 @@ const PANEL = () => {
     owed: boxes.filter(b => !b.folded).map(b => b.value),
     done: boxes.filter(b => b.folded).map(b => b.value),
     libraryForm: !!(og && og.querySelector('[data-tplf]')) && !gridBoxes.length,
+    /* the form's owed rows as drawn: their kind and what their box holds; the paper's own boxes in it; the deal's details owed */
+    formRows: owedRows.map(x => ({ k: x.getAttribute('data-pd-og-row'), kind: x.getAttribute('data-pd-og-kind'),
+      v: ((x.querySelector(':is(input:not([type=checkbox]), select, textarea)') || {}).value || '') })),
+    formPaper: og ? og.querySelectorAll('[data-blankf], [data-tplf]').length : 0,
+    leftRec: (() => { try { return c ? detailsOf(c).items.filter(x => x.open && (x.kind === 'kt' || x.kind === 'nda')).length : null; } catch (_){ return null; } })(),
     paperX: pr ? Math.round(pr.left) : null,
     paperW: pr ? Math.round(pr.width) : null,
     firstInk,
@@ -195,13 +228,19 @@ const CONTRACT = (id, over) => Object.assign({
   const built = CONTRACT('MK-BF1');
   /* The other shape: a contract carrying a DECLARED field list, which is
      image 4's. Its wording is stored, so it has no blanks in the paper. */
+  /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details; the paper's spaces are filled on the paper): its wording is
+     written by templateFormDocHtml, the writer POST /contracts uses, so its declared fields stand on the paper as spaces
+     (a hand-typed "{{company}}" in plain text is no paper the product writes) */
+  const form1 = { templateId: 'T1', templateName: 'Corporate Professional Services', versionNumber: 1,
+    fields: [{ fieldKey: 'company', label: 'Company Name', fieldType: 'text', required: true },
+      { fieldKey: 'provider', label: 'Provider Name', fieldType: 'text', required: true }],
+    values: {},
+    blocks: [{ blockType: 'heading', content: 'Corporate Professional Services Agreement', orderIndex: 0 },
+      { blockType: 'field_group', content: 'Between {{company}} and {{provider}}.', orderIndex: 1 }] };
   const lib = CONTRACT('MK-BF2', {
-    name: 'Corporate Professional Services Agreement', template: null,
-    redlineText: '<h1>Corporate Professional Services Agreement</h1><p>Between {{company}} and {{provider}}.</p>',
-    templateForm: { templateId: 'T1', templateName: 'Corporate Professional Services', versionNumber: 1,
-      fields: [{ fieldKey: 'company', label: 'Company Name', fieldType: 'text', required: true },
-        { fieldKey: 'provider', label: 'Provider Name', fieldType: 'text', required: true }],
-      values: {} },
+    name: 'Corporate Professional Services Agreement', template: null, format: 'rich',
+    redlineText: require('../../js/templateform.js').templateFormDocHtml(form1),
+    templateForm: form1,
   });
   /* ---- A COMPANY STANDARD WITH ONE FIELD ANSWERED AND ONE NOT (Young
      reported it 20 Sep 2026: "whenever I click on any entry field, whether
@@ -247,8 +286,12 @@ const CONTRACT = (id, over) => Object.assign({
 
     /* ============ 2. EVERY BLANK THE PAGE CARRIES HAS A BOX ============ */
     /* RE-POINTED 20 Oct 2026: every blank the paper draws has its line — a grid row while owed, a Key terms line once answered */
-    check('2a every blank the paper draws has its line in the panel', p.paperKeys.length > 0 && p.paperKeys.every(k => p.keys.includes(k)),
-      `paper ${p.paperKeys.join(',')} · panel ${p.keys.join(',')}`);
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper, after negotiation"): a detail of the record is the
+       form's row, an answered one Key terms' line, and every other space a row of Fill in's walk on the paper */
+    const walk2 = await fillWalk(page, built.id);
+    check('2a every blank the paper draws has its line in the panel', p.paperKeys.length > 0 && walk2.on && walk2.keys.length > 0
+        && p.paperKeys.every(k => p.keys.includes(k) || walk2.keys.includes(k)) && walk2.keys.every(k => walk2.boxes.includes(k)),
+      `paper ${p.paperKeys.join(',')} · panel ${p.keys.join(',')} · on the paper ${walk2.keys.join(',')}`);
     check('2b including the two this template declares nowhere',
       p.keys.includes('forecastWeeks') && p.keys.includes('safetyDays'),
       p.keys.join(', '));
@@ -257,12 +300,15 @@ const CONTRACT = (id, over) => Object.assign({
     /* RE-POINTED 11 Oct 2026: on Home's Overview tab the rows are not grouped
        by clause (owner picked the SAP way): the blanks still open come first,
        the answered ones fold under "Show N filled". */
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper, after negotiation"): the form's open rows are
+       the deal's details, each an empty box; no space of the paper is a box in it; the answered blanks fold under Key terms */
     check('2d the open blanks are the grid\'s rows, the answered ones folded under Key terms',
-      p.owed.length > 0 && p.done.length > 0 && p.owed.every(v => !String(v).trim())
-        && p.done.every(v => String(v).trim()),
-      `open [${p.owed.join(',')}] · folded [${p.done.join(',')}]`);
+      p.formRows.length > 0 && p.formRows.every(r => r.kind === 'kt' && !String(r.v).trim()) && p.formPaper === 0
+        && p.done.length > 0 && p.done.every(v => String(v).trim()),
+      `open ${JSON.stringify(p.formRows)} · paper boxes in the form ${p.formPaper} · folded [${p.done.join(',')}]`);
     /* RE-POINTED (21 Sep 2026): the counter reads "N of M" now. */
-    check('2e the grid asks exactly what is owed', Number(p.count) === p.left, `${p.count} rows · ${p.left} owed`);
+    /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details): it asks exactly the deal's details owed */
+    check('2e the grid asks exactly what is owed', Number(p.count) === p.leftRec && p.leftRec > 0, `${p.count} rows · ${p.leftRec} of the deal's details owed (${p.left} owed in all)`);
 
     /* ============ 3. TWO DOORS, ONE ACT — PANEL TO PAPER ============ */
     const drove = await typeInto(page, '#pd-fill [data-blankf="forecastWeeks"]', '11', 'change');
@@ -277,10 +323,15 @@ const CONTRACT = (id, over) => Object.assign({
        carries the drafting's own default (`N('forecastWeeks',8)` draws 8), so
        it was never open and filling it could not move a counter of open
        blanks. packType is the one with nothing in it. */
-    const droveOpen = await typeInto(page, '#pd-fill [data-blankf="packType"]', 'PET preforms', 'change');
-    const counted = droveOpen ? (await page.evaluate(PANEL)).count : null;
-    check('3c and the grid shortens when an OPEN blank is answered', !!counted && Number(counted) === Number(p.count) - 1,
-      p.count + ' → ' + counted);
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper, after negotiation"): the open blank is answered
+       on the paper (Fill in), and what is owed (detailsOf, the Dossier's count) shortens by one */
+    const left3 = (await page.evaluate(PANEL)).left;
+    const droveOpen = await fillOnPaper(page, built.id, 'packType', 'PET preforms');
+    if (droveOpen) await page.waitForFunction(() => ((document.querySelector('#ig-canvas [data-field="packType"]') || {}).textContent || '').trim() === 'PET preforms', null, { timeout: 4000 }).catch(() => {});
+    const after3 = droveOpen ? await page.evaluate(() => { const c = getContract('MK-BF1');
+      return { left: detailsOf(c).left, rec: (c.fields || {}).packType, paper: ((document.querySelector('#ig-canvas [data-field="packType"]') || {}).textContent || '').trim() }; }) : null;
+    check('3c and the grid shortens when an OPEN blank is answered', !!after3 && after3.left === left3 - 1 && after3.rec === 'PET preforms' && after3.paper === 'PET preforms',
+      left3 + ' → ' + JSON.stringify(after3));
 
     /* ============ 4. AND PAPER TO PANEL ============ */
     /* REVERSED 9 Oct 2026 (Young, the Paper and Counter review, change 5:
@@ -336,7 +387,11 @@ const CONTRACT = (id, over) => Object.assign({
     /* ============ 6. ONE SLOT, NEVER BOTH PANELS ============ */
     await openRoom(page, lib.id);
     const l = await page.evaluate(PANEL);
-    check('6a a declared field list still gets ITS panel', l.libraryForm, l.libraryForm ? 'the library form' : 'not drawn');
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper, after negotiation"): the declared fields are no
+       rows of the form; they are its own spaces on the paper, Fill in's walk */
+    const walk6 = await fillWalk(page, lib.id);
+    check('6a a declared field list still gets ITS panel', l.formPaper === 0 && walk6.on && JSON.stringify(walk6.keys) === JSON.stringify(['company', 'provider']),
+      JSON.stringify({ formPaper: l.formPaper, walk: walk6 }));
     check('6b and never the other one as well', l.boxes.length === 0, l.boxes.length + ' blank boxes');
 
     /* ============ 9. THE CURSOR AND THE PAPER (Young ruled 17 Sep 2026,
@@ -526,7 +581,7 @@ const CONTRACT = (id, over) => Object.assign({
       const near = done && done.parentElement ? done.parentElement : null;
       const g = el => el ? getComputedStyle(el) : null;
       const dg = g(done), pg = g(near);
-      return { boxes: out,
+      return { boxes: out, formTplf: document.querySelectorAll('#pd-og [data-tplf]').length,
         keyed: canvas ? canvas.querySelectorAll('[data-field-key]').length : 0,
         doneText: done ? (done.textContent || '').trim() : null,
         blankText: blank ? (blank.textContent || '').trim() : null,
@@ -535,15 +590,28 @@ const CONTRACT = (id, over) => Object.assign({
         noBox: !!(dg && (dg.backgroundColor === 'rgba(0, 0, 0, 0)' || dg.backgroundColor === 'transparent')),
         blankBoxed: !!(g(blank) && g(blank).backgroundColor !== 'rgba(0, 0, 0, 0)') };
     });
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper, after negotiation"): the answered field is its
+       Key terms line, the owed one a space of Fill in's walk on the paper; neither is a row of the form */
+    const walk10 = await fillWalk(page, filled.id);
+    /* A WAIT ASKS FOR THE STATE, BOUNDED: Fill in put away, the paper drawn again (igPaperRefresh), then each walked space's
+       word is looked for; a word still missing reports what the paper holds instead (its keyed spans, Fill in's boxes left) */
+    await page.waitForFunction(keys => keys.every(key => !!(window.contractFieldPeer && contractFieldPeer(key, 'paper'))), walk10.keys, { timeout: 4000 }).catch(() => {});
+    const peers10 = await page.evaluate(keys => keys.map(key => ({ key, peer: !!(window.contractFieldPeer && contractFieldPeer(key, 'paper')) })), walk10.keys);
+    const paper10 = await page.evaluate(x => { const cv = document.getElementById('ig-canvas');
+      return { fillOn: typeof pd2FillOn === 'function' ? pd2FillOn(x) : null, canvas: !!cv, formPaper: (typeof formPaperEl === 'function' && formPaperEl()) ? formPaperEl().id : null,
+        keyed: cv ? [...cv.querySelectorAll('[data-field],[data-sync],[data-field-key],[data-upblank]')].map(e => e.tagName + '.' + (e.getAttribute('data-field-key') || e.getAttribute('data-field') || e.getAttribute('data-sync') || e.getAttribute('data-upblank')) + ':' + String(e.textContent || '').trim().slice(0, 20)) : [],
+        bl: cv ? [...cv.querySelectorAll('[data-pd2-bl]')].map(e => e.tagName + ':' + e.getAttribute('data-pd2-bl')) : [],
+        was: cv ? [...cv.querySelectorAll('[data-pd2-was]')].map(e => e.tagName + ':' + String(e.textContent || '').trim().slice(0, 20) + ':' + [...e.attributes].map(a => a.name).join('|')) : [] }; }, filled.id);
+    cs.boxes = cs.boxes.concat(peers10.filter(b => !cs.boxes.some(x => x.key === b.key)));
     check('10a GATE — the form draws a box for each field',
-      cs.boxes.length === 2, cs.boxes.map(b => b.key).join(',') || 'none');
+      cs.boxes.length === 2 && cs.formTplf === 0 && JSON.stringify(walk10.keys) === JSON.stringify(['provider']), cs.boxes.map(b => b.key).join(',') + ' · form ' + cs.formTplf + ' · on the paper ' + walk10.keys.join(','));
     check('10b the ANSWERED field has its word on the paper',
       cs.doneText === 'Highland Corporate Ltd', String(cs.doneText));
     check('10c CONTROL — and the unanswered one still has its blank',
       cs.blankText === 'Provider Name', String(cs.blankText));
     check('10d EVERY box finds its word, filled in or not',
       cs.boxes.length === 2 && cs.boxes.every(b => b.peer),
-      cs.boxes.map(b => b.key + ':' + (b.peer ? 'found' : 'MISSING')).join(' · '));
+      cs.boxes.map(b => b.key + ':' + (b.peer ? 'found' : 'MISSING')).join(' · ') + (cs.boxes.every(b => b.peer) ? '' : ' · walk ' + JSON.stringify(walk10) + ' · paper ' + JSON.stringify(paper10)));
     check('10e an answered term is painted as part of its sentence, not as a gap',
       cs.sameInk && cs.noBox && cs.blankBoxed,
       `answered same ink ${cs.sameInk} · no box ${cs.noBox} · blank still boxed ${cs.blankBoxed}`);

@@ -152,9 +152,58 @@ const CONTRACTS = [
     await toSide();
     const igBtn = await page.evaluate(() => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); return b ? (b.textContent || '').trim() : ''; });
     if (igBtn) {
-      await page.click('#ai-feed .jb-turn[data-jb-born="ig"] button');
-      const back = await until(() => state.view === 'dashboard' ? true : null, null, 6000);
-      check('5b a Home answer\'s press shown in the side panel takes you to Home', !!back, igBtn);
+      /* the press must be SEEN before it is pressed: asked for, bounded; when it never shows, the FAIL line carries the
+         evidence (its rect, the first ancestor that hides it, what covers its middle, the side panel's state) */
+      const shown = await until(() => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); if (!b) return null;
+        const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+        return r.width > 0 && r.height > 0 && cs.visibility === 'visible' ? true : null; }, null, 6000);
+      if (!shown){
+        const why = await page.evaluate(() => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); if (!b) return { btn: null };
+          const r = b.getBoundingClientRect(); let hider = null;
+          for (let n = b; n && n !== document.documentElement; n = n.parentElement){ const cs = getComputedStyle(n), rr = n.getBoundingClientRect();
+            if (cs.display === 'none' || cs.visibility !== 'visible' || rr.width === 0 || rr.height === 0 || n.hidden){ hider = { tag: n.tagName, id: n.id, cls: String(n.className).slice(0, 120), display: cs.display, vis: cs.visibility, w: rr.width, h: rr.height, hidden: !!n.hidden }; } }
+          const top = r.width && r.height ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+          const P = document.getElementById('ai-panel');
+          return { btn: b.textContent.trim().slice(0, 60), rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], hider,
+            atMiddle: top ? (top.tagName + '#' + top.id + '.' + String(top.className).slice(0, 60)) : null,
+            panel: P ? String(P.className) : null, embedded: typeof aiEmbeddedHere === 'function' ? aiEmbeddedHere() : 'n/a', view: state.view, open: !!(window.ai && ai.open) }; });
+        check('5b a Home answer\'s press shown in the side panel is visible there to press', false, JSON.stringify(why));
+      } else {
+        /* AS A PERSON WOULD: the press is brought into its scroller's view, and what stands over its middle is asked for,
+           bounded (the panel's slide-in, an arrival, a pop-up left open). Measured 28 Nov 2026 on GitHub: the visibility
+           above passed yet page.click waited 30 s; so before pressing, the FAIL line carries what covers the press, what
+           moves it (its own and its ancestors' running animations), the open pop-up, and Playwright's own reason. */
+        const IG_SEL = '#ai-feed .jb-turn[data-jb-born="ig"] button';
+        const hitOf = () => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); if (!b) return { btn: null };
+          try { b.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (_){}
+          const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const top = document.elementFromPoint(x, y), hit = !!(top && (top === b || b.contains(top)));
+          const P = document.getElementById('ai-panel');
+          const anims = (document.getAnimations ? document.getAnimations() : []).filter(a => a.effect && a.effect.target && a.effect.target.contains && a.effect.target.contains(b) && a.playState === 'running')
+            .map(a => { const t = a.effect.target; return t.tagName + '#' + t.id + '.' + String(t.className).slice(0, 40) + ':' + (a.animationName || a.transitionProperty || a.constructor.name); });
+          return { hit, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight,
+            atMiddle: top ? (top.tagName + '#' + top.id + '.' + String(top.className).slice(0, 60) + (top.closest('#modal-root') ? ' (in #modal-root)' : '')) : null,
+            anims, modal: !!document.querySelector('#modal-root > *'), view: state.view, panel: P ? String(P.className) + ' ' + getComputedStyle(P).transform : null,
+            disabled: !!(b.disabled || b.getAttribute('aria-disabled') === 'true') }; };
+        let at = null; const t0 = Date.now();
+        while (Date.now() - t0 < 5000){ at = await page.evaluate(hitOf).catch(e => ({ err: String(e && e.message).slice(0, 200) })); if (at && at.hit && !(at.anims || []).length) break; await new Promise(r => setTimeout(r, 100)); }
+        if (!(at && at.hit)){
+          check('5b a Home answer\'s press shown in the side panel can be pressed there (nothing stands over it)', false, JSON.stringify(at));
+        } else {
+          /* RE-POINTED 28 Nov 2026: the press is handed home (jamboForeignPress: Home first, then the same press there), and a
+             press that is itself a move (a chapter, since #1041's directions) then moves on — so every view is RECORDED and
+             Home must be among them, the press pressed there */
+          await page.evaluate(() => { window.__jbViews = []; const sv = window.setView; if (typeof sv === 'function' && !sv.__jbRec){
+            const rec = function (v){ try { window.__jbViews.push(String(v)); } catch (_){} return sv.apply(this, arguments); }; rec.__jbRec = true; window.setView = rec; } });
+          const err = await page.click(IG_SEL, { timeout: 10000 }).then(() => null, e => String(e && e.message || e));
+          if (err) check('5b a Home answer\'s press shown in the side panel takes the press', false,
+            JSON.stringify({ at, after: await page.evaluate(hitOf).catch(() => null), playwright: err.slice(-700) }));
+          else {
+            const back = await until(() => (state.view === 'dashboard' || (window.__jbViews || []).includes('dashboard')) ? true : null, null, 6000);
+            check('5b a Home answer\'s press shown in the side panel takes you to Home', !!back, igBtn);
+          }
+        }
+      }
     } else console.log('NOTE  5b Home\'s answers here carried no press to try');
 
     /* ===== 7 · THE OWNER'S THREE SCREENS ===== */
@@ -184,7 +233,7 @@ const CONTRACTS = [
     const gone2 = await page.evaluate(() => !/QHOME|QSET|QSIDE/.test((document.querySelector('#ins-panel [data-jt-talk]') || {}).textContent || ''));
     check('6 Clear in the side panel clears the one conversation on Home and in Settings', gone && gone2, JSON.stringify({ gone, gone2 }));
   } catch (e) {
-    check('the stage ran', false, String(e && e.stack || e).slice(0, 400));
+    { const m = String(e && e.stack || e); /* the call log's END says why Playwright waited (covered, not stable, not visible) */ check('the stage ran', false, m.length > 900 ? m.slice(0, 300) + ' … ' + m.slice(-600) : m); }
   } finally {
     check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));
     await browser.close().catch(() => {});

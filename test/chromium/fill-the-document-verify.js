@@ -121,35 +121,53 @@ const owed = (page, id) => page.evaluate(x => {
     await waitFor(page, () => !!window.state && Array.isArray(state.contracts) && state.contracts.length > 0);
 
     /* ===== 1. ONE PRESS TO THE NEXT BOX ===== */
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper"): a company standard's
+       fields are no boxes of the form; they are filled on the paper (Fill in, pdFillGo), one press from box to box there */
     await openDocs(page, 'MK-FD1');
-    const b0 = '#pd-og [data-tplf="0"]', b1 = '#pd-og [data-tplf="1"]';
-    const there = await page.evaluate(s => !!document.querySelector(s), b1);
-    /* RE-POINTED 22 Oct 2026 (owner picked "1 · Checklist"): the next box's row is one line; a press on
-       it opens the row with its box in the hand — still one press to the next box */
+    await page.evaluate(() => { if (pdFormShows()) pdFormClose(); pdFillGo('MK-FD1'); });
+    const b0 = '#ig-canvas input[data-pd2-bl="company"]', b1 = '#ig-canvas input[data-pd2-bl="provider"]';
+    const there = await waitFor(page, s => !!document.querySelector(s), b1, 6000);
     if (there) {
-      await ckOpenRowOf(page, b0); await page.click(b0);
+      await page.click(b0);
       await page.keyboard.type('Wanjiru Catering Ltd');
-      /* RE-POINTED 28 Oct 2026 (Fill in the contract): every box stands open in the form; the next is pressed itself */
       await page.click(b1);
-      await page.waitForTimeout(400);
+      await waitFor(page, () => (document.activeElement || {}).getAttribute?.('data-pd2-bl') === 'provider', undefined, 3000);
     }
-    const focus1 = await page.evaluate(() => (document.activeElement || {}).getAttribute?.('data-tplf'));
-    check('1 one click on the next box puts the caret in it', focus1 === '1', 'focused: ' + focus1);
+    const focus1 = await page.evaluate(() => (document.activeElement || {}).getAttribute?.('data-pd2-bl'));
+    check('1 one click on the next box puts the caret in it', focus1 === 'provider', 'focused: ' + focus1);
 
-    /* ===== 2. KEPT, NOT YET WRITTEN ===== */
-    const kept = await page.evaluate(() => (state.contracts.find(k => k.id === 'MK-FD1').templateForm.values || {}).company);
-    check('2a the answer is kept on the form', kept === 'Wanjiru Catering Ltd', kept);
-    /* RE-POINTED 14 Oct 2026 (the one-page Home plan, stage 5): on Home's
-       paper a company template's answers SHOW as they are typed (stage 2, the
-       owner's yes on 14 Oct 2026: docWorkPreviewOf / pdFillEcho, display
-       only) and reach the WORDING only on Fill the document (tplFormApply).
-       What waits for the press is the stored wording, so that is read here. */
-    const w2 = await page.evaluate(() => String((state.contracts.find(k => k.id === 'MK-FD1') || {}).redlineText || ''));
-    check('2b the wording waits for the press', !!w2 && !w2.includes('Wanjiru Catering Ltd'), w2 ? '' : 'no wording');
-    /* the hand leaves the grid: Still owed is drawn again with what it now owes */
-    /* RE-POINTED 28 Oct 2026 (Fill in the contract): the form's one Save, and the Dossier says what the wording still owes */
-    /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): the form opens as a page over Home (#modal-root), its Save there */
-    await page.click('#modal-root [data-pd-fm-save], #ig-dock [data-pd-fm-save]');
+    /* ===== 2. KEPT, AND WRITTEN AT SAVE ===== */
+    /* RE-POINTED 28 Nov 2026 (the paper's spaces are filled on the paper; owner, 12 Nov 2026: "Saved through the form's ONE
+       answer writer, then the wording filled once"): Fill in's Save keeps the answers on the form AND writes the wording —
+       no second press is owed for answers typed on the paper */
+    if (there) {
+      await page.keyboard.type('Juno Limited');
+      await page.click('[data-pd2-fill-exit]').catch(() => {});
+      if (await waitFor(page, () => !!document.querySelector('#modal-root [data-pd2-fl-save]'), undefined, 4000)) await page.click('#modal-root [data-pd2-fl-save]');
+      await waitFor(page, () => !pd2FillOn('MK-FD1') && /Juno Limited/.test(String((state.contracts.find(k => k.id === 'MK-FD1') || {}).redlineText || '')), undefined, 6000);
+    }
+    const kept = await page.evaluate(() => state.contracts.find(k => k.id === 'MK-FD1').templateForm.values || {});
+    check('2a the answer is kept on the form', kept.company === 'Wanjiru Catering Ltd' && kept.provider === 'Juno Limited', JSON.stringify(kept));
+    const w2 = await page.evaluate(() => { const c = state.contracts.find(k => k.id === 'MK-FD1') || {};
+      return { w: String(c.redlineText || ''), pending: tplFormPending(c), line: !!document.querySelector('#ig-dock :is(#pd-needs, .pd2-dossier) [data-pd-og-docfill]') }; });
+    check('2b Save writes the wording too: nothing waits for a press', w2.w.includes('Wanjiru Catering Ltd') && w2.w.includes('Juno Limited') && !w2.pending && !w2.line,
+      JSON.stringify({ pending: w2.pending, line: w2.line }));
+    /* AN ANSWER CHANGED ON ITS KEY TERMS LINE is kept on the form and owed to the wording (the form's one writer,
+       tplFormCommit, through Key terms' Change and Done) — the press "Fill the document" is for that */
+    await page.evaluate(() => { if (pdFormShows()) pdFormClose(); if (window.pdKtMid) pdKtMid('MK-FD1'); });
+    const ktUp = await waitFor(page, () => !!document.querySelector('#pd-kt tr[data-pd-og-row="company"] [data-pd-kt-change]'), undefined, 6000);
+    if (ktUp) {
+      await page.click('#pd-kt tr[data-pd-og-row="company"] [data-pd-kt-change]');
+      if (await waitFor(page, () => !!document.querySelector('#pd-kt [data-tplf]'), undefined, 3000)) {
+        await page.fill('#pd-kt [data-tplf]', 'Wanjiru Catering Group Ltd');
+        await page.dispatchEvent('#pd-kt [data-tplf]', 'change');
+        await page.click('#pd-kt [data-pd-kt-done="company"]').catch(() => {});
+      }
+      await page.click('#ig-dock [data-pd-mid-back]').catch(() => {});
+    }
+    const w2c = await page.evaluate(() => { const c = state.contracts.find(k => k.id === 'MK-FD1') || {};
+      return { kept: (c.templateForm.values || {}).company, w: String(c.redlineText || '').includes('Wanjiru Catering Group Ltd') }; });
+    check('2b2 an answer changed on Key terms is kept, and the wording waits for the press', w2c.kept === 'Wanjiru Catering Group Ltd' && !w2c.w, JSON.stringify(w2c));
     await waitFor(page, () => !!document.querySelector('#ig-dock :is(#pd-needs, .pd2-dossier) [data-pd-og-docfill]'), undefined, 4000);
     const fb = await fillBtn(page);
     check('2c "Fill the document" is a line of Still owed while the answers are owed', !!fb && fb.inCard && /Fill the document/.test(fb.text), fb && fb.text);
@@ -162,17 +180,17 @@ const owed = (page, id) => page.evaluate(x => {
 
     /* the press is still owed after a refresh */
     await page.waitForTimeout(900); // the debounced save
-    if (there) await page.evaluate(() => window.flushSaves && flushSaves()).catch(() => {});
+    await page.evaluate(() => window.flushSaves && flushSaves()).catch(() => {});
     await page.reload({ waitUntil: 'networkidle' });
     await waitFor(page, () => !!window.state && Array.isArray(state.contracts) && state.contracts.length > 0);
     await openDocs(page, 'MK-FD1');
     await page.evaluate(() => { if (pdFormShows()) pdFormClose(); });   /* RE-POINTED 28 Oct 2026: the line is the Dossier's */
     await waitFor(page, () => !!document.querySelector('#ig-dock :is(#pd-needs, .pd2-dossier) [data-pd-og-docfill]'), undefined, 4000);
     const fbR = await fillBtn(page);
-    /* answered, the company is a Key terms line now; the provider is still the grid's */
+    /* answered, the company is a Key terms line, its changed answer still owed to the wording */
     check('2f after a refresh the answer is still there and still owed', !!fbR && !fbR.disabled
       /* RE-POINTED 21 Oct 2026 (THE MIDDLE): Key terms' line is read off the table it draws in the middle (pdKtRowsHtml) */
-      && /Wanjiru Catering Ltd/.test(await page.evaluate(() => { const c = pdContract(); const t = document.createElement('tbody'); t.innerHTML = c ? pdKtRowsHtml(c, pdKtFacts(c)) : '';
+      && /Wanjiru Catering Group Ltd/.test(await page.evaluate(() => { const c = pdContract(); const t = document.createElement('tbody'); t.innerHTML = c ? pdKtRowsHtml(c, pdKtFacts(c)) : '';
         return ((t.querySelector('tr[data-pd-og-row="company"] .pd-kt-v') || {}).textContent || ''); })));
 
     /* ===== 4. THE PRESS FILLS THE PAPER ===== */
@@ -183,14 +201,10 @@ const owed = (page, id) => page.evaluate(x => {
        press, not the one they were drawn with — staged here every run. */
     await page.evaluate(() => { const i = state.contracts.findIndex(k => k.id === 'MK-FD1');
       if (i >= 0) state.contracts[i] = JSON.parse(JSON.stringify(state.contracts[i])); });
-    /* RE-POINTED 28 Oct 2026 (Fill in the contract): the answer is typed in the form and Saved; the press is the Dossier's */
-    await page.evaluate(() => pdFillOpen('MK-FD1'));
-    await waitFor(page, () => !!document.querySelector('#pd-og.is-form [data-tplf="1"]') && !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#pd-og.is-form')), undefined, 6000);
-    if (await page.evaluate(s => !!document.querySelector(s), '#pd-og [data-tplf="1"]')) {
-      await ckOpenRowOf(page, '#pd-og [data-tplf="1"]'); await page.click('#pd-og [data-tplf="1"]');
-      await page.keyboard.type('Juno Limited');
-      await page.click('#modal-root [data-pd-fm-save], #ig-dock [data-pd-fm-save]');
-      await waitFor(page, () => !!document.querySelector('#ig-dock :is(#pd-needs, .pd2-dossier) [data-pd-og-docfill]'), undefined, 6000);
+    /* RE-POINTED 28 Nov 2026 (the paper's spaces are filled on the paper): nothing more is typed in a form — the press
+       carries the answer kept on Key terms into the wording */
+    await page.evaluate(() => { if (pdFormShows()) pdFormClose(); });
+    if (await waitFor(page, () => !!document.querySelector('#ig-dock :is(#pd-needs, .pd2-dossier) [data-pd-og-docfill]'), undefined, 6000)) {
       /* WHAT THE PRESS MET, said in 4a's detail when it fails (8 Oct 2026):
          CI failed this step on runs that pass locally, so the reading is
          taken where the runner is, not guessed at. */
@@ -219,13 +233,13 @@ const owed = (page, id) => page.evaluate(x => {
          repainting the paper when the reading was taken. */
       await waitFor(page, () => { const b = document.querySelector('#ig-dock :is(#pd-needs, .pd2-dossier) [data-pd-og-docfill]');
         const t = (document.getElementById('ig-canvas') || {}).textContent || '';
-        return !b && t.includes('Juno Limited'); }, undefined, 10000);
+        return !b && t.includes('Wanjiru Catering Group Ltd'); }, undefined, 10000);
     }
     const t4 = await paperText(page);
     press.after = await page.evaluate(() => { const c = state.contracts.find(k => k.id === 'MK-FD1');
       return { vals: c && c.templateForm && c.templateForm.values, sigSet: !!(c && c.templateForm && c.templateForm.filledSig),
-        juno: String((c && c.redlineText) || '').includes('Juno'), loaded: !!(c && c._loaded) }; });
-    const p4 = t4.includes('Wanjiru Catering Ltd') && t4.includes('Juno Limited');
+        group: String((c && c.redlineText) || '').includes('Wanjiru Catering Group Ltd'), loaded: !!(c && c._loaded) }; });
+    const p4 = t4.includes('Wanjiru Catering Group Ltd') && t4.includes('Juno Limited');
     check('4a the paper carries both answers', p4, p4 ? '' : JSON.stringify(press));
     const fb4 = await fillBtn(page);
     check('4b and the line goes from Still owed', !fb4, fb4 && fb4.text);

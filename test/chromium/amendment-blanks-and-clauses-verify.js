@@ -74,28 +74,34 @@ const waitFor = async (page, fn, arg, ms = 8000) => {
        beside Home's paper (#ig-canvas) — the door roomGoTab(c,'details') opens. */
     /* RE-POINTED 20 Oct 2026 (the Legora way): the fill panel is the Dossier's
        Still owed grid (#pd-og) beside Home's paper — the same door opens it */
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every
+       blank in the wording is then filled only on the paper"): the amendment's ruled lines are no rows of the form; they
+       are filled by Fill in on the paper (pdFillGo → pd2FillStart): each line a box on the paper, each a row of the walk in
+       the panel, saved through the same one writer (contractBlankSet → ownBlankSet) */
     await waitFor(page, id => { if (document.getElementById('cd-page') && window.closeModal) closeModal();
-      if (!document.querySelector('#pd-og [data-blankf]') && !window._amAsked){ window._amAsked = true; roomGoTab(getContract(id), 'details'); }
-      return !!(document.querySelector('#ig-canvas') && document.querySelector('#pd-og [data-blankf]')); }, aid, 10000);
-
-    const p1 = await waitFor(page, () => {
-      const host = document.getElementById('pd-og');
-      const boxes = host ? Array.from(host.querySelectorAll('[data-blankf]')) : [];
-      return boxes.length ? { n: boxes.length, keys: boxes.map(b => b.getAttribute('data-blankf')),
-        types: boxes.map(b => b.type), labels: boxes.map(b => (b.closest('tr').querySelector('.pd-og-f b') || {}).textContent || '') } : null;
-    });
-    check('1  the fill panel draws with the ruled lines as boxes', p1 && p1.n >= 1, JSON.stringify(p1));
-    check('2  the date box is a date box named by the paper ("Made on")',
-      p1 && p1.types[0] === 'date' && /^Made on$/.test(p1.labels[0] || ''), p1 && (p1.types[0] + ' / ' + p1.labels[0]));
+      if (!document.querySelector('#ig-canvas span.hati-field[data-field-key^="own_"]') && !window._amAsked){ window._amAsked = true; pdOpenOnHome(id, 'copilot'); }
+      return !!document.querySelector('#ig-canvas span.hati-field[data-field-key^="own_"]'); }, aid, 10000);
     const marked = await page.evaluate(() => document.querySelectorAll('#ig-canvas span.hati-field[data-field-key^="own_"]').length);
+    await page.evaluate(id => pdFillGo(id), aid);
+    const p1 = await waitFor(page, id => {
+      if (!pd2FillOn(id)) return null;
+      const boxes = [...document.querySelectorAll('#ig-canvas :is(input, select)[data-pd2-bl^="own_"]')];
+      const keys = [...new Set(boxes.map(b => b.getAttribute('data-pd2-bl')))];
+      const rows = [...document.querySelectorAll('#ig-dock .pd2-fp[data-pd2-fp-row^="own_"]')];
+      return boxes.length && rows.length ? { n: boxes.length, keys, types: boxes.map(b => b.type), labels: boxes.map(b => b.getAttribute('aria-label') || ''),
+        rows: rows.map(r => r.getAttribute('data-pd2-fp-row')), form: document.querySelectorAll('#pd-og [data-blankf]').length } : null;
+    }, aid);
+    check('1  the fill panel draws with the ruled lines as boxes', p1 && p1.n >= 1 && JSON.stringify(p1.rows) === JSON.stringify(p1.keys) && p1.form === 0, JSON.stringify(p1));
+    check('2  the date box is a date box named by the paper ("Made on")',
+      p1 && p1.keys[0] === 'own_1' && p1.types[0] === 'date' && /^Made on$/.test(p1.labels[0] || ''), p1 && (p1.keys[0] + ' / ' + p1.types[0] + ' / ' + p1.labels[0]));
     check('2b the paper marks the same blanks', p1 && marked === p1.n, `${marked} marked`);
 
-    /* Fill the date through the panel's own box. */
-    await page.evaluate(() => {
-      const box = document.querySelector('#pd-og [data-blankf="own_1"]');
-      if (!box) return;
-      box.value = '2026-10-08'; box.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    /* Fill the date in its box on the paper, and Save it through Fill in's own Exit question. */
+    if (p1) await page.fill('#ig-canvas input[data-pd2-bl="own_1"]', '2026-10-08').catch(() => {});
+    if (p1) await page.click('[data-pd2-fill-exit]').catch(() => {});
+    if (await waitFor(page, () => !!document.querySelector('#modal-root [data-pd2-fl-save]'), null, 4000)) await page.click('#modal-root [data-pd2-fl-save]');
+    await waitFor(page, id => { const c = getContract(id); const paper = document.querySelector('#ig-canvas span[data-field-key="own_1"]');
+      return !pd2FillOn(id) && /8 October 2026/.test(c.redlineText || '') && paper && paper.textContent === '8 October 2026'; }, aid, 8000);
     const p3 = await page.evaluate(id => {
       const c = getContract(id);
       const paper = document.querySelector('#ig-canvas span[data-field-key="own_1"]');
@@ -104,10 +110,10 @@ const waitFor = async (page, fn, arg, ms = 8000) => {
         /* the light on the field being worked (is-fieldlit, contractFieldLight: one at a time, follows the box in hand) is a
            pointing state, not what was written; the word's own class is what is pinned */
         cls: paper ? [...paper.classList].filter(k => k !== 'is-fieldlit').join(' ') : null,
-        box: (document.querySelector('#pd-og [data-blankf="own_1"]') || {}).value };
+        filling: pd2FillOn(id) };
     }, aid);
     check('3  the date is written INTO the wording and shown on the paper',
-      p3.stored && p3.paper === '8 October 2026' && p3.cls === 'hati-field-done', JSON.stringify(p3));
+      p3.stored && p3.paper === '8 October 2026' && p3.cls === 'hati-field-done' && !p3.filling, JSON.stringify(p3));
     /* It survives a repaint of the sheet (the stored wording is the truth). */
     await page.evaluate(() => igPaperRefresh());
     const p3b = await page.evaluate(() => {

@@ -263,8 +263,13 @@ async function mkUser(h, admin, name, email){
       && /^Your counter on the liability cap \(75%\) is with Sara Nyström for internal review\. Nothing under review travels; it goes in your next send once Sara clears it\.$/.test(S.p)
       && JSON.stringify(S.acts) === JSON.stringify(['Remind Sara', 'Go to clause 7']), JSON.stringify(S));
     /* RE-POINTED 16 Nov 2026 (#762): the new look titles that card "Names" (sh_kv_names), its words unchanged */
-    const neverNl = await page.evaluate(() => { const h = document.getElementById('sh-lt-never-h'); const p = h && h.parentElement.querySelector('p');
-      return !!h && h.textContent.trim() === i18t('sh_kv_names') && !!p && p.textContent.trim() === i18t('sh_lt_never', { org: FIRST_PARTY }); });
+    /* RE-POINTED 28 Nov 2026 (P-54, "Before you send the Stripe way", owner's pick 27 Nov 2026: each check a row with its
+       soft badge): the Names title sits in the row's top line beside its badge, so its words are read off the CARD, the
+       same words as before, and the row carries its "private" badge */
+    const neverNl = await page.evaluate(() => { const h = document.getElementById('sh-lt-never-h'); const cd = h && h.closest('.sh-lt-card');
+      const p = cd && cd.querySelector('p'), b = cd && cd.querySelector('.sh-sp-bd');
+      return !!h && h.textContent.trim() === i18t('sh_kv_names') && !!p && p.textContent.trim() === i18t('sh_lt_never', { org: FIRST_PARTY })
+        && (!newLookOn() || (!!b && b.textContent.trim() === i18t('sh_sp_private'))); });
     check('4b "What Anna never sees"', S && (S.never === 'What Anna never sees' || neverNl), S && S.never);
     h.mail.reset();
     await press('#pd-sendface [data-sh-lt-remind]');

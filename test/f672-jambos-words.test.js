@@ -354,7 +354,15 @@ describe('f672 (6)(7) the top bar reads the same words; reading spends nothing',
     assert.match(APP, /it\.kind==='place'\)\{ close\(\); if\(window\.caPlaceRun\) caPlaceRun\(it\.id\)/);
   });
   test('7 the word reader, the trail and the "/" rows call no route', () => {
-    const body = SRC.slice(SRC.indexOf('const CA_PLACES = ['), SRC.indexOf('function caGoCardHtml('));
+    /* RE-POINTED 28 Nov 2026 (Jambo's commands, owner, 27-28 Nov 2026: "think of the effective or value add commands", each
+       "as drawn"): the commands' own acts (What's changed, Prepare my call, Email request, Chase, Check against, Amend many…)
+       stand in this file between the word reader and the card builder and call their routes ON A PRESS; the reader, the
+       trail and the "/" rows themselves still call none */
+    const cs = SRC.indexOf('/* ---- JAMBO\'S COMMANDS IN EVERY "/" LIST'), ce = SRC.indexOf('/* ---- THE WAY BACK');
+    assert.ok(cs > 0 && ce > cs, 'the commands\' section is where it was');
+    const slash = SRC.slice(SRC.indexOf('/* ---- "/" IS JAMBO\'S EIGHT COMMANDS'), SRC.indexOf('/* ---- WHERE A COMMAND\'S ROWS ARE SAID'));
+    assert.ok(slash.length > 500, 'the "/" rows are found');
+    const body = SRC.slice(SRC.indexOf('const CA_PLACES = ['), cs) + SRC.slice(ce, SRC.indexOf('function caGoCardHtml(')) + slash;
     assert.ok(body.length > 2000);
     assert.ok(!/\bapi\(|fetch\(|anthropic/i.test(body.replace(/\/\*[\s\S]*?\*\//g, '')));
     const IG = R('js/views/intelligence.js');

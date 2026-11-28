@@ -133,14 +133,40 @@ const check = (name, pass, detail) => {
        of N" (.igw-shown) and [data-ig-wall-more]. */
     check('1a the first twelve stand on the wall, in the List\'s own order (newest work first), the foot saying how many of all',
       all.want > 12 && first.got === 12 && first.same && first.foot === `1–12 of ${all.want}` && !all.list, JSON.stringify({ all, first }));
-    while (await page.$('#ig-wall [data-lh-more="wall"]')) { await page.click('#ig-wall [data-lh-more="wall"]'); await page.waitForTimeout(250); }
+    /* STEADIED 28 Nov 2026 (PR #1078: "<html> intercepts pointer events", then "element was detached", 30s, the run
+       crashed): each Show more is pressed only once it stands under the pointer — asked for, bounded — and a press
+       that cannot be made says why on the FAIL line (the button's rect, what covers its middle, the wall's cards,
+       the book's size, the twenty still in it, what hides pointer events) instead of taking the run down */
+    const MORE = '#ig-wall [data-lh-more="wall"]';
+    const moreAt = () => page.evaluate(sel => { const b = document.querySelector(sel); if (!b) return { gone: true };
+      const r = b.getBoundingClientRect(), top = r.width && r.height ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      const pe = n => n ? getComputedStyle(n).pointerEvents : null;
+      return { hit: !!top && (top === b || b.contains(top)), rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],
+        atMiddle: top ? (top.tagName + '#' + top.id + '.' + String(top.className).slice(0, 60)) : null,
+        cards: document.querySelectorAll('#ig-paper .igw-card').length, book: (state.contracts || []).length,
+        twenty: (state.contracts || []).some(c => c && c.id === 'MK-W20'), view: state.view, face: (window.hbS && hbS().face) || null,
+        pe: { body: pe(document.body), shell: pe(document.getElementById('app-shell')), wall: pe(document.getElementById('ig-wall')), btn: pe(b) },
+        foot: ((document.querySelector('#ig-wall [data-lh-foot="wall"] .lh-range') || {}).textContent || '').trim() }; }, MORE);
+    let moreFail = null;
+    for (let i = 0; i < 6 && !moreFail; i++){
+      let at = null; const t0 = Date.now();
+      while (Date.now() - t0 < 8000){ at = await moreAt(); if (at.gone || at.hit) break;
+        await page.evaluate(sel => { const b = document.querySelector(sel); if (b) b.scrollIntoView({ block: 'center' }); }, MORE); await page.waitForTimeout(150); }
+      if (at.gone) break;
+      if (!at.hit){ moreFail = { press: i + 1, at }; break; }
+      const before = at.cards;
+      try { await page.locator(MORE).first().click({ timeout: 8000 }); }
+      catch (e){ moreFail = { press: i + 1, err: String(e && e.message).split('\n')[0], at: await moreAt() }; break; }
+      /* the press is answered when more papers stand (or the button is gone): asked for, bounded */
+      await page.waitForFunction(n => document.querySelectorAll('#ig-paper .igw-card').length > n || !document.querySelector('#ig-wall [data-lh-more="wall"]'), before, { timeout: 8000 }).catch(() => {});
+    }
     const every = await page.evaluate(() => {
       const refOf = b => { const r = b.querySelector('.igw-ref'); if (r) return r.textContent.trim(); const c = getContract(b.getAttribute('data-ig-pick')); return c ? contractRef(c) : '(no contract on ' + (b.getAttribute('data-ig-pick') || '?') + ')'; };
       const want = regFiltered().map(c => contractRef(c));
       const got = [...document.querySelectorAll('#ig-paper .igw-card')].map(refOf);
       return { n: got.length, same: JSON.stringify(want) === JSON.stringify(got) };
     });
-    check('1a2 Show more brings the rest, in the same order, until every contract stands', every.n === all.want && every.same, JSON.stringify(every));
+    check('1a2 Show more brings the rest, in the same order, until every contract stands', !moreFail && every.n === all.want && every.same, JSON.stringify({ every, moreFail }));
     /* RETIRED 17 Nov 2026 (#762): 1b (each contract's number printed below its paper) and 1c (the count line over the
        papers says the book) — the new look's wall is drawn without a printed number and without the count-and-sort
        line ("the Wall's lines as drawn", index.html `#ct-place .ct-wall .igw-line{display:none}`); the foot's

@@ -1761,6 +1761,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document._pdHandWired = true;
   const mark = e => {
     const dock = e && e.target && e.target.closest ? e.target.closest('#ig-dock') : null; if (!dock) return;
+    /* JAMBO READS ONCE (owner, 27 Nov 2026; "Speaks first on upload once" stands): the press that asks for the one read
+       is not a hand to keep his words from — they are what that press asked for */
+    if (e.target.closest('[data-pd2-plan-read], [data-pd2-plan-usesug]')) return;
     const c = pdContract(); if (!c) return;
     pdHandLanded(c);
     _pdHand = { id: String(c.id), n: _pdLand.n };
@@ -10919,6 +10922,10 @@ function pd2FillSuggest(c, b){
     if (String(v == null ? '' : v).trim()) return { v: String(v), from: _pdT('pd2_nb_from_form') }; }
   let F = []; try { F = pdOgFacts(c); } catch (_){ F = []; }
   const f = F.find(x => x && String(x.key) === String(b.key));
+  /* OUR STANDARD IS OURS, NOT JAMBO'S READING (owner's yes, 18 Oct 2026, "Our position for <kind>"): since the form keeps
+     only the deal's details (28 Nov 2026), a paper's space carries our position here, said as ours */
+  if (f && f.read && f.read.words && f.from && f.from.std != null)
+    return { v: String(f.read.words), from: _pdT('pd2_fp_from_std', { what: f.from.std || _pdT('og_the_wording').toLowerCase() }) };
   if (f && f.read && f.read.words) return { v: String(f.read.words), from: _pdT('pd2_fp_from_read') };
   let u = null; try { u = (typeof contractBlankUsual === 'function') ? contractBlankUsual(c, b.key) : null; } catch (_){ u = null; }
   if (u && u.v) return { v: String(u.v), from: _pdTn('pd2_fp_from_usual', u.n || 0, { n: u.n || 0 }) };
@@ -11877,6 +11884,14 @@ function pdFillGo(id, key){
   /* FILLING IN IS NEVER ON THE SIGNING COPY (#762: "fill in" typed beside Before you sign stayed on that face): the face
      closes first, the paper comes back, then the one Fill in door */
   if (_pdSign && String(_pdSign) === String(id)) try { pdSignClose(); } catch (_){}
+  /* ASKED FROM ANOTHER PAGE OR ANOTHER CONTRACT'S PAPER (a typed "fill in MK-A2" on the Board, Jambo's door): Fill in
+     works on the paper in front, so this contract's paper is brought first and the one door runs once it stands —
+     else Fill in held this contract while another's paper (or the Board) stayed on screen, and nothing landed */
+  if (pd2On() && !pdFillPaperUp(id)){
+    if (pdOpenOnHome(id, 'copilot') === false) return false;
+    pdFillGoOnceUp(id, key, 0);
+    return true;
+  }
   /* not yet, or not ours to fill: said with its way forward, never the form in its place (a detail with no place on the
      paper still opens the form) */
   /* a detail of our record (the other party, the value, the start day, the signers) is ours on any paper, at any time:
@@ -11895,6 +11910,24 @@ function pdFillGo(id, key){
   }
   if (pd2On() && (!key || !pdFillGoFormOnly(id, key)) && pd2FillStart(id, key || '')) return true;
   return pdFillOpen(id, key ? { key } : {});
+}
+/* this contract's paper stands on Home: it is the one in front and its wording is drawn (#ig-paper's data-for) */
+function pdFillPaperUp(id){
+  const pc = pdContract(), host = typeof document !== 'undefined' ? document.getElementById('ig-paper') : null;
+  return !!(pc && String(pc.id) === String(id) && pdOnPaper() && host && !host.hidden && String(host.dataset.for || '').split(':')[0] === String(id));
+}
+/* the one door once the paper stands, asked for, bounded; a reader who went elsewhere meanwhile is never pulled back,
+   and a paper that never stands keeps the form as the door (said where the reader looks, as pdFillOpen lands it) */
+const PD_FILL_UP_MS = 100, PD_FILL_UP_TRIES = 60;
+function pdFillGoOnceUp(id, key, n){
+  if (pdFillPaperUp(id)) return pdFillGo(id, key);
+  const pc = pdContract(), op = (typeof intel === 'object' && intel) ? intel.opening : null;
+  /* still on its way (intel.opening, the whole record read first) is not "another contract" */
+  if ((typeof state !== 'undefined' && state && state.view !== 'dashboard') || (op && String(op.id) !== String(id))
+    || (n > 0 && !op && pc && String(pc.id) !== String(id))) return false;
+  if (n >= PD_FILL_UP_TRIES) return pdFillOpen(id, key ? { key } : {});
+  setTimeout(() => pdFillGoOnceUp(id, key, n + 1), PD_FILL_UP_MS);
+  return true;
 }
 function pd2FillKeyIsRecord(id, key){
   const c = (typeof getContract === 'function' && getContract(id)) || null; if (!c || !key) return false;

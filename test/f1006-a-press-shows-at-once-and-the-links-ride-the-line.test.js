@@ -82,7 +82,9 @@ describe('f1006 (1) a press shows at once', () => {
 
 describe('f1006 (2) the page links ride the line above Jambo\'s box', () => {
   test('2a "Jambo ›" carries the page links, at its right end, as the way back does', () => {
-    const ctx = { i18t: k => k, window: { jamboWaysHtml: (h, cls) => `<nav class="jb-ways ${cls}">${h.doors.join(',')}</nav>`, jamboWaysHere: () => ({ k: 'reads', doors: ['contracts', 'board'] }) } };
+    /* RE-POINTED 28 Nov 2026 (Jambo's status line, P-54: the press shows its dots while he works, jamboThinkingNow — its
+       own reading, stood in here as idle) */
+    const ctx = { i18t: k => k, jamboThinkingNow: () => false, window: { jamboWaysHtml: (h, cls) => `<nav class="jb-ways ${cls}">${h.doors.join(',')}</nav>`, jamboWaysHere: () => ({ k: 'reads', doors: ['contracts', 'board'] }) } };
     vm.createContext(ctx); vm.runInContext(fnBody(COMP, 'jamboFwdHtml'), ctx);
     const h = ctx.jamboFwdHtml({ on: true, host: 'list' });
     assert.match(h, /data-jb-fwd="list"[\s\S]*<\/button><span class="jb-door-sp"><\/span><nav class="jb-ways is-in-door">contracts,board<\/nav><\/div>$/);
@@ -95,6 +97,8 @@ describe('f1006 (2) the page links ride the line above Jambo\'s box', () => {
   });
   test('2c the sheet hides the row while a line stands above the box, and the foot keeps its top line', () => {
     assert.match(HTML, /\.jb-ways\.is-above-foot:has\(\+ \* \.jb-door:not\(\[hidden\]\)\)\{display:none\}/);
-    assert.match(HTML, /html\.lg-new \.jb-ways\.is-above-foot:has\(\+ \* \.jb-door:not\(\[hidden\]\)\) \+ :is\(\.igd-foot, \.jl-foot, \.st-jb-ask\)\{border-top-color:var\(--color-divider\)\}/);
+    assert.match(HTML, /html\.lg-new \.jb-ways\.is-above-foot:has\(\+ \* \.jb-door:not\(\[hidden\]\)\) \+ :is\(\.igd-foot, \.jl-foot, \.st-jb-ask\)\{border-top-color:var\(--color-divider\);border-top-width:1px\}/);
+    /* RE-POINTED 28 Nov 2026 (owner's pick: "Build the fading hairline", #1075): the line is drawn 1px where the row above
+       took it to 0, so the width is said with the colour */
   });
 });

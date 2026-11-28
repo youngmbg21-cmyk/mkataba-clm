@@ -110,14 +110,22 @@ const blocked = [];
       /* ---- Q2 · five tabs with a letter waiting ---- */
       await clean(); await ev(id => pdOpenOnHome(id, 'copilot'), reviewId);
       await until(() => document.querySelector('#ig-paper'));
-      await ev(id => openShareModal(getContract(id)), reviewId);
-      await until(() => document.querySelector('#modal-root .modal-in[data-sh-page]'));
+      /* the opening's own failure is kept for the FAIL line below (a thrown or refused opening, not a silent one) */
+      await ev(id => { window.__q2ShErr = null; try { const p = openShareModal(getContract(id)); if (p && typeof p.catch === 'function') p.catch(e => { window.__q2ShErr = String((e && e.message) || e); }); }
+        catch (e){ window.__q2ShErr = String((e && e.message) || e); } return true; }, reviewId);
+      const q2Modal = await until(() => document.querySelector('#modal-root .modal-in[data-sh-page]'));
       await until(() => document.querySelector('#ig-dock .igd-head [data-pd-tab="copilot"]'), undefined, 4000);
       await page.click('#ig-dock .igd-head [data-pd-tab="copilot"]').catch(() => {});
       const five = await until(() => document.querySelector('#ig-dock .igd-head [data-pd-send-back]'), undefined, 5000);
       await settle(); await shot('q2-five-tabs');
-      if (!five) check(`${at} · Q2 — the waiting letter's tab is drawn`, false, await ev(() => JSON.stringify({ modal: !!document.querySelector('#modal-root .modal-in[data-sh-page]'),
-        tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab], #ig-dock .igd-head button')].map(b => (b.getAttribute('data-pd-tab') || b.id || '') + ':' + b.textContent.trim().slice(0, 14)) })));
+      /* the evidence when it fails: did the letter ever open, is it held (pdSendHeld), still shown (pdSendShows), the paper
+         in front (pdOnPaper), what the opening threw, what the toasts said, and the tabs as drawn */
+      if (!five) check(`${at} · Q2 — the waiting letter's tab is drawn`, false, await ev(m0 => { const c = (typeof pdContract === 'function' && pdContract()) || null;
+        const f = (fn) => { try { return typeof window[fn] === 'function' ? window[fn]() : 'n/a'; } catch (e){ return 'threw: ' + e.message; } };
+        return JSON.stringify({ modalSeen: m0, modal: !!document.querySelector('#modal-root .modal-in[data-sh-page]'), sendface: !!document.getElementById('pd-sendface'),
+          held: f('pdSendHeld'), shows: f('pdSendShows'), onPaper: f('pdOnPaper'), paper: c ? c.id : null, loaded: c ? c._loaded !== false : null, shErr: window.__q2ShErr || null,
+          toasts: [...document.querySelectorAll('#toast-root [data-toast-msg]')].map(x => x.getAttribute('data-toast-msg').slice(0, 120)), view: state.view, w: innerWidth,
+          tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab], #ig-dock .igd-head button')].map(b => (b.getAttribute('data-pd-tab') || b.id || '') + ':' + b.textContent.trim().slice(0, 14)) }); }, q2Modal));
       else {
         const m = await ev(() => { const hd = document.querySelector('#ig-dock > .igd-head'), dock = document.querySelector('#ig-dock').getBoundingClientRect();
           const tabs = [...hd.querySelectorAll(':scope > .pd-tab')].map(t => { const w = t.querySelector('.pd-tab-w') || t, r = document.createRange(); r.selectNodeContents(w);

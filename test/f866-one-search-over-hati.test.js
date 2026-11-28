@@ -67,8 +67,10 @@ describe('f866 (2) a passage of the wording, and where it sits', () => {
     assert.deepEqual(r.hits.map(x => [x.kind, x.title]), [['party', 'Naivas Supermarkets']]);
   });
   test('nothing found is an empty answer with the words it looked for, never an error', async () => {
-    const r = await find(W.admin, 'zebra crossing');
-    assert.deepEqual([r.hits.length, r.total, r.searched], [0, 0, ['zebra', 'crossing']]);
+    /* RE-POINTED 28 Nov 2026: the Handbook's 0.2 now says "choosing", and the search forgives a slip of two letters, so
+       "crossing" found it; two words with no near neighbour anywhere in HaTi keep the claim */
+    const r = await find(W.admin, 'zebra xylophone');
+    assert.deepEqual([r.hits.length, r.total, r.searched], [0, 0, ['zebra', 'xylophone']]);
   });
 });
 

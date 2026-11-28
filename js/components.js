@@ -1592,7 +1592,7 @@ function jamboStepSay(tool, input){
     const id = String((input && (input.id || input.ref)) || '').trim();
     let c = null; try { c = id && typeof window.getContract === 'function' ? window.getContract(id) : null; } catch (_){ c = null; }
     const ref = c ? String(c.contractNo || c.id) : id.slice(0, 24);
-    if (ref) vars = { ref }; else k = 'jb_st_read_one';
+    if (ref) vars = { ref }; else k = 'jb_st_read_any';
   }
   jamboStatusSet(k, vars);
 }
