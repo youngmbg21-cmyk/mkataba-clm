@@ -23077,3 +23077,10 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 
 ## Noticed, not fixed (28 Nov 2026, walk me through round)
 - CLAUDE.md is 122 KB, past its own "keep it under about 80 KB" line; trimming needs the owner's yes, so it was not trimmed in this round.
+- Noticed, not fixed (28 Nov 2026): f148 "no Swedish value is a forgotten copy of the English" is red on main for `ca_ck_h_status` (same in both books).
+- Noticed, not fixed (28 Nov 2026): f1241 counts 835 dead CSS rules on main against its limit of 831 (red before the one-press change; unchanged by it).
+
+## Noticed, not fixed (28 Nov 2026, while fixing B-3 and B-4)
+- A plain-text contract loses the empty line between clauses when Fill in's answers are written in ("…\n\n2. Payment" becomes "…\n2. Payment"); the words are all there. Not changed.
+- test/f672-jambos-words.test.js (7) "the word reader, the trail and the "/" rows call no route" is red on main as well; not this change.
+- Opening a contract's Plan or Dossier tab with no AI connection sends POST /api/ai/breakdown (502 in a test copy) on a signed contract too; not traced.

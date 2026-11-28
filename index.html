@@ -18165,9 +18165,6 @@
   #na-root.na-one .na-lr-used{flex:none;font-size:var(--t-label);color:var(--color-neutral-600);white-space:nowrap;padding-top:2px}
   #na-root.na-one .na-read-h,#na-root.na-one .na-card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
   #na-root.na-one .na-read-h b{font-size:var(--t-body);font-weight:var(--w-strong);color:var(--color-text)}
-  #na-root.na-one .na-ask-r{display:flex;align-items:center;gap:14px;min-width:0}
-  #na-root.na-one .na-fill{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-  #na-root.na-one .na-fill em{font-style:normal;color:var(--color-neutral-600);font-weight:400}
   #na-root.na-one .na-kt-h,#na-root.na-one .na-kt-r{display:grid;grid-template-columns:160px minmax(0,1fr) minmax(0,240px);column-gap:14px;align-items:center}
   #na-root.na-one .na-kt-h{padding:6px 4px;border-bottom:1px solid var(--rule);font-size:12.5px;font-weight:var(--w-label);color:var(--color-neutral-600)}
   #na-root.na-one .na-kt-r{padding:8px 4px;border-bottom:1px solid var(--rule-faint);min-height:44px}
@@ -18199,7 +18196,7 @@
   #na-root.na-one:not(.is-picked) #na-card{display:none}
   #na-root.na-one:not([data-paper="theirs"]) #na-theirs{display:none}
   #na-root.na-one.is-picked :is(#wz-pick,#na-read){display:none}
-  #na-root.na-one[data-paper="theirs"] :is(#wz-pick,#na-card,#dr-read){display:none}
+  #na-root.na-one[data-paper="theirs"] :is(#wz-pick,#na-card){display:none}
   /* what was read from the words stands on Their paper too (as drawn, 24 Oct 2026), picked or not */
   #na-root.na-one.is-picked[data-paper="theirs"] #na-read{display:block}
   /* -- below 1100px wide (narrower than any of the owner's three screens) the two halves stand docked
@@ -21526,7 +21523,7 @@
   html.lg-new #na-root.na-one .na6-used{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:var(--t-label);color:var(--color-quiet)}
   html.lg-new #na-root.na-one .na6-used i{display:block;flex:none;width:56px;height:4px;border-radius:999px;background:linear-gradient(90deg,var(--sd) var(--p),var(--color-neutral-100) var(--p))}
   html.lg-new #na-root.na-one .na6-yw{font-family:var(--font-sans);font-style:normal;font-size:var(--t-micro);color:var(--color-quiet)}
-  html.lg-new #na-root.na-one:is([data-paper="theirs"],[data-paper="kept"]) :is(.na-askbox,.na-ask-r){display:none}
+  html.lg-new #na-root.na-one:is([data-paper="theirs"],[data-paper="kept"]) :is(.na-askbox,.na-jb-say){display:none}
   html.lg-new #na-root.na-one:is([data-paper="theirs"],[data-paper="kept"]) #wz-pick{display:none}
   html.lg-new #na-root .na6-np{max-width:none}
   html.lg-new #na-root .na6-np-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -25921,7 +25918,7 @@
   html.lg-new .cl-wins{padding-top:var(--s-2)}
   /* FROM SCRATCH, THE NEW AGREEMENT PAGE'S THIRD TAB (owner, 14 Nov 2026): its own page in the sheet, the four starts as one quiet list; the sheet's other parts and Create step aside while it is chosen */
   html.lg-new #na-root.is-newpaper #na-body > :not(#na-words){display:none}
-  html.lg-new #na-root.is-newpaper #na-words > :not(.na-ask-top):not(#na-np), html.lg-new #na-root.is-newpaper .na-ask-r{display:none}
+  html.lg-new #na-root.is-newpaper #na-words > :not(.na-ask-top):not(#na-np){display:none}
   html.lg-new .na-np{display:flex;flex-direction:column;gap:var(--s-2);margin-top:var(--s-4);max-width:640px}
   html.lg-new .na-np[hidden]{display:none}
   html.lg-new .na-np.is-start{max-width:none}
@@ -26111,7 +26108,7 @@
   html.lg-new .nso-pgno{font-family:var(--font-body);font-size:var(--t-label);color:var(--color-neutral-400);text-align:right;margin-top:8px}
   /* THEIR PAPERS YOU KEPT, on the Their paper tab; a kept paper chosen shows the card under it, the drop steps aside */
   html.lg-new #na-root.na-one[data-paper="kept"] #na-theirs{display:block}
-  html.lg-new #na-root.na-one[data-paper="kept"] :is(.na-drop,#na-read,#dr-read,#wz-pick){display:none}
+  html.lg-new #na-root.na-one[data-paper="kept"] :is(.na-drop,#na-read,#wz-pick){display:none}
   html.lg-new #na-root.na-one:not([data-paper="kept"]) .na-kept-new{display:none}
   html.lg-new .na-kept{display:flex;flex-direction:column;gap:6px;margin-bottom:var(--s-3)}
   html.lg-new .na-kept-lead{margin:0;font-size:var(--t-body);color:var(--color-quiet)}
@@ -27300,7 +27297,6 @@
   html.lg-new:not(#_) #modal-root #na-root.na-one > .na-body > :is(.na-field, .na-rail, .na-card, #dr-out){padding:0;border:0;border-radius:0;box-shadow:none;background:none;margin:0}
   html.lg-new:not(#_) #na-root.na-one .na-ask-top{margin:14px 0 14px;border-bottom:1px solid var(--color-divider);align-items:flex-end}
   html.lg-new:not(#_) #na-root.na-one .na-ask-top .na-hint{display:none}
-  html.lg-new:not(#_) #na-root.na-one .na-ask-top .na-fill{font-size:12.5px;padding-bottom:10px}
   html.lg-new:not(#_) #na-root.na-one .na-ptabs{gap:22px;margin-bottom:-1px}
   /* THE TABS STAY WITH THE TITLE (owner, 26 Nov 2026: the tabs slid up half-hidden under "New agreement" once the sheet
      scrolled): the tab row holds at the top of the sheet's scroller, on the sheet's own white, and the form scrolls under it */
@@ -27363,6 +27359,20 @@
   html.lg-new:not(#_) #na-root.na-one .na-src-need > i{width:8px;height:8px;border-radius:50%;background:var(--st-amber-dot)}
   html.lg-new:not(#_) #na-root.na-one .na-q1{font-size:12.5px;color:var(--color-text)}
   html.lg-new:not(#_) #na-root.na-one .na-q1 mark{background:var(--st-green-bg);color:inherit;border-radius:2px;padding:0 2px}
+  /* ONE PRESS (owner's pick "The Legora + Stripe way", 28 Nov 2026): Jambo's part of the press in violet — the line
+     under the box while he reads, a box waiting for him, the words he read a fact from, his badge where none */
+  html.lg-new:not(#_) #na-root.na-one .na-jb-say{display:flex;align-items:center;gap:8px;margin:7px 0 0 22px;font-size:13px;line-height:1.4;color:var(--color-neutral-400)}
+  html.lg-new:not(#_) #na-root.na-one .na-jb-say[hidden]{display:none}
+  html.lg-new:not(#_) #na-root.na-one:is([data-paper="theirs"],[data-paper="kept"]) .na-jb-say{display:none}
+  html.lg-new:not(#_) #na-root.na-one .na-jb-dots{display:inline-flex;gap:3px}
+  html.lg-new:not(#_) #na-root.na-one .na-jb-dots i{width:4px;height:4px;border-radius:50%;background:var(--st-violet-fg);animation:jb-busy 1.2s ease-in-out infinite}
+  html.lg-new:not(#_) #na-root.na-one .na-jb-dots i:nth-child(2){animation-delay:.2s}
+  html.lg-new:not(#_) #na-root.na-one .na-jb-dots i:nth-child(3){animation-delay:.4s}
+  html.lg-new:not(#_) #na-root.na-one .na-q1.is-jb mark{background:var(--st-violet-bg)}
+  html.lg-new:not(#_) #na-root.na-one .na-src-jb{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:1px 9px;font-size:12.5px;background:var(--st-violet-bg);color:var(--st-violet-fg);white-space:nowrap}
+  html.lg-new:not(#_) #na-root.na-one .na-src-jb::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  html.lg-new:not(#_) #na-root.na-one .na-kt-r.is-jb-wait :is(input,textarea)::placeholder{color:var(--st-violet-fg);opacity:1}
+  @media (prefers-reduced-motion:reduce){html.lg-new:not(#_) #na-root.na-one .na-jb-dots i{animation:none}}
   html.lg-new:not(#_) #na-root.na-one .na6-yw{font-size:12.5px;color:var(--color-neutral-400)}
   html.lg-new:not(#_) #na-root.na-one #na-theirs .na-drop{margin:0;padding:34px 24px;gap:6px;border:1.5px dashed var(--color-neutral-300);border-radius:var(--radius);color:var(--color-neutral-400)}
   html.lg-new:not(#_) #na-root.na-one #na-theirs .na-drop-ic{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--color-neutral-300);border-radius:10px;color:var(--accent-ink)}
@@ -27402,6 +27412,10 @@
   html.lg-new:not(#_) #ig-dock .na6-p .na6-nr:not(.is-done) b{color:var(--st-amber-fg)}
   html.lg-new:not(#_) #ig-dock .na6-p .na6-said{margin:0;font-family:var(--font-title);font-size:13.5px;line-height:1.5;color:var(--color-text)}
   html.lg-new:not(#_) #ig-dock .na6-p .na6-said mark{background:var(--st-green-bg);color:inherit;border-radius:2px;padding:0 2px}
+  html.lg-new:not(#_) #ig-dock .na6-p .na6-said mark.is-jb{background:var(--st-violet-bg)}
+  html.lg-new:not(#_) #ig-dock .na6-p .jov5-ring,html.lg-new:not(#_) #ig-dock .na6-p .jov5-ring svg{width:56px;height:56px}
+  html.lg-new:not(#_) #ig-dock .na6-p .na6-nr.is-jb-wait b{color:var(--st-violet-fg)}
+  html.lg-new:not(#_) #ig-dock .na6-p .na6-nr.is-jb-wait>i{background:var(--st-violet-fg)}
   html.lg-new:not(#_) #ig-dock .na6-p .na6-readn{margin:0;font-size:12.5px;color:var(--color-neutral-400)}
   html.lg-new:not(#_) #ig-dock .na6-p .na6-tl{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column}
   html.lg-new:not(#_) #ig-dock .na6-p .na6-tl li{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;padding-bottom:12px;font-size:13px;line-height:1.45;color:var(--color-neutral-400)}

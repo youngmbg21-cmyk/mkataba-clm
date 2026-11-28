@@ -41072,7 +41072,7 @@ ellipsis. Built: a short name written for every step in both books (`short`), pr
 are gone; the step says about how long is left (reading at 180 words a minute plus 20 seconds a step); every other step's name
 opens its whole sentence in place; the start says how long and that nothing happens until you press; the end lists every step.
 The owner's words, then: "Build end to end and you are not allowed to cut corners. Draw as built and tell me where you did not
-build as drawn. Do not merge until I say so." f1279.
+build as drawn. Do not merge until I say so." f1282.
 
 ## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL (28 Nov 2026, doors, lights, Why?, then and now, pictures, the weekly walk)
 From the same request ("the attached image should be beautiful and with traffic lights"; the drawn list: walk through any chart,
@@ -41084,4 +41084,37 @@ Why? under days to sign; then and now per value stream (the monthly pictures kee
 be built — said in the round's report); Copy picture; the weekly walk as one quiet news row in the bell. Not built as drawn and
 said so in the report: the Board's own per-card target lines are not read by lessons (a Board target belongs to one card, not to
 a measure); "with us / with the other side" days in Why? (HaTi does not record them per contract); the bell row's own Not this
-week (it sits in the walk's controls instead, the bell's rows carry one press). f1280, f1281.
+week (it sits in the walk's controls instead, the bell's rows carry one press). f1283, f1284.
+## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS — ONE PRESS FILLS THE FORM (owner, 28 Nov 2026)
+The owner asked what "Let Jambo fill the form" did, then how Enter differed ("what if you just type … and press enter?"), then: "Merge them into one press, draw the options". Four ways were drawn on a photo of the sheet as it stood (SAP: a Source column; Legora: wait for Jambo, every fact quoted; Stripe: instant match then Jambo's gaps with a violet badge; Legora + Stripe: Stripe's frame with every fact quoted). The owner: "The Legora + Stripe way, build as drawn".
+Built: the green press and its "Your words are read without AI" hint left the ask box; the arrow/Enter still matches the words at once (caDraftRun → caDraftForm, no model), and in the same press the sheet asks Jambo (POST /api/ai/draft) for the paper already chosen (else among the closest) and writes ONLY boxes still empty; the route now asks for and returns each answer's `quote`, kept only where it is a substring of the sentence (else ''), so nothing is shown as the reader's words that they did not type. While he reads, "Matched at once · Jambo is filling the gaps" under the box and "Jambo is reading…" in owed rows; done, his quotes are violet beside the free reading's green, in the rows and in the panel's sentence ("N details read from it · M by Jambo"); a failure leaves the match with one grey line; no Jambo connected = the panel says "Read without AI · Jambo is not connected here". Panel head is a ring + "N of M ready" + the paper (jov5 `ringBare`). Spend only on the asking press (`fillNow`), never on a sheet opened again from the card.
+Kept against the drawing, asked at the side-by-side: the After Create timeline keeps its first stop "Create · nothing is made until you press it" (the 22 Nov 2026 ruling: the same timeline on every tab); the drawn "Their email: type it here" stays "—, can wait until Fill in" because the paper does not owe it now (the drawn row stood for any owed row; owed rows do say "type it here, or say it in the box" once Jambo is done).
+f1241's dead-rule count: 835 on main (red, over 831), 835 after this change (.na-fill's and .na-ask-r's rules went with their parts).
+## STANDING LESSONS — READING MUST NOT WRITE: B-3 AND B-4 (28 Nov 2026)
+The owner asked to fix B-3 and B-4 from the bug sweep.
+B-3 ("Fill in's answers may not reach the wording on plain-text contracts"): measured in a browser, NOT A FAULT. Every commit
+goes through `negoCommitBody` → `negoFillsBody`; a plain-text contract's answers reach `c.redlineText` exactly as a rich one's.
+`negoCommitText`, which the BUGLOG line named, has no caller left. Nothing changed.
+B-4 ("a save was refused while only reading"): traced. The Send screen, opened on a signed contract with no stored
+negotiation, asked `negoChangeSummary`, `negoAllChanges` and `negoChanges` (via `reviewWithheldIds` → `negoUnsentAsks`), each
+calling `negoInit`, which set up a negotiation on the screen's copy. Opening Notes then stamps the reader's read mark and
+saves; the save carried the made-up negotiation and the server refused it (409, "negotiation cannot be changed after
+signature"). Fix: the two Send-screen readers read RAW; `negoInit` on an executed record (`negoExecuted`) makes its
+negotiation not enumerable, so the readers still get one and no save, copy or link carries it. Measured: the 409 gone. f1279.
+
+## Scope rules — FIX EVERY BUG YOU COME ACROSS (owner, 28 Nov 2026)
+The owner, on reading why the pop-up and Back faults had only been patched where asked ("the house rules say to fix only
+what you ask and note everything else in the bug log"): "change this house rule to fix bugs when you come across them".
+Reverses the 24 Aug 2026 rule. What it replaced, verbatim:
+- Do only what the current request asks. Nothing else.
+- If you notice a separate problem (broken test, bad code, missing file, outdated dependency): DO NOT fix it. Write one
+  line in BUGLOG.md under "Noticed, not fixed" and carry on with the original task.
+- Broken tests that were already failing before this session are not your problem. Leave them red.
+- At the end, list anything you touched that was outside the request. If that list isn't empty, you broke this rule.
+- (auto pilot) "a fault outside the task still goes to BUGLOG.md." (parking lot) "Faults Claude notices still go to
+  BUGLOG.md." (six questions) "extra findings are BUGLOG lines."
+- THE OWNER'S OWN WORDS, 24 Aug 2026. They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this
+  says do not fix the other things you find on the way. The finding still gets one line in BUGLOG.md, never a fix.
+Kept: build only what is asked (no unasked features, pages or design changes); a fix needing a design choice or the
+owner's ruling is asked. Parking-lot work orders saved before today (e.g. P-23 step 6) keep their words as given; the
+new rule governs over them.

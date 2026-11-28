@@ -1,5 +1,5 @@
 'use strict';
-/* f1281 — THEN AND NOW, A DRAWING AS A PICTURE, AND THE WEEKLY WALK BEHIND THE BELL (owner, 28 Nov 2026: "Build end to
+/* f1284 — THEN AND NOW, A DRAWING AS A PICTURE, AND THE WEEKLY WALK BEHIND THE BELL (owner, 28 Nov 2026: "Build end to
    end and you are not allowed to cut corners").
    (1) THEN AND NOW: live contracts per value stream in the monthly picture the server kept against today's, the
        change written on every row ("12 → 15 · +3"), the stream that moved most in the accent, a key in words. The
@@ -50,7 +50,7 @@ function world(o){
   return { win, calls, user };
 }
 
-describe('f1281 (1) then and now', () => {
+describe('f1284 (1) then and now', () => {
   test('a drawing the plan can name, read per stream against today, the change written', () => {
     assert.ok(WP.walkShowOf('then_now'), 'in the drawings list, both hosts');
     const { win } = world();
@@ -81,7 +81,7 @@ describe('f1281 (1) then and now', () => {
   });
 });
 
-describe('f1281 (2) every drawing can be copied as a picture', () => {
+describe('f1284 (2) every drawing can be copied as a picture', () => {
   test('a link under every drawing; a said message has none', () => {
     const { win } = world();
     const L = { id: 'L', title: 'T', steps: [{ say: 'a', board: win.lessonBoard('stages') }, { say: 'b', board: { type: 'say', lk: 'ls_empty' } }] };
@@ -97,7 +97,7 @@ describe('f1281 (2) every drawing can be copied as a picture', () => {
   });
 });
 
-describe('f1281 (3) the weekly walk behind the bell', () => {
+describe('f1284 (3) the weekly walk behind the bell', () => {
   test('due until this week\'s is done or put off; a walk started and left stays offered', () => {
     const wk = world().win.lessonWeekKey();
     assert.match(wk, /^\d{4}-W\d{2}$/);
@@ -150,7 +150,7 @@ describe('f1281 (3) the weekly walk behind the bell', () => {
   });
 });
 
-test('f1281 (4) every new word in both books', () => {
+test('f1284 (4) every new word in both books', () => {
   for (const k of ['ls_h_then_now', 'ls_then_today', 'ls_then_most', 'ls_then_where', 'ls_then_wait', 'ls_then_none', 'ls_then_no_month', 'ls_pic', 'ls_pic_copied',
     'ls_pic_saved', 'ls_pic_failed', 'ls_pic_target', 'ls_week_title', 'ls_week_s1', 'ls_week_s1_first', 'ls_week_s2', 'ls_week_s2_read', 'ls_week_s3', 'ls_h_since',
     'ls_week_skip', 'ls_week_skipped', 'al_week_walk']) assert.equal((I18N.match(new RegExp('^    ' + k + ': ', 'mg')) || []).length, 2, k);

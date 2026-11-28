@@ -454,7 +454,7 @@ describe('f270 (9) the route', () => {
     const r = await ask(W.admin, { sentence: 'Two-year supply agreement with Nandi Dairy, 45-day payment', candidates: CANDS });
     assert.equal(r.templateId, 'RM');
     assert.match(r.why, /supply/i);
-    assert.deepEqual(r.fields, [{ key: 'counterparty', value: 'Nandi Dairy' }, { key: 'payDays', value: '45' }]);
+    assert.deepEqual(r.fields, [{ key: 'counterparty', value: 'Nandi Dairy', quote: '' }, { key: 'payDays', value: '45', quote: '' }]);
     assert.equal(ai.calls.length, 1, 'one press, one call');
   });
 
@@ -501,7 +501,7 @@ describe('f270 (9) the route', () => {
     ai.script(tool({ templateId: 'ND', why: '', fields: [
       { key: 'counterparty', value: 'First' }, { key: 'counterparty', value: 'Second' }] }));
     const r = await ask(W.admin, { sentence: 'An NDA', candidates: CANDS });
-    assert.deepEqual(r.fields, [{ key: 'counterparty', value: 'First' }]);
+    assert.deepEqual(r.fields, [{ key: 'counterparty', value: 'First', quote: '' }]);
   });
 
   /* THE ORDER OF THE TWO FILTERS IS THE CLAIM. De-duplicated first, a blank
@@ -512,7 +512,7 @@ describe('f270 (9) the route', () => {
     ai.script(tool({ templateId: 'ND', why: '', fields: [
       { key: 'counterparty', value: '   ' }, { key: 'counterparty', value: 'Nandi Dairy' }] }));
     const r = await ask(W.admin, { sentence: 'An NDA', candidates: CANDS });
-    assert.deepEqual(r.fields, [{ key: 'counterparty', value: 'Nandi Dairy' }]);
+    assert.deepEqual(r.fields, [{ key: 'counterparty', value: 'Nandi Dairy', quote: '' }]);
   });
 
   test('no sentence and no candidates are each refused before anything is spent', async () => {

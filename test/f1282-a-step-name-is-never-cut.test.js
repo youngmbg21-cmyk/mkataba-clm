@@ -1,5 +1,5 @@
 'use strict';
-/* f1279 — A STEP'S NAME IS NEVER CUT, AND THE WALK SAYS WHERE IT IS (owner, 28 Nov 2026: "fix the issue highlighted
+/* f1282 — A STEP'S NAME IS NEVER CUT, AND THE WALK SAYS WHERE IT IS (owner, 28 Nov 2026: "fix the issue highlighted
    where the sentence is not finished"; "Walk me through should be the best possible feature in Hati … absolute
    clarity"; "Build end to end and you are not allowed to cut corners").
    (1) Every Handbook step carries its own short name in both books (`short`), short enough to read at a glance and
@@ -20,7 +20,7 @@ const { buildWorld } = require('./world');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const world = lang => { const W = buildWorld({ handbookView: true }).win; W.newLookOn = () => true; if (lang) W.langSet(lang, { quiet: true, local: true }); return W; };
 
-test('f1279 (1) every step has a short name in both books: short, distinct in its chapter, never "…"', () => {
+test('f1282 (1) every step has a short name in both books: short, distinct in its chapter, never "…"', () => {
   const W = world(); const bad = [];
   for (const c of W.HANDBOOK_CHAPTERS){
     const seen = { en: new Set(), sv: new Set() };
@@ -39,7 +39,7 @@ test('f1279 (1) every step has a short name in both books: short, distinct in it
   assert.deepEqual(bad, []);
 });
 
-test('f1279 (2) both timelines print the name whole; a step without one prints its first clause whole, never chopped', () => {
+test('f1282 (2) both timelines print the name whole; a step without one prints its first clause whole, never chopped', () => {
   for (const lang of ['en', 'sv']){
     const W = world(lang); const plain = v => W.hbkPlainOf(v, lang, (kind, key) => kind === 'ui' ? W.hbkLabel(key) : W.hbkDoorInfo(key).word);
     for (const c of W.HANDBOOK_CHAPTERS) (c.how || []).forEach(h => {
@@ -59,7 +59,7 @@ test('f1279 (2) both timelines print the name whole; a step without one prints i
   assert.doesNotMatch(I, /\.teach-tl-i span\{[^}]*(ellipsis|nowrap)/, 'the walk\'s stylesheet cuts nothing');
 });
 
-test('f1279 (3) the step: its whole sentence, the time left, and every other step a press that opens it in place', () => {
+test('f1282 (3) the step: its whole sentence, the time left, and every other step a press that opens it in place', () => {
   const W = world('en'); const c = W.HANDBOOK_CHAPTERS.find(x => x.k === '2.4'); const steps = W.teachWalkSteps(c);
   const d = W.document.createElement('div'); d.innerHTML = W.teachStepHtml(c, 5, steps, '');
   assert.equal(d.querySelector('.teach-say').textContent.replace(/\s+/g, ' ').trim(), W.teachPlain(steps[4]).replace(/\s+/g, ' ').trim(), 'the current step whole');
@@ -79,7 +79,7 @@ test('f1279 (3) the step: its whole sentence, the time left, and every other ste
   assert.ok(W.teachMinutes(steps) >= W.teachMinutes(steps.slice(4)) && W.teachMinutes([steps[0]]) >= 1, 'the estimate grows with the steps, never under a minute');
 });
 
-test('f1279 (4) the start says how long and that nothing happens until you press; the end lists every step walked', () => {
+test('f1282 (4) the start says how long and that nothing happens until you press; the end lists every step walked', () => {
   const W = world('en'); const c = W.HANDBOOK_CHAPTERS.find(x => x.k === '2.4');
   const h = W.document.createElement('div'); h.innerHTML = W.teachHowTurn('2.4').html;
   assert.match(h.querySelector('.teach-how-time').textContent, /^About \d+ min\. .*nothing happens until you press it\.$/);

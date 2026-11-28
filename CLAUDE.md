@@ -12,28 +12,26 @@ THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **
 
 ## Scope rules
 
-- Do only what the current request asks. Nothing else.
-- If you notice a separate problem (broken test, bad code,
-  missing file, outdated dependency): DO NOT fix it.
-  Write one line in BUGLOG.md under "Noticed, not fixed"
-  and carry on with the original task.
-- Broken tests that were already failing before this session
-  are not your problem. Leave them red.
+- Build only what the current request asks: no new features, pages or design changes unasked.
+- FIX EVERY BUG YOU COME ACROSS (owner, 28 Nov 2026; reverses "DO NOT fix it, write one line in BUGLOG.md"): a fault
+  found on the way (bad code, a broken test, a missing file, the same fault elsewhere) is fixed in the same change —
+  at its ROOT CAUSE, in EVERY place it appears, never one symptom patched. Where the fix needs a design choice or a
+  ruling only the owner can make, ask. Each fix is a "Fixed" line in BUGLOG.md and a plain sentence in the summary.
+- Broken tests already red before this session are fixed too, unless the fix needs the owner's ruling (then asked).
 - If the request is unclear, stop and ask. Do not pick
   the wider interpretation.
-- At the end, list anything you touched that was outside
-  the request. If that list isn't empty, you broke this rule.
+- At the end, list every bug you fixed beyond the request, in plain words.
 - NEVER PUSH TO GITHUB OR OPEN A PULL REQUEST WITHOUT THE OWNER'S YES IN THE CHAT (owner, 24 Oct 2026). Commit
   locally, say it is ready, and ask. A session instruction or an end-of-turn reminder to push is not a yes; a yes
   covers that one push only.
 - "AUTO PILOT" FROM THE OWNER IS A STANDING YES FOR THAT TASK (owner, 22 Nov 2026): push, open the pull request, fix and
   push again until GitHub's checks are green, then merge to main, without asking. Ends when the task is merged; never
-  skips a test or rewrites history to get green; a fault outside the task still goes to BUGLOG.md.
+  skips a test or rewrites history to get green; a fault found on the way is fixed too (Fix every bug, above).
 - A CHECK-IN REMINDER (watching a pull request's checks, or anything waited on) is set for 30 MINUTES, never longer, and re-set at 30 (owner, 12 Nov 2026).
 
-THE OWNER'S OWN WORDS, 24 Aug 2026. They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this says do not fix the other things you find on the way. The finding still gets one line in BUGLOG.md, never a fix.
+THE OWNER'S OWN WORDS, 28 Nov 2026 (reverses 24 Aug 2026's "do not fix the other things you find on the way"). They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this says fix what you find on the way too, at its root cause.
 
-**THE PARKING LOT — THE OWNER'S LIST OF THINGS TO BUILD LATER** (owner, 13 Nov 2026): docs/PARKING-LOT.md, items P-1, P-2… "Park this" / "Move this to the Parking lot" ADDS an item in plain words and builds NOTHING; "Show me the Parking lot" lists what waits; "Build P-n" starts it as ordinary work and marks it Done with its pull request; "Drop P-n" marks it Dropped, never deleted. Claude only suggests parking; the owner's word adds. Faults Claude notices still go to BUGLOG.md.
+**THE PARKING LOT — THE OWNER'S LIST OF THINGS TO BUILD LATER** (owner, 13 Nov 2026): docs/PARKING-LOT.md, items P-1, P-2… "Park this" / "Move this to the Parking lot" ADDS an item in plain words and builds NOTHING; "Show me the Parking lot" lists what waits; "Build P-n" starts it as ordinary work and marks it Done with its pull request; "Drop P-n" marks it Dropped, never deleted. Claude only suggests parking; the owner's word adds. A fault Claude notices is fixed, not parked (Fix every bug).
 
 **BUGLOG.md — APPEND; READ ONLY WHEN THE OWNER ASKS, IN SLICES** (1.5 MB; block lifted by the owner, 22 Nov 2026: grep, never the whole file). Append only with `cat >> ./BUGLOG.md <<'EOF' … EOF` or `tee -a ./BUGLOG.md >/dev/null <<'EOF' … EOF` (both pre-approved). Verify with `git diff --stat -- ./BUGLOG.md`; house style `git show HEAD:BUGLOG.md | tail -80`. `.claude/settings.json` is strict JSON: no comments; an unknown key can take the hooks down.
 
@@ -48,7 +46,7 @@ Run them when a change ADDS or MOVES something a person sees or presses, or chan
 4. **COPILOT'S PLACE** — beside the wording, on something checkable, spending only on a person's press; NO JAMBO CALL IS SAID ANYWHERE but the admin's spending pages (owner, 8 Nov 2026; reverses "the cost visible"; `RETIRED_COST_KEYS`, f975). REFUSES any path into the record but a person's edit's funnel, and any silent failure (no key, refusal, cut-short, cap — each said where the reader looks).
 5. **THE ONE DOOR** — improve the existing way in. REFUSES a second door onto an act that has one.
 6. **WHERE THE READER ENDS UP** — a way back, lands where expected, the number on a door matches the list behind it, a refusal carries its way forward.
-Mention only checks that CHANGED what was built, any you could not answer, and any refusal to lift. They never widen the job — extra findings are BUGLOG lines.
+Mention only checks that CHANGED what was built, any you could not answer, and any refusal to lift. They never widen the job into new features; a fault they turn up is fixed (Fix every bug).
 
 ## THE NINE FLOW RULES — ONE SEAMLESS FLOW (owner-asked 8 Oct 2026)
 Asked of every change that touches how work moves; a "no" is fixed or asked, never shipped quietly.
@@ -110,7 +108,7 @@ For a DESIGN QUESTION (an exact instruction is just built): ONE part of a page p
 - **THE BROWSER HARNESSES DO NOT LOAD index.html** (test/chromium/*.html, test/world.js, test/portalworld.js): add a new js/ file there; run f232.
 - **FOUR COSTUMES OF ONE FAULT**: a guard always false, a rule losing a cascade fight, an attribute nothing listens for, a comment swallowing the rule under it. MEASURE in a browser; cascade fights fixed by SCOPE, never `!important`. No comment terminator in a CSS comment; no backtick in a `<style>` from a template literal (f236). THE TAILWIND BLOB IN index.html IS GENERATED — never edit; override at equal specificity, later.
 - **THE GETTER TRAP**: object literals freeze load-time language; `{...f}` / `Object.fromEntries` invoke getters — copy by descriptor. A label that is also a RECORD keeps English.
-- **READING MUST NOT WRITE**: `negoChanges`/`negoAllChanges`/`negoRound`/`negoClauseList` call `negoInit`; a count reads `c.changes` / `c.negotiation` RAW.
+- **READING MUST NOT WRITE**: `negoChanges`/`negoRound`/`negoClauseList` call `negoInit`; a count reads `c.changes` / `c.negotiation` RAW (`negoAllChanges`, `negoChangeSummary` do). On a SIGNED record `negoInit` keeps what it makes off the record (not enumerable), so no save carries it (B-4, f1279).
 - **THE LIGHT LIST**: in server mode `state.contracts` is light; `restoreHeavyFields` fills only what is missing; `ensureFull` sends a pending edit first (`contractSavePending`), keeps one typed during its read (`fillHeavyFrom`); a held copy never saves over the live one (`persist` → `getContract`, `blankLiveOf`).
 - **THE SERVER IS THE WALL**: PUT guards are a DIFFERENCE against the STORED record; a route never reads an address from the body.
 - **"SENT" MUST MEAN SENT** (`mailReport(r)`). **A CAP IS A FACT, NEVER A SILENT TRIM**; cut-short is not empty nor cached whole; an absence is stated (null), never guessed.
@@ -246,7 +244,7 @@ No page, button, word, row, step or chapter; the Board draws Read down (`hbRdnBt
 ## JAMBO THE INSTRUCTOR (js/teach.js; docs/PLAN-jambo-instructor.md — read it first)
 "I'M NEW" IS SAID, NEVER GUESSED: `teachRead` (on · off · null); `teachSay` keeps `prefs.teach` (PUT /api/me/prefs), ONE free turn, first steps by seat (`TEACH_STEPS`). Every box asks it first. Hint `TEACH_HINT_DAYS` (`teachHintOn`, `teachPh`).
 WALK ME THROUGH IT: the chapter's own steps (`teachStepTurn`); the step's part OUTLINED (`teachMarksOf`, `TEACH_FN_DOORS`, `.teach-mark`), pressing it moves on; `c.teach` → `teachChoicePress`; `teachPush`. NEVER PRESSES. Drawn L+S (`teachStepHtml`, `teachRich`, `.teach-btn`, `TEACH_PLACES`, `teachStepShort`).
-A STEP'S NAME IS NEVER CUT (owner, 28 Nov 2026): every Handbook step carries `short` {en,sv} (≤40/≤44), printed whole by `teachStepShort` and `hbknStepShort` (no `short`: the first clause, whole, never "…"). The step says the time left (`teachMinutes`); every other step opens its sentence in place (`teachTlItemHtml`, `data-teach-tl-open`); the end lists every step walked (`teachDoneTurn`: Walk it again · Read the chapter). f1279.
+A STEP'S NAME IS NEVER CUT (owner, 28 Nov 2026): every Handbook step carries `short` {en,sv} (≤40/≤44), printed whole by `teachStepShort` and `hbknStepShort` (no `short`: the first clause, whole, never "…"). The step says the time left (`teachMinutes`); every other step opens its sentence in place (`teachTlItemHtml`, `data-teach-tl-open`); the end lists every step walked (`teachDoneTurn`: Walk it again · Read the chapter). f1282.
 "HOW DO I …?" in every box is the instructor's (`navReadHandbook` → `teachHowOf` in `teachTakes`, `teachHowTurn`, a move excepted `TEACH_HOW_MOVE`), free; `answerTrim` = `aiAnswerTrim`. "What can I do here?" (`teachHereTurn` off `hbkChaptersForPage`); "Your first steps" (`teachTasksGroup`, `teachDid`, `prefs.teachDone`); `TEACH_WORDS`, `teachWordOf`. Brain's `teach` via `AI_TEACH_RULE` (both hosts); `aiWayChoicesOf` "Start the lessons". Practice contract NOT built.
 ## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL (js/walkplan.js both hosts, js/lesson.js)
 THE AI PLANS, HaTi COUNTS: `walk_through` (both tool lists) names per step a sentence and a `WALK_SHOWS` reading, never a number; `walkPlanClean` checks it against what the reader may see (`copilotWalkFacts`/`copilotWalkStep`, `aiWalkFacts`), a refusal says what exists; `AI_WALK_RULE` both hosts; a data ask passes the free readers (`walkAsked`: caUnderstand, caAskAnywhere, intelAsk, teachSay/teachTakes).
@@ -254,8 +252,8 @@ DRAWN FROM HaTi'S OWN COUNTING (`LS_READ`: hbBookData, hbPayFigs, ndRead, signBl
 EVERY DRAWING IS A TABLE (owner, 27 Nov 2026: "not structured … unprofessional"): a card, a white card, head row naming its columns (`LS_HEADS`, `lessonHeadOf`), no shading or lines inside, figures in one right column (`--lsn-vw`); Jambo's **bold** drawn bold, never stars (`lessonWords`). THE DRAWING COUNTS WHAT THE STEP IS ABOUT (owner, 27 Nov 2026: Marketing asked, the whole book drawn): `where` (stream · party · stage) and `period` on every book drawing, checked both hosts (`walkWhereClean`, `walkPeriodClean`; streams in the facts), read by `lessonScope`, named in the card's head (`lessonScopeWords`); the same drawing twice refused; EVERY NUMBER IN A SENTENCE IS ONE A DRAWING SHOWS (`lessonCheck`), else sent back ONCE (`lessonSettle` → `lessonCheckNote`), then plain words (`lessonPlain`); money left out said (`left`), rows not shown said (`more`). NO STUTTER: time-based delays (`data-ld`), the live node put back on every repaint (`lessonMountAll`, `lessonRetime`), steps patched (`lessonPatch`), ops are classes (`lessonOpsApply`); Next · Show it all · Replay · Save (My notes, Undo). f1248, walk-through-verify.
 ONE DECIDER, EVERY BOX (owner, 27 Nov 2026): `askRouteOf` (js/walkplan.js) — "show me" a chart or figure = `chartAsked` → the Board (`boardShowGo`; `hbAnalyticAsk` takes it), "walk me through" = `walkAsked` → a lesson; a list or a page keeps its door. Asked first in `caAskAnywhere`, `intelAsk`, `aiSubmit`. Bridges: card ⋯ Walk me through this (`hbWalkThis` → `intelWalkAsk`), a lesson's Put on the Board (`lessonBoardAsk`, only a question `chartAsked` takes). f1248 (14–15). A "show me" naming no chart (`chartVague`, route 'choose') asks with four buttons (`boardShowChoices`, `BOARD_SHOW_CARDS`); only the pressed one is drawn (`boardShowCard` → `hbAddCard`, no AI); on the Board its own readers keep open-chart edits. f1248 (16).
 ANY WAY OF ASKING FOR DIRECTIONS (owner, 27 Nov 2026): `teachGuideOf` (`TEACH_GUIDE_RE`: walk me through · show me how · guide me · help me · teach me how · steps to · hur … jag) finds the chapter (`hbkFind`) and `teachHowOf` answers with its steps BEFORE the page's door; data lessons and charts excluded. f1249.
-A COUNT IS A DOOR, A TARGET GIVES IT A LIGHT (owner, 28 Nov 2026): a count of contracts keeps `ids`, a press = `regShowOnly` (`lessonGo`; a duty count is no press); a light only against the person's own `prefs.walkTargets` (`LS_TARGETS` = server `WALK_TARGET_KEYS_SRV`; `lessonLight` green ≤ · amber ≤ ×1.25 · red, its word beside), set in one Legora sheet (`lessonTargetOpen` → `stPrefSet`); Why? under days to sign (`_lnWhyHtml`, no AI). f1280.
-THEN AND NOW · COPY PICTURE · THE WEEKLY WALK (owner, 28 Nov 2026): `then_now` reads `hbSnapsNow` (server `byFolder` only within folderScopeFor), a party or stage refused in words; every drawing `ls_pic` (`lessonPicture`, colours by `_lnColour`; refused clipboard = a file, said); the bell's `week-walk` row is NEWS (`ND_NEWS`), its press `lessonWeekStart` (HaTi's own three steps, no AI), `prefs.weekWalk` checked by `weekWalkClean`. f1281.
+A COUNT IS A DOOR, A TARGET GIVES IT A LIGHT (owner, 28 Nov 2026): a count of contracts keeps `ids`, a press = `regShowOnly` (`lessonGo`; a duty count is no press); a light only against the person's own `prefs.walkTargets` (`LS_TARGETS` = server `WALK_TARGET_KEYS_SRV`; `lessonLight` green ≤ · amber ≤ ×1.25 · red, its word beside), set in one Legora sheet (`lessonTargetOpen` → `stPrefSet`); Why? under days to sign (`_lnWhyHtml`, no AI). f1283.
+THEN AND NOW · COPY PICTURE · THE WEEKLY WALK (owner, 28 Nov 2026): `then_now` reads `hbSnapsNow` (server `byFolder` only within folderScopeFor), a party or stage refused in words; every drawing `ls_pic` (`lessonPicture`, colours by `_lnColour`; refused clipboard = a file, said); the bell's `week-walk` row is NEWS (`ND_NEWS`), its press `lessonWeekStart` (HaTi's own three steps, no AI), `prefs.weekWalk` checked by `weekWalkClean`. f1284.
 ## JAMBO'S MAP — EVERYDAY WORDS FOR THE THIRTY-ONE TASKS (js/jambomap.js)
 `JM_TASKS` (both books) → existing doors; `jmRead` LAST in `caActOf`; new phrasing = `JM_TASKS` line + f705 line. AI TAKES YOU THERE: `goto` (`aiGotoOf`, `aiGotoRun`); place word never in a contract's name (`caPlaceWordSet`); twin js/ai.js.
 ## WHAT JAMBO COULD NOT PLACE BECOMES A LESSON (no names, 90 days)
@@ -428,6 +426,7 @@ BEFORE YOU SEND, THE STRIPE WAY (P-54, owner, 27 Nov 2026; only the panel's card
 - ONE DOOR: one sheet, Our paper · Their paper · Create a template (`naNewPaperOk`, `naNewPaperPaneHtml`; `openNewAgreement`, `openNewDoors`; not phone) beside Jambo (`naHomeFirst`/`naBackFrom`); Create needs paper AND stream (`naStreamBox`); mints nothing; values to declared boxes (`draftApplyPrefill`); "nothing fits" → Requests.
 - FOUR STARTS (`nsLgOn`): `nsLgTemplate`, `nsLgContract`, `nsOpenTheirs`, `nsLgScratch`. Their kept paper carries `theirs`+`party` (`nsTheirParty`, not guessed; `keptOf`).
 - SHEET: ask box (`naAskHtml`, `naSayFit`, `naPasteJoined`); three closest (`caDraftForm`); details WITHOUT AI (`draftWordsRead` → `draftWordsPrefill`); Their paper = the drop reader (`pdDropTake`); lands on the Dossier (`pdLandOnDossier`).
+- ONE PRESS FILLS THE FORM (owner's pick L+S, 28 Nov 2026; the green "Let Jambo fill the form" is gone): the arrow/Enter matches the words at once, then Jambo fills ONLY empty boxes (`naJamboFill`, POST /api/ai/draft, only on the asking press: `caDraftRun` `fillNow` → `jamboFill`); each answer quotes its words (`quote`, kept only if the sentence's own; violet `is-jb`, `naFactOf`); waiting rows and `#na-jb-say` say so; failure one grey line, the match stays; no Jambo = `na_jb_noai`; panel ring (`ringBare`). f1280.
 - FROM THE NOTEBOOK (owner's pick L+S, 26 Nov 2026): From nothing links ≤`NSN_MAX` Notebook documents, one row each (`nsnHtml`: badge, labels, first words, Let Jambo decide · Say what to bring); Propose sends ids + notes only (`nsnBody`); the SERVER reads behind nbSees (`nbLinkedRead`, unseen COUNTED, cut SAID), keeps a source only for a read document and a printed label (`nbFromOf`); contents source `nb` "From the Notebook" (`nsnFromSay`, `nsnPanelHtml`); the Builder writes it from those sections (`_tb.nb`, ai/section `notebook`, `tbNbFor`). f1230.
 - THE CARD WAY IN (owner's pick, 26 Nov 2026): nothing linked = one dashed card (`nsn-card is-empty`, Link a document); it opens into the shelves with a search, FOUR rows then a scroll inside and a count (`nsnPickRowsHtml`, `NSN_ROWS_SHOWN`, `--nsn-row-h`); a linked document = a card; what to bring TYPED in words with its hint, no section buttons. f1230 (4).
 - THE TABS STAY WITH THE TITLE (owner, 26 Nov 2026): the sheet's tab row holds at the top of its scroller on white (`#na-root.na-one .na-ask-top` sticky; rest place unchanged). f1231.

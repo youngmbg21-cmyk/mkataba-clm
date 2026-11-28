@@ -141,14 +141,16 @@ describe('f706 (3) the form, opened from a sentence, is one sheet', () => {
      read again by its arrow (still no AI); what was read stands in rows, each with the words it came from */
   test('3b the ask box: the sentence, the tabs, read again without AI, what was read with its words, and Jambo\'s one spend, its cost on it', () => {
     const w = WZ.slice(WZ.indexOf('const naAskHtml=()=>'), WZ.indexOf('openModal(`<div id="na-root"'));
-    assert.match(w, /<textarea id="dr-say" class="na-say"[^>]*>\$\{esc\(asked\)\}<\/textarea>/); assert.match(w, /i18t\('na_ask_noai'\)/);
+    assert.match(w, /<textarea id="dr-say" class="na-say"[^>]*>\$\{esc\(asked\)\}<\/textarea>/);
     assert.match(w, /id="na-reask"/); assert.match(w, /data-na-paper="\$\{k\}"/);
     assert.match(w, /i18t\('na_words_new_party'\)/); assert.match(w, /i18t\('na_rd_head'\)/); assert.match(w, /<mark>\$\{esc\(q\)\}<\/mark>/);
     /* RE-POINTED (the gaps' third pass, 18 Oct 2026; the owner's answer (4): Jambo's costs stay in
        CALLS, never money) — the cost is its count of Jambo calls */
     /* RE-POINTED 24 Oct 2026 (one door): the button is always drawn — "fill the rest" with words, "fill it" without */
-    assert.match(w, /id="dr-read"[\s\S]*'na_words_fill_rest':'na_words_fill'[\s\S]*id="na-w-cost">\$\{naFillCost\(\)\?'· '\+esc\(naFillCost\(\)\):''\}/ /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): the dot only beside a cost, so none hangs alone */, 'the form\'s own Find, its cost said');
-    assert.match(WZ, /const naFillCost=\(\)=>i18t\('na_words_cost'\);/);
+    /* RE-POINTED (owner's pick "The Legora + Stripe way", 28 Nov 2026: one press): the green "Let Jambo fill the form"
+       left the sheet — the arrow or Enter matches the words, then Jambo fills the gaps; his work is said on the line under the box */
+    assert.doesNotMatch(w, /id="dr-read"/, 'no second press beside the arrow');
+    assert.match(w, /<p class="na-jb-say" id="na-jb-say" hidden><\/p>/);
     assert.doesNotMatch(WZ, /aiCostWords/, 'no cost in money');
     assert.match(WZ, /if\(!formOnly && say && String\(say\.value\|\|''\)\.trim\(\) && String\(say\.value\|\|''\)\.trim\(\)!==asked\.trim\(\)\) return true;/, 'the words as asked are not something typed here: leaving asks nothing');
   });
@@ -182,7 +184,7 @@ describe('f706 (3) the form, opened from a sentence, is one sheet', () => {
   });
   test('3f the new words, in English and Svenska', () => {
     for (const k of ['ca_dr_opened', 'ca_dr_opened_with', 'ca_dr_opened_best', 'ca_dr_opened_tail', 'ca_dr_open_again', 'na_words_title', 'na_words_noai', 'na_words_what', 'na_words_with',
-      'na_words_new_party', 'na_words_none', 'na_words_fill', 'na_start', 'na_start_sub', 'na_best', 'na_all_paper', 'na_none_fits', 'na_ask_legal', 'na_asks',
+      'na_words_new_party', 'na_words_none', 'na_start', 'na_start_sub', 'na_best', 'na_all_paper', 'na_none_fits', 'na_ask_legal', 'na_asks',
       'na_q_head', 'na_file', 'na_file_sub', 'na_file_need', 'na_file_read', 'na_file_read_noai', 'na_new_stream'])
       for (const lang of ['en', 'sv']) assert.ok(BOOKS[lang][k], k + ' ' + lang);
     assert.ok(!/ai\/draft/.test(strip(fnBody(CA, 'caDraftRun'))), 'caDraftRun spends nothing');

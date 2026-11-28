@@ -142,10 +142,10 @@ describe('f753 (4) what a press costs: in Jambo calls, never money', () => {
     assert.doesNotMatch(IG + WZ + PD, /aiCostWords|aiCostOf|AI_COST_EVENT/);
   });
   test('4b the sheet\'s two costs are their count of Jambo calls', () => {
-    assert.match(WZ, /const naFillCost=\(\)=>i18t\('na_words_cost'\);/);
+    /* RE-POINTED (owner's pick "The Legora + Stripe way", 28 Nov 2026): the fill's own press left, and its cost word with it */
+    assert.doesNotMatch(WZ, /naFillCost/); for (const l of ['en', 'sv']) assert.ok(!('na_words_cost' in BOOKS[l]));
     assert.match(WZ, /const naReadCost=\(\)=>i18t\('na_file_read'\);/);
     /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): no cost is said */ 
-    assert.equal(BOOKS.en.na_words_cost, '');
     assert.doesNotMatch(BOOKS.en.na_file_read, /calls?/);
     for (const l of ['en', 'sv']) { assert.ok(!('na_file_read_money' in BOOKS[l])); assert.ok(!('ai_cost_about' in BOOKS[l])); }
   });

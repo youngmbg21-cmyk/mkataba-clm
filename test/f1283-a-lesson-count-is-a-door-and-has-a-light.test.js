@@ -1,5 +1,5 @@
 'use strict';
-/* f1280 — A LESSON'S COUNT IS A DOOR, AND A TARGET GIVES IT A LIGHT (owner, 28 Nov 2026: "the attached image should be
+/* f1283 — A LESSON'S COUNT IS A DOOR, AND A TARGET GIVES IT A LIGHT (owner, 28 Nov 2026: "the attached image should be
    beautiful and with traffic lights"; "press a bar to see what is inside it", "'Why?' on any number", "set a target
    from inside a walk"; "Build end to end and you are not allowed to cut corners").
    (1) THE CONTRACTS BEHIND A COUNT: every bar, slice, point and row that counts contracts keeps their ids; a press on
@@ -60,7 +60,7 @@ function world(o){
 }
 const frag = html => { const { JSDOM } = require('jsdom'); return JSDOM.fragment('<div>' + html + '</div>').firstChild; };
 
-describe('f1280 (1) a count is a door to exactly the contracts it counts', () => {
+describe('f1283 (1) a count is a door to exactly the contracts it counts', () => {
   test('bars, slices and points keep their contracts; the number matches the list', () => {
     const { win } = world();
     const st = win.lessonBoard('stages');
@@ -95,7 +95,7 @@ describe('f1280 (1) a count is a door to exactly the contracts it counts', () =>
   });
 });
 
-describe('f1280 (2)(3) a light only against your target; days to sign says it, and Why? opens in place', () => {
+describe('f1283 (2)(3) a light only against your target; days to sign says it, and Why? opens in place', () => {
   test('the light: green within, amber up to a quarter over, red beyond; never without a target', () => {
     const { win } = world();
     assert.equal(win.lessonLight(20, 20).k, 'g'); assert.equal(win.lessonLight(25, 20).k, 'a'); assert.equal(win.lessonLight(26, 20).k, 'r');
@@ -142,7 +142,7 @@ describe('f1280 (2)(3) a light only against your target; days to sign says it, a
   });
 });
 
-describe('f1280 (2b) the riskiest and the late duties carry traffic lights, never a whole row in red', () => {
+describe('f1283 (2b) the riskiest and the late duties carry traffic lights, never a whole row in red', () => {
   test('one bar of every live contract by risk, its counts doors; each row a soft badge with its dot and word; the worst finding under the name', () => {
     const { win, calls } = world({ extra: { openFindings: c => c.id === 'D1' ? [{ sev: 'low', title: 'A small thing' }, { sev: 'high', title: 'No limit on what we can owe' }] : [] } });
     const b = win.lessonBoard('risky'); const L = { id: 'L', title: 'T', steps: [{ say: 's', board: b }] };
@@ -167,7 +167,7 @@ describe('f1280 (2b) the riskiest and the late duties carry traffic lights, neve
   });
 });
 
-describe('f1280 (4) the sheet: what this reader can be shown, refused in words, saved by the one writer', () => {
+describe('f1283 (4) the sheet: what this reader can be shown, refused in words, saved by the one writer', () => {
   test('Waiting on you only for one who may act; empty is no target; a wrong entry is refused, what was typed kept', async () => {
     assert.deepEqual(J(world({ viewer: true }).win.lessonTargetKeys()), ['days_to_sign', 'fig_overdue', 'fig_past']);
     const opened = [];
@@ -184,7 +184,7 @@ describe('f1280 (4) the sheet: what this reader can be shown, refused in words, 
   });
 });
 
-describe('f1280 (5) the server is the wall', () => {
+describe('f1283 (5) the server is the wall', () => {
   const { startHati, seedWorkspace } = require('./helpers');
   let h, W;
   before(async () => { h = await startHati(); W = await seedWorkspace(h); });
@@ -206,7 +206,7 @@ describe('f1280 (5) the server is the wall', () => {
   });
 });
 
-test('f1280 (6) every new word in both books; the browser\'s measures are the server\'s', () => {
+test('f1283 (6) every new word in both books; the browser\'s measures are the server\'s', () => {
   const keys = ['ls_late_key', 'ls_go_aria', 'ls_go_label', 'ls_h_target', 'ls_lt_on', 'ls_lt_watch', 'ls_lt_act', 'ls_tgt_k_days', 'ls_tgt_set', 'ls_tgt_change', 'ls_tgt_title',
     'ls_tgt_sub', 'ls_tgt_ph', 'ls_tgt_save', 'ls_tgt_bad', 'ls_tgt_saved', 'ls_tgt_line', 'ls_why_q', 'ls_why_without', 'ls_why_one'];
   for (const k of keys) assert.equal((I18N.match(new RegExp('^    ' + k + ': ', 'mg')) || []).length, 2, k + ' in English and Swedish');
