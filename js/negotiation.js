@@ -882,7 +882,7 @@ function negoInit(c, opts = {}){
   c.changes = Array.isArray(c.changes) ? c.changes : [];
   if (!c.negotiation || opts.reset){
     const body = negoStampContract(c);
-    c.negotiation = {
+    const made = {
       baselineBody: body,
       baselineText: (window.richToText ? richToText(body) : ''),
       baselineFormat: (window.docFormat ? docFormat(c.format) : 'text'),
@@ -894,6 +894,12 @@ function negoInit(c, opts = {}){
       chainSeq: 0,
       hashV: 2,
     };
+    /* A SIGNED RECORD WITHOUT ONE KEEPS IT OFF THE RECORD (B-4, 28 Nov 2026): the server freezes `negotiation` at execution,
+       and a reader (the Send screen's, a count's) asking here set one up on the screen's copy — the next save, a read mark,
+       carried it and was refused as changed after signing. Made for the readers, never saved (not enumerable, so no save,
+       copy or link carries it). */
+    if (!opts.reset && negoExecuted(c)) Object.defineProperty(c, 'negotiation', { value: made, writable: true, configurable: true, enumerable: false });
+    else c.negotiation = made;
   }
   const n = c.negotiation;
   if (typeof n.seq !== 'number') n.seq = 0;
@@ -4839,8 +4845,11 @@ function negoOpenPoints(c){
    Only changes still on the table are listed. A decided change is history, and
    history is what the version list is for. */
 function negoChangeSummary(c){
-  negoInit(c);
-  const live = negoChanges(c).filter(x => x.status !== 'superseded');
+  /* READING MUST NOT WRITE (B-4, 28 Nov 2026): the Send screen asks this of a SIGNED contract too; negoInit there set up a
+     negotiation on the screen's copy, and the next save (a read mark) carried it and was refused as changed after signing.
+     Read RAW: the changes as stored, the round as stored (1 where none has started). */
+  const live = (Array.isArray(c && c.changes) ? c.changes : []).filter(x => x && x.status !== 'superseded');
+  const round = (c && c.negotiation && Number(c.negotiation.round)) || 1;
   const label = ch => ch.clauseLabel || ch.clauseId || 'this contract';
   const kind = ch => ch.changeType === 'insertClause' ? 'New clause'
     : ch.changeType === 'deleteClause' ? 'Deletion' : 'Amended';
@@ -4854,17 +4863,17 @@ function negoChangeSummary(c){
   const accepted = lines.filter(x => x.status === 'accepted').length;
   const rejected = lines.filter(x => x.status === 'rejected').length;
   return {
-    round: negoRound(c),
+    round,
     total: lines.length, pending, accepted, rejected,
     lines,
     /* The plain-text form that goes into an email body. Built here rather than
        at the send site so the dialog and the message cannot disagree about what
        was said to have changed. */
     text: lines.length
-      ? `Round ${negoRound(c)} — ${lines.length} change${lines.length === 1 ? '' : 's'} on the table`
+      ? `Round ${round} — ${lines.length} change${lines.length === 1 ? '' : 's'} on the table`
         + `${pending ? `, ${pending} awaiting a decision` : ''}:\n`
         + lines.map(x => `  • ${x.text}`).join('\n')
-      : `Round ${negoRound(c)} — no changes have been proposed yet. The document is as it stands.`,
+      : `Round ${round} — no changes have been proposed yet. The document is as it stands.`,
   };
 }
 
@@ -5637,10 +5646,11 @@ function negoRoundClosesForSigning(c, by){
 /* Every change this negotiation has ever carried, live and archived, newest
    round last. What the history panel and the evidence pack read. */
 function negoAllChanges(c){
-  negoInit(c);
+  /* READING MUST NOT WRITE (B-4, 28 Nov 2026): read RAW, never negoInit — the Send screen asks this of a signed contract */
   const out = [];
-  for (const r of (c.negotiation.rounds || [])) out.push(...(r.changes || []).map(x => ({ ...x, roundN: r.n })));
-  out.push(...negoChanges(c).filter(x => x.status !== 'superseded'));
+  const n = c && c.negotiation;
+  for (const r of ((n && Array.isArray(n.rounds)) ? n.rounds : [])) out.push(...((r && r.changes) || []).map(x => ({ ...x, roundN: r.n })));
+  out.push(...(Array.isArray(c && c.changes) ? c.changes : []).filter(x => x && x.status !== 'superseded'));
   return out;
 }
 /* A change's wording as it stood at a given hash — the prior revisions being
