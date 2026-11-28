@@ -41126,3 +41126,20 @@ place with it (dkHistSync), never a dead press. Kept as they are: the steps desk
 rival histories. Checked, not a fault: Esc on Key terms opened by script within 4s of arriving went to the Board (the
 arrival's origin), but a real press ends the arrival (pointerdown → pdArriveEnd), so a person's Esc returns to the paper.
 At the parent: one-back-history-verify 4 FAIL and stops (HaTi left); f1282 3 FAIL.
+
+## THE POP-UPS, THE SAP WAY — POP-UP LAYERS, GITHUB'S FIRST RUN (28 Nov 2026)
+GitHub's run on PR #1083: 11 browser checks and 2 node tests red. Each run here on the branch and on main:
+- Caused by the layers, fixed at the root: (1) the parked page stood BEFORE #modal-root, so `querySelector('[role="dialog"]')`
+  found the page beneath instead of the pop-up on top (who-else 4b) — #modal-under now stands after #modal-root, held
+  beneath by its own stack (`#modal-under{position:relative;z-index:var(--z-modal)}`); (2) the Send screen is drawn as a
+  pop-up and only then made a page (shareLetterPage), so opened from the Details form it was parked over it — it opens
+  `replace:true` (signing-without-the-facts 3c–3e); (3) the people list's onClose RE-OPENED Key terms, which now stood again
+  by itself, so the re-open was a second press and closed it (who-else 3c) — it redraws instead (`pdKtMidRepaint`), and a
+  page back from under a pop-up says so (`hati:layer-back`) so Key terms redraws after any pop-up of its own.
+- Tests that pinned "the page is gone while the pop-up is up": key-terms-legora-way 4e, code-names (closeModal then a
+  fresh open) — re-pointed; `closeModalAll` added for a deliberate clean slate.
+- Red on main too (house rule: fixed): f230 (the first `quote` in the server is now New agreement's own-words quote — the
+  test reads the first carrying AI_QUOTE_RULE), f679 3d (the form now carries `jamboFill`), new-agreement 1f, one-door 1c/3c,
+  one-sheet-as-drawn 3, jambos-list-panel 10g, show-it-here-first 7b — all the owner's "one press fills the form" (f1280):
+  no green "Let Jambo fill" button, the box's arrow is the press, that press asks Jambo once (/api/ai/draft), rows wait
+  in violet while he reads.

@@ -157,7 +157,8 @@ const UPLOAD_TEXT = 'MASTER SERVICES AGREEMENT\n\nThis agreement is made between
       const moved = await until(v => getContract('MK-A2').folder === v && document.querySelector('[data-pd-mid-kt] #pd-kt') && !document.querySelector('[data-pd-kt-folder]') ? true : null, to);
       check('4d moved, and Key terms stands again with the picker shut', !!moved, await page.evaluate(() => getContract('MK-A2').folder));
       await page.click('[data-pd-kt-cn]');
-      const cn = await until(() => { const d = document.querySelector('#modal-root [role="dialog"]'); return d && /Code name/.test(d.innerText) && !document.querySelector('[data-pd-mid-kt]') ? true : null; });
+      /* RE-POINTED 28 Nov 2026 (layers, f1281): the dialog stands OVER Key terms, which waits beneath (#modal-under), inert */
+      const cn = await until(() => { const d = document.querySelector('#modal-root [role="dialog"]'); return d && /Code name/.test(d.innerText) && !document.querySelector('#modal-root [data-pd-mid-kt]') && !!document.querySelector('#modal-under [inert] [data-pd-mid-kt]') ? true : null; });
       check('4e Set opens the code-name dialog', !!cn);
       await page.keyboard.press('Escape');
       check('4f closed, Key terms comes back', !!(await until(KT_UP)));

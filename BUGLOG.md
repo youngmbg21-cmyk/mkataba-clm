@@ -23086,3 +23086,7 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - Fixed: any pop-up opened from a page drawn on top (New agreement, Duties, Key terms, Where the deal stands, History, the Send screen…) threw that page away; closing it left the reader on the page beneath. "Ask Legal" on New agreement was one case. Now the page waits beneath and comes back (f1281).
 - Fixed: Back after opening and closing New agreement went to Contracts or the Board instead of the page before (the page the sheet turns beneath itself was counted as a visit) (f1282).
 - Fixed: the browser's own Back button (and a mouse's back button) left HaTi instead of going to the page before; it now walks HaTi's pages, and stays in step with the bar's ‹ (f1282).
+- Fixed: with a pop-up open over a page, code looking for "the pop-up" could find the page waiting beneath instead (the waiting layer stood first in the page).
+- Fixed: the Send screen opened from the Details form was kept under itself instead of replacing it.
+- Fixed: closing the "Who else is on this agreement" list opened from Key terms closed Key terms too; Key terms now also redraws whenever it comes back from under a pop-up.
+- Fixed: nine tests and checks red on main after "one press fills the form" (they still expected the old green "Let Jambo fill" button and no AI call).
