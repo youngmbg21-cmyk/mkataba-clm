@@ -53,6 +53,7 @@ const _lnIds = cs => (cs || []).map(c => c && c.id).filter(Boolean);
    number without a target gets no light; its drawing offers Set a target (lessonTargetOpen, one Legora sheet). */
 const LS_TARGETS = { days_to_sign: { lk: 'ls_tgt_k_days' }, fig_overdue: { lk: 'hb_f_overdue' }, fig_past: { lk: 'hb_f_past' }, fig_us: { lk: 'hb_f_us', act: true } };
 const LS_TARGET_MAX = 100000;
+const LS_LATE_RED = 30;
 function lessonTargets(){
   let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ u = null; }
   const t = u && u.prefs && u.prefs.walkTargets; return (t && typeof t === 'object') ? t : {};
@@ -181,8 +182,9 @@ const LS_READ = {
     const L = (typeof hbOverdue === 'function') ? hbOverdue(X.cs) : [];
     if (!L.length) return null;
     const all = L.slice().sort((a, b) => a.days - b.days), rows = all.slice(0, LS_ROWS);
-    return { type: 'table', more: all.length - rows.length, head: ['ls_h_duty', 'ls_h_whose', 'ls_h_late'], rows: rows.map((o, i) => ({ k: String(o.id || o.cid), names: [o.cid, o.cname, _lnDuty(o)],
-      cells: [{ t: _lnDuty(o), sub: o.cname || '' }, { lk: _lnWhoseKey(_lnWhose(o)) }, { lk: 'ls_days', vars: { n: Math.abs(o.days) } }], hot: i === 0 })) };
+    /* A TRAFFIC LIGHT ON HOW LATE (owner, 28 Nov 2026): red past LS_LATE_RED days, amber up to it, the days written in it */
+    return { type: 'table', more: all.length - rows.length, key: 'ls_late_key', keyVars: { n: LS_LATE_RED }, head: ['ls_h_duty', 'ls_h_whose', 'ls_h_late'], rows: rows.map(o => ({ k: String(o.id || o.cid), names: [o.cid, o.cname, _lnDuty(o)],
+      cells: [{ t: _lnDuty(o), sub: o.cname || '' }, { lk: _lnWhoseKey(_lnWhose(o)) }, { lk: 'ls_days', vars: { n: Math.abs(o.days) }, light: Math.abs(o.days) > LS_LATE_RED ? 'r' : 'a' }] })) };
   },
   risk(X){
     if (typeof contractRisk !== 'function') return null;
@@ -192,13 +194,23 @@ const LS_READ = {
     const tot = n.low + n.medium + n.high; if (!tot) return null;
     return { type: 'ring', mid: String(tot), parts: [{ k: 'low', lk: 'ls_low', n: n.low, tone: 'Signed', ids: ids.low }, { k: 'medium', lk: 'ls_medium', n: n.medium, tone: 'Under Review', ids: ids.medium }, { k: 'high', lk: 'ls_high', n: n.high, tone: 'Declined', ids: ids.high }].filter(p => p.n) };
   },
+  /* THE RISKIEST, WITH TRAFFIC LIGHTS (owner, 28 Nov 2026, from a photo of this very table: "should be beautiful and with
+     traffic lights"): one bar of every live contract by risk on top (its counts are doors), each row's risk a soft badge
+     with its dot and word (never the whole row in red), the name in ink and, under it, the worst open finding that makes
+     it risky — the scan's own title, never one invented; none found, nothing said */
   risky(X){
     if (typeof contractRisk !== 'function') return null;
-    const all = X.live.map(c => ({ c, r: Number(contractRisk(c)) || 0 })).filter(x => x.r >= 40).sort((a, b) => b.r - a.r);
+    const band = r => r >= 70 ? 'high' : r >= 40 ? 'medium' : 'low';
+    const scored = X.live.map(c => ({ c, r: Number(contractRisk(c)) || 0 }));
+    const all = scored.filter(x => x.r >= 40).sort((a, b) => b.r - a.r);
     if (!all.length) return null;
+    const bar = { high: [], medium: [], low: [] }; scored.forEach(x => bar[band(x.r)].push(x.c.id));
+    const sevW = { high: 0, med: 1, low: 2 };
+    const why = c => { let f = []; try { f = (typeof openFindings === 'function') ? (openFindings(c) || []) : []; } catch (_){ f = []; }
+      const w = f.slice().sort((a, b) => (sevW[a.sev] ?? 3) - (sevW[b.sev] ?? 3))[0]; return w && w.title ? String(w.title) : ''; };
     const rows = all.slice(0, LS_ROWS);
-    return { type: 'table', more: all.length - rows.length, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_risk'], rows: rows.map(x => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
-      cells: [{ t: _lnName(x.c) }, { t: x.c.counterparty || '' }, { lk: x.r >= 70 ? 'ls_high' : 'ls_medium' }], hot: x.r >= 70 })) };
+    return { type: 'table', more: all.length - rows.length, bar, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_risk'], rows: rows.map(x => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
+      cells: [{ t: _lnName(x.c), sub: why(x.c) }, { t: x.c.counterparty || '' }, { lk: x.r >= 70 ? 'ls_high' : 'ls_medium', light: x.r >= 70 ? 'r' : 'a' }] })) };
   },
   signed_months(X){
     const months = _lnPeriodMonths(X.period, 12, true), by = Object.fromEntries(months.map(m => [m, []]));
@@ -394,6 +406,7 @@ function lessonFigures(L){
     if (b.type === 'ring'){ b.parts.forEach(x => nums.push(Number(x.n) || 0)); String(b.mid || '').split('/').forEach(v => add(Number(v))); }
     if (b.type === 'line') b.pts.forEach(x => { if (x.n != null) nums.push(Number(x.n)); });
     if (b.type === 'blocks') b.cols.forEach(x => add(x.n));
+    if (b.type === 'table' && b.bar) Object.values(b.bar).forEach(v => add((v || []).length));
     if (b.type === 'table'){ add(b.rows.length); add(b.rows.length + (b.more || 0));
       b.rows.forEach(r => r.cells.forEach(x => { if (x.v != null) add(Number(x.v)); if (x.vars && x.vars.n != null) add(Number(x.vars.n)); if (x.money != null) money.push(Number(x.money)); [x.t, x.sub].forEach(t => { if (t && /\d/.test(String(t))) words.push(String(t)); }); }));
       add(b.rows.filter(r => r.hot).length); }
@@ -572,6 +585,13 @@ function _lnGoAttrs(x, kind, j, b){
   const fig = kind === 'pts' ? _lnFig(x.n, b) : _lnFig(x.n, b);
   return ` data-lsn-act="go" data-lsn-go="${kind}:${j}" aria-label="${_lnE(_lnT('ls_go_aria', { what: _lnLabel(x), n: fig }))}"`;
 }
+/* EVERY CONTRACT BY RISK, ONE BAR: high · medium · low as a light each, its count and word under it, each a door */
+function _lnRiskBarHtml(b){
+  const B = b.bar, parts = [['high', 'r', 'ls_high'], ['medium', 'a', 'ls_medium'], ['low', 'g', 'ls_low']].filter(([k]) => (B[k] || []).length);
+  const tot = parts.reduce((a, [k]) => a + B[k].length, 0) || 1;
+  return `<div class="lsn-rbar"><div class="lsn-rbar-b" role="img" aria-label="${_lnE(parts.map(([k, , lk]) => B[k].length + ' ' + _lnT(lk)).join(', '))}">${parts.map(([k, t]) => `<i class="is-${t}" style="flex:${B[k].length} 1 0"></i>`).join('')}</div>`
+    + `<div class="lsn-rbar-k">${parts.map(([k, t, lk]) => `<button type="button" class="lsn-row-go lsn-lt is-${t}" data-lsn-act="go" data-lsn-go="bar:${k}"><i aria-hidden="true"></i><b>${B[k].length}</b> ${_lnE(_lnT(lk))}</button>`).join('')}<span class="lsn-sp"></span><span class="lsn-of">${_lnE(_lnT('ls_n_contracts', { n: tot }))}</span></div></div>`;
+}
 /* a table's row is a door only where its key is a contract this reader can open */
 function _lnRowGo(r, i){
   let c = null; try { c = (r && r.k && typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ c = null; }
@@ -623,13 +643,14 @@ function lessonBoardHtml(b, start, el){
     const heads = lit ? b.head.concat(['ls_h_target']) : b.head;
     const head = heads.map((h, j) => `<th${j && j === heads.length - 1 ? ' class="is-r"' : ''}>${_lnE(_lnT(h))}</th>`).join('');
     const cell = (x, j, n) => { let v = x.day ? _lnDayWord(x.day) : x.money != null ? _lnFig(x.money, { money: true }) : x.st ? _lnLabel(x) : x.lk ? _lnT(x.lk, x.vars) : x.v != null ? String(x.v) : String(x.t == null ? '' : x.t);
-      return `<td${j && j === n - 1 ? ' class="is-r"' : ''}>${_lnE(v)}${x.sub ? `<span class="lsn-sub">${_lnE(x.sub)}</span>` : ''}</td>`; };
-    return `<div class="lsn-bd lsn-card lsn-tbl" data-lsn-type="table">${SC}<table><thead><tr>${head}</tr></thead><tbody>`
+      const shown = x.light ? `<span class="lsn-badge is-${_lnE(x.light)}"><i aria-hidden="true"></i>${_lnE(v)}</span>` : _lnE(v);
+      return `<td${j && j === n - 1 ? ' class="is-r"' : ''}>${shown}${x.sub ? `<span class="lsn-sub">${_lnE(x.sub)}</span>` : ''}</td>`; };
+    return `<div class="lsn-bd lsn-card lsn-tbl" data-lsn-type="table">${SC}${b.bar ? _lnRiskBarHtml(b) : ''}<table><thead><tr>${head}</tr></thead><tbody>`
       + b.rows.map((r, i) => { const go = _lnRowGo(r, i, b), n = r.cells.length + (lit ? 1 : 0);
         const cells = r.cells.map((x, j) => { const c = cell(x, j, n); return j === 0 && go ? c.replace(/^<td([^>]*)>([\s\S]*?)(<span class="lsn-sub">|<\/td>)/, (m, a, w, end) => `<td${a}><button type="button" class="lsn-row-go"${go}>${w}</button>${end}`) : c; }).join('');
         const lt = lit ? `<td class="is-r">${r.tk ? (_lnLightHtml(lessonLight(r.v, lessonTargetOf(r.tk))) || '—') : ''}</td>` : '';
         return `<tr class="${r.hot ? 'is-hot' : ''}" data-lsn-k="${_lnE(r.k)}" data-lsn-names="${_lnE((r.names || []).filter(Boolean).join('\u0001'))}" ${D(i * gap)}>${cells}${lt}</tr>`; }).join('')
-      + `</tbody></table>${b.rows.some(r => r.tk) ? _lnTargetFootHtml(b.rows.find(r => r.tk).tk, lit) : ''}${FT}</div>`;
+      + `</tbody></table>${b.key ? `<div class="lsn-foot">${_lnE(_lnT(b.key, b.keyVars))}</div>` : ''}${b.rows.some(r => r.tk) ? _lnTargetFootHtml(b.rows.find(r => r.tk).tk, lit) : ''}${FT}</div>`;
   }
   if (b.type === 'ring'){
     const tot = b.parts.reduce((s, p) => s + p.n, 0) || 1, C = 2 * Math.PI * 46; let off = 0;
@@ -890,6 +911,7 @@ function lessonGo(L, i, ref){
   let x = null;
   if (kind === 'why'){ const last = (b.pts || []).filter(p => p.n != null).pop(); const e = last && last.each && last.each[j]; x = e ? { ids: [e.id], t: e.t } : null; }
   else if (kind === 'rows'){ const r = (b.rows || [])[j]; x = r ? { ids: [r.k], t: (r.cells && r.cells[0] && (r.cells[0].t || '')) || r.k } : null; }
+  else if (kind === 'bar'){ const ids = b.bar && b.bar[jj]; x = ids && ids.length ? { ids, lk: { high: 'ls_high', medium: 'ls_medium', low: 'ls_low' }[jj] } : null; }
   else x = (b[kind] || [])[j] || null;
   if (!x || !Array.isArray(x.ids) || !x.ids.length || typeof regShowOnly !== 'function') return false;
   regShowOnly(x.ids, _lnT('ls_go_label', { what: _lnLabel(x) }));
@@ -1178,6 +1200,19 @@ const LS_CSS = `
 .lsn-key i.is-then{ border:1.5px dashed var(--color-neutral-400); }
 .lsn-key i.is-now{ background:var(--st-gray-dot); }
 .lsn-key i.is-most{ background:var(--accent-ink); }
+/* A SOFT BADGE WITH ITS DOT: a light in a table cell (risk, lateness) */
+.lsn-badge{ display:inline-flex; align-items:center; gap:6px; padding:1px 8px; border-radius:999px; font-weight:var(--w-label); white-space:nowrap; }
+.lsn-badge i{ width:7px; height:7px; border-radius:50%; flex:none; }
+.lsn-badge.is-r{ background:var(--st-ruby-bg); color:var(--st-ruby-fg); } .lsn-badge.is-r i{ background:var(--st-ruby-dot); }
+.lsn-badge.is-a{ background:var(--st-amber-bg); color:var(--st-amber-fg); } .lsn-badge.is-a i{ background:var(--st-amber-dot); }
+.lsn-badge.is-g{ background:var(--st-green-bg); color:var(--st-green-fg); } .lsn-badge.is-g i{ background:var(--st-green-dot); }
+.lsn-rbar{ padding:10px 12px 4px; }
+.lsn-rbar-b{ display:flex; gap:3px; height:10px; }
+.lsn-rbar-b i{ border-radius:3px; min-width:4px; }
+.lsn-rbar-b i.is-r{ background:var(--st-ruby-dot); } .lsn-rbar-b i.is-a{ background:var(--st-amber-dot); } .lsn-rbar-b i.is-g{ background:var(--st-green-dot); }
+.lsn-rbar-k{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; padding-top:8px; font-size:12px; }
+.lsn-rbar-k b{ font-weight:var(--w-strong); color:var(--color-text); }
+.lsn-rbar-k .lsn-of{ color:var(--color-quiet); }
 .lsn-tl{ position:absolute; left:0; right:0; height:0; border-top:1.5px dashed var(--color-text); opacity:.55; pointer-events:none; }
 .lsn-tgt{ display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; padding:8px 12px; font-size:12px; color:var(--color-quiet); }
 .lsn-tgt .ui-link{ font-size:12.5px; }

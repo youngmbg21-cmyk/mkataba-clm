@@ -142,6 +142,31 @@ describe('f1280 (2)(3) a light only against your target; days to sign says it, a
   });
 });
 
+describe('f1280 (2b) the riskiest and the late duties carry traffic lights, never a whole row in red', () => {
+  test('one bar of every live contract by risk, its counts doors; each row a soft badge with its dot and word; the worst finding under the name', () => {
+    const { win, calls } = world({ extra: { openFindings: c => c.id === 'D1' ? [{ sev: 'low', title: 'A small thing' }, { sev: 'high', title: 'No limit on what we can owe' }] : [] } });
+    const b = win.lessonBoard('risky'); const L = { id: 'L', title: 'T', steps: [{ say: 's', board: b }] };
+    assert.deepEqual(J(b.bar), { high: ['D1'], medium: ['R1'], low: ['R2', 'S1', 'S2', 'S3', 'S4'] });
+    const d = frag(win.lessonBoardHtml(b, 0, 1e9));
+    assert.equal(d.querySelectorAll('.lsn-rbar-b i').length, 3, 'three lights in the bar');
+    assert.ok(!d.querySelector('tr.is-hot'), 'no row painted red');
+    const rows = [...d.querySelectorAll('tbody tr')];
+    assert.ok(rows[0].querySelector('.lsn-badge.is-r i') && /ls_high/.test(rows[0].querySelector('.lsn-badge').textContent), 'high: a red light with its word');
+    assert.ok(rows[1].querySelector('.lsn-badge.is-a'), 'medium: amber');
+    assert.equal(rows[0].querySelector('.lsn-sub').textContent, 'No limit on what we can owe', 'the worst open finding, never invented');
+    assert.equal(rows[1].querySelector('.lsn-sub'), null, 'none found, nothing said');
+    assert.ok(win.lessonGo(L, 0, 'bar:low')); assert.deepEqual(calls.show[0].ids, ['R2', 'S1', 'S2', 'S3', 'S4']);
+  });
+  test('a late duty: red past 30 days, amber up to it, the days written in it, the key said', () => {
+    const { win } = world({ extra: { hbOverdue: () => [{ id: 'o1', cid: 'S1', cname: 'Signed one', desc: 'Send the price review', days: -41, party: 'us' }, { id: 'o2', cid: 'S2', cname: 'Signed two', desc: 'Pay', days: -12, party: 'us' }] } });
+    const d = frag(win.lessonBoardHtml(win.lessonBoard('duties_late'), 0, 1e9));
+    const b = [...d.querySelectorAll('tbody tr .lsn-badge')];
+    assert.ok(b[0].classList.contains('is-r') && b[1].classList.contains('is-a'));
+    assert.ok(!d.querySelector('tr.is-hot'));
+    assert.match(d.querySelector('.lsn-foot').textContent, /^ls_late_key:\{"n":30\}/);
+  });
+});
+
 describe('f1280 (4) the sheet: what this reader can be shown, refused in words, saved by the one writer', () => {
   test('Waiting on you only for one who may act; empty is no target; a wrong entry is refused, what was typed kept', async () => {
     assert.deepEqual(J(world({ viewer: true }).win.lessonTargetKeys()), ['days_to_sign', 'fig_overdue', 'fig_past']);
@@ -182,7 +207,7 @@ describe('f1280 (5) the server is the wall', () => {
 });
 
 test('f1280 (6) every new word in both books; the browser\'s measures are the server\'s', () => {
-  const keys = ['ls_go_aria', 'ls_go_label', 'ls_h_target', 'ls_lt_on', 'ls_lt_watch', 'ls_lt_act', 'ls_tgt_k_days', 'ls_tgt_set', 'ls_tgt_change', 'ls_tgt_title',
+  const keys = ['ls_late_key', 'ls_go_aria', 'ls_go_label', 'ls_h_target', 'ls_lt_on', 'ls_lt_watch', 'ls_lt_act', 'ls_tgt_k_days', 'ls_tgt_set', 'ls_tgt_change', 'ls_tgt_title',
     'ls_tgt_sub', 'ls_tgt_ph', 'ls_tgt_save', 'ls_tgt_bad', 'ls_tgt_saved', 'ls_tgt_line', 'ls_why_q', 'ls_why_without', 'ls_why_one'];
   for (const k of keys) assert.equal((I18N.match(new RegExp('^    ' + k + ': ', 'mg')) || []).length, 2, k + ' in English and Swedish');
   const { win } = world();
