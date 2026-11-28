@@ -136,8 +136,14 @@ const NOTE = 'We can meet you at 45 days on payment.';
     const S = await page.evaluate(() => { const side = document.getElementById('share-step-1'), L = document.getElementById('sh-letter');
       const cards = [...side.querySelectorAll('.sh-lt-card h4')].map(x => x.textContent.trim());
       /* RE-POINTED 16 Nov 2026 (#762): the new look titles the never-sees card "Names" (sh_kv_names); its words are the same */
-      const nv = document.getElementById('sh-lt-never-h'); const nvP = nv && nv.parentElement.querySelector('p');
-      const never = !!nv && nv.textContent.trim() === i18t('sh_kv_names') && !!nvP && nvP.textContent.trim() === i18t('sh_lt_never', { org: FIRST_PARTY });
+      /* RE-POINTED 28 Nov 2026 (P-54, "Before you send the Stripe way", owner's pick 27 Nov 2026: each check a row with its
+         soft badge): the Names title now sits in the row's top line beside its badge, so its words are read off the CARD
+         (closest .sh-lt-card), the same words as before; the new look's row must carry its "private" badge too */
+      const nv = document.getElementById('sh-lt-never-h'); const nvCard = nv && nv.closest('.sh-lt-card');
+      const nvP = nvCard && nvCard.querySelector('p');
+      const nvB = nvCard && nvCard.querySelector('.sh-sp-bd');
+      const never = !!nv && nv.textContent.trim() === i18t('sh_kv_names') && !!nvP && nvP.textContent.trim() === i18t('sh_lt_never', { org: FIRST_PARTY })
+        && (!newLookOn() || (!!nvB && nvB.textContent.trim() === i18t('sh_sp_private')));
       const hist = document.getElementById('share-other'), st = document.querySelector('[data-sh-lt-else="status"]');
       const a = L.getBoundingClientRect(), b = side.getBoundingClientRect();
       return { head: (side.querySelector('.sh-lt-jb') || {}).textContent, cards, never, histOff: !!(hist && hist.disabled && hist.title), status: !!(st && !st.disabled),

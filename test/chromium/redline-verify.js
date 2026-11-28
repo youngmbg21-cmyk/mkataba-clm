@@ -471,7 +471,13 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
     /* Colour is read as NUMBERS, not as a hex string to be matched. A wash can
        be retuned without breaking a check; what may not change is that it stays
        readable and stays distinguishable from the other verb. */
-    const rgb = s => (String(s).match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    /* RE-POINTED 28 Nov 2026 (#1070, owner: "go with soft amber" — a change card waiting on you is drawn on a
+       color-mix of --st-amber-bg): the browser reports a color-mix as `color(srgb r g b)` with channels 0–1, which
+       this reader took as 0–255 — near black — and so reported 3.62:1 and 2.51:1 for labels that measure 5.36:1
+       (Accept/Edit) and 7.74:1 (Reject) on that amber. Such a colour is now read on its own scale; the 4.5:1 bar
+       is unchanged. */
+    const rgb = s => { const t = String(s), k = /^color\(srgb\b/.test(t) ? 255 : 1;
+      return (t.match(/[\d.]+/g) || []).slice(0, 3).map(v => Number(v) * k); };
     const lum = ([r, g, b]) => {
       const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
       return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);

@@ -164,11 +164,16 @@ async function login(b, base, email, pass, errs){
     const rkLook = await page.evaluate(() => { const rows = [...document.querySelectorAll('#pd-redface .rk-row:not(.is-none):not(.is-covered)')];
       const on = rows.find(r => r.classList.contains('is-linked')), rest = rows.find(r => !r.classList.contains('is-linked'));
       const g = e => e ? getComputedStyle(e).backgroundColor : null;
-      return { rest: g(rest), on: g(on), why: g(rest && rest.querySelector('.rk-why')), card: g(document.querySelector('#pd-redface [data-nego-card]:not(.is-linked)')) }; });
+      /* RE-POINTED 28 Nov 2026 (#1070, owner: "the redline change card always has to be shaded … go with soft amber"):
+         a change card that WAITS ON YOU (.is-awaiting) rests on the same soft amber as a risk card; every OTHER change
+         card keeps its grey — so each resting change card is read with whether it waits on you */
+      const cards = [...document.querySelectorAll('#pd-redface [data-nego-card]:not(.is-linked)')].map(e => ({ bg: g(e), wait: e.classList.contains('is-awaiting') }));
+      return { rest: g(rest), on: g(on), why: g(rest && rest.querySelector('.rk-why')), card: (cards.find(x => !x.wait) || cards[0] || {}).bg || null, cards }; });
     const amb = c => { const k = /^color\(srgb/.test(String(c || '')) ? 255 : 1; const v = (String(c || '').match(/[\d.]+/g) || []).map(Number).map((x, i) => i < 3 ? x * k : x);
       return v.length >= 3 && (v.length < 4 || v[3] > 0) && v[0] > v[1] && v[1] > v[2] && v[0] > 240; };
-    check('3b the risk cards are very light amber with no box inside, the pressed one a deeper amber; the change cards keep their grey',
-      rkLook.rest === LOOK_GROUND && amb(rkLook.on) && rkLook.on !== rkLook.rest && /rgba\(0, 0, 0, 0\)/.test(rkLook.why || '') && rkLook.card === CARD_GROUND, JSON.stringify(rkLook));
+    check('3b the risk cards are very light amber with no box inside, the pressed one a deeper amber; a change card waiting on you the same soft amber, the others their grey',
+      rkLook.rest === LOOK_GROUND && amb(rkLook.on) && rkLook.on !== rkLook.rest && /rgba\(0, 0, 0, 0\)/.test(rkLook.why || '')
+        && rkLook.cards.length > 0 && rkLook.cards.every(x => x.bg === (x.wait ? LOOK_GROUND : CARD_GROUND)), JSON.stringify(rkLook));
     /* 4 */
     const why = await page.evaluate(() => ({ cards: document.querySelectorAll('#pd-redface .rk-row:not(.is-none):not(.is-covered)').length,
       presses: document.querySelectorAll('#pd-redface [data-rk-act="why"], #pd-redface .rk-why-btn').length, open: document.querySelectorAll('#pd-redface .rk-row .rk-why').length }));
