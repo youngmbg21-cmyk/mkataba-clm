@@ -55,7 +55,25 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
         || await page.evaluate(() => ({ notes: document.querySelectorAll('#pd2-notes > *').length, found: document.querySelectorAll('#ig-dock .pd2-fd-row').length }))) : null;
       check('2b the arrival reading ran before the clause read', calls.indexOf('breakdown') > calls.indexOf('brief') && calls.indexOf('brief') >= 0, calls);
       check('2c one clause read, no second', calls.filter(x => x === 'breakdown').length === 1, calls);
-      check('2d the notes come beside the paper and the plan is answered', !!D && D.notes > 0 && D.found > 0, D);
+      /* what the notes beside the paper are read off, said on the FAIL line: the tab, whether the read is still owed, what
+         the read kept (points, triage), what pd2NotesPaint would draw (its notes and groups), and what holds it back */
+      const why = D && D.notes > 0 && D.found > 0 ? null : await page.evaluate(id => { const c = getContract(id), o = {};
+        const t = (k, f) => { try { o[k] = f(); } catch (e) { o[k] = 'ERR ' + String(e && e.message || e).slice(0, 80); } };
+        t('tab', () => pdTab()); t('paperId', () => intel.paper && intel.paper.id); t('view', () => state.view); t('face', () => hbFace());
+        t('readFirst', () => !!c.readFirst); t('owed', () => pd2ReadOwed(c)); t('done', () => pd2ReadDone(c)); t('busy', () => readOnceBusy(c));
+        t('triageAt', () => !!(c.triage && c.triage.at)); t('triaging', () => !!c._triaging);
+        t('stk', () => { const b = stkOf(c); return b ? { points: (b.points || []).length, plan: (b.plan || []).length } : null; });
+        t('bdErr', () => (window._bd && _bd.err) || null);
+        t('planRows', () => [...document.querySelectorAll('#ig-dock .pd2-fd-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)));
+        t('fits', () => typeof insFits === 'function' ? insFits() : null); t('hidden', () => typeof pd2NotesHiddenGet === 'function' ? pd2NotesHiddenGet() : null);
+        t('zoom', () => { const z = document.querySelector('#ig-paper .ig-zoom'); return z ? { red: !!z.querySelector('.ig-redpaper'), clean: !!z.querySelector('.ig-redpaper.is-clean'), sign: !!z.querySelector('.ig-signpaper'), has: z.classList.contains('has-pd2') } : null; });
+        t('canvas', () => !!document.getElementById('ig-canvas'));
+        t('notes', () => { const cv = document.getElementById('ig-canvas'); return pd2NotesOnPaper(c, cv, false).length; });
+        t('points', () => { const cv = document.getElementById('ig-canvas'); const r = pd2ClausePoints(c, cv); return { rows: r.rows.length, pts: r.pts.length }; });
+        t('review', () => { const b = stkOf(c); return b ? stkReview(c, b).map(p => [p.status, p.at, !!p.done, p.clause].join('/')) : null; });
+        t('groups', () => { const cv = document.getElementById('ig-canvas'); return pd2Groups(c, cv, pd2NotesOnPaper(c, cv, false), {}).length; });
+        return o; }, A.id);
+      check('2d the notes come beside the paper and the plan is answered', !!D && D.notes > 0 && D.found > 0, why ? Object.assign({}, D, { why }) : D);
     }
     check('no page errors', errors.length === 0, errors.slice(0, 3));
   } catch (e) { check('ran to the end', false, String(e && e.message || e).slice(0, 300)); }

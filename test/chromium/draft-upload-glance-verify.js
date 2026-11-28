@@ -368,7 +368,21 @@ const pastFirstWords = async page => {
     await waitFor(page, () => { const r = document.querySelector('#ig-dock #rl-risks'); return !!(r && r.classList.contains('is-landed')); }, 8000);
     const rkFace = await page.evaluate(() => { const r = document.querySelector('#ig-dock #rl-risks');
       return { list: !!r, landed: !!(r && r.classList.contains('is-landed')), n: r ? r.querySelectorAll(':scope > .rk-row[data-rk-key]:not(.is-gone)').length : 0, editor: !!document.querySelector('#clause-editor') }; });
-    check('6g the risk count on the glance is the count its door lands on (the Redlines face\'s Risks to look at)', rkPressed && rkFace.list && rkFace.landed && !rkFace.editor && rkRow > 0 && rkRow === rkFace.n, { pressed: rkPressed, glance: rkRow, face: rkFace });
+    const rkOk = rkPressed && rkFace.list && rkFace.landed && !rkFace.editor && rkRow > 0 && rkRow === rkFace.n;
+    /* what the glance's risk door is read off, said on the FAIL line: the scan the one read ran, the risk list and why an item
+       left it (dismissed, drafted, covered), whether the door is shut, and what the glance drew in its place */
+    const rkWhy = rkOk ? null : await page.evaluate(id => { const c = getContract(id), o = {};
+      const t = (k, f) => { try { o[k] = f(); } catch (e) { o[k] = 'ERR ' + String(e && e.message || e).slice(0, 80); } };
+      t('tab', () => pdTab()); t('paperId', () => intel.paper && intel.paper.id); t('readFirst', () => !!c.readFirst);
+      t('triage', () => c.triage ? { at: !!c.triage.at, risk: c.triage.steps && c.triage.steps.risk, error: c.triage.error || null } : null);
+      t('scan', () => c.scan ? { findings: (c.scan.findings || []).map(f => [f.id, f.sev, f.kind, f.anchor || ''].join('/')), dismissed: (c.scan.dismissed || []).length } : null);
+      t('items', () => riskItemsOf(c).map(it => [it.key, it.src, it.dismissed ? 'dis' : '', it.drafted ? 'dra' : '', it.covered ? 'cov' : ''].join('/')));
+      t('open', () => riskOpenOf(c).length); t('mayAct', () => riskMayAct(c, {})); t('shut', () => negoMayStartLine(c));
+      t('paper', () => typeof pd2RoadPaper === 'function' ? pd2RoadPaper(c) : null);
+      t('glance', () => { const g = document.getElementById('pd-glance'); return g ? { for: g.getAttribute('data-pd-glance-for'), turn: !!g.querySelector('[data-pd2-turn]'), risksDoors: g.querySelectorAll('[data-pd-gl-risks]').length,
+        card: ((g.querySelector('[data-pd2-card]') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160) } : null; });
+      return o; }, upId);
+    check('6g the risk count on the glance is the count its door lands on (the Redlines face\'s Risks to look at)', rkOk, Object.assign({ pressed: rkPressed, glance: rkRow, face: rkFace }, rkWhy ? { why: rkWhy } : {}));
     await page.evaluate(() => { if (typeof rlCloseClauseEditor === 'function') try { rlCloseClauseEditor(); } catch (_){} });
     await page.waitForTimeout(400);
     /* an executed contract: signing is behind it */

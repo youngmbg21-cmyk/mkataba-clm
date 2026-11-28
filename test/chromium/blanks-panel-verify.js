@@ -589,7 +589,15 @@ const CONTRACT = (id, over) => Object.assign({
     /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every blank in the wording is then filled only on the paper, after negotiation"): the answered field is its
        Key terms line, the owed one a space of Fill in's walk on the paper; neither is a row of the form */
     const walk10 = await fillWalk(page, filled.id);
+    /* A WAIT ASKS FOR THE STATE, BOUNDED: Fill in put away, the paper drawn again (igPaperRefresh), then each walked space's
+       word is looked for; a word still missing reports what the paper holds instead (its keyed spans, Fill in's boxes left) */
+    await page.waitForFunction(keys => keys.every(key => !!(window.contractFieldPeer && contractFieldPeer(key, 'paper'))), walk10.keys, { timeout: 4000 }).catch(() => {});
     const peers10 = await page.evaluate(keys => keys.map(key => ({ key, peer: !!(window.contractFieldPeer && contractFieldPeer(key, 'paper')) })), walk10.keys);
+    const paper10 = await page.evaluate(x => { const cv = document.getElementById('ig-canvas');
+      return { fillOn: typeof pd2FillOn === 'function' ? pd2FillOn(x) : null, canvas: !!cv, formPaper: (typeof formPaperEl === 'function' && formPaperEl()) ? formPaperEl().id : null,
+        keyed: cv ? [...cv.querySelectorAll('[data-field],[data-sync],[data-field-key],[data-upblank]')].map(e => e.tagName + '.' + (e.getAttribute('data-field-key') || e.getAttribute('data-field') || e.getAttribute('data-sync') || e.getAttribute('data-upblank')) + ':' + String(e.textContent || '').trim().slice(0, 20)) : [],
+        bl: cv ? [...cv.querySelectorAll('[data-pd2-bl]')].map(e => e.tagName + ':' + e.getAttribute('data-pd2-bl')) : [],
+        was: cv ? [...cv.querySelectorAll('[data-pd2-was]')].map(e => e.tagName + ':' + String(e.textContent || '').trim().slice(0, 20) + ':' + [...e.attributes].map(a => a.name).join('|')) : [] }; }, filled.id);
     cs.boxes = cs.boxes.concat(peers10.filter(b => !cs.boxes.some(x => x.key === b.key)));
     check('10a GATE — the form draws a box for each field',
       cs.boxes.length === 2 && cs.formTplf === 0 && JSON.stringify(walk10.keys) === JSON.stringify(['provider']), cs.boxes.map(b => b.key).join(',') + ' · form ' + cs.formTplf + ' · on the paper ' + walk10.keys.join(','));
@@ -599,7 +607,7 @@ const CONTRACT = (id, over) => Object.assign({
       cs.blankText === 'Provider Name', String(cs.blankText));
     check('10d EVERY box finds its word, filled in or not',
       cs.boxes.length === 2 && cs.boxes.every(b => b.peer),
-      cs.boxes.map(b => b.key + ':' + (b.peer ? 'found' : 'MISSING')).join(' · '));
+      cs.boxes.map(b => b.key + ':' + (b.peer ? 'found' : 'MISSING')).join(' · ') + (cs.boxes.every(b => b.peer) ? '' : ' · walk ' + JSON.stringify(walk10) + ' · paper ' + JSON.stringify(paper10)));
     check('10e an answered term is painted as part of its sentence, not as a gap',
       cs.sameInk && cs.noBox && cs.blankBoxed,
       `answered same ink ${cs.sameInk} · no box ${cs.noBox} · blank still boxed ${cs.blankBoxed}`);
