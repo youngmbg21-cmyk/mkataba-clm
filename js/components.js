@@ -1921,7 +1921,7 @@ function jamboOverviewFiveHtml(o, slot, reg, lnk, asks){
     + `${o.tag ? `<div class="jov5-th"><h3 class="jov5-title">${E(o.title)}</h3><span class="jov5-tag${o.tag.tone ? ' is-' + E(o.tag.tone) : ''}">${E(o.tag.text)}</span></div>` : `<h3 class="jov5-title">${E(o.title)}</h3>`}${o.subHtml ? `<p class="jov5-sub">${o.subHtml}</p>` : o.sub ? `<p class="jov5-sub">${E(o.sub)}</p>` : ''}</div>`;
   /* `avatar`: a person's initials in a dark circle beside the headline; `ring`: a share (0–100) drawn as a ring there */
   const pct = o.ring != null ? Math.max(0, Math.min(100, Number(o.ring) || 0)) : null;
-  const ring = pct != null ? `<span class="jov5-ring" aria-hidden="true"><svg viewBox="0 0 80 80"><circle class="jov5-rb" cx="40" cy="40" r="34"/><circle class="jov5-rf" cx="40" cy="40" r="34" style="stroke-dashoffset:${(213.6 * (1 - pct / 100)).toFixed(1)}"/></svg><b>${pct}%</b></span>` : '';
+  const ring = pct != null ? `<span class="jov5-ring" aria-hidden="true"><svg viewBox="0 0 80 80"><circle class="jov5-rb" cx="40" cy="40" r="34"/><circle class="jov5-rf" cx="40" cy="40" r="34" style="stroke-dashoffset:${(213.6 * (1 - pct / 100)).toFixed(1)}"/></svg>${o.ringBare ? '' : `<b>${pct}%</b>`}</span>` : '';
   /* `avatarTone` / `avaTone`: the initials in a soft status tone instead of the dark circle (Parties P-25: the party's stream; People P-26: green our team, steel the other side) */
   const _avaT = o.avatarTone && JOV5_TONES[o.avatarTone] ? o.avatarTone : (o.avaTone ? String(o.avaTone) : '');
   const head = o.avatar ? `<div class="jov5-who"><span class="jov5-ava${_avaT ? ' is-' + E(_avaT) : ''}" aria-hidden="true">${E(o.avatar)}</span>${headIn}</div>` : ring ? `<div class="jov5-who">${ring}${headIn}</div>` : headIn;

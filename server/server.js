@@ -9166,6 +9166,9 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
         fields: { type: 'array', maxItems: DRAFT_FIELDS_MAX, description: 'The chosen template\'s questions that the sentence answers. Leave a question OUT entirely rather than guessing at it.', items: { type: 'object', properties: {
           key: { type: 'string', description: 'The field key, copied exactly from the chosen template\'s own field list.' },
           value: { type: 'string', description: 'The answer, as the person would type it into that box. A date is yyyy-mm-dd. A number is digits only, with no currency symbol, no thousands separator and no unit. Everything else is plain text.' },
+          /* THE WORDS IT WAS READ FROM (owner's pick "The Legora + Stripe way", 28 Nov 2026): the sheet quotes them
+             beside the answer, so every fact Jambo fills shows where it came from, as the free reading's do */
+          quote: { type: 'string', description: 'The exact words of what they typed that this answer was read from, copied character for character. Empty when no words of theirs say it.' },
         }, required: ['key', 'value'] } },
       },
       required: ['templateId', 'why', 'fields'],
@@ -9208,7 +9211,11 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       .filter(f => typeof f.value === 'string' && f.value.trim())
       .filter(f => (seen.has(f.key) ? false : (seen.add(f.key), true)))
       .slice(0, DRAFT_FIELDS_MAX)
-      .map(f => ({ key: f.key, value: String(f.value).trim().slice(0, 300) }));
+      /* a quote is kept only where it IS their words (a substring of the sentence, as typed); anything else is dropped,
+         never shown as theirs */
+      .map(f => { const q = typeof f.quote === 'string' ? f.quote.trim().slice(0, 200) : '';
+        const at = q ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
+        return { key: f.key, value: String(f.value).trim().slice(0, 300), quote: at >= 0 ? said.slice(at, at + q.length) : '' }; });
     res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
@@ -9272,6 +9279,9 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
         fields: { type: 'array', maxItems: FILL_BLANKS_MAX, description: 'Only the blanks you can answer from the contract itself or from what this workspace usually writes. Leave a blank OUT entirely rather than guessing at it.', items: { type: 'object', properties: {
           key: { type: 'string', description: 'The blank key, copied exactly from the list you were given.' },
           value: { type: 'string', description: 'The answer, as the person would type it into that box. A date is yyyy-mm-dd. A number is digits only, with no currency symbol, no thousands separator and no unit. Everything else is plain text.' },
+          /* THE WORDS IT WAS READ FROM (owner's pick "The Legora + Stripe way", 28 Nov 2026): the sheet quotes them
+             beside the answer, so every fact Jambo fills shows where it came from, as the free reading's do */
+          quote: { type: 'string', description: 'The exact words of what they typed that this answer was read from, copied character for character. Empty when no words of theirs say it.' },
         }, required: ['key', 'value'] } },
       },
       required: ['fields'],
