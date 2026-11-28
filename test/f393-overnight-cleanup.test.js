@@ -250,7 +250,9 @@ describe('f393 (3) pop-ups', () => {
   });
   test('a dialog replacing another keeps the first one\'s opener, and the trap is handed it', () => {
     const om = code(region(CORE, 'openModal'));
-    const opener = om.indexOf('const opener=(replacing && _modalOpener) || document.activeElement;');
+    /* RE-POINTED 28 Nov 2026 (layers): a pop-up stacked over a page takes the opener read before the page is parked */
+    const opener = om.indexOf('const opener=stacked ? openerNow : ((replacing && _modalOpener) || document.activeElement);');
+    assert.ok(om.indexOf('const openerNow=document.activeElement;') < om.indexOf('modalParkPage(root)'), 'the opener is read before the page is parked');
     assert.ok(opener > -1 && opener < om.indexOf('root.innerHTML='), 'read before the old panel is torn out');
     assert.match(om, /_modalRelease = trapFocus\(panel, \{ opener \}\)/);
   });

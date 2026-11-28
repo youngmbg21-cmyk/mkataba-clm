@@ -345,7 +345,8 @@ describe('f265 · a move is not an act', () => {
     const drag = close.indexOf('if(_modalDrag){ try{ _modalDrag(); }catch(e){} _modalDrag=null; }');
     const gone = close.indexOf("document.getElementById('modal-root').innerHTML=''");
     assert.ok(drag > 0 && gone > drag, 'closing releases the drag before the markup goes');
-    assert.match(core, /document\.getElementById\('modal-scrim'\)\.addEventListener\('click',\(\)=>closeModalGuarded\(\)\)/,
+    /* RE-POINTED 28 Nov 2026 (layers): the scrim is found in its own root, a page parked beneath has one too */
+    assert.match(core, /root\.querySelector\('#modal-scrim'\)\.addEventListener\('click',\(\)=>closeModalGuarded\(\)\)/,
       'the scrim still closes it, and still through the guard');
   });
 });

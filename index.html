@@ -1674,14 +1674,14 @@
   [data-share-sap] .sh-lt-card h4 .sh-lt-pause{ display:inline-block; width:8px; height:10px; margin-right:7px; border-left:3px solid currentColor; border-right:3px solid currentColor; box-sizing:border-box; vertical-align:-1px; }
   /* THE LETTER AS A PAGE ON THE DESK, beside Jambo (shareLetterPage): its head is the paper line's band, Send and Cancel at its end;
      the letter stands centred on the desk's ground under it */
-  #modal-root .modal-in[data-sh-page] > [data-share-sap]{ min-height:100%; }
-  #modal-root .modal-in[data-sh-page] .sh-hd{ position:sticky; top:0; z-index:4; margin:0; padding:12px 20px; display:flex; align-items:center; gap:12px;
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] > [data-share-sap]{ min-height:100%; }
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-hd{ position:sticky; top:0; z-index:4; margin:0; padding:12px 20px; display:flex; align-items:center; gap:12px;
     background:var(--color-surface); border-bottom:1px solid var(--color-divider); }
-  #modal-root .modal-in[data-sh-page] .sh-hd h2{ flex:1; min-width:0; margin:0; font-family:var(--font-title); font-size:20px; font-weight:var(--w-title-serif); color:var(--color-text); }
-  #modal-root .modal-in[data-sh-page] .sh-hd-acts{ display:flex; gap:8px; flex:none; }
-  #modal-root .modal-in[data-sh-page] .sh-lt-grid{ display:block; padding:16px 20px 28px; }
-  #modal-root .modal-in[data-sh-page] .sh-lt-grid > *{ max-width:780px; margin-left:auto; margin-right:auto; }
-  #modal-root .modal-in[data-sh-page] > [data-share-sap] > .dlg-foot{ display:none; }
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-hd h2{ flex:1; min-width:0; margin:0; font-family:var(--font-title); font-size:20px; font-weight:var(--w-title-serif); color:var(--color-text); }
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-hd-acts{ display:flex; gap:8px; flex:none; }
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-grid{ display:block; padding:16px 20px 28px; }
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-grid > *{ max-width:780px; margin-left:auto; margin-right:auto; }
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] > [data-share-sap] > .dlg-foot{ display:none; }
   /* BEFORE YOU SEND, AS A FACE OF JAMBO'S PANEL (pdSendOpen): Jambo's line as his bubble, the cards under it */
   #pd-sendface{ display:flex; flex-direction:column; }
   #pd-sendface .sh-lt-side{ display:grid; grid-template-columns:28px minmax(0,1fr); gap:10px; align-items:start; padding:12px 14px 4px; }
@@ -1769,7 +1769,7 @@
   .sh-lt-goesl{ margin:4px 0 0; padding:0; list-style:none; font-size:var(--t-meta); line-height:1.5; color:var(--color-text); }
   .sh-lt-goesl li{ position:relative; padding:3px 0 3px 16px; }
   .sh-lt-goesl li::before{ content:""; position:absolute; left:0; top:10px; width:7px; height:7px; border-radius:50%; background:var(--st-green-dot); }
-  #modal-root .modal-in[data-sh-page] .sh-lt-grid > #share-step-2{ max-width:960px; }
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-grid > #share-step-2{ max-width:960px; }
   /* ALERTS, AS DRAWN (SAP pop-ups, 10 Oct 2026): a contract under its group. */
   .al-grow{ display:flex; gap:10px; align-items:center; width:100%; padding:8px 2px; border:0; border-bottom:1px solid var(--color-divider);
     background:transparent; text-align:left; cursor:pointer; color:var(--color-text); font:inherit; }
@@ -3377,7 +3377,7 @@
      drawer, so "Add rule" painted behind it with Save covered. Scoped to the
      drawer being open: #modal-root becomes one layer over the drawer only
      then, and everywhere else the ladder is untouched. */
-  body:has(> #st-drawer.open) #modal-root{ position:relative; z-index:82; }
+  body:has(> #st-drawer.open) :is(#modal-root,#modal-under){ position:relative; z-index:82; }
   .st-dhead{ position:relative; flex:none; }
   .st-dhead .rvd-head{ padding-right:44px; }
   .st-dx{ position:absolute; top:12px; right:12px; width:var(--ctl-h); height:var(--ctl-h); border-radius:var(--radius);
@@ -9955,24 +9955,24 @@
   #ig-canvas .pd-ff-pend{text-decoration:underline dotted var(--accent-ink);text-decoration-thickness:1.5px;text-underline-offset:3px}
   /* THE WALL'S GREETING AND DROP AREA, AND A CONTRACT AT A GLANCE (steps 4 and 5): at the top of Jambo's tab on Home's Document face */
   #ig-dock .pd-wall{display:flex;flex-direction:column;gap:12px}
-  :is(#ig-dock, #modal-root) .pd-drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 16px;border:1px solid var(--color-divider);border-radius:var(--radius-lg);background:transparent;color:var(--color-text);font-size:12.5px;transition:background var(--dur-1)}  /* Chambers: a hairline box, no wash (20 Oct 2026) */
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 16px;border:1px solid var(--color-divider);border-radius:var(--radius-lg);background:transparent;color:var(--color-text);font-size:12.5px;transition:background var(--dur-1)}  /* Chambers: a hairline box, no wash (20 Oct 2026) */
   /* A SHORT WINDOW (a 1080p laptop at 150%: about 590px of page) keeps the whole drop area
      inside Jambo's feed: the same words and the same cost line, less air around them */
-  @media (max-height:640px){ :is(#ig-dock, #modal-root) .pd-drop{padding:12px 14px;gap:4px} }
+  @media (max-height:640px){ :is(#ig-dock, #modal-root, #modal-under) .pd-drop{padding:12px 14px;gap:4px} }
   /* THE DROP CARD AS A POP-UP (owner, 28 Oct 2026): the card under the dialog's title, Cancel last at its foot */
   .pd-drop-dlg h2{margin:0 0 12px}
   .pd-drop-dlg-f{display:flex;justify-content:flex-end;margin-top:14px}
-  :is(#ig-dock, #modal-root) .pd-drop.is-over{background:var(--color-accent-100)}
-  :is(#ig-dock, #modal-root) .pd-drop.is-busy{border-style:solid}
-  :is(#ig-dock, #modal-root) .pd-drop-ic{display:flex;color:var(--accent-ink)}
-  :is(#ig-dock, #modal-root) .pd-drop b{font-size:13px;font-weight:var(--w-strong)}
-  :is(#ig-dock, #modal-root) .pd-drop-sub{color:var(--color-neutral-600)}
-  :is(#ig-dock, #modal-root) .pd-drop-cost{max-width:34em;font-size:11.5px;line-height:1.45;color:var(--color-quiet)}
-  :is(#ig-dock, #modal-root) .pd-drop-why{padding:6px 10px;border-radius:var(--radius);background:var(--st-ruby-bg);color:var(--st-ruby-fg);font-size:12px;line-height:1.45}
-  :is(#ig-dock, #modal-root) .pd-drop .hm-primary{margin-top:4px}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop.is-over{background:var(--color-accent-100)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop.is-busy{border-style:solid}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-ic{display:flex;color:var(--accent-ink)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop b{font-size:13px;font-weight:var(--w-strong)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-sub{color:var(--color-neutral-600)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-cost{max-width:34em;font-size:11.5px;line-height:1.45;color:var(--color-quiet)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-why{padding:6px 10px;border-radius:var(--radius);background:var(--st-ruby-bg);color:var(--st-ruby-fg);font-size:12px;line-height:1.45}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop .hm-primary{margin-top:4px}
   /* the stream the file goes into, asked at the drop as the pop-up asked it (the fix round, 15 Oct 2026): a labelled box in the field's own clothes */
-  :is(#ig-dock, #modal-root) .pd-drop-stream{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:var(--t-label);font-weight:var(--w-label);color:var(--color-neutral-600)}
-  :is(#ig-dock, #modal-root) .pd-drop-stream select{height:var(--ctl-h-sm);max-width:14rem;border:1px solid var(--btn-edge);border-radius:var(--radius);background:var(--color-surface);color:var(--color-text);font:inherit;font-size:12.5px;font-weight:400;padding:0 8px}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-stream{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:var(--t-label);font-weight:var(--w-label);color:var(--color-neutral-600)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-stream select{height:var(--ctl-h-sm);max-width:14rem;border:1px solid var(--btn-edge);border-radius:var(--radius);background:var(--color-surface);color:var(--color-text);font:inherit;font-size:12.5px;font-weight:400;padding:0 8px}
   #ig-dock .pd-glance{background:var(--color-surface);border:1px solid var(--color-neutral-300);border-radius:var(--radius-lg);font-size:12.5px;color:var(--color-text)}
   #ig-dock .pd-gl-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--color-divider)}
   #ig-dock .pd-gl-h b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:var(--w-title)}
@@ -10177,8 +10177,8 @@
   #ig-dock .pd-gl-brief span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
   #ig-dock .pd-gl-foot{padding:0 14px 10px;font-size:11.5px;color:var(--color-quiet)}
   /* the importer's door under the drop area, and the drop area lit when a door brings you to it */
-  :is(#ig-dock, #modal-root) .pd-drop-more{font-size:12px;color:var(--color-neutral-600)}
-  :is(#ig-dock, #modal-root) .pd-drop-wait{color:var(--st-amber-fg)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-more{font-size:12px;color:var(--color-neutral-600)}
+  :is(#ig-dock, #modal-root, #modal-under) .pd-drop-wait{color:var(--st-amber-fg)}
   /* NEEDS YOU HERE (owner picked "Tabs and faces" by name, round 3, 17 Oct 2026; pdNeedsHtml): the glance's own card grammar above it — a row is what is owed, its line under it, its one button; Jambo's prepared work first with his face */
   #ig-dock .pd-needs .pd-gl-h .pd-pill{height:20px;padding:0}
   #ig-dock .pd-needs .pd-gl-h .pd-pill i{display:none}
@@ -10423,13 +10423,13 @@
      big that it is overlapping with the top card and it is overlapping on the sides"): once the head floated as
      a card (12px in, THE LEGORA LOOK) the white body still ran edge to edge and up to the head's foot; it now
      stands on the same ground, the head's own 12px in from each side and a gap under it */
-  #modal-root [data-pd-mid^="deal:"]{background:var(--color-bg)}
-  #modal-root [data-pd-mid^="deal:"] .dlg-pg-body{background:transparent;padding:10px 12px 12px;scrollbar-gutter:stable}
+  :is(#modal-root,#modal-under) [data-pd-mid^="deal:"]{background:var(--color-bg)}
+  :is(#modal-root,#modal-under) [data-pd-mid^="deal:"] .dlg-pg-body{background:transparent;padding:10px 12px 12px;scrollbar-gutter:stable}
   /* ONE RIGHT EDGE (owner, 26 Oct 2026: "the bottom card is not aligned with the top one on the right edge"): the
      body scrolls and gives its scrollbar's width to the gutter; the head stands outside the scroller, so it is
      given the same room (--dlg-sbw, measured by dlgPageAdopt) and both cards end on one line */
-  #modal-root [data-pd-mid^="deal:"] .dlg-pg-head.dlg-pg-head{margin-right:calc(12px + var(--dlg-sbw,0px))}
-  #modal-root [data-pd-mid^="deal:"] .dlg-pg-body > .deal-mid{max-width:none;background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:12px 24px 24px}
+  :is(#modal-root,#modal-under) [data-pd-mid^="deal:"] .dlg-pg-head.dlg-pg-head{margin-right:calc(12px + var(--dlg-sbw,0px))}
+  :is(#modal-root,#modal-under) [data-pd-mid^="deal:"] .dlg-pg-body > .deal-mid{max-width:none;background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:12px 24px 24px}
   /* THE CLOSE PLAN (owner picked it, 25 Oct 2026): the head says how many points stand open, the road beside it
      where they sit; every point a quiet row under what to do with it — name and §, why, where it stands, its doors */
   [data-pd-mid^="deal:"] .dlg-pg-crumb{display:flex;align-items:center;gap:10px}
@@ -17881,7 +17881,7 @@
   /* THE STATUS LINE (owner, 27 Nov 2026; reverses 28 Oct's dots alone; "this is how the status line should look"): plain
      grey words at the foot of the conversation, no bubble and no face, three small dots pulsing in turn in the words' own
      colour; Stop shows only once a step has stood long ("Still working on it"); one line that wraps neatly, never "…" */
-  :is(#app-shell, #modal-root, body) .jl-bub.jb-thinking{flex:0 1 auto;display:inline-flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:2px;min-height:0;max-width:100%;padding:4px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--color-neutral-400);font-size:var(--t-body);line-height:1.35}
+  :is(#app-shell, #modal-root, #modal-under, body) .jl-bub.jb-thinking{flex:0 1 auto;display:inline-flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:2px;min-height:0;max-width:100%;padding:4px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--color-neutral-400);font-size:var(--t-body);line-height:1.35}
   .jb-thinking .jb-step{min-width:0}
   /* JAMBO'S COMMANDS ANSWER IN ROWS (owner, 27 Nov 2026, round 2): what, its line, a soft badge, its door as a green link */
   .ca-cmd-turn > p{margin:0 0 8px}
@@ -18015,11 +18015,11 @@
      so nothing moves by a pixel). Explorer's dark stage is not reached. */
   #app-shell :is(.ph-card, .ap-card, .cn-card, .reg-card, .ins-card, .obw-wk, .st-grp.st-you-card, .st-toc, .tpl-pf-idx, .tpl-pf-paper),
   #app-shell #ig-page:not(.hb-dark) :is(.hb-card, .hb-ins.is-plain),
-  #modal-root :is(.na-field, .na-rows, .na-card){border-color:transparent;box-shadow:var(--shadow-sm)}
+  :is(#modal-root,#modal-under) :is(.na-field, .na-rows, .na-card){border-color:transparent;box-shadow:var(--shadow-sm)}
   /* A SEARCH BOX IS THE DRAWN GREY PILL, no outline (owner, 23 Oct 2026: "Search pills only"); a box you
      type real content into keeps its soft outline (WCAG 1.4.11). Typing in it: white, with the field's edge. */
-  #app-shell .sap-page .lh-ask, #app-shell .nd-find, #modal-root .na-inp.na-q, #app-shell .hist-q{border-color:transparent;background:#F2F2F5;border-radius:999px}
-  #app-shell .sap-page .lh-ask:focus-within, #app-shell .nd-find:focus, #modal-root .na-inp.na-q:focus, #app-shell .hist-q:focus-within{background:var(--color-surface);border-color:var(--field-line)}
+  #app-shell .sap-page .lh-ask, #app-shell .nd-find, :is(#modal-root,#modal-under) .na-inp.na-q, #app-shell .hist-q{border-color:transparent;background:#F2F2F5;border-radius:999px}
+  #app-shell .sap-page .lh-ask:focus-within, #app-shell .nd-find:focus, :is(#modal-root,#modal-under) .na-inp.na-q:focus, #app-shell .hist-q:focus-within{background:var(--color-surface);border-color:var(--field-line)}
   #app-shell .sap-page .lh-ask input, #app-shell .hist-q input{background:transparent}
   /* MORNING LIGHT'S ROW (round 2, 31 Oct 2026): the other side's initials lead it, its kind a tinted word, its verb a green link */
   .nd-r > .nd-av{width:28px;height:28px}
@@ -18088,12 +18088,12 @@
   #app-shell .reg-table .reg-av{border-radius:8px}
   /* A PAGE'S HEAD IS A FLOATING WHITE CARD (the drawn New agreement: "Contracts › New agreement", its title and
      its acts on a card set in on the grey), on every page-shaped pop-up */
-  #modal-root [data-dlg-page] .dlg-pg-head{margin:4px 12px 0;padding-top:8px;border:0;border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+  :is(#modal-root,#modal-under) [data-dlg-page] .dlg-pg-head{margin:4px 12px 0;padding-top:8px;border:0;border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
   /* Company · HaTi over the templates: the drawn grey track, the chosen one a white pill */
-  #modal-root [data-dlg-page] .na-head{border-bottom:0}   /* the drawn subtitle stands on the grey with no rule under it */
-  #modal-root .na-tabs{gap:2px;padding:3px;border:0;border-radius:999px;background:var(--surface-2)}
-  #modal-root .na-tab{border:0;border-radius:999px;background:transparent;color:var(--color-neutral-600)}
-  #modal-root .na-tab[aria-selected="true"]{background:var(--color-surface);color:var(--accent-ink);box-shadow:0 1px 2px rgba(0,0,0,.10);font-weight:var(--w-strong)}
+  :is(#modal-root,#modal-under) [data-dlg-page] .na-head{border-bottom:0}   /* the drawn subtitle stands on the grey with no rule under it */
+  :is(#modal-root,#modal-under) .na-tabs{gap:2px;padding:3px;border:0;border-radius:999px;background:var(--surface-2)}
+  :is(#modal-root,#modal-under) .na-tab{border:0;border-radius:999px;background:transparent;color:var(--color-neutral-600)}
+  :is(#modal-root,#modal-under) .na-tab[aria-selected="true"]{background:var(--color-surface);color:var(--accent-ink);box-shadow:0 1px 2px rgba(0,0,0,.10);font-weight:var(--w-strong)}
   /* ===================================================================================================
      THE LEGORA LOOK, STAGE 3 — THE OTHER SIDE'S PAGE (owner picked "The Legora Way", 24 Oct 2026)
      Their page wears what ours wears: the tabs a grey track with one white pill; the paper and the change
@@ -18448,7 +18448,7 @@
      4px to the same line. */
   @media (min-width:1101px){
     :root{--page-pad-t:8px}
-    #modal-root [data-dlg-page] .dlg-pg-head{margin-top:8px}
+    :is(#modal-root,#modal-under) [data-dlg-page] .dlg-pg-head{margin-top:8px}
     #content .view-enter:has(.ins-panel.is-jambo), #ct-place .sap-page.ct-page{padding-bottom:8px}
     /* Our paper sets its padding on the element; its foot follows the same line through a token (25 Oct 2026, it ended 16px up) */
     #content .view-enter.tpl-page:has(.ins-panel.is-jambo){--tpl-pb:8px}
@@ -18469,11 +18469,11 @@
   #app-shell .jl-head.jl-head > .jl-tab, #ig-dock > .igd-head.igd-head:not([data-pd-head="paper"]) > .pd-tab-talk{flex-shrink:0}
   /* EVERY PAGE IN THE MIDDLE IS A CARD UNDER ITS HEAD (7), as the Deal was made on 24 Oct: Key terms, Jambo's
      work and the obligations review kept a square 880px sheet narrower than their floating head */
-  #modal-root [data-pd-mid]{background:var(--color-bg)}
-  #modal-root [data-pd-mid] .dlg-pg-body{background:transparent;padding:10px 12px 12px}
-  #modal-root [data-pd-mid] .dlg-pg-body > *{max-width:none;margin:0;border:0;background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:20px 24px}
+  :is(#modal-root,#modal-under) [data-pd-mid]{background:var(--color-bg)}
+  :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-body{background:transparent;padding:10px 12px 12px}
+  :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-body > *{max-width:none;margin:0;border:0;background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:20px 24px}
   /* THE SEND SCREEN'S HEAD FLOATS AS EVERY PAGE'S DOES (2): set in on the grey, level with the panel */
-  #modal-root .modal-in[data-sh-page] .sh-hd{top:8px;margin:8px 12px 0;border:0;border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-hd{top:8px;margin:8px 12px 0;border:0;border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
   /* …and "Email is not set up yet" stands with the cards' words beside it, clear of the box above (2) */
   #pd-sendface #sh-noemail{margin:12px 0 0;padding:0 15px}
   /* THE DOSSIER'S ACTS KEEP THEIR WORDS (6): a row too narrow for them wraps, never cuts "Import their Word file" */
@@ -18514,7 +18514,7 @@
      above equal to below and left equal to right; measured on every page by the tidy sweep ("16px inside every
      card"). Each rule names the card it fixes and what it measured. ==== */
   /* Jambo's words (11/12 above/below, 12 at the sides) */
-  #app-shell :is(.jl-bub, .st-jb-bub), #modal-root :is(.jl-bub, .st-jb-bub), #app-shell :is(.st-cr, .jb-turn) .st-jb-bub{padding:16px}
+  #app-shell :is(.jl-bub, .st-jb-bub), :is(#modal-root,#modal-under) :is(.jl-bub, .st-jb-bub), #app-shell :is(.st-cr, .jb-turn) .st-jb-bub{padding:16px}
   /* the Board's head card (11 above and below, 17 at the sides); the Today's insights head card takes none here —
      its head line is the Needs you card's, measured alike (owner, 26 Oct 2026) */
   #app-shell .hb-board .hb-bhead.hb-card{padding:16px}
@@ -18540,11 +18540,11 @@
   #app-shell .st-cr .st-ssec .st-srows > .st-sr:last-child, #app-shell .st-cr .st-ssec > .st-sr:last-child{padding-bottom:12px}
   #app-shell .st-cr .st-card{padding:16px}
   /* a page in the middle's head (8 above, 14 below) */
-  #modal-root [data-dlg-page] .dlg-pg-head.dlg-pg-head{padding-top:16px;padding-bottom:16px}
+  :is(#modal-root,#modal-under) [data-dlg-page] .dlg-pg-head.dlg-pg-head{padding-top:16px;padding-bottom:16px}
   /* the New agreement sheet's cards (14 above, 18 at the sides; the paper list 19 above, 25 below) */
-  :is(#app-shell, #modal-root) #na-root.na-one :is(.na-ask, .na-rail, .na-read, .na-theirs, .na-card, .na-file){padding:16px}
+  :is(#app-shell, #modal-root, #modal-under) #na-root.na-one :is(.na-ask, .na-rail, .na-read, .na-theirs, .na-card, .na-file){padding:16px}
   /* the paper list: its head line carries 5 of leading above and its last row 11 of its own room below */
-  :is(#app-shell, #modal-root) #na-root.na-one #wz-pick.na-rail{padding:11px 16px 5px}
+  :is(#app-shell, #modal-root, #modal-under) #na-root.na-one #wz-pick.na-rail{padding:11px 16px 5px}
   /* the Calendar's head card on Home (10 above, 12 below) */
   #app-shell .cal-page.is-home .cal-head{padding:16px}
   /* ═══ ONE SHEET (owner, 29 Oct 2026: "Build One sheet with the three buttons") ════════════════════
@@ -18590,15 +18590,15 @@
      round icon buttons and the amber "Filed in" choices keep their own. */
   #content .sap-page .lh-add,
   #app-shell #ig-dock [data-ig-chips] .pd-mid-back,
-  #modal-root [data-pd-mid] .dlg-pg-crumb .pd-back,
-  :is(#app-shell, #modal-root) .redline-page .rl-head-deal,
+  :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-crumb .pd-back,
+  :is(#app-shell, #modal-root, #modal-under) .redline-page .rl-head-deal,
   #clause-editor .ce-rowback{border:1px solid transparent;border-radius:999px;background:var(--surface-2);color:var(--color-text)}
   #content .sap-page .lh-add:is(:hover, :focus-within),
   #app-shell #ig-dock [data-ig-chips] .pd-mid-back:hover,
-  #modal-root [data-pd-mid] .dlg-pg-crumb .pd-back:hover,
-  :is(#app-shell, #modal-root) .redline-page .rl-head-deal:hover,
+  :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-crumb .pd-back:hover,
+  :is(#app-shell, #modal-root, #modal-under) .redline-page .rl-head-deal:hover,
   #clause-editor .ce-rowback:hover{border-color:transparent;background:var(--color-neutral-200)}
-  :is(#app-shell, #modal-root) .redline-page .rl-head-deal.is-on{border-color:transparent;background:var(--color-neutral-200);color:var(--color-text)}
+  :is(#app-shell, #modal-root, #modal-under) .redline-page .rl-head-deal.is-on{border-color:transparent;background:var(--color-neutral-200);color:var(--color-text)}
   /* one black per area: in the Dossier the Next card's act is the one; a stage's own act under it is a grey pill */
   #app-shell #ig-dock:has(.ds-nx-b .ui-btn-primary) .ds-acts-b .ui-btn.ui-btn-primary{border-color:transparent;background:var(--surface-2);color:var(--color-text)}
   #app-shell #ig-dock:has(.ds-nx-b .ui-btn-primary) .ds-acts-b .ui-btn.ui-btn-primary:hover{border-color:transparent;background:var(--color-neutral-200)}
@@ -18629,38 +18629,38 @@
   #app-shell .cal-page.is-home .cal-body{padding-top:0}
   #app-shell .cal-page.is-home .cal-stage{border-top-left-radius:0;border-top-right-radius:0}
   /* (4) THE MIDDLE (Key terms, Jambo's work, the Deal plan): its title bar and what it opens */
-  #modal-root [data-pd-mid] .dlg-pg-head{border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:0 -1px 2px rgba(0,0,0,.04)}
-  #modal-root [data-pd-mid] .dlg-pg-body.dlg-pg-body{padding-top:0;padding-bottom:8px}
-  #modal-root [data-pd-mid] .dlg-pg-body > *{min-height:100%;border-top:1px solid var(--color-divider);
+  :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-head{border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:0 -1px 2px rgba(0,0,0,.04)}
+  :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-body.dlg-pg-body{padding-top:0;padding-bottom:8px}
+  :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-body > *{min-height:100%;border-top:1px solid var(--color-divider);
     border-top-left-radius:0;border-top-right-radius:0;clip-path:inset(0 -40px -40px -40px)}
   /* (5) NEW AGREEMENT: the title bar, the ask, the papers and Filed in */
-  #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-head{border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:0 -1px 2px rgba(0,0,0,.04)}
-  #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-body{padding:0;display:flex;flex-direction:column}
-  #modal-root .dlg-pg-body > #na-root.na-one{flex:1 0 auto;display:flex;flex-direction:column}
-  #modal-root #na-root.na-one > .na-body{flex:1 0 auto;margin:0 12px 8px;gap:0;padding:0;background:var(--color-surface);
+  :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-head{border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:0 -1px 2px rgba(0,0,0,.04)}
+  :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-body{padding:0;display:flex;flex-direction:column}
+  :is(#modal-root,#modal-under) .dlg-pg-body > #na-root.na-one{flex:1 0 auto;display:flex;flex-direction:column}
+  :is(#modal-root,#modal-under) #na-root.na-one > .na-body{flex:1 0 auto;margin:0 12px 8px;gap:0;padding:0;background:var(--color-surface);
     border-top:1px solid var(--color-divider);border-radius:0 0 var(--radius-lg) var(--radius-lg);box-shadow:var(--shadow-sm);
     clip-path:inset(0 -40px -40px -40px);align-content:start}
-  #modal-root #na-root.na-one > .na-body > :is(.na-field, .na-rail, .na-card){border:0;border-radius:0;box-shadow:none;margin:0}
-  #modal-root #na-root.na-one > .na-body > :is(.na-field, .na-rail, .na-card) ~ :is(.na-field, .na-rail, .na-card){border-top:1px solid var(--color-divider)}
+  :is(#modal-root,#modal-under) #na-root.na-one > .na-body > :is(.na-field, .na-rail, .na-card){border:0;border-radius:0;box-shadow:none;margin:0}
+  :is(#modal-root,#modal-under) #na-root.na-one > .na-body > :is(.na-field, .na-rail, .na-card) ~ :is(.na-field, .na-rail, .na-card){border-top:1px solid var(--color-divider)}
   /* (6) SEND: the title bar and the letter */
-  #modal-root .modal-in[data-sh-page] .sh-hd{border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:0 -1px 2px rgba(0,0,0,.04)}
-  #modal-root .modal-in[data-sh-page] .sh-letter{display:flex;flex-direction:column;min-height:100%}
-  #modal-root .modal-in[data-sh-page] .sh-letter > .sh-lt-grid{flex:1 0 auto;display:flex;flex-direction:column}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-hd{border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:0 -1px 2px rgba(0,0,0,.04)}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-letter{display:flex;flex-direction:column;min-height:100%}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-letter > .sh-lt-grid{flex:1 0 auto;display:flex;flex-direction:column}
   /* the note box grows to fill the sheet (owner, 29 Oct 2026: "make the field area bigger") */
-  #modal-root .modal-in[data-sh-page] .sh-lt-grid > #share-step-2:not(.hidden),
-  #modal-root .modal-in[data-sh-page] #share-step-2 > .sh-lt.is-sap,
-  #modal-root .modal-in[data-sh-page] .sh-lt.is-sap > .sh-lt-mail,
-  #modal-root .modal-in[data-sh-page] .sh-lt-mail > .sh-lt-b,
-  #modal-root .modal-in[data-sh-page] .sh-lt-b > .sh-lt-note,
-  #modal-root .modal-in[data-sh-page] .sh-lt-note > label{flex:1 0 auto;display:flex;flex-direction:column}
-  #modal-root .modal-in[data-sh-page] #sh-letter .sh-lt-note > label{--sh-note-d:flex;display:flex;flex-direction:column;flex:1 0 auto}
-  #modal-root .modal-in[data-sh-page] #sh-letter .sh-lt-note textarea{flex:1 0 auto}
-  #modal-root .modal-in[data-sh-page] .sh-lt-grid{margin:0 12px 8px;padding:0 20px 24px;background:var(--color-surface);
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-grid > #share-step-2:not(.hidden),
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] #share-step-2 > .sh-lt.is-sap,
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt.is-sap > .sh-lt-mail,
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-mail > .sh-lt-b,
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-b > .sh-lt-note,
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-note > label{flex:1 0 auto;display:flex;flex-direction:column}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter .sh-lt-note > label{--sh-note-d:flex;display:flex;flex-direction:column;flex:1 0 auto}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter .sh-lt-note textarea{flex:1 0 auto}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-grid{margin:0 12px 8px;padding:0 20px 24px;background:var(--color-surface);
     border-top:1px solid var(--color-divider);border-radius:0 0 var(--radius-lg) var(--radius-lg);box-shadow:var(--shadow-sm);
     clip-path:inset(0 -40px -40px -40px)}
-  #modal-root .modal-in[data-sh-page] .sh-lt.is-sap{gap:0}
-  #modal-root .modal-in[data-sh-page] .sh-lt.is-sap > :is(.sh-lt-h, .sh-lt-mail){border:0;border-radius:0;box-shadow:none}
-  #modal-root .modal-in[data-sh-page] .sh-lt.is-sap > .sh-lt-mail{border-top:1px solid var(--color-divider)}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt.is-sap{gap:0}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt.is-sap > :is(.sh-lt-h, .sh-lt-mail){border:0;border-radius:0;box-shadow:none}
+  :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt.is-sap > .sh-lt-mail{border-top:1px solid var(--color-divider)}
   /* THE DOSSIER, ONE EVEN LIST (owner, 29 Oct 2026): no stage heads ("Fill in · 1 to do", "Negotiate · 2 to do")
      and no small grey line under a row ("Jambo read the whole contract and your standards", its words on the
      row's hover); every press in the last column ONE grey pill, one size, the Decide pill's (.pd-nd-row .ui-btn) */
@@ -18727,7 +18727,7 @@
   html.lg-new #content .ins-panel.is-jambo{right:0;top:var(--jl-top,88px);bottom:0}
   /* -- ONE SURFACE: a page that is one sheet (every list, Contracts, the Handbook, the Flow map) runs edge to edge, its
      parts square and without lift, from the bar to the window's foot and up to the seam -- */
-  html.lg-new :is(#page-head, #content .view-enter.sap-page:not(.st-page), #ig-page .sap-page.ct-page, #modal-root [data-dlg-page]){--radius-lg:0px;--shadow-sm:none}
+  html.lg-new :is(#page-head, #content .view-enter.sap-page:not(.st-page), #ig-page .sap-page.ct-page, :is(#modal-root,#modal-under) [data-dlg-page]){--radius-lg:0px;--shadow-sm:none}
   html.lg-new #page-head{--page-pad-t:0px;--page-pad-x:0px}
   html.lg-new #content .view-enter.sap-page:not(.st-page):not(.cal-page){--page-pad-t:0px;padding:0}
   html.lg-new #ig-page .sap-page.ct-page{padding:0}
@@ -18749,9 +18749,9 @@
   html.lg-new #app-shell #ig-page[data-hb-side="paper"]:not(.hb-dark):has(#ig-paper-scroll) #hb-col{margin:0;border-radius:0;box-shadow:none}
   html.lg-new #app-shell #ig-page[data-hb-side="paper"]:not(.hb-dark):has(#ig-paper-scroll) #ig-paper{margin:0;border-radius:0}
   /* -- a page laid over another (New agreement, Send, what a Dossier line opens in the middle): the same one surface -- */
-  html.lg-new #modal-root [data-dlg-page] .dlg-pg-head{margin:0;border-radius:0;box-shadow:none}
-  html.lg-new #modal-root #na-root.na-one > .na-body{margin:0;box-shadow:none;border-radius:0}
-  html.lg-new #modal-root [data-pd-mid] .dlg-pg-body.dlg-pg-body{padding:0}
+  html.lg-new :is(#modal-root,#modal-under) [data-dlg-page] .dlg-pg-head{margin:0;border-radius:0;box-shadow:none}
+  html.lg-new :is(#modal-root,#modal-under) #na-root.na-one > .na-body{margin:0;box-shadow:none;border-radius:0}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid] .dlg-pg-body.dlg-pg-body{padding:0}
   /* -- A PAGE STILL MADE OF CARDS keeps them on the light grey well, 12 under the bar, 16 from the window and the seam --
      the Calendar on Home */
   html.lg-new #app-shell .cal-page.is-home .cal-head{margin:var(--well-t) var(--well-s) 0}
@@ -19638,14 +19638,14 @@
   html.lg-new .pd2-br-m{font-size:13.5px;font-weight:var(--w-label);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   html.lg-new .pd2-br-sp{flex:1}
   html.lg-new .pd2-br-cost{font-size:11.5px;color:var(--color-quiet);white-space:nowrap}
-  html.lg-new #modal-root [data-pd-mid^="brief:"] .dlg-pg-head{display:flex;align-items:center;height:56px;padding:0 24px;box-sizing:border-box}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="brief:"] .dlg-pg-head{display:flex;align-items:center;height:56px;padding:0 24px;box-sizing:border-box}
   /* ONE LINE ACROSS (owner, 14 Nov 2026, off a screenshot: "the line across should be on the same level"): New agreement's
      head is as tall as Jambo's panel head beside it, so the hairline under each runs at one height */
-  html.lg-new #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-head.dlg-pg-head{padding-top:14px;padding-bottom:14px}
-  html.lg-new #modal-root [data-pd-mid^="brief:"] .dlg-pg-crumb{flex:1;min-width:0;margin:0;padding:0}
-  html.lg-new #modal-root [data-pd-mid^="brief:"] .dlg-pg-row{display:none}
-  html.lg-new #modal-root [data-pd-mid^="brief:"] .dlg-pg-body{background:var(--desk-ground);padding:0}
-  html.lg-new #modal-root [data-pd-mid^="brief:"] .dlg-pg-body > .pd2-brief{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:0;min-height:100%;display:flex;flex-direction:column;background:var(--desk-ground)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-head.dlg-pg-head{padding-top:14px;padding-bottom:14px}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="brief:"] .dlg-pg-crumb{flex:1;min-width:0;margin:0;padding:0}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="brief:"] .dlg-pg-row{display:none}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="brief:"] .dlg-pg-body{background:var(--desk-ground);padding:0}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="brief:"] .dlg-pg-body > .pd2-brief{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:0;min-height:100%;display:flex;flex-direction:column;background:var(--desk-ground)}
   html.lg-new .pd2-br-sheet{width:min(720px,calc(100% - 64px));margin:28px auto 40px;padding:40px 56px 36px;background:var(--color-surface);box-shadow:var(--shadow-sm);font-family:var(--font-doc);color:var(--color-text)}
   html.lg-new .pd2-br-kick{text-align:center;font-family:var(--font-body);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text)}
   html.lg-new .pd2-br-what{margin:22px 0 4px;text-align:center;font-size:17px;font-weight:var(--w-title)}
@@ -19746,13 +19746,13 @@
   html.lg-new #ig-dock .pd2-fp-also > :is(.pd2-fp-order, .pd2-fp-rest){margin:0;padding:12px 0;font-size:13px;line-height:1.45}
   html.lg-new #ig-dock .pd2-fp-also > .pd2-fp-rest + *, html.lg-new #ig-dock .pd2-fp-also > .pd2-fp-order + .pd2-fp-rest{border-top:1px solid var(--color-divider)}
   /* the Fill in form in the middle, laid flat: the page white, its head "‹ Paper" over the title and its line; rows wide */
-  html.lg-new #modal-root [data-pd-mid^="form:"] .dlg-pg-head{padding:16px 40px 12px}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .dlg-pg-crumb{margin:0 0 6px;padding:0}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .pd2-fm-back{margin:0;padding:0;border:0;background:none;font:inherit;font-size:13px;color:var(--color-text);cursor:pointer}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .pd2-fm-t{font-family:var(--font-title);font-size:24px;font-weight:var(--w-title-serif);margin:0}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .pd2-fm-m{margin-top:4px;font-size:13px;font-weight:var(--w-label)}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .dlg-pg-body{background:var(--color-surface)}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .dlg-pg-body > .pd2-fm-mid{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:8px 40px 24px;background:var(--color-surface);min-height:0}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .dlg-pg-head{padding:16px 40px 12px}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .dlg-pg-crumb{margin:0 0 6px;padding:0}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .pd2-fm-back{margin:0;padding:0;border:0;background:none;font:inherit;font-size:13px;color:var(--color-text);cursor:pointer}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .pd2-fm-t{font-family:var(--font-title);font-size:24px;font-weight:var(--w-title-serif);margin:0}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .pd2-fm-m{margin-top:4px;font-size:13px;font-weight:var(--w-label)}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .dlg-pg-body{background:var(--color-surface)}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .dlg-pg-body > .pd2-fm-mid{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:8px 40px 24px;background:var(--color-surface);min-height:0}
   html.lg-new .pd2-fm-mid .pd-fm-h{margin:0 0 4px}
   html.lg-new .pd2-fm-mid .pd-fm-h p{margin:0;font-size:12.5px;color:var(--color-quiet)}
   html.lg-new .pd2-fm-mid .pd-fm-bar{display:none}
@@ -19804,7 +19804,7 @@
   html.lg-new .pd2-fm-mid td.pd-og-a{font-size:12.5px;color:var(--color-text)}
   /* the form's foot: one bar across the page's foot, a hairline above it, its words left, Discard and Save right, full size */
   html.lg-new .pd2-fm-mid .pd-fm-h p{display:none}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .dlg-pg-body > .pd2-fm-mid{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .dlg-pg-body > .pd2-fm-mid{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column}
   html.lg-new .pd2-fm-mid > .pd-fm{flex:1 0 auto;display:flex;flex-direction:column}
   html.lg-new .pd2-fm-mid table.pd-og.is-form{margin-bottom:24px}
   html.lg-new .pd2-fm-mid .pd-fm-f{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:row;align-items:center;gap:10px;margin:auto -40px -24px;padding:12px 40px;background:var(--color-surface);border-top:1px solid var(--color-divider)}
@@ -19821,7 +19821,7 @@
   html.lg-new .pd2-fm-mid tr[data-pd2-owed] td.pd-og-f b::before{background:var(--st-amber-dot)}
   html.lg-new .pd2-fm-mid tr[data-pd2-owed].is-has td.pd-og-f b::before{background:var(--st-green-dot)}
   html.lg-new .pd2-fm-mid .pd2-fm-list > tr:first-child{border-top:0}
-  html.lg-new #modal-root [data-pd-mid^="form:"] .pd2-fm-m .pd2-amb{color:var(--st-amber-fg)}
+  html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .pd2-fm-m .pd2-amb{color:var(--st-amber-fg)}
   html.lg-new .pd2-fm-mid .pd2-fm-by{display:block;margin-top:6px;font-size:12px;color:var(--accent-ink)}
   html.lg-new #ig-dock .pd2-fmj{margin-top:4px}
   html.lg-new #ig-dock .pd2-fmj-you{margin-top:14px;font-size:13px}
@@ -19968,7 +19968,7 @@
   /* THE CLOSE PLAN, AS DRAWN: one flat table, a point opens to compare */
   html.lg-new .deal-mid.dl2{display:flex;flex-direction:column;min-height:100%}
   html.lg-new .dl2-h.deal-h{display:block;flex:1 1 100%;font-family:var(--font-doc);font-size:22px;font-weight:400;margin:4px 0 0}
-  html.lg-new #modal-root [data-dlg-page]:has(.dl2) .pd-trail-w{display:none}
+  html.lg-new :is(#modal-root,#modal-under) [data-dlg-page]:has(.dl2) .pd-trail-w{display:none}
   html.lg-new .dl2-h.deal-h .deal-sub{display:block;margin:8px 0 0;padding:0;font-family:var(--font-body);font-size:13px;font-weight:var(--w-label);line-height:1.45;color:var(--color-text)}
   html.lg-new .dl2 .deal-list{flex:1}
   html.lg-new .dl2-t{margin-top:20px}
@@ -20023,9 +20023,9 @@
   html.lg-new [data-share-sap] #sh-letter.sh-lt.is-sap > .sh-lt-mail #sh-lt-subject{border:0;background:none;padding:0;height:auto;font-weight:var(--w-label);font-size:13.5px;box-shadow:none}
   html.lg-new [data-share-sap] #sh-letter.sh-lt.is-sap .sh-lt-b{padding:16px 0 0;font-family:var(--font-doc);font-size:15px;line-height:1.55;color:var(--color-doc-text)}
   html.lg-new [data-share-sap] #sh-letter.sh-lt.is-sap .sh-lt-b textarea{font-family:var(--font-doc);font-size:15px;line-height:1.55;border-color:var(--color-divider);background:var(--color-surface)}
-  html.lg-new #modal-root .modal-in[data-sh-page] .sh-lt-grid > #share-step-2:not(.hidden){max-width:none;width:100%;align-self:stretch}
-  html.lg-new #modal-root .modal-in[data-sh-page] #share-step-2 > #sh-letter.sh-lt.is-sap{display:grid;padding-top:16px}
-  html.lg-new #modal-root .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap > .sh-lt-mail{border:0;border-left:1px solid var(--color-divider);border-radius:0;min-height:100%}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-grid > #share-step-2:not(.hidden){max-width:none;width:100%;align-self:stretch}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #share-step-2 > #sh-letter.sh-lt.is-sap{display:grid;padding-top:16px}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap > .sh-lt-mail{border:0;border-left:1px solid var(--color-divider);border-radius:0;min-height:100%}
   /* Before you send, as drawn: the verdict, then rows — a short label, what it says */
   html.lg-new #ig-dock .sh-lt-card,html.lg-new .sh-lt-side .sh-lt-card{border:0;border-radius:0;box-shadow:none;background:none;padding:12px 0;border-bottom:1px solid var(--color-divider);display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;align-items:start}
   html.lg-new :is(#ig-dock,.sh-lt-side) .sh-lt-card > h4{margin:0;font-size:13px;font-weight:var(--w-label);color:var(--color-text)}
@@ -20178,71 +20178,71 @@
   html.lg-new .sh-nl-jb{margin:10px 0 0;font-family:var(--font-body);font-size:11.5px;color:var(--color-quiet)}
   html.lg-new .sh-nl-jb .sh-nl-write{border:0;background:none;padding:0;font:inherit;font-size:12.5px;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   html.lg-new #sh-letter .sh-lt-p.sh-lt-sign{margin-top:0}
-  html.lg-new #modal-root .modal-in[data-sh-page] #sh-letter .sh-lt-link{display:inline;padding:0;border:0;border-radius:0;background:none;color:var(--accent-ink);font-weight:400;text-decoration:underline;text-underline-offset:3px}
-  html.lg-new #modal-root .sh-hd-acts{display:flex}
-  html.lg-new #modal-root .sh-hd-acts #share-close{order:-1}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter .sh-lt-link{display:inline;padding:0;border:0;border-radius:0;background:none;color:var(--accent-ink);font-weight:400;text-decoration:underline;text-underline-offset:3px}
+  html.lg-new :is(#modal-root,#modal-under) .sh-hd-acts{display:flex}
+  html.lg-new :is(#modal-root,#modal-under) .sh-hd-acts #share-close{order:-1}
   /* the letter as drawn: the note is typed into the letter itself, no box or label round it; the subject is words */
-  html.lg-new #modal-root .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap .sh-lt-note > label{border:0;padding:0;background:none;box-shadow:none}
-  html.lg-new #modal-root .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap .sh-lt-note #sh-summary-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-  html.lg-new #modal-root .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap .sh-lt-note textarea{border:0;padding:0;background:none;box-shadow:none;font-family:var(--font-doc);font-size:15px;line-height:1.55;resize:none}
-  html.lg-new #modal-root .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap #sh-lt-subject{border:0;background:none;padding:0;box-shadow:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap .sh-lt-note > label{border:0;padding:0;background:none;box-shadow:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap .sh-lt-note #sh-summary-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap .sh-lt-note textarea{border:0;padding:0;background:none;box-shadow:none;font-family:var(--font-doc);font-size:15px;line-height:1.55;resize:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter.sh-lt.is-sap #sh-lt-subject{border:0;background:none;padding:0;box-shadow:none}
   /* THE SEND PAGE, THE SAP WAY (owner picked it by name, 11 Nov 2026, from three drawn options; REVERSES 31 Oct's
      "Lines that open" on the left and 29 Oct's "the note box grows to fill the sheet": the owner chose "Hug the words").
      The left a FORM: a label in sentence case over a real box for each choice, its sentence a small tag whose tone is
      read off the same fact (core.js shareNlLinesPaint, data-tone: amber held back, green a code); the email ONE CARD:
      Subject and From as its rows, then the letter, the note a soft box with a green edge that hugs what is typed,
      "Write it for me" in its head, their link the button the email carries (sharemail.js SM_BTN_STYLE). */
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap{gap:0;grid-template-columns:minmax(300px,380px) minmax(0,1fr)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h{align-self:stretch;padding:4px 20px 20px 0;border-right:1px solid var(--color-divider)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-row{padding:0 0 16px;border-bottom:0}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-k{margin:0 0 6px;font-size:12px;letter-spacing:0;text-transform:none;font-weight:var(--w-label);color:var(--color-quiet)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h #sh-lt-tosay:not(.hidden){display:flex;align-items:center;min-height:var(--field-h);padding:3px 4px;border:1px solid var(--color-neutral-300);border-radius:var(--radius);background:var(--color-surface)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-to-kind{margin:6px 0 0}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-go{box-sizing:border-box;height:var(--field-h);padding:0 10px;gap:8px;justify-content:space-between;border:1px solid var(--color-neutral-300);border-radius:var(--radius);background:var(--color-surface);font-size:13px;font-weight:400}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-go > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as.is-open .sh-as-go{background:var(--color-surface);border-color:var(--field-line)}
-  @media (hover:hover){ html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-go:hover{background:var(--color-surface);border-color:var(--field-line);text-decoration:none} }
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair{display:flex;gap:8px}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair > .sh-as{flex:1 1 0;min-width:0}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair > .sh-as + .sh-as{margin-top:0}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair > .sh-as + .sh-as .sh-as-go{font-size:13px}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2:not([hidden]):not(:empty){display:flex;align-items:flex-start;gap:6px;width:fit-content;max-width:100%;margin:8px 0 0;padding:3px 10px;border-radius:var(--radius);background:var(--st-gray-bg);color:var(--st-gray-fg);font-size:12px;line-height:16px}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2::before{content:"";flex:none;width:6px;height:6px;margin-top:5px;border-radius:50%;background:var(--st-gray-dot)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="warn"]{background:var(--st-amber-bg);color:var(--st-amber-fg)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="warn"]::before{background:var(--st-amber-dot)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="ok"]{background:var(--st-green-bg);color:var(--st-green-fg)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="ok"]::before{background:var(--st-green-dot)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail{align-self:start;min-height:0;margin:4px 0 0 20px;padding:0;border:1px solid var(--color-divider);border-radius:var(--radius);background:var(--color-surface)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail > .sh-lt-row:not(.hidden){display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:8px;margin:0;padding:8px 16px;border-bottom:1px solid var(--color-divider)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail #sh-lt-from{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail > .sh-lt-b{flex:none;padding:20px 24px}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-b > .sh-lt-note,html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note > label,html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note textarea{flex:none}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;align-items:baseline;margin:0 0 14px;padding:10px 14px 12px;border-left:3px solid var(--st-green-dot);border-radius:0 var(--radius) var(--radius) 0;background:var(--color-accent-50)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > :is(#sh-lt-msghead,.sh-lt-nowhere){grid-column:1/-1}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > label{display:contents}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) #sh-summary-label{display:block;position:static;grid-column:1;grid-row:1;width:auto;height:auto;overflow:hidden;clip:auto;margin:0;font-family:var(--font-body);font-size:12px;font-weight:400;color:var(--color-quiet);white-space:nowrap;text-overflow:ellipsis}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) #sh-summary-label::after{content:" · " attr(data-opt);font-weight:400;color:inherit}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) textarea{grid-column:1/-1;grid-row:2;background:none}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > .sh-nl-jb{grid-column:2;grid-row:1;margin:0;white-space:nowrap}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > .sh-nl-jb > span{display:none}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap #sh-lt-after .sh-lt-btn{border-radius:6px;font-family:var(--font-body)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap #sh-lt-after .sh-lt-say:not(.is-lead){margin:0 0 18px;font-family:var(--font-body);font-size:12.5px;color:var(--color-quiet)}
-  html.lg-new #modal-root .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap #sh-lt-after .sh-lt-sub{color:var(--color-quiet)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap{gap:0;grid-template-columns:minmax(300px,380px) minmax(0,1fr)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h{align-self:stretch;padding:4px 20px 20px 0;border-right:1px solid var(--color-divider)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-row{padding:0 0 16px;border-bottom:0}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-k{margin:0 0 6px;font-size:12px;letter-spacing:0;text-transform:none;font-weight:var(--w-label);color:var(--color-quiet)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h #sh-lt-tosay:not(.hidden){display:flex;align-items:center;min-height:var(--field-h);padding:3px 4px;border:1px solid var(--color-neutral-300);border-radius:var(--radius);background:var(--color-surface)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-to-kind{margin:6px 0 0}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-go{box-sizing:border-box;height:var(--field-h);padding:0 10px;gap:8px;justify-content:space-between;border:1px solid var(--color-neutral-300);border-radius:var(--radius);background:var(--color-surface);font-size:13px;font-weight:400}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-go > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as.is-open .sh-as-go{background:var(--color-surface);border-color:var(--field-line)}
+  @media (hover:hover){ html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-go:hover{background:var(--color-surface);border-color:var(--field-line);text-decoration:none} }
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair{display:flex;gap:8px}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair > .sh-as{flex:1 1 0;min-width:0}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair > .sh-as + .sh-as{margin-top:0}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-as-pair > .sh-as + .sh-as .sh-as-go{font-size:13px}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2:not([hidden]):not(:empty){display:flex;align-items:flex-start;gap:6px;width:fit-content;max-width:100%;margin:8px 0 0;padding:3px 10px;border-radius:var(--radius);background:var(--st-gray-bg);color:var(--st-gray-fg);font-size:12px;line-height:16px}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2::before{content:"";flex:none;width:6px;height:6px;margin-top:5px;border-radius:50%;background:var(--st-gray-dot)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="warn"]{background:var(--st-amber-bg);color:var(--st-amber-fg)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="warn"]::before{background:var(--st-amber-dot)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="ok"]{background:var(--st-green-bg);color:var(--st-green-fg)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-h .sh-lt-say2[data-tone="ok"]::before{background:var(--st-green-dot)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail{align-self:start;min-height:0;margin:4px 0 0 20px;padding:0;border:1px solid var(--color-divider);border-radius:var(--radius);background:var(--color-surface)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail > .sh-lt-row:not(.hidden){display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:8px;margin:0;padding:8px 16px;border-bottom:1px solid var(--color-divider)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail #sh-lt-from{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap > .sh-lt-mail > .sh-lt-b{flex:none;padding:20px 24px}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-b > .sh-lt-note,html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note > label,html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note textarea{flex:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;align-items:baseline;margin:0 0 14px;padding:10px 14px 12px;border-left:3px solid var(--st-green-dot);border-radius:0 var(--radius) var(--radius) 0;background:var(--color-accent-50)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > :is(#sh-lt-msghead,.sh-lt-nowhere){grid-column:1/-1}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > label{display:contents}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) #sh-summary-label{display:block;position:static;grid-column:1;grid-row:1;width:auto;height:auto;overflow:hidden;clip:auto;margin:0;font-family:var(--font-body);font-size:12px;font-weight:400;color:var(--color-quiet);white-space:nowrap;text-overflow:ellipsis}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) #sh-summary-label::after{content:" · " attr(data-opt);font-weight:400;color:inherit}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) textarea{grid-column:1/-1;grid-row:2;background:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > .sh-nl-jb{grid-column:2;grid-row:1;margin:0;white-space:nowrap}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap .sh-lt-note:not(.is-nowhere) > .sh-nl-jb > span{display:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap #sh-lt-after .sh-lt-btn{border-radius:6px;font-family:var(--font-body)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap #sh-lt-after .sh-lt-say:not(.is-lead){margin:0 0 18px;font-family:var(--font-body);font-size:12.5px;color:var(--color-quiet)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap #sh-lt-after .sh-lt-sub{color:var(--color-quiet)}
   /* on the send page itself (its own frame weighs more): the paper centred, square, without an edge */
-  html.lg-new #modal-root .modal-in.is-sh-steps [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-btn{border-radius:999px;padding-left:24px;padding-right:24px}
-  html.lg-new #modal-root .modal-in.is-sh-steps [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps > .sh-lt-mail{margin:0;border:0;border-radius:0;background:var(--color-surface);box-shadow:var(--shadow-paper);padding:var(--s-2) 48px 36px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps > .sh-lt-mail{width:var(--doc-sheet-max, 720px);max-width:100%;flex:1 0 auto;background:var(--color-surface);border:0;border-radius:0;box-shadow:var(--shadow-paper);padding:var(--s-2) 48px 36px}
-  html.lg-new #modal-root .modal-in.is-sh-steps[data-sh-page] #sh-letter.sh-lt.is-sap.is-steps > .sh-lt-mail{border:0;min-height:0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who{--field-line:transparent;--radius:0;display:flex;gap:var(--s-3);flex-wrap:wrap}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who #sh-email{color:var(--color-quiet)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-mail > .sh-lt-row .sh-lt-k{font-size:var(--t-label);letter-spacing:0;text-transform:none;color:var(--color-quiet);font-weight:400}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps{--doc-sheet-max:720px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-subject{border:0;background:none;padding:4px 0;height:auto;box-shadow:inset 0 -1px 0 transparent;border-radius:0;font-weight:var(--w-label)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-subject:focus{box-shadow:inset 0 -1px 0 var(--color-text)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps{--field-line:transparent}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-b > .sh-lt-note:not(.is-nowhere){border-left:0;background:none;padding:0;border-radius:0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-btn{border-radius:999px;padding-left:24px;padding-right:24px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-fine{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--color-divider);font-family:var(--font-body);font-size:var(--t-label);color:var(--color-quiet)}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in.is-sh-steps [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-btn{border-radius:999px;padding-left:24px;padding-right:24px}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in.is-sh-steps [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps > .sh-lt-mail{margin:0;border:0;border-radius:0;background:var(--color-surface);box-shadow:var(--shadow-paper);padding:var(--s-2) 48px 36px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps > .sh-lt-mail{width:var(--doc-sheet-max, 720px);max-width:100%;flex:1 0 auto;background:var(--color-surface);border:0;border-radius:0;box-shadow:var(--shadow-paper);padding:var(--s-2) 48px 36px}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in.is-sh-steps[data-sh-page] #sh-letter.sh-lt.is-sap.is-steps > .sh-lt-mail{border:0;min-height:0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who{--field-line:transparent;--radius:0;display:flex;gap:var(--s-3);flex-wrap:wrap}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who #sh-email{color:var(--color-quiet)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-mail > .sh-lt-row .sh-lt-k{font-size:var(--t-label);letter-spacing:0;text-transform:none;color:var(--color-quiet);font-weight:400}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps{--doc-sheet-max:720px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-subject{border:0;background:none;padding:4px 0;height:auto;box-shadow:inset 0 -1px 0 transparent;border-radius:0;font-weight:var(--w-label)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-subject:focus{box-shadow:inset 0 -1px 0 var(--color-text)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps{--field-line:transparent}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps .sh-lt-b > .sh-lt-note:not(.is-nowhere){border-left:0;background:none;padding:0;border-radius:0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-btn{border-radius:999px;padding-left:24px;padding-right:24px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-fine{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--color-divider);font-family:var(--font-body);font-size:var(--t-label);color:var(--color-quiet)}
   /* THE SEND SCREEN, FOUR STEPS (owner's pick by name, 14 Nov 2026; replaces "The Legora way" of the same day): today's
      layout, the choices on the left as four numbered steps (1 To · 2 What goes · 3 What they can do · 4 How it goes), each a
      line saying what is chosen with Change, ticked when settled; a step opens in place. The letter is a plain white paper:
@@ -20285,87 +20285,87 @@
   html.lg-new [data-share-sap] #sh-letter.sh-lt.is-steps .sh-st-new-why{flex-basis:100%;font-size:var(--t-label);color:var(--st-amber-fg)}
   html.lg-new [data-share-sap] #sh-letter.sh-lt.is-steps .sh-st-new-why:empty{display:none}
   html.lg-new [data-share-sap] #sh-letter.sh-lt.is-steps .sh-st #sh-more{display:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-steps .sh-st.has-primary .sh-lt-who{display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-steps .sh-st.has-primary .sh-lt-who{display:none}
   /* TO A COLLEAGUE the other side's rows stand down in the four steps too (#762: the steps' own display won over
      data-sh-col's rule above) — won by scope, nothing forced */
-  html.lg-new[data-sh-col] :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps :is(.sh-lt-who, #sh-lt-what-row, #sh-lt-can-row, #sh-lt-by-row){display:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-steps #sh-lt-subject{padding-left:0;padding-right:0}
+  html.lg-new[data-sh-col] :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-sap.is-steps :is(.sh-lt-who, #sh-lt-what-row, #sh-lt-can-row, #sh-lt-by-row){display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap] #sh-letter.sh-lt.is-steps #sh-lt-subject{padding-left:0;padding-right:0}
   html.lg-new [data-share-sap] #sh-letter.sh-lt.is-steps #sh-st-to.hidden{display:none}
   /* STEP 1, AS PICKED WITH PLAIN LETTER (owner, 14 Nov 2026: "the words are overlapping the grey area"): the open step's
      16px inside wins the letter's row rule (".sh-lt-h .sh-lt-row" set 0 0 16px); its people are listed ONCE (the folded
      To line stands down in the steps); "+ Add someone" one line */
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open{padding:var(--s-4)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st #sh-lt-tosay:not(.hidden){display:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st-add > button{display:inline-flex;align-items:center;gap:var(--s-1)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open{padding:var(--s-4)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st #sh-lt-tosay:not(.hidden){display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st-add > button{display:inline-flex;align-items:center;gap:var(--s-1)}
   /* THE STEPS, THE LEGORA WAY, IN THE PAGE (owner's pick, 19 Nov 2026: "change it to look like the design here but not as
      pop ups but embedded in the page"): the open step named as a serif head with the four steps one line under it, no grey
      box and no number; each field a label beside its words over a hairline, no box; "Then" over the steps to come, each a
      label beside what is chosen and Change (core.js shareStepsArrange, SH_LGX_K, SH_LGX_HEAD) */
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps > #sh-as-chips::before{content:none;display:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-h{padding:0 0 var(--s-2)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-t{margin:0;font-family:var(--font-title);font-size:20px;line-height:1.25;font-weight:var(--w-strong);color:var(--color-text)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s{display:flex;flex-wrap:wrap;align-items:baseline;margin:var(--s-1) 0 0;font-size:var(--t-label);color:var(--color-neutral-400)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s > span{white-space:pre}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s > button{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s > button.is-on{color:var(--color-text);font-weight:var(--w-strong)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-g{margin:var(--s-4) 0 0;font-size:var(--t-label);letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-400)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open{padding:0;background:none;border-radius:0;border-bottom:0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open > .sh-st-h{display:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open > .sh-lt-v{margin-top:0;padding-left:0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st-mk{display:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who{display:block}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:var(--s-3);min-height:44px;margin:0;border-bottom:1px solid var(--color-divider)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label.hidden{display:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label > span{font-size:13px;font-weight:400;color:var(--color-quiet)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label > input, html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who #sh-email{width:100%;min-width:0;height:auto;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:14px;color:var(--color-text)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label > input::placeholder{color:var(--color-neutral-400)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open){padding:var(--s-3) 0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) > .sh-st-h{display:grid;grid-template-columns:96px minmax(0,1fr) auto;column-gap:var(--s-3);align-items:baseline}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-t{display:contents}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-t > b{grid-column:1;grid-row:1;font-size:13px;font-weight:400;color:var(--color-quiet)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-v{grid-column:2;grid-row:1;font-size:14px;font-weight:var(--w-label);color:var(--color-text)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-q{grid-column:2 / -1;grid-row:2;margin-top:2px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-go{grid-column:3;grid-row:1;text-decoration:underline;text-underline-offset:3px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps :is(.sh-st-add, .sh-to-kind) > button{text-decoration:underline;text-underline-offset:3px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st[data-sh-st="to"] .sh-st-add, html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st[data-sh-st="to"] .sh-to-kind{display:inline-flex;align-items:center;margin:var(--s-3) var(--s-4) 0 0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open){border-bottom:1px solid var(--color-divider)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) > .sh-st-h{row-gap:2px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) :is(.sh-st-t > b, .sh-st-v, .sh-st-go){line-height:1.4}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-go{height:auto;min-height:0;padding:0;align-self:baseline}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-q{margin-top:0;line-height:1.4}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps > #sh-as-chips::before{content:none;display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-h{padding:0 0 var(--s-2)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-t{margin:0;font-family:var(--font-title);font-size:20px;line-height:1.25;font-weight:var(--w-strong);color:var(--color-text)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s{display:flex;flex-wrap:wrap;align-items:baseline;margin:var(--s-1) 0 0;font-size:var(--t-label);color:var(--color-neutral-400)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s > span{white-space:pre}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s > button{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-s > button.is-on{color:var(--color-text);font-weight:var(--w-strong)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lgx-g{margin:var(--s-4) 0 0;font-size:var(--t-label);letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-400)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open{padding:0;background:none;border-radius:0;border-bottom:0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open > .sh-st-h{display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open > .sh-lt-v{margin-top:0;padding-left:0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st-mk{display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who{display:block}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:var(--s-3);min-height:44px;margin:0;border-bottom:1px solid var(--color-divider)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label.hidden{display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label > span{font-size:13px;font-weight:400;color:var(--color-quiet)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label > input, html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who #sh-email{width:100%;min-width:0;height:auto;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:14px;color:var(--color-text)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-who > label > input::placeholder{color:var(--color-neutral-400)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open){padding:var(--s-3) 0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) > .sh-st-h{display:grid;grid-template-columns:96px minmax(0,1fr) auto;column-gap:var(--s-3);align-items:baseline}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-t{display:contents}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-t > b{grid-column:1;grid-row:1;font-size:13px;font-weight:400;color:var(--color-quiet)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-v{grid-column:2;grid-row:1;font-size:14px;font-weight:var(--w-label);color:var(--color-text)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-q{grid-column:2 / -1;grid-row:2;margin-top:2px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-go{grid-column:3;grid-row:1;text-decoration:underline;text-underline-offset:3px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps :is(.sh-st-add, .sh-to-kind) > button{text-decoration:underline;text-underline-offset:3px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st[data-sh-st="to"] .sh-st-add, html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-st[data-sh-st="to"] .sh-to-kind{display:inline-flex;align-items:center;margin:var(--s-3) var(--s-4) 0 0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open){border-bottom:1px solid var(--color-divider)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) > .sh-st-h{row-gap:2px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) :is(.sh-st-t > b, .sh-st-v, .sh-st-go){line-height:1.4}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-go{height:auto;min-height:0;padding:0;align-self:baseline}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st:not(.is-open) .sh-st-q{margin-top:0;line-height:1.4}
   /* typed, the person stands in the lines themselves; the list under the head keeps only the others added */
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-to.has-primary #sh-st-ppl > .sh-st-p:first-child{display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-to.has-primary #sh-st-ppl > .sh-st-p:first-child{display:none}
   /* an open later step's choice is a line too: no box round the picker, its sentence plain under it */
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open .sh-as > .sh-as-go{width:100%;height:44px;padding:0;border:0;border-bottom:1px solid var(--color-divider);border-radius:0;background:none;box-shadow:none;font-size:14px}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open .sh-lt-say2:not([data-tone="warn"]){margin:var(--s-2) 0 0;padding:0;border:0;border-radius:0;background:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open .sh-lt-say2:not([data-tone="warn"])::before{content:none;display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open .sh-as > .sh-as-go{width:100%;height:44px;padding:0;border:0;border-bottom:1px solid var(--color-divider);border-radius:0;background:none;box-shadow:none;font-size:14px}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open .sh-lt-say2:not([data-tone="warn"]){margin:var(--s-2) 0 0;padding:0;border:0;border-radius:0;background:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-lt-row.sh-st.is-open .sh-lt-say2:not([data-tone="warn"])::before{content:none;display:none}
   /* PLAIN LETTER (owner's pick by name, 14 Nov 2026): one typeface, one size. The note is a line of the letter: no label
      on show (it stays for a screen reader), the empty box says so in grey, "Write it for me" right after its words
      (shareLetterNoteFit hugs them); "Kind regards," the letter's size; the round one sentence (sharemail smRoundSentence) */
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere){display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;column-gap:var(--s-3);row-gap:var(--s-1);margin:0 0 10px;padding:0;border:0;background:none}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > label{display:contents}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) #sh-summary-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > :is(#sh-lt-msghead,.sh-lt-nowhere){flex-basis:100%}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) textarea{flex:0 1 auto;min-width:0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) textarea::placeholder{color:var(--color-neutral-400);font-style:italic;opacity:1}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-nl-jb{margin:0;padding-top:3px;white-space:nowrap}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-nl-jb > span{display:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere){display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;column-gap:var(--s-3);row-gap:var(--s-1);margin:0 0 10px;padding:0;border:0;background:none}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > label{display:contents}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) #sh-summary-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > :is(#sh-lt-msghead,.sh-lt-nowhere){flex-basis:100%}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) textarea{flex:0 1 auto;min-width:0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) textarea::placeholder{color:var(--color-neutral-400);font-style:italic;opacity:1}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-nl-jb{margin:0;padding-top:3px;white-space:nowrap}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-nl-jb > span{display:none}
   /* THE NOTE'S LIMIT, SAID (14 Nov 2026; core.js shareNoteCount): a quiet count under the note from four fifths of the
      way, amber past it; inline state, no band */
   html.lg-new #sh-letter .sh-note-count{margin:var(--s-1) 0 0;font-family:var(--font-body);font-size:var(--t-label);color:var(--color-quiet)}
   html.lg-new #sh-letter .sh-note-count[hidden]{display:none}
   html.lg-new #sh-letter .sh-note-count.is-over{color:var(--st-amber-fg)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-note-count{flex-basis:100%;order:1}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-note-count{flex-basis:100%;order:1}
   /* TOP CORNER (owner's pick by name, 15 Nov 2026: "Write it for me seems to be inside the email … it stays on the top
      right of the email body and it never goes to the receiver"): a grey tool pill with Jambo's sparkle, level with the
      letter's first line in its top-right corner, off the note's line; only that first line keeps clear of it (a float). Screen only:
      the email is built from the letter's parts, never from this button. */
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-b{position:relative}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-nl-jb{position:absolute;top:18px;right:0;margin:0;padding:0}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-b > #sh-lt-before > .sh-lt-p:first-child::before{content:"";float:right;width:144px;height:var(--s-4)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-nl-jb .sh-nl-write{display:inline-flex;align-items:center;gap:var(--s-1);height:var(--ctl-h);padding:0 var(--s-3);border-radius:999px;background:var(--surface-2);color:var(--color-text);font-family:var(--font-body);font-size:12.5px;font-weight:var(--w-label);text-decoration:none;white-space:nowrap;cursor:pointer}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-nl-jb .sh-nl-write:hover{background:var(--color-neutral-200)}
-  html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-say.is-lead{font-family:var(--font-doc);font-size:15px;line-height:1.55;color:var(--color-doc-text);margin:0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-b{position:relative}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-note:not(.is-nowhere) > .sh-nl-jb{position:absolute;top:18px;right:0;margin:0;padding:0}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps.is-note-paper .sh-lt-b > #sh-lt-before > .sh-lt-p:first-child::before{content:"";float:right;width:144px;height:var(--s-4)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-nl-jb .sh-nl-write{display:inline-flex;align-items:center;gap:var(--s-1);height:var(--ctl-h);padding:0 var(--s-3);border-radius:999px;background:var(--surface-2);color:var(--color-text);font-family:var(--font-body);font-size:12.5px;font-weight:var(--w-label);text-decoration:none;white-space:nowrap;cursor:pointer}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps .sh-nl-jb .sh-nl-write:hover{background:var(--color-neutral-200)}
+  html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps #sh-lt-after .sh-lt-say.is-lead{font-family:var(--font-doc);font-size:15px;line-height:1.55;color:var(--color-doc-text);margin:0}
   /* THE SEND SCREEN, THE LEGORA WAY (owner's pick by name, 14 Nov 2026; core.js shareLegoraArrange): the letter is a full
      white paper on the grey desk; the choices one sentence of soft pills above it; nothing outlined anywhere */
   /* To and Subject: two plain lines; a box shows only as a line that darkens while typed in */
@@ -25372,7 +25372,7 @@
      panel's label, a caption, a time, a side and a hint go grey. */
   html.lg-new :is(.hist-cap,.hist-day-h small),html.lg-new .hist-trail.is-table .hist-c-time .hist-time,html.lg-new .hist-sd:is(.is-ours,.is-theirs,.is-none){color:var(--color-neutral-400)}
   html.lg-new [data-share-sap] .sh-lt.is-sap .sh-lt-say2{color:var(--color-neutral-400)}
-  html.lg-new :is(.na-not-yet,.na-file-cost),html.lg-new #na-root.na-one .na-lr-t .na-pick-m,html.lg-new #modal-root .na-why{color:var(--color-neutral-400)}
+  html.lg-new :is(.na-not-yet,.na-file-cost),html.lg-new #na-root.na-one .na-lr-t .na-pick-m,html.lg-new :is(#modal-root,#modal-under) .na-why{color:var(--color-neutral-400)}
   html.lg-new :is(.hbkn-card .ctf-hf,.hbkn-eye),html.lg-new #hbk-page .hbk-fig figcaption{color:var(--color-neutral-400)}
   html.lg-new :is(#jh-total-l,.jh-note,.jh-none){color:var(--color-neutral-400)}
   html.lg-new :is(.ce-stat .ce-none,.ce-foot #ce-draft,.ce-rowpath){color:var(--color-neutral-400)}
@@ -25481,11 +25481,11 @@
   html.lg-new #ig-dock :is(.rl-head-review, [data-rl-head-review]){display:none}
   /* BOX FITS THE WAY (Send): with a way that carries no message the note box folds to its one line, dashed where the box
      was, and the warning at the screen's foot steps aside */
-  html.lg-new #modal-root .modal-in[data-sh-page] #sh-letter .sh-lt-note.is-nowhere > label{--sh-note-d:none;display:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] #sh-letter .sh-lt-note.is-nowhere > label{--sh-note-d:none;display:none}
   html.lg-new .sh-lt-note.is-nowhere > [data-nl-jb], html.lg-new .sh-lt-note.is-nowhere > .sh-nl-jb{display:none}
   html.lg-new .sh-lt-note .sh-lt-nowhere:empty{display:none}
   html.lg-new .sh-lt-note.is-nowhere .sh-lt-nowhere{margin:8px 0 0;padding:16px;border:1px dashed var(--color-divider);border-radius:var(--radius);font-size:13px;line-height:1.5;color:var(--color-quiet)}
-  html.lg-new #modal-root:has(.sh-lt-note.is-nowhere) #sh-msg-where{display:none}
+  html.lg-new :is(#modal-root,#modal-under):has(.sh-lt-note.is-nowhere) #sh-msg-where{display:none}
   /* SAID ONCE (Before you sign): the card under the list is the greyed Sign and how many are left, quiet */
   html.lg-new #ig-dock .pd2-sg-card.is-togo{background:transparent;padding:12px 0 0;box-shadow:none;border:0}
   html.lg-new #ig-dock .pd2-sg-card.is-togo .pd2-sg-acts{display:flex;align-items:center;gap:12px;margin:0}
@@ -25516,7 +25516,7 @@
   html.lg-new #na-root .na-file-b > .na-file-l{grid-column:1;grid-row:1;width:auto;min-width:0}
   html.lg-new #na-root .na-file-b > .na-need{grid-column:1;grid-row:2;font-size:12px}
   html.lg-new #na-root .na-file-b > .na-seg{grid-column:2;grid-row:1 / span 2}
-  html.lg-new #modal-root .na-why{color:var(--color-quiet);font-weight:400}
+  html.lg-new :is(#modal-root,#modal-under) .na-why{color:var(--color-quiet);font-weight:400}
   /* ==== FIX ROUND 1 (the owner's drawn fix list, 9 Nov 2026) ====
      THE LETTER IS THE WHITE PAGE (item 6): the Send letter's column has no card round it (no border, no corner), one
      hairline at its left divides it from the form, as drawn (the rules above, edited in place).
@@ -25526,16 +25526,16 @@
      in view while the list scrolls. */
   /* THE SEND PAGE IS THE WHITE PAGE (fix, 9 Nov 2026: "The whole page should be white not a card on top of a shaded
      backdrop"): no inset, no corner, no lift on its head or its body; one hairline under the head */
-  html.lg-new #modal-root .modal-in[data-sh-page] .sh-hd{top:0;margin:0;border:0;border-bottom:1px solid var(--color-divider);border-radius:0;box-shadow:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-hd{top:0;margin:0;border:0;border-bottom:1px solid var(--color-divider);border-radius:0;box-shadow:none}
   /* ONE LINE ACROSS (owner, 19 Nov 2026: "The line under the top header of the page should be on the same level as the line in
      the jambo header"): the Send page's head is as tall as Jambo's (#ig-dock > .igd-head, 56 with its line), so the two lines
      under them are one */
-  html.lg-new #modal-root .modal-in[data-sh-page] .sh-hd{min-height:56px;box-sizing:border-box}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-hd{min-height:56px;box-sizing:border-box}
   /* CHASE NOW, THE SEND SCREEN AS A REMINDER (owner's pick, 19 Nov 2026; js/obligations.js obRemindOpen): the Send screen's
      own shape — a 56 head, the steps the Legora way on the left (400), the letter in the middle on the desk, Before you
      send on the right (384) as the panel draws it; every card head bold and black */
-  html.lg-new #modal-root .modal-in.is-obr > .dlg-pg-head{display:none}
-  html.lg-new #modal-root .modal-in.is-obr > .dlg-pg-body{padding:0;overflow:hidden}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in.is-obr > .dlg-pg-head{display:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in.is-obr > .dlg-pg-body{padding:0;overflow:hidden}
   html.lg-new .obr-pg{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:var(--color-surface);color:var(--color-text)}
   html.lg-new .obr-h{flex:none;display:flex;align-items:center;gap:var(--s-3);min-height:56px;box-sizing:border-box;padding:0 20px;border-bottom:1px solid var(--color-divider)}
   html.lg-new .obr-t{font-family:var(--font-title);font-size:20px;font-weight:var(--w-title-serif);white-space:nowrap}
@@ -25582,7 +25582,7 @@
   html.lg-new .obr-sw{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);cursor:pointer}
   html.lg-new .obr-c .obr-g2{margin-top:4px;font-size:var(--t-label);color:var(--color-neutral-400)}
   html.lg-new .obt-sw{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);margin:6px 0 0;font-size:13px;cursor:pointer}
-  html.lg-new #modal-root .modal-in[data-sh-page] .sh-lt-grid{margin:0;border:0;border-radius:0;box-shadow:none;clip-path:none}
+  html.lg-new :is(#modal-root,#modal-under) .modal-in[data-sh-page] .sh-lt-grid{margin:0;border:0;border-radius:0;box-shadow:none;clip-path:none}
   /* ONE GAP ABOVE EVERY JAMBO BOX (owner, 9 Nov 2026: "why is there a massive gap between the links and the jambo button?
      … Make sure there is always a consistent management of the gaps"): the line that says what typed words would do takes
      no room until it has words, so links → "Jambo ›" → the box stand at the same 12px on every panel */
@@ -27278,14 +27278,14 @@
      words). Their paper: a calm dashed drop with its upload mark. From scratch: four calm cards, a drawn mark each.
      The panel: no head, a soft badge, a plain headline, "Needed before Create" as a thin bar of segments and a dot list,
      "Your sentence", "After Create" as a timeline; Jambo's box at the foot. Weighed to win the sheet's older rules. */
-  html.lg-new:not(#_) #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-head.dlg-pg-head{padding:28px 40px 0;border:0;box-shadow:none}
-  html.lg-new:not(#_) #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-title h3{font-family:var(--font-title);font-size:30px;line-height:1.1;font-weight:400;letter-spacing:0;color:var(--color-text)}
-  html.lg-new:not(#_) #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-title .na-not-yet{font-family:var(--font-body);font-size:12.5px;font-weight:400;color:var(--color-neutral-400);margin-left:4px}
-  html.lg-new:not(#_) #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-acts{gap:12px;align-items:center}
-  html.lg-new:not(#_) #modal-root .modal-in:has(#na-root.na-one) .dlg-pg-acts .na-why{font-size:12.5px;color:var(--color-neutral-400)}
-  html.lg-new:not(#_) #modal-root .modal-in:has(#na-root.na-one) #na-create:disabled{background:var(--color-text);border-color:var(--color-text);color:var(--color-surface);opacity:.4}
-  html.lg-new:not(#_) #modal-root #na-root.na-one > .na-body{padding:0 40px 24px;gap:0;border:0;background:var(--color-surface)}
-  html.lg-new:not(#_) #modal-root #na-root.na-one > .na-body > :is(.na-field, .na-rail, .na-card, #dr-out){padding:0;border:0;border-radius:0;box-shadow:none;background:none;margin:0}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-head.dlg-pg-head{padding:28px 40px 0;border:0;box-shadow:none}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-title h3{font-family:var(--font-title);font-size:30px;line-height:1.1;font-weight:400;letter-spacing:0;color:var(--color-text)}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-title .na-not-yet{font-family:var(--font-body);font-size:12.5px;font-weight:400;color:var(--color-neutral-400);margin-left:4px}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-acts{gap:12px;align-items:center}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) .dlg-pg-acts .na-why{font-size:12.5px;color:var(--color-neutral-400)}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) .modal-in:has(#na-root.na-one) #na-create:disabled{background:var(--color-text);border-color:var(--color-text);color:var(--color-surface);opacity:.4}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) #na-root.na-one > .na-body{padding:0 40px 24px;gap:0;border:0;background:var(--color-surface)}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) #na-root.na-one > .na-body > :is(.na-field, .na-rail, .na-card, #dr-out){padding:0;border:0;border-radius:0;box-shadow:none;background:none;margin:0}
   html.lg-new:not(#_) #na-root.na-one .na-ask-top{margin:14px 0 14px;border-bottom:1px solid var(--color-divider);align-items:flex-end}
   html.lg-new:not(#_) #na-root.na-one .na-ask-top .na-hint{display:none}
   html.lg-new:not(#_) #na-root.na-one .na-ptabs{gap:22px;margin-bottom:-1px}
@@ -27296,9 +27296,9 @@
   html.lg-new:not(#_) #na-root.na-one .na-ptab[aria-selected="true"]{color:var(--accent-ink);border-bottom-color:var(--accent-ink)}
   html.lg-new:not(#_) #na-root.na-one .na-askbox{padding:9px 10px 9px 16px}
   html.lg-new:not(#_) #na-root.na-one .na-askbox .na-say{font-size:14px}
-  html.lg-new:not(#_) #modal-root #na-root.na-one > .na-body > #wz-pick.na-rail{display:flex;flex-direction:column;gap:10px;margin-top:20px;padding:0}
-  html.lg-new:not(#_) #modal-root #na-root.na-one:is(.is-newpaper, [data-paper="theirs"], [data-paper="kept"]) > .na-body > #wz-pick.na-rail{display:none}
-  html.lg-new:not(#_) #modal-root #na-root.na-one.is-picked > .na-body > #wz-pick.na-rail{display:none}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) #na-root.na-one > .na-body > #wz-pick.na-rail{display:flex;flex-direction:column;gap:10px;margin-top:20px;padding:0}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) #na-root.na-one:is(.is-newpaper, [data-paper="theirs"], [data-paper="kept"]) > .na-body > #wz-pick.na-rail{display:none}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) #na-root.na-one.is-picked > .na-body > #wz-pick.na-rail{display:none}
   html.lg-new:not(#_) #na-root.na-one #wz-pick .na-step{flex-wrap:nowrap;gap:8px}
   html.lg-new:not(#_) #na-root.na-one #wz-pick .na-step > b{font-size:14px;font-weight:var(--w-strong);color:var(--color-text)}
   html.lg-new:not(#_) #na-root.na-one #wz-pick .na-one-more{margin-left:auto;border:0;padding:0;display:flex;align-items:baseline;gap:4px;font-size:12.5px;color:var(--color-neutral-400);white-space:nowrap}
@@ -27317,7 +27317,7 @@
   html.lg-new:not(#_) #na-root.na-one .na6-opens{margin:0;font-size:12.5px;line-height:1.4;color:var(--color-quiet)}
   html.lg-new:not(#_) #na-root.na-one .na6-used{margin:0;gap:6px;font-size:12.5px;color:var(--color-neutral-400)}
   html.lg-new:not(#_) #na-root.na-one .na6-used i{width:60px;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--sd) var(--p),var(--color-neutral-200) var(--p))}
-  html.lg-new:not(#_) #modal-root #na-root.na-one > .na-body > #na-file{margin-top:14px}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) #na-root.na-one > .na-body > #na-file{margin-top:14px}
   html.lg-new:not(#_) #na-root .na-file-b{grid-template-columns:120px minmax(0,1fr);column-gap:12px;align-items:start}
   html.lg-new:not(#_) #na-root .na-file-b > .na-file-l{font-size:13px;line-height:24px;color:var(--color-quiet)}
   html.lg-new:not(#_) #na-root .na-file-b > .na-file-l.is-need{color:var(--st-amber-fg)}
@@ -27325,7 +27325,7 @@
   html.lg-new:not(#_) #na-root .na-file-b .na-seg{gap:6px;flex-wrap:wrap}
   html.lg-new:not(#_) #na-root .na-file-b .na-seg-b{height:auto;padding:3px 10px;border:1px solid var(--color-neutral-300);border-radius:999px;background:var(--color-surface);font-size:12.5px;font-weight:var(--w-label);color:var(--color-quiet)}
   html.lg-new:not(#_) #na-root .na-file-b .na-seg-b[aria-pressed="true"]{background:var(--color-text);border-color:var(--color-text);color:var(--color-surface)}
-  html.lg-new:not(#_) #modal-root #na-root.na-one > .na-body > #na-card{margin-top:16px}
+  html.lg-new:not(#_) :is(#modal-root,#modal-under) #na-root.na-one > .na-body > #na-card{margin-top:16px}
   html.lg-new:not(#_) #na-root.na-one .na-card-h{gap:8px;align-items:center;flex-wrap:nowrap;margin:0 0 4px;padding:0;border:0}
   html.lg-new:not(#_) #na-root.na-one .na-card-b{padding:0}
   html.lg-new:not(#_) #na-root.na-one .na-card-b .na-people{border-top:0}
@@ -28062,6 +28062,7 @@
   </footer>
 </section>
 
+<div id="modal-under"></div>
 <div id="modal-root"></div>
 <!-- THE TOAST ROOT IS ANNOUNCED, AND IT SITS ON THE LADDER (25 Aug 2026).
      Two faults, one element. (1) `z-[60]` is a compiled Tailwind literal and

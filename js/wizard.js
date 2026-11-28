@@ -1856,7 +1856,9 @@ function openNewAgreement(o){
       box.hidden=!box.hidden; e.currentTarget.setAttribute('aria-expanded',String(!box.hidden));
       if(!box.hidden){ paintLists(); light(); const q=document.getElementById('na-q'); if(q) try{ q.focus({ preventScroll:true }); }catch(_){} } });
     /* NONE FITS: the sentence goes to Legal as a request, its own record */
-    document.getElementById('na-legal')?.addEventListener('click',async()=>{ if(!(await naAskLeave())) return; dropHeld(); closeModal();
+    /* ASK LEGAL OPENS OVER THE SHEET (layers, owner, 28 Nov 2026: "it moves me to another page"): the sheet is not left,
+       so nothing is asked and nothing dropped; the request's Cancel, ✕ or Send brings the sheet back as it was */
+    document.getElementById('na-legal')?.addEventListener('click',()=>{
       if(typeof openIntakeForm==='function') openIntakeForm({ need:asked, title:(typeof intakeTitleFrom==='function')?intakeTitleFrom(asked):'' }); });
     /* CHANGE THE ASK: the sentence goes back into Jambo's box, to be said again */
     document.getElementById('na-ask-again')?.addEventListener('click',async()=>{ if(!(await naAskLeave())) return; dropHeld(); closeModal();

@@ -92,7 +92,7 @@ function dkLeaveSendThen(k, go){
    beside it): Home and a Recent row first put away a page standing in front
    (not the send screen, which dkLeaveSend keeps), through its own guard — a
    page with something typed asks first, and staying keeps the reader there */
-function dkPageUp(){ return typeof document !== 'undefined' && !dkSendNow() && !!document.querySelector('#modal-root [data-dlg-page]'); }
+function dkPageUp(){ return typeof document !== 'undefined' && !dkSendNow() && !!document.querySelector('#modal-root [data-dlg-page], #modal-under [data-dlg-page]'); }
 function dkLeavePageThen(go){
   if (!dkPageUp() || typeof window.closeModalGuarded !== 'function') return false;
   Promise.resolve(window.closeModalGuarded()).then(ok => { if (ok !== false && !dkPageUp()) go(); });
@@ -203,6 +203,8 @@ function deskStepBack(press){
 function deskGoBack(){
   /* Back is never an arrival (Jambo's panels arrive rarely, owner 15 Nov 2026) */
   if (typeof window.jovArriveQuiet === 'function') jovArriveQuiet(2000);
+  /* A POP-UP OVER A PAGE (layers, 28 Nov 2026): ‹ closes the pop-up and the page it was opened from stands again */
+  if (typeof window.modalLayered === 'function' && window.modalLayered() && typeof window.closeModalGuarded === 'function'){ window.closeModalGuarded(); return true; }
   /* while the one sheet is up, ‹ is its way out: asked first, as Cancel asks,
      then back to the page the reader asked from (naSheetBack → deskSheetBackTo).
      The sheet is the page in front, so it goes before a step of the panel

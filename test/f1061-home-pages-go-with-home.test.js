@@ -20,8 +20,9 @@ const fnSrc = (src, name) => { const i = src.indexOf('function ' + name + '('); 
 test('f1061 (1) a move to another page puts every full-page screen away first, guarded', () => {
   const a = read('js/app.js');
   const s = fnSrc(a, 'pageScreenStays');
-  assert.match(s, /view!=='dashboard' && document\.querySelector\('#modal-root \.modal-in\[data-sh-page\], #modal-root \.modal-in\[data-dlg-home\]'\)/, 'Home\'s own screens go on a move off Home');
-  assert.match(s, /#modal-root \.modal-in\[data-dlg-page\]:not\(\[data-dlg-home\]\):not\(\[data-sh-page\]\)/, 'every other full-page screen goes on any move');
+  /* RE-POINTED 28 Nov 2026 (layers): a screen resting under a pop-up (#modal-under) goes on a move too */
+  assert.match(s, /view!=='dashboard' && document\.querySelector\(':is\(#modal-root, #modal-under\) \.modal-in\[data-sh-page\], :is\(#modal-root, #modal-under\) \.modal-in\[data-dlg-home\]'\)/, 'Home\'s own screens go on a move off Home');
+  assert.match(s, /:is\(#modal-root, #modal-under\) \.modal-in\[data-dlg-page\]:not\(\[data-dlg-home\]\):not\(\[data-sh-page\]\)/, 'every other full-page screen goes on any move');
   const v = region(a, 'function viewLayersClosed', 4000);
   assert.match(v, /closeModalFirst==='function' && pageScreenStays\(view\)/);
   assert.match(v, /if\(r===false\) return false;/, 'a reader who stays is kept where they were');

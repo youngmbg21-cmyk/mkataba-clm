@@ -6326,6 +6326,8 @@ function pdKtAway(id, open){
   const up = () => !!(root && root.querySelector('[role="dialog"]'));
   let r = null; try { r = open(); } catch (_){ r = null; }
   if (!root) return r;
+  /* the pop-up sits on top of Key terms (layers, 28 Nov 2026) and its close brings Key terms back by itself */
+  if (typeof window.modalLayered === 'function' && window.modalLayered()) return r;
   /* the door opened nothing over Key terms: it is still up, nothing to bring back */
   if (root.querySelector('[data-dlg-page][data-pd-mid]')) return r;
   let done = false;

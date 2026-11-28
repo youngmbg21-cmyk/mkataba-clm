@@ -7,6 +7,7 @@
    steps to come, each a label beside its choice; Before you send's every card head bold and black, Email included; the
    page's head as tall as Jambo's.
    AT THE PARENT every test here fails: no head, no Job title, the caption "Before it goes", grey heads, a 53px head. */
+/* RE-POINTED 28 Nov 2026 (layers, f1281): a page resting under a pop-up keeps its look, so these rules name #modal-under beside #modal-root */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -63,7 +64,7 @@ test('f1104 (4) Before you send: every card head bold and black, Email given its
   assert.doesNotMatch(H, /:is\(\[data-share-sap\],#pd-sendface\) \.sh-lt-card>h4\{color:var\(--color-neutral-400\)\}/, 'no later rule greys them again');
   assert.match(H, /#sh-lt-checks \.sh-noemail::before\{content:attr\(data-k\)/);
   assert.match(read('js/core.js'), /<p id="sh-noemail" class="sh-noemail" data-k="\$\{attr\(i18t\('sh_kv_email'\)\)\}">/);
-  assert.match(H, /#modal-root \.modal-in\[data-sh-page\] \.sh-hd\{min-height:56px;box-sizing:border-box\}/);
+  assert.match(H, /:is\(#modal-root,#modal-under\) \.modal-in\[data-sh-page\] \.sh-hd\{min-height:56px;box-sizing:border-box\}/);
 });
 
 test('f1104 (5) both books carry the words', () => {

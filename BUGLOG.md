@@ -23081,3 +23081,6 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - A plain-text contract loses the empty line between clauses when Fill in's answers are written in ("…\n\n2. Payment" becomes "…\n2. Payment"); the words are all there. Not changed.
 - test/f672-jambos-words.test.js (7) "the word reader, the trail and the "/" rows call no route" is red on main as well; not this change.
 - Opening a contract's Plan or Dossier tab with no AI connection sends POST /api/ai/breakdown (502 in a test copy) on a signed contract too; not traced.
+
+## Fixed (28 Nov 2026, pop-up layers)
+- Fixed: any pop-up opened from a page drawn on top (New agreement, Duties, Key terms, Where the deal stands, History, the Send screen…) threw that page away; closing it left the reader on the page beneath. "Ask Legal" on New agreement was one case. Now the page waits beneath and comes back (f1281).

@@ -5,6 +5,7 @@
    email is built from the letter's parts (js/sharemail.js), never from the button. Pins the sheet's region and the
    builder, comments stripped; the painted screen is GitHub's (send-note-on-the-paper-verify part 5).
    Red at the parent: the button was a green underlined link after the note, the fit took its width off the note. */
+/* RE-POINTED 28 Nov 2026 (layers, f1281): a page resting under a pop-up keeps its look, so these rules name #modal-under beside #modal-root */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const CSS = read('index.html').replace(/\/\*[\s\S]*?\*\//g, '');
 const CORE = read('js/core.js').replace(/\/\*[\s\S]*?\*\//g, '');
 const M = require('../js/sharemail.js');
-const X = 'html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps';
+const X = 'html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps';
 
 test('f1059 (1) the button stands in the letter\'s top-right corner, level with its first line, off the note\'s line', () => {
   assert.ok(CSS.includes(X + '.is-note-paper .sh-lt-b{position:relative}'));

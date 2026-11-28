@@ -4,6 +4,7 @@
    "Write it for me" after it; "Kind regards," the letter's size; step 1 keeps 16px inside its grey, lists its person
    once and "+ Add someone" on one line. Pins the reading and the sheet's region, comments stripped; the painted screen
    is GitHub's (send-note-on-the-paper-verify). Red at the parent: no smRoundSentence, the lists, none of the rules. */
+/* RE-POINTED 28 Nov 2026 (layers, f1281): a page resting under a pop-up keeps its look, so these rules name #modal-under beside #modal-root */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -41,13 +42,13 @@ test('f1054 (2) the drawn email carries the sentence, never the lists; with a no
   assert.match(old.body, /has answered your redline:/, 'the old look keeps its letter');
 });
 test('f1054 (3) step 1: 16px inside the open step, its person once, "+ Add someone" one line', () => {
-  const X = 'html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps';
+  const X = 'html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps';
   assert.ok(CSS.includes(X + ' .sh-lt-row.sh-st.is-open{padding:var(--s-4)}'));
   assert.ok(CSS.includes(X + ' .sh-lt-row.sh-st #sh-lt-tosay:not(.hidden){display:none}'));
   assert.ok(CSS.includes(X + ' .sh-st-add > button{display:inline-flex;'));
 });
 test('f1054 (4) the note is a line of the letter: a row, no label on show, its empty words said; Kind regards the letter\'s size', () => {
-  const X = 'html.lg-new :is(#modal-root,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps';
+  const X = 'html.lg-new :is(#modal-root,#modal-under,#ig-page,#content) [data-share-sap].sh-letter #sh-letter.sh-lt.is-sap.is-steps';
   assert.ok(CSS.includes(X + '.is-note-paper .sh-lt-note:not(.is-nowhere){display:flex;flex-direction:row;flex-wrap:wrap;'));
   assert.ok(CSS.includes(X + '.is-note-paper .sh-lt-note:not(.is-nowhere) > label{display:contents}'));
   assert.ok(CSS.includes(X + '.is-note-paper .sh-lt-note:not(.is-nowhere) textarea::placeholder{color:var(--color-neutral-400);font-style:italic;'));

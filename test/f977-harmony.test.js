@@ -10,6 +10,7 @@
    (4) SAY IT ONCE: a column that reads the same on every row steps out (Approvals' rests, People's reach).
    (5) ONE COUNT: Home's sentence leads with the whole; Obligations' title count is its first tab's.
    (6) THE FOOT FOLLOWS and (7) ONE THING WHEN EMPTY live in the HARMONY block, every rule under html.lg-new. */
+/* RE-POINTED 28 Nov 2026 (layers, f1281): a page resting under a pop-up keeps its look, so these rules name #modal-under beside #modal-root */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -161,7 +162,7 @@ test('f977 (20, 22, 23) one toolbar, a readable preview, a tight sheet', () => {
   assert.match(lib, /if \(v === 'paper' && pick\)[\s\S]{0,200}h1\(pick\.c\.name\)/);
   assert.doesNotMatch(lib, /i18t\('tpln_p_src_(book|learned)'\)/, 'no stray source words in the panel');
   assert.match(b, /html\.lg-new #na-root\.na-one \.na-closest \.na-pick\.na-close\{min-height:0\}/);
-  assert.match(b, /html\.lg-new #modal-root \.na-why\{color:var\(--color-quiet\);font-weight:400\}/);
+  assert.match(b, /html\.lg-new :is\(#modal-root,#modal-under\) \.na-why\{color:var\(--color-quiet\);font-weight:400\}/);
 });
 
 /* FIX ROUND 1 (the owner's drawn fix list, 9 Nov 2026): each pin fails at the parent */
@@ -246,8 +247,8 @@ test('f977 fix 6b · the Send page is white edge to edge in the new look: no ins
   const core = read('js/core.js');
   assert.match(core, /background:\(typeof newLookOn==='function'&&newLookOn\(\)\)\?'var\(--color-surface\)':'var\(--desk-ground, var\(--color-bg\)\)'/);
   const css = read('index.html');
-  assert.match(css, /html\.lg-new #modal-root \.modal-in\[data-sh-page\] \.sh-hd\{top:0;margin:0;border:0;border-bottom:1px solid var\(--color-divider\);border-radius:0;box-shadow:none\}/);
-  assert.match(css, /html\.lg-new #modal-root \.modal-in\[data-sh-page\] \.sh-lt-grid\{margin:0;border:0;border-radius:0;box-shadow:none;clip-path:none\}/);
+  assert.match(css, /html\.lg-new :is\(#modal-root,#modal-under\) \.modal-in\[data-sh-page\] \.sh-hd\{top:0;margin:0;border:0;border-bottom:1px solid var\(--color-divider\);border-radius:0;box-shadow:none\}/);
+  assert.match(css, /html\.lg-new :is\(#modal-root,#modal-under\) \.modal-in\[data-sh-page\] \.sh-lt-grid\{margin:0;border:0;border-radius:0;box-shadow:none;clip-path:none\}/);
 });
 
 /* ONE GAP ABOVE EVERY JAMBO BOX (owner, 9 Nov 2026: "why is there a massive gap between the links and the jambo button?").

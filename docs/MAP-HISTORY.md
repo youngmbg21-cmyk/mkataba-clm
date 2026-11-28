@@ -41095,3 +41095,19 @@ Reverses the 24 Aug 2026 rule. What it replaced, verbatim:
 Kept: build only what is asked (no unasked features, pages or design changes); a fix needing a design choice or the
 owner's ruling is asked. Parking-lot work orders saved before today (e.g. P-23 step 6) keep their words as given; the
 new rule governs over them.
+
+## THE POP-UPS, THE SAP WAY — POP-UP LAYERS (28 Nov 2026)
+The owner: "When I am on new agreements and I press on ask legal it moves me to another page … You are giving me short
+term fixes and not addressing the structural problems." Measured: #modal-root was ONE slot. Pages drawn in it
+(openModal page mode: New agreement, Duties, Key terms, Where the deal stands, History, the Send screen, the Brief, the
+Fill in form…) were thrown away by ANY pop-up opened from them; closing the pop-up left the reader on the page beneath.
+In a browser five pages were tried with a plain pop-up: all five gone after it closed. Places had grown their own second
+layers instead (Duties' `over` form, My notes' `mnSheetAway`, Key terms' `pdKtAway` re-open, Ask Legal closing the sheet
+first). Fix in the one place: `openModal` parks a page under a pop-up (#modal-under, inert, its guard/Escape/drag/pin/
+opener kept, its put-away NOT run); `closeModal` brings it back; `closeModalFirst` and `closeModalAllGuarded` put every
+layer away on a move; the bar's ‹ closes the pop-up first; Ask Legal opens over the sheet (nothing asked, nothing dropped);
+`pdKtAway` stands down. 237 style rules keyed on #modal-root now name #modal-under too (90 added to an existing :is()
+list, 147 widened to :is(#modal-root,#modal-under)) — without it the parked page lost its look (photographed). Seven
+style-wording tests and four wiring tests re-pointed. Duties' `over` form and My notes' sheet are designed forms and stay.
+Measured at the parent: popup-over-a-page-verify 12 FAIL; f1281 4 FAIL. Seen while measuring, for round 2: Esc on Key
+terms opened from the paper lands on the Board, not the paper (same at the parent).
