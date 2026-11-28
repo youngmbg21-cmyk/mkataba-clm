@@ -41111,3 +41111,18 @@ list, 147 widened to :is(#modal-root,#modal-under)) — without it the parked pa
 style-wording tests and four wiring tests re-pointed. Duties' `over` form and My notes' sheet are designed forms and stay.
 Measured at the parent: popup-over-a-page-verify 12 FAIL; f1281 4 FAIL. Seen while measuring, for round 2: Esc on Key
 terms opened from the paper lands on the Board, not the paper (same at the parent).
+
+## THE SHELL — RAIL, BAR, PANELS — ONE BACK HISTORY (28 Nov 2026)
+The owner: "when I press back to go back to the page I was on, it does not take me there" and "fix the structural
+problems". Measured: Parties → Approvals → New agreement → close → ‹ landed on Contracts or the Board (the sheet turns
+Home beneath itself, naHomeFirst, and the trail, which notes whatever stands 300ms after each change, noted it as a
+visit); the browser's own Back left HaTi altogether (no page was ever a browser history step). Fix: (1) the trail notes
+nothing while the sheet stands (the only hidden move in HaTi, measured by search: setView(from…) appears once, in
+naBackFrom); (2) every noted page is a browser history step at the same address (dkHistPush) and popstate walks the
+trail through deskGoBack (dkHistPop), so Back with a pop-up up closes it, and a step that stays puts the browser's place
+back; at the first page nothing is held, so Back leaves HaTi as a browser's does; (3) the bar's ‹ moves the browser's
+place with it (dkHistSync), never a dead press. Kept as they are: the steps deskGoBack already orders in ONE function
+(the editor's row, the panel's step, a page in the middle, the sheet, the builder) — they are steps of one Back, not
+rival histories. Checked, not a fault: Esc on Key terms opened by script within 4s of arriving went to the Board (the
+arrival's origin), but a real press ends the arrival (pointerdown → pdArriveEnd), so a person's Esc returns to the paper.
+At the parent: one-back-history-verify 4 FAIL and stops (HaTi left); f1282 3 FAIL.

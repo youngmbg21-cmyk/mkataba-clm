@@ -1352,3 +1352,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## THE POP-UPS, THE SAP WAY — POP-UP LAYERS (28 Nov 2026)
 - f1281-a-popup-sits-over-its-page (wiring); test/chromium/popup-over-a-page-verify.js (five pages, Ask Legal by Cancel / Esc / ‹, a move puts both away).
 - Re-pointed: f265, f393, f753, f1061, f1049, f1054, f1059, f1104, f1260, f877, f977.
+
+## THE SHELL — RAIL, BAR, PANELS — ONE BACK HISTORY (28 Nov 2026)
+- f1282-one-back-history; test/chromium/one-back-history-verify.js (sheet round trip, Ask Legal, the browser's Back, bar ‹ then browser Back, Back over a pop-up).

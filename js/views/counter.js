@@ -166,7 +166,43 @@ let _dkLand = null;   // { k, back }: the page last arrived on and the panel fac
 function dkTrailNote(k){
   if (!k || _dkTrail[_dkTrail.length - 1] === k) return;
   _dkTrail.push(k); if (_dkTrail.length > DK_TRAIL_MAX) _dkTrail.shift();
+  dkHistPush(k);
 }
+/* ---- THE BROWSER'S BACK IS HaTi'S BACK (owner, 28 Nov 2026: one history) ----
+   Every page the trail notes is a step in the browser's own history too (same address, nothing reloads), so the
+   browser's Back button, a mouse's back button and a swipe walk HaTi's trail through deskGoBack — before this they left
+   HaTi altogether. A step that stays on the page (a pop-up closed, the sheet's own way out, the panel's step) puts the
+   browser's place back; at the first page nothing is held, so the next Back leaves HaTi as a browser's does. */
+function dkHistPush(k){
+  try {
+    if (typeof history === 'undefined' || typeof history.pushState !== 'function') return;
+    const st = history.state;
+    if (st && st.hati === k && st.n === _dkTrail.length) return;
+    history.pushState({ hati: k, n: _dkTrail.length }, '');
+  } catch (_){}
+}
+/* the bar's ‹ walked the trail back: the browser's place follows, so its Back is never a dead press */
+let _dkHistQuiet = false;
+function dkHistSync(){
+  try {
+    const st = typeof history !== 'undefined' ? history.state : null;
+    if (!st || !st.hati) return;
+    const d = _dkTrail.length - (Number(st.n) || 0);
+    if (d < 0 && typeof history.go === 'function'){ _dkHistQuiet = true; history.go(d); }
+  } catch (_){}
+}
+function dkHistPop(e){
+  if (_dkHistQuiet){ _dkHistQuiet = false; return; }
+  if (!deskShellOn()) return;
+  const st = e && e.state;
+  const n = (st && st.hati) ? Number(st.n) || 0 : 0;
+  if (n >= _dkTrail.length) return;
+  const before = _dkTrail.length, last = _dkTrail[_dkTrail.length - 1];
+  let went = false; try { went = !!deskGoBack(); } catch (_){ went = false; }
+  if (!went) return;
+  setTimeout(() => { if (_dkTrail.length >= before && _dkTrail[_dkTrail.length - 1] === last){ try { history.pushState({ hati: last, n: _dkTrail.length }, ''); } catch (_){} } }, DK_SETTLE_MS + 60);
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('popstate', dkHistPop);
 function deskBackTarget(){
   const now = deskKeyNow() || 'home';
   for (let i = _dkTrail.length - 1; i >= 0; i--){
@@ -222,7 +258,7 @@ function deskGoBack(){
     _dkMenuOpen = false;
     if (from === 'home') deskGoCounter(); else deskTabOpen(from);
     if (typeof window.pdMidClose === 'function') window.pdMidClose();
-    deskBarPaint(); return true;
+    dkHistSync(); deskBarPaint(); return true;
   }
   /* a page standing in the middle beside the Dossier: ‹ brings the paper back (the middle, 21 Oct 2026) */
   if (typeof window.pdMidClose === 'function' && window.pdMidClose()) return true;
@@ -230,7 +266,7 @@ function deskGoBack(){
   const t = deskBackTarget(); if (!t) return false;
   _dkTrail = _dkTrail.slice(0, t.i + 1); _dkMenuOpen = false;
   if (t.k === 'home') deskGoCounter(); else deskTabOpen(t.k);
-  deskBarPaint(); return true;
+  dkHistSync(); deskBarPaint(); return true;
 }
 /* THE ONE SHEET AND THE TRAIL: the page settled on when the sheet opened is
    where its ‹ returns (a page the reader is already on is not opened twice) */
@@ -261,6 +297,10 @@ function deskTabsSync(){
   deskBarPaint();
   clearTimeout(_dkNoteT);
   _dkNoteT = setTimeout(() => {
+    /* ONE HISTORY, ONLY REAL VISITS (owner, 28 Nov 2026: "when I press back … it does not take me there"): while the New
+       agreement sheet stands, the page beneath it is the sheet's (naHomeFirst turns Home under it, a page nobody chose)
+       — it is not a visit, so ‹ never walks to it */
+    if (deskSheetUp()){ deskBarPaint(); return; }
     const k = deskKeyNow();
     if (k && !k.startsWith(DK_SEND)){
       const L = dkTabs(); let t = L.find(x => x.k === k);
@@ -1438,7 +1478,7 @@ if (typeof document !== 'undefined' && !window._cnWired){
   });
 }
 
-Object.assign(window, { dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
+Object.assign(window, { dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
   deskShellOn, DK_KEY, DK_RECENT, DK_SETTLE_MS, deskKeyNow, deskTabLabel, deskPageName, deskSheetUp, deskSheetFrom, deskSheetBackTo, deskTabsSync, deskRecentRows, deskRecentHtml, deskBarPaint, deskRecentToggle, deskBackTarget, deskGoBack, deskTabOpen, deskTabClose, deskGoCounter, dkHomeHere, DK_HOME_KEY,
   ndRowGo, cnCompanyGo, ND_PAGE, ND_BUNDLE_MIN, ND_MERGE, ND_KINDS, ND_NEWS, ndIsNews, ndAlerts, ndAlCovered, ndPieces, ndJamboFor, ndRead, ndOnBoard, ndWaitCounts, ndParts, ndSumWords, ndAvHtml, ndSapKeyOf, ndSapMarkHtml, ndKindOfRow, ndKindHtml, CN2_RANK, cn2Rows, cn2Say, cn2Greet, cn2Name, cn2QuoteOf, cn2QuoteHtml, ndWaitedDays, ndPanelHtml, ndBellNlHtml, ndTintOf, ndBoardHtml, ndBoardRowsHtml, ndRowsRepaint, ndShow, ndOpenBoard, ndPlace, ndPlacePut, ndBundleGo, ndFolded, ndFoldSet, ndFoldArrowHtml, ndFoldBtnHtml, ndFoldApply,
   CN_ROWS, counterNeedsCount });
