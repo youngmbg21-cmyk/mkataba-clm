@@ -41062,6 +41062,29 @@ drawn; `jlTalkSync` saw more turns than `_jlTalk.seen` and opened the talk view 
 `jamboTalkLeave` on every page choice (not on an ask), and `jlTalkLand` starts quiet while `ai.busy`, so the late answer waits
 in the conversation behind "Jambo ›". Checked: 8 moves land on the Overview, Jambo › brings the conversation back. f1278.
 
+
+## JAMBO THE INSTRUCTOR (28 Nov 2026, a step's name is never cut)
+The owner, from a photo of the walk's timeline with "New contract opens the one New agreement sheet with this…" circled: "fix
+the issue highlighted where the sentence is not finished", and "Walk me through should be the best possible feature in Hati …
+absolute clarity". Measured before: 84 of the book's 312 steps had a first clause over the 62-character chop in `teachStepShort`
+(Jambo's walk) and the same 68-character chop in `hbknStepShort` (the Handbook page), and the walk's stylesheet cut again with an
+ellipsis. Built: a short name written for every step in both books (`short`), printed whole by both; the chop and the ellipsis
+are gone; the step says about how long is left (reading at 180 words a minute plus 20 seconds a step); every other step's name
+opens its whole sentence in place; the start says how long and that nothing happens until you press; the end lists every step.
+The owner's words, then: "Build end to end and you are not allowed to cut corners. Draw as built and tell me where you did not
+build as drawn. Do not merge until I say so." f1282.
+
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL (28 Nov 2026, doors, lights, Why?, then and now, pictures, the weekly walk)
+From the same request ("the attached image should be beautiful and with traffic lights"; the drawn list: walk through any chart,
+press a bar, Why?, then and now, one chart that keeps growing, pick your own walk, set a target, save and share, a weekly walk).
+Already built before this round and kept: Walk me through this on a Board card (`hbWalkThis`), one chart that keeps growing
+(highlight and reveal ops), pick your own walk (the AI's plan names its drawings), Save to My notes. Built now: every count of
+contracts a door (regShowOnly); a person's own targets (prefs.walkTargets, checked on the server) with a light and its word;
+Why? under days to sign; then and now per value stream (the monthly pictures keep streams only, so the drawn "by stage" could not
+be built — said in the round's report); Copy picture; the weekly walk as one quiet news row in the bell. Not built as drawn and
+said so in the report: the Board's own per-card target lines are not read by lessons (a Board target belongs to one card, not to
+a measure); "with us / with the other side" days in Why? (HaTi does not record them per contract); the bell row's own Not this
+week (it sits in the walk's controls instead, the bell's rows carry one press). f1283, f1284.
 ## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS — ONE PRESS FILLS THE FORM (owner, 28 Nov 2026)
 The owner asked what "Let Jambo fill the form" did, then how Enter differed ("what if you just type … and press enter?"), then: "Merge them into one press, draw the options". Four ways were drawn on a photo of the sheet as it stood (SAP: a Source column; Legora: wait for Jambo, every fact quoted; Stripe: instant match then Jambo's gaps with a violet badge; Legora + Stripe: Stripe's frame with every fact quoted). The owner: "The Legora + Stripe way, build as drawn".
 Built: the green press and its "Your words are read without AI" hint left the ask box; the arrow/Enter still matches the words at once (caDraftRun → caDraftForm, no model), and in the same press the sheet asks Jambo (POST /api/ai/draft) for the paper already chosen (else among the closest) and writes ONLY boxes still empty; the route now asks for and returns each answer's `quote`, kept only where it is a substring of the sentence (else ''), so nothing is shown as the reader's words that they did not type. While he reads, "Matched at once · Jambo is filling the gaps" under the box and "Jambo is reading…" in owed rows; done, his quotes are violet beside the free reading's green, in the rows and in the panel's sentence ("N details read from it · M by Jambo"); a failure leaves the match with one grey line; no Jambo connected = the panel says "Read without AI · Jambo is not connected here". Panel head is a ring + "N of M ready" + the paper (jov5 `ringBare`). Spend only on the asking press (`fillNow`), never on a sheet opened again from the card.

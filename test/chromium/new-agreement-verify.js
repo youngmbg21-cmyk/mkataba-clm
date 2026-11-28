@@ -69,7 +69,7 @@ const READ = () => {
     name: q('#na-card-name').textContent, sub: q('#na-card-sub').textContent,
     boxes: r.querySelectorAll('#na-form input,#na-form select').length,
     paper: !!q('#tf-preview'), paperText: ((q('#tf-preview') || {}).textContent || '').length,
-    say: !!q('#dr-say'), find: !!q('#dr-read'), upload: !!q('#na-upload'), imp: !!q('#na-import'),
+    say: !!q('#dr-say'), find: !!q('#na-reask') && !q('#dr-read'), upload: !!q('#na-upload'), imp: !!q('#na-import'),
     /* A PAGE NOW (SAP pop-ups, owner's go 10 Oct 2026): the acts stand in the
        page's head, the act first and Cancel last. */
     foot: [...document.querySelectorAll('#modal-root .dlg-pg-acts button, #modal-root .na-foot button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()),
@@ -164,7 +164,9 @@ const READ = () => {
       m.err || JSON.stringify({ on: m.on, boxes: m.boxes, ...acts1, lit: m.onFilled }));
     check('1e3 the questions get more room than the 380px they had', !m.err && m.cardW >= 430, m.err || m.cardW + 'px');
     /* REVERSED 23 Sep 2026 (Young: "remove the Upload it link") — upload is a door in front of this screen (openNewDoors): the screen carries the sentence box, Find and Import, and NO upload link. */
-    check('1f the sentence box and Find are on it, and no second Upload or Import', !m.err && m.say && m.find && !m.upload && !m.imp);
+    /* RE-POINTED 28 Nov 2026 ("one press fills the form", owner's pick): Find left with the green press — the ask box's
+       own arrow (#na-reask) matches the words and has Jambo fill the gaps, so there is one press, not two */
+    check('1f the sentence box and its one arrow are on it, no separate Find, and no second Upload or Import', !m.err && m.say && m.find && !m.upload && !m.imp);
     /* RE-POINTED 24 Oct 2026: Skip the questions RETIRED with the old form */
     check('1g the acts are Create draft · Cancel, at the page\'s top', !m.err && m.foot.join('|') === 'Create draft|Cancel', m.err || m.foot.join('|'));
     /* REVERSED IN PLACE: the agreement is drawn at 1440 now, which is the

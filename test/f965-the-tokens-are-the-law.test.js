@@ -16,7 +16,8 @@ const { exportTokens, FILE } = require('./tokens-export.js');
 
 const ROOT = path.join(__dirname, '..');
 const KNOWN = JSON.parse(fs.readFileSync(path.join(__dirname, 'tokens-known.json'), 'utf8')).colours;
-const HEX = /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?(?:[0-9a-fA-F]{2})?\b/g;
+/* an HTML number like &#128200; (an emoji) is a character, never a colour: the # after & is not counted */
+const HEX = /(?<!&)#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?(?:[0-9a-fA-F]{2})?\b/g;
 const stripCom = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const stripRoot = s => s.replace(/:root\s*\{[^{}]*\}/g, '');
 const coloursIn = src => (stripCom(stripRoot(src)).match(HEX) || []).length;
@@ -40,4 +41,5 @@ test('f965 (3) the check bites: one colour more fails', () => {
   const f = 'js/flowmap.js'; const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
   assert.equal(grew({ [f]: coloursIn(src) }).length, 0, 'the flow map carries no hand-typed colour');
   assert.equal(grew({ [f]: coloursIn(src + '\nconst x = "#C0FFEE";') }).length, 1);
+  assert.equal(grew({ [f]: coloursIn(src + '\nconst ic = "&#128200;";') }).length, 0, 'an emoji\'s HTML number is not a colour');
 });

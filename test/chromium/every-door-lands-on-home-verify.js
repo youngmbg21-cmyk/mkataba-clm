@@ -205,9 +205,13 @@ const LAND = () => {
     /* Key terms standing in the middle (since the Details page retired, 22 Oct 2026), and its Move open */
     kt: !!document.querySelector('[data-pd-mid-kt]'),
     ktMove: !!document.querySelector('[data-pd-kt-move][aria-pressed="true"]'),
+    /* the weekly walk (28 Nov 2026): its door lands in Jambo's panel, not on a page — the week's lesson drawn there */
+    weekWalk: (() => { try { const H = (window.ai && Array.isArray(ai.history)) ? ai.history : [];
+      const m = H.slice().reverse().find(x => x && x.lesson && x.lesson.week); if (!m) return null;
+      const el = document.querySelector(`.lsn[data-lsn-id="${m.lesson.id}"]`); return el && el.getClientRects().length ? m.lesson.week : null; } catch (_){ return null; } })(),
   };
 };
-const KEY = L => [L.view, L.room, L.negPage, L.face, L.paper, L.pd, L.tab, L.og, L.cv, L.wall, L.only, L.place, L.show, L.stage, L.strip, L.stripPage, L.obCid, L.obSel, L.pdOb, L.dtp, L.dtpRec, L.folders, L.fillOn, L.midForm, L.cuParty, L.cuAgs, L.ceRisks, L.rkLanded, L.kt, L.ktMove].join('|');
+const KEY = L => [L.view, L.room, L.negPage, L.face, L.paper, L.pd, L.tab, L.og, L.cv, L.wall, L.only, L.place, L.show, L.stage, L.strip, L.stripPage, L.obCid, L.obSel, L.pdOb, L.dtp, L.dtpRec, L.folders, L.fillOn, L.midForm, L.cuParty, L.cuAgs, L.ceRisks, L.rkLanded, L.kt, L.ktMove, L.weekWalk].join('|');
 const SAY = L => `${L.view}${L.face && L.view === 'dashboard' ? '/' + L.face : ''}${L.paper ? ' paper ' + L.paper : ''}${L.pd ? ' face ' + L.pd : ''}`
   + `${L.view === 'dashboard' && L.face === 'paper' && L.paper && !L.pd ? ' tab ' + L.tab : ''}${L.cv && L.face === 'board' ? ' view ' + L.cv : ''}`
   + `${L.view === 'obligations' && L.obCid ? ' narrowed to ' + L.obCid + (L.obSel ? ' row ' + L.obSel : '') : ''}${L.place && !L.paper && L.face === 'paper' ? ' Contracts ' + (L.show || '?') + (L.stage && L.stage !== 'all' ? ' tab ' + L.stage : '') + (L.only ? ' (' + L.only + ' sent' + (L.wall ? ', "' + L.count + '"' : '') + ')' : '') : ''}${L.obSel && L.face === 'board' ? ' row ' + L.obSel : ''}${L.strip && L.face === 'board' && L.view === 'dashboard' && (!L.cv || /^book:/.test(L.cv)) ? ' strip ' + L.strip + ' (' + L.stripPage + ')' : ''}${L.kt ? ' KEY-TERMS' + (L.ktMove ? ' (Move open)' : '') : ''}${L.dtp ? ' DUTIES' + (L.dtpRec ? ' row ' + L.dtpRec : '') : ''}${L.folders ? ' FOLDERS' : ''}${L.room ? ' ROOM' : ''}${L.negPage ? ' NEGOTIATE-PAGE' : ''}`;
@@ -667,6 +671,8 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
       details: a => E.fill(a.id), obligation: a => E.obTab(a.id),
       link: () => E.boardFace, watch: () => E.boardFace, gift: () => E.boardFace,
       request: () => E.page('intake'), 'note-due': () => E.page('mynotes'),
+      /* the weekly walk is a lesson in Jambo's panel: the week's walk drawn there is where it lands */
+      'week-walk': () => (L => !!L.weekWalk && !L.room && !L.negPage),
     };
     /* the bell's rows that opened the room through openWorkspace land on the
        contract's strip since step 8 (a renewal on its Details, where the

@@ -1103,6 +1103,7 @@ sign-beside-the-paper 7b, contract-new-look 1 (no Value in the panel).
 - f1189 (11): a walk step is drawn with its highlights — badge, green button marks, amber, bold place, the timeline (all steps, ticks, one lit), escaped words, no grey bubble.
 - f1189 (12): a Handbook how-to in any box is answered in the chapter's steps with the walk, free; a move stays a move; no backslash before a quote in an answer, both hosts.
 
+- (28 Nov 2026) f1282-a-step-name-is-never-cut (red at the parent, 4 of 4): every Handbook step's short name in both books (≤40/≤44, distinct, never "…"); both timelines print it whole and the fallback is the first clause whole; the step's time left, every other step a press that opens its sentence in place; the start's time and the end's list of every step with Walk it again and Read the chapter.
 ## THE HANDBOOK — HOW TO DO EACH THING (23 Nov 2026)
 - test/f1184-the-handbook-legora-stripe.test.js — the book's one table, its filters, a row chooses then opens, numbered steps with each picture under its step (red at the parent). Browser: handbook-verify 2a/2b/4′a–d, round7b 3.
 
@@ -1288,6 +1289,8 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - (27 Nov 2026) ONE DECIDER: f1248 (14) — about 90 phrasings en/sv: "show me" a chart → 'board', "walk me through" → 'lesson', lists/pages/how-to → null, never both; every box asks it. f1248 (15) the bridges (card menu Walk me through this, Put on the Board offered only for a question the Board takes). Browser: walk-through-verify 10 (show me from Duties lands on the Board, asks render_graph, no lesson), 11 (card → lesson), 12 (Put on the Board). f999 (6) still green: the decider lives inside `hbAnalyticAsk`.
 - (27 Nov 2026) f1248 (16): a vague "show me" → 'choose', four buttons, nothing drawn before a press, value only with money rights. f1249: any way of asking for directions → the chapter's guided steps (17 phrasings en/sv), never a data lesson, a chart, a contract's wording or a move.
 
+- (28 Nov 2026) f1283-a-lesson-count-is-a-door-and-has-a-light (red at the parent, 11 of 11): ids behind every count, the press to regShowOnly, no press on a duty count or a non-contract row; lights only against the person's own targets (green · amber · red, word beside), the dashed target line, Why? opens in place; the target sheet refuses in words and keeps what was typed; the server keeps walkTargets only on known measures, never on a colleague's row; both books.
+- (28 Nov 2026) f1284-then-and-now-a-picture-and-the-weekly-walk (red at the parent, 10 of 10): then_now per stream against today with the change written and its refusals said; the server's byFolder only in scope; Copy picture on every drawing, colours read off the page, a refused clipboard saves a file and says so; the weekly walk due until done or put off, HaTi's own three steps against the last walk, news in the bell, weekWalk checked on the server; both books.
 ## THE SHELL — RAIL, BAR, PANELS
 - f1260 the status line: words + dots + Stop; every tool worded in both books; patched in place; Stop drops a late answer; the stream sends `ref`. Browser: test/chromium/jambo-is-thinking-verify.js (re-pointed: words and three dots).
 

@@ -23074,6 +23074,9 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - Needs you: an "Answer an approval" row for a contract made that day shows no "Waited" value where the other rows say "today".
 - The chart that returns after its × (owner's picture): not reproduced in six ways of adding one.
 - Nightly run on main (28 Nov, 08:55, before the day's merges) red: detail-round ipad 2b (Email is not set up… gap 0), board-remote 7 (a ninth chart, nine on the Board), one-door 8a–8c (their paper by a sentence; upload step timed out), the-letter 5b, jambo-one-conversation (a press timed out), jambo-follows-the-ask 5a, f830 (5), f866 (2), f883, f977 (6, 7), "no label speaks of calls…"; and checks the day's "/" ruling outdated (jambo-words 2a/4a/4c, four-decisions Q1b).
+
+## Noticed, not fixed (28 Nov 2026, walk me through round)
+- CLAUDE.md is 122 KB, past its own "keep it under about 80 KB" line; trimming needs the owner's yes, so it was not trimmed in this round.
 - Noticed, not fixed (28 Nov 2026): f148 "no Swedish value is a forgotten copy of the English" is red on main for `ca_ck_h_status` (same in both books).
 - Noticed, not fixed (28 Nov 2026): f1241 counts 835 dead CSS rules on main against its limit of 831 (red before the one-press change; unchanged by it).
 
@@ -23081,3 +23084,12 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - A plain-text contract loses the empty line between clauses when Fill in's answers are written in ("…\n\n2. Payment" becomes "…\n2. Payment"); the words are all there. Not changed.
 - test/f672-jambos-words.test.js (7) "the word reader, the trail and the "/" rows call no route" is red on main as well; not this change.
 - Opening a contract's Plan or Dossier tab with no AI connection sends POST /api/ai/breakdown (502 in a test copy) on a signed contract too; not traced.
+
+## Fixed (28 Nov 2026, walk me through, pull request 1084)
+- Fixed: the colour check (f965) counted an emoji's HTML number such as &#128200; as a hand-typed colour, so adding the weekly walk's chart emoji to the bell broke it. Root cause in the check's pattern: a # right after & is a character code, never a colour. The check now says so, and proves it in its own "the check bites" test.
+- Fixed: the Why? sentence's word was named ls_why_one, which the language check (f148) reads as half of a one/other plural pair. It is not a plural; renamed ls_why_single in both books.
+- Fixed (already red on main): f230 read "the first quote field in the server" and expected the duties reader's; main's New agreement fill added a quote field higher up the file. The test now reads inside the duties reader by name (list_obligations).
+- Fixed (already red on main): f679 3d did not expect the jamboFill field main's "one press fills the form" added to the form's opening; the test now expects it, false, because only a person's asking press sets it.
+- Fixed: home-page-verify 7 read every bell row, news included, when it meant "the email warning sits under every piece of WORK"; the weekly walk's news row (always below work, under its own head) made it read wrong. It now reads the work rows only.
+- Fixed: every-door-lands-on-home-verify called the bell's weekly-walk row "does nothing" because it measured only pages and faces, and that door lands in Jambo's panel. The check now reads the week's lesson drawn there (weekWalk) and expects it.
+- Fixed (already red on main since "one press fills the form", owner's go-ahead in chat 28 Nov 2026): six New agreement browser checks still described the old two-step sheet. show-it-here-first 7b and jambos-list-panel 10g now allow the draft press's ONE ai/draft fill and nothing else; one-sheet-as-drawn 3 asserts the green "Let Jambo fill" press is gone; one-door 1c reads the panel's new sentence and 3c reads the rows once Jambo's read has ended; new-agreement 1f finds the ask box's arrow instead of Find; draft-from-a-sentence sections 2–6 drive the one press (Enter) through the real /api/ai/draft path and keep every old claim: one call, the right paper, the boxes filled and overtypeable, an ordinary draft, nothing fits creates nothing.

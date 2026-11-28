@@ -31,6 +31,7 @@ const WALK_SHOWS = [
   { k: 'risky',           of: 'book', draw: 'table', names: 'contract', say: 'the contracts with the highest risk' },
   { k: 'signed_months', period: true,   of: 'book', draw: 'line',  names: 'month',    say: 'contracts signed per month over the last 12 months' },
   { k: 'days_to_sign', period: true,    of: 'book', draw: 'line',  names: 'month',    say: 'average days from raised to signed, by the month signed, over the last 12 months' },
+  { k: 'then_now', period: true,        of: 'book', draw: 'bars',  names: 'stream',   say: 'live contracts by value stream, then against today: then is the monthly picture of the month named as period.from, else the latest picture before this month (narrow it only by stream)' },
   { k: 'parties',         of: 'book', draw: 'bars',  names: 'party',    say: 'contracts by counterparty, the most first (top 7 and the others)' },
   { k: 'parties_value',   of: 'book', draw: 'bars',  names: 'party',    money: true, twin: 'parties', say: 'value by counterparty, the most first' },
   { k: 'streams',         of: 'book', draw: 'bars',  names: 'stream',   say: 'contracts by value stream' },

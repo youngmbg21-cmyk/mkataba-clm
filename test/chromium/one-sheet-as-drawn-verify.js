@@ -164,8 +164,10 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     /* RE-POINTED 24 Oct 2026 (the Legora way): with the paper picked, what was read stands in its rows,
        each with the words it came from; Jambo's one spend stays beside the ask box, its cost on it */
     const cp3 = (S1.src || []).find(x => /other company/i.test(x.term));
-    check('3 the counterparty read from the words is in its row, quoting them; Let Jambo fill the rest beside the ask box',
-      !!cp3 && /“Volvo Cars”/.test(cp3.from) && /^Let Jambo fill the rest/.test(S1.fill), JSON.stringify({ cp3, fill: S1.fill, W3 }));
+    /* RE-POINTED 28 Nov 2026 ("one press fills the form", owner's pick): the green "Let Jambo fill the rest" press is
+       gone — the ask box's own arrow matches the words and then has Jambo fill the gaps (one-press-fill-verify) */
+    check('3 the counterparty read from the words is in its row, quoting them; no second "Let Jambo fill" press beside the ask box',
+      !!cp3 && /“Volvo Cars”/.test(cp3.from) && S1.fill === '', JSON.stringify({ cp3, fill: S1.fill, W3 }));
     /* 9 the panel beside the sheet */
     const P9 = await page.evaluate(() => { const d = document.getElementById('ig-dock'), vis = el => !!(el && el.getClientRects().length && getComputedStyle(el).display !== 'none');
       const said = d.querySelector('.ca-dr-said .ca-say');

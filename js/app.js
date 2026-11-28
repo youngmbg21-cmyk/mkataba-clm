@@ -2555,6 +2555,10 @@ const ALERT_KINDS = [
      so only ever this reader's own. Amber: work this reader set themselves.
      It clears when the note is marked reviewed or snoozed. */
   { k:'note-due',    tone:'amber', ic:'&#128221;' },
+  /* ---- THE WEEKLY WALK (owner, 28 Nov 2026: "A weekly walk behind the bell") ----
+     This person's numbers this week, in three steps HaTi writes itself (js/lesson.js lessonWeekStart). NEWS, never
+     work: it waits behind the bell, is never counted, and clears once walked or put off until next week. */
+  { k:'week-walk',   tone:'gray',  ic:'&#128200;' },
   /* ---- A NOTEBOOK DOCUMENT DUE A CHECK (owner, 24 Nov 2026) ----
      A document nobody has checked for twelve months, that this reader may mark
      (an admin for the Company shelf, its writer for Mine). It clears on Mark checked. */
@@ -3227,6 +3231,9 @@ function buildAlerts(){
       const c=n.contractId&&typeof getContract==='function'?getContract(n.contractId):null;
       push('note-due',c,i18t('al_note_due',{t:n.title}),()=>{ if(window.myNotesOpen) myNotesOpen(n.id); });
     });
+  }catch(e){}
+  try{
+    if(typeof window.lessonWeekDue==='function' && lessonWeekDue()) push('week-walk',null,i18t('al_week_walk'),()=>{ if(window.lessonWeekStart) lessonWeekStart(); });
   }catch(e){}
   try{
     if(typeof window.nbDueDocs==='function') nbDueDocs().forEach(d=>{

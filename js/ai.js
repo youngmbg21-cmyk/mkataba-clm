@@ -3350,6 +3350,8 @@ ${ctx.guide||[ctx.guideRules,ctx.guideLive].filter(Boolean).join('\n\n')}`;
 }
 /* what this reader may see, for the lesson's check (the server's copilotWalkFacts): the browser holds only that */
 function aiWalkFacts(){
+  /* a lesson's Then and now reads the monthly pictures: asked for now, so they are in by the time the plan is drawn */
+  try{ if(typeof window.hbSnapsNow==='function') window.hbSnapsNow(); }catch(_){}
   const rows=((window.state&&Array.isArray(state.contracts))?state.contracts:[]).filter(c=>c&&!c.archived);
   const norm=v=>String(v==null?'':v).toLowerCase().trim();
   const find=q=>{ const k=norm(q); if(!k) return null; return rows.find(c=>norm(c.id)===k||(c.contractNo&&norm(c.contractNo)===k))||rows.find(c=>norm(c.name)===k)||null; };
