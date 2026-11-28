@@ -296,8 +296,14 @@ const blocked = [];
               const box = p.previousElementSibling || p.parentElement.previousElementSibling; const card = [...document.querySelectorAll('#pd-sendface .sh-lt-card')].find(e => e.getClientRects().length); /* RE-POINTED, the SAP Way (28 Oct 2026): the first card SHOWN — the verdict card leads and steps out where a blocking check says no */
               const pr = p.getBoundingClientRect(); const cardText = card ? card.getBoundingClientRect().left + parseFloat(getComputedStyle(card).paddingLeft) + parseFloat(getComputedStyle(card).borderLeftWidth) : null;
               const above = [...document.querySelectorAll('#share-readiness-wrap > *')].filter(e => e.getBoundingClientRect().height).pop();
-              return { textIn: cardText == null ? null : Math.round(pr.left + parseFloat(getComputedStyle(p).paddingLeft) - cardText), gap: above ? Math.round(pr.top - above.getBoundingClientRect().bottom) : null }; });
-            check(`${at} · 2b — "Email is not set up yet…" stands with the cards' text, clear of the box above`, ln && ln.textIn != null && Math.abs(ln.textIn) <= 1 && ln.gap != null && ln.gap >= 10, JSON.stringify(ln));
+              /* RE-POINTED 28 Nov 2026 (P-54, "Before you send the Stripe way", owner's pick 27 Nov 2026: "each check a calm
+                 row … split by hairlines"): the rows touch, so "clear of the box above" is now the line's WORDS standing
+                 ≥10px below the row above, with a hairline between them (its own top edge or the row's bottom edge) */
+              const ps = getComputedStyle(p), ab = above && getComputedStyle(above);
+              const hair = !!above && (parseFloat(ps.borderTopWidth) >= 1 || parseFloat(ab.borderBottomWidth) >= 1);
+              return { textIn: cardText == null ? null : Math.round(pr.left + parseFloat(ps.paddingLeft) - cardText),
+                gap: above ? Math.round(pr.top + parseFloat(ps.borderTopWidth) + parseFloat(ps.paddingTop) - above.getBoundingClientRect().bottom) : null, hair }; });
+            check(`${at} · 2b — "Email is not set up yet…" stands with the rows' text, clear of the row above by a hairline`, ln && ln.textIn != null && Math.abs(ln.textIn) <= 1 && ln.gap != null && ln.gap >= 10 && ln.hair, JSON.stringify(ln));
           }
           await clean();
         }
