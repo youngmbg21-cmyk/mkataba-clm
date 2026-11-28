@@ -13,7 +13,8 @@ const D = 'html.lg-new #app-shell #ig-dock > .igd-head.igd-head[data-pd-head="pa
 const E = 'html.lg-new #clause-editor.is-tabbed';
 
 test('f1220 (1) the Dossier strip: full width, equal shares, words whole', () => {
-  assert.ok(H.includes(D + '{justify-content:flex-start;padding-left:16px;padding-right:52px}'));
+  /* RE-POINTED 28 Nov 2026 (A LONE TAB IS NOT A SWITCH, owner, 24 Nov 2026; f1223): the strip's frame asks for two tabs */
+  assert.ok(H.includes(D + ':has(> .pd-tab + .pd-tab){justify-content:flex-start;padding-left:16px;padding-right:52px}'));
   assert.ok(H.includes(D + ':has(> .pd-tab + .pd-tab) > .pd-tab, ' + D + ':has(> .pd-tab + .pd-tab):has(> .pd-tab:nth-of-type(5)) > .pd-tab, ' + D + ':has(> .pd-tab + .pd-tab):has(> .pd-tab:nth-of-type(6)) > .pd-tab{flex:1 1 0;min-width:max-content;justify-content:center;padding:0 3px;margin:0}'));
 });
 test('f1220 (2) the editor copy is the same strip', () => {
