@@ -54,7 +54,8 @@ const check = (name, ok, got) => { if (!ok) fails++; console.log(`${ok ? 'PASS' 
       const C = await page.evaluate(way => { const b = document.querySelector(way);
         return { label: b ? b.innerText.trim() : '', pill: !!document.querySelector('#ct-place [data-ac-discover]'), old: !!document.querySelector('[data-ac-open]'), disc: !!document.querySelector('#ac-disc'), dock: (document.getElementById('ig-dock') || {}).innerText || '' }; }, WAY);
       check(`${nm} 1 Contracts: no Discover button in the list's head, the "discover" link above Jambo's box, no "+ Ask a column", no Discover section in Jambo's panel`,
-        list && C.label === 'discover' && !C.pill && !C.old && !C.disc && !/Ask a pack|Ask a new question/.test(C.dock), C);
+        /* RE-POINTED 28 Nov 2026 (#1056, "every word with a capital"): the links line shows its words capitalised; the word is pinned, not its case */
+        list && C.label.toLowerCase() === 'discover' && !C.pill && !C.old && !C.disc && !/Ask a pack|Ask a new question/.test(C.dock), C);
       await shot('1-contracts');
 
       /* RE-POINTED (owner, 15 Nov 2026: THE NEW DISCOVER, f1055): four screens — the list of reads, New read (the question
