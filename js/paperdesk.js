@@ -10922,6 +10922,10 @@ function pd2FillSuggest(c, b){
     if (String(v == null ? '' : v).trim()) return { v: String(v), from: _pdT('pd2_nb_from_form') }; }
   let F = []; try { F = pdOgFacts(c); } catch (_){ F = []; }
   const f = F.find(x => x && String(x.key) === String(b.key));
+  /* OUR STANDARD IS OURS, NOT JAMBO'S READING (owner's yes, 18 Oct 2026, "Our position for <kind>"): since the form keeps
+     only the deal's details (28 Nov 2026), a paper's space carries our position here, said as ours */
+  if (f && f.read && f.read.words && f.from && f.from.std != null)
+    return { v: String(f.read.words), from: _pdT('pd2_fp_from_std', { what: f.from.std || _pdT('og_the_wording').toLowerCase() }) };
   if (f && f.read && f.read.words) return { v: String(f.read.words), from: _pdT('pd2_fp_from_read') };
   let u = null; try { u = (typeof contractBlankUsual === 'function') ? contractBlankUsual(c, b.key) : null; } catch (_){ u = null; }
   if (u && u.v) return { v: String(u.v), from: _pdTn('pd2_fp_from_usual', u.n || 0, { n: u.n || 0 }) };

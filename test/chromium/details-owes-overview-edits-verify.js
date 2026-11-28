@@ -90,14 +90,18 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++;
     const det = await page.evaluate(() => { const og = document.querySelector('#pd-og[data-pd-og-for="MK-DO1"]');
       return { keys: [...og.querySelectorAll('tr.pd-og-row:not(.is-saved)[data-pd-og-kind="kt"]')].map(e => e.getAttribute('data-pd-og-row')),
         owed: detailsOf(getContract('MK-DO1')).items.filter(x => x.kind === 'kt' && x.open).map(x => x.key),
-        fold: !!og.querySelector('details'), parties: !!og.querySelector('#ov-parties'), law: !!og.querySelector('[data-ktm]'), q: !!og.querySelector('[data-tplf]') }; });
+        fold: !!og.querySelector('details'), parties: !!og.querySelector('#ov-parties'), law: !!og.querySelector('[data-ktm]'), q: !!og.querySelector('[data-tplf]'),
+        /* the paper's own question is still owed — filled on the paper, not here */
+        paperOwed: detailsOf(getContract('MK-DO1')).items.filter(x => x.kind === 'tplf' && x.open).map(x => x.key) }; });
     await page.screenshot({ path: path.join(OUT, '02-details.png') });
     check('3a Details asks only the contract\'s owed details — the other party, the value and the start date, never who we are',
       /* RE-POINTED 28 Oct 2026 (owner picked "Fill in the contract"): the form stands in groups (Money · Dates · Parties …),
          so the same facts are asked in the groups' order */
       det.keys.length > 0 && JSON.stringify(det.keys.slice().sort()) === JSON.stringify(det.owed.slice().sort()) && det.keys.every(k => ['counterparty', 'value', 'effDate'].includes(k)), JSON.stringify(det));
-    check('3b no other terms and no parties/people/filing in the grid; the paper\'s questions stay',
-      !det.fold && !det.parties && !det.law && det.q, JSON.stringify(det));
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it. Every
+       blank in the wording is then filled only on the paper"): the paper's question is no row of the form; it is still owed */
+    check('3b no other terms and no parties/people/filing in the grid; the paper\'s question is owed, filled on the paper, never a row here',
+      !det.fold && !det.parties && !det.law && !det.q && det.paperOwed.includes('f0'), JSON.stringify(det));
 
     /* ===== 2. THE ZOOM'S EDGE ===== */
     const zc = await page.evaluate(() => { const z = document.querySelector('.paper-zc .rl-type-step');

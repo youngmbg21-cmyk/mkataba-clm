@@ -26,7 +26,7 @@ const ID = 'MK-E1';
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati();
-  await seedHandbookWorld(h);
+  const W0 = await seedHandbookWorld(h);
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const open = async (W, H) => {
     const page = await browser.newPage({ viewport: { width: W, height: H } });
@@ -57,10 +57,16 @@ const ID = 'MK-E1';
            other side's signer stands amber in its own row but is counted under Sign, so "N needed" counts the owed rows that
            are details, and "N on record" the rows that stand (the quiet separator line is not a row) */
         det: rows.filter(r => r.hasAttribute('data-pd2-owed') && r.getAttribute('data-pd-og-kind') !== 'signer').length,
-        rec: rows.filter(r => !r.hasAttribute('data-pd2-owed') && !r.hasAttribute('data-pd2-fm-sep')).length };
+        rec: rows.filter(r => !r.hasAttribute('data-pd2-owed') && !r.hasAttribute('data-pd2-fm-sep')).length,
+        /* the deal's details still owed on the record (detailsOf: kt · nda), and any row of the paper's spaces or signers */
+        recOwed: detailsOf(getContract('MK-E1')).items.filter(x => x.open && (x.kind === 'kt' || x.kind === 'nda')).map(x => x.key),
+        paperRows: rows.filter(r => ['signer', 'blank', 'tplf'].includes(r.getAttribute('data-pd-og-kind'))).length };
     });
+    const N = L.recOwed.length;
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it"; "isnt their signer on the side panel?"): the owed rows
+       are exactly the deal's details still owed on the record; no space of the paper and no signer is a row */
     check('1 one quiet list: owed first with an amber dot, no group heads, "§ · quote" where read, needed and on record said',
-      up && L.heads === 0 && L.owed === 3 && L.owedFirst && /rgb\(201, 138, 20\)/.test(L.dot) && /^§ \d+ · /.test(L.cp)
+      up && L.heads === 0 && N >= 1 && L.owed === N && L.paperRows === 0 && L.owedFirst && /rgb\(201, 138, 20\)/.test(L.dot) && /^§ \d+ · /.test(L.cp)
         && L.det >= 1 && L.rec >= 1 && new RegExp(`· ${L.det} needed · ${L.rec} on record$`).test(L.under), L);
     /* 1b — THE ROW AS DRAWN (owner, 13 Nov 2026): every answer on one width and one height, the sentence under the name,
        one quiet line over what already stands, a tick only where there is an answer */
@@ -83,11 +89,15 @@ const ID = 'MK-E1';
     await page.click('[data-pd2-fm-chip="all"]').catch(() => {});
     const shownAll = await page.evaluate(() => [...document.querySelectorAll('[data-pd-mid^="form:"] .pd2-fm-list > tr')].filter(r => r.getClientRects().length).length);
     check('2 the chips All · Needed · On record narrow the rows and give them back',
-      chips.length === 3 && /^All \d+$/.test(chips[0]) && chips[1] === 'Needed 3' && /^On record \d+$/.test(chips[2]) && shownNeed === 3 && shownAll === L.n, { chips, shownNeed, shownAll });
+      /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details): Needed counts those, N */
+      chips.length === 3 && /^All \d+$/.test(chips[0]) && chips[1] === `Needed ${N}` && /^On record \d+$/.test(chips[2]) && shownNeed === N && shownAll === L.n, { chips, shownNeed, shownAll, N });
     /* 3 */
     const S = await page.evaluate(() => ({ side: ((document.querySelector('#ig-dock .pd2-fmj') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
       ph: (document.getElementById('igd-input') || {}).placeholder || '' }));
-    check('3 Jambo names what is owed and asks for it in one sentence; the box says so', /3 things are owed/.test(S.side) && /their signer/i.test(S.side) && S.ph === 'Tell Jambo the missing details…', S);
+    /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it"; "isnt their signer on the side panel?"): Jambo names
+       the deal's details owed, as many as there are, and never a signer */
+    check('3 Jambo names what is owed and asks for it in one sentence; the box says so',
+      (N === 1 ? /^Jambo ?One thing is owed: the \S/.test(S.side) : new RegExp(`${N} things are owed`).test(S.side)) && !/signer/i.test(S.side) && S.ph === 'Tell Jambo the missing details…', S);
     await page.screenshot({ path: path.join(OUT, 'form.png') });
     /* 4 — Jambo's answer stood in (no key in the check); the route is the one fill route, with the sentence as `said` */
     await page.evaluate(() => { state.aiConfigured = true; const o = window.api;
@@ -105,19 +115,27 @@ const ID = 'MK-E1';
     if (said) await page.click('#ig-dock [data-pd2-fmj-put]');
     await page.waitForTimeout(400);
     const P = await page.evaluate(() => ({ foot: ((document.querySelector('[data-pd-mid^="form:"] [data-pd2-fm-say]') || {}).textContent || '').trim(),
-      name: ((document.querySelector('[data-pd-mid^="form:"] [data-pd-og-sg="tname"]') || {}).value || '') }));
+      name: ((document.querySelector('[data-pd-mid^="form:"] [data-pd-og-sg="tname"]') || {}).value || ''),
+      eff: ((document.querySelector('[data-pd-mid^="form:"] [data-kt="effDate"]') || {}).value || '') }));
     await page.waitForTimeout(1200);
     const after = await rec();
     check('4 a sentence goes to the one fill route as what was said; Put all in fills the rows and stores nothing',
-      said && /Starts 1 Dec 2026/.test(Y.said) && /You said/.test(Y.you) && /1 December 2026/.test(Y.you) && /^3 of 3 filled · nothing is saved until Save$/.test(P.foot) && P.name === 'Wanjiru Otieno' && after === before, { said, Y, P, same: after === before });
+      /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details, no signer): N of N filled, the start day in its box */
+      said && /Starts 1 Dec 2026/.test(Y.said) && /You said/.test(Y.you) && /1 December 2026/.test(Y.you) && new RegExp(`^${N} of ${N} filled · nothing is saved until Save$`).test(P.foot) && P.eff === '2026-12-01' && !P.name && after === before, { said, Y, P, same: after === before });
     await page.screenshot({ path: path.join(OUT, 'put.png') });
     /* 5 */
     const F = await page.evaluate(() => { const f = document.querySelector('[data-pd-mid^="form:"] .pd-fm-f'); const bs = [...f.querySelectorAll('.ui-btn')].filter(b => b.getClientRects().length);
       return bs.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(b => b.textContent.trim()); });
     await page.click('[data-pd-mid^="form:"] [data-pd-fm-save]');
-    const stored = await until(page, id => { const c = getContract(id); return !document.querySelector('[data-pd-mid]') && /refined sugar/.test(JSON.stringify(c.fields || {})); }, ID, 10000);
+    /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details): what was put in is the start day */
+    const stored = await until(page, id => { const c = getContract(id); return !document.querySelector('[data-pd-mid]') && (c.fields || {}).effDate === '2026-12-01'; }, ID, 10000);
     check('5 Save before Discard; Save stores what was put in', F.join() === 'Save,Discard' && stored, { F, stored });
     await page.close();
+    /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details): Save in 5 answered the one detail owed, and a contract
+       owing nothing has no form to open — the start day is taken back on the server so the three screens open the same form */
+    { const full = await W0.admin.json('/api/contracts/' + ID); const baseVersion = full._v; delete full._v;
+      full.fields = Object.assign({}, full.fields || {}, { effDate: '' });
+      await W0.admin.json('/api/contracts/' + ID, { method: 'PUT', body: { contract: full, baseVersion } }); }
     /* 6 */
     for (const [nm, W, H] of [['laptop-a', 1440, 780], ['laptop-b', 1536, 730], ['ipad', 1366, 950]]){
       ({ page, up } = await open(W, H));
