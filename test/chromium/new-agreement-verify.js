@@ -69,7 +69,7 @@ const READ = () => {
     name: q('#na-card-name').textContent, sub: q('#na-card-sub').textContent,
     boxes: r.querySelectorAll('#na-form input,#na-form select').length,
     paper: !!q('#tf-preview'), paperText: ((q('#tf-preview') || {}).textContent || '').length,
-    say: !!q('#dr-say'), find: !!q('#dr-read'), upload: !!q('#na-upload'), imp: !!q('#na-import'),
+    say: !!q('#dr-say'), /* RE-POINTED 28 Nov 2026 (f1280, owner's pick: one press fills the form; the green "Let Jambo fill the form" is gone): Find is the box's arrow */ find: !!q('#dr-read, #na-reask'), upload: !!q('#na-upload'), imp: !!q('#na-import'),
     /* A PAGE NOW (SAP pop-ups, owner's go 10 Oct 2026): the acts stand in the
        page's head, the act first and Cancel last. */
     foot: [...document.querySelectorAll('#modal-root .dlg-pg-acts button, #modal-root .na-foot button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()),

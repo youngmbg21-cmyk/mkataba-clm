@@ -4381,7 +4381,8 @@ function modalLayered(){ return _modalLayers.some(L=>L && L.node && L.node.isCon
 function modalUnderRoot(){
   let u=document.getElementById('modal-under');
   if(!u){ const r=document.getElementById('modal-root'); u=document.createElement('div'); u.id='modal-under';
-    if(r && r.parentNode) r.parentNode.insertBefore(u, r); else document.body.appendChild(u); }
+    /* after the pop-up slot: the first dialog in the document is always the one on top */
+    if(r && r.parentNode) r.parentNode.insertBefore(u, r.nextSibling); else document.body.appendChild(u); }
   return u;
 }
 function modalParkPage(root){
