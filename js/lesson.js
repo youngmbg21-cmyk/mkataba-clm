@@ -595,7 +595,7 @@ function _lnWhyHtml(p){
   const rest = each.slice(1), without = rest.length ? Math.round(rest.reduce((t, x) => t + x.d, 0) / rest.length) : null;
   const say = rest.length ? _lnT('ls_why_without', { name: each[0].t, d: each[0].d, m: mw, v: without }) : _lnT('ls_why_one', { m: mw, name: each[0].t });
   const vw = _lnVw([_lnT('ls_h_days')].concat(rows.map(x => _lnFig(x.d, { unit: 'days' }))));
-  return `<div class="lsn-why"><button type="button" class="ui-link" data-lsn-act="why" aria-expanded="false">${_lnE(_lnT('ls_why_q', { m: mw, n: p.n }))}</button>`
+  return `<div class="lsn-why"><button type="button" class="ui-link" data-lsn-act="why" aria-expanded="false">${_lnE(_lnT('ls_why_q', { m: mw, n: _lnFig(p.n, { unit: 'days' }) }))}</button>`
     + `<div class="lsn-why-b" hidden><p class="lsn-why-say">${_lnE(say)}</p><div class="lsn-why-tbl" style="--lsn-vw:${vw}"><table><thead><tr><th>${_lnE(_lnT('ls_h_agreement'))}</th><th class="is-r">${_lnE(_lnT('ls_h_days'))}</th></tr></thead><tbody>`
     + rows.map((x, j) => `<tr><td><button type="button" class="lsn-row-go" data-lsn-act="go" data-lsn-go="why:${j}">${_lnE(x.t)}</button></td><td class="is-r">${_lnE(_lnFig(x.d, { unit: 'days' }))}</td></tr>`).join('')
     + `</tbody></table>${more > 0 ? `<div class="lsn-foot">${_lnE(_lnT('ls_more', { n: more }))}</div>` : ''}</div></div></div>`;
@@ -1112,6 +1112,9 @@ const LS_CSS = `
 .lsn-bars{ display:block; }
 .lsn-br{ display:grid; grid-template-columns:minmax(0,36%) minmax(0,1fr) var(--lsn-vw,6ch); align-items:center; gap:10px; min-height:30px; padding:0 12px; font-size:12.5px; }
 .lsn-n{ color:var(--color-quiet); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color var(--dur-2) var(--ease); }
+/* A LONG NAME TAKES TWO LINES, THEN "…" (the house rule), never one line cut short */
+.lsn-n{ white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; line-height:1.3; }
+.lsn-br{ padding-top:4px; padding-bottom:4px; }
 .lsn-t{ position:relative; height:12px; min-width:0; }
 .lsn-f{ position:absolute; left:0; top:0; bottom:0; display:block; }
 .lsn-f i{ display:block; height:100%; border-radius:2px; background:var(--ls-tone); transform-origin:left center; transform:scaleX(0); animation:lsn-growx .5s cubic-bezier(.2,.7,.2,1) forwards; transition:background-color var(--dur-2) var(--ease); }
