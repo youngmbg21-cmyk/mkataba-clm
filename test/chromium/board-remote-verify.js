@@ -101,7 +101,13 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
       for (const k of keys){ await page.locator(`#ig-dock [data-hb-rm="${k}"]`).first().click(); await page.waitForTimeout(150); }
       const cap = await until(() => { const s = hbS(); const t = [...document.querySelectorAll('.toast, [role="status"], #toast-root *')].map(x => x.textContent).join(' ');
         return s.panels.length === 8 && /left the board to make room/.test(t) ? { n: s.panels.length, first: !s.panels.some(p => (p.kind === 'view' ? 'g:' + p.gal : 'k:' + p.kind) === keys[0]) } : null; });
-      check('7 eight at most: a ninth sends the oldest away, and says so' + at, !!(cap && cap.first), JSON.stringify({ cap, keys: keys.length }));
+      /* the evidence when it fails: what the Board holds, which rows say On, what the toasts said, the Board in front */
+      const seen7 = cap && cap.first ? null : await page.evaluate(() => { const s = hbS();
+        return { n: (s.panels || []).length, panels: (s.panels || []).map(p => p.kind === 'view' ? 'g:' + (p.gal || p.myq || p.id) : 'k:' + p.kind),
+          on: [...document.querySelectorAll('#ig-dock [data-hb-rm][aria-pressed="true"]')].map(b => b.getAttribute('data-hb-rm')),
+          toasts: [...document.querySelectorAll('#toast-root [data-toast-msg]')].map(x => x.getAttribute('data-toast-msg')),
+          front: typeof hbBoardInFront === 'function' ? hbBoardInFront() : null, remote: !!document.querySelector('#ig-dock [data-hb-rm-panel]'), view: state.view, face: hbFace() }; }).catch(e => ({ err: String(e && e.message) }));
+      check('7 eight at most: a ninth sends the oldest away, and says so' + at, !!(cap && cap.first), JSON.stringify({ cap, keys, seen: seen7 }));
 
       /* 8 */
       await press('#ig-dock [data-hb-remote]', '8 🎛️ again');

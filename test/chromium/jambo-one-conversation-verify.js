@@ -152,9 +152,27 @@ const CONTRACTS = [
     await toSide();
     const igBtn = await page.evaluate(() => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); return b ? (b.textContent || '').trim() : ''; });
     if (igBtn) {
-      await page.click('#ai-feed .jb-turn[data-jb-born="ig"] button');
-      const back = await until(() => state.view === 'dashboard' ? true : null, null, 6000);
-      check('5b a Home answer\'s press shown in the side panel takes you to Home', !!back, igBtn);
+      /* the press must be SEEN before it is pressed: asked for, bounded; when it never shows, the FAIL line carries the
+         evidence (its rect, the first ancestor that hides it, what covers its middle, the side panel's state) */
+      const shown = await until(() => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); if (!b) return null;
+        const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+        return r.width > 0 && r.height > 0 && cs.visibility === 'visible' ? true : null; }, null, 6000);
+      if (!shown){
+        const why = await page.evaluate(() => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); if (!b) return { btn: null };
+          const r = b.getBoundingClientRect(); let hider = null;
+          for (let n = b; n && n !== document.documentElement; n = n.parentElement){ const cs = getComputedStyle(n), rr = n.getBoundingClientRect();
+            if (cs.display === 'none' || cs.visibility !== 'visible' || rr.width === 0 || rr.height === 0 || n.hidden){ hider = { tag: n.tagName, id: n.id, cls: String(n.className).slice(0, 120), display: cs.display, vis: cs.visibility, w: rr.width, h: rr.height, hidden: !!n.hidden }; } }
+          const top = r.width && r.height ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+          const P = document.getElementById('ai-panel');
+          return { btn: b.textContent.trim().slice(0, 60), rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], hider,
+            atMiddle: top ? (top.tagName + '#' + top.id + '.' + String(top.className).slice(0, 60)) : null,
+            panel: P ? String(P.className) : null, embedded: typeof aiEmbeddedHere === 'function' ? aiEmbeddedHere() : 'n/a', view: state.view, open: !!(window.ai && ai.open) }; });
+        check('5b a Home answer\'s press shown in the side panel is visible there to press', false, JSON.stringify(why));
+      } else {
+        await page.click('#ai-feed .jb-turn[data-jb-born="ig"] button');
+        const back = await until(() => state.view === 'dashboard' ? true : null, null, 6000);
+        check('5b a Home answer\'s press shown in the side panel takes you to Home', !!back, igBtn);
+      }
     } else console.log('NOTE  5b Home\'s answers here carried no press to try');
 
     /* ===== 7 · THE OWNER'S THREE SCREENS ===== */
