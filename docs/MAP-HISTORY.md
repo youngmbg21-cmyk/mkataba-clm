@@ -41061,3 +41061,15 @@ overview". Cause measured in a browser: the answer to a question asked just befo
 drawn; `jlTalkSync` saw more turns than `_jlTalk.seen` and opened the talk view on the new page. Fix: the jump window calls
 `jamboTalkLeave` on every page choice (not on an ask), and `jlTalkLand` starts quiet while `ai.busy`, so the late answer waits
 in the conversation behind "Jambo ›". Checked: 8 moves land on the Overview, Jambo › brings the conversation back. f1278.
+
+## STANDING LESSONS — READING MUST NOT WRITE: B-3 AND B-4 (28 Nov 2026)
+The owner asked to fix B-3 and B-4 from the bug sweep.
+B-3 ("Fill in's answers may not reach the wording on plain-text contracts"): measured in a browser, NOT A FAULT. Every commit
+goes through `negoCommitBody` → `negoFillsBody`; a plain-text contract's answers reach `c.redlineText` exactly as a rich one's.
+`negoCommitText`, which the BUGLOG line named, has no caller left. Nothing changed.
+B-4 ("a save was refused while only reading"): traced. The Send screen, opened on a signed contract with no stored
+negotiation, asked `negoChangeSummary`, `negoAllChanges` and `negoChanges` (via `reviewWithheldIds` → `negoUnsentAsks`), each
+calling `negoInit`, which set up a negotiation on the screen's copy. Opening Notes then stamps the reader's read mark and
+saves; the save carried the made-up negotiation and the server refused it (409, "negotiation cannot be changed after
+signature"). Fix: the two Send-screen readers read RAW; `negoInit` on an executed record (`negoExecuted`) makes its
+negotiation not enumerable, so the readers still get one and no save, copy or link carries it. Measured: the 409 gone. f1279.

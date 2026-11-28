@@ -23074,3 +23074,8 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - Needs you: an "Answer an approval" row for a contract made that day shows no "Waited" value where the other rows say "today".
 - The chart that returns after its × (owner's picture): not reproduced in six ways of adding one.
 - Nightly run on main (28 Nov, 08:55, before the day's merges) red: detail-round ipad 2b (Email is not set up… gap 0), board-remote 7 (a ninth chart, nine on the Board), one-door 8a–8c (their paper by a sentence; upload step timed out), the-letter 5b, jambo-one-conversation (a press timed out), jambo-follows-the-ask 5a, f830 (5), f866 (2), f883, f977 (6, 7), "no label speaks of calls…"; and checks the day's "/" ruling outdated (jambo-words 2a/4a/4c, four-decisions Q1b).
+
+## Noticed, not fixed (28 Nov 2026, while fixing B-3 and B-4)
+- A plain-text contract loses the empty line between clauses when Fill in's answers are written in ("…\n\n2. Payment" becomes "…\n2. Payment"); the words are all there. Not changed.
+- test/f672-jambos-words.test.js (7) "the word reader, the trail and the "/" rows call no route" is red on main as well; not this change.
+- Opening a contract's Plan or Dossier tab with no AI connection sends POST /api/ai/breakdown (502 in a test copy) on a signed contract too; not traced.

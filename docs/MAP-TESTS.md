@@ -1344,3 +1344,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE SHELL — RAIL, BAR, PANELS (28 Nov 2026)
 - f1278-new-page-opens-on-overview: jump-window page choice puts the talk away; a late answer waits quiet; history kept.
+
+## STANDING LESSONS — READING MUST NOT WRITE (28 Nov 2026)
+- f1279-reading-a-signed-contract-saves-nothing-frozen: Send-screen readers read RAW; negoInit on a signed record keeps its negotiation off the record; unsigned unchanged.
