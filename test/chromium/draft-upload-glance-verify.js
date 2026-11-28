@@ -355,6 +355,12 @@ const pastFirstWords = async page => {
     const readLanded = readPressed && await waitFor(page, id => { const c = getContract(id); return !!c && !readOnceBusy(c) && pd2ReadDone(c) && !!(c.triage && c.triage.at); }, 30000, upId);
     check('6g0 the upload is read once, on the Plan tab\'s press', readLanded, { pressed: readPressed, landed: readLanded });
     await page.evaluate(id => pdOpenOnHome(id, 'plain'), upId);
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, with "Speaks first on upload once" standing — owner 22 Oct 2026, "He
+       speaks"; 86afeb72 kept it for the one read): the read of an upload landing turns the Dossier's panel to Jambo's
+       first words once; the reader goes back to the Dossier with its ‹ Dossier (the trail's .pd-back), as 4a's arrival
+       did before the one read, and the glance must then stand — a missing glance is reported, never skipped */
+    const talked = await page.evaluate(() => { const d = document.getElementById('ig-dock'); return !!(d && d.classList.contains('is-talk')) && !document.getElementById('pd-glance'); });
+    await pastFirstWords(page);
     await waitFor(page, () => !!document.getElementById('pd-glance'), 6000);
     /* RE-POINTED 17 Nov 2026 (#762): the glance's risk count is the card's risk line door, "N risks ›" */
     const rkRow = await page.evaluate(() => { const t = document.querySelector('#pd-glance .pd2-turn-go[data-pd-gl-risks]'); if (t) return Number((/\d+/.exec(t.textContent) || [0])[0]);
@@ -374,6 +380,8 @@ const pastFirstWords = async page => {
     const rkWhy = rkOk ? null : await page.evaluate(id => { const c = getContract(id), o = {};
       const t = (k, f) => { try { o[k] = f(); } catch (e) { o[k] = 'ERR ' + String(e && e.message || e).slice(0, 80); } };
       t('tab', () => pdTab()); t('paperId', () => intel.paper && intel.paper.id); t('readFirst', () => !!c.readFirst);
+      t('dock', () => { const d = document.getElementById('ig-dock'); return d ? { talk: d.classList.contains('is-talk'), turns: d.querySelectorAll('.jb-turn').length, back: !!d.querySelector('.pd-trail .pd-back'),
+        face: typeof pdFaceNow === 'function' ? String(pdFaceNow() || '') : null, said: !!(c.triage && c.triage.saidAt), owed: !!(c.triage && c.triage.sayOwed) } : null; });
       t('triage', () => c.triage ? { at: !!c.triage.at, risk: c.triage.steps && c.triage.steps.risk, error: c.triage.error || null } : null);
       t('scan', () => c.scan ? { findings: (c.scan.findings || []).map(f => [f.id, f.sev, f.kind, f.anchor || ''].join('/')), dismissed: (c.scan.dismissed || []).length } : null);
       t('items', () => riskItemsOf(c).map(it => [it.key, it.src, it.dismissed ? 'dis' : '', it.drafted ? 'dra' : '', it.covered ? 'cov' : ''].join('/')));
@@ -382,7 +390,7 @@ const pastFirstWords = async page => {
       t('glance', () => { const g = document.getElementById('pd-glance'); return g ? { for: g.getAttribute('data-pd-glance-for'), turn: !!g.querySelector('[data-pd2-turn]'), risksDoors: g.querySelectorAll('[data-pd-gl-risks]').length,
         card: ((g.querySelector('[data-pd2-card]') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160) } : null; });
       return o; }, upId);
-    check('6g the risk count on the glance is the count its door lands on (the Redlines face\'s Risks to look at)', rkOk, Object.assign({ pressed: rkPressed, glance: rkRow, face: rkFace }, rkWhy ? { why: rkWhy } : {}));
+    check('6g the risk count on the glance is the count its door lands on (the Redlines face\'s Risks to look at)', rkOk, Object.assign({ pressed: rkPressed, glance: rkRow, face: rkFace, talked }, rkWhy ? { why: rkWhy } : {}));
     await page.evaluate(() => { if (typeof rlCloseClauseEditor === 'function') try { rlCloseClauseEditor(); } catch (_){} });
     await page.waitForTimeout(400);
     /* an executed contract: signing is behind it */

@@ -9,6 +9,7 @@
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
 const { startHati, seedWorkspace } = require('../helpers');
+const { mkDocx, para } = require('../docxfix');
 
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const results = [];
@@ -38,7 +39,13 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
     await until(page, () => typeof window.pdDropTake === 'function' && !!window.REMOTE && !!window.REMOTE.me, null, 12000);
     await page.evaluate(() => { state.aiConfigured = true; });
     const n0 = await page.evaluate(() => state.contracts.length);
-    await page.evaluate(t => pdDropTake(new File([t], 'Office Lease.txt', { type: 'text/plain' })), LEASE);
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "The notes come up beside the paper when he is done", Handbook 2.2):
+       the notes stand beside the paper's own lines, so the file dropped is one whose wording IS the paper — a Word file. A
+       .txt is drawn as its file in a frame ("a text file keeps its frame", uploadDocBody, J-3.4): the frame is a separate
+       document no note can stand beside, and the Clauses tab has no rows in it. The same lease, the same pins. */
+    const leaseDocx = Buffer.from(mkDocx(LEASE.split(/\n+/).filter(Boolean).map(t => para(t)).join(''))).toString('base64');
+    await page.evaluate(b => pdDropTake(new File([Uint8Array.from(atob(b), ch => ch.charCodeAt(0))], 'Office Lease.docx',
+      { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })), leaseDocx);
     const A = await until(page, n0 => state.contracts.length > n0 && document.querySelector('#ig-dock .pd2-plan') ? { tab: pdTab(), face: document.querySelector('#ig-dock .pd2-plan').getAttribute('data-pd2-plan'), notes: document.querySelectorAll('#pd2-notes > *').length, id: state.contracts[0].id } : null, n0, 15000);
     check('1a a dropped file lands on its Plan tab, before Jambo reads', !!A && A.tab === 'plan' && A.face === 'none', A);
     check('1b nothing is read on arrival: no AI route called', calls.length === 0, calls);
@@ -68,10 +75,15 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
         t('fits', () => typeof insFits === 'function' ? insFits() : null); t('hidden', () => typeof pd2NotesHiddenGet === 'function' ? pd2NotesHiddenGet() : null);
         t('zoom', () => { const z = document.querySelector('#ig-paper .ig-zoom'); return z ? { red: !!z.querySelector('.ig-redpaper'), clean: !!z.querySelector('.ig-redpaper.is-clean'), sign: !!z.querySelector('.ig-signpaper'), has: z.classList.contains('has-pd2') } : null; });
         t('canvas', () => !!document.getElementById('ig-canvas'));
-        t('notes', () => { const cv = document.getElementById('ig-canvas'); return pd2NotesOnPaper(c, cv, false).length; });
+        /* the paper itself: a frame (a file shown as a file) holds no lines a note can stand beside */
+        t('paper', () => { const cv = document.getElementById('ig-canvas'); return cv ? { frames: cv.querySelectorAll('iframe').length, wording: !!cv.querySelector('[data-upwording]'),
+          heads: cv.querySelectorAll('h1,h2,h3,h4,.doc-t-h').length, nums: cv.querySelectorAll('.doc-t-n').length, chars: (cv.textContent || '').replace(/\s+/g, ' ').trim().length } : null; });
+        t('notes', () => pd2Notes(c).length);
         t('points', () => { const cv = document.getElementById('ig-canvas'); const r = pd2ClausePoints(c, cv); return { rows: r.rows.length, pts: r.pts.length }; });
-        t('review', () => { const b = stkOf(c); return b ? stkReview(c, b).map(p => [p.status, p.at, !!p.done, p.clause].join('/')) : null; });
-        t('groups', () => { const cv = document.getElementById('ig-canvas'); return pd2Groups(c, cv, pd2NotesOnPaper(c, cv, false), {}).length; });
+        /* read where the notes read it: over the paper's own rows (pd2ClausePoints' ctx), never the Clauses tab's held rows */
+        t('review', () => { const b = stkOf(c); if (!b) return null; const rows = docXrayRows(c, document.getElementById('ig-canvas')) || [];
+          return stkReview(c, b, { rows, nums: stkNumsOf(rows) }).map(p => [p.status, p.at, !!p.done, p.clause].join('/')); });
+        t('groups', () => { const cv = document.getElementById('ig-canvas'); return pd2Groups(c, cv, [], {}).length; });
         return o; }, A.id);
       check('2d the notes come beside the paper and the plan is answered', !!D && D.notes > 0 && D.found > 0, why ? Object.assign({}, D, { why }) : D);
     }
