@@ -1555,9 +1555,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
    the episode ends by itself when nothing is thinking (jamboStatusTick). Stop (only where the ask registered a stopper,
    jamboStopOn) ends the wait and a late answer is dropped (jamboStopGone). No tool name, code or "…" is ever shown. */
 var JB_STATUS = (typeof JB_STATUS !== 'undefined' && JB_STATUS) || { key: '', vars: null, at: 0, gen: 0, live: false, stop: null, tick: 0 };
-const JB_STILL_MS = 20000;
-const JB_NEAR_BOTTOM = 80;
-const JB_STEP_KEYS = { search_contracts: 'jb_st_search', search_hati: 'jb_st_search_hati', get_contract: 'jb_st_read',
+var JB_STILL_MS = 20000;
+var JB_NEAR_BOTTOM = 80;
+var JB_STEP_KEYS = { search_contracts: 'jb_st_search', search_hati: 'jb_st_search_hati', get_contract: 'jb_st_read',
   get_contract_history: 'jb_st_history', get_scan_findings: 'jb_st_findings', list_portfolio: 'jb_st_book',
   compare_contracts: 'jb_st_compare', check_against_playbook: 'jb_st_playbook', get_insights_panel: 'jb_st_insights',
   get_dependents: 'jb_st_family', get_counterparty: 'jb_st_party', get_obligations: 'jb_st_duties',
@@ -2023,7 +2023,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (typeof fn === 'function'){ e.preventDefault(); try { fn(); } catch (err){ if (typeof toast === 'function') toast((err && err.message) || String(err), 'err'); } }
   });
 }
-Object.assign(window,{jamboOverviewFiveHtml,JOV5_TONES,jov5Signed,jov5Money,jov5Open,jov5ShowList,jov5ContractRow,jamboThinkingHtml,JB_STATUS,JB_STILL_MS,JB_STEP_KEYS,jamboStatusWords,jamboStatusStill,jamboStatusBegin,jamboStatusSet,jamboStepSay,jamboStopOn,jamboStopGone,jamboStop,jamboStatusPatch,jamboDoorHtml,jamboFwdHtml,jamboTalkFwdHost,JT_FWD,jamboTalkLabelHtml, jamboHeadCtxOf, jamboHeadCtxHtml, jamboHeadCtxSync,jamboDoorSync,jamboBinHtml,jamboBinSync,jamboBinPress,jamboOverviewHtml,jamboOverviewOf,jamboAskOf,jamboHelloHtml,jamboConvo,jamboBornOf,jamboReadStamp,jamboTurnHtml,jamboTurnSeen,JB_TURN_HOSTS,jamboTurnsTake,jamboTurnsAfter,jamboPressKey,jamboForeignPress,JAMBO_LAND_GLYPH,jamboTalkTabInner,JT_BACK,jamboTalkHost,jamboTalkUp,jamboTalkLand,jamboTalkKey,jamboTalkShows,jamboScrollKeep,jamboScrollPut,jamboTalkOpen,jamboTalkClose,jamboTalkBack,jamboTrailHtml,jamboTalkTrailHtml});
+Object.assign(window,{JT_BACK,jamboOverviewFiveHtml,JOV5_TONES,jov5Signed,jov5Money,jov5Open,jov5ShowList,jov5ContractRow,jamboThinkingHtml,JB_STATUS,JB_STILL_MS,JB_STEP_KEYS,jamboStatusWords,jamboStatusStill,jamboStatusBegin,jamboStatusSet,jamboStepSay,jamboStopOn,jamboStopGone,jamboStop,jamboStatusPatch,jamboDoorHtml,jamboFwdHtml,jamboTalkFwdHost,JT_FWD,jamboTalkLabelHtml, jamboHeadCtxOf, jamboHeadCtxHtml, jamboHeadCtxSync,jamboDoorSync,jamboBinHtml,jamboBinSync,jamboBinPress,jamboOverviewHtml,jamboOverviewOf,jamboAskOf,jamboHelloHtml,jamboConvo,jamboBornOf,jamboReadStamp,jamboTurnHtml,jamboTurnSeen,JB_TURN_HOSTS,jamboTurnsTake,jamboTurnsAfter,jamboPressKey,jamboForeignPress,JAMBO_LAND_GLYPH,jamboTalkTabInner,jamboTalkHost,jamboTalkUp,jamboTalkLand,jamboTalkKey,jamboTalkShows,jamboScrollKeep,jamboScrollPut,jamboTalkOpen,jamboTalkClose,jamboTalkBack,jamboTrailHtml,jamboTalkTrailHtml});
 
 /* ---- JAMBO'S SAY-CARD: HIS WORDS, IMPOSSIBLE TO MISS ----
    (The owner picked "Jambo's card", 26 Oct 2026, of the approver's "In plain

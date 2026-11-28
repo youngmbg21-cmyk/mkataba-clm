@@ -33,8 +33,10 @@ test('f1018 (3) the round icon buttons centre their icon', () => {
 });
 test('f1018 (4) the Handbook says the read plays by itself', () => {
   const B = read('js/handbook.js');
-  assert.match(B, /The read plays before your eyes, as fast as it can and alongside Jambo\\'s read in Clauses/);
-  assert.match(B, /Läsningen spelas upp framför dig/);
+  /* RE-POINTED 28 Nov 2026 (owner's yes to the drawing, 27 Nov 2026: "Jambo reads a contract once"): nothing is read on
+     arrival; the plan is chosen, Jambo reads it once, and the notes come up beside the paper when he is done */
+  assert.match(B, /and Jambo reads it once: the summary, the duties, the risks, the notes beside each clause and the check against your playbook\. The notes come up beside the paper when he is done\./);
+  assert.match(B, /så läser Jambo det en gång: sammanfattningen, åtagandena, riskerna, anteckningarna vid varje klausul och kontrollen mot er spelbok\./);
 });
 
 test('f1018 (5) the quick run: with the Clauses read, whatever speed is chosen; Pause hands back to the speed', () => {
@@ -52,5 +54,7 @@ test('f1018 (5) the quick run: with the Clauses read, whatever speed is chosen; 
   /* RE-POINTED 18 Nov 2026: × also hands the paper back where the reader stood (backOk) */
   assert.match(P, /\[data-pd2-wk-close\]'\)\)\{ e\.preventDefault\(\); if \(_pd2Walk\)\{ _pd2WalkShut\.add\(String\(_pd2Walk\.id\)\); _pd2Walk\.backOk = true; \}/);
   const B = stripCom(read('js/views/breakdown.js'));
-  assert.match(B, /const p = bdRun\(c\);\s*try \{ if \(typeof window\.pd2WalkWithRead === 'function'\) window\.pd2WalkWithRead\(c\.id\); \}/, 'the Clauses read starts it');
+  /* RE-POINTED 28 Nov 2026 (the same ruling): a press on the Clauses read still starts it; the one read (readOnce, quiet)
+     does not — its notes wait for the whole read, then the reading line plays once */
+  assert.match(B, /const p = bdRun\(c\);\s*if \(!\(o && o\.quiet\)\) try \{ if \(typeof window\.pd2WalkWithRead === 'function'\) window\.pd2WalkWithRead\(c\.id\); \}/, 'the Clauses read starts it');
 });

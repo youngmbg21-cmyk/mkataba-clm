@@ -2911,7 +2911,7 @@ function caCmdHandHtml(c, H, to){
     + `<span class="ca-cmd-g"><b>${_caE(d.what)}</b><small>${_caE([d.every, d.due ? _caT('ca_ho_by', { when: caCmdDaySaid(d.due) }) : '', d.where].filter(Boolean).join(' · '))}</small></span></div>`;
   const dates = [H.start ? _caT('ca_ho_starts', { when: caCmdDaySaid(H.start) }) : '', H.end ? _caT('ca_ho_ends', { when: caCmdDaySaid(H.end) }) : '',
     H.notice ? _caT('ca_ho_notice', { when: caCmdDaySaid(H.notice), n: H.nd }) : ''].filter(Boolean);
-  const chosen = (to || []).map((p, i) => `<span class="ca-ho-to">${_caE(p.name)}<button type="button" class="ca-ho-x" data-ca-ho-drop="${i}" aria-label="${_caE(_caT('ca_ho_drop', { who: p.name }))}">×</button></span>`).join('');
+  const chosen = (to || []).map((p, i) => `<span class="ca-ho-to">${_caE(p.name)}<button type="button" class="ca-ho-x" data-ca-ho-drop="${i}" aria-label="${_caE(_caT('ca_ho_drop', { who: p.name }))}">${typeof icon === 'function' ? icon('x', 'w-3 h-3') : ''}</button></span>`).join('');
   return `<div class="ca-cmd-turn is-hand" data-cid="${_caE(c.id)}"><p><b>${_caE(head)}</b> · ${_caE(who)}</p>`
     + `<h4 class="ca-cmd-h">${_caE(_caT('ca_ho_duties'))}</h4>`
     + (H.duties.length ? `<div class="ca-cmd-rows">${H.duties.map(duty).join('')}</div>`
