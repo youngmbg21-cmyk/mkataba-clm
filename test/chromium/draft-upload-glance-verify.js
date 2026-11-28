@@ -70,7 +70,9 @@ const pastFirstWords = async page => {
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): a paper not read yet stands beside its Plan tab ('plan') */
     const s = await page.evaluate(() => (typeof pdTab === 'function' && pdTab() === 'plan' && document.querySelector('#ig-dock .pd2-plan')) ? 'plan' : document.getElementById('pd-glance') ? 'cd' : document.querySelector('#ig-dock .jb-turn') ? 'jb' : '').catch(() => '');
     if (s === 'cd' || s === 'plan') return true;
-    if (s === 'jb'){ await page.evaluate(() => { const b = document.querySelector('#ig-dock .pd-trail .pd-back'); if (b) b.click(); }).catch(() => {}); }
+    /* RE-POINTED 28 Nov 2026: the way back from his words is the press on their own line, "‹ Dossier" (jamboDoorHtml, data-pd-back;
+       the trail's .pd-back is drawn only where a trail stands) */
+    if (s === 'jb'){ await page.evaluate(() => { const b = document.querySelector('#ig-dock .pd-trail .pd-back') || [...document.querySelectorAll('#ig-dock [data-pd-back]')].find(x => x.offsetParent); if (b) b.click(); }).catch(() => {}); }
     await new Promise(r => setTimeout(r, 120));
   }
   return false;

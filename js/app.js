@@ -1290,6 +1290,13 @@ function viewLayersClosed(view){
       _leavingCe = true; try{ setView(view); } finally { _leavingCe = false; } });
     return false;
   }
+  /* A SETTINGS DRAWER BELONGS TO SETTINGS: leaving Settings with one floating open (nothing held, or the question above
+     already answered) puts it away, so it never stands over the next page's panel (28 Nov 2026, jambo-one-conversation
+     5b: Settings' drawer, opened by a press there, stood over the side panel on the Brain page) */
+  if(typeof state!=='undefined' && state && state.view==='team' && view!=='team' && typeof document!=='undefined'){
+    const sd=document.getElementById('st-drawer');
+    if(sd && sd.classList.contains('open') && !sd.classList.contains('is-docked') && typeof window.stDrawerClose==='function'){ try{ window.stDrawerClose(); }catch(_){} }
+  }
   /* THE DESIGN STEP (js/views/designstep.js) paints over the page too, and its
      choices are lost on the way out — so it is asked the same way. */
   if(typeof window!=='undefined' && window.designStepOpen && designStepOpen()){

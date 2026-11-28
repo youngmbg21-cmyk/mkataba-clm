@@ -110,8 +110,10 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
       for (const k of keys){ await page.locator(`#ig-dock [data-hb-rm="${k}"]`).first().click(); await page.waitForTimeout(150);
         await page.evaluate(k => { const s = hbS(); window.__t7.presses.push({ k, ms: Date.now() - window.__t7.t0, n: (s.panels || []).length,
           toasts: document.querySelectorAll('#toast-root > *').length }); }, k).catch(() => {}); }
-      const cap = await until(() => { const s = hbS(); const t = [...document.querySelectorAll('.toast, [role="status"], #toast-root *')].map(x => x.textContent).join(' ');
-        return s.panels.length === 8 && /left the board to make room/.test(t) ? { n: s.panels.length, first: !s.panels.some(p => (p.kind === 'view' ? 'g:' + p.gal : 'k:' + p.kind) === keys[0]) } : null; });
+      /* the first key is handed IN: a name of this script is not a name in the page (its read threw, every time, and the
+         wait came back empty although the toast stood — 28 Nov 2026, the toast log) */
+      const cap = await until(k0 => { const s = hbS(); const t = [...document.querySelectorAll('.toast, [role="status"], #toast-root *')].map(x => x.textContent).join(' ');
+        return s.panels.length === 8 && /left the board to make room/.test(t) ? { n: s.panels.length, first: !s.panels.some(p => (p.kind === 'view' ? 'g:' + p.gal : 'k:' + p.kind) === k0) } : null; }, keys[0]);
       /* the evidence when it fails: what the Board holds, which rows say On, what the toasts said, the Board in front */
       const seen7 = cap && cap.first ? null : await page.evaluate(() => { const s = hbS();
         return { n: (s.panels || []).length, panels: (s.panels || []).map(p => p.kind === 'view' ? 'g:' + (p.gal || p.myq || p.id) : 'k:' + p.kind),

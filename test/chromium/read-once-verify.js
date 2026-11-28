@@ -9,7 +9,7 @@
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
 const { startHati, seedWorkspace } = require('../helpers');
-const { mkDocx, para } = require('../docxfix');
+const { mkDocx, para, styledPara, WORD_PARTS } = require('../docxfix');
 
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const results = [];
@@ -43,7 +43,12 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
        the notes stand beside the paper's own lines, so the file dropped is one whose wording IS the paper — a Word file. A
        .txt is drawn as its file in a frame ("a text file keeps its frame", uploadDocBody, J-3.4): the frame is a separate
        document no note can stand beside, and the Clauses tab has no rows in it. The same lease, the same pins. */
-    const leaseDocx = Buffer.from(mkDocx(LEASE.split(/\n+/).filter(Boolean).map(t => para(t)).join(''))).toString('base64');
+    /* RE-POINTED 28 Nov 2026: the lease as Word writes it — its clause titles in Heading 1 with Word's own numbering, as
+       upload-structure-verify builds its file. A plain paragraph "5. Termination" is wording, and HaTi never invents a
+       clause from it (THE UPLOAD: numbering a WALK, never invented), so a plain-paragraph file had no § 5 for the note */
+    const leaseBody = LEASE.split(/\n+/).filter(Boolean).map((t, i) => { const h = /^(\d+)\.\s+(.+)$/.exec(t);
+      return i === 0 ? styledPara('Title', null, 0, t) : h ? styledPara('Heading1', 1, 0, h[2]) : para(t); }).join('');
+    const leaseDocx = Buffer.from(mkDocx(leaseBody, { parts: WORD_PARTS })).toString('base64');
     await page.evaluate(b => pdDropTake(new File([Uint8Array.from(atob(b), ch => ch.charCodeAt(0))], 'Office Lease.docx',
       { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })), leaseDocx);
     const A = await until(page, n0 => state.contracts.length > n0 && document.querySelector('#ig-dock .pd2-plan') ? { tab: pdTab(), face: document.querySelector('#ig-dock .pd2-plan').getAttribute('data-pd2-plan'), notes: document.querySelectorAll('#pd2-notes > *').length, id: state.contracts[0].id } : null, n0, 15000);
