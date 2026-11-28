@@ -4406,6 +4406,8 @@ function modalUnparkPage(){
   _modalGuard=L.guard; _modalDrag=L.drag; _modalPin=L.pin; _modalOnClose=L.onClose; _modalOpener=L.opener;
   if(L.panel && L.panel.isConnected && typeof trapFocus==='function') _modalRelease=trapFocus(L.panel,{ opener:L.opener });
   if(L.esc) rootEscSet(L.esc);
+  /* the page is told it stands again, so it redraws what the pop-up may have changed (Key terms: pdKtMidRepaint) */
+  try{ document.dispatchEvent(new CustomEvent('hati:layer-back',{ detail:{ panel:L.panel } })); }catch(_){}
   return true;
 }
 /* every layer put away, each through its own guard (a typed page asks); false = one said stay */

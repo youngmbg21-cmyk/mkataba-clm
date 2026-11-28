@@ -361,7 +361,9 @@ describe('F230 — the whole contract is read', () => {
        CONTINUOUS passage — and an unbounded quote times twenty is what spent
        the token ceiling. The extract route's span has said "under 140
        characters" all along; this one had nothing. */
-    const q = SERVER_CODE.match(/quote: \{ type: 'string', description: '([^']*)'/)[1];
+    /* RE-POINTED 28 Nov 2026: the first quote in the server is now New agreement's (the asker's OWN typed words, f1280),
+       not a contract's; the contract read's quote is the first that carries AI_QUOTE_RULE */
+    const q = SERVER_CODE.match(/quote: \{ type: 'string', description: '([^']*)' \+ AI_QUOTE_RULE/)[1];
     assert.match(q, /under \d+ characters/);
   });
 

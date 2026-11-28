@@ -227,9 +227,10 @@ describe('f679 (3) a sentence answers with the New agreement card', () => {
     const a = { kind: 'draft', sentence: 'draft an NDA with Volvo', state: 'ready', options: ctx.caDraftRank('draft an NDA with Volvo', cands, null), prefill: { purpose: 'A promotion', ignored: 'x' }, ai: false };
     ctx.caDraftForm(a);
     const best = { kind: 'tid', id: 'NDA' };
+    /* RE-POINTED 28 Nov 2026 (f1280, one press fills the form): the form carries jamboFill — false unless a press asked */
     /* RE-POINTED 24 Oct 2026 (owner: "Pick it when clear"): the NDA is clearly the closest, so it is picked;
        the free reader's facts ride with the words (none in this sentence), the tab unnamed */
-    assert.deepEqual(J(calls), [['form', { pick: best, prefill: { purpose: 'A promotion', counterparty: 'Volvo' }, asked: 'draft an NDA with Volvo', streamAsk: true, paper: '',
+    assert.deepEqual(J(calls), [['form', { pick: best, prefill: { purpose: 'A promotion', counterparty: 'Volvo' }, asked: 'draft an NDA with Volvo', streamAsk: true, paper: '', jamboFill: false,
       closest: J(a.options).map(o => ({ kind: o.kind === 'builtin' ? 'tid' : o.kind, id: o.id })), best, words: { what: J(calls)[0][1].words.what, who: 'Volvo', known: false, purpose: '', facts: [] } }]]);
     /* RE-POINTED (the gaps, round 4, 18 Oct 2026): What is the KIND the words ask for
        ("A non-disclosure agreement"), not the closest paper's title, and What it is for
@@ -237,7 +238,7 @@ describe('f679 (3) a sentence answers with the New agreement card', () => {
     assert.ok(J(calls)[0][1].words.what, 'What is the kind the words ask for');
     calls.length = 0;
     ctx.caDraftForm({ sentence: 'draft a lease with Mumias', options: [], prefill: {} });
-    assert.deepEqual(J(calls), [['form', { pick: null, prefill: { counterparty: 'Mumias' }, asked: 'draft a lease with Mumias', streamAsk: true, paper: '', closest: [], best: null, words: { what: 'A lease', who: 'Mumias', known: false, purpose: '', facts: [] } }]], 'no paper named: the counterparty waits for the pick');
+    assert.deepEqual(J(calls), [['form', { pick: null, prefill: { counterparty: 'Mumias' }, asked: 'draft a lease with Mumias', streamAsk: true, paper: '', jamboFill: false, closest: [], best: null, words: { what: 'A lease', who: 'Mumias', known: false, purpose: '', facts: [] } }]], 'no paper named: the counterparty waits for the pick');
   });
   test('3e the one form greys Create until a stream is in its box, and says where the answers came from', () => {
     const light = WZ.slice(WZ.indexOf('const light=()=>'), WZ.indexOf('const dress=host=>'));
