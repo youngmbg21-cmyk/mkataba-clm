@@ -4493,7 +4493,7 @@ app.get('/api/bootstrap', auth, (req, res) => {
       const p = publicUser(u);
       /* A PERSON'S SAVED VIEWS ARE THEIRS ALONE (10 Nov 2026): nobody else's row carries them, an admin's list included */
       /* …and so is "I'm new" (js/teach.js, 23 Nov 2026): only the person who said it */
-      if (u.id !== req.user.id && p.prefs) { delete p.prefs.igViews; delete p.prefs.teach; delete p.prefs.teachDone; }
+      if (u.id !== req.user.id && p.prefs) { delete p.prefs.igViews; delete p.prefs.teach; delete p.prefs.teachDone; delete p.prefs.walkTargets; delete p.prefs.weekWalk; }
       if (req.user.role !== 'admin' && u.id !== req.user.id) {
         for (const k of ADMIN_ONLY_USER_FIELDS) delete p[k];
         /* A COLLEAGUE'S PREFERENCES ARE THEIRS (bug log, 27 Oct 2026): what they put away, their Jambo levels,
@@ -24606,9 +24606,28 @@ app.put('/api/me/prefs', auth, (req, res) => {
       prefs.igViews = c.list;
     }
   }
+  /* A PERSON'S OWN TARGETS FOR THE WALK'S TRAFFIC LIGHTS (owner, 28 Nov 2026; js/lesson.js LS_TARGETS, the same keys):
+     a whole number per known measure, 0…WALK_TARGET_MAX_SRV; null takes one away, {walkTargets:null} all. Anything else
+     is REFUSED in words, never trimmed. Only this person sees them (the roster above drops them from every other row). */
+  if ('walkTargets' in (req.body || {})) {
+    const v = req.body.walkTargets;
+    if (v === null) delete prefs.walkTargets;
+    else if (typeof v === 'object' && !Array.isArray(v)) {
+      const mine = { ...(prefs.walkTargets && typeof prefs.walkTargets === 'object' ? prefs.walkTargets : {}) };
+      for (const [k, x] of Object.entries(v)) {
+        if (!WALK_TARGET_KEYS_SRV.includes(k)) return res.status(400).json({ error: 'No such measure for a target: ' + String(k).slice(0, 40) });
+        if (x === null || x === '') { delete mine[k]; continue; }
+        if (!Number.isInteger(x) || x < 0 || x > WALK_TARGET_MAX_SRV) return res.status(400).json({ error: 'A target must be a whole number from 0 to ' + WALK_TARGET_MAX_SRV + '.' });
+        mine[k] = x;
+      }
+      if (Object.keys(mine).length) prefs.walkTargets = mine; else delete prefs.walkTargets;
+    } else return res.status(400).json({ error: 'walkTargets must be an object or null' });
+  }
   db.prepare('UPDATE users SET prefs=? WHERE id=?').run(JSON.stringify(prefs), req.user.id);
   res.json({ ok: true, prefs });
 });
+const WALK_TARGET_KEYS_SRV = ['days_to_sign', 'fig_overdue', 'fig_past', 'fig_us'];
+const WALK_TARGET_MAX_SRV = 100000;
 const AGENTS_LOOKS = ['plan', 'drawing'];
 /* the two answers a person gives Jambo about being new (js/teach.js TEACH_STATES) */
 const TEACH_STATES_SRV = ['on', 'off'];

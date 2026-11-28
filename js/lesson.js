@@ -42,6 +42,29 @@ const _lnWhoseKey = w => ({ us: 'ls_ours', them: 'ls_theirs', both: 'ls_both' }[
 const _lnRef = c => (typeof contractRef === 'function') ? contractRef(c) : (c && c.id);
 const _lnName = c => String((c && (c.name || c.id)) || '');
 const _lnAgreements = cs => (typeof agreementsIn === 'function') ? agreementsIn(cs) : cs;
+/* THE CONTRACTS BEHIND A COUNT (owner, 28 Nov 2026: "press a bar to see what is inside it"): every bar, slice, point
+   and row that counts contracts keeps their ids, so a press opens Contracts showing exactly those (regShowOnly, the
+   one door); a count of duties keeps none, since the list behind a door must be what its number counts */
+const _lnIds = cs => (cs || []).map(c => c && c.id).filter(Boolean);
+/* ---------------- YOUR TARGETS, AND THE TRAFFIC LIGHT AGAINST THEM ----------------
+   (owner, 28 Nov 2026: "beautiful and with traffic lights") A light is drawn only against a target THIS PERSON set
+   (prefs.walkTargets, PUT /api/me/prefs; only they see it), only for a measure where lower is better: green within
+   it, amber up to a quarter over, red beyond that — always with its word beside the colour, never colour alone. A
+   number without a target gets no light; its drawing offers Set a target (lessonTargetOpen, one Legora sheet). */
+const LS_TARGETS = { days_to_sign: { lk: 'ls_tgt_k_days' }, fig_overdue: { lk: 'hb_f_overdue' }, fig_past: { lk: 'hb_f_past' }, fig_us: { lk: 'hb_f_us', act: true } };
+const LS_TARGET_MAX = 100000;
+function lessonTargets(){
+  let u = null; try { u = (typeof currentUser === 'function') ? currentUser() : null; } catch (_){ u = null; }
+  const t = u && u.prefs && u.prefs.walkTargets; return (t && typeof t === 'object') ? t : {};
+}
+function lessonTargetOf(k){ const v = lessonTargets()[k]; return (v != null && v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0) ? Number(v) : null; }
+function lessonLight(v, t){
+  if (v == null || t == null || !isFinite(v)) return null;
+  if (v <= t) return { k: 'g', lk: 'ls_lt_on', over: 0 };
+  const over = Math.round((v - t) * 10) / 10;
+  return v <= t * 1.25 ? { k: 'a', lk: 'ls_lt_watch', over } : { k: 'r', lk: 'ls_lt_act', over };
+}
+const _lnLightHtml = L => L ? `<span class="lsn-lt is-${L.k}"><i aria-hidden="true"></i>${_lnE(_lnT(L.lk, { n: L.over }))}</span>` : '';
 
 /* ---------------- THE SCOPE: which contracts a drawing counts ----------------
    THE DRAWING COUNTS WHAT THE STEP IS ABOUT (owner, 27 Nov 2026: a lesson "for the marketing folder" drew the whole
@@ -78,9 +101,9 @@ function _lnBars(items, o){ return items.length ? Object.assign({ type: 'bars', 
 const LS_READ = {
   stages(X, c, money){
     const acc = { left: 0 };
-    const S = ['Draft', 'Under Review', 'Signed'].map(k => { const L = X.live.filter(x => x.status === k); return { k, n: money ? _lnSum(L, acc) : L.length }; });
+    const S = ['Draft', 'Under Review', 'Signed'].map(k => { const L = X.live.filter(x => x.status === k); return { k, n: money ? _lnSum(L, acc) : L.length, ids: _lnIds(L) }; });
     if (!S.some(s => s.n)) return null;
-    return _lnBars(S.map(s => ({ k: s.k, st: s.k, lk: LS_STAGE_WORD[s.k], n: s.n, tone: s.k })), { money, left: acc.left });
+    return _lnBars(S.map(s => ({ k: s.k, st: s.k, lk: LS_STAGE_WORD[s.k], n: s.n, tone: s.k, ids: s.ids })), { money, left: acc.left });
   },
   stages_value(X, c){ return LS_READ.stages(X, c, true); },
   /* the Board's own five figures (hbBookData's predicates), over the scope */
@@ -93,13 +116,14 @@ const LS_READ = {
     const us = (typeof hbWaitingOnUs === 'function') ? hbWaitingOnUs(X.cs).length : 0;
     const F = { live: X.live.length, ending, past, overdue, us };
     const keys = ['live', 'ending', 'past', 'overdue'].concat(lsMayAct() ? ['us'] : []);
-    return { type: 'table', head: ['ls_h_figure', 'ls_h_count'], rows: keys.map(k => ({ k, cells: [{ lk: 'hb_f_' + k }, { v: F[k] }], hot: (k === 'overdue' || k === 'past') && F[k] > 0 })) };
+    return { type: 'table', head: ['ls_h_figure', 'ls_h_count'], rows: keys.map(k => Object.assign({ k, cells: [{ lk: 'hb_f_' + k }, { v: F[k] }], hot: (k === 'overdue' || k === 'past') && F[k] > 0 },
+      LS_TARGETS['fig_' + k] ? { tk: 'fig_' + k, v: F[k] } : {})) };
   },
   ending_months(X, c, money){
     const months = _lnPeriodMonths(X.period, 12), by = Object.fromEntries(months.map(m => [m, []])), acc = { left: 0 };
     _lnAgreements(X.cs).filter(x => x.status === 'Signed').forEach(x => { const e = _lnExpiry(x); const k = e ? String(e).slice(0, 7) : ''; if (k in by) by[k].push(x); });
     if (!months.some(m => by[m].length)) return null;
-    return _lnBars(months.map(m => ({ k: m, m, n: money ? _lnSum(by[m], acc) : by[m].length })), { money, cols: true, left: acc.left });
+    return _lnBars(months.map(m => ({ k: m, m, n: money ? _lnSum(by[m], acc) : by[m].length, ids: _lnIds(by[m]) })), { money, cols: true, left: acc.left });
   },
   ending_value(X, c){ return LS_READ.ending_months(X, c, true); },
   renewals(X){
@@ -163,9 +187,10 @@ const LS_READ = {
   risk(X){
     if (typeof contractRisk !== 'function') return null;
     const n = { low: 0, medium: 0, high: 0 };
-    X.live.forEach(c => { const r = Number(contractRisk(c)) || 0; n[r >= 70 ? 'high' : r >= 40 ? 'medium' : 'low']++; });
+    const ids = { low: [], medium: [], high: [] };
+    X.live.forEach(c => { const r = Number(contractRisk(c)) || 0; const b = r >= 70 ? 'high' : r >= 40 ? 'medium' : 'low'; n[b]++; ids[b].push(c.id); });
     const tot = n.low + n.medium + n.high; if (!tot) return null;
-    return { type: 'ring', mid: String(tot), parts: [{ k: 'low', lk: 'ls_low', n: n.low, tone: 'Signed' }, { k: 'medium', lk: 'ls_medium', n: n.medium, tone: 'Under Review' }, { k: 'high', lk: 'ls_high', n: n.high, tone: 'Declined' }].filter(p => p.n) };
+    return { type: 'ring', mid: String(tot), parts: [{ k: 'low', lk: 'ls_low', n: n.low, tone: 'Signed', ids: ids.low }, { k: 'medium', lk: 'ls_medium', n: n.medium, tone: 'Under Review', ids: ids.medium }, { k: 'high', lk: 'ls_high', n: n.high, tone: 'Declined', ids: ids.high }].filter(p => p.n) };
   },
   risky(X){
     if (typeof contractRisk !== 'function') return null;
@@ -176,33 +201,35 @@ const LS_READ = {
       cells: [{ t: _lnName(x.c) }, { t: x.c.counterparty || '' }, { lk: x.r >= 70 ? 'ls_high' : 'ls_medium' }], hot: x.r >= 70 })) };
   },
   signed_months(X){
-    const months = _lnPeriodMonths(X.period, 12, true), by = Object.fromEntries(months.map(m => [m, 0]));
-    X.cs.filter(c => c.status === 'Signed').forEach(c => { const sa = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt; const k = sa ? String(sa).slice(0, 7) : ''; if (k in by) by[k]++; });
-    if (!months.some(m => by[m])) return null;
-    return { type: 'line', pts: months.map(m => ({ k: m, m, n: by[m] })) };
+    const months = _lnPeriodMonths(X.period, 12, true), by = Object.fromEntries(months.map(m => [m, []]));
+    X.cs.filter(c => c.status === 'Signed').forEach(c => { const sa = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt; const k = sa ? String(sa).slice(0, 7) : ''; if (k in by) by[k].push(c.id); });
+    if (!months.some(m => by[m].length)) return null;
+    return { type: 'line', pts: months.map(m => ({ k: m, m, n: by[m].length, ids: by[m] })) };
   },
   days_to_sign(X){
     const raised = c => (typeof repRaisedAt === 'function') ? repRaisedAt(c) : null, signed = c => (typeof repSignedAt === 'function') ? repSignedAt(c) : null;
     const months = _lnPeriodMonths(X.period, 12, true), by = Object.fromEntries(months.map(m => [m, []]));
-    X.cs.forEach(c => { const a = raised(c), b = signed(c); if (!a || !b || b < a) return; const k = _lnMonthKey(new Date(b)); if (k in by) by[k].push((b - a) / 86400000); });
+    X.cs.forEach(c => { const a = raised(c), b = signed(c); if (!a || !b || b < a) return; const k = _lnMonthKey(new Date(b)); if (k in by) by[k].push({ id: c.id, t: _lnName(c), d: (b - a) / 86400000 }); });
     if (!months.some(m => by[m].length)) return null;
-    return { type: 'line', unit: 'days', pts: months.map(m => ({ k: m, m, n: by[m].length ? Math.round(by[m].reduce((x, y) => x + y, 0) / by[m].length) : null })) };
+    /* each month keeps the agreements it averages (WHY? reads them: the slowest first, and the month without it) */
+    return { type: 'line', unit: 'days', tk: 'days_to_sign', pts: months.map(m => ({ k: m, m, n: by[m].length ? Math.round(by[m].reduce((x, y) => x + y.d, 0) / by[m].length) : null,
+      ids: by[m].map(x => x.id), each: by[m].map(x => ({ id: x.id, t: x.t, d: Math.round(x.d) })).sort((a, b) => b.d - a.d) })) };
   },
   /* BY COUNTERPARTY, grouped by the Customers page's own key (case and spaces), named as most of its contracts name it */
   parties(X, c, money){
     const by = new Map(), acc = { left: 0 };
     X.live.forEach(x => { const t = String(x.counterparty || '').trim(); if (!t) return; const k = _lnPartyKey(t); if (!by.has(k)) by.set(k, { cs: [], names: new Map() }); const g = by.get(k); g.cs.push(x); g.names.set(t, (g.names.get(t) || 0) + 1); });
-    const all = [...by.entries()].map(([k, g]) => ({ k, t: [...g.names.entries()].sort((a, b) => b[1] - a[1])[0][0], n: money ? _lnSum(g.cs, acc) : g.cs.length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+    const all = [...by.entries()].map(([k, g]) => ({ k, t: [...g.names.entries()].sort((a, b) => b[1] - a[1])[0][0], n: money ? _lnSum(g.cs, acc) : g.cs.length, ids: _lnIds(g.cs) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
     if (!all.length) return null;
     const top = all.slice(0, LS_TOP), rest = all.slice(LS_TOP);
-    if (rest.length) top.push({ k: 'others', lk: 'ls_others', vars: { n: rest.length }, n: rest.reduce((t, x) => t + x.n, 0), quiet: true });
+    if (rest.length) top.push({ k: 'others', lk: 'ls_others', vars: { n: rest.length }, n: rest.reduce((t, x) => t + x.n, 0), quiet: true, ids: rest.flatMap(x => x.ids) });
     return _lnBars(top, { money, left: acc.left });
   },
   parties_value(X, c){ return LS_READ.parties(X, c, true); },
   streams(X, c, money){
     const F = (window.FOLDERS && typeof FOLDERS === 'object') ? FOLDERS : {}, acc = { left: 0 };
     const ids = [...new Set(X.live.map(x => String(x.folder || '')).filter(Boolean))];
-    const items = ids.map(id => { const L = X.live.filter(x => String(x.folder) === id); return { k: id, t: (F[id] && F[id].name) || id, names: [id, F[id] && F[id].name], n: money ? _lnSum(L, acc) : L.length }; }).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+    const items = ids.map(id => { const L = X.live.filter(x => String(x.folder) === id); return { k: id, t: (F[id] && F[id].name) || id, names: [id, F[id] && F[id].name], n: money ? _lnSum(L, acc) : L.length, ids: _lnIds(L) }; }).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
     return _lnBars(items, { money, left: acc.left });
   },
   streams_value(X, c){ return LS_READ.streams(X, c, true); },
@@ -510,6 +537,40 @@ function _lnFootHtml(b){
   if (b.left > 0) bits.push(_lnT('ls_left_out', { n: b.left }));
   return bits.length ? `<div class="lsn-foot">${bits.map(_lnE).join(' · ')}</div>` : '';
 }
+/* a counted item is a press only where it names the contracts it counts (never a figure of duties, never empty) */
+function _lnGoAttrs(x, kind, j, b){
+  if (!x || !Array.isArray(x.ids) || !x.ids.length || x.quietGo) return '';
+  const fig = kind === 'pts' ? _lnFig(x.n, b) : _lnFig(x.n, b);
+  return ` data-lsn-act="go" data-lsn-go="${kind}:${j}" aria-label="${_lnE(_lnT('ls_go_aria', { what: _lnLabel(x), n: fig }))}"`;
+}
+/* a table's row is a door only where its key is a contract this reader can open */
+function _lnRowGo(r, i){
+  let c = null; try { c = (r && r.k && typeof getContract === 'function') ? getContract(r.k) : null; } catch (_){ c = null; }
+  return c ? ` data-lsn-act="go" data-lsn-go="rows:${i}"` : '';
+}
+/* under a drawing a target can measure: the latest figure against this person's target with its light, then Change
+   target; with no target yet, only Set a target (nothing said that the drawing does not already show) */
+function _lnTargetFootHtml(tk, has, last){
+  const t = lessonTargetOf(tk);
+  const btn = `<button type="button" class="ui-link" data-lsn-act="tgt" data-lsn-tk="${_lnE(tk)}">${_lnE(_lnT(has ? 'ls_tgt_change' : 'ls_tgt_set'))}</button>`;
+  if (!has || t == null) return `<div class="lsn-tgt">${btn}</div>`;
+  const line = last && last.v != null ? `<span>${_lnE(_lnT('ls_tgt_line', { m: _lnMonthWord(last.m, true), v: _lnFig(last.v, { unit: last.unit }), t: _lnFig(t, { unit: last.unit }) }))}</span>${_lnLightHtml(lessonLight(last.v, t))}` : '';
+  return `<div class="lsn-tgt">${line}<span class="lsn-sp"></span>${btn}</div>`;
+}
+/* WHY? (owner, 28 Nov 2026: "'Why?' on any number"): the latest month's average opens, in place, the agreements it
+   averages, the slowest first, and what the month would be without the slowest — HaTi's own arithmetic, no AI.
+   A press shows it, a second shuts it; every agreement in it is a press to Contracts showing that one. */
+function _lnWhyHtml(p){
+  const each = (p && p.each) || []; if (!each.length) return '';
+  const mw = _lnMonthWord(p.m, true), rows = each.slice(0, LS_ROWS), more = each.length - rows.length;
+  const rest = each.slice(1), without = rest.length ? Math.round(rest.reduce((t, x) => t + x.d, 0) / rest.length) : null;
+  const say = rest.length ? _lnT('ls_why_without', { name: each[0].t, d: each[0].d, m: mw, v: without }) : _lnT('ls_why_one', { m: mw, name: each[0].t });
+  const vw = _lnVw([_lnT('ls_h_days')].concat(rows.map(x => _lnFig(x.d, { unit: 'days' }))));
+  return `<div class="lsn-why"><button type="button" class="ui-link" data-lsn-act="why" aria-expanded="false">${_lnE(_lnT('ls_why_q', { m: mw, n: p.n }))}</button>`
+    + `<div class="lsn-why-b" hidden><p class="lsn-why-say">${_lnE(say)}</p><div class="lsn-why-tbl" style="--lsn-vw:${vw}"><table><thead><tr><th>${_lnE(_lnT('ls_h_agreement'))}</th><th class="is-r">${_lnE(_lnT('ls_h_days'))}</th></tr></thead><tbody>`
+    + rows.map((x, j) => `<tr><td><button type="button" class="lsn-row-go" data-lsn-act="go" data-lsn-go="why:${j}">${_lnE(x.t)}</button></td><td class="is-r">${_lnE(_lnFig(x.d, { unit: 'days' }))}</td></tr>`).join('')
+    + `</tbody></table>${more > 0 ? `<div class="lsn-foot">${_lnE(_lnT('ls_more', { n: more }))}</div>` : ''}</div></div></div>`;
+}
 function lessonBoardHtml(b, start, el){
   const D = ms => _lnD(start + ms, el);
   const gap = LS_GAP[b.type] || 0;
@@ -520,27 +581,35 @@ function lessonBoardHtml(b, start, el){
     const H = lessonHeadOf(b), vw = _lnVw([_lnT(H[1])].concat(b.items.map(x => _lnFig(x.n, b))));
     return `<div class="lsn-bd lsn-card lsn-bars${b.cols ? ' is-months' : ''}" data-lsn-type="bars" style="--lsn-vw:${vw}">${SC}<div class="lsn-thd" role="presentation"><span>${_lnE(_lnT(H[0]))}</span><span></span><span class="is-r">${_lnE(_lnT(H[1]))}</span></div>` + b.items.map((x, i) => {
       const w = x.n ? Math.max(2, (x.n / max) * 100) : 0;
-      return `<div class="lsn-br${x.quiet ? ' is-quiet' : ''}" data-lsn-k="${_lnE(x.k)}"><span class="lsn-n" title="${_lnE(_lnLabel(x))}">${_lnE(_lnLabel(x))}</span>`
+      const go = _lnGoAttrs(x, 'items', i, b), tag = go ? 'button' : 'div';
+      return `<${tag}${go ? ' type="button"' : ''} class="lsn-br${x.quiet ? ' is-quiet' : ''}${go ? ' is-go' : ''}" data-lsn-k="${_lnE(x.k)}"${go}><span class="lsn-n" title="${_lnE(_lnLabel(x))}">${_lnE(_lnLabel(x))}</span>`
         + `<span class="lsn-t"><span class="lsn-f" style="width:${w.toFixed(1)}%;--ls-tone:${_lnTone(x.tone || (b.money ? 'accent' : 'accent'))}"><i ${D(i * gap)}></i></span></span>`
-        + `<span class="lsn-v" ${D(i * gap + 250)}>${_lnE(_lnFig(x.n, b))}</span></div>`; }).join('') + FT + `</div>`;
+        + `<span class="lsn-v" ${D(i * gap + 250)}>${_lnE(_lnFig(x.n, b))}</span></${tag}>`; }).join('') + FT + `</div>`;
   }
   if (b.type === 'table'){
-    const head = b.head.map((h, j) => `<th${j && j === b.head.length - 1 ? ' class="is-r"' : ''}>${_lnE(_lnT(h))}</th>`).join('');
+    const lit = b.rows.some(r => r.tk && lessonTargetOf(r.tk) != null);
+    const heads = lit ? b.head.concat(['ls_h_target']) : b.head;
+    const head = heads.map((h, j) => `<th${j && j === heads.length - 1 ? ' class="is-r"' : ''}>${_lnE(_lnT(h))}</th>`).join('');
     const cell = (x, j, n) => { let v = x.day ? _lnDayWord(x.day) : x.money != null ? _lnFig(x.money, { money: true }) : x.st ? _lnLabel(x) : x.lk ? _lnT(x.lk, x.vars) : x.v != null ? String(x.v) : String(x.t == null ? '' : x.t);
       return `<td${j && j === n - 1 ? ' class="is-r"' : ''}>${_lnE(v)}${x.sub ? `<span class="lsn-sub">${_lnE(x.sub)}</span>` : ''}</td>`; };
     return `<div class="lsn-bd lsn-card lsn-tbl" data-lsn-type="table">${SC}<table><thead><tr>${head}</tr></thead><tbody>`
-      + b.rows.map((r, i) => `<tr class="${r.hot ? 'is-hot' : ''}" data-lsn-k="${_lnE(r.k)}" data-lsn-names="${_lnE((r.names || []).filter(Boolean).join('\u0001'))}" ${D(i * gap)}>${r.cells.map((x, j) => cell(x, j, r.cells.length)).join('')}</tr>`).join('')
-      + `</tbody></table>${FT}</div>`;
+      + b.rows.map((r, i) => { const go = _lnRowGo(r, i, b), n = r.cells.length + (lit ? 1 : 0);
+        const cells = r.cells.map((x, j) => { const c = cell(x, j, n); return j === 0 && go ? c.replace(/^<td([^>]*)>([\s\S]*?)(<span class="lsn-sub">|<\/td>)/, (m, a, w, end) => `<td${a}><button type="button" class="lsn-row-go"${go}>${w}</button>${end}`) : c; }).join('');
+        const lt = lit ? `<td class="is-r">${r.tk ? (_lnLightHtml(lessonLight(r.v, lessonTargetOf(r.tk))) || '—') : ''}</td>` : '';
+        return `<tr class="${r.hot ? 'is-hot' : ''}" data-lsn-k="${_lnE(r.k)}" data-lsn-names="${_lnE((r.names || []).filter(Boolean).join('\u0001'))}" ${D(i * gap)}>${cells}${lt}</tr>`; }).join('')
+      + `</tbody></table>${b.rows.some(r => r.tk) ? _lnTargetFootHtml(b.rows.find(r => r.tk).tk, lit) : ''}${FT}</div>`;
   }
   if (b.type === 'ring'){
     const tot = b.parts.reduce((s, p) => s + p.n, 0) || 1, C = 2 * Math.PI * 46; let off = 0;
     const arcs = b.parts.map(p => { const len = p.n / tot * C; const s = `<circle class="lsn-arc" data-lsn-k="${_lnE(p.k)}" r="46" cx="56" cy="56" fill="none" stroke="${_lnTone(p.tone)}" stroke-width="14" stroke-dasharray="${Math.max(0, len - 1.5).toFixed(2)} ${(C - len + 1.5).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 56 56)"/>`; off += len; return s; }).join('');
     const RH = lessonHeadOf(b), rvw = _lnVw([_lnT(RH[1])].concat(b.parts.map(p => _lnFig(p.n, b))));
     return `<div class="lsn-bd lsn-card lsn-ring" data-lsn-type="ring" style="--lsn-vw:${rvw}">${SC}<div class="lsn-ring-pic"><svg viewBox="0 0 112 112" aria-hidden="true">${arcs}<circle class="lsn-cover" r="46" cx="56" cy="56" fill="none" stroke-width="16" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 56 56)" ${D(0)}/><text x="56" y="62" text-anchor="middle" class="lsn-mid">${_lnE(b.mid || '')}</text></svg></div>`
-      + `<div class="lsn-lg"><div class="lsn-thd is-lg" role="presentation"><span>${_lnE(_lnT(RH[0]))}</span><span class="is-r">${_lnE(_lnT(RH[1]))}</span></div>${b.parts.map((p, i) => `<div class="lsn-li" data-lsn-k="${_lnE(p.k)}" ${D(600 + i * 90)}><i style="background:${_lnTone(p.tone)}"></i><span>${_lnE(_lnLabel(p))}</span><b>${_lnE(_lnFig(p.n, b))}</b></div>`).join('')}</div>${FT}</div>`;
+      + `<div class="lsn-lg"><div class="lsn-thd is-lg" role="presentation"><span>${_lnE(_lnT(RH[0]))}</span><span class="is-r">${_lnE(_lnT(RH[1]))}</span></div>${b.parts.map((p, i) => { const go = _lnGoAttrs(p, 'parts', i, b), tag = go ? 'button' : 'div';
+        return `<${tag}${go ? ' type="button"' : ''} class="lsn-li${go ? ' is-go' : ''}" data-lsn-k="${_lnE(p.k)}" ${D(600 + i * 90)}${go}><i style="background:${_lnTone(p.tone)}"></i><span>${_lnE(_lnLabel(p))}</span><b>${_lnE(_lnFig(p.n, b))}</b></${tag}>`; }).join('')}</div>${FT}</div>`;
   }
   if (b.type === 'line'){
-    const P = b.pts, vals = P.map(p => p.n).filter(v => v != null), max = Math.max(1, ...vals), n = P.length;
+    const tgt = b.tk ? lessonTargetOf(b.tk) : null;
+    const P = b.pts, vals = P.map(p => p.n).filter(v => v != null), max = Math.max(1, ...vals, tgt || 0), n = P.length;
     const x = i => n > 1 ? (i / (n - 1)) * 100 : 50, y = v => 92 - (v / max) * 80;
     const pts = P.map((p, i) => p.n == null ? null : `${x(i).toFixed(2)},${y(p.n).toFixed(2)}`).filter(Boolean).join(' ');
     const last = P.map((p, i) => [p, i]).filter(([p]) => p.n != null).pop();
@@ -548,10 +617,14 @@ function lessonBoardHtml(b, start, el){
     const lab = (i, every) => (i % every === 0 || i === n - 1) ? `<span style="left:${x(i).toFixed(2)}%">${_lnE(_lnMonthWord(P[i].m))}</span>` : '';
     const LH = lessonHeadOf(b);
     return `<div class="lsn-bd lsn-card lsn-line" data-lsn-type="line">${SC}<div class="lsn-thd is-two" role="presentation"><span>${_lnE(_lnT(LH[0]))}</span><span class="is-r">${_lnE(_lnT(LH[1]))}</span></div><div class="lsn-plot"><div class="lsn-wipe" ${D(0)}><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" vector-effect="non-scaling-stroke"/></svg>`
-      + P.map((p, i) => p.n == null ? '' : `<i class="lsn-dot${last && last[1] === i ? ' is-last' : ''}" data-lsn-k="${_lnE(p.k)}" style="left:${x(i).toFixed(2)}%;top:${y(p.n).toFixed(2)}%"></i>`).join('')
+      + (tgt != null ? `<span class="lsn-tl" style="top:${y(tgt).toFixed(2)}%" aria-hidden="true"></span>` : '')
+      + P.map((p, i) => { if (p.n == null) return ''; const go = _lnGoAttrs(p, 'pts', i, b), tag = go ? 'button' : 'i';
+        return `<${tag}${go ? ' type="button"' : ''} class="lsn-dot${last && last[1] === i ? ' is-last' : ''}${go ? ' is-go' : ''}" data-lsn-k="${_lnE(p.k)}" style="left:${x(i).toFixed(2)}%;top:${y(p.n).toFixed(2)}%"${go}></${tag}>`; }).join('')
       + (last ? `<b class="lsn-pv is-last" style="left:${x(last[1]).toFixed(2)}%;top:${y(last[0].n).toFixed(2)}%">${_lnE(_lnFig(last[0].n, b))}</b>` : '')
       + (firstI >= 0 && (!last || firstI !== last[1]) && P[firstI].n ? `<b class="lsn-pv is-first" style="left:${x(firstI).toFixed(2)}%;top:${y(P[firstI].n).toFixed(2)}%">${_lnE(_lnFig(P[firstI].n, b))}</b>` : '')
-      + `</div></div><div class="lsn-xl">${P.map((_, i) => lab(i, 3)).join('')}</div>${FT}</div>`;
+      + `</div></div><div class="lsn-xl">${P.map((_, i) => lab(i, 3)).join('')}</div>`
+      + (b.tk ? _lnTargetFootHtml(b.tk, tgt != null, last ? { m: last[0].m, v: last[0].n, unit: b.unit } : null) : '')
+      + (b.tk === 'days_to_sign' && last ? _lnWhyHtml(last[0]) : '') + `${FT}</div>`;
   }
   if (b.type === 'blocks'){
     const top = Math.max(1, b.cols[0].n); let run = top;
@@ -762,7 +835,57 @@ if (typeof document !== 'undefined' && !document._lnWired){
     else if (act === 'save') lessonSave(L);
     else if (act === 'board'){ const st = L.steps[Number(b.getAttribute('data-lsn-step-i'))]; const q = st && lessonBoardAsk(st.board); if (q && typeof boardShowGo === 'function') boardShowGo(q); }
     else if (act === 'askadmin' && typeof stAskFrom === 'function') stAskFrom('directory', _lnT('ls_money_ask'));
+    else if (act === 'go'){ const st = b.closest('[data-lsn-step]'); lessonGo(L, st ? Number(st.getAttribute('data-lsn-step')) : -1, b.getAttribute('data-lsn-go')); }
+    else if (act === 'tgt') lessonTargetOpen(b.getAttribute('data-lsn-tk'));
+    else if (act === 'why'){ const box = b.nextElementSibling; if (box){ const open = !!box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', String(open)); } }
   }, true);
+}
+/* A PRESS ON A COUNT GOES TO THE CONTRACTS IT COUNTS: Contracts showing only those (regShowOnly, the one door; its chip
+   says what the list is and is the way back). The lesson stays in the conversation behind "Jambo ›". */
+function lessonGo(L, i, ref){
+  const s = L && L.steps[i], b = s && s.board; if (!b || !ref) return false;
+  const [kind, jj] = String(ref).split(':'), j = Number(jj);
+  let x = null;
+  if (kind === 'why'){ const last = (b.pts || []).filter(p => p.n != null).pop(); const e = last && last.each && last.each[j]; x = e ? { ids: [e.id], t: e.t } : null; }
+  else if (kind === 'rows'){ const r = (b.rows || [])[j]; x = r ? { ids: [r.k], t: (r.cells && r.cells[0] && (r.cells[0].t || '')) || r.k } : null; }
+  else x = (b[kind] || [])[j] || null;
+  if (!x || !Array.isArray(x.ids) || !x.ids.length || typeof regShowOnly !== 'function') return false;
+  regShowOnly(x.ids, _lnT('ls_go_label', { what: _lnLabel(x) }));
+  return true;
+}
+/* SET A TARGET: one Legora sheet, a line per measure this reader can be shown (Waiting on you only for one who may
+   act), empty = no target; Save keeps them through the one writer of a person's preferences (stPrefSet), and every
+   lesson on screen is drawn again with its lights. Nothing else is changed. */
+function lessonTargetKeys(){ return Object.keys(LS_TARGETS).filter(k => !LS_TARGETS[k].act || lsMayAct()); }
+function lessonTargetOpen(focusKey, err, typed){
+  if (typeof lgpOpen !== 'function') return false;
+  const keys = lessonTargetKeys(), T = lessonTargets();
+  const o = { id: 'ls-tgt', title: _lnT('ls_tgt_title'), sub: _lnT('ls_tgt_sub'), err: err || '',
+    rows: keys.map(k => ({ k: _lnT(LS_TARGETS[k].lk), id: 'ls-tgt-' + k, ph: _lnT('ls_tgt_ph'), max: 6,
+      value: typed && k in typed ? typed[k] : (T[k] != null ? String(T[k]) : '') })),
+    primary: { label: _lnT('ls_tgt_save'), attr: 'data-ls-tgt-save' },
+    focus: '#ls-tgt-' + (keys.includes(focusKey) ? focusKey : keys[0]) };
+  const form = err && typeof lgpRepaint === 'function' ? lgpRepaint(o) : lgpOpen(o);
+  if (form) form.addEventListener('submit', e => { e.preventDefault(); lessonTargetSave(form, focusKey); });
+  return !!form;
+}
+async function lessonTargetSave(form, focusKey){
+  const keys = lessonTargetKeys(), typed = {}, out = {};
+  for (const k of keys){ const el = form.querySelector('#ls-tgt-' + k); const t = el ? String(el.value || '').trim() : ''; typed[k] = t;
+    if (t === ''){ out[k] = null; continue; }
+    if (!/^\d+$/.test(t) || Number(t) > LS_TARGET_MAX) return lessonTargetOpen(focusKey, _lnT('ls_tgt_bad', { max: LS_TARGET_MAX }), typed);
+    out[k] = Number(t); }
+  const keep = {}; Object.entries(out).forEach(([k, v]) => { if (v != null) keep[k] = v; });
+  const ok = (typeof stPrefSet === 'function') ? await stPrefSet('walkTargets', Object.keys(keep).length ? out : null) : false;
+  if (!ok) return false;
+  if (typeof closeModal === 'function') closeModal();
+  if (typeof toast === 'function') toast(_lnT('ls_tgt_saved'), 'ok');
+  lessonRepaintAll();
+  return true;
+}
+function lessonRepaintAll(){
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('.lsn[data-lsn-id]').forEach(K => { const L = lessonLessonOf(K.getAttribute('data-lsn-id')); if (L) lessonPatch(K, L); });
 }
 
 /* ---------------- THE LOOK: scoped to .lsn, HaTi's tokens only ---------------- */
@@ -827,6 +950,42 @@ const LS_CSS = `
 .lsn-wipe svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .lsn-wipe polyline{ stroke:var(--accent-ink); stroke-width:2.5px; stroke-linejoin:round; }
 .lsn-dot{ position:absolute; width:7px; height:7px; margin:-3.5px 0 0 -3.5px; border-radius:50%; background:var(--color-surface); border:1.5px solid var(--accent-ink); }
+/* A COUNT IS A PRESS (a <button> row is FLEX, never grid: the same columns as the head's grid, the same gap) */
+.lsn-br.is-go, .lsn-li.is-go{ display:flex; width:100%; box-sizing:border-box; border:0; margin:0; background:none; font:inherit; color:inherit; text-align:left; cursor:pointer; transition:background-color var(--dur-2) var(--ease); }
+.lsn-br.is-go{ gap:10px; }
+.lsn-br.is-go .lsn-n{ flex:0 0 36%; min-width:0; }
+.lsn-br.is-go .lsn-t{ flex:1 1 0; }
+.lsn-br.is-go .lsn-v{ flex:0 0 var(--lsn-vw,6ch); }
+.lsn-li.is-go{ gap:8px; }
+.lsn-li.is-go span{ flex:1 1 0; min-width:0; }
+.lsn-li.is-go b{ flex:0 0 var(--lsn-vw,auto); }
+.lsn-br.is-go:hover, .lsn-li.is-go:hover{ background:var(--row-hover); }
+.lsn-br.is-go:focus-visible, .lsn-li.is-go:focus-visible, .lsn-row-go:focus-visible, .lsn-dot.is-go:focus-visible{ outline:2px solid var(--accent-ink); outline-offset:-2px; }
+.lsn-dot.is-go{ padding:0; cursor:pointer; z-index:1; }
+.lsn-dot.is-go::before{ content:""; position:absolute; inset:-9px; border-radius:50%; }
+.lsn-dot.is-go:hover{ background:var(--accent-ink); }
+.lsn-row-go{ all:unset; cursor:pointer; overflow-wrap:anywhere; border-radius:4px; }
+.lsn-row-go:hover{ text-decoration:underline; text-underline-offset:2px; }
+/* THE TARGET AND ITS LIGHT: a dashed line at the target; the latest figure against it, the light with its word */
+.lsn-tl{ position:absolute; left:0; right:0; height:0; border-top:1.5px dashed var(--color-text); opacity:.55; pointer-events:none; }
+.lsn-tgt{ display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; padding:8px 12px; font-size:12px; color:var(--color-quiet); }
+.lsn-tgt .ui-link{ font-size:12.5px; }
+.lsn-sp{ flex:1 1 0; }
+.lsn-lt{ display:inline-flex; align-items:center; gap:6px; font-weight:var(--w-strong); white-space:nowrap; }
+.lsn-lt i{ width:8px; height:8px; border-radius:50%; flex:none; }
+.lsn-lt.is-g{ color:var(--st-green-fg); } .lsn-lt.is-g i{ background:var(--st-green-dot); }
+.lsn-lt.is-a{ color:var(--st-amber-fg); } .lsn-lt.is-a i{ background:var(--st-amber-dot); }
+.lsn-lt.is-r{ color:var(--st-ruby-fg); } .lsn-lt.is-r i{ background:var(--st-ruby-dot); }
+/* WHY? opened in place under the drawing */
+.lsn-why{ padding:0 12px 10px; }
+.lsn-why > .ui-link{ font-size:12.5px; }
+.lsn-why-b{ margin-top:6px; }
+.lsn-why-say{ margin:0 0 6px; font-size:12.5px; line-height:1.5; color:var(--color-text); }
+.lsn-why-tbl table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+.lsn-why-tbl th{ font-weight:var(--w-body); color:var(--color-quiet); text-align:left; padding:4px 8px 4px 0; white-space:nowrap; font-size:11.5px; }
+.lsn-why-tbl td{ padding:5px 8px 5px 0; vertical-align:top; color:var(--color-text); }
+.lsn-why-tbl .is-r{ text-align:right; white-space:nowrap; padding-right:0; width:var(--lsn-vw,auto); }
+.lsn-why-tbl .lsn-foot{ padding:4px 0 0; }
 .lsn-dot.is-last, .lsn-dot.is-lit{ background:var(--accent-ink); width:9px; height:9px; margin:-4.5px 0 0 -4.5px; }
 .lsn-pv{ position:absolute; transform:translate(-100%,-150%); font-size:12px; font-weight:var(--w-strong); white-space:nowrap; padding-right:4px; }
 .lsn-pv.is-first{ transform:translate(0,-150%); font-weight:var(--w-body); color:var(--color-quiet); }
@@ -869,6 +1028,6 @@ function lessonCssOn(){
   const el = document.createElement('style'); el.id = 'lsn-css'; el.textContent = LS_CSS; document.head.appendChild(el);
 }
 
-Object.assign(window, { lessonBoardAsk, lessonWords, lessonHeadOf, LS_HEADS, lessonScope, lessonScopeWords, lessonFigures, lessonNumbersOf, lessonCheck, lessonCheckNote, lessonPlain, lessonSettle, LS_WORD_MS, LS_AFTER_MS, LS_STILL_MS, LS_ALL_MS, LS_GAP, LS_READ, lsMoneyOk, lsMayAct, lessonBoard, lessonFill, lessonFromAnswer,
+Object.assign(window, { LS_TARGETS, LS_TARGET_MAX, lessonTargets, lessonTargetOf, lessonLight, lessonTargetKeys, lessonTargetOpen, lessonTargetSave, lessonRepaintAll, lessonGo, lessonBoardAsk, lessonWords, lessonHeadOf, LS_HEADS, lessonScope, lessonScopeWords, lessonFigures, lessonNumbersOf, lessonCheck, lessonCheckNote, lessonPlain, lessonSettle, LS_WORD_MS, LS_AFTER_MS, LS_STILL_MS, LS_ALL_MS, LS_GAP, LS_READ, lsMoneyOk, lsMayAct, lessonBoard, lessonFill, lessonFromAnswer,
   lessonRunOf, lessonBoardHtml, lessonStepHtml, lessonInnerHtml, lessonTurnHtml, lessonMountAll, lessonRetime, lessonOpsApply, lessonOpsOf, lessonPatch,
   lessonNext, lessonAll, lessonReplay, lessonText, lessonSave, lessonLessonOf, lessonCssOn, _lnRun, _lnKept });
