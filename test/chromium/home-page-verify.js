@@ -442,7 +442,9 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b);
          and this is a setting nobody is blocked on this minute. */
       /* RE-POINTED 23 Oct 2026 (the bell, the Legora way): the panel's rows are the one desk's; the mail warning stays its own row, last */
       /* RE-POINTED 16 Nov 2026 (#762): the bell is one list in the new look (.ndb, its rows .ndb-r) */
-      const rows = [...document.querySelectorAll('#context-panel .nd-pan .nd-r, #context-panel .ndb .ndb-r')].map(r => r.innerText);
+      /* RE-POINTED 28 Nov 2026 (the weekly walk is NEWS, drawn under its own head below every piece of work, like each
+         news row): last among the WORK rows, which is what "nobody is blocked on it" ranks against */
+      const rows = [...document.querySelectorAll('#context-panel .nd-pan .nd-r, #context-panel .ndb .ndb-r:not(.is-news)')].map(r => r.innerText);
       return { has: /email/i.test(txt), last: rows.length ? /email/i.test(rows[rows.length - 1]) : false,
         n: rows.length };
     });
