@@ -169,9 +169,35 @@ const CONTRACTS = [
             panel: P ? String(P.className) : null, embedded: typeof aiEmbeddedHere === 'function' ? aiEmbeddedHere() : 'n/a', view: state.view, open: !!(window.ai && ai.open) }; });
         check('5b a Home answer\'s press shown in the side panel is visible there to press', false, JSON.stringify(why));
       } else {
-        await page.click('#ai-feed .jb-turn[data-jb-born="ig"] button');
-        const back = await until(() => state.view === 'dashboard' ? true : null, null, 6000);
-        check('5b a Home answer\'s press shown in the side panel takes you to Home', !!back, igBtn);
+        /* AS A PERSON WOULD: the press is brought into its scroller's view, and what stands over its middle is asked for,
+           bounded (the panel's slide-in, an arrival, a pop-up left open). Measured 28 Nov 2026 on GitHub: the visibility
+           above passed yet page.click waited 30 s; so before pressing, the FAIL line carries what covers the press, what
+           moves it (its own and its ancestors' running animations), the open pop-up, and Playwright's own reason. */
+        const IG_SEL = '#ai-feed .jb-turn[data-jb-born="ig"] button';
+        const hitOf = () => { const b = document.querySelector('#ai-feed .jb-turn[data-jb-born="ig"] button'); if (!b) return { btn: null };
+          try { b.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (_){}
+          const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const top = document.elementFromPoint(x, y), hit = !!(top && (top === b || b.contains(top)));
+          const P = document.getElementById('ai-panel');
+          const anims = (document.getAnimations ? document.getAnimations() : []).filter(a => a.effect && a.effect.target && a.effect.target.contains && a.effect.target.contains(b) && a.playState === 'running')
+            .map(a => { const t = a.effect.target; return t.tagName + '#' + t.id + '.' + String(t.className).slice(0, 40) + ':' + (a.animationName || a.transitionProperty || a.constructor.name); });
+          return { hit, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight,
+            atMiddle: top ? (top.tagName + '#' + top.id + '.' + String(top.className).slice(0, 60) + (top.closest('#modal-root') ? ' (in #modal-root)' : '')) : null,
+            anims, modal: !!document.querySelector('#modal-root > *'), view: state.view, panel: P ? String(P.className) + ' ' + getComputedStyle(P).transform : null,
+            disabled: !!(b.disabled || b.getAttribute('aria-disabled') === 'true') }; };
+        let at = null; const t0 = Date.now();
+        while (Date.now() - t0 < 5000){ at = await page.evaluate(hitOf).catch(e => ({ err: String(e && e.message).slice(0, 200) })); if (at && at.hit && !(at.anims || []).length) break; await new Promise(r => setTimeout(r, 100)); }
+        if (!(at && at.hit)){
+          check('5b a Home answer\'s press shown in the side panel can be pressed there (nothing stands over it)', false, JSON.stringify(at));
+        } else {
+          const err = await page.click(IG_SEL, { timeout: 10000 }).then(() => null, e => String(e && e.message || e));
+          if (err) check('5b a Home answer\'s press shown in the side panel takes the press', false,
+            JSON.stringify({ at, after: await page.evaluate(hitOf).catch(() => null), playwright: err.slice(-700) }));
+          else {
+            const back = await until(() => state.view === 'dashboard' ? true : null, null, 6000);
+            check('5b a Home answer\'s press shown in the side panel takes you to Home', !!back, igBtn);
+          }
+        }
       }
     } else console.log('NOTE  5b Home\'s answers here carried no press to try');
 
@@ -202,7 +228,7 @@ const CONTRACTS = [
     const gone2 = await page.evaluate(() => !/QHOME|QSET|QSIDE/.test((document.querySelector('#ins-panel [data-jt-talk]') || {}).textContent || ''));
     check('6 Clear in the side panel clears the one conversation on Home and in Settings', gone && gone2, JSON.stringify({ gone, gone2 }));
   } catch (e) {
-    check('the stage ran', false, String(e && e.stack || e).slice(0, 400));
+    { const m = String(e && e.stack || e); /* the call log's END says why Playwright waited (covered, not stable, not visible) */ check('the stage ran', false, m.length > 900 ? m.slice(0, 300) + ' … ' + m.slice(-600) : m); }
   } finally {
     check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));
     await browser.close().catch(() => {});

@@ -10910,9 +10910,13 @@ function contractFieldPeer(key, where){
   const q = (window.CSS && CSS.escape) ? CSS.escape(k) : k.replace(/["\\]/g, '\\$&');
   /* ON HOME THE BOXES ARE THE DOSSIER'S (the Legora way, 20 Oct 2026; Fill in's #pd-fill is gone): Key
      terms standing in the middle first, then Still owed's grid — read only here, never painted into */
+  /* THE PAPER IS HOME'S PAPER WHETHER OR NOT A FORM IS UP (28 Nov 2026): with the Dossier's grid, Key terms and Fill in's
+     face all put away (Fill in ended, the Dossier's What stands in front) formOnHome() is false and formPaperEl() asked for
+     the old room's #doc-canvas, which Home does not draw, so a word plainly on Home's paper read as "not on the paper"
+     (the grid's own section link, pdOgFacts' onPaper before #pd-og is drawn). A reading only: nothing here writes. */
   const host = where === 'panel'
     ? ((formOnHome() && (document.querySelector('[data-pd-mid-kt] #pd-kt') || document.getElementById('pd-og'))) || formHostEl())
-    : formPaperEl();
+    : (formPaperEl() || ((typeof state === 'object' && state && state.view === 'dashboard') ? document.getElementById('ig-canvas') : null));
   if(!host) return null;
   if(where === 'panel'){
     const box = host.querySelector(`[data-blankf="${q}"]`);

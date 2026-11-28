@@ -116,8 +116,12 @@ const fillWalk = async (page, id) => {
   const w = await page.evaluate(x => ({ on: pd2FillOn(x), keys: [...document.querySelectorAll('#ig-dock .pd2-fp[data-pd2-fp-row]')].map(r => r.getAttribute('data-pd2-fp-row'))
       .filter(k => k.indexOf('sg:') !== 0),   /* the signature lines' rows are the signers', not spaces of the wording */
     boxes: [...new Set([...document.querySelectorAll('#ig-canvas :is(input, select)[data-pd2-bl]')].map(b => b.getAttribute('data-pd2-bl')))] }), id);
-  await page.evaluate(x => { if (pd2FillOn(x)) pd2FillStop(); }, id);
-  await page.waitForFunction(() => !document.querySelector('#ig-canvas [data-pd2-bl]'), null, { timeout: 4000 }).catch(() => {});
+  /* RE-POINTED 28 Nov 2026 (owner, 26 Nov 2026: "its bar's one button is Exit", pd2FillExit): the walk is put away by
+     the bar's Exit, as a person would; nothing typed, so no question is asked (one asked is reported in w.exit) */
+  const exitBtn = await page.$('[data-pd2-fill-exit]');
+  if (exitBtn) await exitBtn.click().catch(() => {}); else await page.evaluate(x => { if (pd2FillOn(x)) pd2FillExit(); }, id);
+  await page.waitForFunction(x => !pd2FillOn(x) && !document.querySelector('#ig-canvas [data-pd2-bl]'), id, { timeout: 4000 }).catch(() => {});
+  w.exit = { bar: !!exitBtn, asked: !!(await page.$('#modal-root [data-pd2-fl-save]')), still: await page.evaluate(x => pd2FillOn(x), id) };
   return w;
 };
 /* and a space answered there: typed in its box on the paper, saved through Fill in's own Exit question */
