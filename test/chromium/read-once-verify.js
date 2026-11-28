@@ -49,7 +49,10 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
       await page.click('[data-pd2-plan-usesug]');
       const R = await until(page, () => document.querySelector('#ig-dock .pd2-plan.is-reading') ? true : null, null, 4000);
       check('2a the read shows its progress in the panel', !!R);
-      const D = await until(page, id => !readOnceBusy(getContract(id)) ? { notes: document.querySelectorAll('#pd2-notes > *').length, found: document.querySelectorAll('#ig-dock .pd2-fd-row').length } : null, A.id, 20000);
+      const D0 = await until(page, id => !readOnceBusy(getContract(id)) ? true : null, A.id, 20000);
+      /* A WAIT ASKS FOR THE STATE, BOUNDED: the notes are laid out beside the paper once it has painted after the read */
+      const D = D0 ? (await until(page, () => { const v = { notes: document.querySelectorAll('#pd2-notes > *').length, found: document.querySelectorAll('#ig-dock .pd2-fd-row').length }; return v.notes > 0 && v.found > 0 ? v : null; }, null, 6000)
+        || await page.evaluate(() => ({ notes: document.querySelectorAll('#pd2-notes > *').length, found: document.querySelectorAll('#ig-dock .pd2-fd-row').length }))) : null;
       check('2b the arrival reading ran before the clause read', calls.indexOf('breakdown') > calls.indexOf('brief') && calls.indexOf('brief') >= 0, calls);
       check('2c one clause read, no second', calls.filter(x => x === 'breakdown').length === 1, calls);
       check('2d the notes come beside the paper and the plan is answered', !!D && D.notes > 0 && D.found > 0, D);

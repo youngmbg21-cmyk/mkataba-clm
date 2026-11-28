@@ -1761,6 +1761,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document._pdHandWired = true;
   const mark = e => {
     const dock = e && e.target && e.target.closest ? e.target.closest('#ig-dock') : null; if (!dock) return;
+    /* JAMBO READS ONCE (owner, 27 Nov 2026; "Speaks first on upload once" stands): the press that asks for the one read
+       is not a hand to keep his words from — they are what that press asked for */
+    if (e.target.closest('[data-pd2-plan-read], [data-pd2-plan-usesug]')) return;
     const c = pdContract(); if (!c) return;
     pdHandLanded(c);
     _pdHand = { id: String(c.id), n: _pdLand.n };
