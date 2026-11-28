@@ -23062,6 +23062,9 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - f1006 (2a) is red on main before today's change: jamboThinkingNow is not defined in its world (jamboFwdHtml reads it). Left red.
 - The Negotiations list's side panel (nothing chosen) shows money under "Last agreed" (e.g. KES 85M beside each signed agreement), against "no side-panel money". Seen in the grey-box sweep; not fixed.
 - A colleague who opens a signed (Executed) contract passed to them (MK-B1, seeded) sees the Dossier's stage line lit on "Negotiate", with Read not done, though the contract is signed and live. Seen while photographing the handover pack; not fixed.
+- 28 Nov 2026 · Noticed, not fixed (PR #1078): with only the start date owed, Jambo says "One thing is owed: the effective." — the label ov_f_effective is the bare word "Effective".
+- 28 Nov 2026 · Noticed, not fixed (PR #1078): since #1051 a company-standard field that has no space on its paper is no longer in the form, so nothing fills it.
+- 28 Nov 2026 · Noticed, not fixed (PR #1078): after "Read with this plan" the panel stays on the Plan tab; pressing the Dossier tab counts as a hand, so Jambo's first words after an upload may never show on that path. No ruling covers it.
 
 ## Noticed, not fixed (28 Nov 2026, the owner's bug sweep — collected only, nothing fixed)
 - STALE SIDE PANEL (owner's report, reproduced): with Jambo's conversation up, moving to another page by the jump window leaves the panel on the conversation view — the old page's conversation over the new page (Approvals talking → Approvals, Settings, Duties, Parties; Board talking → Settings), or an empty Jambo panel (Approvals talking → Contracts). 6 of 192 real moves; the other 186 (contract tabs, middle pages, chosen rows, the Charts list, Alerts) arrived clean.
@@ -23073,3 +23076,8 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - Nightly run on main (28 Nov, 08:55, before the day's merges) red: detail-round ipad 2b (Email is not set up… gap 0), board-remote 7 (a ninth chart, nine on the Board), one-door 8a–8c (their paper by a sentence; upload step timed out), the-letter 5b, jambo-one-conversation (a press timed out), jambo-follows-the-ask 5a, f830 (5), f866 (2), f883, f977 (6, 7), "no label speaks of calls…"; and checks the day's "/" ruling outdated (jambo-words 2a/4a/4c, four-decisions Q1b).
 - Noticed, not fixed (28 Nov 2026): f148 "no Swedish value is a forgotten copy of the English" is red on main for `ca_ck_h_status` (same in both books).
 - Noticed, not fixed (28 Nov 2026): f1241 counts 835 dead CSS rules on main against its limit of 831 (red before the one-press change; unchanged by it).
+
+## Noticed, not fixed (28 Nov 2026, while fixing B-3 and B-4)
+- A plain-text contract loses the empty line between clauses when Fill in's answers are written in ("…\n\n2. Payment" becomes "…\n2. Payment"); the words are all there. Not changed.
+- test/f672-jambos-words.test.js (7) "the word reader, the trail and the "/" rows call no route" is red on main as well; not this change.
+- Opening a contract's Plan or Dossier tab with no AI connection sends POST /api/ai/breakdown (502 in a test copy) on a signed contract too; not traced.

@@ -3456,6 +3456,9 @@ const AI_FEATURE_LABEL = {
      omission records above: recordAiCall files an unknown feature under
      'other', and this is one an admin will look for by name. */
   draft: 'Draft from a sentence',
+  /* Check a contract against a Notebook document (Jambo's /check command). Named on arrival, for the reason conversion's
+     omission records above: an unnamed feature lands in the Other bucket (f128). */
+  check: 'Check against the Notebook',
   /* Filling in an existing contract's open blanks (17 Sep 2026). NOT the
      `blanks` bucket above it, and the pair is worth naming so nobody merges
      them: /api/ai/blanks proposes where a TEMPLATE being built should have
@@ -9840,6 +9843,11 @@ app.post('/api/ai/notes', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
    the STORED contract for who the email is to and from, behind folderScopeFor. A deadline is written only when the
    person gave one. "Make it shorter" sends the draft back once more (`shorter`). The person edits it and Create request
    opens the Send screen, where it is checked and sent as every send is. */
+/* who the email is addressed to: their named person on the STORED contract (the guest list's own record), read only */
+function srvTheirContactName(c) {
+  const p = (Array.isArray(c && c.participants) ? c.participants : []).find(x => x && x.side === 'counterparty' && x.name);
+  return String((p && p.name) || (c && c.counterpartyName) || '').trim();
+}
 const REQ_SAID_MAX = 1200, REQ_ITEMS_MAX = 12, REQ_ITEM_CHARS = 200, REQ_BODY_MAX = 4000;
 app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetGuard, capAiInput, async (req, res) => {
   const b = req.body || {};
@@ -9854,8 +9862,7 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
   const all = Array.isArray(b.items) ? b.items : [];
   const items = all.slice(0, REQ_ITEMS_MAX).map(x => ({ what: clean(x && x.what).slice(0, REQ_ITEM_CHARS), where: clean(x && x.where).slice(0, REQ_ITEM_CHARS) })).filter(x => x.what);
   const them = String(c.counterparty || '').trim();
-  const p = (Array.isArray(c.participants) ? c.participants : []).find(x => x && x.side === 'counterparty' && x.name);
-  const contact = String((p && p.name) || c.counterpartyName || '').trim();
+  const contact = srvTheirContactName(c);
   const me = String(req.user.name || '').trim();
   const sh = b.shorter && typeof b.shorter === 'object' ? { subject: clean(b.shorter.subject).slice(0, 200), body: String(b.shorter.body || '').slice(0, REQ_BODY_MAX) } : null;
   const tool = { name: 'request_email', description: 'The email asking the other side for what the person needs.',

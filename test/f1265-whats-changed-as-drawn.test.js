@@ -82,7 +82,8 @@ describe('f1265 (1) What\'s changed counts off the record, as drawn', () => {
     assert.doesNotMatch(h, /Mentions|Dates moved/, 'a group with nothing is not drawn');
     assert.equal((h.match(/data-ca-cmd-go="open"/g) || []).length, 3);
     assert.match(h, /data-ca-cmd-seen>Mark all seen</);
-    assert.match(h, /Read from: History, notes, approvals and duties · no Jambo call/);
+    /* RE-POINTED 28 Nov 2026 (NO JAMBO CALL IS SAID ANYWHERE but the admin's spending pages, owner, 8 Nov 2026; f975) */
+    assert.match(h, /Read from: History, notes, approvals and duties</);
     const w = ctx.caCmdChangedHtml([], null, '2026-01-01T00:00:00Z');
     assert.match(w, /Nothing has changed in the last 7 days\./); assert.match(w, /counted from now on/);
     assert.match(ctx.caCmdChangedHtml([], null, '2026-01-01T00:00:00Z', true), /Only the latest 200 events were read/, 'a cap is said');

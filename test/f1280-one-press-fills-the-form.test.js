@@ -1,4 +1,4 @@
-/* f1279 — ONE PRESS FILLS THE FORM (owner's pick "The Legora + Stripe way", 28 Nov 2026: "Merge them into one press").
+/* f1280 — ONE PRESS FILLS THE FORM (owner's pick "The Legora + Stripe way", 28 Nov 2026: "Merge them into one press").
    ============================================================
    The New agreement sheet had two ways in: the arrow (or Enter) read the sentence without AI, and a green "Let Jambo
    fill the form" asked Jambo. Now there is one press. The words are matched at once (the free reading, as before),
@@ -27,7 +27,7 @@ const BOOKS = (() => {
 })();
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, 'missing: ' + a); const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? undefined : j); };
 
-describe('f1279 (1) one press on the sheet', () => {
+describe('f1280 (1) one press on the sheet', () => {
   test('the green "Let Jambo fill the form" is gone; a line under the box says his work', () => {
     const ask = between(WZ, 'const naAskHtml=()=>', 'const naReadRows=');
     assert.doesNotMatch(ask, /id="dr-read"/);
@@ -75,7 +75,7 @@ describe('f1279 (1) one press on the sheet', () => {
   });
 });
 
-describe('f1279 (2) the route carries the words each answer was read from', () => {
+describe('f1280 (2) the route carries the words each answer was read from', () => {
   let ai, h, W;
   before(async () => {
     ai = await startScriptedAi();

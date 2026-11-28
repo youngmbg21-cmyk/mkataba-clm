@@ -20,7 +20,11 @@ const KEPT = new Set(['ai_brain_browser_hint', 'cu_br_h', 'mig_cf_say_unsigned',
   'foot_spend_title', 'set_ai_navigate_cost', 'set_local_mode_note', 'set_renewal_prep_body', 'set_spend_money', 'set_spend_people_note',
   'set_thorough_warn', 'set_today_free_one', 'set_today_free_other', 'set_today_of_one', 'set_today_of_other', 'st_cf_day_calls_one',
   'st_cf_day_calls_other', 'cal_plan_none', 'cal_plan_dropped_one', 'cal_plan_dropped_other', 'cal_plan_p_hour', 'ng_start_pick_none',
-  'st_acc_free', 'st_lessons_note', 'tb_free', 'jh_free', 'jh_tip_free_t']);
+  'st_acc_free', 'st_lessons_note', 'tb_free', 'jh_free', 'jh_tip_free_t',
+  /* "Prepare my call" (owner, 28 Nov 2026: "go with your recommendations on both"): a call WITH THE OTHER SIDE, a phone
+     or a meeting, never a call to Jambo */
+  'ca_cmd_s_prepare_short', 'ca_cmd_g_prepare', 'ca_cmd_t_prepare', 'ca_cmd_s_prepare', 'ca_cmd_q_prepare', 'ca_prep_asked',
+  'ca_prep_head', 'ca_prep_head_call', 'ca_prep_trades_q']);
 const kept = k => KEPT.has(k) || /^(brn_|set_lim_|set_spend|ag_stop_|st_acc_stopped)/.test(k);
 const val = (L, k) => { const d = Object.getOwnPropertyDescriptor(STRINGS[L], k); return d && typeof d.value === 'string' ? d.value : ''; };
 

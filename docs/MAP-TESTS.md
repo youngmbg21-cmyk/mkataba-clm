@@ -568,7 +568,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - 23 Nov 2026, the Builder end to end the Legora + Stripe way: f1199 (new; 7 of 7 red at the parent 9fb2bc4); browser builder-ls-verify (new) and templates-tabs-verify 9c (new). Re-pointed: f1049 (2)(3)(4), f1091 (8), f1118 (4), f1100 (1), f376 ([repair], publish asks once), f762 (1a, 2a, 2b), f763 (4a), f764 (3a, 7a), f907 (4 checks); browser our-paper-as-drawn 1a, 7a, 7c–7e, 8c, 9a; prompt-and-build 2a, 2e, 9; paper-beside-questions 4a, 4b; templates-tabs 9a, 9b. Run with f937, f965, f232, f964.
 
 ## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS
-- ONE PRESS FILLS THE FORM (owner's pick "The Legora + Stripe way", 28 Nov 2026): f1279 (new; red at the parent) — no green press, Jambo fills only on the asking press and only empty boxes, his quotes violet, the panel's ring and his share, the route keeps a quote only where it is the sentence's own; f270 (9), f706 (3b, 3f), f753 (4b) re-pointed; browser `test/chromium/one-press-fill-verify.js` (GitHub).
+- ONE PRESS FILLS THE FORM (owner's pick "The Legora + Stripe way", 28 Nov 2026): f1280 (new; red at the parent) — no green press, Jambo fills only on the asking press and only empty boxes, his quotes violet, the panel's ring and his share, the route keeps a quote only where it is the sentence's own; f270 (9), f706 (3b, 3f), f753 (4b) re-pointed; browser `test/chromium/one-press-fill-verify.js` (GitHub).
 - f1049 (10): From nothing's contents page on one paper size, scrolling inside; Jambo's panel; New agreement's head as tall as Jambo's (14 Nov 2026).
 - f1049 (2b): each From scratch start drawn inside New agreement's tab, Back puts the starts back (14 Nov 2026).
 - f1049 (9): the four starts as picked (three the Legora way, From nothing the Shelf), their kept papers on Their paper (14 Nov 2026).
@@ -1345,3 +1345,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE SHELL — RAIL, BAR, PANELS (28 Nov 2026)
 - f1278-new-page-opens-on-overview: jump-window page choice puts the talk away; a late answer waits quiet; history kept.
+
+## STANDING LESSONS — READING MUST NOT WRITE (28 Nov 2026)
+- f1279-reading-a-signed-contract-saves-nothing-frozen: Send-screen readers read RAW; negoInit on a signed record keeps its negotiation off the record; unsigned unchanged.

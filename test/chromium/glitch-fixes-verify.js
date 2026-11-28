@@ -101,7 +101,9 @@ const COUNT_WRITES = () => {
     if (part(1)){
       /* ---- 1  THE BOARD ASKED FOR IS THE BOARD ---- */
       await home(); await ask('MK-A1'); await waitFor(page, () => hbS().face === 'paper');
-      await page.locator(':is(.jb-chip,a,button):text-is("history") >> visible=true').first().click();
+      /* RE-POINTED 28 Nov 2026 (#1056, owner: "the first letter of the word should be big letter"): the links line's words
+         start with a capital (jbWayCap) — the History link reads "History", a chip's own letter by ::first-letter */
+      await page.locator(':is(.jb-chip,a,button) >> visible=true').filter({ hasText: /^\s*history\s*$/i }).first().click();
       const up = await waitFor(page, () => !!document.getElementById('pd2-hist'));
       check('1 (stage) the History link opens History in the middle beside the paper', up, JSON.stringify(await where()));
       await home(); await ask('board'); await settle();

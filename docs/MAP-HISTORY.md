@@ -41067,3 +41067,14 @@ The owner asked what "Let Jambo fill the form" did, then how Enter differed ("wh
 Built: the green press and its "Your words are read without AI" hint left the ask box; the arrow/Enter still matches the words at once (caDraftRun → caDraftForm, no model), and in the same press the sheet asks Jambo (POST /api/ai/draft) for the paper already chosen (else among the closest) and writes ONLY boxes still empty; the route now asks for and returns each answer's `quote`, kept only where it is a substring of the sentence (else ''), so nothing is shown as the reader's words that they did not type. While he reads, "Matched at once · Jambo is filling the gaps" under the box and "Jambo is reading…" in owed rows; done, his quotes are violet beside the free reading's green, in the rows and in the panel's sentence ("N details read from it · M by Jambo"); a failure leaves the match with one grey line; no Jambo connected = the panel says "Read without AI · Jambo is not connected here". Panel head is a ring + "N of M ready" + the paper (jov5 `ringBare`). Spend only on the asking press (`fillNow`), never on a sheet opened again from the card.
 Kept against the drawing, asked at the side-by-side: the After Create timeline keeps its first stop "Create · nothing is made until you press it" (the 22 Nov 2026 ruling: the same timeline on every tab); the drawn "Their email: type it here" stays "—, can wait until Fill in" because the paper does not owe it now (the drawn row stood for any owed row; owed rows do say "type it here, or say it in the box" once Jambo is done).
 f1241's dead-rule count: 835 on main (red, over 831), 835 after this change (.na-fill's and .na-ask-r's rules went with their parts).
+## STANDING LESSONS — READING MUST NOT WRITE: B-3 AND B-4 (28 Nov 2026)
+The owner asked to fix B-3 and B-4 from the bug sweep.
+B-3 ("Fill in's answers may not reach the wording on plain-text contracts"): measured in a browser, NOT A FAULT. Every commit
+goes through `negoCommitBody` → `negoFillsBody`; a plain-text contract's answers reach `c.redlineText` exactly as a rich one's.
+`negoCommitText`, which the BUGLOG line named, has no caller left. Nothing changed.
+B-4 ("a save was refused while only reading"): traced. The Send screen, opened on a signed contract with no stored
+negotiation, asked `negoChangeSummary`, `negoAllChanges` and `negoChanges` (via `reviewWithheldIds` → `negoUnsentAsks`), each
+calling `negoInit`, which set up a negotiation on the screen's copy. Opening Notes then stamps the reader's read mark and
+saves; the save carried the made-up negotiation and the server refused it (409, "negotiation cannot be changed after
+signature"). Fix: the two Send-screen readers read RAW; `negoInit` on an executed record (`negoExecuted`) makes its
+negotiation not enumerable, so the readers still get one and no save, copy or link carries it. Measured: the 409 gone. f1279.

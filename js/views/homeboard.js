@@ -11861,7 +11861,9 @@ function hbRemoteThumb(r){
   /* a small picture of the chart's kind, in the stage colours where it has something to show; grey where it has nothing */
   const pat = r.kind === 'gal' ? ({ conc: [90, 60, 35], speed: [50, 80, 40], leak: [30, 60, 45], prom: [70, 40, 25], pay: [60, 75, 50], pipe: [95, 65, 35], move: [40, 70, 55], fc: [45, 65, 85] })[r.k] || [70, 50, 30]
     : r.kind === 'myq' ? [80, 55, 35] : r.kind === 'saved' ? [60, 60, 60] : [75, 50, 30];
-  return `<span class="hb-rm-th${r.has ? ' is-has' : ''}${r.kind === 'saved' ? ' is-grid' : ''}" aria-hidden="true">${pat.map(w => `<i style="width:${w}%"></i>`).join('')}</span>`;
+  /* a grid's cells fill their column (no width written on them, so the sheet never needs !important to undo one) */
+  const grid = r.kind === 'saved';
+  return `<span class="hb-rm-th${r.has ? ' is-has' : ''}${grid ? ' is-grid' : ''}" aria-hidden="true">${pat.map(w => grid ? '<i></i>' : `<i style="width:${w}%"></i>`).join('')}</span>`;
 }
 function hbRemoteRowHtml(r){
   return `<button type="button" class="hb-rm-row${r.on ? ' is-on' : ''}${r.has ? '' : ' is-quiet'}" data-hb-rm="${_hbE(r.key)}" aria-pressed="${r.on}">${hbRemoteThumb(r)}`

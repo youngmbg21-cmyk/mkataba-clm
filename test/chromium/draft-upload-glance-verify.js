@@ -67,9 +67,12 @@ const word = (lines) => Buffer.from(mkDocx(lines.map(t => para(t)).join('')));
 const pastFirstWords = async page => {
   const end = Date.now() + 8000;
   while (Date.now() < end){
-    const s = await page.evaluate(() => document.getElementById('pd-glance') ? 'cd' : document.querySelector('#ig-dock .jb-turn') ? 'jb' : '').catch(() => '');
-    if (s === 'cd') return true;
-    if (s === 'jb'){ await page.evaluate(() => { const b = document.querySelector('#ig-dock .pd-trail .pd-back'); if (b) b.click(); }).catch(() => {}); }
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): a paper not read yet stands beside its Plan tab ('plan') */
+    const s = await page.evaluate(() => (typeof pdTab === 'function' && pdTab() === 'plan' && document.querySelector('#ig-dock .pd2-plan')) ? 'plan' : document.getElementById('pd-glance') ? 'cd' : document.querySelector('#ig-dock .jb-turn') ? 'jb' : '').catch(() => '');
+    if (s === 'cd' || s === 'plan') return true;
+    /* RE-POINTED 28 Nov 2026: the way back from his words is the press on their own line, "‹ Dossier" (jamboDoorHtml, data-pd-back;
+       the trail's .pd-back is drawn only where a trail stands) */
+    if (s === 'jb'){ await page.evaluate(() => { const b = document.querySelector('#ig-dock .pd-trail .pd-back') || [...document.querySelectorAll('#ig-dock [data-pd-back]')].find(x => x.offsetParent); if (b) b.click(); }).catch(() => {}); }
     await new Promise(r => setTimeout(r, 120));
   }
   return false;
@@ -198,11 +201,12 @@ const pastFirstWords = async page => {
        (owner, 20 Oct 2026: "it pushes me to fill without my asking") */
     await waitFor(page, ids => { const p = intel.paper && intel.paper.id; return !!p && !ids.includes(p); }, 15000, before);
     await pastFirstWords(page);
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): Create lands on the new paper with its Plan tab beside it, the plan offered and nothing read; Fill in not opened */
     const made = await waitFor(page, ids => { const p = intel.paper && intel.paper.id; if (!p || ids.includes(p)) return false;
-      return !!document.getElementById('pd-glance') && !document.querySelector('#pd-fillface .pd-ff'); }, 15000, before);
+      return (typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#pd-fillface .pd-ff')); }, 15000, before);
     const nv = await page.evaluate(() => { const c = getContract(intel.paper.id); return { id: c.id, cp: c.counterparty, folder: c.folder, view: state.view, room: window._seen.room, left: detailsOf(c).left,
-      fill: !!document.querySelector('#pd-fillface .pd-ff'), glance: !!document.getElementById('pd-glance') }; });
-    check('3f Create lands on the new paper with Volvo, in the stream chosen — the Dossier beside it, Fill in not opened', made && !nv.fill && nv.glance && nv.cp === 'Volvo' && nv.folder === 'mktg' && nv.view === 'dashboard' && !nv.room, nv);
+      fill: !!document.querySelector('#pd-fillface .pd-ff'), plan: (typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#pd-fillface .pd-ff')), unread: !!c.readFirst && !(c.triage && c.triage.at) }; });
+    check('3f Create lands on the new paper with Volvo, in the stream chosen — its Plan tab beside it, nothing read, Fill in not opened', made && !nv.fill && nv.plan && nv.unread && nv.cp === 'Volvo' && nv.folder === 'mktg' && nv.view === 'dashboard' && !nv.room, nv);
 
     /* the Swedish sentence the card offers drafts too */
     await page.evaluate(() => langSet('sv')); await wall();
@@ -232,14 +236,12 @@ const pastFirstWords = async page => {
     /* RE-POINTED 22 Oct 2026 (Jambo's journey, round 1: he speaks first on an upload, in his panel): once the
        arrival reading has landed he may have turned the panel to his words; the reader goes back to the
        Dossier with its ‹ Dossier, as a person would */
-    await waitFor(page, ids => { const p = intel.paper && intel.paper.id; return !!p && !ids.includes(p); }, 20000, ids4);
-    await page.waitForFunction(() => { const c = intel.paper && getContract(intel.paper.id); return !!(c && c.triage && c.triage.hash !== undefined && !c._triaging); }, null, { timeout: 20000 }).catch(() => {});
-    await pause(300);
-    await page.evaluate(() => { const d = document.getElementById('ig-dock'); const b = d && d.classList.contains('is-talk') ? d.querySelector('[data-pd-back]') : null; if (b) b.click(); });
-    const landed = await waitFor(page, ids => { const p = intel.paper && intel.paper.id; return !!p && !ids.includes(p) && !!document.getElementById('pd-glance') && !document.querySelector('#pd-fillface .pd-ff'); }, 20000, ids4);
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): the dropped file is read by nobody until a press, so it lands on its paper with its Plan tab beside it, the
+       plan offered; nothing is read on arrival */
+    const landed = await waitFor(page, ids => { const p = intel.paper && intel.paper.id; return !!p && !ids.includes(p) && (typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#pd-fillface .pd-ff')); }, 20000, ids4);
     const up = await page.evaluate(() => { const c = getContract(intel.paper.id); return { id: c.id, name: c.name, src: c.source, folder: c.folder, audit: (c.audit || []).map(a => a.action),
-      popup: window._seen.popup, room: window._seen.room, face: hbFace(), view: state.view, owner: !!c.owner }; });
-    check('4a a dropped Word file lands on its paper with the Dossier beside it, on Home', landed && up.view === 'dashboard' && up.face === 'paper', up);
+      popup: window._seen.popup, room: window._seen.room, face: hbFace(), view: state.view, owner: !!c.owner, unread: !!c.readFirst && !(c.triage && c.triage.at) }; });
+    check('4a a dropped Word file lands on its paper with its Plan tab beside it, nothing read, on Home', landed && up.view === 'dashboard' && up.face === 'paper' && up.unread, up);
     check('4b through the upload\'s own path: named off the file, uploaded, owned', up.name === 'Courier Services Agreement' && up.src === 'upload' && up.audit.includes('Uploaded') && up.owner, up);
     check('4c never the pop-up, never the room', !up.popup && !up.room, { popup: up.popup, room: up.room });
     check('4c2 filed in the stream the drop area asked', streamed && up.folder === 'sales', { streamed, folder: up.folder });
@@ -346,7 +348,21 @@ const pastFirstWords = async page => {
     /* RETIRED 17 Nov 2026 (#762): 6f (nobody named to sign is a row of Still owed's grid opening the signing route) —
        the grid is gone; who signs is the Before you sign face's rows */
     /* the risks row says what the Redlines face draws */
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "add a plan if you want or not then it reads"): the
+       upload was not read on arrival, so the risks it counts come from the one read, started as a reader starts it — the
+       Plan tab's "Read without a plan", pressed, never called; the wait asks for the read to have landed, bounded */
+    await page.evaluate(id => { pdOpenOnHome(id, 'plain'); pdSetTab('plan'); renderIntelDock(); }, upId);
+    const readPressed = await waitFor(page, () => !!document.querySelector('#ig-dock [data-pd2-plan-read]'), 6000)
+      && await page.click('#ig-dock [data-pd2-plan-read]', { timeout: 3000 }).then(() => true).catch(() => false);
+    const readLanded = readPressed && await waitFor(page, id => { const c = getContract(id); return !!c && !readOnceBusy(c) && pd2ReadDone(c) && !!(c.triage && c.triage.at); }, 30000, upId);
+    check('6g0 the upload is read once, on the Plan tab\'s press', readLanded, { pressed: readPressed, landed: readLanded });
     await page.evaluate(id => pdOpenOnHome(id, 'plain'), upId);
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, with "Speaks first on upload once" standing — owner 22 Oct 2026, "He
+       speaks"; 86afeb72 kept it for the one read): the read of an upload landing turns the Dossier's panel to Jambo's
+       first words once; the reader goes back to the Dossier with its ‹ Dossier (the trail's .pd-back), as 4a's arrival
+       did before the one read, and the glance must then stand — a missing glance is reported, never skipped */
+    const talked = await page.evaluate(() => { const d = document.getElementById('ig-dock'); return !!(d && d.classList.contains('is-talk')) && !document.getElementById('pd-glance'); });
+    await pastFirstWords(page);
     await waitFor(page, () => !!document.getElementById('pd-glance'), 6000);
     /* RE-POINTED 17 Nov 2026 (#762): the glance's risk count is the card's risk line door, "N risks ›" */
     const rkRow = await page.evaluate(() => { const t = document.querySelector('#pd-glance .pd2-turn-go[data-pd-gl-risks]'); if (t) return Number((/\d+/.exec(t.textContent) || [0])[0]);
@@ -360,7 +376,23 @@ const pastFirstWords = async page => {
     await waitFor(page, () => { const r = document.querySelector('#ig-dock #rl-risks'); return !!(r && r.classList.contains('is-landed')); }, 8000);
     const rkFace = await page.evaluate(() => { const r = document.querySelector('#ig-dock #rl-risks');
       return { list: !!r, landed: !!(r && r.classList.contains('is-landed')), n: r ? r.querySelectorAll(':scope > .rk-row[data-rk-key]:not(.is-gone)').length : 0, editor: !!document.querySelector('#clause-editor') }; });
-    check('6g the risk count on the glance is the count its door lands on (the Redlines face\'s Risks to look at)', rkPressed && rkFace.list && rkFace.landed && !rkFace.editor && rkRow > 0 && rkRow === rkFace.n, { pressed: rkPressed, glance: rkRow, face: rkFace });
+    const rkOk = rkPressed && rkFace.list && rkFace.landed && !rkFace.editor && rkRow > 0 && rkRow === rkFace.n;
+    /* what the glance's risk door is read off, said on the FAIL line: the scan the one read ran, the risk list and why an item
+       left it (dismissed, drafted, covered), whether the door is shut, and what the glance drew in its place */
+    const rkWhy = rkOk ? null : await page.evaluate(id => { const c = getContract(id), o = {};
+      const t = (k, f) => { try { o[k] = f(); } catch (e) { o[k] = 'ERR ' + String(e && e.message || e).slice(0, 80); } };
+      t('tab', () => pdTab()); t('paperId', () => intel.paper && intel.paper.id); t('readFirst', () => !!c.readFirst);
+      t('dock', () => { const d = document.getElementById('ig-dock'); return d ? { talk: d.classList.contains('is-talk'), turns: d.querySelectorAll('.jb-turn').length, back: !!d.querySelector('.pd-trail .pd-back'),
+        face: typeof pdFaceNow === 'function' ? String(pdFaceNow() || '') : null, said: !!(c.triage && c.triage.saidAt), owed: !!(c.triage && c.triage.sayOwed) } : null; });
+      t('triage', () => c.triage ? { at: !!c.triage.at, risk: c.triage.steps && c.triage.steps.risk, error: c.triage.error || null } : null);
+      t('scan', () => c.scan ? { findings: (c.scan.findings || []).map(f => [f.id, f.sev, f.kind, f.anchor || ''].join('/')), dismissed: (c.scan.dismissed || []).length } : null);
+      t('items', () => riskItemsOf(c).map(it => [it.key, it.src, it.dismissed ? 'dis' : '', it.drafted ? 'dra' : '', it.covered ? 'cov' : ''].join('/')));
+      t('open', () => riskOpenOf(c).length); t('mayAct', () => riskMayAct(c, {})); t('shut', () => negoMayStartLine(c));
+      t('paper', () => typeof pd2RoadPaper === 'function' ? pd2RoadPaper(c) : null);
+      t('glance', () => { const g = document.getElementById('pd-glance'); return g ? { for: g.getAttribute('data-pd-glance-for'), turn: !!g.querySelector('[data-pd2-turn]'), risksDoors: g.querySelectorAll('[data-pd-gl-risks]').length,
+        card: ((g.querySelector('[data-pd2-card]') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160) } : null; });
+      return o; }, upId);
+    check('6g the risk count on the glance is the count its door lands on (the Redlines face\'s Risks to look at)', rkOk, Object.assign({ pressed: rkPressed, glance: rkRow, face: rkFace, talked }, rkWhy ? { why: rkWhy } : {}));
     await page.evaluate(() => { if (typeof rlCloseClauseEditor === 'function') try { rlCloseClauseEditor(); } catch (_){} });
     await page.waitForTimeout(400);
     /* an executed contract: signing is behind it */

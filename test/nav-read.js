@@ -71,6 +71,9 @@ function navWhereSrc(){
     else if (document.getElementById('dtp')) W.pane = 'oblig';
     else if (document.getElementById('pd2-amk-q')) W.pane = 'amend';
     else if (typeof pdSendShows === 'function' && pdSendShows() && String(pdSendFor()) === String(pc.id)) W.pane = 'send';
+    /* RE-POINTED 28 Nov 2026 (#1051, "Every Fill in through the one door"; the paper's spaces are filled on the paper):
+       Fill in holding THIS contract's paper (pd2FillOn) is the fill pane, as the form was */
+    else if (typeof pd2FillOn === 'function' && pd2FillOn(pc.id)) W.pane = 'fill';
     else if (f) W.pane = ({ fill: 'fill', red: 'redlines', signing: 'sign', amend: 'amend' })[f] || f;
     /* FILL IN IS THE CHECKLIST (owner picked "1 · Checklist", 22 Oct 2026): what is owed, landed on the Dossier */
     else if ((typeof pdTab === 'function') && pdTab() === 'copilot' && document.querySelector('#pd-og .is-landed, #pd-og.is-landed, #pd-glance .is-landed')) W.pane = 'fill';

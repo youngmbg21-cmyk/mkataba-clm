@@ -344,7 +344,12 @@ describe('f830 (5) Settings', () => {
   const stage5 = opts => settingsStage(Object.assign({}, opts, { before: sb => {
     const vm = require('node:vm');
     const keep = { esc: sb.esc, icon: sb.icon, landOn: sb.landOn };
-    vm.runInContext(CMP, sb, { filename: 'js/components.js' });
+    /* RE-POINTED 28 Nov 2026: the stage has already run js/components.js from its talk region on (settingsworld); the
+       region now declares constants of its own (Jambo's status line, P-54), which may not be declared twice — so only
+       what comes before it is run again */
+    const at = CMP.indexOf('var _jt = ');
+    const had = at > 0 && vm.runInContext("typeof JB_STILL_MS !== 'undefined'", sb);
+    vm.runInContext(had ? CMP.slice(0, at) : CMP, sb, { filename: 'js/components.js' });
     Object.assign(sb, keep);   /* the stage's own stand-ins stay */
   } }));
   test('5a the panel holds the grip; folded, it stands down', () => {

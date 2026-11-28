@@ -212,7 +212,14 @@ describe('f354 (4) the walls', () => {
     const end = code.indexOf('\n}\n', at);
     const reader = code.slice(at, end);
     assert.ok(!/participants\s*=|participants\.(push|splice)|\.participants\s*=/.test(reader), 'the chase reader only reads');
-    const rest = code.slice(0, at) + code.slice(end);
+    /* RE-POINTED 28 Nov 2026 (Email request, as drawn: "go with your recommendations"): the email names THEIR person,
+       read off the STORED contract by one reader (srvTheirContactName); it only reads, as the chase reader does */
+    const at2 = code.indexOf('function srvTheirContactName(');
+    assert.ok(at2 > 0, 'the email request\'s reader is there');
+    const end2 = code.indexOf('\n}\n', at2);
+    assert.ok(!/participants\s*=|participants\.(push|splice)|\.participants\s*=/.test(code.slice(at2, end2)), 'the email reader only reads');
+    const cut = [[at, end], [at2, end2]].sort((x, y) => x[0] - y[0]);
+    const rest = code.slice(0, cut[0][0]) + code.slice(cut[0][1], cut[1][0]) + code.slice(cut[1][1]);
     assert.ok(!/participants/.test(rest), 'it is an ordinary field on the contract json');
   });
 

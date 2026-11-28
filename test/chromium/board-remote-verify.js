@@ -98,10 +98,30 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
 
       /* 7 */
       const keys = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-hb-rm^="k:"], #ig-dock [data-hb-rm^="g:"]')].map(b => b.getAttribute('data-hb-rm')).slice(0, 9));
-      for (const k of keys){ await page.locator(`#ig-dock [data-hb-rm="${k}"]`).first().click(); await page.waitForTimeout(150); }
-      const cap = await until(() => { const s = hbS(); const t = [...document.querySelectorAll('.toast, [role="status"], #toast-root *')].map(x => x.textContent).join(' ');
-        return s.panels.length === 8 && /left the board to make room/.test(t) ? { n: s.panels.length, first: !s.panels.some(p => (p.kind === 'view' ? 'g:' + p.gal : 'k:' + p.kind) === keys[0]) } : null; });
-      check('7 eight at most: a ninth sends the oldest away, and says so' + at, !!(cap && cap.first), JSON.stringify({ cap, keys: keys.length }));
+      /* the evidence of the toasts themselves: every alert as it is added or taken away (with the page toastWhere read
+         then and the toast's own stamp), and the Board after each press, recorded from before the first press */
+      await page.evaluate(() => { const root = document.getElementById('toast-root'); window.__t7 = { log: [], presses: [], t0: Date.now() };
+        if (!root) { window.__t7.log.push('no #toast-root'); return; }
+        const where = () => { try { return toastWhere(); } catch (_){ return '?'; } };
+        new MutationObserver(ms => ms.forEach(m => {
+          m.addedNodes.forEach(n => window.__t7.log.push({ ms: Date.now() - window.__t7.t0, add: (n.textContent || '').trim().slice(0, 90), stamp: n._tWhere, here: where() }));
+          m.removedNodes.forEach(n => window.__t7.log.push({ ms: Date.now() - window.__t7.t0, gone: (n.textContent || '').trim().slice(0, 40), stamp: n._tWhere, here: where() }));
+        })).observe(root, { childList: true }); });
+      for (const k of keys){ await page.locator(`#ig-dock [data-hb-rm="${k}"]`).first().click(); await page.waitForTimeout(150);
+        await page.evaluate(k => { const s = hbS(); window.__t7.presses.push({ k, ms: Date.now() - window.__t7.t0, n: (s.panels || []).length,
+          toasts: document.querySelectorAll('#toast-root > *').length }); }, k).catch(() => {}); }
+      /* the first key is handed IN: a name of this script is not a name in the page (its read threw, every time, and the
+         wait came back empty although the toast stood — 28 Nov 2026, the toast log) */
+      const cap = await until(k0 => { const s = hbS(); const t = [...document.querySelectorAll('.toast, [role="status"], #toast-root *')].map(x => x.textContent).join(' ');
+        return s.panels.length === 8 && /left the board to make room/.test(t) ? { n: s.panels.length, first: !s.panels.some(p => (p.kind === 'view' ? 'g:' + p.gal : 'k:' + p.kind) === k0) } : null; }, keys[0]);
+      /* the evidence when it fails: what the Board holds, which rows say On, what the toasts said, the Board in front */
+      const seen7 = cap && cap.first ? null : await page.evaluate(() => { const s = hbS();
+        return { n: (s.panels || []).length, panels: (s.panels || []).map(p => p.kind === 'view' ? 'g:' + (p.gal || p.myq || p.id) : 'k:' + p.kind),
+          on: [...document.querySelectorAll('#ig-dock [data-hb-rm][aria-pressed="true"]')].map(b => b.getAttribute('data-hb-rm')),
+          toasts: [...document.querySelectorAll('#toast-root [data-toast-msg]')].map(x => x.getAttribute('data-toast-msg')),
+          front: typeof hbBoardInFront === 'function' ? hbBoardInFront() : null, remote: !!document.querySelector('#ig-dock [data-hb-rm-panel]'), view: state.view, face: hbFace(),
+          presses: (window.__t7 || {}).presses, toastLog: (window.__t7 || {}).log }; }).catch(e => ({ err: String(e && e.message) }));
+      check('7 eight at most: a ninth sends the oldest away, and says so' + at, !!(cap && cap.first), JSON.stringify({ cap, keys, seen: seen7 }));
 
       /* 8 */
       await press('#ig-dock [data-hb-remote]', '8 🎛️ again');

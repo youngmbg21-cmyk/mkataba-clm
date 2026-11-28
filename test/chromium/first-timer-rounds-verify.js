@@ -187,8 +187,11 @@ const DOC = ['WAREHOUSING AND TRANSPORT AGREEMENT', '', '1. SERVICES', 'The Prov
        landing on his words): Create lands on the Dossier, and his first words
        wait in his tab, said there once — the reader flips to it */
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): the Dossier's top is ONE card (pd2CardHtml), its stages the .pd2-spine */
-    const onDossier = await until(P, () => !!document.querySelector('#ig-dock .ds-sp-st, #ig-dock .pd2-card .pd2-spine') && !document.querySelector('#ig-dock .jb-turn') && pdTab() === 'copilot', null, 15000);
-    check(!!onDossier, '4a0 Create lands on the Dossier, not on his words');
+    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you create a new agreement, the [notes] do not
+       appear until the contract is read … add a plan if you want or not then it reads"): Create lands on the new paper's
+       Plan tab, the plan offered and nothing read yet — still not on his words */
+    const onDossier = await until(P, () => !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#ig-dock .jb-turn') && pdTab() === 'plan', null, 15000);
+    check(!!onDossier, '4a0 Create lands on its Plan tab, not on his words');
     await drive(P, () => { if (typeof pdTalkReopen === 'function') pdTalkReopen(); });
     const spoke = await until(P, () => [...document.querySelectorAll('#ig-dock .jb-turn')].some(t => /A few things are still open/.test(t.innerText)), null, 15000);
     const id = await drive(P, () => pdContract() && pdContract().id, null, null);
