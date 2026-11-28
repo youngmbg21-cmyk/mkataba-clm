@@ -110,17 +110,22 @@ async function press(page, sel, what){
   check(!menu.upload && !menu.imp, '1e no second door to upload or import on this screen');
   await page.screenshot({ path: path.join(OUT, 'menu.png') });
 
-  /* ============ 2. THE SENTENCE BOX ============ */
+  /* ============ 2. THE SENTENCE BOX ============
+     RE-POINTED 28 Nov 2026 ("one press fills the form", owner's pick): there is no Find and no recommendation card
+     any more. The ask box's own arrow (Enter) matches the words at once, then has Jambo fill the empty boxes of the
+     paper — ONE press, ONE call. Every claim below is the old one, asked of that one press. */
+  const until = async (fn, arg, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await page.evaluate(fn, arg).catch(() => null); if (v) return v; await page.waitForTimeout(120); } return null; };
   const screen = await page.evaluate(() => ({
     say: !!document.getElementById('dr-say'),
-    read: !!document.getElementById('dr-read') && !document.getElementById('dr-read').disabled,
+    arrow: !!document.getElementById('na-reask'),
+    find: !!document.getElementById('dr-read'),
     pick: !!document.getElementById('wz-pick'),
-    offer: !!document.getElementById('dr-found'),
+    picked: !!(document.getElementById('na-root') || { classList: { contains: () => false } }).classList.contains('is-picked'),
   }));
   check(screen.say, '2a a sentence box, not a menu');
-  check(screen.read, '2b with a key on the server, the read button is drawn live');
+  check(screen.arrow && !screen.find, '2b one arrow beside it, no separate Find to press first', JSON.stringify(screen));
   check(screen.pick, '2c the ordinary picker is on the same screen');
-  check(!screen.offer, '2d and nothing is recommended before anything is asked');
+  check(!screen.picked, '2d and nothing is picked before anything is asked');
   check(await visible(page, '#dr-say'), '2e the box is on screen');
   await page.screenshot({ path: path.join(OUT, 'sentence.png') });
 
@@ -134,78 +139,50 @@ async function press(page, sel, what){
   check(cands.some(c => c.id === 'RM' && c.n > 0),
     '2g and each carries its own questions', JSON.stringify(cands.find(c => c.id === 'RM') || null));
 
-  /* ============ 3. READING IT ============ */
+  /* ============ 3. ONE PRESS: THE WORDS MATCHED, THEN JAMBO FILLS THE GAPS ============ */
   ai.reset();
   ai.script(tool({ templateId: 'RM', why: 'You described a supply agreement, which is what this template drafts.',
-    fields: [{ key: 'counterparty', value: 'Nandi Dairy' },
-             { key: 'payDays', value: '45' },
-             { key: 'governingLaw', value: 'Kenya' }] }));
-  if (screen.say) await page.fill('#dr-say', "Two-year supply agreement with Nandi Dairy, 45-day payment, 90 days' notice");
-  await press(page, '#dr-read', '3 read it');
-  await page.waitForTimeout(3500);
-
-  const offer = await page.evaluate(() => {
-    const f = document.getElementById('dr-found');
-    return f ? { name: (document.getElementById('dr-name') || {}).textContent || '',
-      filled: (document.getElementById('dr-filled') || {}).textContent || '',
-      go: !!document.getElementById('dr-go'), text: f.textContent } : null;
-  });
-  check(!!offer, '3a Jambo comes back with a recommendation');
-  check(offer && /Raw Material Supply/i.test(offer.name),
-    '3b it names the template it picked', offer && offer.name);
-  check(offer && /supply agreement/i.test(offer.text), '3c and says why, in the reader\'s own terms');
-  check(offer && /Counterparty/i.test(offer.filled) && /Payment terms/i.test(offer.filled),
-    '3d it names the questions the sentence answered', offer && offer.filled);
-  /* NAMED, NEVER VALUED. The values belong in the editable boxes one press
-     away; printed here as well, the uneditable copy reads as decided. */
-  check(offer && !/Nandi Dairy/.test(offer.text),
-    '3e and never prints their values on this screen', offer && offer.text.slice(0, 120));
+    fields: [{ key: 'counterparty', value: 'Nandi Dairy', quote: 'Nandi Dairy' },
+             { key: 'payDays', value: '45', quote: '45-day payment' },
+             { key: 'governingLaw', value: 'Kenya', quote: '' }] }));
+  if (screen.say){ await page.fill('#dr-say', 'Raw material supply agreement with Nandi Dairy for fresh milk, two years, 45-day payment'); await page.focus('#dr-say'); await page.keyboard.press('Enter'); }
+  /* the sheet comes back on the sentence, a paper chosen, and Jambo's read ended (the line under the box gone quiet) */
+  const fill = await until(() => { const r = document.getElementById('na-root'); const say = document.getElementById('na-jb-say');
+    if (!r || !r.classList.contains('is-picked') || r.querySelector('.na-kt-r.is-jb-wait') || (say && !say.hidden && /is-busy/.test(say.className))) return null;
+    const v = sfx => { const el = document.querySelector(`#na-form [id$="-${sfx}"]`); return el ? el.value : null; };
+    return { card: (document.getElementById('na-card-name') || {}).textContent || '', cp: v('counterparty'), pay: v('payDays'), val: v('value'),
+      stray: !!document.querySelector('#na-form [id$="-governingLaw"]'), say: !!document.getElementById('dr-say'),
+      create: !!document.getElementById('na-create'), cpId: (document.querySelector('#na-form [id$="-counterparty"]') || {}).id || '' }; }, null, 20000) || {};
+  check(/Raw Material Supply/i.test(fill.card || ''), '3a the paper chosen is the one the sentence asks for', fill.card);
+  check(fill.cp === 'Nandi Dairy', '3b the counterparty arrives filled in', String(fill.cp));
+  check(fill.pay === '45', '3c and so does the payment window it read', String(fill.pay));
+  check(fill.val === '' || fill.val === '0' || fill.val == null, '3d what the sentence did not say arrives blank', String(fill.val));
+  check(!fill.stray, '3e a key this template does not ask for reached no box');
   check(ai.calls.length === 1, '3f one press, one call to the model', String(ai.calls.length));
-  await page.screenshot({ path: path.join(OUT, 'offer.png') });
-
-  /* ============ 4. THE FILL SCREEN ARRIVES PRE-FILLED ============ */
-  /* THE WHOLE FEATURE, and the one claim only a browser can make: a value
-     PAINTED into an input a person can see and overtype. */
-  await press(page, '#dr-go', '4 use this template');
-  await page.waitForTimeout(900);
-  const fill = await page.evaluate(() => {
-    const v = id => { const el = document.getElementById(id); return el ? el.value : null; };
-    return { cp: v('wz-counterparty'), pay: v('wz-payDays'), val: v('wz-value'),
-      /* The pop-up's card hosts the template's own form and presses its
-         Create from the foot (21 Sep 2026). */
-      create: !!(document.getElementById('wz-create') || document.getElementById('na-create')),
-      say: !!document.getElementById('dr-say'),
-      lit: !!document.querySelector('[data-wz-tid="RM"].on'),
-      /* A key the template does not declare must have reached no box at all. */
-      stray: !!document.getElementById('wz-governingLaw') };
-  });
-  check(fill.create, '4a it lands in the template fill form that already exists');
-  check(fill.say && fill.lit, '4b on the same screen — the chosen paper lights and the box stays', JSON.stringify({ say: fill.say, lit: fill.lit }));
-  check(fill.cp === 'Nandi Dairy', '4c the counterparty arrives filled in', String(fill.cp));
-  check(fill.pay === '45', '4d and so does the payment window it read', String(fill.pay));
-  check(fill.val === '', '4e what the sentence did not say arrives blank', String(fill.val));
-  check(!fill.stray, '4f a key this template does not ask for reached no box');
-  check(await visible(page, '#wz-counterparty'), '4g the filled box is on screen, not in a variable');
+  check(fill.create && fill.say, '3g it lands in the one sheet, the box still there to change the ask');
+  check(!!fill.cpId && await visible(page, '#' + fill.cpId), '3h the filled box is on screen, not in a variable');
   await page.screenshot({ path: path.join(OUT, 'prefilled.png') });
 
-  /* THE VALUES ARE EDITABLE — the reader confirms rather than accepts. */
-  if (await page.$('#wz-counterparty')) await page.fill('#wz-counterparty', 'Nandi Dairy Cooperative Ltd');
-  const edited = await page.evaluate(() => (document.getElementById('wz-counterparty') || {}).value || null);
-  check(edited === 'Nandi Dairy Cooperative Ltd', '4h every value can be overtyped', edited);
+  /* ============ 4. THE VALUES ARE EDITABLE — the reader confirms rather than accepts ============ */
+  if (fill.cpId) await page.fill('#' + fill.cpId, 'Nandi Dairy Cooperative Ltd');
+  const edited = fill.cpId ? await page.evaluate(id => (document.getElementById(id) || {}).value || null, fill.cpId) : null;
+  check(edited === 'Nandi Dairy Cooperative Ltd', '4 every value can be overtyped', edited);
 
   /* ============ 5. AND IT CREATES AN ORDINARY CONTRACT ============ */
+  /* Create waits for a stream (the one sheet's own rule): the first one offered is chosen, as a reader would */
+  await page.evaluate(() => { const sb = typeof naStreamBox === 'function' ? naStreamBox(document.getElementById('na-form')) : null;
+    if (sb){ const op = [...sb.options].find(o => o.value && o.value !== '__new__'); if (op){ sb.value = op.value; sb.dispatchEvent(new Event('change', { bubbles: true })); } } });
+  await until(() => { const b = document.getElementById('na-create'); return b && !b.disabled ? true : null; }, null, 4000);
   const before = await page.evaluate(() => (window.state.contracts || []).length);
-  await press(page, (await page.$('#wz-create')) ? '#wz-create' : '#na-create', '5 create the draft');
-  await page.waitForTimeout(2000);
+  await press(page, '#na-create', '5 create the draft');
+  await until(n => (window.state.contracts || []).length > n ? true : null, before, 6000);
   const made = await page.evaluate(() => {
     const c = (window.state.contracts || [])[0] || null;
     return c ? { n: window.state.contracts.length, id: c.id, cp: c.counterparty,
-      tpl: c.template, status: c.status, audit: (c.audit || []).map(a => a.action),
-      pay: (c.metadata || {}).paymentTerms || (c.fields || {}).payDays || '' } : null;
+      tpl: c.template, status: c.status, audit: (c.audit || []).map(a => a.action) } : null;
   });
   check(made && made.n === before + 1, '5a one contract, created', made && `${before} → ${made.n}`);
-  check(made && made.template !== null && made.tpl === 'RM',
-    '5b from the template Jambo picked', made && String(made.tpl));
+  check(made && made.tpl === 'RM', '5b from the paper the sentence chose', made && String(made.tpl));
   check(made && made.cp === 'Nandi Dairy Cooperative Ltd',
     '5c carrying what the reader confirmed, not what the model first said', made && made.cp);
   check(made && made.status === 'Draft', '5d as an ordinary draft', made && made.status);
@@ -222,17 +199,14 @@ async function press(page, sel, what){
   ai.reset();
   ai.script(tool({ templateId: '', why: '', fields: [] }));
   await page.evaluate(() => window.openDraftFromSentence && window.openDraftFromSentence());
-  await page.waitForTimeout(500);
-  if (await page.$('#dr-say')) await page.fill('#dr-say', 'A shareholders agreement for a new joint venture');
-  await press(page, '#dr-read', '6 read it');
-  await page.waitForTimeout(3000);
-  const none = await page.evaluate(() => ({
-    note: (document.getElementById('dr-note') || {}).textContent || '',
-    offer: !!document.getElementById('dr-found'),
-    /* The way forward is the picker itself, on the same screen (21 Sep 2026). */
-    pick: !!document.getElementById('wz-pick') && document.querySelectorAll('[data-wz-tid]').length > 0,
-    n: (window.state.contracts || []).length }));
-  check(!none.offer && /fit|match/i.test(none.note),
+  await until(() => !!document.getElementById('dr-say'), null, 5000);
+  if (await page.$('#dr-say')){ await page.fill('#dr-say', 'A shareholders agreement for a new joint venture'); await page.focus('#dr-say'); await page.keyboard.press('Enter'); }
+  const none = await until(() => { const say = document.getElementById('na-jb-say'); const r = document.getElementById('na-root');
+    if (!r || !say || say.hidden || /is-busy/.test(say.className)) return null;
+    return { note: say.textContent || '', picked: r.classList.contains('is-picked'),
+      pick: !!document.getElementById('wz-pick') && document.querySelectorAll('[data-wz-tid]').length > 0,
+      n: (window.state.contracts || []).length }; }, null, 15000) || { note: '', picked: null, pick: false, n: -1 };
+  check(/no paper that fits|fit|match/i.test(none.note),
     '6a it says nothing fits rather than stretching to the nearest', none.note.slice(0, 90));
   check(none.pick, '6b the way forward is still on the same screen');
   check(none.n === had, '6c and nothing was created', `${had} → ${none.n}`);

@@ -154,7 +154,10 @@ const check = (name, pass, detail) => {
     check('6a the window\'s "show me signed contracts" narrows the map and stays', !!win && (await onExplorer()) && !!m6 && m6.join() === signedIds.join(), JSON.stringify({ win: !!win, at: await where(), map: m6 }));
     await page.evaluate(() => { try { closeAI(); } catch (_){} });
 
-    check('7b nothing was asked of a model', (await page.evaluate(() => window.__ai.length)) === 0, JSON.stringify(await page.evaluate(() => window.__ai)));
+    /* RE-POINTED 28 Nov 2026 ("one press fills the form", owner's pick): 4d's draft is a person's asking press, and that
+       press asks Jambo ONCE to fill the form's empty boxes (ai/draft). Every "show me" here still asks no model. */
+    const calls7 = await page.evaluate(() => window.__ai.slice());
+    check('7b nothing was asked of a model but the draft\'s one fill', calls7.every(p => p === 'ai/draft') && calls7.length <= 1, JSON.stringify(calls7));
     check('7c no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     check('the run stopped', false, e && e.message);
