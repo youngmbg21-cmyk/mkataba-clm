@@ -6,8 +6,8 @@
      A  "tell me more about …" typed beside the Board: the Board draws the subject, free, and Jambo explains it — one call
      B  the next questions stand under Jambo's words, not above them on the Board's line
      C  "more" carries the answer on in the chat, the chart left as it is — one call more
-     D  the Needs you card: Hide folds it to its head (count kept), a refresh keeps it, Show opens it,
-        a door onto the card ("Show all") opens it first; photographed at the owner's three screens
+     D  the Needs you card: the minimise arrow on its head (re-pointed 28 Nov 2026, f1250) — a kept fold folds it to its
+        head (title and count kept), a press on the arrow opens it
      E  no page errors
    Run: node test/chromium/both-halves-and-fold-verify.js */
 const fs = require('node:fs');
@@ -91,14 +91,22 @@ const deliver = (answer, ids) => [{ type: 'tool_use', id: 'tu_w', name: 'deliver
     for (const [w, hh] of SCREENS){ await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(350); await page.screenshot({ path: path.join(OUT, `A-drawn-and-explained-${w}x${hh}.png`) }); }
     await page.setViewportSize({ width: 1440, height: 780 });
 
-    /* RE-POINTED 21 Nov 2026 (P-39, the Board as drawn: Needs you has no Hide): the card is never folded on the Board —
-       no Hide button is drawn, and a fold kept from before is not honoured (else the rows would be lost with no Show) */
-    console.log('\nD · the Needs you card stands open, with no Hide (as drawn)');
+    /* RE-POINTED 28 Nov 2026 (owner, 27 Nov 2026: "Add a feature to minimize needs chart in the board page"; f1250 reverses
+       P-39's "no Hide"): the new look's Needs you head ends in ONE minimise arrow ([data-nd-fold]); a fold kept from before
+       folds the card to its head — title and count stay, the rows go — and a press on the arrow opens it again */
+    console.log('\nD · the Needs you card folds on the arrow at its head');
     await page.evaluate(() => { intel.history = []; hbS().path = []; hbS().ndFold = true; hbSave(); hbPaintBoard(); });
-    const D = await until(() => { const c = document.getElementById('hm-agents'); return c && c.getClientRects().length
-      ? { fold: c.querySelectorAll('[data-nd-fold]').length, folded: c.classList.contains('is-folded'), hidden: !!(document.getElementById('nd-main') || {}).hidden } : null; });
-    check('D1 no Hide on the Board\'s Needs you, as drawn', !!D && D.fold === 0, JSON.stringify(D));
-    check('D2 a fold kept from before does not hide the rows (there is no Show to bring them back)', !!D && !D.folded && !D.hidden, JSON.stringify(D));
+    const D = await until(() => { const c = document.getElementById('hm-agents'); if (!(c && c.getClientRects().length)) return null;
+      const m = document.getElementById('nd-main'), a = c.querySelector('[data-nd-fold]');
+      return { fold: c.querySelectorAll('[data-nd-fold]').length, arrow: !!(a && a.classList.contains('nd-fold-arrow')), expanded: a && a.getAttribute('aria-expanded'),
+        folded: c.classList.contains('is-folded'), hidden: !m || !!m.hidden || !m.getClientRects().length,
+        title: ((c.querySelector('.hb-ct') || {}).textContent || '').trim(), count: ((c.querySelector('.hb-cs') || {}).textContent || '').trim() }; });
+    check('D1 the Board\'s Needs you head carries one minimise arrow, no Hide button', !!D && D.fold === 1 && D.arrow, JSON.stringify(D));
+    check('D2 a fold kept from before folds the card to its head: title and count stay, the rows go', !!D && D.folded && D.hidden && D.expanded === 'false' && !!D.title && !!D.count, JSON.stringify(D));
+    await page.click('#hm-agents [data-nd-fold]');
+    const D3 = await until(() => { const c = document.getElementById('hm-agents'), m = document.getElementById('nd-main');
+      return c && !c.classList.contains('is-folded') && m && !m.hidden && m.getClientRects().length ? { folded: false, kept: !!hbS().ndFold } : null; });
+    check('D3 a press on the arrow opens it again, and the Board keeps it open', !!D3 && !D3.kept, JSON.stringify(D3));
     await page.evaluate(() => { hbS().ndFold = false; hbSave(); });
     check('D9 nothing spent', ai.calls.length === 2, `${ai.calls.length}×`);
 

@@ -102,13 +102,16 @@ const WALK_DATA_RE = /\b(my|our|this|the|mina|vår|våra|det här|detta)\b[\s\S]
 const WALK_APP_RE = /\b(hati|the app|this app|jambo|handbook|this page|that page|the page|screen|button|menu|settings|inställningar|appen|handboken)\b/i;
 /* "walk me through Value by counterparty" (a Board card's own title, carried by its Walk me through this) is a lesson
    too: words after the lead that name data, or a chart's own title, are enough — never a bare "teach me" */
+/* "one by one" is how to walk, not a chart's "by" ("walk me through them one by one" on Explorer is the map's own tour of
+   what it has lit, intel.walk) */
+const WALK_ONE_BY_ONE_RE = /\b(?:one by one|one at a time|en och en|en efter en|en i taget)\b/gi;
 const WALK_CHART_RE = /\b(?:by|per|vs\.?|versus|over time|this chart|the chart|figures?|kpis?|value|money|stages?|status|ending|risk)\b/i;
 function walkAsked(q){
   const t = String(q == null ? '' : q).trim(); if (!t || t.length > 300) return false;
   if (!WALK_LEAD_RE.test(t) || WALK_DO_RE.test(t) || WALK_APP_RE.test(t)) return false;
   const rest = t.replace(WALK_LEAD_RE, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   if (!rest) return false;
-  return WALK_DATA_RE.test(t) || WALK_CHART_RE.test(rest);
+  return WALK_DATA_RE.test(t) || WALK_CHART_RE.test(rest.replace(WALK_ONE_BY_ONE_RE, ' '));
 }
 
 /* ---------------- ONE DECIDER FOR EVERY BOX (owner, 27 Nov 2026) ----------------
@@ -118,7 +121,9 @@ function walkAsked(q){
    contract opens, a list of contracts opens on its page, a question is answered in words). A LIST IS NOT A CHART:
    "show me signed contracts", "show me all imports", "show me MK-103", "show me the guide" stay the places'. */
 const SHOW_LEAD_RE = /^\s*(?:please\s+|can you\s+|could you\s+|now\s+)?(?:show me|show us|show|display|draw|plot|chart|graph|visa mig|visa oss|visa|rita)\b/i;
-const CHART_ASK_RE = /\b(?:charts?|graphs?|plot|bars?|pie|donut|ring|timeline|trend|over time|month by month|by (?:value|count|stage|status|stream|value stream|folder|counterparty|customer|supplier|party|type|kind|owner|month|quarter|year|risk|side|whose|due|who pays)|per (?:month|quarter|year|stream|stage|counterparty|customer|supplier|party)|split|break ?down|distribution|share of|compare|comparison|versus|vs\.?|top \d+|top (?:five|ten|three)|biggest|largest|smallest|total value|kpis?|key figures|diagram|stapel\w*|cirkel\w*|per (?:månad|kvartal|år|värdeström|motpart|skede|risk\w*|vems?|förfall\w*)|fördelning|jämför|största|minsta|nyckeltal)\b/i;
+/* "a distribution agreement" names a KIND of paper, never a chart ("Distribution agreement Nordkap sent us" opens New
+   agreement on Their paper, one-door 8) */
+const CHART_ASK_RE = /\b(?:charts?|graphs?|plot|bars?|pie|donut|ring|timeline|trend|over time|month by month|by (?:value|count|stage|status|stream|value stream|folder|counterparty|customer|supplier|party|type|kind|owner|month|quarter|year|risk|side|whose|due|who pays)|per (?:month|quarter|year|stream|stage|counterparty|customer|supplier|party)|split|break ?down|distribution(?!\s+(?:agreements?|contracts?|deals?|partners?|avtal))|share of|compare|comparison|versus|vs\.?|top \d+|top (?:five|ten|three)|biggest|largest|smallest|total value|kpis?|key figures|diagram|stapel\w*|cirkel\w*|per (?:månad|kvartal|år|värdeström|motpart|skede|risk\w*|vems?|förfall\w*)|fördelning|jämför|största|minsta|nyckeltal)\b/i;
 const SHOW_MEASURE_RE = /\b(?:value|values|money|worth|exposure|renewals?|ending|ends?|expir\w*|due|duties|obligations?|risks?|risky|stages?|status(?:es)?|pipeline|kpis?|figures|numbers|payment days|days to sign|värde|pengar|förnyelser|löper ut|åtaganden|risker|skeden)\b/i;
 /* how-to and where-is are the Handbook's and the places': never a chart */
 const CHART_NOT_RE = /\b(?:how (?:do|can|to|should)|where (?:is|are|can|do)|hur (?:gör|kan|ska)|var (?:är|finns|kan)|lens|linsen|lins)\b|\b[A-Z]{2,5}-[A-Za-z0-9-]*\d/i;
