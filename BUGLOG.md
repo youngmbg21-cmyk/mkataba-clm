@@ -23336,3 +23336,9 @@ Not proved: a review link may request a signing code; same-name signers' badge; 
 - Fixed R7-12: a mark on the paper is put only by the signer it is for, as a real image (srvSignSpotRefusal); a restart clears them all.
 - Fresh eyes on the fixes found five, all fixed: a tracked deletion read as unchanged, a second address taking over a signer's link, a restart refused over filled marks, adding a signer's own address retiring their link, and two refusals English-only (SRV_MSG_PATTERN).
 - Left as it is, said to the owner: a signed copy this server cannot read (a PDF, a scan) still rests on the page's comparison (no PDF reader on the server); a record born signed is not asked the turn (the born-signed guards stand).
+
+## GitHub's checks on round 7's merge (29 Nov 2026, checked after the merge)
+- Fixed: f904 — round 7's "not named on the signing order" refusal was written in two pieces, so the server-sentence table could not find it; one sentence now.
+- Fixed (red since round 6): f133 F-C — its clean-up cleared a stored standards review by a save, which R6-5 now (rightly) keeps; the clean-up plants the record instead.
+- Fixed (red since round 5): f335 (8) — R5-15's hold refusal pushed the "Releasing a hold" sentence past the stretch of code the test reads; the stretch widened, the rule unchanged.
+- Open: 19 browser checks red on GitHub (sign-links, paper-terms-frozen, renewal-decision, alert-me-when, round5-new-look, desk-comes-back, parties-and-contracts-as-drawn, refile-a-contract, home-first, home-prepared-by-copilot, every-door-lands-on-home, settings-tabs, redline-here-sign-there, duties-map, signers-and-party, live, parties-and-people, agents-do-the-work, chase-many); rounds 5 and 6's runs were red too. Many set up contracts the stricter rules now refuse (a status "Signed" saved with no signature).

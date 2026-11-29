@@ -1306,8 +1306,7 @@ function srvOurTurnRefusal(prev, c, user) {
     : mail(x) ? mail(x) === mail(user)
     : !!String(x.name || '').trim() && String(x.name || '').trim() === String(user.name || '').trim();
   const mine = plan.find(x => x.party !== 'counterparty' && !x.signed && isMe(x));
-  if (!mine) return 'You are not named on this contract’s signing order, so you cannot sign it for our side. '
-    + 'Ask whoever runs the signing to add you, or the person named to sign.';
+  if (!mine) return 'You are not named on this contract’s signing order, so you cannot sign it for our side. Ask whoever runs the signing to add you, or the person named to sign.';
   const waiting = plan.find(x => x !== mine && !x.signed && srvSignStep(x) < srvSignStep(mine));
   if (waiting) return `It is not your turn to sign yet — ${waiting.name || 'an earlier signer'} signs before you on the agreed order.`;
   return null;
