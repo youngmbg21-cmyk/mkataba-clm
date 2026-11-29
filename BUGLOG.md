@@ -23398,3 +23398,21 @@ Not proved: typed "fill in" on a signed contract (pdFillGo asks no pd2Sealed); a
 - Fixed on the way: f133 had been red on main since round 6 — its cleanup saved the standards review off MK-B2, which only the server may now do; it plants it instead.
 - Re-pointed: f580 (1) (the page's copy over stored words is not sealed), f72, f55, f1288 fe2 (Send again mails the record's people, with this server's address).
 - Left as is, said to the owner: on a paper built from a template the sealed words are still the page's drawing (now checked and fingerprinted by the server); an unlinked or re-filed signed paper is refused, so a signed paper filed under the wrong agreement needs an admin to fix it by hand.
+## Deep Check round 9 — found, not yet fixed (29 Nov 2026, The Send screen)
+Each has a test that fails on today's code (test/f1298-deep-check-r9-*, fe-r9-*). Fixes wait for "Deep Check: fix round 9".
+- R9-1 (Medium): POST /api/shares skips its trail line when any Shared line is under 2 minutes old; the page writes its own after the route. Fix: the route writes every send's line; the page adds the very same line. (r9-1-second-send-no-history)
+- R9-2 (Serious): PUT /api/shares/:token/payload never asks shareExpired. Fix: refuse a round onto an expired link. (r9-2-round-onto-expired-link)
+- R9-3 (Medium): /resend and runShareNudges mail a signing link held for its turn. Fix: both ask signerTurn first. (r9-3-held-link-mailed-early)
+- R9-4 (Medium): runShareNudges stamps reminded_at without waiting for the provider. Fix: stamp when it went (or queued in the outbox). (r9-4-reminder-stamped-unsent)
+- R9-5 (Medium): /resend writes no trail line. Fix: the route writes it. (r9-5-resend-no-history)
+- R9-6 (Small): the Word channel is not asked for an address. Fix: 400 as email. (r9-6-word-send-to-nobody)
+- R9-7 (Small): the route's line names status/advise/history links "Negotiation". Fix: one kind word per purpose. (r9-7-trail-names-wrong-kind)
+- R9-8 (Serious): shareSendExtras logs "Sent to" and counts sent whatever emailSent said. Fix: count and say what really happened. (r9-8-extra-people-said-sent)
+- R9-9 (Medium): negoFoldOwnFirstSend runs and saves before the POST; a refusal leaves it. Fix: undo the fold on refusal, say it only once the send reached them. (r9-9-fold-before-refused-send)
+- R9-10 (Medium): shareState calls an email/Word link with no sent_at 'sent'; counterpartySeenState and the Shares rows read it. Fix: 'unsent'/'held' states; readers skip what never went. (r9-10-never-sent-reads-sent)
+- R9-11 (Medium): mShareCreate hands nothing over. Fix: one hand-over the dialog and the phone share. (r9-11-phone-send-hands-nothing)
+- R9-12 (Serious, fresh eyes): srvReminderMail lists every pending change of ours on the stored record. Fix: only what the link's own copy carries. (fe-r9-reminder-names-held-asks)
+- R9-13 (Serious, fresh eyes): hand-over letters name a code-named deal by its real name. Fix: srvTheirNameOf. (fe-r9-handover-letters-real-name)
+- R9-14 (Medium, fresh eyes): /resend on a declined, archived or signed deal. Fix: the nudge's own "deal is over" check. (fe-r9-resend-deal-over)
+- R9-15 (Medium, fresh eyes): the duty chase is stamped and trailed by the page before and whatever the mail did; "firm" from the request. Fix: the route stamps and trails on delivery, firmness from the stored stamp. (fe-r9-chase-said-unsent)
+- R9-16 (Medium, fresh eyes): POST /api/shares with no contract, or one not stored, mails anyone. Fix: refuse. (fe-r9-send-about-nothing)
