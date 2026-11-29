@@ -100,7 +100,7 @@ A slip here can show one client's data to the wrong person.
 |---|---|---|---|---|
 | 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ☑ 29 Nov 2026 |
 | 7 | Sign links and the signing route | Who signs, in what order, links bound to the route, review links cannot sign, signing on the paper | SIGN LINKS, SIGNERS; WHO SIGNS, ON THE WORKING PAPER; SIGNING ON THE PAPER; REDLINE HERE, SIGN THERE | ☑ 29 Nov 2026 |
-| 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ☐ |
+| 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ◐ 29 Nov 2026 |
 
 ### Group 3 — Sending and the other side
 
@@ -294,3 +294,25 @@ Fresh eyes found R7-1, R7-2, R7-3, R7-4, R7-5 and R7-6 on their own too, and add
 Round 1's note "left for round 7" (a signature's maker asked only on 'session-authenticated') was closed by R5-4.
 - OWNER'S RULINGS (29 Nov 2026, "with your recommendations"): R7-2 a colleague not on the signing order does not sign for our side; R7-3 only a signing link signs (links stored before purposes, only if bound).
 - FIXED 29 Nov 2026 ("Deep Check: fix round 7"): R7-1 … R7-12. Tests in the passing set as f1293-deep-check-*. Fresh eyes on the fixes found five more, all fixed (a tracked deletion read as same, a second address taking over a link, a restart refused over filled marks, a signer's own address retiring their link, two refusals English-only). Reversed: f897's "a signing share to a stranger's email stays unbound". Left as is, said to the owner: an unreadable signed copy (PDF) still rests on the page's reading; a record born signed is not asked the turn.
+
+### Round 8 — After signing (found 29 Nov 2026, ◐)
+Found R8-1 … R8-15; fixed none yet. Tests in test/deep-check/ (r8-*, fe-r8-*), each failing on today's code. Details in BUGLOG.md, "Deep Check round 8 — found, not yet fixed".
+How it was hunted: every way a record becomes sealed (their link last, our save last, the overnight catch-up, a copy filed from outside, an upload) asked "who wrote what the seal binds?"; every field of a sealed record tried in a save; the executed-copy mail and Send again read for addresses, hosts and receipts; the words of record read where HaTi reads a contract.
+- R8-1 Serious — the server seals the copy the PAGE sends (sealPrep.html, its fingerprint, the first-party name, the "Signed & sealed" version), never compared with the stored words: our save carries a copy saying 180 days, Grace signs the 30-day words, the 180-day copy is sealed. (Round 5's left-over.) Asks: on a paper drawn from a template the server cannot draw the copy itself — keep the page's copy there, checked against its own fingerprint, or store the words at the first signature?
+- R8-2 Serious — filing a copy signed outside HaTi keeps the page's `execution` whole: a frozen copy of any words (the Dossier then shows it as the paper), and the page's own seal string.
+- R8-3 Serious — Send again (/distribute) takes the link host and the list of people from the request: Grace mailed "Your copy: https://evil.example/#share=<her live token>", our people a link to the same host, and the executed copy mailed to any address.
+- R8-4 Medium — the executed-copies receipt (c.distribution) is any save's to write: a receipt saved before the last signature stops the server ever sending the copies, and says "delivered"; a later-dated one replaces the server's.
+- R8-5 Medium — a sealed contract's signing steps are un-ticked and re-marked by a save (signerPlan on no frozen list; the "signature taken away" guard asks only unsigned records).
+- R8-6 Medium — a sealed contract's look (company name, footer words on the executed copy) and its list of parties ("Between A, B and C") are rewritten by a save.
+- R8-7 Medium — a signed copy whose words differ is the document of record, but only the overnight reading and duties read it: search, Jambo, Discover and the Dossier's paper read the agreed words. Asks: should the Dossier's paper show the signed copy's words?
+- R8-8 Medium — an uploaded contract is sealed with the fingerprint the page wrote, never measured against the stored file; Verify says valid.
+- R8-9 Serious (fresh eyes) — an uploaded paper that was negotiated is sealed as the original FILE: no agreed words frozen, and the executed mail attaches the original (60 days) while both signed 30. Asks: what is the sealed copy of an edited upload?
+- R8-10 Serious (fresh eyes) — on a template-drawn paper the save carrying the last signature stores its own status Signed, its own hash and its own frozen copy ("THIS AGREEMENT IS VOID…"); nothing reseals it, no copies go.
+- R8-11 Medium (fresh eyes) — /distribute takes each person's side from the request: Grace labelled ours gets our workspace's door and the code-named deal's real name.
+- R8-12 Medium (fresh eyes) — a late seal (overnight catch-up) records the seal's day as the signing day (signedAt, execution.at), frozen for good; only the mail says both days.
+- R8-13 Medium (fresh eyes) — a sealed amendment's kind (relation) is on no frozen list and no trail: relabelled a side-letter, the agreement it extended counts expired again. Asks: refuse, or allow and record?
+- R8-14 Medium (fresh eyes) — Verify seal for a reader without money rights recomputes without the value and calls an untouched sealed contract tampered.
+- R8-15 Small (fresh eyes) — seven after-signing refusals have no Swedish (executed freeze, one-party freeze, hold freeze, "signed by its signers", who runs the signing, delete executed, /distribute "not executed yet").
+Not proved / for the owner: a typed "fill in" on a signed contract reaches Fill in's one door (pdFillGo), which asks nothing of a sealed paper itself (needs the browser to prove); a sealed amendment's amends items and valueSetHere not frozen (moves the parent's "as amended" reading); c.signatory not frozen (printed where no signatures are kept); their signature arriving while on hold waits for a page to open; the executed and progress mails are English only (said on purpose in the code); the Word file of a signed contract not read.
+Fresh eyes added R8-9 … R8-15 and found holding: the executed freeze over wording, value, name, party, dates, changes, rounds, versions, fills, marks, signed copy, pay; the half-signed freeze; no delete of a signed contract; both sides needed to seal; never resealed; held records skipped overnight; staff mail carries no token; their page gets only the day executed; Verify agrees for server-sealed copies with money rights.
+
