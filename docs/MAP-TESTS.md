@@ -505,6 +505,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - f256, signing-on-paper-verify.
 
 ## REDLINE HERE, SIGN THERE — A FILE THEY SIGN (js/outside.js, both hosts)
+- (29 Nov 2026) f1297-server-reads-a-signed-copy-like-the-page (red at the parent, 3 of 3): the server reads the agreed Word file as the page does — their company beside the title is design, a filled blank is an answer (ohAgreedLines, ohIsTitleLine, the blank reader required on the server); a real changed word still differs. f389 2h reversed in place.
 - f388, f389, f342 (7)(8), f654, f655, redline-here-sign-there, signed-copy-differs, import-contracts verify.
 
 ## NEGOTIATE — FOLDED INTO HOME, AND ITS PAGE (the engine)

@@ -341,7 +341,7 @@ The route's signer printed under each line, "signs 1st" by step (`pagesSignNth`)
 ## SIGNING ON THE PAPER
 A MARK IS NOT SIGNING: `c.signSpots` touches no signature/status/seal, never travels; on a CLAUSE ID; "spots still to fill" in `signBlockers`; painted after canvas (`wireDocCanvas`), not sealed in; in EXECUTED_IMMUTABLE; filled only by its signer (`srvSignSpotRefusal`).
 ## REDLINE HERE, SIGN THERE — A FILE THEY SIGN (js/outside.js, both hosts)
-`contractRef(c)` = `c.contractNo || c.id` PRINTED; `c.id` key forever. `signRouteOf` (absent = inside). Handover (`POST /api/contracts/:id/handover`) freezes wording and route. Filing needs all signatures; the server compares the Word files itself (`srvSignedCopyReading`); changed words: approver/admin + reason (`signedCopy.text`); blanks/numbering no change (`ohBlankHits`, OH_MARKER_RE).
+`contractRef(c)` = `c.contractNo || c.id` PRINTED; `c.id` key forever. `signRouteOf` (absent = inside). Handover (`POST /api/contracts/:id/handover`) freezes wording and route. Filing needs all signatures; the server compares the Word files itself, as the page reads them (`srvSignedCopyReading` → `ohAgreedLines`); changed words: approver/admin + reason (`signedCopy.text`); blanks/numbering no change (`ohBlankHits`, OH_MARKER_RE).
 ## NEGOTIATE — FOLDED INTO HOME, AND ITS PAGE (the engine)
 Every door → `openRedlineWorkbench` (sealed wall, then `negoBlanksAsk`) → Redlines face; page only by name (`{page:true}`) or phone (`rlHomeTakesIt`). Paper follows face (`pdRedShows`); card Send sends that card (`negoHoldOthers`). `renderRedline` draws nothing off `state.view==='redline'` (`pdRedLand`, `_rlPageFor`).
 ## THE TRACKED-CHANGES COLUMN

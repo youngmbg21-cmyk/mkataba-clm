@@ -23355,3 +23355,10 @@ Not proved: a review link may request a signing code; same-name signers' badge; 
   was written as two joined pieces of text on the server, so the check that every Swedish-translated server sentence
   really exists (f904) could not find it and failed on main too. The words a person sees were the same; the sentence
   is now one piece of text, which is what the translation lookup reads.
+
+- Fixed (29 Nov 2026, PR #1095; red on main since Deep Check round 7): a copy signed outside HaTi could not be filed —
+  the server called its words different although the filing screen had just said "Same wording as agreed". The
+  server's own reading lacked two of the page's rules: their company's name beside the document's title is design,
+  and a blank they filled in is an answer, not a change (the blank reader only existed in the browser). Both rules now
+  live once in the shared outside-signing file and the server reads through them; a real changed word is still caught.
+  Test f1297; f389's old control (which described the gap) reversed.

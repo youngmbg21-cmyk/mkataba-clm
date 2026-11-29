@@ -76,7 +76,7 @@ const { ASK_KINDS, ASK_STATES, ASK_WHY_MAX, askLapsed, askSamePerson, askRuleTo,
    whether a file is out for signature or what its number is. */
 const { isWorkingId, contractRef, signRouteOf, handoverOf, handoverActive,
   handoverReminderKey, handoverStillLiveDue, handoverDays, HANDOVER_FROZEN,
-  HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn, outsideCompare } = require('../js/outside.js');
+  HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn, outsideCompare, ohAgreedLines } = require('../js/outside.js');
 /* WHO DOES WHAT (owner, 22 Nov 2026): the one reading both sides tick — the same file the browser loads */
 const { dutyPayload, dutyTickRefusal, dutyTickSet, dutyReading } = require('../js/dealduties.js');
 const NB = require('../js/notebook.js');   // the notebook's cutter and status, both hosts
@@ -2914,7 +2914,9 @@ function srvSignedCopyReading(prev, sc) {
   const signed = srvFileWords(sc && sc.file && sc.file.fileId);
   if (agreed == null || signed == null) return null;
   let same = false;
-  try { same = !!(outsideCompare(agreed, signed, {}) || {}).same; } catch (_) { same = srvSameWords(agreed, signed); }
+  /* the agreed lines as the page reads them — its title marked by the one shared rule, so their company beside the
+     document's name is design, not a different word (ohAgreedLines, js/outside.js) */
+  try { same = !!(outsideCompare(ohAgreedLines(agreed, prev && prev.name), signed, {}) || {}).same; } catch (_) { same = srvSameWords(agreed, signed); }
   return { same, text: signed.trim() };
 }
 /* The agreed Word file, kept in the files table so it can be sent again and

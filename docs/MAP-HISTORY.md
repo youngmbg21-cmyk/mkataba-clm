@@ -41843,3 +41843,17 @@ The main reasons: work was tested only where it was built, the same thing is dra
 not always know older rules, and tests asked "does it work?" more than "can the wrong person do it?". The owner
 asked for the check to be added: before any new feature or change is called done, list who must NOT be able to see
 or do it, check each refusal everywhere the thing appears, and prove each with a test that fails without it.
+
+## REDLINE HERE, SIGN THERE — A FILE THEY SIGN — the server reads a signed copy as the page does (29 Nov 2026)
+Found while merging PR #1095, red on main since Deep Check round 7: filing a copy signed outside HaTi was refused as
+"different words" although the filing screen said "Same wording as agreed". R7-6 rightly made the server read both
+Word files itself, but it compared the handed-over file's raw lines, without two rules the page applies: (1) the
+document's TITLE may carry their company's name (their template) — the page marks the first line a title, the server
+did not; (2) a BLANK they filled is an answer — the blank reader (upHits, js/uploadblanks.js) existed only in the
+browser, so the server saw no blanks and every filled-in copy differed. Measured on the browser check's own words:
+before, both filings read different; after, the same (3 blanks filled on the second). One rule, two hosts:
+ohIsTitleLine / ohAgreedLines in js/outside.js (the page's outsideAgreedParas asks the same rule), and ohBlankHits
+requires the same reader where the page's global is absent. A real changed word still differs (f1297's control).
+f389's 2h control ("without the panel's reader no blank is read") described exactly the defect and is reversed.
+Also in the same merge: the "not named on the signing order" refusal was two joined strings, so f904 could not
+find it for the Swedish lookup — one literal now.

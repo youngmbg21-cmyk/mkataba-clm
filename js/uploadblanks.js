@@ -721,6 +721,8 @@ function uploadBlankPaint(key, value){
   return n;
 }
 
+/* the matcher also reads on the server (js/outside.js's ohBlankHits, the signed-copy check): one rule, two hosts */
+if(typeof module !== 'undefined' && module.exports) module.exports = { upHits, UP_BRACKET_RE, UP_BRACE_RE, UP_RULE_RE };
 if(typeof window !== 'undefined') Object.assign(window, {
   UP_BRACKET_RE, UP_BRACE_RE, UP_RULE_RE, UP_MARKER_RE,
   UP_BLANK_MAX, UP_KEY_MAX, UP_LEAD_WORDS, UP_SKIP_SEL, UP_MARK_CLASS, UP_MADE_ATTR,
