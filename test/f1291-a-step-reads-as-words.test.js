@@ -13,7 +13,7 @@ const vm = require('node:vm');
 const LESSON = fs.readFileSync(path.join(__dirname, '..', 'js/lesson.js'), 'utf8');
 
 function world(){
-  const win = { i18t: k => k, i18tn: (k, n) => k + ':' + n, langLocale: () => 'en-GB', canViewValues: () => true, mayActOn: () => true,
+  const win = { i18t: (k, v) => k + (v ? JSON.stringify(v) : ""), i18tn: (k, n) => k + ':' + n, langLocale: () => 'en-GB', canViewValues: () => true, mayActOn: () => true,
     currentUser: () => ({ id: 'u', role: 'editor', prefs: {} }), hbBook: () => [], getContract: () => null };
   win.window = win; vm.createContext(win); vm.runInContext(LESSON, win, { filename: 'js/lesson.js' });
   return win;
@@ -44,4 +44,33 @@ test('f1291 (3) applied once, where the plan is filled', () => {
 
 test('f1291 (4) a stage never breaks mid-word', () => {
   assert.match(LESSON, /\.lsn-tbl td:not\(:first-child\)\{ white-space:nowrap; overflow-wrap:normal; \}/);
+});
+
+test('f1291 (5) a mark wrapped round bold, or left unclosed, still never reaches the screen', () => {
+  const w = world();
+  assert.equal(w.lessonSayClean('{!**Tomorrow (2026-11-30)**: **MK-470** expires.}'), '**Tomorrow (30 Nov 2026): MK-470 expires.**');
+  assert.equal(w.lessonSayClean('It sits unassigned. {!This one needs attention.}'), 'It sits unassigned. **This one needs attention.**');
+  assert.doesNotMatch(w.lessonSayClean('{!half open and never closed'), /\{/);
+});
+
+test('f1291 (6) a highlight step shows what it highlights, read off the drawing above', () => {
+  const w = world();
+  const board = { type: 'table', head: ['ls_h_agreement', 'ls_h_renews', 'ls_h_decide'], rows: [
+    { k: 'A', cells: [{ t: 'Renewal No. 1 to CUSTOMER INFORMATION REQUEST' }, { lk: 'ls_asks_first' }, { t: '30 Nov' }] },
+    { k: 'B', cells: [{ t: 'PET Bottle & Preform Supply' }, { lk: 'ls_asks_first' }, { t: '31 Jan' }] },
+    { k: 'C', cells: [{ t: 'Something else' }, { lk: 'ls_asks_first' }, { t: '1 Mar' }] }] };
+  const items = w.lessonEchoItems(board, ['PET Bottle & Preform Supply', 'Renewal No. 1 to CUSTOMER INFORMATION REQUEST']);
+  assert.deepEqual(JSON.parse(JSON.stringify(items.map(x => x.label))), ['Renewal No. 1 to CUSTOMER INFORMATION REQUEST', 'PET Bottle & Preform Supply']);
+  assert.equal(items[1].fig, '31 Jan', 'with the drawing\'s own figure');
+  const L = { steps: [{ say: 's', board }, { say: 'look', op: { what: 'highlight', names: ['PET Bottle'] } }] };
+  assert.match(w.lessonEchoHtml(L, 1, 0, 1e9), /class="lsn-echo"[\s\S]*PET Bottle &amp; Preform Supply/);
+});
+
+test('f1291 (7) when a highlight step\'s words fail the check, the plain sentence names its rows', () => {
+  const w = world();
+  const L = { title: 'T', steps: [{ say: 's', board: { type: 'table', rows: [], head: ['ls_h_agreement'] } }, { say: 'in 2 days', op: { what: 'highlight', names: ['MK-470'] } }] };
+  w.lessonPlain(L, [{ i: 1, said: ['2'] }]);
+  assert.match(L.steps[1].say, /ls_plain_lit_names/);
+  const { STRINGS } = require('../js/i18n.js');
+  for (const l of ['en', 'sv']) assert.ok(STRINGS[l].ls_plain_lit_names, l);
 });

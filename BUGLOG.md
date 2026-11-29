@@ -23248,3 +23248,5 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - 2026-11-29 · Fixed · The walk card's "All N steps" button carried a typed ▾ (f385: drawn icons only); it is a drawn chevron now that turns over when the list opens. f922 re-pointed: Jambo's buttons may draw a choice as a link (Stop), the lead is still the one black button.
 
 - 2026-11-29 · Fixed · A walk-through lesson step showed Jambo's chart marks as braces ("{!MK-248 … expires tomorrow, 2026-11-30}") and the date as 2026-11-30; the table under it broke "Executed" as "Execute|d". lessonSayClean (in lessonFill) draws the marks bold and says the date as a date; only a lesson table's name column may wrap anywhere. f1291.
+
+- 2026-11-29 · Fixed · Walk-through: a tone mark wrapped round bold or left unclosed still showed its braces; a highlight step drew nothing of its own (its lit rows sat in the table above) and, when its numbers failed the check, two steps fell back to the same generic sentence. Now the marks are cleaned, a highlight step shows its lit rows with their figures under its sentence, and the fallback names them. f1291.
