@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-4 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-4-copies-receipt-page-word.test.js
+/* DEEP CHECK ROUND 8 — R8-4 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-4-copies-receipt-page-word.test.js
    THE PROMISE: "sent" means sent — the executed copies go out when the last signature lands, and the receipt
    (c.distribution: who got it, delivered or not) is what the server did (the nine flow rules, 8).
    THE FAULT: the receipt is any save's to write. A save made before the last signature carrying a receipt that says
@@ -7,7 +7,7 @@
    server's own the same way. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

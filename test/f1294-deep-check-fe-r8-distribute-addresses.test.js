@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/deep-check/fe-r8-distribute-addresses.test.js
+/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/f1294-deep-check-fe-r8-distribute-addresses.test.js
    THE PROMISE: THE SERVER IS THE WALL — "a route never reads an address from the body"; the executed copies go to the
    parties on the record, the other side gets their own link and never a way into our workspace.
    THE FAULT: Send again (POST /api/contracts/:id/distribute) mails whatever `recipients` the request lists — any
@@ -9,7 +9,7 @@
    R8-3b an address off the record; this is the SIDE of an address that is on it.) */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

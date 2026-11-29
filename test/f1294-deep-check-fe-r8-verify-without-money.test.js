@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/deep-check/fe-r8-verify-without-money.test.js
+/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/f1294-deep-check-fe-r8-verify-without-money.test.js
    THE PROMISE: "Verify seal" agrees for every kind of sealed record — an untouched record is never called tampered.
    THE FAULT: the seal binds the value (sealString: { …, value, valueType, … }), and a reader without money rights is
    sent the contract with `value` and `valueType` taken off (maskContractValues). The Verify seal button is drawn for
@@ -8,8 +8,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto');
-const S = require('./r8-steps');
-const CORE = fs.readFileSync(path.join(__dirname, '../../js/core.js'), 'utf8');
+const S = require('./f1294-deep-check-r8-steps');
+const CORE = fs.readFileSync(path.join(__dirname, '../js/core.js'), 'utf8');
 const fnSrc = (src, name) => { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name + ' exists'); const j = src.indexOf('\n}', i); return src.slice(i, j + 2); };
 /* the browser's own seal string (js/core.js), run as the page runs it */
 const ctx = { isUpload: c => c && c.source === 'upload', FIRST_PARTY: 'Highland Corporate Ltd' }; ctx.window = ctx; vm.createContext(ctx);

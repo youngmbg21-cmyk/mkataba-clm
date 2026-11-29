@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/deep-check/fe-r8-sealed-amendment-relation.test.js
+/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/f1294-deep-check-fe-r8-sealed-amendment-relation.test.js
    THE PROMISE: once a contract is executed nothing that was signed can change — dates included — and a correction is an
    amendment. A signed amendment that moves the end date is what the agreement's term is read by (effExpiryReader on the
    server, effectiveExpiry in the browser: the reminders, the brief, the dashboard's "expired", the calendar).
@@ -9,7 +9,7 @@
    day — with no line on the trail. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

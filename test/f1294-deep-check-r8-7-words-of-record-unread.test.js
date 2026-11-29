@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-7 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-7-words-of-record-unread.test.js
+/* DEEP CHECK ROUND 8 — R8-7 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-7-words-of-record-unread.test.js
    THE PROMISE: a contract filed on a signed copy whose words differ from the agreed ones (accepted by an admin, with a
    reason) has THAT copy as its document of record — `signedCopy.text`, "the signed copy is the document of record"
    (copilotRecordWording).
@@ -8,8 +8,8 @@
    finds nothing, and Jambo answers "thirty days". */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { mkDocx, para } = require('../docxfix');
-const S = require('./r8-steps');
+const { mkDocx, para } = require('./docxfix');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

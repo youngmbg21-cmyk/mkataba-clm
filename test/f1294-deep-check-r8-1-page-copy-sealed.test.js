@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-1 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-1-page-copy-sealed.test.js
+/* DEEP CHECK ROUND 8 — R8-1 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-1-page-copy-sealed.test.js
    THE PROMISE: the sealed copy is the words that were agreed and signed — "HaTi seals" (D4), and a signature is a
    claim about a specific document.
    THE FAULT: the frozen copy the server seals from is the one the PAGE sends (`sealPrep.html`), stamped by the server
@@ -7,7 +7,7 @@
    — it is what the Dossier shows, what the executed email attaches, and what Verify says is untouched. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

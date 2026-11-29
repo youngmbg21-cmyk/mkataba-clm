@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/deep-check/fe-r8-negotiated-upload-seal.test.js
+/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/f1294-deep-check-fe-r8-negotiated-upload-seal.test.js
    THE PROMISE: "HaTi seals" and the frozen copy is THE AGREED WORDS; the executed copies that go to every party carry
    the sealed copy (D4; the nine flow rules, 8). MAP-HISTORY says of an edited upload: "This edited text is what
    versions, Compare and the seal operate on".
@@ -10,7 +10,7 @@
    the agreed words. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

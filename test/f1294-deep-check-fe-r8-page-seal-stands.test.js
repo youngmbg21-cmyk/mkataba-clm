@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/deep-check/fe-r8-page-seal-stands.test.js
+/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/f1294-deep-check-fe-r8-page-seal-stands.test.js
    THE PROMISE: "HaTi seals" (owner, 8 Oct 2026) — the seal, the frozen copy and the 'Signed' status are the server's;
    a browser no longer seals. Where the server cannot draw the copy yet, the record says "Seal waiting" and is sealed
    later (srvSealAfterTheirSignature, runSealCatchUp).
@@ -9,7 +9,7 @@
    at it again (it reads only records not Signed) and no executed copy is ever sent. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

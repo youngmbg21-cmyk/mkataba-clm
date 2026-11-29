@@ -6431,7 +6431,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
          it was given — gone stale if the terms moved since — and is never stamped afresh over the terms as they now stand */
       const src = srvSha256(stable(bare({ ...c.sealPrep, src: undefined, drawnBy: undefined })));
       if (prev && prev.sealPrep && (prev.sealPrep.src === src || stable(bare(prev.sealPrep)) === stable(bare(c.sealPrep)))) c.sealPrep = prev.sealPrep;
-      else { const pp = srvPagePrep(c, c.sealPrep); if (pp) c.sealPrep = { ...pp, src }; else delete c.sealPrep; }
+      else { const pp = srvPagePrep(c, c.sealPrep) || srvPageLook(c.sealPrep); if (pp) c.sealPrep = { ...pp, src }; else delete c.sealPrep; }
     } else if (prev && prev.sealPrep) c.sealPrep = prev.sealPrep;
     else delete c.sealPrep;
   }
@@ -6698,7 +6698,10 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     if (!(isHollow(prev.branding) && isHollow(c.branding)) && stable(prev.branding) !== stable(c.branding)) changed.push('branding');
     if (srvPartiesShape(prev) !== srvPartiesShape(c)) changed.push('parties');
     if (srvStepsSigned(prev) !== srvStepsSigned(c)) changed.push('signerPlan');
-    if (stable(prev.parentId || null) === stable(c.parentId || null) && String(prev.relation || '') !== String(c.relation || '')) changed.push('relation');
+    /* …and, filed under an agreement, it stays filed so (fresh eyes: unlinked in one save, relinked as a side-letter in
+       the next). A signed paper standing alone may still be filed under its agreement once, its kind with it. */
+    if (prev.parentId && stable(prev.parentId) !== stable(c.parentId || null)) changed.push('parentId');
+    else if (String(prev.relation || '') !== String(c.relation || '') && !(!prev.parentId && c.parentId)) changed.push('relation');
     if (changed.length) {
       return res.status(409).json({
         error: `${req.params.id} is executed — ${changed.join(', ')} cannot be changed after signature. Record an amendment instead.`,
@@ -19160,10 +19163,30 @@ function srvSealWanted(c) {
 /* AN UPLOAD WHOSE STORED WORDS ARE NOT ITS FILE'S (Deep Check R8-9): negotiated, its agreed words are what both sides
    signed — sealed as words, never the file as it arrived. An upload whose stored words are the file's own reading (or
    that stores none) is sealed as the file, as before. */
+/* The stored file's own words where this server can read it: a Word file (srvFileWords) or plain text; null otherwise. */
+function srvUploadFileWords(c) {
+  const u = (c && c.upload) || {};
+  const row = u.fileId ? hoFileRow(u.fileId) : null;
+  const data = String((row && row.data) || u.dataUrl || '');
+  const m = data.match(/^data:([^;,]*)(?:;[^,]*)?,(.*)$/s);
+  if (!m) return null;
+  if (/^text\//i.test(m[1])) { try { return Buffer.from(m[2], /;base64/i.test(data.slice(0, data.indexOf(','))) ? 'base64' : 'utf8').toString('utf8'); } catch (_) { return null; } }
+  if (row && /wordprocessingml|msword|\.docx$/i.test(String(m[1]) + ' ' + String(row.name || ''))) return srvFileWords(u.fileId);
+  return null;
+}
+/* the same words, list letters and roman numerals aside too (a Word reader's "(a)", "iv" the file's own text lacks) */
+const srvLooseWords = t => srvWordsOf(t).split(' ').filter(w => w && !/^([a-z]|[ivxlc]{1,5})$/.test(w)).join(' ');
 function srvUploadSealsWords(c) {
   if (!c || c.source !== 'upload' || !String(c.redlineText || '').trim()) return false;
   const words = c.format === 'rich' ? richBodyToSearchText(c.redlineText) : String(c.redlineText);
-  return !srvSameWords(words, (c.upload && c.upload.extractedText) || '');
+  /* …against the FILE'S OWN reading where this server can read it (fresh eyes: the page rewrites extractedText to the
+     agreed words on every accepted change, so that comparison always matched); otherwise any change accepted, any
+     answer filled in, or stored words that are not the reading kept beside them */
+  const file = srvUploadFileWords(c);
+  if (file != null) return srvLooseWords(words) !== srvLooseWords(file);
+  const accepted = (Array.isArray(c.changes) ? c.changes : []).some(x => x && /^(accepted|applied)$/.test(String(x.status || '')));
+  const filled = !!(c.fills && typeof c.fills === 'object' && Object.keys(c.fills).length);
+  return accepted || filled || !srvSameWords(words, (c.upload && c.upload.extractedText) || '');
 }
 /* WHERE THE WORDS ARE STORED, THE SERVER DRAWS THE COPY ITSELF (Deep Check R8-1): a copy the page sent is never what is
    sealed over stored words. Only a paper the page builds from the record (a built-in template, no words stored) keeps the
@@ -19213,9 +19236,17 @@ function srvDrawSealPrep(c) {
     ? { text: lastV.text, canon: lastV.canon, roundN: lastV.roundN, format: lastV.format, body: lastV.body }
     : { text: sealPlainText(rich ? srvFreezeSafe(body) : body), canon: null, roundN: round, format: rich ? 'rich' : 'text', body: c.redlineText };
   if (!ver.canon) ver.canon = ver.text;
+  /* the look worn and the signer's clock, where the page said them (srvPageLook); else the look this paper's stream or
+     company wears today (srvLookOf), so the sealed paper never follows a later change of look */
+  const was = (c.sealPrep && typeof c.sealPrep === 'object') ? c.sealPrep : {};
+  let look = was.branding && was.branding.designId ? { ...was.branding } : null;
+  if (!look && !(c.branding && c.branding.designId)) {
+    try { const lk = srvLookOf(db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID), null, c.folder); if (lk && lk.designId) look = lk; } catch (_) { look = null; }
+  }
   c.sealPrep = { html, format: rich ? 'rich' : 'text', hashMode: SEAL_HASH_PLAIN, textHash: srvSha256(text),
     firstParty: String(c.party || ((getSetting('org') || {}).name) || ''), esignature: orgJx().esignatureShort || '',
-    tzOffsetMin: 0, tzLabel: '', ver, drawnBy: 'server', basis: srvWordingBasis(c) };
+    tzOffsetMin: Number(was.tzOffsetMin) || 0, tzLabel: String(was.tzLabel || ''), ...(look ? { branding: look } : {}),
+    ver, drawnBy: 'server', basis: srvWordingBasis(c) };
   return true;
 }
 /* A prep that stands, or one this server has just drawn. */
@@ -19232,6 +19263,13 @@ function srvSealRecordOk(c) {
   const ex = c.execution || {};
   const k = ex.firstParty ? c : { ...c, execution: { ...ex, firstParty: String(((getSetting('org') || {}).name) || '') } };
   return srvSha256(srvSealString(k)) === c.hash;
+}
+/* OVER STORED WORDS, THE PAGE'S COPY GIVES ONLY WHAT IS NOT WORDS (fresh eyes on R8-1): the look the paper wore and the
+   signer's clock — kept for the server's own drawing (srvDrawSealPrep), never a copy to seal */
+function srvPageLook(p) {
+  if (!p || typeof p !== 'object') return null;
+  return { lookOnly: true, tzOffsetMin: Math.max(-840, Math.min(840, Number(p.tzOffsetMin) || 0)), tzLabel: String(p.tzLabel || '').slice(0, 40),
+    ...(p.branding && typeof p.branding === 'object' && p.branding.designId ? { branding: { ...p.branding } } : {}) };
 }
 function srvPagePrep(c, p) {
   if (!c || !p || typeof p !== 'object' || !recordDrawnPaper(c) || c.source === 'upload') return null;
@@ -19257,8 +19295,9 @@ function srvSealNow(c, at) {
   const words = c.source !== 'upload' || srvUploadSealsWords(c);
   /* THE FILE'S FINGERPRINT IS MEASURED, NEVER TAKEN (Deep Check R8-8): an upload sealed as its file binds the hash of
      the file this server holds, whatever the page wrote */
-  if (c.source === 'upload' && !words && c.upload && c.upload.fileId) {
-    const f = hoFileRow(c.upload.fileId);
+  if (c.source === 'upload' && !words && c.upload) {
+    /* the bytes kept on the record first (the executed mail sends those first), else the stored file */
+    const f = c.upload.dataUrl ? { data: c.upload.dataUrl } : (c.upload.fileId ? hoFileRow(c.upload.fileId) : null);
     if (f && f.data) c.upload = { ...c.upload, fileHash: srvSha256(f.data) };
   }
   const exec = { at, method: 'session-authenticated', consent: true, ua: '', ip: null, by: 'HaTi', sealedBy: 'server',
@@ -20988,7 +21027,7 @@ app.post('/api/users', auth, admin, async (req, res) => {
 function welcomeMail(u, req, tag){
   const org = getSetting('org');
   return sendEmail(u.email, `You've been added to ${org?.name || 'a HaTi workspace'}`,
-    `${req.user.name} added you to ${org?.name || 'the workspace'} on HaTi as ${srvRolePlain(u.role)}.\nSign in at ${req.protocol}://${req.get('host')} with your email and the temporary password you were given, then change it.\n\nNew to HaTi? Once you are in, tell Jambo "I'm new" and he will show you around.`,
+    `${req.user.name} added you to ${org?.name || 'the workspace'} on HaTi as ${srvRolePlain(u.role)}.\nSign in at ${srvAppUrl(req).replace(/\/$/, '')} with your email and the temporary password you were given, then change it.\n\nNew to HaTi? Once you are in, tell Jambo "I'm new" and he will show you around.`,
     `${tag}: ${u.email} (${u.role})`);
 }
 /* ---- SEND THE WELCOME AGAIN (16 Oct 2026, the Control Room built in full:
@@ -21063,7 +21102,7 @@ app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   if (validEmail(u.email)) {
     const org = getSetting('org');
     mailed = await sendEmail(u.email, `Your ${org?.name || 'HaTi'} password was reset`,
-      `${req.user.name} reset your password on HaTi.\nSign in at ${req.protocol}://${req.get('host')} with your email and the temporary password ${req.user.name} gives you, then choose your own.\n`,
+      `${req.user.name} reset your password on HaTi.\nSign in at ${srvAppUrl(req).replace(/\/$/, '')} with your email and the temporary password ${req.user.name} gives you, then choose your own.\n`,
       `password reset: ${u.email}`);
   }
   res.json({ ok: true, temp, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)), ...mailReport(mailed) });
@@ -26138,7 +26177,8 @@ app.post('/api/password/reset-request', rlReset, async (req, res) => {
   if (u) {
     const token = rid(16), id = 'r_' + rid(6);
     db.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used) VALUES (?,?,?,?,0)').run(id, u.id, sha(token), Date.now() + 30 * 60 * 1000);
-    const link = `${req.protocol}://${req.get('host')}/#reset=${id}.${token}`;
+    /* this deployment's own address, never the Host a request names (fresh eyes on Deep Check R8-3: a reset token mailed on a link to anybody's site) */
+    const link = `${srvAppUrl(req)}#reset=${id}.${token}`;
     // C-2: the reset link goes to email, or (no provider) to the ADMIN-ONLY
     // outbox — never back to the caller. Returning the token in the HTTP
     // response, as this route used to do in outbox mode, handed a working
@@ -30811,6 +30851,9 @@ function hsDrop(sqlWhere, ...args) {
 }
 /* the wording a contract's passages are cut from: the stored body, else the file's text (contractFullBody's rule) */
 function hsWordingOf(c) {
+  /* the words of record (Deep Check R8-7): a signed copy whose words differ is what the one search cuts its passages from */
+  const sc = c && c.signedCopy;
+  if (sc && typeof sc.text === 'string' && sc.text.trim()) return sc.text;
   const body = c.redlineText && String(c.redlineText).trim() ? c.redlineText : '';
   if (body) return c.format === 'rich' ? richBodyToSearchText(body) : String(body);
   return (c.upload && c.upload.extractedText) || '';

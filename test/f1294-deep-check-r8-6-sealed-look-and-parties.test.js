@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-6 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-6-sealed-look-and-parties.test.js
+/* DEEP CHECK ROUND 8 — R8-6 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-6-sealed-look-and-parties.test.js
    THE PROMISE: an executed record is frozen — "Anything that alters WHAT WAS SIGNED is rejected" — and "Sealed = frozen.
    The snapshot on the record is the whole answer" (resolveDocBranding): the executed paper never changes its face.
    THE FAULT: two things the executed paper prints beside its sealed words are on no frozen list. Its look (c.branding:
@@ -8,7 +8,7 @@
    sealed contract. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W, id = 'MK-R86';
 before(async () => {
   ({ h, W } = await S.world());

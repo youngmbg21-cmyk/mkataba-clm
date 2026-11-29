@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/deep-check/fe-r8-svenska-after-signing.test.js
+/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/f1294-deep-check-fe-r8-svenska-after-signing.test.js
    THE PROMISE: both languages carry every message involved — every refusal the server says is said in the reader's
    language (srvMsg: SRV_MSG, SRV_MSG_PREFIX, or SRV_MSG_PATTERN for a sentence with a name inside it).
    THE GAP: the refusals that guard a signed and an executed contract name the contract inside the sentence and have no
@@ -7,7 +7,7 @@
    why Send again is refused (PUT /api/contracts/:id, DELETE /api/contracts/:id, POST …/distribute). */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const I = require('../../js/i18n.js');
+const I = require('../js/i18n.js');
 const sv = fn => { const was = global.currentUser; try { global.currentUser = () => ({ lang: 'sv' }); return fn(); } finally { global.currentUser = was; } };
 const SAID = {
   'executed — nothing signed may change (PUT)': 'MK-17 is executed — branding cannot be changed after signature. Record an amendment instead.',

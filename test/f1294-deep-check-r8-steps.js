@@ -1,7 +1,7 @@
 /* DEEP CHECK ROUND 8 — shared steps for the round's proving tests (found 29 Nov 2026). */
 const crypto = require('node:crypto');
 const path = require('node:path');
-const { world, make, mint, signOn, ours, grace, get, put, iso } = require('../f1293-deep-check-fe-r7-steps');
+const { world, make, mint, signOn, ours, grace, get, put, iso } = require('./f1293-deep-check-fe-r7-steps');
 const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
 const WORDS = 'SUPPLY\n\n1. Nandi Dairy delivers milk.\n\n2. Payment within thirty days.';
 const ourSig = () => ({ party: 'internal', name: 'Unrestricted Legal', email: 'everything@example.co.ke', at: iso(), method: 'session-authenticated', form: 'typed', typedName: 'Unrestricted Legal' });

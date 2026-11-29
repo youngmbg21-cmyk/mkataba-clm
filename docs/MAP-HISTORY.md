@@ -41836,3 +41836,12 @@ The main reasons: work was tested only where it was built, the same thing is dra
 not always know older rules, and tests asked "does it work?" more than "can the wrong person do it?". The owner
 asked for the check to be added: before any new feature or change is called done, list who must NOT be able to see
 or do it, check each refusal everywhere the thing appears, and prove each with a test that fails without it.
+
+## THE OVERNIGHT RUN — DEEP CHECK ROUND 8: AFTER SIGNING (found and fixed 29 Nov 2026)
+The owner: "Deep Check: round 8", then "Deep Check: fix round 8, go with your recommendations". Fifteen findings (BUGLOG.md, "Deep Check round 8"), all one family: what a seal binds, and the copies sent after it, were the page's to write. Round 5's left-over ("the page's own prepared frozen copy is still what the server seals where it sends one") was R8-1.
+- THE SERVER WRITES EVERY SEAL: over stored words it draws the copy (srvDrawSealPrep; a negotiated upload too, srvUploadSealsWords → execution.sealsWords, read by srvSealString, sealString, verifySeal, executedAttachment and docBody); a template paper keeps the page's drawing through srvPagePrep (the owner's choice: the server cannot draw it); over stored words only the page's look and clock are kept (srvPageLook), else the look the stream or company wears (srvLookOf). A save never writes execution/hash/sealVersion/signedAt on a record not yet executed; a Signed it set goes back ("Seal waiting"). The outside filing's execution and v3 seal are made in the PUT's filing block. An upload sealed as its file binds the measured fingerprint. A late seal keeps the signing day (execution.signedOn).
+- THE COPIES: Send again reads nothing from the request but the press (srvDistRecipients, srvAppUrl) and files its receipt; the receipt is never a save's. The password-reset link and the two people mails use srvAppUrl too (fresh eyes).
+- FROZEN WHEN EXECUTED, ADDED: branding; parties as printed (srvPartiesShape — addresses stay editable, the address book writes them); the steps' ticks and marks (srvStepsSigned); relation and a parent once set (two saves could unlink and relink as a side-letter).
+- THE WORDS OF RECORD: contractFullBody, hsWordingOf and docBody read signedCopy.text where it is kept.
+- VERIFY WITHOUT MONEY: _sealRecordOk (srvSealRecordOk), transport only, stripped on PUT.
+Measured: every r8 and fe-r8 test red at 690f72b (main before the round); fe2-r8 tests red on the first cut of the fixes (one, the look, red only because of it).

@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-2 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-2-outside-filing-copy.test.js
+/* DEEP CHECK ROUND 8 — R8-2 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-2-outside-filing-copy.test.js
    THE PROMISE: a contract signed outside HaTi is filed on its signed copy; the words of record are the signed copy's
    (or the agreed words where they match) — "HaTi seals", never the page.
    THE FAULT: the save that files the signed copy keeps the page's `execution` whole — an `execution.html` of any words,
@@ -6,8 +6,8 @@
    html (docBody → frozenDocBody), so the paper of record reads 180 days where the agreed and signed files say thirty. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { mkDocx, para } = require('../docxfix');
-const S = require('./r8-steps');
+const { mkDocx, para } = require('./docxfix');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

@@ -100,7 +100,7 @@ A slip here can show one client's data to the wrong person.
 |---|---|---|---|---|
 | 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ☑ 29 Nov 2026 |
 | 7 | Sign links and the signing route | Who signs, in what order, links bound to the route, review links cannot sign, signing on the paper | SIGN LINKS, SIGNERS; WHO SIGNS, ON THE WORKING PAPER; SIGNING ON THE PAPER; REDLINE HERE, SIGN THERE | ☑ 29 Nov 2026 |
-| 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ◐ 29 Nov 2026 |
+| 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ☑ 29 Nov 2026 |
 
 ### Group 3 — Sending and the other side
 
@@ -315,4 +315,5 @@ How it was hunted: every way a record becomes sealed (their link last, our save 
 - R8-15 Small (fresh eyes) — seven after-signing refusals have no Swedish (executed freeze, one-party freeze, hold freeze, "signed by its signers", who runs the signing, delete executed, /distribute "not executed yet").
 Not proved / for the owner: a typed "fill in" on a signed contract reaches Fill in's one door (pdFillGo), which asks nothing of a sealed paper itself (needs the browser to prove); a sealed amendment's amends items and valueSetHere not frozen (moves the parent's "as amended" reading); c.signatory not frozen (printed where no signatures are kept); their signature arriving while on hold waits for a page to open; the executed and progress mails are English only (said on purpose in the code); the Word file of a signed contract not read.
 Fresh eyes added R8-9 … R8-15 and found holding: the executed freeze over wording, value, name, party, dates, changes, rounds, versions, fills, marks, signed copy, pay; the half-signed freeze; no delete of a signed contract; both sides needed to seal; never resealed; held records skipped overnight; staff mail carries no token; their page gets only the day executed; Verify agrees for server-sealed copies with money rights.
-
+- OWNER'S RULINGS (29 Nov 2026, "go with your recommendations"): R8-1 the page's drawing stays only for template papers, re-checked by the server; R8-7 the signed copy's words are the paper and what HaTi reads; R8-9 a negotiated upload seals its agreed words; R8-13 a signed paper's kind and parent are refused once set.
+- FIXED 29 Nov 2026 ("Deep Check: fix round 8"): R8-1 … R8-15. Tests in the passing set as f1294-deep-check-*. Fresh eyes on the fixes found six, all fixed (the look and the signer's clock dropped by the server's drawing; a negotiated upload still sealed as its file on the page's real path; the one search's passages; an upload kept on the record; a relabel in two saves; the password-reset link's address from the request). Fixed on the way: f133, red on main since round 6. Left as is, said to the owner: template papers' sealed words are the page's drawing.

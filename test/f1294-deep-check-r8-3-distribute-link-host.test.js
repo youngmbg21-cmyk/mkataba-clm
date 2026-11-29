@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-3 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-3-distribute-link-host.test.js
+/* DEEP CHECK ROUND 8 — R8-3 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-3-distribute-link-host.test.js
    THE PROMISE: a route never reads an address from the body (THE SERVER IS THE WALL); the executed copy's mail carries
    HaTi's own address, and the other side's mail their own link.
    THE FAULT: Send again (POST /api/contracts/:id/distribute) builds every mail's link from `appUrl` in the request
@@ -6,7 +6,7 @@
    signed contract: https://evil.example/#share=<her live token>", and our own people "Open it in HaTi: https://evil…". */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

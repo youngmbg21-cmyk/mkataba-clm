@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-5 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-5-route-after-seal.test.js
+/* DEEP CHECK ROUND 8 — R8-5 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-5-route-after-seal.test.js
    THE PROMISE: an executed record is frozen — "Anything that alters WHAT WAS SIGNED is rejected" — and a signature
    given is taken away only by starting the signing again (R5-6), never on an executed record.
    THE FAULT: the signing route (signerPlan) is not on EXECUTED_IMMUTABLE, and the "lost a signed step" guard asks
@@ -6,7 +6,7 @@
    (the image of Grace's signature): stored. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r8-steps');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

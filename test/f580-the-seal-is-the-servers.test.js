@@ -79,7 +79,7 @@ describe('f580 — the seal is the server\'s', () => {
     const held = await get('MK-SL1');
     /* RE-POINTED (Deep Check R8-1, 29 Nov 2026): over stored words the page's copy is never kept — the server draws the
        words as they stand at the seal */
-    assert.ok(!held.sealPrep, 'a copy the page sent over stored words is not what the server will seal');
+    assert.ok(!(held.sealPrep && held.sealPrep.html), 'a copy the page sent over stored words is not what the server will seal (only its look and clock are kept)');
     const s = await mint('MK-SL1', 'sg-cp');
     const r = await theySign(s.token);
     assert.equal(r.status, 200, JSON.stringify(r.json));

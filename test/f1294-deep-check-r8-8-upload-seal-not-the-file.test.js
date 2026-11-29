@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 — R8-8 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r8-8-upload-seal-not-the-file.test.js
+/* DEEP CHECK ROUND 8 — R8-8 (found and FIXED 29 Nov 2026, "Deep Check: fix round 8"). Run: node --test test/f1294-deep-check-r8-8-upload-seal-not-the-file.test.js
    THE PROMISE: "HaTi seals" — an uploaded contract's seal binds the file that was signed (`content: 'file:'+fileHash`),
    and the executed copy mailed is that file.
    THE FAULT: the fingerprint the server seals an upload with is `upload.fileHash` as the PAGE wrote it, never measured
@@ -7,8 +7,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { mkDocx, para } = require('../docxfix');
-const S = require('./r8-steps');
+const { mkDocx, para } = require('./docxfix');
+const S = require('./f1294-deep-check-r8-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.world()); });
 after(async () => { await h.stop(); });

@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/deep-check/fe-r8-late-seal-signed-day.test.js
+/* DEEP CHECK ROUND 8 (fresh eyes) — found 29 Nov 2026, not fixed. Run: node --test test/f1294-deep-check-fe-r8-late-seal-signed-day.test.js
    THE PROMISE: a late seal never reads as a signing today (owner, 10 Nov 2026: "I received the email today but it was
    executed a while back") — the mail says the day signed and the day sealed, and the record keeps the day it was signed.
    THE FAULT: the overnight catch-up (runSealCatchUp → srvSealNow) writes the SEAL's moment as the day it was signed:
@@ -9,7 +9,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });
