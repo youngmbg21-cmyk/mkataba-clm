@@ -23311,3 +23311,5 @@ Not proved: their signature over their own unanswered change; approver by name (
 - Older tests that signed with one side named or over an open change now name both sides (bothSidesNamed) or plant the record.
 - Left as it was, said to the owner: the page's blank and empty-box rows stay on the page only (the server cannot read the paper as the page draws it); a claimed "fresh check" on CHANGED words still replaces the findings (the server cannot re-run the check itself).
 - Five older tests made signing links on money contracts with no value; they now carry a value (the owner's "Refuse the link" rule).
+
+- 2026-11-29 · Fixed · Two node tests went red on main with Deep Check round 6 (not this branch's): f335 (8) read a 700-character window that the new hold-record guard (R5-15) pushed "Releasing a hold" out of — widened to its region; f133 F-C cleared a planted playbook review with an ordinary save, which srvCheckFactsGuard now rightly refuses to drop, so the review leaked into the next three tests ("unknown tool") — it is taken off the way it was planted (plantContract).

@@ -487,7 +487,9 @@ describe('F-C — the panel and the chat read the same review', () => {
     const r = lastToolResult(ai.calls[1]).standardsReview;
     assert.equal(r.verdicts.length, 40, 'bounded like the negotiation block beside it');
     assert.equal(r.verdictsOmitted, 15, 'and what was left out is a number, never a silent trim');
-    await put('MK-B2', { playbook: null });   // the document it was given stays
+    /* RE-POINTED 29 Nov 2026: a save can no longer drop the server's stored review (Deep Check R6, srvCheckFactsGuard),
+       so the review this test planted is taken off the way it was planted — straight into the record */
+    { const seen = await W.admin.json('/api/contracts/MK-B2'); await plantContract(h, W.admin, { ...seen, playbook: null }); }   // the document it was given stays
   });
 
   test('the review that travels carries no figure and no colleague', () => {
