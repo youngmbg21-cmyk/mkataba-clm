@@ -98,7 +98,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ☐ |
+| 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ◐ 29 Nov 2026 |
 | 7 | Sign links and the signing route | Who signs, in what order, links bound to the route, review links cannot sign, signing on the paper | SIGN LINKS, SIGNERS; WHO SIGNS, ON THE WORKING PAPER; SIGNING ON THE PAPER; REDLINE HERE, SIGN THERE | ☐ |
 | 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ☐ |
 
@@ -256,3 +256,19 @@ Not proved / for the owner: guesses at a two-step sign-in code when turning it o
 Fresh eyes added R5-13 … R5-16 and the "restart then delete" half of R5-6, and confirmed R5-1, R5-2, R5-3, R5-5, R5-6, R5-7, R5-8, R5-9 and R5-12 on their own.
 - OWNER'S RULINGS (29 Nov 2026, "yes to R5-8 and R5-9"): every new trail line is stamped by the server with the person saving and the time; a contract's owner is changed only by its owner or an admin.
 - FIXED 29 Nov 2026 ("Deep Check: fix round 5"): R5-1 … R5-16. Tests in the passing set as f1291-deep-check-*. Fresh eyes on the fixes found nine more (the stamped trail repeating on every save, which the first cut caused; their step ticked by naming another signer; a signature matched without its address; a stored signature rewritten; our address with a colleague's name; a step renamed and ticked in one save; an owner by the raiser's name and one's own id; a hash on a record under review; an emptied status) — all fixed, f1291-deep-check-fe2-*. Reversed: f107's August pin that a page may seal a signed-but-unsealed record once. Left as is, said to the owner: a pasted response code still enters the other side's signature (now in the paster's name, on the trail); an import of signed paper is any editor's to file, past the signing limit and approvals; the page's own prepared frozen copy is still what the server seals where it sends one (round 8). About forty older tests made a signed contract by saying so; they now plant it (`plantContract`).
+
+### Round 6 — Before you sign (found 29 Nov 2026, ◐)
+Found R6-1 … R6-9; fixed none yet. Tests in test/deep-check/ (r6-*, fe-r6-*), each failing on today's code. Details in BUGLOG.md, "Deep Check round 6 — found, not yet fixed".
+How it was hunted: the page's one list (signBlockers) laid beside every server door that takes or starts a signature — the save, the signing link, their respond route, the handover — then each thing a rule reads asked "who may write this?".
+- R6-1 Serious — an approval rule's yes that went stale (the amount raised) is revived by taking the step's stamp off in a save; the yes given for 36M then signs 900M.
+- R6-2 Serious — a person marked "approval before signing" signs without the yes by taking their own row off the signing order first (the need is read only off the owner and the route rows).
+- R6-3 Serious — the server asks our signature less than the page: it signs and SEALS over an open change in the negotiation; it seals with only our side's signature (a route naming only us); it stores a signature with nobody named to sign. Asks: is a one-sided paper (a letter, a policy) ever meant to seal?
+- R6-4 Medium — the handover ("they run the signing") never asks our chosen signatory's signing limit or sign streams; the page does.
+- R6-5 Serious — the check before signing and the "playbook departure" rule read the standards check stored on the contract, which any editor rewrites: an escalated departure "accepted by an admin" written by the editor, or a departure relabelled "aligned", and the next save signs.
+- R6-6 Medium — a pasted response code (their signature entered by one of us) skips the check before signing that their own link would ask.
+- R6-7 Serious (fresh eyes) — once the other side has signed, an editor raises the value (only the words freeze) and our signature is asked no approval rule; sealed at 900M with the finance step never asked. Probably the named yes too (not run).
+- R6-8 Medium (fresh eyes) — the "foreign governing law" rule is lifted by dismissing the scan finding in a save (c.scan taken as sent) — the same root as R6-5.
+- R6-9 Medium (fresh eyes) — while the agreed words are out with them, a signature of ours is refused only if its method word is 'session-authenticated'; 'typed' is stored (R1-2's one-word fault, in a third place).
+Not proved / for the owner: the other side may sign over their OWN unanswered change (maybe intended); approver matched by name in a few places (taking back a yes held when tried); a signing link is issued with template-form answers not yet in the wording; the sign-streams check reads the incoming folder (small, behind the re-file grant); the value moving between two signatures (R6-7's root) may be by design for stored wording (ruled 27 Sep: "Key terms stay open between signatures").
+Fresh eyes added R6-7, R6-8, R6-9 and confirmed R6-4 on their own; they checked and found holding: Viewers approve nothing, stand-ins say whom for, nobody approves their own, rule steps in order by the named approver, bulk approve re-checked by the server, the signing limit's money arithmetic, the phone's Sign reads signBlockers, every sgx_* text in both languages.
+
