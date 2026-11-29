@@ -848,6 +848,12 @@ function apnRemindReq(c){
 }
 /* THE RULE STEP THAT WAITS, when a company rule (not one named person) asked for the yes: its rule id where the reader may
    remind its approver (may act, is not an approver of it) — or, with `any`, whoever reads */
+/* Does the waiting rule step stand on a private stream that names nobody who may approve it (Deep Check R2-10)? The
+   one reading, approvalPrivateNobody (js/approvals.js). */
+function apnPrivateNobody(r){
+  const nx=r&&r.st&&r.st.next; if(!nx||nx.sa||!nx.ruleId||r.done) return false;
+  return typeof approvalPrivateNobody==='function'&&approvalPrivateNobody(r.c, nx.approver);
+}
 function apnRuleStepOf(r, any){
   try{
     const nx=r&&r.st&&r.st.next; if(!nx||nx.sa||!nx.ruleId||r.done||r.mine) return '';
@@ -936,7 +942,7 @@ function apnLeadFiveHtml(r, rule){
     if(req) acts=btn('',i18t('apn_remind',{ who:String(req.approverName||'').split(/\s+/)[0]||i18t('sa_admins') }),`data-apn-act="remind" data-id="${id}" data-req="${esc(req.id)}"`);
     /* A RULE'S APPROVER IS REMINDED TOO (owner, 21 Nov 2026): one email, once a day, sent and recorded by the server
        (POST /api/contracts/:id/rule-remind); offered to whoever may act and is not the approver */
-    else if(rs){ const f=String(apnApproverOf(r)||'').split(/\s+/)[0]||i18t('sa_admins');
+    else if(rs&&!apnPrivateNobody(r)){ const f=String(apnApproverOf(r)||'').split(/\s+/)[0]||i18t('sa_admins');
       acts=btn('',i18t('apn_remind',{ who:f }),`data-apn-act="ruleremind" data-id="${id}"`,i18t('apn_remind_t',{ who:f })); }
   }
   /* the timeline: who asked and when, where it waits and for how long (or the yes and its reason), signing next */
@@ -953,6 +959,9 @@ function apnLeadFiveHtml(r, rule){
     tl.push({ tone:'', t:i18t('apn_step_sign'), s:i18t('apn_tl_next') });
   } else {
     tl.push({ tone:apLate(r)?'ruby':st.tone, t:you||!who?i18t('apn_tl_waits_you'):i18t('apn_st_with',{ who }), s:r.idle!=null?apWaitingText(r.idle):'' });
+    /* A PRIVATE STREAM THAT NAMES NOBODY WHO MAY ANSWER THIS STEP (Deep Check R2-10): the real reason, with its way
+       forward, where the step stands — no Remind is offered, nobody it would reach may open the contract */
+    if(apnPrivateNobody(r)) tl.push({ tone:'amber', t:i18t('apn_tl_private_nobody'), s:'' });
     /* the server's record of a hand reminder on the step that waits now: "Reminded Joseph · 21 Nov" */
     const rid=apnRuleStepOf(r,true), rm=rid?(Array.isArray(c.ruleReminds)?c.ruleReminds:[]).filter(x=>x&&String(x.ruleId)===rid).pop():null;
     if(rm) tl.push({ tone:'steel', t:i18t('apn_tl_reminded',{ who:(Array.isArray(rm.to)&&rm.to.length?rm.to.map(n=>String(n).split(/\s+/)[0]).join(', '):String(rm.step||'')) }), s:apnShortDay(rm.at) });

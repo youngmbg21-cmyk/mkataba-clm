@@ -13,6 +13,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - 7b: f694, jambo-guides-through verify. 9: f561. 9b: f564. 9c: f842.
 
 ## INTERNAL REVIEW (js/review.js)
+- WHAT LEAVES, EVERY DOOR (Deep Check round 3, 29 Nov 2026): f1288-deep-check-* (20 files, fe2-* the fresh eyes on the fixes: status page only what went, agreed Word file on negotiate/sign links behind the code, Word files one party's room and no adviser, history file outward, server allow-list on both doors, letters and status page by code name, adviser reads own notes, adopted suggestion in the adopter's name; all red at the parent). Re-pointed: f451, f459 (B), f620 (2) fixtures carry turnAt; f972 4, f307 (2)/(6), f399 6d.
 - test/f1020-a-reply-reaches-a-person.test.js (2): a held counter leaves no trace on their copy, both hosts.
 - WHAT STAYS HOME, THE WORD FILE TOO (bug log batch 4, 27 Oct 2026): f945 (1) (new; red at the parent) — a draft kept back is in the full .docx and out of the one a send attaches; the payload and the file read one list (shareHeldBackIds). RE-POINTED: f307 (the send's Word line), f453 (2) (the region now starts at shareHeldBackIds).
 - What they already hold stays with them when a revision is kept back (22 Oct 2026): f857 (srvLinkStrip opts.holds; red at the parent 1, 2).
@@ -74,6 +75,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 ## STREAM ACCESS, PEOPLE, RE-FILING
 - A COLLEAGUE'S PREFERENCES ARE THEIRS (bug log batch 4, 27 Oct 2026): f945 (2) (new; red at the parent) — /api/bootstrap gives a non-admin no prefs on a colleague's row but "invited, not signed in"; their own row and an admin's read keep them. With people-directory-verify.
 - f1, f160, f200, f202, f326, f330, f669, f695, f688 (3), f795, people-directory, refile-a-contract, private-streams, parties-and-people verify.
+- Deep Check round 2 (streams and private streams, 29 Nov 2026): f1287-deep-check-* (all fifteen files: family across the wall, import re-file, agent runs, outbox escaped, admin logs, take-over told, password reset, private money, child under a parent, admin step, batches gone, monthly letter, private template, opens). Re-pointed: f1056 (the bars read regFolderFig), f1118 (2) (the stream held on a private contract). The /api/batches routes stay (each batch its starter's); fresh eyes' three checks are f1287-deep-check-fe2-review-of-the-fixes.
 
 ## PER-PERSON GRANTS (admin-only, on ADMIN_ONLY_USER_FIELDS)
 - A REFUSED CHANGE TO A PERSON SAVES NONE OF IT (bug log batch 5, 27 Oct 2026): f946 (2) (new; red at the parent) — PATCH /api/users/:id is one transaction; a bad signing limit leaves the role and title as they were.

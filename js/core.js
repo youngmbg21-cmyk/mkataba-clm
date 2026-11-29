@@ -7217,6 +7217,18 @@ function shareHeldBackIds(c, opts){
   }
   return heldBack;
 }
+/* ---- AN ADOPTED SUGGESTION SPEAKS IN THE NAME OF WHO ADOPTED IT (Deep Check R3-9, 29 Nov 2026; owner: "go with
+   your recommendations") ----
+   The desk's promise: one name travels — the lead's — and the roster does not. A contributor's wording the lead
+   adopted kept the CONTRIBUTOR's name as its author, printed under our ask on their page. Outward it is the
+   adopter's (the stamp's adoptedBy), else the copy's contact; on our own record the contributor's name stays —
+   it is how the trail says whose idea it was. Every other change keeps its author (owner, 14 Aug 2026). */
+function shareAuthorOf(ch, contact){
+  const g = ch && ch.suggested;
+  if (g && typeof g === 'object' && !Array.isArray(g) && g.adoptedAt && ch.authorSide !== 'counterparty')
+    return String(g.adoptedBy || contact || ch.author || '');
+  return ch ? ch.author : '';
+}
 function buildSharePayload(c, docHash, who, opts){
   const org=(who&&who.org)||FIRST_PARTY;
   /* ---- WHICH OUTSIDE PARTY'S ROOM THIS COPY MAY CARRY (3 Oct 2026) ----
@@ -7235,7 +7247,7 @@ function buildSharePayload(c, docHash, who, opts){
       const first=String(them[0].id);
       const want=String((opts&&opts.partyId)||'').trim();
       const hit=want?them.find(p=>String(p.id)===want):null;
-      return { mine:String((hit||them[0]).id), first };
+      return { mine:String((hit||them[0]).id), first, all:them.map(p=>String(p.id)) };
     }catch(_){ return null; }
   })();
   /* BOTH SIDES RESOLVE BEFORE THEY ARE COMPARED, and the NOTE's absent party
@@ -7244,9 +7256,13 @@ function buildSharePayload(c, docHash, who, opts){
      reaching EVERY party's copy, because `want || mine` is trivially `mine`.
      The server's contractMessages had the shape right; this is now the same
      shape, which is the point of there being one rule. */
+  const _shRoomOf=m=>{
+    const want=String((m&&m.partyId)||'').trim();
+    return (want && _shRooms && _shRooms.all.includes(want)) ? want : (_shRooms ? _shRooms.first : '');
+  };
   const _shThreadRoom=m=>{
     if(!_shRooms) return true;
-    return (String((m&&m.partyId)||'').trim() || _shRooms.first)===_shRooms.mine;
+    return _shRoomOf(m)===_shRooms.mine;
   };
   /* ---- ONE NAMED CONTACT, AND IT IS THE LEAD ----
      `sharedBy` is who the counterparty is told to reply to: the portal prints
@@ -7329,7 +7345,7 @@ function buildSharePayload(c, docHash, who, opts){
       oldText:x.oldText, newText:x.newText, hash:x.hash, hashV:x.hashV||null,
       prevChangeHash:x.prevChangeHash||null, seq:x.seq||null, status:x.status,
       needsReview:x.needsReview||false, needsReviewWhy:x.needsReviewWhy||null,
-      author:x.author, authorSide:x.authorSide, createdAt:x.createdAt, roundN:x.roundN||null,
+      author:shareAuthorOf(x, sharedBy), authorSide:x.authorSide, createdAt:x.createdAt, roundN:x.roundN||null,
       /* Which ask this one superseded. It names a change id the other side
          already knows — their own ask, or one we sent them — so their card can
          say "counters #CHG-001" instead of showing an unexplained replacement.
@@ -7405,8 +7421,16 @@ function buildSharePayload(c, docHash, who, opts){
          `_shThreadRoom` resolves the link's party the way everything else
          does — opts.partyId, else the first outside party, which is what every
          link and every note on file is — so nothing on file moves room. */
-      thread:Array.isArray(x.thread)?x.thread.filter(m=>m&&m.visibility==='shared'&&_shThreadRoom(m))
-        .map(m=>({ who:m.who, side:m.side, visibility:'shared', at:m.at, text:m.text, atHash:m.atHash||null })):[] }));
+      /* ---- AND THE ROOM RIDES EACH NOTE; THE SERVER SERVES EACH LINK ITS OWN (Deep Check R3-3, 29 Nov 2026) ----
+         One copy is put on EVERY standing link of a contract (the round send), and this builder is never told the
+         party (the send screen names it to the route, not here), so a copy filtered here was the FIRST party's
+         room on every party's link. Each shared note now carries its room (the party it was written for, the first
+         where it names none or a party no longer on the record — negoNoteParty's rule), and GET /api/shares/:token
+         keeps only the link's own party's notes (srvThreadsForShare). Where a party IS named here, its room is all
+         that is built — the same wall twice. */
+      thread:Array.isArray(x.thread)?x.thread.filter(m=>m&&m.visibility==='shared'&&(!(opts&&opts.partyId)||_shThreadRoom(m)))
+        .map(m=>({ who:m.who, side:m.side, visibility:'shared', at:m.at, text:m.text, atHash:m.atHash||null,
+          partyId:_shRooms?_shRoomOf(m):undefined })):[] }));
   /* A PARKED ASK DOES NOT TELL OF A HELD COUNTER (owner, 12 Nov 2026: "Fix both"). An ask of theirs we answered with
      a counter is parked ("countered", counteredBy that counter). When the counter itself is held back — under our own
      review, or not sent — it is not on this copy, so the ask must travel as it stood before it was parked: its status
@@ -9819,7 +9843,11 @@ async function openShareModal(c, opts={}){
         const hist=purposeSel==='history';
         if(!(hist?window.wordHistoryFile:window.wordTrackedFile)){ toast(i18t('ct_word_writer_missing'),'err'); return false; }
         try{
-          const f=hist ? await wordHistoryFile(c) : wordTrackedFile(c,{ side:'owner', hiddenIds:[...shareHeldBackIds(c, {})] });
+          /* what stays home stays out of the file (shareHeldBackIds), and the file is for the party the screen names
+             (Deep Check R3-3, R3-4): that party's room only, the history without who ruled or what stayed home */
+          const wPick=(typeof sharePartyPick==='function')?sharePartyPick(c):null;
+          const wo={ side:'owner', hiddenIds:[...shareHeldBackIds(c, {})], partyId:(wPick&&wPick.id)||'' };
+          const f=hist ? await wordHistoryFile(c, { outward:true, hiddenIds:wo.hiddenIds }) : wordTrackedFile(c, wo);
           wordFile={ filename:f.name, content:bytesToBase64(f.bytes) }; wordRaw=f;
         }catch(e){ toast(i18t('ct_word_write_failed')+((e&&e.message)||e),'err'); return false; }
       }
@@ -11746,7 +11774,7 @@ function endOrPauseOpen(c, opts = {}){
 Object.assign(window,{END_ANSWERS,endOrPauseAnswers,endOrPauseOffered,endOrPauseOpen});
 
 Object.assign(window,{modalLayered,closeModalAll,closeModalAllGuarded,modalUnderRoot});
-Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,contractTypeRead,CKIND_SAYS_NOTHING,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
+Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,contractTypeRead,CKIND_SAYS_NOTHING,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
 
 /* ============================================================
    THE SEND SCREEN'S FORM, CARRIED WHOLE (owner, 13 Nov 2026, the flash survey)

@@ -8521,16 +8521,21 @@ async function stPsSave(){
     d.tab='keeping'; stPsPaint(); return;
   }
   const btn=document.getElementById('st-dsave'); if(btn) btn.disabled=true;
-  let stream=null;
+  let stream=null, noApprover=[];
   try{
-    if(typeof API_MODE==='function'&&API_MODE())
-      stream=(await api('private-streams/'+encodeURIComponent(d.fid),'PUT',{ on:d.on, ids:d.ids })).stream;
+    if(typeof API_MODE==='function'&&API_MODE()){
+      const out=await api('private-streams/'+encodeURIComponent(d.fid),'PUT',{ on:d.on, ids:d.ids });
+      stream=out.stream; noApprover=Array.isArray(out.noApprover)?out.noApprover:[];
+    }
     else stream=stPsLocalStream(d);
   }catch(e){ if(btn) btn.disabled=false; stDrawerRefuse(i18t('st_ps_save_failed',{err:e.message})); return; }
   state.settings=state.settings||{};
   state.settings.privateStreams={ ...(state.settings.privateStreams||{}), [d.fid]:stream };
   if(!(typeof API_MODE==='function'&&API_MODE()) && typeof saveSettings==='function') await saveSettings();
-  toast(d.on?i18t('st_ps_saved_private',{name:f.name,named:i18tn('st_ps_who_named',d.ids.length,{n:d.ids.length})})
+  /* an approval step nobody named may answer is said with the save (Deep Check R2-10): the save stands, the warning
+     names the steps and the way forward */
+  if(d.on&&noApprover.length) toast(i18t('st_ps_saved_no_approver',{name:f.name,steps:noApprover.join(', ')}),'warn');
+  else toast(d.on?i18t('st_ps_saved_private',{name:f.name,named:i18tn('st_ps_who_named',d.ids.length,{n:d.ids.length})})
     :i18t('st_ps_saved_open',{name:f.name}),'ok');
   /* who may open what just moved — this admin's own book may have gained or
      lost the stream's contracts, and keeping's Needs rows with them (a stream
@@ -9819,11 +9824,13 @@ function stLoadOutbox(){
         (failing&&hp.lastError?`<div class="mb-2 text-[10.5px] text-gold-700 bg-gold-500/10 rounded px-2 py-1.5 leading-relaxed">${i18t('set_why_failed',{why:esc(hp.lastError)})}</div>`:'')+
         (r.items.length?`<div class="space-y-1.5 max-h-56 overflow-y-auto scroll-thin">${r.items.map(it=>`
           <div class="rounded-lg border border-brand-100 bg-white p-2.5">
-            <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-brand-900 truncate flex-1">${it.subject}</span><span class="text-[9px] ${it.sent?'text-brand-600':'text-gold-600'}">${it.sent?i18t('set_sent_lower'):it.provider}</span></div>
-            <div class="text-[10px] font-mono text-brand-800/65 truncate">→ ${it.to_addr} · ${fmtDT(it.created_at)}</div>
+            <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-brand-900 truncate flex-1">${esc(it.subject||'')}</span><span class="text-[9px] ${it.sent?'text-brand-600':'text-gold-600'}">${it.sent?i18t('set_sent_lower'):it.provider}</span></div>
+            <div class="text-[10px] font-mono text-brand-800/65 truncate">→ ${esc(it.to_addr||'')} · ${fmtDT(it.created_at)}</div>
             ${it.detail?`<div class="mt-1 text-[10px] text-gold-700 bg-gold-500/10 rounded px-1.5 py-1 leading-relaxed">${i18t('set_why_failed',{why:esc(it.detail)})}</div>`:''}
-            ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${it.dev_hint}</div>`:''}
-          </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`);
+            ${it.dev_hint?`<div class="mt-1 text-[10px] font-mono text-gold-700 bg-gold-500/10 rounded px-1.5 py-0.5 inline-block">${esc(it.dev_hint)}</div>`:''}
+          </div>`).join('')}</div>`:`<div class="text-[11px] text-brand-800/65">${i18t('set_no_messages')}</div>`)+
+        /* the stream wall leaves rows out (Deep Check R2-5); how many is said, never a silent trim */
+        (Number(r.hidden)>0?`<div class="mt-1.5 text-[10.5px] text-brand-800/65">${esc(i18t('set_outbox_hidden',{n:Number(r.hidden)}))}</div>`:'');
       return { ok:true, n:(r.items||[]).length };
     }catch(e){
       const host=document.getElementById('outbox-list');

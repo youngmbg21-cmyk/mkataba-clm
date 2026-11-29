@@ -63,6 +63,46 @@ const DEAL_POINTS_MAX = 8;
 /* ---- THE RAW READS ----
    Each one answers from the record as stored and starts nothing. */
 function dsChanges(c){ return Array.isArray(c && c.changes) ? c.changes.filter(Boolean) : []; }
+/* ---- ONLY WHAT HAS GONE TO THEM (Deep Check R3-1, 29 Nov 2026) ----
+   The page is the overlap, so an ask of OURS that has not been handed to them — a draft, one our reviewer holds,
+   a colleague's suggestion the lead has not adopted — is not on it: none of those has left (they are all asks
+   created after the last hand-over, or kept back by it — the server's rvUnsentOurs arithmetic, word for word).
+   And an ask of theirs we parked under such a counter reads as it stood before (its bundle's `was`), as the
+   link copy reads it (srvLinkStrip). A view of the record, never written back. Both hosts read it. */
+function dsUnsentOursIds(c){
+  const n = c && c.negotiation;
+  const at = (n && n.turnAt) || null;
+  /* kept back by a send (keptIds) or by a single card's send (holdIds, negoHeldBackIds) — neither left */
+  const kept = new Set(((n && Array.isArray(n.keptIds)) ? n.keptIds : []).concat((n && Array.isArray(n.holdIds)) ? n.holdIds : []).map(String));
+  return new Set(dsChanges(c).filter(x => x.status === 'pending' && x.authorSide !== 'counterparty'
+    && (!at || kept.has(String(x.id)) || String(x.createdAt || '') > String(at))).map(x => String(x.id)));
+}
+/* AN ASK THEY HOLD, REVISED SINCE AND NOT SENT AGAIN, is still on their table as it went: the latest revision filed at or
+   before the hand-over (a revision keeps its own createdAt), never the unsent wording. Null where none went. */
+function dsSentVersionOf(c, x){
+  const n = c && c.negotiation, at = (n && n.turnAt) || null;
+  if (!at || !Array.isArray(x && x.revisions)) return null;
+  const went = x.revisions.filter(r => r && String(r.createdAt || '') <= String(at)).pop();
+  if (!went) return null;
+  return { ...x, oldText: went.oldText, newText: went.newText, ops: went.ops, bodyHtml: went.bodyHtml, summary: went.summary,
+    changeType: went.changeType || x.changeType, createdAt: went.createdAt };
+}
+function dsShownOf(c){
+  if (!c || c._dsShown) return c;
+  /* THEIR PAGE READS THE COPY THEY WERE SENT, which already holds only what went (srvLinkStrip) — and its turnAt can be
+     the hand-over before this one, so the arithmetic would hide what they hold. Their seat reads its copy as it is. */
+  if (typeof window !== 'undefined' && window.PORTAL_MODE) return c;
+  const out = dsUnsentOursIds(c);
+  if (!out.size) return c;
+  const all = dsChanges(c);
+  const changes = all.map(x => out.has(String(x.id)) ? dsSentVersionOf(c, x) : x).filter(Boolean).map(x => {
+    if (x.status !== 'countered' || !x.counteredBy || !out.has(String(x.counteredBy))) return x;
+    const k = all.find(y => String(y.id) === String(x.counteredBy));
+    const b = k && Array.isArray(k.bundle) ? k.bundle.find(e => e && String(e.id) === String(x.id)) : null;
+    return { ...x, status: (b && b.was && b.was !== 'countered') ? b.was : 'pending', counteredBy: null };
+  });
+  return Object.defineProperty({ ...c, changes }, '_dsShown', { value: true });
+}
 function dsRounds(c){ const n = c && c.negotiation; return Array.isArray(n && n.rounds) ? n.rounds : []; }
 function dsRound(c){ const n = c && c.negotiation; return Math.max(1, Number((n && n.round) || dsRounds(c).length + 1) || 1); }
 function dsSignatures(c){ return Array.isArray(c && c.signatures) ? c.signatures.filter(Boolean) : []; }
@@ -120,6 +160,9 @@ function dsThem(parties){ return parties.find(p => p.seat) || parties.find(p => 
 /* ---- THE ONE READING ---- */
 function dealStands(c, o){
   if (!c) return null;
+  /* the page EVERY party reads asks o.shared: only what has gone to them (dsShownOf). Our own working screens — the
+     Dossier's deal row, the Board's counts — read our drafts too: an open draft of ours is still our move. */
+  if (o && o.shared) c = dsShownOf(c);
   const parties = dsPartyNames(c, o && o.seat);
   const us = parties.find(p => p.ours) || null;
   const them = dsThem(parties);
@@ -337,7 +380,8 @@ function dpSec(t){ const m = String(t || '').match(/^(?:clause\s+)?(\d+(?:\.\d+)
 /* a party by its first word, as the drawing heads its column ("Highland") */
 function dpShort(n){ return String(n || '').trim().split(/\s+/)[0] || ''; }
 /* the drawn table's rows and the agreed line, both hosts */
-function dpPage(c, D){
+function dpPage(c, D, o){
+  if (o && o.shared) c = dsShownOf(c);
   const parties = (D && D.parties) || [];
   const us = parties.find(p => p.ours) || null, them = dsThem(parties);
   const rows = [];
@@ -365,12 +409,12 @@ function dpPage(c, D){
   const sentAt = ((c && c.negotiation && Array.isArray(c.negotiation.rounds)) ? c.negotiation.rounds : []).map(r => r && (r.sentAt || r.closedAt)).filter(Boolean).sort()[0] || '';
   return { us: dpShort(us && us.name), them: dpShort(them && them.name), usFull: (us && us.name) || '', themFull: (them && them.name) || '', rows, agreed: heads.map(dpSec), sentAt, stages: dpStages(c, D) };
 }
-const DEAL_PAGE_API = { DP_STAGES, dpStages, dpSidesOf, dpPage, dpBlankLeft, dpSec, dpShort, dealStands };
+const DEAL_PAGE_API = { dsShownOf, DP_STAGES, dpStages, dpSidesOf, dpPage, dpBlankLeft, dpSec, dpShort, dealStands };
 if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, DEAL_PAGE_API);
 
 if (typeof window !== 'undefined') Object.assign(window, {
   dealStands, DEAL_STEPS, DP_STAGES, dpStages, dpSidesOf, dpPage, dpBlankLeft, DEAL_LATELY_MAX, DEAL_POINTS_MAX,
-  dsChanges, dsRounds, dsRound, dsLive, dsOpen, dsPartyNames, dsPoints, dsSettled, dsLately, dsUpdatedAt, dsSinceDays,
+  dsShownOf, dsChanges, dsRounds, dsRound, dsLive, dsOpen, dsPartyNames, dsPoints, dsSettled, dsLately, dsUpdatedAt, dsSinceDays,
   dsWaiting, dsClauseOf, DS_INSIDE_ID, dsThem,
 });
 
@@ -427,7 +471,7 @@ function dsRoleWord(p){
                   way on their link);
      opts.lately — false where Lately lives on another tab. */
 function standsHtml(c, opts = {}){
-  const D = (opts.data) || dealStands(c);
+  const D = (opts.data) || dealStands(c, { shared: true });
   if (!D) return '';
   const wantJourney = opts.journey !== false, wantLately = opts.lately !== false;
   const sub = opts.stepSub || {};
@@ -507,8 +551,8 @@ function standsHtml(c, opts = {}){
 /* THE PAGE AS DRAWN, for the owner's tab (the new look): ‹ Paper is the page's own way back; the title and its line;
    the six stages; Still open with each side's position and whose move; Agreed; the foot. Built from dpPage only. */
 function standsDrawnHtml(c, opts = {}){
-  const D = dealStands(c); if (!D) return '';
-  const P = dpPage(c, D);
+  const D = dealStands(c, { shared: true }); if (!D) return '';
+  const P = dpPage(c, D, { shared: true });
   const day = iso => dsDay(iso);
   const stg = P.stages.map(st => {
     const sub = st.k === 'arrive' ? day(st.at) : st.k === 'nego' && st.state === 'now' ? [dsT('ds2_round', { n: st.round }), st.move ? dsT('ds2_move_of', { who: st.move }) : ''].filter(Boolean).join(' · ')

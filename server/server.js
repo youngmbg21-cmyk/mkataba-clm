@@ -24,7 +24,7 @@ const { linkAskMailOf } = require('../js/sharemail.js');
 const { smTextLetterHtml, reminderMailOf, codeMailOf } = require('../js/sharemail.js');
 const { passMailOf, PASS_NOTE_MAX } = require('../js/sharemail.js');
 /* WHERE THE DEAL STANDS, AS DRAWN: the page's one reading, shared with the owner's tab (js/dealstands.js) */
-const { dpPage } = require('../js/dealstands.js');
+const { dpPage, dsShownOf } = require('../js/dealstands.js');
 /* One dictionary, two hosts. The server writes email and needs the recipient's
    own language from the SAME table the screens use — a second copy here would
    drift from js/i18n.js without anything noticing, which is the fault the
@@ -4130,6 +4130,12 @@ function srvMailCodeOf(id) {
   let c = {}; try { c = row ? (JSON.parse(row.json) || {}) : {}; } catch (_) { c = {}; }
   return { code: cn.code, ref: contractRef(c) || String(id) };
 }
+/* THE NAME A LETTER TO THE OTHER SIDE CALLS THE DEAL (Deep Check R3-7, 29 Nov 2026; owner: "go with your
+   recommendations"): a code-named deal by its code and number only ("Project Falcon (MK-A2)"), as the link letter
+   always did — now every letter to them and the public status page; else its own name. */
+function srvTheirNameOf(id, real) {
+  return shareMailNameOf(srvMailCodeOf(id)) || real || '';
+}
 /* the text of an email, for the person it goes to */
 function cnMailMask(to, parts) {
   const map = cnMap(); if (!map.size) return parts;
@@ -4477,7 +4483,7 @@ app.get('/api/bootstrap', auth, (req, res) => {
      an ordinary workspace setting every screen may read; the MAP is not, which
      is the same split PUT /api/settings already keeps when it preserves the
      stored map through a save that does not carry it. */
-  const settings = req.user.role === 'admin' ? rawSettings : (() => {
+  let settings = req.user.role === 'admin' ? rawSettings : (() => {
     const s = { ...rawSettings };
     delete s.folderAccess;
     /* a private stream that does not name this member is not described to
@@ -4488,6 +4494,9 @@ app.get('/api/bootstrap', auth, (req, res) => {
     }
     return s;
   })();
+  /* a template filed in a private stream reaches only its named people, admins included (Deep Check round 2) */
+  if (Array.isArray(settings.customTemplates) && settings.customTemplates.some(t => !tplRecOpenTo(t, req.user)))
+    settings = { ...settings, customTemplates: tplListFor(settings.customTemplates, req.user) };
   res.json({
     org: getSetting('org'),
     /* the departures approved once for a whole template (sgTplApproval reads it on both hosts) */
@@ -5536,6 +5545,11 @@ app.post('/api/contracts/:id/rule-remind', auth, editor, async (req, res) => {
   const deciders = ruleStepPeople(rule, db.prepare('SELECT * FROM users').all());
   if (deciders.some(u => String(u.id) === String(req.user.id)))
     return res.status(403).json({ error: 'This approval waits on you. There is nobody to remind but yourself.' });
+  /* THE REAL REASON FIRST (Deep Check R2-10): on a private stream that names none of the step's approvers, nobody
+     who approves it may open the contract — said with its way forward, never blamed on email addresses */
+  if (deciders.length && psFolderPrivate(row.folder) && !deciders.some(u => srvMayAct(u) && inScope(folderScopeFor(u), row.folder)))
+    return res.status(409).json({ why: 'private', step: String(rule.name || ''),
+      error: `This contract is in a private stream that names nobody who may approve the step “${rule.name || ''}”. Ask an admin to add themself to the stream, or to name someone who approves it.` });
   if (!saMailTo(deciders, row.folder).length)
     return res.status(409).json({ error: 'Nobody who approves this step can be reached by email. Ask an admin to check who approves it.' });
   const key = `arm:${c.id}:${step.ruleId}:${now().slice(0, 10)}`;
@@ -6272,7 +6286,12 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      the parent must exist, nothing may be its own parent, a document already
      filed under something cannot become a parent, and a document that has
      children of its own cannot become a child. Families are one level deep. */
-  if (existing && stable(prev && prev.parentId) !== stable(c.parentId)) {
+  /* AND ON CREATION TOO (Deep Check R2-9, 29 Nov 2026): a NEW contract filed under a parent is asked the same —
+     the parent exists and its creator may open it, it is not itself filed under something. The amendment door
+     files a child under a parent its maker is looking at, so it passes; a child of a contract one cannot see (a
+     private stream's) or of an id that does not exist is refused, as on an existing save. */
+  const parentMoved = existing ? stable(prev && prev.parentId) !== stable(c.parentId) : !!c.parentId;
+  if (parentMoved) {
     const from = (prev && prev.parentId) || null;
     const to = c.parentId || null;
     if (to) {
@@ -6302,7 +6321,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     const said = (Array.isArray(c.audit) ? c.audit : []).some(a => a
       && /^(Linked|Unlinked|Re-filed)$/i.test(String(a.action || ''))
       && String(a.detail || '').includes(String(to || from || '')));
-    if (!said) {
+    if (!said && existing) {   /* a new child's own door writes its line; creation adds none (R2-9 asks, never writes) */
       c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{
         at: now(), user: (req.user && req.user.name) || 'System',
         action: to ? 'Linked' : 'Unlinked',
@@ -7201,6 +7220,9 @@ app.put('/api/settings', auth, admin, (req, res) => {
      this blob carries, the stored list stands — a stale copy saved from another
      tab must not open a private stream or drop a named person. */
   if ('privateStreams' in stored) incoming.privateStreams = stored.privateStreams; else delete incoming.privateStreams;
+  /* a template filed in a private stream this admin is not named on never reached their browser, so their blob is
+     missing it — the stored one stands (Deep Check round 2, owner 29 Nov 2026) */
+  if ('customTemplates' in incoming) incoming.customTemplates = tplListKeepHidden(incoming.customTemplates, stored.customTemplates, req.user);
   /* signFolders.by is the same kind of map — who may sign in which folder — and
      it keeps the same protection: the SWITCH rides this blob, the MAP does not,
      and a save that does not carry the map keeps the stored one. */
@@ -7601,33 +7623,66 @@ app.put('/api/private-streams/:fid', auth, admin, (req, res) => {
   });
   for (const [id, x] of had) if (!want.includes(id)) log.push({ act: 'remove', who: { id, name: x.name || '' }, by, at });
   if (on !== psOn(prev)) log.push({ act: on ? 'on' : 'off', who: null, by, at });
+  /* TOLD TO EVERYONE NAMED, BEFORE AND AFTER (Deep Check R2-6, owner 29 Nov 2026): a self-add, a removal and a
+     switch-off are each told on the bell to every person the stream named before this save or names after it —
+     the removed ones too — never to the person who made the change (psNewsFor reads `told`). */
+  const toldIds = [...new Set([...had.keys(), ...want])].filter(id => id !== String(req.user.id));
+  for (let i = (Array.isArray(prev.log) ? prev.log.length : 0); i < log.length; i++)
+    if (log[i] && PS_TOLD_ACTS.includes(log[i].act)) log[i] = { ...log[i], told: toldIds };
   all[fid] = { on, people, log: log.slice(-PS_LOG_MAX), seen: (prev.seen && typeof prev.seen === 'object') ? prev.seen : {} };
   s.privateStreams = all;
   setSetting('appSettings', s);
-  res.json({ ok: true, stream: all[fid] });
+  /* AN APPROVAL STEP NOBODY NAMED CAN ANSWER IS SAID ON THE SAVE (Deep Check R2-10, owner 29 Nov 2026): a private
+     stream is opened only by the people it names, so a rule step whose approvers are none of them (an admin step
+     where no admin is named) could never be answered on its contracts. The save stands; the reply names the steps. */
+  const noAnswer = on ? psStepsNobodyAnswers(want, fid) : [];
+  res.json({ ok: true, stream: all[fid], ...(noAnswer.length ? { noApprover: noAnswer } : {}) });
 });
+/* The approval rules' steps none of these people may answer (R2-10): the step's approvers (ruleStepPeople) who may
+   act, crossed with the people a private stream names — empty is a step its contracts could never clear. */
+function psStepsNobodyAnswers(ids, fid) {
+  const users = db.prepare('SELECT * FROM users').all();
+  const named = new Set((ids || []).map(String));
+  /* only rules that can ask of this stream's contracts: a rule kept to another stream is not this stream's */
+  const appliesHere = r => !(r && r.cond && r.cond.type === 'folder' && String(r.cond.value || '') !== String(fid || ''));
+  return srvApprovalRules().filter(r => r && appliesHere(r) && !ruleStepPeople(r, users).some(u => named.has(String(u.id)) && srvMayAct(u)))
+    .map(r => String(r.name || r.id || '')).filter(Boolean);
+}
 /* The bell's "she added herself" line, read: only somebody the stream names
    may mark it, and only for themselves. */
 app.post('/api/private-streams/:fid/seen', auth, (req, res) => {
   const fid = String(req.params.fid || '');
   const s = getSetting('appSettings') || {};
   const p = s.privateStreams && s.privateStreams[fid];
-  if (!psOn(p) || !psNamed(p, req.user)) return res.status(404).json({ error: 'Not found' });
+  /* the people the stream names, and anyone a line on it was told to (a person removed, a stream switched off) */
+  if (!p || !((psOn(p) && psNamed(p, req.user)) || psToldOf(p, req.user))) return res.status(404).json({ error: 'Not found' });
   p.seen = { ...((p.seen && typeof p.seen === 'object') ? p.seen : {}), [String(req.user.id)]: now() };
   setSetting('appSettings', s);
   res.json({ ok: true });
 });
 /* WHAT A NAMED PERSON IS OWED: every time somebody named THEMSELF on a
    stream that names this person, since they last pressed it away. */
+/* The acts told to the people named (Deep Check R2-6, R2-7): naming oneself, removing someone, switching the
+   stream off, and an admin resetting the password of somebody it names. */
+const PS_TOLD_ACTS = ['self', 'remove', 'off', 'reset'];
+const psToldTo = (e, user) => !!(e && user && Array.isArray(e.told) && e.told.includes(String(user.id)));
+const psToldOf = (p, user) => (Array.isArray(p && p.log) ? p.log : []).some(e => psToldTo(e, user));
 function psNewsFor(user) {
   const out = [];
   if (!user) return out;
   for (const [fid, p] of Object.entries(privateStreamsAll())) {
-    if (!psOn(p) || !psNamed(p, user)) continue;
+    const named = psOn(p) && psNamed(p, user);
+    if (!named && !psToldOf(p, user)) continue;
     const seen = Date.parse(((p.seen || {})[String(user.id)]) || '') || 0;
-    for (const e of (Array.isArray(p.log) ? p.log : []))
-      if (e && e.act === 'self' && e.who && String(e.who.id) !== String(user.id) && (Date.parse(e.at) || 0) > seen)
-        out.push({ fid, who: { id: String(e.who.id), name: e.who.name || '' }, at: e.at });
+    for (const e of (Array.isArray(p.log) ? p.log : [])) {
+      if (!e || !PS_TOLD_ACTS.includes(e.act) || (Date.parse(e.at) || 0) <= seen) continue;
+      if (e.by && String(e.by.id) === String(user.id)) continue;   // nobody is told of their own act
+      /* a line written before `told` existed: the old rule (a self-add, to the people named) */
+      if (Array.isArray(e.told) ? !psToldTo(e, user) : !(named && e.act === 'self')) continue;
+      if (e.act === 'self' && e.who && String(e.who.id) === String(user.id)) continue;
+      out.push({ fid, act: e.act, who: e.who ? { id: String(e.who.id), name: e.who.name || '' } : null,
+        by: e.by ? { id: String(e.by.id), name: e.by.name || '' } : null, at: e.at, open: psOn(p) ? named : true });
+    }
   }
   return out;
 }
@@ -7655,7 +7710,7 @@ const PS_OPEN_SITTING_MS = 30 * 60 * 1000;
    cap that is SAID (`cut` = how many older ones were left out), and the
    folder's own record of who was named, removed, or made it private. */
 const PS_TRAIL_OPENS_MAX = 1000;
-const PS_TRAIL_ACTS = ['self', 'add', 'remove', 'on', 'off'];
+const PS_TRAIL_ACTS = ['self', 'add', 'remove', 'on', 'off', 'reset'];
 function psTrailFor(folder, contractId) {
   const p = privateStreamsAll()[String(folder || '')];
   if (!psOn(p)) return null;
@@ -7671,7 +7726,10 @@ function psTrailFor(folder, contractId) {
   };
 }
 function psRecordOpen(folder, contractId, user) {
-  if (!user || !psOn(privateStreamsAll()[String(folder || '')])) return;
+  /* ON, OR SWITCHED OFF FOR A WHILE (Deep Check R2-6): a stream that has been private keeps counting opens while it
+     is off, so a read made between "off" and "on" again stands in its History once it is private again */
+  const p0 = privateStreamsAll()[String(folder || '')];
+  if (!user || !p0 || !(psOn(p0) || (Array.isArray(p0.log) && p0.log.length))) return;
   const last = db.prepare('SELECT at FROM private_opens WHERE contract_id=? AND user_id=? ORDER BY id DESC LIMIT 1')
     .get(String(contractId), String(user.id));
   if (last && Date.now() - (Date.parse(last.at) || 0) < PS_OPEN_SITTING_MS) return;
@@ -7825,11 +7883,22 @@ app.put('/api/settings/filing', auth, templateManager, (req, res) => {
   res.json({ ok: true });
 });
 
+/* THE WORKSPACE'S OWN TEMPLATE LIST, THROUGH THE STREAM WALL (Deep Check round 2, owner 29 Nov 2026): a template
+   filed in a private stream is its named people's — it is not sent to anyone else (tplListFor, on the start-up
+   settings), and a save from someone who never had it keeps the stored one (tplListKeepHidden); what they send for a
+   stream they may not open is not taken. */
+const tplRecOpenTo = (t, u) => tplStreamOpenTo({ folder: t && t.folder }, u);
+const tplListFor = (list, u) => (Array.isArray(list) ? list : []).filter(t => tplRecOpenTo(t, u));
+function tplListKeepHidden(incoming, stored, u) {
+  if (!Array.isArray(incoming)) return incoming;
+  const hidden = (Array.isArray(stored) ? stored : []).filter(t => t && !tplRecOpenTo(t, u));
+  return incoming.filter(t => tplRecOpenTo(t, u)).concat(hidden);
+}
 app.put('/api/settings/templates', auth, templateManager, (req, res) => {
   const list = req.body && req.body.customTemplates;
   if (!Array.isArray(list)) return res.status(400).json({ error: 'customTemplates must be an array' });
   const s = getSetting('appSettings') || {};
-  setSetting('appSettings', { ...s, customTemplates: list });
+  setSetting('appSettings', { ...s, customTemplates: tplListKeepHidden(list, s.customTemplates, req.user) });
   res.json({ ok: true });
 });
 
@@ -9884,7 +9953,7 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
       body: { type: 'string', description: 'The whole email: greeting, what is needed as a numbered list (each with the clause it is for where one is known), a closing line and the sender\'s name.' },
       used: { type: 'array', items: { type: 'integer' }, description: 'The numbers of the listed items the email asks for.' } }, required: ['subject', 'body', 'used'] } };
   const list = items.map((x, i) => `${i + 1}. ${x.what}${x.where ? ' — ' + x.where : ''}`).join('\n');
-  const prompt = `${AI_GOVERNANCE_RULE}\n\nWrite an email from ${me || 'the person'}${c.party ? ' of ' + c.party : ''} to ${contact || 'their contact'}${them ? ' at ' + them : ''}, the other side of the agreement "${String(c.name || '').slice(0, 200)}". It goes to the other side: say nothing about our internal positions, limits, notes or reviews.\n`
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nWrite an email from ${me || 'the person'}${c.party ? ' of ' + c.party : ''} to ${contact || 'their contact'}${them ? ' at ' + them : ''}, the other side of the agreement "${String(srvTheirNameOf(c.id, c.name) || '').slice(0, 200)}". It goes to the other side: say nothing about our internal positions, limits, notes or reviews.\n`
     + `\nWhat ${me || 'the person'} needs from them, in their own words: "${said}"\n`
     + (items.length ? `\nWhat the agreement still waits for (match the person's words to these where they fit, and name the clause; ask only for what the person asked for):\n${list}\n${all.length > items.length ? `(${all.length - items.length} more not shown.)\n` : ''}` : '\nThe agreement lists nothing it still waits for; ask for what the person said.\n')
     + '\nWrite plainly and politely, short. Invent no figure, date, deadline, name or promise the person did not give: write a by-date ONLY if the person gave one.'
@@ -13531,6 +13600,8 @@ app.get('/deal/:token', (req, res) => {
   let c; try { c = JSON.parse(row.json); } catch (_) { return gone('This contract could not be read.'); }
   let D = null; try { D = srvDealStands(c); } catch (_) { D = null; }
   if (!D) return gone('This contract could not be read.');
+  /* a public page names a code-named deal by its code and number only (R3-7) */
+  D.name = srvTheirNameOf(c.id, D.name);
   let org = ''; try { org = ((getSetting('org') || {}).name) || ''; } catch (_) { org = ''; }
   res.type('html').send(process.env.NEW_LOOK_PUBLIC === '1' ? dealPageDrawnHtml(c, D, org) : dealPageHtml(D, org, { out: outsideLookOn() }));
 });
@@ -13541,7 +13612,7 @@ const DEAL_STAGE_WORDS = { arrive: 'Arrive', read: 'Read', fill: 'Fill', nego: '
 function dealPageDrawnHtml(c, D, org) {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
   const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
-  const P = dpPage(c, D);
+  const P = dpPage(c, D, { shared: true });
   const dot = st => st.state === 'done' ? 'background:#1D1D1F;border:1.5px solid #1D1D1F' : st.state === 'now' ? 'background:#fff;border:2px solid #8A5A0A' : 'background:#fff;border:1.5px solid #C7C7CC';
   const sub = st => st.k === 'arrive' ? day(st.at) : st.k === 'nego' && st.state === 'now' ? ['round ' + st.round, st.move ? st.move + '’s move' : ''].filter(Boolean).join(' · ') : st.state === 'done' && st.k !== 'read' ? 'done' : '';
   const stg = P.stages.map(st => `<td style="text-align:center;vertical-align:top;width:16.6%"><div style="width:14px;height:14px;border-radius:50%;margin:0 auto 8px;${dot(st)}"></div>
@@ -13606,8 +13677,14 @@ function dealPageDrawnHtml(c, D, org) {
    ruled it 9 Sep 2026: "the person whose contract it is"). A metered call that
    names nobody is spending that counts against nobody — f203's rule — so a
    caller with nobody to name must not call at all rather than pass null. */
-function renewalSignalsOf(id, full, kids, parsed) {
-  const me = kids.find(r => r.id === String(id)) || { id: String(id), expiry: full.expiry, parent_id: full.parentId || null };
+function renewalSignalsOf(id, full, kids0, parsed) {
+  /* THE ADVICE IS ONE, SHARED BY EVERY READER OF THE CONTRACT (it rides GET /api/contracts/:id as _renewalAdvice),
+     so it reads only the amendments filed in the contract's OWN stream — everyone who may open it may open those.
+     One in another stream (a private one above all) never names itself nor sets the term here (Deep Check R2-1). */
+  const own = kids0.find(r => r.id === String(id));
+  const home = String((own && own.folder) || full.folder || '');
+  const kids = kids0.filter(r => r.id === String(id) || String(r.folder || '') === home);
+  const me = own || { id: String(id), expiry: full.expiry, parent_id: full.parentId || null };
   const { eff } = effExpiryReader(kids, parsed);
   const expiry = dateOnly(eff(me));
   const meta = full.metadata || {};
@@ -13684,7 +13761,7 @@ app.post('/api/ai/renewal', auth, editor, rlAiDeep, aiFeature('renewal'), aiBudg
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) {}
   // the family-aware term, read the same way both sweeps read it
-  const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,json FROM contracts WHERE parent_id=? OR id=?').all(String(id), String(id));
+  const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE parent_id=? OR id=?').all(String(id), String(id));
   const parsed = new Map();
   for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
   const signals = renewalSignalsOf(String(id), full, kids, parsed);
@@ -15848,9 +15925,13 @@ app.post('/api/ai/chat', auth, rlAiLight, aiFeature('chat'), aiBudgetGuard, capA
 app.get('/api/ai/log', auth, admin, (req, res) => {
   const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
   const org = (req.user && req.user.org_id) || WORKSPACE_ID;
-  const rows = db.prepare('SELECT * FROM copilot_log WHERE org_id=? ORDER BY id DESC LIMIT ?').all(org, limit);
+  const all = db.prepare('SELECT * FROM copilot_log WHERE org_id=? ORDER BY id DESC LIMIT ?').all(org, limit);
   const arr = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
-  res.json({ entries: rows.map(r => ({
+  /* the stream wall, as on the outbox (R2-5): a turn citing or naming a contract this admin may not open is left out */
+  const marks = outsideMarksFor(req.user), scope = folderScopeFor(req.user);
+  const rows = all.filter(r => !namesOutside(marks, r.question, r.answer)
+    && !arr(r.cited_ids).some(id => db.prepare('SELECT 1 FROM contracts WHERE id=?').get(String(id)) && !idInScope(scope, String(id))));
+  res.json({ hidden: all.length - rows.length, entries: rows.map(r => ({
     id: r.id, at: r.at, userId: r.user_id, userEmail: r.user_email,
     question: r.question, answer: r.answer,
     citedIds: arr(r.cited_ids), toolsUsed: arr(r.tools_used),
@@ -16243,6 +16324,8 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
       fileIdsOf(c);
       return false; })
     .map(c => visibleContract(dropSittingKeys(c), req.user));
+  /* A PRIVATE CONTRACT TAKEN IN THE EXPORT IS AN OPEN, KEPT (Deep Check R2-6), as on /api/me/copy */
+  for (const c of contracts) if (c) psRecordOpen(c.folder, c.id, req.user);   // it asks the stream itself (on, or once private)
   /* AND A PRIVATE STREAM THAT DOES NOT NAME THIS ADMIN KEEPS ITS FILES (22 Oct 2026): the scope above leaves
      its contracts out, but every uploaded file went into the zip regardless — their documents left by the
      back door. A file belonging to any contract outside the scope stays out with it. */
@@ -16254,7 +16337,9 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
     }
   }
   const users = db.prepare('SELECT id,name,email,role,created_at FROM users').all();  // no salt/hash
-  const settings = getSetting('appSettings') || {};
+  const settings0 = getSetting('appSettings') || {};
+  /* a template filed in a private stream that does not name this admin stays out, as its contracts do (Deep Check round 2) */
+  const settings = Array.isArray(settings0.customTemplates) ? { ...settings0, customTemplates: tplListFor(settings0.customTemplates, req.user) } : settings0;
   const files = [
     { name: 'workspace.json', data: Buffer.from(JSON.stringify({ kind: 'hati-workspace-export', v: 1, exportedAt: now(), org, settings, userCount: users.length, contractCount: contracts.length }, null, 2)) },
     { name: 'contracts.json', data: Buffer.from(JSON.stringify(contracts, null, 2)) },
@@ -18113,9 +18198,9 @@ async function srvDistributeTo(c, recipients, appUrl) {
   const st = signedParties(c);
   const who = st.ours && !st.theirs ? st.ourName : st.theirs && !st.ours ? st.theirName : '';
   const waitingFor = st.theirs ? st.ourName : (st.counterparty || st.theirName);
-  const subject = st.fully
-    ? `Fully executed — "${c.name}"`
-    : `Signed by ${who || 'one party'} — "${c.name}"`;
+  const coded = srvTheirNameOf(c.id, '');
+  /* the other side reads a code-named deal by its code (R3-7); our own people by its name (sendEmail masks per person) */
+  const subjectOf = k => (st.fully ? `Fully executed — "${k.name}"` : `Signed by ${who || 'one party'} — "${k.name}"`);
   // The document travels ONLY with the fully-executed message — a progress
   // notice deliberately carries no copy and no seal.
   const attachment = st.fully ? executedAttachment(c) : null;
@@ -18148,16 +18233,22 @@ async function srvDistributeTo(c, recipients, appUrl) {
     const doorLine = door
       ? (external ? `Your copy of the signed contract:\n${door}\n\n` : `Open it in HaTi:\n${door}\n\n`)
       : '';
+    const k = (external && coded) ? { ...c, name: coded } : c;
+    const subject = subjectOf(k);
+    /* the file they get is named by the deal's reference, never its real name, where the deal has a code (R3-7) */
+    const att = (attachment && external && coded)
+      ? { ...(executedAttachment(k) || attachment), filename: `${contractRef(c)} — executed${(String(attachment.filename).match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0]}` }
+      : attachment;
     const body = st.fully
       ? `Hello${r.name ? ' ' + r.name : ''},\n\n` +
-        srvExecutedSentence(c) +
+        srvExecutedSentence(k) +
         `This message confirms your copy for safe keeping — a master copy is retained in HaTi.\n\n` +
-        (attachment ? `Your copy of the fully executed contract is attached to this email (${attachment.filename}).\n\n` : '') +
+        (att ? `Your copy of the fully executed contract is attached to this email (${att.filename}).\n\n` : '') +
         `Document seal (SHA-256):\n${seal}\n\n` +
         doorLine +
         `This is an automated notice from HaTi CLM.`
       : `Hello${r.name ? ' ' + r.name : ''},\n\n` +
-        `${who || 'One party'} has signed "${c.name}"${c.counterparty ? ' with ' + c.counterparty : ''}. ` +
+        `${who || 'One party'} has signed "${k.name}"${c.counterparty ? ' with ' + c.counterparty : ''}. ` +
         `It is NOT yet fully executed — ${waitingFor} has still to sign.\n\n` +
         `No copy of the contract is attached to this message, and none will be sent until every party has signed. ` +
         `This is a progress notice only.\n\n` +
@@ -18167,7 +18258,7 @@ async function srvDistributeTo(c, recipients, appUrl) {
     const drawnHtml = (external && outsideLookOn()) ? smTextLetterHtml(body, { drop: ['This is an automated notice from HaTi CLM.'], sign: { org: ourOrg } }) : null;
     const sent = await sendEmail(email, subject, body,
       st.fully ? `executed copy: ${c.id}` : `part-signed notice: ${c.id}`,
-      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(attachment ? { attachments: [attachment] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
+      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(att ? { attachments: [att] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
     /* Say what actually happened to each message. 'sent' used to stand for
        every non-delivered outcome, so a provider refusal and a not-configured
        outbox both wore a green light. Delivered / outbox / failed now, with
@@ -18962,7 +19053,7 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
      year only where it is not this year's ("14 October", as drawn) */
   const dayWords = v => chaseDayWords(v, L, now().slice(0, 10));
   const dueWords = dayWords(o.due);
-  const vars = { desc: o.desc || '', name: c.name || contractRef(c), id: contractRef(c), due: dueWords };
+  const vars = { desc: o.desc || '', name: srvTheirNameOf(c.id, c.name) || contractRef(c), id: contractRef(c), due: dueWords };
   /* ---- A DATE THAT DOES NOT EXIST IS NOT WRITTEN INTO A SENTENCE ----
      The line reads "...which was due on {due}. Could you let us know where it
      stands?", and an obligation with no date produced "due on ." in a message
@@ -19135,9 +19226,11 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
     }
     if (!/.+@.+\..+/.test(to)){ skipped.push({ id: p.id, name, why: 'no-address' }); continue; }
     const L = langForEmail(to);
-    const where = chId ? `${chId} — ${cName}` : cName;
+    /* the other side reads a code-named deal by its code (R3-7) */
+    const nm = inside ? cName : (srvTheirNameOf(req.params.id, cName) || cName);
+    const where = chId ? `${chId} — ${nm}` : nm;
     const r3 = await sendEmail(to,
-      tFor(L, 'mail_at_subject', { who: req.user.name, name: cName }),
+      tFor(L, 'mail_at_subject', { who: req.user.name, name: nm }),
       `${tFor(L, 'mail_hello')} ${name},\n\n`
         + tFor(L, 'mail_at_line', { who: req.user.name, where })
         + (note ? `\n\n"${note}"\n` : '\n')
@@ -20045,6 +20138,22 @@ app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   prefs.pwResetAt = now(); prefs.pwResetBy = String(req.user.name || req.user.email || '');
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(temp, salt), JSON.stringify(prefs), now(), u.id);
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
+  /* A RESET IS A WAY INTO THEIR PRIVATE STREAMS (Deep Check R2-7, owner 29 Nov 2026): the reset stands — people do
+     get locked out — but it is written on every private stream that names them, in its History, and told on the
+     bell to the others it names (never to the admin who did it). */
+  try {
+    const st = getSetting('appSettings') || {};
+    const all = (st.privateStreams && typeof st.privateStreams === 'object' && !Array.isArray(st.privateStreams)) ? st.privateStreams : {};
+    let moved = false;
+    for (const p of Object.values(all)) {
+      if (!psOn(p) || !psIds(p).includes(String(u.id))) continue;
+      const told = psIds(p).filter(x => x !== String(req.user.id) && x !== String(u.id));
+      p.log = (Array.isArray(p.log) ? p.log : []).concat([{ act: 'reset', who: { id: String(u.id), name: u.name || u.email || '' },
+        by: psWho(req.user), at: now(), told }]).slice(-PS_LOG_MAX);
+      moved = true;
+    }
+    if (moved) { st.privateStreams = all; setSetting('appSettings', st); }
+  } catch (e) { console.warn('[hati] the reset could not be written on a private stream: ' + (e && e.message)); }
   let mailed = null;
   if (validEmail(u.email)) {
     const org = getSetting('org');
@@ -20910,6 +21019,26 @@ function srvPartyOfShare(c, shareRow) {
    and WHICH party this link is, read off the stored ROW and the STORED record
    (the browser's payload is not this route's to trust). A two-party contract
    is left exactly as stored, so every ordinary link answers byte-identically. */
+/* EACH LINK READS ITS OWN PARTY'S NOTES ON A CHANGE (Deep Check R3-3, 29 Nov 2026): the copy carries each shared note
+   with the room it was written for, and one copy can stand on every party's link, so the room is chosen HERE, off the
+   stored record and the link's own party (srvMsgScope — the channel's wall). A note naming no party, or a party the
+   record no longer holds, is the first outside party's, as everywhere. The room tag itself never reaches the reader. */
+function srvThreadsForShare(p, s) {
+  try {
+    const ch = p && p.contract && Array.isArray(p.contract.changes) ? p.contract.changes : null;
+    if (!ch || !s || !s.contract_id) return p;
+    const sc = srvMsgScope(s.contract_id, s);
+    const known = new Set(srvContractParties(srvStoredContract(s.contract_id)).filter(x => x.side !== 'ours').map(x => String(x.id)));
+    const roomOf = m => { const w = String((m && m.partyId) || '').trim(); return (w && known.has(w)) ? w : sc.firstPartyId; };
+    for (const x of ch) {
+      if (!x || !Array.isArray(x.thread)) continue;
+      /* an untagged note is kept: a copy built before the room tag was filtered for its own link by the browser, and a
+         contract with one outside party has one room */
+      x.thread = x.thread.filter(m => !(m && m.partyId) || roomOf(m) === sc.partyId).map(m => { const { partyId, ...rest } = m; void partyId; return rest; });
+    }
+  } catch (_) {}
+  return p;
+}
 function srvPartiesOnPayload(p, s) {
   try {
     if (!p || !p.contract || !s || !s.contract_id) return p;
@@ -20960,6 +21089,8 @@ function srvDsClause(ch) {
 }
 function srvDealStands(c) {
   if (!c) return null;
+  /* only what has gone to them (Deep Check R3-1): js/dealstands.js's dsShownOf, the browser's own reading */
+  c = dsShownOf(c);
   /* ---- OUR OWN ROW HAS A NAME EVEN WHERE THE PAPER DOES NOT GIVE IT ONE ----
      srvContractParties builds our row out of c.party, which is the entity on
      THIS agreement; a contract that never named one leaves it blank and the
@@ -21146,7 +21277,7 @@ function signerTurnEmail({ signer, plan, payload, link, expiresAt, senderLang })
      draws the same letter). */
   const L = langForEmail(signer.email, senderLang);
   const m = signerTurnMailOf({ signer, plan,
-    cName: (payload && payload.contract && payload.contract.name) || 'a contract',
+    cName: srvTheirNameOf(payload && payload.contract && payload.contract.id, payload && payload.contract && payload.contract.name) || 'a contract',
     org: (payload && payload.org) || 'the sender',
     them: (payload && payload.contract && payload.contract.counterparty) || '',
     link, expiresAt, t: (k, v) => tFor(L, k, v), codeOn: EMAIL_ON(), stepOf: srvSignStep });
@@ -21576,6 +21707,78 @@ function srvLinkStrip(rvStored, payload, opts) {
   return before - (payload.contract.changes.length - back);
 }
 
+/* ---- THE COPY THEY ARE SERVED IS BUILT FROM NOTHING ON THE SERVER TOO (Deep Check R3-5, R3-6; 29 Nov 2026) ----
+   The browser builds the other side's copy as an allow-list (buildSharePayload); this server kept whatever envelope
+   arrived and took out a short list of named fields — so a field the copy should never carry (the review, the desk,
+   an internal note on a change, who ruled, our provenance note, risks, the standards check, the trail…) was served
+   whole to the counterparty the moment any copy carried it, and the round send (PUT …/payload) took out less than
+   the first send. ONE allow-list, mirroring buildSharePayload field for field, now builds what is stored, on BOTH
+   doors: what is not named here is not kept. Values are copied, never trusted in shape. */
+const shxObj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : null;
+const shxArr = v => (Array.isArray(v) ? v : null);
+function shxPick(src, keys) {
+  const o = {}; if (!src || typeof src !== 'object') return o;
+  for (const k of keys) if (src[k] !== undefined) o[k] = src[k];
+  return o;
+}
+function shxChange(x) {
+  if (!shxObj(x)) return null;
+  const o = shxPick(x, ['id', 'clauseId', 'clauseLabel', 'type', 'changeType', 'afterClauseId', 'headingText', 'bodyHtml',
+    'oldText', 'newText', 'hash', 'hashV', 'prevChangeHash', 'seq', 'status', 'needsReview', 'needsReviewWhy', 'author',
+    'authorSide', 'createdAt', 'roundN', 'counterOf', 'counteredBy', 'replacement', 'summary', 'why', 'reply', 'resolvedAt',
+    'revisionsOmitted', 'prevNotCarried']);
+  if (shxArr(x.ops)) o.ops = x.ops.filter(shxObj).map(op => ({ op: op.op, text: op.text }));
+  if (shxArr(x.bundle)) o.bundle = x.bundle.filter(shxObj).map(b => ({ id: b.id, was: b.was || 'pending', counteredBy: b.counteredBy || null }));
+  /* the author's aside travels only where it is THEIR words coming back (buildSharePayload's rule) */
+  o.note = (x.authorSide === 'counterparty' && x.note) ? x.note : null;
+  o.withdrawn = shxObj(x.withdrawn) ? { by: x.withdrawn.by, side: x.withdrawn.side, at: x.withdrawn.at } : null;
+  /* only the shared half of a thread, never an internal note */
+  o.thread = (shxArr(x.thread) || []).filter(m => shxObj(m) && m.visibility === 'shared')
+    .map(m => ({ who: m.who, side: m.side, visibility: 'shared', at: m.at, text: m.text, atHash: m.atHash || null,
+      ...(m.partyId ? { partyId: String(m.partyId).slice(0, 40) } : {}) }));
+  return o;
+}
+function srvShareEnvelope(payload, stored) {
+  if (!shxObj(payload)) return payload;
+  const out = shxPick(payload, ['v', 'kind', 'org', 'sharedBy', 'at', 'docHash', 'leadNotice', 'purpose', 'purposeChosen', 'signingOpen', 'branding']);
+  if (shxObj(payload.party)) out.party = shxPick(payload.party, ['id', 'role', 'others']);
+  const k = shxObj(payload.contract);
+  if (!k) return out;
+  const c = shxPick(k, ['id', 'name', 'template', 'source', 'contractNo', 'counterparty', 'value', 'valueType', 'currency', 'fields',
+    'fills', 'branding', 'docText', 'viewBody', 'adviseOn', 'adviseBody', 'redlineText', 'format']);
+  if (typeof k.party === 'string') c.party = k.party;
+  if (shxArr(k.parties)) c.parties = k.parties.filter(shxObj).map(p => shxPick(p, ['id', 'name', 'role', 'side', 'involvement']));
+  const executed = shxObj(k.executed) ? { at: k.executed.at || null } : undefined;
+  if (executed) c.executed = executed;
+  /* a mark's address and image wait for execution (owner, 14 Aug 2026) */
+  if (shxArr(k.signatures)) c.signatures = k.signatures.filter(shxObj).map(x => ({ party: x.party, name: x.name, title: x.title || null,
+    at: x.at || null, form: x.form || x.method || null, email: executed ? (x.email || null) : null, image: executed ? (x.image || null) : null }));
+  if (shxArr(k.changes)) c.changes = k.changes.map(shxChange).filter(Boolean);
+  /* AN ADOPTED SUGGESTION SPEAKS IN THE NAME OF WHO ADOPTED IT (R3-9; the browser's shareAuthorOf): read off the
+     STORED change, so the contributor's name never leaves however the copy was built */
+  if (c.changes && stored && Array.isArray(stored.changes)) {
+    const byId = new Map(stored.changes.filter(x => x && x.id != null).map(x => [String(x.id), x]));
+    for (const x of c.changes) {
+      const st = byId.get(String(x.id)); const g = st && st.suggested;
+      if (g && typeof g === 'object' && g.adoptedAt && st.authorSide !== 'counterparty') x.author = String(g.adoptedBy || out.sharedBy || x.author || '');
+    }
+  }
+  const n = shxObj(k.negotiation);
+  if (n) {
+    c.negotiation = shxPick(n, ['round', 'turn', 'turnAt', 'roundAt', 'startedAt', 'chainHead', 'chainSeq', 'seq', 'hashV', 'ready', 'baselineBody', 'baselineText']);
+    if (shxArr(n.rounds)) c.negotiation.rounds = n.rounds.filter(shxObj).map(r => ({ n: r.n, at: r.at || null,
+      baselineBody: r.baselineBody || '', baselineText: r.baselineText || '', changeIds: (shxArr(r.changeIds) || []).slice() }));
+  }
+  if (shxObj(k.upload)) c.upload = shxPick(k.upload, ['fileName', 'size', 'mime', 'fileHash', 'dataUrl', 'extractedText']);
+  if (shxObj(k.templateForm)) c.templateForm = shxPick(k.templateForm, ['templateId', 'templateVersionId', 'templateName', 'versionNumber', 'blocks', 'fields', 'values']);
+  if (shxArr(k.rounds)) c.rounds = k.rounds.filter(shxObj).map(r => ({ n: r.n, at: r.at, by: r.by, status: r.status, comment: r.comment || null,
+    blockDecisions: shxArr(r.blockDecisions) ? r.blockDecisions.filter(shxObj).map(b => shxPick(b, ['id', 'decision', 'before', 'after', 'note', 'reply'])) : undefined,
+    resolution: shxObj(r.resolution) ? shxPick(r.resolution, ['decision', 'at', 'comment']) : null }));
+  if (shxArr(k.openPoints)) c.openPoints = k.openPoints.filter(shxObj).map(x => shxPick(x, ['id', 'round', 'by', 'before', 'after', 'ask', 'reason']));
+  if (shxArr(k.versions)) c.versions = k.versions.filter(shxObj).map(x => shxPick(x, ['n', 'at', 'label', 'by', 'text']));
+  out.contract = c;
+  return out;
+}
 app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
@@ -21659,6 +21862,8 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
     delete payload.contract.arrivalOwed;       // a lane's bookkeeping is ours (4 Oct 2026)
     delete payload.contract._readings;          // idea 7: our plain-English reading of their paper is ours
     delete payload.contract._roundPrep; }       // Copilot's answers to their round are ours alone
+  /* and then the one allow-list (R3-5, R3-6): what is stored is only what may cross */
+  { const env = srvShareEnvelope(payload, rvStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
   /* 'word' joined the list on 13 Sep 2026: the round travels as an attached
      .docx instead of a link. An unknown channel still falls back to 'link',
      which mints the URL and mails nothing. */
@@ -22545,7 +22750,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
          held with its reason ("X signs first"). The same facts a sign link
          serves once its turn comes, minus nothing the reader could act on —
          the respond route still refuses a signature out of turn. */
-      payload: srvPartiesOnPayload(p, s), purpose: s.purpose || null, signingOrder: shareSigningOrder(s), signerNames: shareSignerNames(s),
+      payload: srvThreadsForShare(srvPartiesOnPayload(p, s), s), purpose: s.purpose || null, signingOrder: shareSigningOrder(s), signerNames: shareSignerNames(s),
       signatures: shareLiveSignatures(s, null), emailConfigured: EMAIL_ON(),
       share: { recipientName: s.recipient_name || '', recipientEmail: s.recipient_email || '',
         expiresAt: s.expires_at || null, channel: s.channel || 'link' } });
@@ -22648,7 +22853,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
       verified: r.action === 'sign' ? !!(r.verify || r.verified === true) : null,
       applied: lastR.applied == null ? null : (lastR.applied === 1 || lastR.applied === 2) }; } catch (_) {} }   // 2: filed by the server (D4)
   res.json({
-    payload: srvPartiesOnPayload(JSON.parse(s.payload), s),
+    payload: srvThreadsForShare(srvPartiesOnPayload(JSON.parse(s.payload), s), s),
     // whether this server can send a verification code at all — the portal
     // needs it BEFORE the signer presses sign, not as a failure afterwards
     emailConfigured: EMAIL_ON(),
@@ -23248,6 +23453,10 @@ function contractMessages(contractId, opts) {
   return db.prepare(
     `SELECT id, side, token, party_id, author, topic, topic_label AS topicLabel, body, at, meta
        FROM share_messages WHERE contract_id=? ORDER BY id ASC LIMIT 500`).all(contractId)
+    /* AN ADVISER'S LINK READS ITS OWN NOTES AND NOTHING ELSE (Deep Check R3-8, 29 Nov 2026; owner: "go with your
+       recommendations") — "their own notes only", as the list above says: with no party named the party wall below
+       reads "every room", so the conversation with every outside party was served to an outside adviser. */
+    .filter(m => !o.adviserToken || (m.side === MSG_SIDE_ADVISER && String(m.token || '') === String(o.adviserToken)))
     .filter(m => m.side !== MSG_SIDE_ADVISER ? true
       : (o.adviser === true ? true
         : (o.adviserToken ? String(m.token || '') === String(o.adviserToken) : false)))
@@ -23763,6 +23972,8 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
     try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { holds = []; }
     linkStripped = srvLinkStrip(linkStored, payload, { unsent: !!no, holds });
   }
+  /* THE ROUND SEND KEEPS WHAT THE FIRST SEND KEEPS (R3-5): the one allow-list, never a shorter list of its own */
+  { const env = srvShareEnvelope(payload, linkStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
   let oldText = '';
   try { oldText = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
   if (!silent)
@@ -24111,7 +24322,13 @@ app.post('/api/shares/:token/verify-otp', rlOtp, rlOtpToken, (req, res) => {  //
 app.get('/api/shares/:token/handover-file', rlShare, (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s || s.revoked_at || shareExpired(s)) return res.status(404).json({ error: 'Share link not found or expired' });
-  if (shareIsHistory(s)) return res.status(404).json({ error: 'Nothing to download on this link' });
+  /* ONLY A LINK THAT CARRIES THE CONTRACT TO BE SIGNED (Deep Check R3-2): a negotiation or a signing link. A status
+     link carries no copy of the contract, an adviser's only the clauses asked about, a view link a dated snapshot,
+     a history link the record — none of them is handed the whole agreed paper. */
+  if (!['negotiate', 'sign'].includes(sharePurposeOf(s))) return res.status(404).json({ error: 'Nothing to download on this link' });
+  /* AND BEHIND THE SAME CODE THE CONTRACT ITSELF ASKS (GET /api/shares/:token): the file is every word of it */
+  if (shareNeedsCode(s) && !shareDoorOtpOk(s.token, req.query && req.query.t))
+    return res.status(401).json({ error: 'Check it is you before this opens.', needsCode: true, to: shareCodeMask(s.recipient_email) });
   const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
   let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
   const ho = c ? handoverOf(c) : null;
@@ -24983,35 +25200,57 @@ app.post('/api/password/reset', (req, res) => {
 });
 
 /* ---------- migration batches ----------
-   Just enough to answer "which files did not make it?" after a tab closes. */
+   Just enough to answer "which files did not make it?" after a tab closes (the import page's interrupted-import
+   notice, migLoadUnfinished). EACH BATCH IS ITS STARTER'S (Deep Check R2-11, 29 Nov 2026): it records who started
+   it (by_id), and only they read, change or dismiss it — no colleague, a Viewer above all, reads another's rows. A
+   batch from before the column is nobody's to read. */
+addColumnIfMissing('batches', 'by_id', 'TEXT');
 app.post('/api/batches', auth, editor, (req, res) => {
   const { id, rows } = req.body || {};
   if (!id) return res.status(400).json({ error: 'Batch id required' });
-  db.prepare('INSERT INTO batches (id,started_at,started_by,status,rows_json) VALUES (?,?,?,?,?) ' +
+  const had = db.prepare('SELECT by_id FROM batches WHERE id=?').get(String(id));
+  if (had && String(had.by_id || '') !== String(req.user.id)) return res.status(404).json({ error: 'Batch not found' });
+  db.prepare('INSERT INTO batches (id,started_at,started_by,status,rows_json,by_id) VALUES (?,?,?,?,?,?) ' +
     'ON CONFLICT(id) DO UPDATE SET rows_json=excluded.rows_json')
-    .run(String(id), now(), req.user.name || req.user.id, 'running', JSON.stringify(rows || []));
+    .run(String(id), now(), req.user.name || req.user.id, 'running', JSON.stringify(rows || []), String(req.user.id));
   res.json({ ok: true });
 });
 app.patch('/api/batches/:id', auth, editor, (req, res) => {
   const { rows, status } = req.body || {};
-  const row = db.prepare('SELECT id FROM batches WHERE id=?').get(req.params.id);
+  const row = db.prepare('SELECT id FROM batches WHERE id=? AND by_id=?').get(req.params.id, String(req.user.id));
   if (!row) return res.status(404).json({ error: 'Batch not found' });
   db.prepare('UPDATE batches SET rows_json=COALESCE(?,rows_json), status=COALESCE(?,status), finished_at=? WHERE id=?')
     .run(rows ? JSON.stringify(rows) : null, status || null,
       (status && status !== 'running') ? now() : null, req.params.id);
   res.json({ ok: true });
 });
-// Batches that never reported a finish — the tab was closed or the page reloaded.
+// Batches that never reported a finish — the tab was closed or the page reloaded. The reader's own only.
 app.get('/api/batches/unfinished', auth, (req, res) => {
-  const rows = db.prepare("SELECT * FROM batches WHERE status='running' ORDER BY started_at DESC LIMIT 5").all()
+  const rows = db.prepare("SELECT * FROM batches WHERE status='running' AND by_id=? ORDER BY started_at DESC LIMIT 5").all(String(req.user.id))
     .map(b => { let r = []; try { r = JSON.parse(b.rows_json) || []; } catch (_) {}
       return { id: b.id, startedAt: b.started_at, startedBy: b.started_by, rows: r }; });
   res.json({ batches: rows });
 });
 app.delete('/api/batches/:id', auth, editor, (req, res) => {
-  db.prepare('DELETE FROM batches WHERE id=?').run(req.params.id);
+  db.prepare('DELETE FROM batches WHERE id=? AND by_id=?').run(req.params.id, String(req.user.id));
   res.json({ ok: true });
 });
+
+/* THE ADMIN'S LOGS KEEP THE STREAM WALL (Deep Check R2-5, 29 Nov 2026): a private stream is seen only by the
+   people it names, admins included — so the outbox and Jambo's question log leave out every row that names a
+   contract this admin may not open (its reference, or its name of four letters or more), and SAY how many
+   (`hidden`). Rows name contracts in words, not ids, so the words are what is asked; it fails towards hiding. */
+function outsideMarksFor(user) {
+  const scope = folderScopeFor(user);
+  if (scopeIsAll(scope)) return null;
+  const f = scopeFrag(scope);
+  const marks = new Set();
+  for (const r of db.prepare(`SELECT id, contract_no, name FROM contracts ${f.sql ? `WHERE NOT (${f.sql})` : ''}`).all(...f.args)) {
+    for (const m of [r.id, r.contract_no, r.name]) if (m && String(m).trim().length >= 4) marks.add(String(m).trim());
+  }
+  return marks.size ? [...marks] : null;
+}
+const namesOutside = (marks, ...texts) => !!marks && texts.some(t => { const s = String(t || ''); return s && marks.some(m => s.includes(m)); });
 
 /* ---------- outbox (admin can see what was emailed / dev codes) ---------- */
 app.get('/api/outbox', auth, admin, (req, res) => {
@@ -25021,8 +25260,10 @@ app.get('/api/outbox', auth, admin, (req, res) => {
      be wrong: the executed copy was telling counterparties to "open it in
      HaTi" and handing them the platform's front door. What cannot be read
      back cannot be checked. */
-  const rows = db.prepare('SELECT id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at FROM outbox ORDER BY created_at DESC LIMIT 40').all();
-  res.json({ emailConfigured: EMAIL_ON(), items: rows, health: emailHealth(), mail: mailCfgOf() });
+  const all = db.prepare('SELECT id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at FROM outbox ORDER BY created_at DESC LIMIT 40').all();
+  const marks = outsideMarksFor(req.user);
+  const rows = all.filter(r => !namesOutside(marks, r.subject, r.body, r.detail));
+  res.json({ emailConfigured: EMAIL_ON(), items: rows, hidden: all.length - rows.length, health: emailHealth(), mail: mailCfgOf() });
 });
 /* SAVE OR REMOVE THE MAIL KEY (and the From address) from the screen — the
    PUT /api/ai/config pattern: admin only, stored server-side, never returned.
@@ -25277,9 +25518,12 @@ function effExpiryReader(rows, parsed) {
   const rolled = (r, base) => { const f = parsed.get(r.id) || {};
     const ar = (Array.isArray(f.autoRenewed) ? f.autoRenewed : []).filter(x => x && x.to).map(x => dateOnly(x.to)).filter(Boolean).sort().pop();
     return (ar && (!base || ar > base)) ? ar : base; };
-  const eff = (r) => {
+  /* EACH READER SEES ONLY THEIR PART (Deep Check R2-1, owner 29 Nov 2026): `sees` (optional) is asked of every
+     child, so an amendment in a stream the reader or the mail's recipient may not open never sets the term they
+     are told — nor its name, nor its notice period. Left out, the whole family is read (the record's own term). */
+  const eff = (r, sees) => {
     if (r.parent_id) return ownExp(r);
-    const kids = (kidsOf.get(r.id) || []).filter(k => TERM_CHANGING.has((parsed.get(k.id) || {}).relation)
+    const kids = (kidsOf.get(r.id) || []).filter(k => (!sees || sees(k)) && TERM_CHANGING.has((parsed.get(k.id) || {}).relation)
       && ownExp(k) && executedKid(k));
     if (!kids.length) return rolled(r, ownExp(r));
     kids.sort((a, b) => String(amendDate(a)).localeCompare(String(amendDate(b))) || String(ownExp(a)).localeCompare(String(ownExp(b))));
@@ -25327,8 +25571,20 @@ function runReminders() {
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
   const { eff: effExpiry, ownExp, kidsOf } = effExpiryReader(rows, parsed);
-  const admins = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
-  if (!admins.length) return { checked: 0, queued: nudged };
+  const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
+  if (!adminsAll.length) return { checked: 0, queued: nudged };
+  /* THE ADMINS' MAIL KEEPS THE STREAM WALL (Deep Check round 2, fresh eyes on the fixes): every admin rung and
+     fallback below reads `admins`, set per contract to the admins who may open it — and on a private stream that
+     names none, to the people it names who may act, so nothing goes quieter, and nobody outside is told. */
+  let admins = adminsAll;
+  const adminsFor = folder => {
+    const may = adminsAll.filter(a => { const u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(a).toLowerCase()); return !!u && inScope(folderScopeFor(u), folder); });
+    if (may.length || !psFolderPrivate(folder)) return may;
+    const p = privateStreamsAll()[String(folder || '')];
+    return psIds(p).map(id => db.prepare('SELECT * FROM users WHERE id=?').get(id)).filter(u => u && srvMayAct(u) && /.+@.+\..+/.test(String(u.email || ''))).map(u => u.email);
+  };
+  const userByMailMemo = new Map();
+  const userByMail = a => { const k = String(a || '').toLowerCase(); if (!userByMailMemo.has(k)) userByMailMemo.set(k, db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(k) || null); return userByMailMemo.get(k); };
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   /* fireTo is the general door: one dedupe row per rkey however many addresses,
@@ -25373,6 +25629,7 @@ function runReminders() {
   let queued = nudged, checked = 0;
   for (const c of rows) {
     checked++;
+    admins = adminsFor(c.folder);
     const full = parsed.get(c.id) || {};
     /* An ARCHIVED contract stops nagging (WO-5) — that is half of what the
        shelf is for. Skipped HERE, never inside effExpiryReader: an archived
@@ -25382,69 +25639,82 @@ function runReminders() {
     const meta = full.metadata || {};
     // an amendment does not fire its own renewal reminder — its parent does,
     // using the term the amendment set
-    const expiry = c.parent_id ? null : effExpiry(c);
-    /* ---- A RENEWAL SOMEBODY HAS ANSWERED STOPS ASKING (16 Sep 2026) ----
-       TWO CONDITIONS, AND THEY ARE NOT THE SAME CONDITION, because the two
-       ladders ask different questions:
+    /* EACH IS TOLD THE TERM THEY MAY SEE (Deep Check R2-1, owner 29 Nov 2026): an amendment in a stream a
+       recipient may not open never dates their mail. The owner and the admins are grouped by the end date their
+       own walls give; each group is told its own date, under its own once-only key. */
+    const who = c.parent_id ? null : ownerOf(full, c.folder);
+    const groups = new Map();
+    if (!c.parent_id) for (const a of [...new Set([who && who.email, ...admins].filter(Boolean))]) {
+      const u = userByMail(a);
+      const sc = u ? folderScopeFor(u) : ADMIN_SCOPE;
+      const e = effExpiry(c, k => inScope(sc, k.folder));
+      if (!groups.has(e)) groups.set(e, { told: [], sc });
+      groups.get(e).told.push(a);
+    }
+    for (const [expiry, { told, sc }] of groups) {
+      const seenBy = k => told.every(a => { const u = userByMail(a); return inScope(u ? folderScopeFor(u) : sc, k.folder); });
+      /* ---- A RENEWAL SOMEBODY HAS ANSWERED STOPS ASKING (16 Sep 2026) ----
+         TWO CONDITIONS, AND THEY ARE NOT THE SAME CONDITION, because the two
+         ladders ask different questions:
 
-         · 14/7/1 counts to the DECISION date and asks "what are you going to
-           do about this renewal". Any recorded answer settles it, so any
-           recorded answer silences it. This is the nag the feature exists to
-           stop — the alternative was archiving a contract that is still running.
+           · 14/7/1 counts to the DECISION date and asks "what are you going to
+             do about this renewal". Any recorded answer settles it, so any
+             recorded answer silences it. This is the nag the feature exists to
+             stop — the alternative was archiving a contract that is still running.
 
-         · 90/60/30 counts to the EXPIRY and says "this agreement ends soon".
-           Deciding to renew or renegotiate does not make that untrue — there is
-           still work owed before the date — so those keep running. Only a
-           decision to LET IT LAPSE makes the ending intended, and then they
-           stop too.
+           · 90/60/30 counts to the EXPIRY and says "this agreement ends soon".
+             Deciding to renew or renegotiate does not make that untrue — there is
+             still work owed before the date — so those keep running. Only a
+             decision to LET IT LAPSE makes the ending intended, and then they
+             stop too.
 
-       The card says which, in those words, rather than promising a silence it
-       does not deliver. And srvRenewalDecision fails towards reminding: any
-       mismatch between the answer and today's question is treated as no answer
-       at all, so the worst case is a mail nobody needed, never a deadline that
-       passed in silence. */
-    const decided = expiry ? srvRenewalDecision(full, expiry) : null;
-    const lapsing = !!(decided && decided.answer === 'lapse');
-    // 1) expiry milestones (90/60/30)
-    if (expiry) {
-      const days = daysTo(expiry);
-      const ms = [90, 60, 30].find(m => days === m);
-      const who = ownerOf(full, c.folder);
-      if (ms != null && !lapsing) {
-        const vars = { n: ms, name: c.name, id: contractRef(full.id ? full : c), cp: c.counterparty || '', expiry };
-        const link = contractUrl(null, c.id);
-        const mk = a => {
-          const L = who && a === who.email ? (who.lang || I18N_DEFAULT) : langForEmail(a);
-          return { subject: tFor(L, 'mail_ren_subject', vars),
-            body: `${tFor(L, 'mail_hello')},\n\n${tFor(L, 'mail_ren_line', vars)}`
-              + `\n\n${tFor(L, 'mail_ob_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}` };
-        };
-        if (fireTo(`${c.id}:${expiry}:${ms}`, renewTo(who, ms), mk, `renewal ${ms}d: ${c.name}`)) queued++;
-      }
-      // 2) renewal DECISION deadline (expiry minus notice period) at 14/7/1 days.
-      // If an amendment set the term, its notice period governs too.
-      const termSetter = (kidsOf.get(c.id) || []).find(k => ownExp(k) === expiry);
-      const termMeta = termSetter ? ((parsed.get(termSetter.id) || {}).metadata || {}) : meta;
-      const notice = Number(termMeta.noticePeriodDays) || Number(meta.noticePeriodDays) || 0;
-      const dd = notice > 0 ? new Date(expiry + 'T00:00:00') : null;
-      if (dd) dd.setDate(dd.getDate() - notice);
-      // arithmetic can still land outside the range a Date can hold
-      if (dd && !isNaN(dd.getTime())) {
-        /* isoDay, not toISOString: the latter converts to UTC first, so on a
-           server standing east of Greenwich — Nairobi, the market this is built
-           for — the decision deadline came out a day early. */
-        const ddIso = isoDay(dd); const ddDays = daysTo(ddIso);
-        const dms = [14, 7, 1].find(m => ddDays === m);
-        if (dms != null && !decided) {
-          const dvars = { n: dms, name: c.name, id: contractRef(full.id ? full : c), notice, expiry, decide: ddIso };
-          const dlink = contractUrl(null, c.id);
-          const dmk = a => {
+         The card says which, in those words, rather than promising a silence it
+         does not deliver. And srvRenewalDecision fails towards reminding: any
+         mismatch between the answer and today's question is treated as no answer
+         at all, so the worst case is a mail nobody needed, never a deadline that
+         passed in silence. */
+      const decided = expiry ? srvRenewalDecision(full, expiry) : null;
+      const lapsing = !!(decided && decided.answer === 'lapse');
+      // 1) expiry milestones (90/60/30)
+      if (expiry) {
+        const days = daysTo(expiry);
+        const ms = [90, 60, 30].find(m => days === m);
+        if (ms != null && !lapsing) {
+          const vars = { n: ms, name: c.name, id: contractRef(full.id ? full : c), cp: c.counterparty || '', expiry };
+          const link = contractUrl(null, c.id);
+          const mk = a => {
             const L = who && a === who.email ? (who.lang || I18N_DEFAULT) : langForEmail(a);
-            return { subject: tFor(L, 'mail_ren_decide_subject', dvars),
-              body: `${tFor(L, 'mail_hello')},\n\n${tFor(L, 'mail_ren_decide_line', dvars)}`
-                + `\n\n${tFor(L, 'mail_ob_open')}\n${dlink}\n\n${tFor(L, 'mail_automated_notice')}` };
+            return { subject: tFor(L, 'mail_ren_subject', vars),
+              body: `${tFor(L, 'mail_hello')},\n\n${tFor(L, 'mail_ren_line', vars)}`
+                + `\n\n${tFor(L, 'mail_ob_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}` };
           };
-          if (fireTo(`${c.id}:${ddIso}:decide:${dms}`, renewTo(who, dms), dmk, `decision ${dms}d: ${c.name}`)) queued++;
+          if (fireTo(`${c.id}:${expiry}:${ms}`, renewTo(who, ms).filter(a => told.includes(a)), mk, `renewal ${ms}d: ${c.name}`)) queued++;
+        }
+        // 2) renewal DECISION deadline (expiry minus notice period) at 14/7/1 days.
+        // If an amendment set the term, its notice period governs too.
+        const termSetter = (kidsOf.get(c.id) || []).find(k => seenBy(k) && ownExp(k) === expiry);
+        const termMeta = termSetter ? ((parsed.get(termSetter.id) || {}).metadata || {}) : meta;
+        const notice = Number(termMeta.noticePeriodDays) || Number(meta.noticePeriodDays) || 0;
+        const dd = notice > 0 ? new Date(expiry + 'T00:00:00') : null;
+        if (dd) dd.setDate(dd.getDate() - notice);
+        // arithmetic can still land outside the range a Date can hold
+        if (dd && !isNaN(dd.getTime())) {
+          /* isoDay, not toISOString: the latter converts to UTC first, so on a
+             server standing east of Greenwich — Nairobi, the market this is built
+             for — the decision deadline came out a day early. */
+          const ddIso = isoDay(dd); const ddDays = daysTo(ddIso);
+          const dms = [14, 7, 1].find(m => ddDays === m);
+          if (dms != null && !decided) {
+            const dvars = { n: dms, name: c.name, id: contractRef(full.id ? full : c), notice, expiry, decide: ddIso };
+            const dlink = contractUrl(null, c.id);
+            const dmk = a => {
+              const L = who && a === who.email ? (who.lang || I18N_DEFAULT) : langForEmail(a);
+              return { subject: tFor(L, 'mail_ren_decide_subject', dvars),
+                body: `${tFor(L, 'mail_hello')},\n\n${tFor(L, 'mail_ren_decide_line', dvars)}`
+                  + `\n\n${tFor(L, 'mail_ob_open')}\n${dlink}\n\n${tFor(L, 'mail_automated_notice')}` };
+            };
+            if (fireTo(`${c.id}:${ddIso}:decide:${dms}`, renewTo(who, dms).filter(a => told.includes(a)), dmk, `decision ${dms}d: ${c.name}`)) queued++;
+          }
         }
       }
     }
@@ -25882,11 +26152,13 @@ function runDailyBriefs() {
       if (nextSignerEmail.get(r.id) === uEmail)
         S.sign.push({ line: `"${r.name}"`, id: r.id });
       if (isAdminU) {
-        const expiry = r.parent_id ? null : effExpiry(r);
+        /* only the amendments this member may open set the term they are told (R2-1) */
+        const seesKid = k => inScope(scope, k.folder);
+        const expiry = r.parent_id ? null : effExpiry(r, seesKid);
         if (expiry) {
           const d = daysTo(expiry);
           if (d >= 0 && d <= 30) S.exp.push({ line: `"${r.name}" — ${expiry} (${d}d)`, id: r.id });
-          const termSetter = (kidsOf.get(r.id) || []).find(k => ownExp(k) === expiry);
+          const termSetter = (kidsOf.get(r.id) || []).find(k => seesKid(k) && ownExp(k) === expiry);
           const termMeta = termSetter ? ((parsed.get(termSetter.id) || {}).metadata || {}) : ((full.metadata) || {});
           const nn = Number(termMeta.noticePeriodDays) || Number(((full.metadata) || {}).noticePeriodDays) || 0;
           if (nn > 0) {
@@ -25981,7 +26253,7 @@ async function runRenewalPrep() {
   const key = aiKey();
   if (!key) return { ...out, noKey: true };
   const cap = renewalPrepMax();
-  const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,json FROM contracts WHERE status!='Declined'").all();
+  const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
   const { eff } = effExpiryReader(rows, parsed);
@@ -26678,6 +26950,11 @@ app.post('/api/import/read', auth, editor, (req, res) => {
     const id = String((it && it.contractId) || '');
     const text = String((it && it.text) || '');
     if (!id || text.length < 200 || !idInScope(scope, id)) continue;
+    /* ONLY AN IMPORT IS READ HERE (Deep Check R2-2): the reading overwrites the record's details and may choose its
+       stream, which is an import's first filing — never a way to rewrite or re-file a contract that is not one. */
+    let isImport = false;
+    try { const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(id); isImport = !!(cr && (JSON.parse(cr.json) || {}).migration); } catch (_) { isImport = false; }
+    if (!isImport) continue;
     const qid = 'iq_' + rid(8);
     db.prepare(`INSERT INTO import_queue (id,contract_id,batch,text,seed,ocr,folder_auto,allowance,by_id,by_name,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(qid, id, String(it.batch || '').slice(0, 40), text,
@@ -26766,8 +27043,16 @@ async function runImportQueue() {
     if (!(Number(c.value) > 0) && Number(meta.value) > 0) { c.value = Number(meta.value); c.valueType = 'estimated'; }
     if (!c.expiry && meta.expiryDate) c.expiry = String(meta.expiryDate);
     if (q.folder_auto) {
+      /* THE IMPORTER'S OWN WALL (Deep Check R2-2): the stream the type suggests is used only where the person who
+         started the import may file there — a stream they cannot open (a private one above all) keeps the contract
+         where it is, and the trail says so; a contract already checked is not moved at all. */
       const f = MIG_READ.folderFromType(meta.contractType);
-      if (f && f !== c.folder) c.folder = f;
+      const by = q.by_id ? db.prepare('SELECT * FROM users WHERE id=?').get(String(q.by_id)) : null;
+      if (f && f !== c.folder) {
+        if (by && inScope(folderScopeFor(by), f)) c.folder = f;
+        else { bump('streamKept'); c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Migrated',
+          detail: `Kept in ${c.folder || 'no value stream'}: its type suggests ${f}, which ${q.by_name || 'the importer'} cannot open` }]); }
+      }
     }
     if (standards && !(c.playbook && Array.isArray(c.playbook.verdicts) && c.playbook.verdicts.length)) { c.playbook = { ...standards, verdicts: srvInParentVerdicts(c, standards.verdicts) }; out.checked++; }
     c.migration = { ...(c.migration || {}), reading: null, readAt: now(), aiSource: 'ai',
@@ -26864,7 +27149,7 @@ async function roundRedo(cid, pkey, note, who) {
 async function renewRedo(cid, note, who) {
   const key = aiKey(); if (!key) return { noKey: true };
   const stop = agentMaySpend('renew'); if (stop) return { [stop]: true };
-  const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,json FROM contracts WHERE parent_id=? OR id=?').all(String(cid), String(cid));
+  const kids = db.prepare('SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE parent_id=? OR id=?').all(String(cid), String(cid));
   const parsed = new Map();
   for (const r of kids) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
   const full = parsed.get(String(cid));
@@ -27573,9 +27858,24 @@ function agentNextRun(k) {
   const today = !agentRanOnScheduleToday(k);
   return { kind: 'schedule', at, day: today ? (agentLocalHour() >= at ? 'soon' : 'today') : 'tomorrow' };
 }
-function agentRunRow(r, money) {
+/* A RUN'S REPORT IS ITS COUNTS (Deep Check R2-3, 29 Nov 2026): the page reads numbers, the skipped tally and the
+   stops (js/views/agents.js agRunResultWords) — so only those travel, never a verdict, a quote of the wording or
+   advice a run kept for its own use; and a run's contract is named only to a reader who may open it. */
+function agentRunCounts(result) {
+  if (!result || typeof result !== 'object') return null;
+  const out = {};
+  for (const [k, v] of Object.entries(result)) {
+    if (typeof v === 'number' || typeof v === 'boolean') out[k] = v;
+    else if (k === 'skipped' && v && typeof v === 'object') out.skipped = Object.fromEntries(Object.entries(v).filter(e => typeof e[1] === 'number'));
+  }
+  return out;
+}
+function agentRunRow(r, money, scope) {
   let result = null; try { result = r.result ? JSON.parse(r.result) : null; } catch (_) {}
-  const row = { id: r.id, trigger: r.trigger, subject: r.subject || '', by: r.by_name || '', at: r.started_at,
+  result = agentRunCounts(result);
+  const sub = String(r.subject || '');
+  const outside = !!(sub && scope && !scopeIsAll(scope) && db.prepare('SELECT 1 FROM contracts WHERE id=?').get(sub) && !idInScope(scope, sub));
+  const row = { id: r.id, trigger: r.trigger, subject: outside ? '' : sub, by: r.by_name || '', at: r.started_at,
     finishedAt: r.finished_at || null, result, error: r.error || null };
   if (money) row.cost = r.cost;
   return row;
@@ -27588,12 +27888,13 @@ function agentRunRow(r, money) {
    day turned), so the page asks for fresh rows only when it has to. */
 app.get('/api/agents/status', auth, (req, res) => {
   const money = req.user.role === 'admin';
+  const scope = folderScopeFor(req.user);
   const out = {};
   for (const k of AGENT_KEYS) {
     const cfg = agentCfg(k);
     const rows = db.prepare('SELECT * FROM agent_runs WHERE agent=? ORDER BY started_at DESC LIMIT ?').all(k, AGENT_RUNS_SHOWN + 1);
     const total = db.prepare('SELECT COUNT(*) AS n FROM agent_runs WHERE agent=?').get(k).n;
-    const runs = rows.slice(0, AGENT_RUNS_SHOWN).map(r => agentRunRow(r, money));
+    const runs = rows.slice(0, AGENT_RUNS_SHOWN).map(r => agentRunRow(r, money, scope));
     const a = { on: !!cfg.on, level: agentLevel(k), autoOk: AGENT_AUTO_OK.includes(k), next: agentNextRun(k), running: [..._agentBusy].some(b => b.startsWith(k + ':')),
       runs, more: Math.max(0, total - runs.length) };
     /* who set the level for everyone, and when (a colleague's name travels; the
@@ -27992,15 +28293,20 @@ function mrRecipients() {
 /* The digest for one closed month. Whole-workspace on purpose — this is the
    admin's portfolio letter, not a per-user view, and recipients are chosen by
    an admin under that understanding. */
-function buildMonthlyReport(month) {
+function buildMonthlyReport(month, reader) {
   const cur = (orgJx() || {}).currency || 'KES';
+  /* EACH READER'S OWN STREAMS (owner, 29 Nov 2026, Deep Check round 2): built per member who receives it — only the
+     streams they may open, and the money only for a reader who may see money. `reader` left out is the whole
+     workspace's letter (the admin's preview, and an address that is no member of the workspace). */
+  const rScope = reader ? folderScopeFor(reader) : null;
+  const rMoney = reader ? canViewValues(reader) : true;
   const money = n => `${cur} ${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
   /* A PRIVATE STREAM'S CONTRACTS ARE NOT IN THE LETTER AT ALL (17 Oct 2026):
      it goes to several people at once, so no name, count or figure of a
      stream that names only some of them may ride it. */
   const priv = privateStreamsAll();
   const parsedAll = db.prepare('SELECT id,name,counterparty,status,expiry,value,folder,json FROM contracts').all()
-    .filter(r => !psOn(priv[String(r.folder || '')]))
+    .filter(r => !psOn(priv[String(r.folder || '')]) && (!rScope || inScope(rScope, r.folder)))
     .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
   // the archive shelf stays out of the monthly letter (WO-5) — filed away
   // means off every figure an admin acts on
@@ -28061,8 +28367,8 @@ function buildMonthlyReport(month) {
     '',
     'PORTFOLIO TODAY',
     `  Active contracts: ${active.length} (${statusLine})`,
-    `  Total value on the book: ${money(totalValue)}`,
-    ...(Object.keys(fxLeftOut).length
+    ...(rMoney ? [`  Total value on the book: ${money(totalValue)}`] : []),
+    ...(rMoney && Object.keys(fxLeftOut).length
       ? [`  (not included — no exchange rate on file: ${Object.keys(fxLeftOut).sort().map(k => `${fxLeftOut[k]} × ${k}`).join(', ')})`]
       : []),
     '',
@@ -28115,7 +28421,13 @@ async function runMonthlyReport(month, opts = {}) {
   const report = buildMonthlyReport(month);
   if (!claimed) db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(key, now());
   const results = [];
-  for (const addr of to) results.push(await sendEmail(addr, report.subject, report.body, 'monthly report'));
+  /* one letter per reader, built off their own streams (a member) — an address outside the workspace gets the
+     letter an admin chose to send it */
+  for (const addr of to) {
+    const u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(addr || '').toLowerCase()) || null;
+    const mine = u ? buildMonthlyReport(month, u) : report;
+    results.push(await sendEmail(addr, mine.subject, mine.body, 'monthly report'));
+  }
   /* THE OUTBOX IS DELIVERY, NOT A FAILURE, and that is the whole care needed
      here: with no provider configured the message queues where an admin can
      read it, which is exactly what this product promises. Counting an outbox
@@ -28864,8 +29176,10 @@ function runWatches(opts) {
         try { if (cnOutsideFor(u).has(r.id)) continue; } catch (_) {}
         if (w.kind === 'renewal') {
           if (r.parent_id) continue;
-          const exp = B.eff(r); if (!exp) continue;
-          const setter = (B.kidsOf.get(r.id) || []).find(k => B.ownExp(k) === exp);
+          /* only the amendments this person may open set the term they are alerted to (R2-1) */
+          const seesKid = k => inScope(scope, k.folder);
+          const exp = B.eff(r, seesKid); if (!exp) continue;
+          const setter = (B.kidsOf.get(r.id) || []).find(k => seesKid(k) && B.ownExp(k) === exp);
           const meta = (setter ? (B.parsed.get(setter.id) || {}).metadata : f.metadata) || {};
           const notice = Number(meta.noticePeriodDays) || Number((f.metadata || {}).noticePeriodDays) || 0;
           let when = exp, said = 'ends';
@@ -29638,7 +29952,7 @@ function hatiSearch(ctx, q, opts) {
   const user = ctx.user || null, out = ctx.cnOut || new Map();
   const folders = new Map(db.prepare('SELECT id, folder, contract_no, name FROM contracts WHERE org_id=?').all(ctx.org).map(r => [r.id, r]));
   const reqs = new Map(db.prepare('SELECT id, by_id, folder, status FROM intake_requests').all().map(r => [r.id, r]));
-  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status FROM templates').all().map(t => [t.id, t])); } catch (_) {}
+  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status, folder FROM templates').all().map(t => [t.id, t])); } catch (_) {}
   let nbMemo = null;
   const nbDocs = () => nbMemo || (nbMemo = new Map(db.prepare('SELECT * FROM notebook_docs').all().map(r => [r.id, nbDocOf(r)])));
   const partyKeys = (kinds.length === 0 || kinds.includes('party')) && user ? prVisibleKeys(user) : new Set();
@@ -29849,7 +30163,11 @@ const tplIsManager = u => u && (u.role === 'admin' || u.role === 'legal');
 // as if it did not exist yet — it becomes visible the moment it is published.
 // Archived templates stay visible to all: the audit trail of their children
 // still points here.
-const tplVisibleTo = (t, u) => !!t && (tplIsManager(u) || t.status !== 'draft');
+/* A TEMPLATE FILED IN A PRIVATE STREAM IS ITS NAMED PEOPLE'S (owner, 29 Nov 2026, Deep Check round 2): its wording
+   came from the stream's contracts, so it is seen, used and changed only by the people the stream names — admins
+   included — on every template route through this one wall. A template in an open stream, or none, is as before. */
+const tplStreamOpenTo = (t, u) => !!t && (!t.folder || !psFolderPrivate(t.folder) || (!!u && inScope(folderScopeFor(u), t.folder)));
+const tplVisibleTo = (t, u) => !!t && tplStreamOpenTo(t, u) && (tplIsManager(u) || t.status !== 'draft');
 const tplUsage = tid => db.prepare("SELECT COUNT(*) n FROM contracts WHERE template_id=?").get(tid).n;
 
 function tplNewVersion(templateId, versionNumber) {
@@ -29952,7 +30270,7 @@ app.get('/api/templates/:id', auth, (req, res) => {
 
 app.patch('/api/templates/:id', auth, templateManager, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Template not found' });
+  if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
   const b = req.body || {};
   const sets = [], args = [];
   if (b.name !== undefined) { const n = clean(b.name).slice(0, 160); if (!n) return res.status(400).json({ error: 'A template needs a name' }); sets.push('name=?'); args.push(n); }
@@ -30001,7 +30319,7 @@ app.put('/api/templates/:id/skipped', auth, paperMaker, passwordCurrent, (req, r
 
 app.delete('/api/templates/:id', auth, templateManager, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Template not found' });
+  if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
   const used = tplUsage(t.id);
   // Never hard-delete a template that has spawned contracts — those contracts
   // permanently cite it. Archive keeps the audit trail intact.
@@ -30054,7 +30372,7 @@ const TPL_CONFIDENCE = ['high', 'medium', 'low', 'manual'];
    version is immutable — the 409 is the product behaving, not failing. */
 app.put('/api/templates/:id/versions/:vid', auth, paperMaker, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Template not found' });
+  if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
   const v = tplVersion(req.params.vid);
   if (!v || v.template_id !== t.id) return res.status(404).json({ error: 'Version not found' });
   if (v.status !== 'draft') return res.status(409).json({
@@ -30118,7 +30436,7 @@ app.put('/api/templates/:id/versions/:vid', auth, paperMaker, passwordCurrent, (
    superseded version are copies and are not touched — by design and by test. */
 app.post('/api/templates/:id/versions/:vid/publish', auth, paperMaker, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Template not found' });
+  if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
   const v = tplVersion(req.params.vid);
   if (!v || v.template_id !== t.id) return res.status(404).json({ error: 'Version not found' });
   if (v.status !== 'draft') return res.status(409).json({ error: `v${v.version_number} is already ${v.status}` });
@@ -30188,7 +30506,7 @@ app.post('/api/templates/:id/versions/:vid/publish', auth, paperMaker, passwordC
    iterates on what is live rather than starting blank. */
 app.post('/api/templates/:id/versions', auth, paperMaker, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Template not found' });
+  if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
   const existing = tplVersionsOf(t.id);
   const openDraft = existing.find(v => v.status === 'draft');
   if (openDraft) return res.status(409).json({ error: `v${openDraft.version_number} is still a draft — finish or publish it first`, versionId: openDraft.id });
@@ -31242,6 +31560,7 @@ app.get('/api/org/branding', auth, (req, res) => {
   const r = db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID);
   /* the papers that wear a look of their own ("Design it now"), for Settings' Other looks: names and the look only */
   const paperLooks = db.prepare("SELECT id, name, design_id, updated_at FROM templates WHERE design_id IS NOT NULL AND design_id<>'' ORDER BY name").all()
+    .filter(t => tplStreamOpenTo(tplGet(t.id), req.user))   /* a private stream's paper is its named people's */
     .map(t => ({ id: t.id, name: t.name, designId: t.design_id, at: t.updated_at || null }));
   res.json({ branding: orgBrandingView(r), streamLooks: srvStreamLooksOf(r), paperLooks });
 });
@@ -31249,7 +31568,7 @@ app.get('/api/org/branding', auth, (req, res) => {
    else the company's. Contracts already made keep the look they were made in until they move stream (srvLookFollowStream). */
 app.put('/api/templates/:id/look', auth, admin, passwordCurrent, (req, res) => {
   const t = db.prepare('SELECT id FROM templates WHERE id=?').get(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Template not found' });
+  if (!t || !tplStreamOpenTo(tplGet(t.id), req.user)) return res.status(404).json({ error: 'Template not found' });
   db.prepare('UPDATE templates SET design_id=NULL, design_logo_position=NULL, design_accent_color=NULL, design_structure_id=NULL, updated_at=? WHERE id=?')
     .run(now(), t.id);
   res.json({ ok: true });

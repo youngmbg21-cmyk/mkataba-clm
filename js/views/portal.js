@@ -930,7 +930,7 @@ function portalClosedBanner(){
       <span style="flex:1;min-width:0;line-height:1.5">
         <span style="display:block;font-size:var(--t-card);font-weight:var(--w-strong);color:var(--st-steel-fg)">${esc(i18t('po_ho_title'))}</span>
         <span style="display:block;font-size:var(--t-meta);color:var(--st-steel-fg);margin-top:2px">${esc(i18t('po_ho_line',{ when:fmtDT(ho.at), sender:(PORTAL_OPTS.payload&&PORTAL_OPTS.payload.sharedBy)||i18t('po_the_sender') }))}</span>
-        ${PORTAL_OPTS.token?`<a id="pt-ho-file" class="ui-btn" style="margin-top:8px;display:inline-flex;text-decoration:none" href="api/shares/${encodeURIComponent(PORTAL_OPTS.token)}/handover-file" download>${esc(i18t('po_ho_download'))}${ho.fileName?` · ${esc(ho.fileName)}`:''}</a>`:''}
+        ${PORTAL_OPTS.token?`<a id="pt-ho-file" class="ui-btn" style="margin-top:8px;display:inline-flex;text-decoration:none" href="api/shares/${encodeURIComponent(PORTAL_OPTS.token)}/handover-file${portalTicket(PORTAL_OPTS.token)?`?t=${encodeURIComponent(portalTicket(PORTAL_OPTS.token))}`:''}" download>${esc(i18t('po_ho_download'))}${ho.fileName?` · ${esc(ho.fileName)}`:''}</a>`:''}
       </span>
     </div>`;
   /* Only over the copy that WAS handed over: a round sent on this link after
