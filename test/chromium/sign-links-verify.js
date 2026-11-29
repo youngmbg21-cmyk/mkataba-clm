@@ -424,6 +424,9 @@ const ROUTE = [
         { id: 's2', name: 'Ola Nordmann', party: 'counterparty', order: 2, signed: true, at: '2026-08-02T09:00:00.000Z' }];
       c.execution = { at: '2026-08-02T09:00:00.000Z', seal: 'abc123', html: '<p>frozen</p>' };
       await plantContract(h, W.admin, c); }
+    /* the page reads the planted record back (its own copy was loaded before the plant) */
+    await page.evaluate(async id => { const f = await api('contracts/' + id); const c = getContract(id) || state.contracts.find(x => x.id === id);
+      if (f && c) { const v = f._v; delete f._v; Object.assign(c, f); c._v = v; } }, execId);
     await page.waitForTimeout(1200);
     await page.evaluate(id => openWorkspace(id, { room: true }), execId);
     await page.waitForTimeout(2000);

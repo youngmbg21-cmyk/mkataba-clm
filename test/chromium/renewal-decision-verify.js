@@ -76,22 +76,8 @@ const check = (name, pass, detail) => {
        re-fetches the whole contract and would replace anything written first.
        The owner is a REAL member, because renewalNoticeTo resolves an owner to
        somebody with an address and a name matching nobody reaches nobody. */
-    await page.evaluate(i => {
-      const iso = d => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
-      const c = state.contracts.find(x => x.id === i);
-      c.status = 'Signed';
-      c.execution = { at: new Date().toISOString(), by: 'Amina Otieno' };
-      c.expiry = iso(150);
-      c.metadata = c.metadata || {};
-      c.metadata.expiryDate = iso(150);
-      c.metadata.noticePeriodDays = 90;
-      c.metadata.renewalType = 'auto-renew';
-      c.metadata.confidence = c.metadata.confidence || {};
-      c.metadata.confidence.noticePeriodDays = 'high';
-      const us = (typeof getUsers === 'function') ? (getUsers() || []) : [];
-      const me = us.find(u => /admin@/.test(u.email || '')) || us[0] || {};
-      c.owner = { id: me.id, name: me.name };
-    }, id);
+    /* (the fixture is the planted record above; the page's own copy is not re-stamped — a new execution time on a signed
+       record is a change the server refuses, which threw the decision's save away) */
     /* away and back so the Overview repaints off the fixture — via History
        since 11 Oct 2026 (the Document tab is gone, owner) */
     /* RE-POINTED 14 Oct 2026 (the one-page Home plan, stage 5): the History
