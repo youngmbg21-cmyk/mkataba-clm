@@ -92,7 +92,7 @@ A slip here can show one client's data to the wrong person.
 | 2 | Streams and private streams | Each person sees only their streams; private streams only by name, admins too; search, counts and Jambo respect the same walls | STREAM ACCESS, PEOPLE, RE-FILING; ONE SEARCH OVER HaTi; ALERT ME WHEN | ☑ 29 Nov 2026 |
 | 3 | What never reaches the other side | Internal review, held changes, suggestions, internal notes, code names, names of people, our advice — never in a link, email, Word file or their page | INTERNAL REVIEW; THE SEAT DECIDES; NOTES AND COMMENTS (rooms); WHERE THE DEAL STANDS; SETTINGS (code names) | ☑ 29 Nov 2026 |
 | 4 | Money rights | No money for people without money rights, anywhere; each contract in its own currency; no guessed rates | MONEY IN ITS OWN CURRENCY; DOES MONEY PASS; the money lines across the MAP | ☑ 29 Nov 2026 |
-| 5 | The server's wall on saving | A contract save can only change what that person may change; signed records frozen; admin-only fields; sign-in limits | THE LEGAL AND LAUNCH AUDITS' FIXES; THE LIGHT LIST; THE SERVER IS THE WALL | ☐ |
+| 5 | The server's wall on saving | A contract save can only change what that person may change; signed records frozen; admin-only fields; sign-in limits | THE LEGAL AND LAUNCH AUDITS' FIXES; THE LIGHT LIST; THE SERVER IS THE WALL | ◐ 29 Nov 2026 |
 
 ### Group 2 — Signing
 
@@ -231,3 +231,26 @@ Not proved / for the owner: other money blanks not mapped to the value (a fee, a
 Fresh eyes added R4-9, R4-12, R4-15, Discover's half of R4-1 and the empty-column half of R4-11, and found R4-8 and R4-11 on their own.
 - OWNER'S RULINGS (29 Nov 2026, "go with your recommendations"): R4-6 hide a request's stated value from people without money rights (never from the asker); R4-10 keep the hold, and tell the signer someone who can see amounts must settle it, with Ask an admin.
 - FIXED 29 Nov 2026 ("Deep Check: fix round 4"): R4-1 … R4-15. Tests in the passing set as f1289-deep-check-*. Found on the way and fixed: the Import review sheet (its own-currency head, a 0 for a reader without money, and a re-import that read only "Value (KES)"); Jambo's day budget also reached members through /api/ai/usage. Reversed: f2's August rule that the export keeps an empty Value column. Fresh eyes on the fixes found four more, all fixed: the brief's cache flipping between readers (a fault the fix made), Discover's shared answers, the Explorer export's salary, Jambo's minValue measured unconverted. Left as is: a person without money who drafts from a request carries no value; the old Reports page's export (no door on the computer).
+
+### Round 5 — The server's wall on saving (found 29 Nov 2026, ◐)
+Found R5-1 … R5-16; fixed none yet. Tests in test/deep-check/ (r5-*, fe-r5-*), each failing on today's code. Details in BUGLOG.md, "Deep Check round 5 — found, not yet fixed".
+How it was hunted: every guard on PUT /api/contracts/:id tried with the shape it does not ask about — a new record instead of a stored one, another method word, another party, a status alone, a number as text, a list row's light copy — plus the delete route, people's own fields, preferences, sign-in and password routes, and every side route that writes a contract.
+- R5-1 Serious — an editor records the OTHER SIDE's signature by an ordinary save (no link ever sent), and the server seals the contract off it.
+- R5-2 Serious — status "Signed" alone (no signature) is stored past the signing limit, the sign folders and the check before signing; the record is then executed for good, with nobody's signature.
+- R5-3 Serious — on a record marked Signed but not sealed, a save writes its OWN seal and frozen copy (any words) — the server is meant to be the only sealer.
+- R5-4 Serious — a signature in a colleague's name: with any method word but 'session-authenticated', or by ticking their route row when it carries no member id. (Round 1 had noted the method half for round 7.)
+- R5-5 Serious — a NEW contract may be stored carrying the admin's "approved" on a rule step, then signed past the rule; the approver check runs only on a contract that already exists.
+- R5-6 Medium — restarting the signing (throwing away signatures given) is admin-only on the page, any editor on the server; the contract can then be deleted.
+- R5-7 Medium — the list's light copy saved back wipes the uploaded file, its read text and the comments.
+- R5-8 Medium (owner's ruling) — a new trail line is stored as the page wrote it: any name, any date. Asks: should the server stamp every new line with the person saving and the time?
+- R5-9 Medium — anyone may make themself owner of a contract, then reopen a declined deal "as the owner". Asks: who may change a contract's owner (the owner and admins)?
+- R5-10 Small — the server deletes a Declined (any unsigned) contract; the page deletes only Draft and Under Review.
+- R5-11 Small — any status word is stored ("Whatever").
+- R5-12 Small — the id counter can be set BACK to its start (uid 1e999 / "Infinity" read as nothing); rlUid takes huge numbers.
+- R5-13 Serious (fresh eyes) — a NEW contract may be born Signed, with its maker's signature, past an open approval rule (same root as R5-5: the checks read only a stored record).
+- R5-14 Serious (fresh eyes) — a value sent as text with commas ("36,000,000") reads as no number: the approval rule never matches and the signing limit sees no money, so both let a signature through.
+- R5-15 Small (fresh eyes) — an editor without the hold grant rewrites a hold's who, when and why.
+- R5-16 Small (fresh eyes) — guesses at the current password on "change password" are never limited.
+What held: the sign-in wrong-guess limit; people's admin-only fields; a person changes only their own title and name; preferences take only known keys; a fully executed record stays frozen and undeletable; re-filing without the grant; the stream wall on every side route that writes a contract; approvals, limits and decisions on an existing contract with a real signature.
+Not proved / for the owner: guesses at a two-step sign-in code when turning it off are not limited; a person may rename themself to a near look-alike of a colleague's name.
+Fresh eyes added R5-13 … R5-16 and the "restart then delete" half of R5-6, and confirmed R5-1, R5-2, R5-3, R5-5, R5-6, R5-7, R5-8, R5-9 and R5-12 on their own.
