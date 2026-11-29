@@ -5530,6 +5530,12 @@ async function shareSendExtras(c, o){
   if(!extra.length) return { sent:0, failed:0 };
   let sent=0, failed=0;
   for(const p of extra){
+    /* A SIGNING LINK BELONGS TO ONE STEP (Deep Check R7-1): an extra address the signing order does not carry is not
+       sent a signing link — said by its reason, not counted as a failure */
+    if(o.payloadObj && o.payloadObj.purpose==='sign' && typeof signLinkRefusal==='function'){
+      let no=null; try{ no=signLinkRefusal(c,{ email:p.email }); }catch(_){ no=null; }
+      if(no){ toast((p.name||p.email)+': '+no.why,'warn'); failed++; continue; }
+    }
     try{
       const r=await api('shares','POST',{ payload:o.payloadObj, channel:o.ch, message:o.msg,
         recipient:{ name:p.name, email:p.email, phone:'' },

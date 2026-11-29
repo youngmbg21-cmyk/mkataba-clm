@@ -2226,6 +2226,8 @@ const STRINGS = {
     srv_not_durable: 'Only a durable link can be refreshed — create a new share instead',
     srv_not_docx_or_pdf: 'That is not a Word (.docx) or PDF file — the converter reads those two kinds',
     srv_ap_step_refused: 'The approval step “{name}” was refused. Revise the contract and send it back for approval from Before you sign.',
+    srv_not_your_turn_ours: 'It is not your turn to sign yet — {name} signs before you on the agreed order.',
+    srv_addr_not_on_route: '{email} is not on the signing order. Choose who signs from the signing order, or put this address on their step first.',
     srv_ap_step_stale: 'This contract changed after “{name}” was approved, so it has to be approved again before anyone signs it.',
     srv_ap_step_needed: 'This contract needs its approval step “{name}” before anyone signs it.',
     srv_ho_ap_waiting: 'Internal approval is outstanding: “{name}” is waiting. HaTi cannot stop a signature made elsewhere, so it asks for approval here.',
@@ -31810,6 +31812,8 @@ const STRINGS = {
     srv_not_durable: 'Bara en beständig länk kan uppdateras — skapa en ny delning i stället',
     srv_not_docx_or_pdf: 'Det är varken en Word-fil (.docx) eller en PDF — konverteraren läser de två sorterna',
     srv_ap_step_refused: 'Godkännandesteget ”{name}” avslogs. Ändra avtalet och skicka det för godkännande igen från Innan du signerar.',
+    srv_not_your_turn_ours: 'Det är inte din tur att underteckna än — {name} undertecknar före dig i den överenskomna ordningen.',
+    srv_addr_not_on_route: '{email} finns inte i signeringsordningen. Välj vem som undertecknar ur signeringsordningen, eller lägg in adressen på deras steg först.',
     srv_ap_step_stale: 'Avtalet ändrades efter att ”{name}” godkändes, så det måste godkännas igen innan någon signerar det.',
     srv_ap_step_needed: 'Avtalet behöver sitt godkännandesteg ”{name}” innan någon signerar det.',
     srv_ho_ap_waiting: 'Internt godkännande saknas: ”{name}” väntar. HaTi kan inte stoppa en underskrift som görs någon annanstans, så godkännandet begärs här.',
@@ -58750,6 +58754,8 @@ const SRV_MSG_PREFIX = [
    wording, anchored, so a sentence that drifts passes through untouched. */
 const SRV_MSG_PATTERN = [
   [/^The approval step “(.+)” was refused\. Revise the contract and send it back for approval from Before you sign\.$/, 'srv_ap_step_refused', ['name']],
+  [/^It is not your turn to sign yet — (.+) signs before you on the agreed order\.$/, 'srv_not_your_turn_ours', ['name']],
+  [/^(\S+) is not on the signing order\. Choose who signs from the signing order, or put this address on their step first\.$/, 'srv_addr_not_on_route', ['email']],
   [/^This contract changed after “(.+)” was approved, so it has to be approved again before anyone signs it\.$/, 'srv_ap_step_stale', ['name']],
   [/^This contract needs its approval step “(.+)” before anyone signs it\.$/, 'srv_ap_step_needed', ['name']],
   [/^Internal approval is outstanding: “(.+)” is waiting\. HaTi cannot stop a signature made elsewhere, so it asks for approval here\.$/, 'srv_ho_ap_waiting', ['name']],

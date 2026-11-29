@@ -23322,3 +23322,17 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - R7-11 (Serious, fresh eyes): the signed-route lock does not compare `step` (nor partyId, role). Fix: compare them. (fe-r7-step-moved-after-signing)
 - R7-12 (Medium, fresh eyes): c.signSpots fills taken as sent: any spot, any name, any image URL. Fix: a new fill is the saver's own spot, image checked as sigImageOk. (fe-r7-signspot-fill-not-mine)
 Not proved: a review link may request a signing code; same-name signers' badge; names drawn for a Viewer / sealed paper (intended).
+
+## Deep Check round 7 — fixed (29 Nov 2026, "Deep Check: fix round 7 with your recommendations")
+- Fixed R7-1: every signing link on a contract still to be signed is bound to one counterparty step — no address takes the next step, an address the route does not carry is refused when that step has its own (with the way forward), and respond refuses an unbound link; the send screen, the resend, the phone and the extra recipients ask the same (signLinkRefusal's 'address' row).
+- Fixed R7-2: our signature is asked its turn on the server, and a colleague the route does not name cannot sign for our side (srvOurTurnRefusal; owner's ruling).
+- Fixed R7-3: a link is always stored with its kind (none named = negotiation); only a 'sign' link signs, a link stored with none (before purposes) only if bound.
+- Fixed R7-4: respond refuses a signature where they run the signing; the switch retires the open signing links.
+- Fixed R7-5: the route is frozen while handed over (server and the route editor, ap_route_out_with_them).
+- Fixed R7-6: the server reads both Word files and compares them itself (srvSignedCopyReading), tracked deletions and field codes left out; the page's "differs" stands; the words of record are the file's; an unreadable file keeps no text without the approver.
+- Fixed R7-7: "signs Nth" by step on our paper, Fill in and their page (pagesSignNth).
+- Fixed R7-8 … R7-10: a bound link remembers who its step named (signer_was) and is refused and retired when the step names somebody else, is taken off, or the signing restarts (srvRetireSignLinks); a standing signing link signs its own step once.
+- Fixed R7-11: the signed-route lock compares step, party and title too (srvRouteShape).
+- Fixed R7-12: a mark on the paper is put only by the signer it is for, as a real image (srvSignSpotRefusal); a restart clears them all.
+- Fresh eyes on the fixes found five, all fixed: a tracked deletion read as unchanged, a second address taking over a signer's link, a restart refused over filled marks, adding a signer's own address retiring their link, and two refusals English-only (SRV_MSG_PATTERN).
+- Left as it is, said to the owner: a signed copy this server cannot read (a PDF, a scan) still rests on the page's comparison (no PDF reader on the server); a record born signed is not asked the turn (the born-signed guards stand).

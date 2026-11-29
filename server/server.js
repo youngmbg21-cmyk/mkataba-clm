@@ -1275,6 +1275,12 @@ function srvSignSpotRefusal(prev, c, user) {
   /* a spot taken off the paper whole is a placement, the page's own act — only a mark put, changed or cleared is asked */
   const moved = spots.filter(x => fill(x) !== fill(was.get(String(x.id)) || {}));
   if (!moved.length) return null;
+  /* STARTING THE SIGNING AGAIN takes every mark off with the signatures (signingRestart; fresh eyes): a save that
+     leaves no signature, no signed step and no mark is asked nothing here */
+  const blank = fill({});
+  const restart = !(Array.isArray(c.signatures) ? c.signatures : []).length
+    && !(Array.isArray(c.signerPlan) ? c.signerPlan : []).some(x => x && x.signed) && spots.every(x => fill(x) === blank);
+  if (restart && srvRouteShape(prev) !== srvRouteShape(c)) return null;
   const plan = (Array.isArray(prev && prev.signerPlan) && prev.signerPlan.length ? prev.signerPlan : (Array.isArray(c.signerPlan) ? c.signerPlan : [])).filter(Boolean);
   const mail = x => String((x && x.email) || '').trim().toLowerCase();
   const seat = user && plan.find(x => x.party !== 'counterparty' && (x.memberId ? String(x.memberId) === String(user.id)
@@ -2891,7 +2897,12 @@ function srvFileWords(fileId) {
   if (!row) return null;
   try {
     const xml = tplZipEntry(Buffer.from(String(row.data || '').replace(/^data:[^,]*,/, ''), 'base64'), 'word/document.xml');
-    return xml ? tplXmlText(String(xml).replace(/<\/w:p>/g, '\n')) : null;
+    /* the words as they stand: text struck out with tracked changes (w:del, w:delText) and field codes (w:instrText) are
+       not words of the document (fresh eyes on R7-6: a clause they deleted read as still there) */
+    return xml ? tplXmlText(String(xml)
+      .replace(/<w:del\b[^>]*\/>/g, '').replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, '')
+      .replace(/<w:(delText|instrText)\b[^>]*>[\s\S]*?<\/w:\1>/g, '')
+      .replace(/<\/w:p>/g, '\n')) : null;
   } catch (_) { return null; }
 }
 /* the same words, numbering, punctuation and spacing aside (a page's reading of one file against the server's) */
@@ -6800,6 +6811,8 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
        replaced by the file's own. A file this server cannot read (a PDF, a scan) keeps the page's reading — and no
        text of record without the approver's yes. */
     const read = srvSignedCopyReading(prev, sc);
+    /* the page's own "the words differ" always stands: two readings, the stricter wins */
+    if (read && sc.compare && sc.compare.same === false) read.same = false;
     if (read) {
       sc.compare = { ...(sc.compare && typeof sc.compare === 'object' ? sc.compare : {}), same: read.same, readBy: 'server' };
       if (read.same) delete sc.text;
@@ -22000,12 +22013,15 @@ function srvSignStep(s) {
 }
 /* who a bound row named at issue (Deep Check R7-8), and whether it still does: the address where both carry one, else
    the name — case and spacing aside */
-const srvSignerWas = row => row ? JSON.stringify({ name: String(row.name || '').trim(), email: String(row.email || '').trim().toLowerCase() }) : null;
+const srvSignerWas = (row, sentTo) => row ? JSON.stringify({ name: String(row.name || '').trim(),
+  email: String(row.email || sentTo || '').trim().toLowerCase() }) : null;
 function srvSignerStillNamed(s, row) {
   if (!s || !s.signer_was || !row) return true;   /* a link issued before this was kept: its id is the whole binding */
   let was = null; try { was = JSON.parse(s.signer_was); } catch (_) { return true; }
   const fold = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (fold(was.email) !== fold(row.email)) return false;
+  /* a step that carries no address keeps the link that went to the typed one; one that gains the very address the link
+     went to is still the same person (fresh eyes) */
+  if (String(row.email || '').trim() && fold(was.email) !== fold(row.email)) return false;
   return fold(was.name) === fold(row.name);
 }
 function srvRetireSignLinks(prev, c) {
@@ -22778,6 +22794,13 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
        none is reached at the typed one, which stands */
     if (email && String(next.email || '').trim()) return res.status(409).json({ needsSigner: true,
       error: `${email} is not on the signing order. Choose who signs from the signing order, or put this address on their step first.` });
+    /* …nor takes over that step's live link to somebody else (fresh eyes: a second address re-pointed the first
+       signer's own link, and the code with it) */
+    const live = email && db.prepare(`SELECT recipient_email FROM shares WHERE contract_id=? AND signer_id=? AND purpose='sign'
+      AND revoked_at IS NULL AND response IS NULL ORDER BY created_at DESC LIMIT 1`).get(shareId, String(next.id));
+    if (live && live.recipient_email && String(live.recipient_email).trim().toLowerCase() !== email)
+      return res.status(409).json({ needsSigner: true,
+        error: `${email} is not on the signing order. Choose who signs from the signing order, or put this address on their step first.` });
     req.body.signerId = next.id;
   }
   /* ---- W7: BIND THE LINK TO ONE ROW OF THE SIGNING ROUTE ----
@@ -22829,7 +22852,7 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
     if (existing && !shareExpired(existing)) {
       db.prepare('UPDATE shares SET payload=?, recipient_name=?, recipient_email=?, signer_was=? WHERE token=?')
         .run(JSON.stringify(payload), String(rec.name || '').slice(0, 120) || existing.recipient_name,
-          email || existing.recipient_email, srvSignerWas(signerRow), existing.token);
+          email || existing.recipient_email, srvSignerWas(signerRow, email || existing.recipient_email), existing.token);
       const exLink = shareUrl(req, existing.token);
       let exSent = false, exErr = null;
       const sendTo = email || existing.recipient_email;
@@ -22860,7 +22883,7 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
     .run(token, JSON.stringify(payload), now(), (payload.contract && payload.contract.id) || null,
       String(rec.name || '').slice(0, 120) || null, email || null, phone || null, ch,
       String(message || '').slice(0, 1000) || null, req.user.id, expires, isDurable, purp, signerId,
-      partyId, signerRow ? srvSignerWas(signerRow) : null);
+      partyId, signerRow ? srvSignerWas(signerRow, email) : null);
   /* WO N7: a share created by the owner IS the "sent" moment, whatever the
      channel — the derived view-links and payload refreshes are not. */
   logActivation('sent', shareId, (req.user && req.user.name) || null);

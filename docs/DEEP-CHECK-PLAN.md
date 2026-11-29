@@ -99,7 +99,7 @@ A slip here can show one client's data to the wrong person.
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
 | 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ☑ 29 Nov 2026 |
-| 7 | Sign links and the signing route | Who signs, in what order, links bound to the route, review links cannot sign, signing on the paper | SIGN LINKS, SIGNERS; WHO SIGNS, ON THE WORKING PAPER; SIGNING ON THE PAPER; REDLINE HERE, SIGN THERE | ◐ 29 Nov 2026 |
+| 7 | Sign links and the signing route | Who signs, in what order, links bound to the route, review links cannot sign, signing on the paper | SIGN LINKS, SIGNERS; WHO SIGNS, ON THE WORKING PAPER; SIGNING ON THE PAPER; REDLINE HERE, SIGN THERE | ☑ 29 Nov 2026 |
 | 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ☐ |
 
 ### Group 3 — Sending and the other side
@@ -292,4 +292,5 @@ How it was hunted: every door that mints or answers a signing link (the dialog, 
 Not proved / for the owner: a review link may ask for a signing code (mail sent, nothing signable); two signers with the same name get the wrong badge; names (not the amber space) still drawn for a Viewer and on a sealed paper — read as intended.
 Fresh eyes found R7-1, R7-2, R7-3, R7-4, R7-5 and R7-6 on their own too, and added R7-8 … R7-12; they checked and found holding: review, view, history and adviser links refused at signing; both sides named at mint and respond; a bound link refused out of turn and once its row is gone; a route change after a signature refused (but step); restart admin-only; the internal turn mail; sign spots never travel; the handover freezes words and value; signerNames carries no address.
 Round 1's note "left for round 7" (a signature's maker asked only on 'session-authenticated') was closed by R5-4.
-
+- OWNER'S RULINGS (29 Nov 2026, "with your recommendations"): R7-2 a colleague not on the signing order does not sign for our side; R7-3 only a signing link signs (links stored before purposes, only if bound).
+- FIXED 29 Nov 2026 ("Deep Check: fix round 7"): R7-1 … R7-12. Tests in the passing set as f1293-deep-check-*. Fresh eyes on the fixes found five more, all fixed (a tracked deletion read as same, a second address taking over a link, a restart refused over filled marks, a signer's own address retiring their link, two refusals English-only). Reversed: f897's "a signing share to a stranger's email stays unbound". Left as is, said to the owner: an unreadable signed copy (PDF) still rests on the page's reading; a record born signed is not asked the turn.
