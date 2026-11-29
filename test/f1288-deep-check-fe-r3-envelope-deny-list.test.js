@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — fresh eyes — the server serves whatever the sender's envelope carries.
-   Run: node --test --test-reporter=spec test/deep-check/fe-r3-envelope-deny-list.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-fe-r3-envelope-deny-list.test.js
 
    THE PROMISE (P8, with P1, P2, P3, P5, P6): the other side never gets the internal review, the desk, our
    internal notes, who ruled on a change, our provenance note, our risk scan / playbook verdicts — and "the
@@ -15,7 +15,7 @@
    FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W, served;
 const SECRETS = {
@@ -38,8 +38,11 @@ before(async () => {
       risks: [{ why: SECRETS.risks }], playbook: { verdicts: [SECRETS.playbook] },
       audit: [{ detail: SECRETS.audit }],
       changes: [{ id: 'CHG-9', clauseId: 'cl_1', status: 'accepted', authorSide: 'counterparty', author: 'Nandi Dairy',
-        oldText: 'a', newText: 'b', resolvedBy: SECRETS.resolvedBy, note: SECRETS.provenance,
-        thread: [{ visibility: 'internal', who: 'Amina', text: SECRETS.internalNote }] }] } };
+        oldText: 'a', newText: 'b', resolvedBy: SECRETS.resolvedBy,
+        thread: [{ visibility: 'internal', who: 'Amina', text: SECRETS.internalNote }] },
+        /* our provenance note rides OUR change (a note on THEIR change is their own words and travels back to them) */
+        { id: 'CHG-10', clauseId: 'cl_1', status: 'pending', authorSide: 'owner', author: 'Amina Otieno',
+          oldText: 'b', newText: 'c', note: SECRETS.provenance }] } };
   const r = await W.admin.raw('/api/shares', { method: 'POST', body: { payload, channel: 'link',
     recipient: { name: 'Nandi Dairy' }, durable: true, purpose: 'negotiate' } });
   assert.equal(r.status, 200, r.text);
@@ -47,7 +50,7 @@ before(async () => {
 });
 after(async () => { if (h) await h.stop(); });
 
-test('what the counterparty is served holds none of our internal fields (red today)', () => {
+test('what the counterparty is served holds none of our internal fields', () => {
   const leaked = Object.entries(SECRETS).filter(([, v]) => served.includes(v)).map(([k]) => k);
   assert.deepEqual(leaked, [], 'served on the negotiation link: ' + leaked.join(', '));
 });

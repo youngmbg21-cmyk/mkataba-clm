@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — fresh eyes — "Where the deal stands" shows asks the other side was never sent.
-   Run: node --test --test-reporter=spec test/deep-check/fe-r3-status-page-unsent.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-fe-r3-status-page-unsent.test.js
 
    THE PROMISE (P7, P1, P2): the public status page (GET /deal/:token) carries only what every party may
    see — no unsent asks, nothing held under internal review, no contributor's suggestion the lead has not
@@ -13,7 +13,7 @@
    FAILS today on both servers. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
 
 const SECRET = 'liability uncapped for gross negligence';
 const BODY = '<h2>1. Services</h2><p>The supplier provides the services.</p><h2>9. Liability Cap</h2><p>Liability is capped at fees paid.</p>';
@@ -45,12 +45,12 @@ before(async () => {
 });
 after(async () => { if (h1) await h1.stop(); if (h2) await h2.stop(); });
 
-test('the status page does not name or count a change of ours that was never sent (red today)', async () => {
+test('the status page does not name or count a change of ours that was never sent', async () => {
   const html = await statusPage(h1, W1);
   assert.ok(!/Liability Cap/.test(html), 'the unsent ask is named on the public page by its clause');
 });
 
-test('the drawn status page does not print our unsent wording (red today)', async () => {
+test('the drawn status page does not print our unsent wording', async () => {
   const html = await statusPage(h2, W2);
   assert.ok(!html.includes(SECRET), 'our unsent wording is printed on the public status page');
   assert.ok(!/Still open &middot; 1/.test(html), 'the unsent ask is counted as still open');

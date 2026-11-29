@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — R3-3 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r3-refresh-skips-the-strip.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-r3-refresh-skips-the-strip.test.js
    THE ROUND SEND SKIPS THE SERVER'S STRIP. POST /api/shares (the first send) takes our own
    readings out of whatever copy arrives — the brief, Jambo's readings, who is in the room,
    which points we marked reviewed, whom we reminded to approve, the lane's bookkeeping —
@@ -10,7 +10,7 @@
    when the page is skipped, holds on one door and not the other. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 const S = k => `R3-WALL-${k}-91c`;
 const OURS = { _brief: { data: { overview: S('BRIEF') } }, brief: { overview: S('BRIEF-REC') }, _renewalAdvice: S('RENEWAL'),

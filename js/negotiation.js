@@ -4488,6 +4488,9 @@ function negoMergedThread(c, ch, extra){
     const team = m.side === 'their-team';
     const one = { who: m.author, side: team ? 'counterparty' : m.side, at: m.at, text: m.body, atHash: null,
       visibility: team ? 'internal' : 'shared', channelId: m.id };
+    /* THE ROOM IT WAS WRITTEN IN rides the merge (Deep Check R3-3, 29 Nov 2026): the channel row names its party, and
+       dropped here every party's message read as the FIRST party's — in our rooms and in the Word file for one party */
+    if (m.partyId) one.partyId = String(m.partyId).slice(0, 40);
     if (meta){
       if (meta.id) one.id = String(meta.id).slice(0, 80);
       const a = negoNoteAnchor(meta.anchor); if (a) one.anchor = a;

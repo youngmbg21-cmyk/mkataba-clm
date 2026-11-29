@@ -63,6 +63,35 @@ const DEAL_POINTS_MAX = 8;
 /* ---- THE RAW READS ----
    Each one answers from the record as stored and starts nothing. */
 function dsChanges(c){ return Array.isArray(c && c.changes) ? c.changes.filter(Boolean) : []; }
+/* ---- ONLY WHAT HAS GONE TO THEM (Deep Check R3-1, 29 Nov 2026) ----
+   The page is the overlap, so an ask of OURS that has not been handed to them — a draft, one our reviewer holds,
+   a colleague's suggestion the lead has not adopted — is not on it: none of those has left (they are all asks
+   created after the last hand-over, or kept back by it — the server's rvUnsentOurs arithmetic, word for word).
+   And an ask of theirs we parked under such a counter reads as it stood before (its bundle's `was`), as the
+   link copy reads it (srvLinkStrip). A view of the record, never written back. Both hosts read it. */
+function dsUnsentOursIds(c){
+  const n = c && c.negotiation;
+  const at = (n && n.turnAt) || null;
+  const kept = new Set(((n && Array.isArray(n.keptIds)) ? n.keptIds : []).map(String));
+  return new Set(dsChanges(c).filter(x => x.status === 'pending' && x.authorSide !== 'counterparty'
+    && (!at || kept.has(String(x.id)) || String(x.createdAt || '') > String(at))).map(x => String(x.id)));
+}
+function dsShownOf(c){
+  if (!c || c._dsShown) return c;
+  /* THEIR PAGE READS THE COPY THEY WERE SENT, which already holds only what went (srvLinkStrip) — and its turnAt can be
+     the hand-over before this one, so the arithmetic would hide what they hold. Their seat reads its copy as it is. */
+  if (typeof window !== 'undefined' && window.PORTAL_MODE) return c;
+  const out = dsUnsentOursIds(c);
+  if (!out.size) return c;
+  const all = dsChanges(c);
+  const changes = all.filter(x => !out.has(String(x.id))).map(x => {
+    if (x.status !== 'countered' || !x.counteredBy || !out.has(String(x.counteredBy))) return x;
+    const k = all.find(y => String(y.id) === String(x.counteredBy));
+    const b = k && Array.isArray(k.bundle) ? k.bundle.find(e => e && String(e.id) === String(x.id)) : null;
+    return { ...x, status: (b && b.was && b.was !== 'countered') ? b.was : 'pending', counteredBy: null };
+  });
+  return Object.defineProperty({ ...c, changes }, '_dsShown', { value: true });
+}
 function dsRounds(c){ const n = c && c.negotiation; return Array.isArray(n && n.rounds) ? n.rounds : []; }
 function dsRound(c){ const n = c && c.negotiation; return Math.max(1, Number((n && n.round) || dsRounds(c).length + 1) || 1); }
 function dsSignatures(c){ return Array.isArray(c && c.signatures) ? c.signatures.filter(Boolean) : []; }
@@ -120,6 +149,7 @@ function dsThem(parties){ return parties.find(p => p.seat) || parties.find(p => 
 /* ---- THE ONE READING ---- */
 function dealStands(c, o){
   if (!c) return null;
+  c = dsShownOf(c);
   const parties = dsPartyNames(c, o && o.seat);
   const us = parties.find(p => p.ours) || null;
   const them = dsThem(parties);
@@ -338,6 +368,7 @@ function dpSec(t){ const m = String(t || '').match(/^(?:clause\s+)?(\d+(?:\.\d+)
 function dpShort(n){ return String(n || '').trim().split(/\s+/)[0] || ''; }
 /* the drawn table's rows and the agreed line, both hosts */
 function dpPage(c, D){
+  c = dsShownOf(c);
   const parties = (D && D.parties) || [];
   const us = parties.find(p => p.ours) || null, them = dsThem(parties);
   const rows = [];
@@ -365,12 +396,12 @@ function dpPage(c, D){
   const sentAt = ((c && c.negotiation && Array.isArray(c.negotiation.rounds)) ? c.negotiation.rounds : []).map(r => r && (r.sentAt || r.closedAt)).filter(Boolean).sort()[0] || '';
   return { us: dpShort(us && us.name), them: dpShort(them && them.name), usFull: (us && us.name) || '', themFull: (them && them.name) || '', rows, agreed: heads.map(dpSec), sentAt, stages: dpStages(c, D) };
 }
-const DEAL_PAGE_API = { DP_STAGES, dpStages, dpSidesOf, dpPage, dpBlankLeft, dpSec, dpShort, dealStands };
+const DEAL_PAGE_API = { dsShownOf, DP_STAGES, dpStages, dpSidesOf, dpPage, dpBlankLeft, dpSec, dpShort, dealStands };
 if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, DEAL_PAGE_API);
 
 if (typeof window !== 'undefined') Object.assign(window, {
   dealStands, DEAL_STEPS, DP_STAGES, dpStages, dpSidesOf, dpPage, dpBlankLeft, DEAL_LATELY_MAX, DEAL_POINTS_MAX,
-  dsChanges, dsRounds, dsRound, dsLive, dsOpen, dsPartyNames, dsPoints, dsSettled, dsLately, dsUpdatedAt, dsSinceDays,
+  dsShownOf, dsChanges, dsRounds, dsRound, dsLive, dsOpen, dsPartyNames, dsPoints, dsSettled, dsLately, dsUpdatedAt, dsSinceDays,
   dsWaiting, dsClauseOf, DS_INSIDE_ID, dsThem,
 });
 

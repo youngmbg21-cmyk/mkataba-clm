@@ -13,6 +13,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - 7b: f694, jambo-guides-through verify. 9: f561. 9b: f564. 9c: f842.
 
 ## INTERNAL REVIEW (js/review.js)
+- WHAT LEAVES, EVERY DOOR (Deep Check round 3, 29 Nov 2026): f1288-deep-check-* (13 files: status page only what went, agreed Word file on negotiate/sign links behind the code, Word files one party's room and no adviser, history file outward, server allow-list on both doors, letters and status page by code name, adviser reads own notes, adopted suggestion in the adopter's name; all red at the parent). Re-pointed: f451, f459 (B), f620 (2) fixtures carry turnAt; f972 4, f307 (2)/(6), f399 6d.
 - test/f1020-a-reply-reaches-a-person.test.js (2): a held counter leaves no trace on their copy, both hosts.
 - WHAT STAYS HOME, THE WORD FILE TOO (bug log batch 4, 27 Oct 2026): f945 (1) (new; red at the parent) — a draft kept back is in the full .docx and out of the one a send attaches; the payload and the file read one list (shareHeldBackIds). RE-POINTED: f307 (the send's Word line), f453 (2) (the region now starts at shareHeldBackIds).
 - What they already hold stays with them when a revision is kept back (22 Oct 2026): f857 (srvLinkStrip opts.holds; red at the parent 1, 2).

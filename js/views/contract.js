@@ -11481,7 +11481,7 @@ function wordTrackedFile(c,opts){
      LEAVE: wordCommentsOf reads the external room only. */
   /* the look's header and page numbers as Word's own header and footer (contract look round 2) */
   const out=docxExportTracked(html,{author:(opts&&opts.author)||(me&&me.name)||'HaTi',
-    comments:wordCommentsOf(c,side,hidden?{hiddenIds:hidden}:undefined),
+    comments:wordCommentsOf(c,side,{ hiddenIds:hidden||[], partyId:(opts&&opts.partyId)||'' }),
     headFoot:window.pagesWordHeadFoot?pagesWordHeadFoot(c):null,
     fonts:window.pagesWordFonts?pagesWordFonts(c):null});
   return { bytes:out.bytes, tracked:out.tracked, comments:out.comments,
@@ -11492,11 +11492,23 @@ function wordTrackedFile(c,opts){
    builder so the Word channel hands out what the sender chose. The report
    is verified first, exactly as Export history and Print history verify it —
    the integrity line rides inside the file. */
+/* ---- THE RECORD THAT LEAVES IS THE HISTORY LINK'S RECORD (Deep Check R3-4, 29 Nov 2026) ----
+   Sent to the other side (opts.outward), the file reads what the history link reads (historyPayload): never who on
+   our side RULED on a change (resolvedBy), never a change that stays home (opts.hiddenIds = shareHeldBackIds), never
+   our trail's lines (who shared what with whom), and an adopted suggestion in the name of the one who adopted it
+   (shareAuthorOf, R3-9). A view of the record, never written back; the integrity check still runs on the record. */
+function wordHistoryOutward(c,hiddenIds){
+  const skip=new Set((hiddenIds||[]).map(String));
+  const fix=ch=>{ if(!ch) return ch; const o={ ...ch, author:(window.shareAuthorOf?shareAuthorOf(ch, ch.author):ch.author) }; delete o.resolvedBy; return o; };
+  const keep=ch=>ch && !skip.has(String(ch.id));
+  const neg=c.negotiation?{ ...c.negotiation, rounds:(Array.isArray(c.negotiation.rounds)?c.negotiation.rounds:[]).map(r=>({ ...r, changes:(Array.isArray(r&&r.changes)?r.changes:[]).filter(keep).map(fix) })) }:c.negotiation;
+  return { ...c, audit:[], negotiation:neg, changes:(Array.isArray(c.changes)?c.changes:[]).filter(keep).map(fix) };
+}
 async function wordHistoryFile(c,opts){
   if(!window.docxExportTracked||!window.negoHistoryWordHtml||!window.negoIntegrityReport) throw new Error(i18t('ct_word_writer_missing'));
   const r=await negoIntegrityReport(c);
   const me=(window.currentUser&&currentUser())||null;
-  const out=docxExportTracked(negoHistoryWordHtml(c,r),{author:(opts&&opts.author)||(me&&me.name)||'HaTi'});
+  const out=docxExportTracked(negoHistoryWordHtml((opts&&opts.outward)?wordHistoryOutward(c,opts.hiddenIds):c,r),{author:(opts&&opts.author)||(me&&me.name)||'HaTi'});
   return { bytes:out.bytes, tracked:out.tracked, verified:!!r.ok, name:`${(window.contractRef?contractRef(c):c.id)}-negotiation-history.docx` };
 }
 /* Bytes to base64, for the one caller that has to hand the file to the server
@@ -11554,7 +11566,15 @@ function exportWordTracked(c,opts){
 function wordCommentsOf(c,side,wo){
   const skip=new Set((wo&&Array.isArray(wo.hiddenIds))?wo.hiddenIds:[]);
   if(!window.negoRoomNotes||!window.negoNoteThreads) return [];
-  const opts={side,messages:(c&&c._messages)||(window.PORTAL_OPTS&&PORTAL_OPTS.messages)||null};
+  /* ONE PARTY'S ROOM, NEVER OUR ADVISER'S (Deep Check R3-3, 29 Nov 2026): 'external' is every outside room, and our
+     own copy of the channel holds an outside adviser's rows too (side 'adviser', shared). The file is for ONE party:
+     the one the send names (wo.partyId), else the first outside party — what a link naming no party is — and an
+     adviser's words are never the other side's to read. One outside party = one room, as before. */
+  const msgs=((c&&c._messages)||(window.PORTAL_OPTS&&PORTAL_OPTS.messages)||null);
+  const opts={side,messages:Array.isArray(msgs)?msgs.filter(m=>m&&m.side!=='adviser'):msgs};
+  const theirs=(window.partiesMulti&&window.partiesTheirs&&partiesMulti(c))?(partiesTheirs(c)||[]):[];
+  const want=String((wo&&wo.partyId)||'').trim();
+  const room=theirs.length>1?('p:'+String((theirs.find(p=>String(p.id)===want)||theirs[0]).id)):'external';
   const out=[];
   const quoteOf=ch=>{
     const ops=Array.isArray(ch&&ch.ops)?ch.ops:[];
@@ -11572,8 +11592,8 @@ function wordCommentsOf(c,side,wo){
     }
   };
   try{
-    take(null,negoRoomNotes(c,null,'external',opts,side));
-    for(const ch of (Array.isArray(c&&c.changes)?c.changes:[])) if(ch&&ch.id&&ch.status!=='superseded'&&!skip.has(ch.id)) take(ch,negoRoomNotes(c,ch,'external',opts,side));
+    take(null,negoRoomNotes(c,null,room,opts,side).filter(m=>m&&m.side!=='adviser'));
+    for(const ch of (Array.isArray(c&&c.changes)?c.changes:[])) if(ch&&ch.id&&ch.status!=='superseded'&&!skip.has(ch.id)) take(ch,negoRoomNotes(c,ch,room,opts,side).filter(m=>m&&m.side!=='adviser'));
   }catch(_){ return out; }
   return out;
 }

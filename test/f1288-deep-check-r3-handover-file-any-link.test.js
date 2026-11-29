@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — R3-2 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r3-handover-file-any-link.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-r3-handover-file-any-link.test.js
    THE AGREED WORD FILE GOES TO ANY LINK. Once a contract is handed over for them to sign
    (they run the signing), GET /api/shares/:token/handover-file hands the whole agreed Word
    file — every word of the agreement — to whoever holds ANY live link on it but a history link:
@@ -9,8 +9,8 @@
        while the contract itself (GET /api/shares/:token) answers 401 "check it is you". */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace } = require('../helpers');
-const { mkDocx, para } = require('../docxfix');
+const { startHatiWithMail, seedWorkspace } = require('./helpers');
+const { mkDocx, para } = require('./docxfix');
 
 const AGREED = ['SOFTWARE AS A SERVICE AGREEMENT',
   'This Agreement is made between Nordkust Industri AB and Highland Corporate Ltd.',

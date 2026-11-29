@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — R3-1 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r3-status-page-unsent.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-r3-status-page-unsent.test.js
    THE STATUS PAGE TELLS THEM OF ASKS THEY WERE NEVER SENT. "Where the deal stands"
    (GET /deal/:token, a public page every party reads) counts and names every change of
    ours on the stored record: one an internal reviewer HELD, one still being drafted (never
@@ -9,7 +9,7 @@
    copy of the contract does not carry: they learn a review / an unsent draft exists. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, FOLDER_A } = require('../helpers');
+const { startHati, seedWorkspace, FOLDER_A } = require('./helpers');
 
 const T0 = '2026-11-01T09:00:00.000Z';          // the round that was sent
 const LATER = '2026-11-10T09:00:00.000Z';       // filed after it, so never sent

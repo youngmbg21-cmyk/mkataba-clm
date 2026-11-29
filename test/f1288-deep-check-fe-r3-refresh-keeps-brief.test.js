@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — fresh eyes — a link REFRESH carries out what the first send strips.
-   Run: node --test --test-reporter=spec test/deep-check/fe-r3-refresh-keeps-brief.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-fe-r3-refresh-keeps-brief.test.js
 
    THE PROMISE (P6, P8): our advice never travels — the brief, our readings of their paper, the renewal
    advice, which points we marked reviewed, whom we reminded to approve, who of ours is in the room — and the
@@ -12,7 +12,7 @@
    FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W, token;
 const env = extra => ({ v: 1, kind: 'hati-share', purpose: 'negotiate', org: 'Highland Corporate Ltd',
@@ -39,7 +39,7 @@ test('the first send strips our advice (green: the wall that exists)', async () 
   for (const k of Object.keys(OURS)) assert.equal(c[k], undefined, k + ' left on the first send');
 });
 
-test('a refresh of the same link strips it too (red today)', async () => {
+test('a refresh of the same link strips it too', async () => {
   const r = await W.admin.raw('/api/shares/' + token + '/payload', { method: 'PUT', body: { payload: env(OURS), silent: true } });
   assert.equal(r.status, 200, r.text);
   const g = await (await fetch(h.base + '/api/shares/' + token)).json();

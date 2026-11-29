@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — fresh eyes — a code-named deal's signing letter names the real deal.
-   Run: node --test --test-reporter=spec test/deep-check/fe-r3-code-name-sign-letter.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-fe-r3-code-name-sign-letter.test.js
 
    THE PROMISE (P4, and the rule written into js/sharemail.js, round 11's gaps 18 Oct 2026): a code-named
    deal's letter to the other side names its CODE and number only ("Project Falcon (MK-0412)"); the real name
@@ -13,7 +13,7 @@
    FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace, nameASigner } = require('../helpers');
+const { startHatiWithMail, seedWorkspace, nameASigner } = require('./helpers');
 
 const REAL = 'Raw Milk Collection';
 let h, W;
@@ -31,7 +31,7 @@ before(async () => {
 });
 after(async () => { if (h) await h.stop(); });
 
-test('the signing letter to the outside signer names the code, never the real name (red today)', async () => {
+test('the signing letter to the outside signer names the code, never the real name', async () => {
   const end = Date.now() + 3000; let mine = [];
   while (Date.now() < end) { mine = h.mail.sent.filter(m => m.to === 'grace@client.co.ke'); if (mine.length) break; await new Promise(r => setTimeout(r, 50)); }
   assert.ok(mine.length, 'the signing letter went');

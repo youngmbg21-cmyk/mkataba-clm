@@ -52,7 +52,7 @@ test('3 without the switch the letter is as before (Hello, the button)', () => {
   assert.match(m.body, /^Hello Erik,/); assert.ok(m.parts.some(p => p.k === 'btn'));
 });
 test('4 the status page as drawn reads the one reading, after the route, in literal values', () => {
-  assert.match(SRV, /const \{ dpPage \} = require\('\.\.\/js\/dealstands\.js'\);/);
+  assert.match(SRV, /const \{ dpPage(?:, dsShownOf)? \} = require\('\.\.\/js\/dealstands\.js'\);/);
   const page = SRV.slice(SRV.indexOf('function dealPageDrawnHtml'), SRV.indexOf('function dealPageDrawnHtml') + 6000);
   assert.ok(/const P = dpPage\(c, D\);/.test(page));
   assert.ok(!/var\(--|:root/.test(page.slice(0, page.indexOf('\n}\n'))), 'a standalone page has no stylesheet to read');

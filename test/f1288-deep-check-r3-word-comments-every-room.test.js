@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — R3-6 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r3-word-comments-every-room.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-r3-word-comments-every-room.test.js
    THE WORD FILE CARRIES EVERY OUTSIDE ROOM'S NOTES. A round sent "as a Word file" (and the
    Word download) puts the notes of the external room in it as Word comments
    (wordCommentsOf → negoRoomNotes(c, …, 'external')). 'external' means EVERY outside room, so on
@@ -9,7 +9,7 @@
    counterparty. The send does not even say which party the file is for. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildPortal } = require('../portalworld');
+const { buildPortal } = require('./portalworld');
 
 const BODY = ['SUPPLY AGREEMENT', '1. SUPPLY', '1. The Supplier shall deliver the goods monthly.',
   '2. PAYMENT', '2. All invoices are payable within thirty days.'].join('\n');

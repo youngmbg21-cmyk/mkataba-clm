@@ -443,9 +443,10 @@ describe('f399 (6) — the cards and panels are as full as the drawing, off the 
     assert.match(CODE, /chaseMailOf\(/, 'and so does the page');
     /* Re-pointed in place 28 Sep 2026: the due date is written in the letter's
        language as words (dueWords), not the stored ISO day. */
-    assert.match(route, /name: c\.name \|\| contractRef\(c\), id: contractRef\(c\), due: dueWords/);
+    /* RE-POINTED 29 Nov 2026 (Deep Check R3-7): a code-named deal by its code, both hosts */
+    assert.match(route, /name: srvTheirNameOf\(c\.id, c\.name\) \|\| contractRef\(c\), id: contractRef\(c\), due: dueWords/);
     assert.match(route, /langForEmail\(to\)/);
-    assert.match(CODE, /vars = \{ desc: \(o && o\.desc\) \|\| '', name: c\.name \|\| ref, id: ref, due: dayWords\(o && o\.due\) \}/, 'the page\'s facts mirror them');
+    assert.match(CODE, /vars = \{ desc: \(o && o\.desc\) \|\| '', name: coded \|\| c\.name \|\| ref, id: ref, due: dayWords\(o && o\.due\) \}/, 'the page\'s facts mirror them');
     const body = win.agPanelBody(L);
     assert.match(body, /class="ag-mail"/);
     assert.match(body, /Whose promise/);

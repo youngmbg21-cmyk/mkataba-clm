@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — fresh eyes — an adviser's link is served the whole conversation with the other side.
-   Run: node --test --test-reporter=spec test/deep-check/fe-r3-adviser-reads-the-room.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-fe-r3-adviser-reads-the-room.test.js
 
    THE PROMISE (P3; the adviser's link, the owner's list 27 Sep 2026: "an adviser's link leaves with the
    chosen clauses and nothing else"; contractMessages' own rule: "{ adviserToken:t } — that adviser's own link:
@@ -11,7 +11,7 @@
    FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W, adviser;
 const share = body => W.admin.raw('/api/shares', { method: 'POST', body });
@@ -37,7 +37,7 @@ before(async () => {
 });
 after(async () => { if (h) await h.stop(); });
 
-test('the adviser is served only their own notes, not the conversation with the other side (red today)', () => {
+test('the adviser is served only their own notes, not the conversation with the other side', () => {
   const said = (adviser.messages || []).map(m => m.body).join('\n');
   assert.ok(!/TO-NANDI|FROM-NANDI/.test(said), 'served to the adviser: ' + said.replace(/\n/g, ' | '));
 });

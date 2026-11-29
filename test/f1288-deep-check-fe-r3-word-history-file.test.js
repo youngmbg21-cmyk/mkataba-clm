@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 3 — fresh eyes — the negotiation history sent as a Word file carries what stays home.
-   Run: node --test --test-reporter=spec test/deep-check/fe-r3-word-history-file.test.js
+   Run: node --test --test-reporter=spec test/f1288-deep-check-fe-r3-word-history-file.test.js
 
    THE PROMISE (P1, P2, P5): who on our side RULED on a change never travels (resolvedBy is walled — the
    owner's 14 Aug 2026 ruling kept authors but walled the ruler); a change held under review, kept back from
@@ -17,12 +17,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildPortal } = require('../portalworld');
+const { buildPortal } = require('./portalworld');
 
 const BODY = ['SUPPLY AGREEMENT', '1. SUPPLY', '1. The Supplier shall deliver the goods monthly.',
   '2. PAYMENT', '2. All invoices are payable within thirty days.'].join('\n');
 
-test('the history Word file names no ruler and carries no held change (red today)', async () => {
+test('the history Word file names no ruler and carries no held change ', async () => {
   const { win } = buildPortal();
   const c = { id: 'MK-R3H', name: 'Supply Agreement', counterparty: 'Kabras Sugar', status: 'Under Review', folder: 'proc',
     redlineText: BODY, format: 'text', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [] };
@@ -43,10 +43,12 @@ test('the history Word file names no ruler and carries no held change (red today
   assert.deepEqual([...win.shareHeldBackIds(c, {})], [held.id], 'fixture: the link leaves the held change behind');
 
   /* the Word channel's own call for a history send (js/core.js) */
-  const CORE = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'core.js'), 'utf8');
-  assert.match(CORE, /hist \? await wordHistoryFile\(c\) :/, 'the history file is built with nothing held back');
-
-  const out = await win.docxExtract((await win.wordHistoryFile(c)).bytes);
+  const CORE = fs.readFileSync(path.join(__dirname, '..', 'js', 'core.js'), 'utf8');
+  /* the Word channel's own call (fixed: R3-4): the file that leaves is built outward, with what stays home */
+  assert.match(CORE, /hist \? await wordHistoryFile\(c, \{ outward:true, hiddenIds:wo\.hiddenIds \}\) :/, 'the history file is built outward');
+  const all = await win.docxExtract((await win.wordHistoryFile(c)).bytes);
+  assert.ok(/Daniel Ruler/.test(all.text), 'control: our own export of the record still names who ruled');
+  const out = await win.docxExtract((await win.wordHistoryFile(c, { outward: true, hiddenIds: [...win.shareHeldBackIds(c, {})] })).bytes);
   assert.ok(!/Daniel Ruler/.test(out.text), 'the colleague who ruled is named in the file sent to the other side');
   assert.ok(!/HELD-ninety-days|ninety/.test(out.text), 'the held change is in the file sent to the other side');
 });
