@@ -147,7 +147,7 @@ describe('f463 (3) one issuing check, every door', () => {
       require('node:vm').runInContext(fn + '\nthis.signLinkRefusal=signLinkRefusal;', sb, { filename: 'core-slr' });
       return sb.signLinkRefusal;
     };
-    const c = { id: 'MK-1', status: 'Under Review' };
+    const c = { id: 'MK-1', status: 'Under Review', value: 100000 };   /* a value filled in (Deep Check R6-7's link row) */
     assert.equal(env()(c), null, '[control] nothing holds');
     assert.equal(env({ contractOnHold: () => true })(c).kind, 'hold');
     assert.equal(env({ deskSendBlock: () => 'lead only' })(c).kind, 'desk');

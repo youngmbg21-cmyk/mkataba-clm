@@ -41,7 +41,7 @@ function loadCore(apiImpl, overrides = {}) {
 }
 
 const contract = plan => ({ id: 'MK-1', name: 'Warehousing Agreement',
-  counterparty: 'Nordfrakt Logistik AB', template: 'RM', status: 'Under Review',
+  counterparty: 'Nordfrakt Logistik AB', template: 'RM', status: 'Under Review', value: 100000,  /* a value filled in: no signing link goes out while a money contract's value is owed (Deep Check R6-7) */
   folder: 'proc', fields: {}, redlineText: 'Article 1\n\nAgreed wording.', format: 'text',
   comments: [], audit: [], rounds: [], versions: [], signatures: [],
   compliance: { consent: true }, _loaded: true, signerPlan: plan });

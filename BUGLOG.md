@@ -23305,3 +23305,4 @@ Not proved: their signature over their own unanswered change; approver by name (
 - Fixed R6-9: the handover's freeze asks srvOurSigningAdds (any method word).
 - Older tests that signed with one side named or over an open change now name both sides (bothSidesNamed) or plant the record.
 - Left as it was, said to the owner: the page's blank and empty-box rows stay on the page only (the server cannot read the paper as the page draws it); a claimed "fresh check" on CHANGED words still replaces the findings (the server cannot re-run the check itself).
+- Five older tests made signing links on money contracts with no value; they now carry a value (the owner's "Refuse the link" rule).

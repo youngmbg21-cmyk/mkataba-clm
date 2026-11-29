@@ -340,8 +340,8 @@ describe('F55 — a negotiation is watched in the platform, and only its end is 
     W = await seedWorkspace(h);
     await W.admin.json('/api/contracts/' + CID, { method: 'PUT', body: { contract: {
       id: CID, name: 'WH — Young Mbagaya', counterparty: 'Savannah Consumer Goods Limited',
-      folder: FOLDER_A, status: 'Under Review', fields: {}, metadata: {},
-      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+      folder: FOLDER_A, status: 'Under Review', fields: {}, metadata: {}, value: 100000,
+      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });   /* a value filled in: no signing link goes out while a money contract's value is owed (Deep Check R6-7) */
     const s = await W.admin.json('/api/shares', { method: 'POST', body: {
       payload, contractId: CID, durable: true, channel: 'email',
       recipient: { name: 'Amara Njoroge', email: 'amara@savannah.co.ke' } } });

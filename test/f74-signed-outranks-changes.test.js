@@ -36,7 +36,7 @@ describe('F74 — the dashboard reads the negotiation the room actually writes',
     oldText: 'a', newText: 'b', ...over });
   const contract = (id, changes, over = {}) => ({
     id, name: 'WH — ' + id, counterparty: 'Nordfrakt Logistik AB', folder: FOLDER_A,
-    status: 'Under Review', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
+    status: 'Under Review', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], value: 100000,   /* a value filled in: no signing link goes out while a money contract's value is owed (Deep Check R6-7) */
     signatures: [], comments: [], changes,
     negotiation: { round: 1, turn: 'owner', seq: changes.length, baselineBody: '', baselineText: '' },
     ...over });
