@@ -23140,3 +23140,8 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Fixed (R1-7): saving a contract as a template needs "May create new paper" on the server too (paperMaker), and on the page's last way in (saveContractAsTemplate); f331 and f102 re-pointed.
 - Tests: the round's nine files moved into the passing set as f1286-deep-check-*; f1262, f331, f102 re-pointed.
 - Fixed (found by fresh eyes on the R1-3 fix, before it left this computer): making someone a Viewer stamped away rules that had already run out, so the company trail lost their "Away ended on its own" line. Only rules still running are ended now.
+
+## Fixed (29 Nov 2026, waiting on us the Legora + Stripe way)
+- Fixed: the "waiting on us" lesson showed how many of their changes waited, under a column read as days, and sorted by it while Jambo said "longest-waiting first". It now shows days the move has sat with us (the Negotiations list's own reading, regNegoWaitDays, one function both ask) and sorts by them.
+- Fixed: its head counted the whole book ("All contracts you can see · 194 contracts") over a list of a few dozen; it now counts the list and names its oldest.
+- Fixed: a negotiation with no party on file drew a blank cell; it now says "No party on file" in amber.

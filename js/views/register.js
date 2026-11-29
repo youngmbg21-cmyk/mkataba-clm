@@ -3439,6 +3439,14 @@ function regMovePillHtml(c, o){
 /* The drawing's three Negotiations columns, read off the record RAW (no
    negoInit): the round number, what the changes on the table ask of whom,
    and the days since the move came to whoever holds it. */
+/* HOW LONG THE MOVE HAS SAT WITH WHOEVER HOLDS IT, in whole days: since the turn last moved (turnAt), else the
+   contract's last act; null where neither says. ONE reading — the Negotiations list and the "waiting on us" lesson
+   both ask it, so the two never disagree. */
+function regNegoWaitDays(c){
+  const n=(c&&c.negotiation)||{};
+  const at=Date.parse(n.turnAt||(c&&c.lastAction)||'');
+  return Number.isFinite(at)?Math.max(0,Math.floor((Date.now()-at)/86400000)):null;
+}
 function regNegoCols(c){
   const m=(typeof negoMoveSay==='function')?negoMoveSay(c):{k:'clear',n:0,say:''};
   const n=(c&&c.negotiation)||{};
@@ -3454,8 +3462,7 @@ function regNegoCols(c){
   else if(m.k==='them') changes=i18tn('ngl_ch_sent',ours,{n:ours});
   else if(m.k==='clear') changes=ch.length?i18t('ngl_ch_settled'):i18t('ngl_ch_none');
   else changes=m.say||'';
-  const at=Date.parse(n.turnAt||c.lastAction||'');
-  const d=Number.isFinite(at)?Math.max(0,Math.floor((Date.now()-at)/86400000)):null;
+  const d=regNegoWaitDays(c);
   const waiting=m.k==='clear'||d==null?'—':(d===0?i18t('home_today'):i18tn('ap_pg_days',d,{n:d}));
   return { round, changes, waiting, say:m.say||'' };
 }
@@ -6030,5 +6037,5 @@ if (typeof document !== 'undefined' && !document._ngnWired){ document._ngnWired 
   document.addEventListener('input', e => { if (!e.target || e.target.id !== 'ngn-q') return;
     _ngnQ = e.target.value; ngnRepaint(); const q = document.getElementById('ngn-q'); if (q){ q.focus(); const k = q.value.length; try { q.setSelectionRange(k, k); } catch (_){} } });
 }
-Object.assign(window,{ngnPanelFiveHtml,ngnOn,ngnRender,ngnRead,ngnBook,ngnAskWords,ngnRepaint,ngnBandOf});
+Object.assign(window,{ngnPanelFiveHtml,ngnOn,ngnRender,ngnRead,ngnBook,ngnAskWords,ngnRepaint,ngnBandOf,ngnTheirAsks,ngnSecOf,regNegoWaitDays});
 Object.assign(window,{regFolderSays,RFP_SOON_DAYS,regGlanceEnds,regGlanceMoney,regFolderGlanceHtml,regFoldersGlanceHtml,RFG_MONTHS,RFG_DOTS,RFG_BARS});

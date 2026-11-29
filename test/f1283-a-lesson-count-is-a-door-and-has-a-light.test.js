@@ -174,12 +174,13 @@ describe('f1283 (4) the sheet: what this reader can be shown, refused in words, 
     const fake = vals => ({ querySelector: sel => { const k = sel.replace('#ls-tgt-', ''); return k in vals ? { value: vals[k] } : null; }, addEventListener(){} });
     const { win, calls } = world({ extra: { lgpOpen: o => { opened.push(o); return fake({}); }, lgpRepaint: o => { opened.push(o); return fake({}); }, closeModal(){}, toast(){} } });
     assert.ok(win.lessonTargetOpen('days_to_sign'));
-    assert.deepEqual(J(opened[0].rows.map(r => r.id)), ['ls-tgt-days_to_sign', 'ls-tgt-fig_overdue', 'ls-tgt-fig_past', 'ls-tgt-fig_us']);
+    /* waiting_days (29 Nov 2026, the waiting-on-us table's own target) is work's, so only for one who may act */
+    assert.deepEqual(J(opened[0].rows.map(r => r.id)), ['ls-tgt-days_to_sign', 'ls-tgt-fig_overdue', 'ls-tgt-fig_past', 'ls-tgt-fig_us', 'ls-tgt-waiting_days']);
     assert.equal(opened[0].focus, '#ls-tgt-days_to_sign');
-    await win.lessonTargetSave(fake({ days_to_sign: '20x', fig_overdue: '', fig_past: '', fig_us: '' }), 'days_to_sign');
+    await win.lessonTargetSave(fake({ days_to_sign: '20x', fig_overdue: '', fig_past: '', fig_us: '', waiting_days: '' }), 'days_to_sign');
     assert.equal(calls.pref.length, 0, 'nothing saved'); assert.match(opened[1].err, /^ls_tgt_bad/); assert.equal(opened[1].rows[0].value, '20x', 'what was typed is kept');
-    await win.lessonTargetSave(fake({ days_to_sign: '20', fig_overdue: '0', fig_past: '', fig_us: '' }), 'days_to_sign');
-    assert.deepEqual(calls.pref[0], { k: 'walkTargets', v: { days_to_sign: 20, fig_overdue: 0, fig_past: null, fig_us: null } });
+    await win.lessonTargetSave(fake({ days_to_sign: '20', fig_overdue: '0', fig_past: '', fig_us: '', waiting_days: '' }), 'days_to_sign');
+    assert.deepEqual(calls.pref[0], { k: 'walkTargets', v: { days_to_sign: 20, fig_overdue: 0, fig_past: null, fig_us: null, waiting_days: null } });
     assert.equal(win.lessonTargetOf('days_to_sign'), 20);
   });
 });

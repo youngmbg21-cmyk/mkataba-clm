@@ -19,7 +19,7 @@ const LS_WORD_MS = 45, LS_AFTER_MS = 150, LS_STILL_MS = 9000, LS_ALL_MS = 1600;
 const LS_GAP = { bars: 110, blocks: 160, table: 70, line: 0, ring: 0 };
 const LS_TOP = 7, LS_ROWS = 6;
 const _lnE = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const LS_PLURAL = new Set(['ls_days', 'ls_n_contracts', 'ls_left_out']);
+const LS_PLURAL = new Set(['ls_waits_head', 'ls_waits_over', 'ls_days', 'ls_n_contracts', 'ls_left_out']);
 const _lnT = (k, v) => (LS_PLURAL.has(k) && v && typeof i18tn === 'function') ? i18tn(k, Number(v.n) || 0, v) : (typeof i18t === 'function' ? i18t(k, v) : k);
 const LS_STAGE_WORD = { 'Draft': 'home_stage_drafting', 'Under Review': 'home_stage_in_review', 'Signed': 'home_stage_executed' };
 const _lnN = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
@@ -51,7 +51,7 @@ const _lnIds = cs => (cs || []).map(c => c && c.id).filter(Boolean);
    (prefs.walkTargets, PUT /api/me/prefs; only they see it), only for a measure where lower is better: green within
    it, amber up to a quarter over, red beyond that — always with its word beside the colour, never colour alone. A
    number without a target gets no light; its drawing offers Set a target (lessonTargetOpen, one Legora sheet). */
-const LS_TARGETS = { days_to_sign: { lk: 'ls_tgt_k_days' }, fig_overdue: { lk: 'hb_f_overdue' }, fig_past: { lk: 'hb_f_past' }, fig_us: { lk: 'hb_f_us', act: true } };
+const LS_TARGETS = { days_to_sign: { lk: 'ls_tgt_k_days' }, fig_overdue: { lk: 'hb_f_overdue' }, fig_past: { lk: 'hb_f_past' }, fig_us: { lk: 'hb_f_us', act: true }, waiting_days: { lk: 'ls_tgt_k_wait', act: true } };
 const LS_TARGET_MAX = 100000;
 const LS_LATE_RED = 30;
 function lessonTargets(){
@@ -142,11 +142,23 @@ const LS_READ = {
     if (!lsMayAct()) return { type: 'say', lk: 'ls_viewer' };
     const L = (typeof hbWaitingOnUs === 'function') ? hbWaitingOnUs(X.cs) : [];
     if (!L.length) return null;
-    const n = c => { try { return (typeof negWhoseMove === 'function') ? Number(negWhoseMove(c).n) || 0 : 0; } catch (_){ return 0; } };
-    const all = L.map(c => ({ c, n: n(c) })).sort((a, b) => b.n - a.n || _lnName(a.c).localeCompare(_lnName(b.c)));
+    /* THE LEGORA + STRIPE WAY (owner's pick, 29 Nov 2026): DAYS the move has sat with us (the Negotiations list's own
+       reading, regNegoWaitDays), longest first, so "longest-waiting first" is true; under each name the party (or "No
+       party on file") and what the changes ask of us (regNegoCols' own words), then their first waiting ask's § and
+       words (ngnTheirAsks / ngnSecOf / ngnAskWords) — nothing guessed, a line left out where the record has none. */
+    const days = c => { try { return typeof regNegoWaitDays === 'function' ? regNegoWaitDays(c) : null; } catch (_){ return null; } };
+    const all = L.map(c => ({ c, d: days(c) })).sort((a, b) => (b.d == null ? -1 : b.d) - (a.d == null ? -1 : a.d) || _lnName(a.c).localeCompare(_lnName(b.c)));
     const rows = all.slice(0, LS_ROWS);
-    return { type: 'table', more: all.length - rows.length, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_waiting'], rows: rows.map(x => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
-      cells: [{ t: _lnName(x.c) }, { t: x.c.counterparty || '' }, { v: x.n }] })) };
+    const what = c => { try { return typeof regNegoCols === 'function' ? String(regNegoCols(c).changes || '') : ''; } catch (_){ return ''; } };
+    const ask = c => { try { const A = typeof ngnTheirAsks === 'function' ? ngnTheirAsks(c) : [];
+      const ch = A.slice().sort((a, b) => String(a.createdAt || a.at || '').localeCompare(String(b.createdAt || b.at || '')))[0];
+      const w = ch && typeof ngnAskWords === 'function' ? ngnAskWords(ch) : '';
+      return w ? { sec: typeof ngnSecOf === 'function' ? ngnSecOf(ch) : '', words: w } : null; } catch (_){ return null; } };
+    const known = all.map(x => x.d).filter(v => v != null);
+    return { type: 'table', waits: true, more: all.length - rows.length, total: all.length, oldest: known.length ? Math.max(...known) : null,
+      tk: 'waiting_days', head: ['ls_h_waits', 'ls_h_days_waiting'], rows: rows.map(x => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
+        party: x.c.counterparty || '', what: what(x.c), ask: ask(x.c), d: x.d,
+        cells: [{ t: _lnName(x.c) }, { t: x.c.counterparty || _lnT('ls_no_party') }, { v: x.d == null ? '—' : x.d }] })) };
   },
   needs_you(X){
     if (!lsMayAct()) return { type: 'say', lk: 'ls_viewer' };
@@ -407,6 +419,8 @@ function lessonFigures(L){
     if (b.type === 'line') b.pts.forEach(x => { if (x.n != null) nums.push(Number(x.n)); });
     if (b.type === 'blocks') b.cols.forEach(x => add(x.n));
     if (b.type === 'table' && b.bar) Object.values(b.bar).forEach(v => add((v || []).length));
+    if (b.type === 'table' && b.waits){ add(b.total); if (b.oldest != null) add(b.oldest);
+      b.rows.forEach(r => String(r.what || '').replace(/\d+/g, d => { add(Number(d)); return d; })); }
     if (b.type === 'table'){ add(b.rows.length); add(b.rows.length + (b.more || 0));
       b.rows.forEach(r => r.cells.forEach(x => { if (x.v != null) add(Number(x.v)); if (x.vars && x.vars.n != null) add(Number(x.vars.n)); if (x.money != null) money.push(Number(x.money)); [x.t, x.sub].forEach(t => { if (t && /\d/.test(String(t))) words.push(String(t)); }); }));
       add(b.rows.filter(r => r.hot).length); }
@@ -620,6 +634,36 @@ function _lnWhyHtml(p){
     + rows.map((x, j) => `<tr><td><button type="button" class="lsn-row-go" data-lsn-act="go" data-lsn-go="why:${j}">${_lnE(x.t)}</button></td><td class="is-r">${_lnE(_lnFig(x.d, { unit: 'days' }))}</td></tr>`).join('')
     + `</tbody></table>${more > 0 ? `<div class="lsn-foot">${_lnE(_lnT('ls_more', { n: more }))}</div>` : ''}</div></div></div>`;
 }
+/* WAITING ON US, THE LEGORA + STRIPE WAY (owner's pick, 29 Nov 2026): the head counts THE LIST ("8 negotiations
+   waiting on us · oldest 23 days"), narrowed scope words before it; each row a door into its negotiation (the one door,
+   openRedlineWorkbench): the name (two lines, then "…"), the party or "No party on file" in amber and what the changes
+   ask, the § and words of their first waiting ask; at the right the days and a bar of them — lit against this person's
+   own target, with its word, and a plain bar where no target is set. The foot says what is not shown and how many
+   are over the target, and sets or changes the target. */
+function _lnWaitsHtml(b, D, gap){
+  const t = lessonTargetOf(b.tk), max = Math.max(1, ...b.rows.map(r => Number(r.d) || 0));
+  const narrow = b.scope ? lessonScopeWords(Object.assign({}, b.scope, { whole: false, n: null })) : '';
+  const head = [narrow, `<b>${_lnE(_lnT('ls_waits_head', { n: b.total }))}</b>`, b.oldest != null ? _lnE(_lnT('ls_waits_oldest', { d: _lnFig(b.oldest, { unit: 'days' }) })) : '']
+    .filter(Boolean).map((x, i) => i === 0 && narrow ? _lnE(x) : x).join(' · ');
+  const over = t == null ? 0 : b.rows.filter(r => r.d != null && r.d > t).length;
+  const row = (r, i) => {
+    const L = t != null && r.d != null ? lessonLight(r.d, t) : null, go = _lnRowGo(r, i);
+    const w = r.d ? Math.max(3, (r.d / max) * 100) : 0;
+    const sub = [r.party ? _lnE(r.party) : `<span class="lsn-wt-none">${_lnE(_lnT('ls_no_party'))}</span>`, r.what ? _lnE(r.what) : ''].filter(Boolean).join(' · ');
+    const tag = go ? 'button' : 'div';
+    return `<${tag}${go ? ' type="button"' : ''} class="lsn-wt-r${go ? ' is-go' : ''}" data-lsn-k="${_lnE(r.k)}" data-lsn-names="${_lnE((r.names || []).filter(Boolean).join('\u0001'))}"${go} ${D(i * gap)}>`
+      + `<span class="lsn-wt-w"><span class="lsn-wt-n" title="${_lnE(r.cells[0].t)}">${_lnE(r.cells[0].t)}</span><span class="lsn-wt-s">${sub}</span>`
+      + (r.ask ? `<span class="lsn-wt-q">${r.ask.sec ? `<small>${_lnE(r.ask.sec)}</small> ` : ''}“${_lnE(r.ask.words)}”</span>` : '') + `</span>`
+      + `<span class="lsn-wt-d"><b class="${L ? 'is-' + L.k : ''}"${L ? ` title="${_lnE(_lnT(L.lk, { n: L.over }))}"` : ''}>${_lnE(r.d == null ? '—' : _lnT('ls_d_short', { n: r.d }))}</b>`
+      + `<span class="lsn-wt-tr" aria-hidden="true"><i class="${L ? 'is-' + L.k : ''}" style="width:${w.toFixed(1)}%"></i></span></span>`
+      + `<span class="lsn-wt-c" aria-hidden="true">›</span></${tag}>`; };
+  const more = b.more > 0 ? `<span>${_lnE(_lnT('ls_more', { n: b.more }))}</span>` : '';
+  const badge = over ? `<span class="lsn-badge is-r"><i aria-hidden="true"></i>${_lnE(_lnT('ls_waits_over', { n: over, t }))}</span>` : '';
+  const btn = `<button type="button" class="ui-link" data-lsn-act="tgt" data-lsn-tk="${_lnE(b.tk)}">${_lnE(_lnT(t != null ? 'ls_tgt_change' : 'ls_tgt_set'))}</button>`;
+  return `<div class="lsn-bd lsn-card lsn-wt" data-lsn-type="table"><div class="lsn-scope">${head}</div>`
+    + `<div class="lsn-wt-h" role="presentation"><span>${_lnE(_lnT('ls_h_waits'))}</span><span class="is-r">${_lnE(_lnT('ls_h_days_waiting'))}</span><span></span></div>`
+    + b.rows.map(row).join('') + `<div class="lsn-wt-f">${more}${badge}<span class="lsn-sp"></span>${btn}</div></div>`;
+}
 function lessonBoardHtml(b, start, el){
   const D = ms => _lnD(start + ms, el);
   const gap = LS_GAP[b.type] || 0;
@@ -638,6 +682,7 @@ function lessonBoardHtml(b, start, el){
         + `<span class="lsn-v" ${D(i * gap + 250)}>${_lnE(fig(x))}</span></${tag}>`; }).join('')
       + (b.pair ? `<div class="lsn-key"><span><i class="is-then"></i>${_lnE(_lnMonthWord(b.thenMonth, true))}</span><span><i class="is-now"></i>${_lnE(_lnT('ls_then_today'))}</span><span><i class="is-most"></i>${_lnE(_lnT('ls_then_most'))}</span></div>` : '') + FT + `</div>`;
   }
+  if (b.type === 'table' && b.waits) return _lnWaitsHtml(b, D, gap);
   if (b.type === 'table'){
     const lit = b.rows.some(r => r.tk && lessonTargetOf(r.tk) != null);
     const heads = lit ? b.head.concat(['ls_h_target']) : b.head;
@@ -910,6 +955,9 @@ function lessonGo(L, i, ref){
   const [kind, jj] = String(ref).split(':'), j = Number(jj);
   let x = null;
   if (kind === 'why'){ const last = (b.pts || []).filter(p => p.n != null).pop(); const e = last && last.each && last.each[j]; x = e ? { ids: [e.id], t: e.t } : null; }
+  else if (kind === 'rows' && b.waits){ const r = (b.rows || [])[j];
+    /* a negotiation waiting on us opens where its work is: the negotiation itself, by the one door */
+    if (r && r.k && typeof openRedlineWorkbench === 'function'){ openRedlineWorkbench(r.k); return true; } x = r ? { ids: [r.k], t: r.cells[0].t } : null; }
   else if (kind === 'rows'){ const r = (b.rows || [])[j]; x = r ? { ids: [r.k], t: (r.cells && r.cells[0] && (r.cells[0].t || '')) || r.k } : null; }
   else if (kind === 'bar'){ const ids = b.bar && b.bar[jj]; x = ids && ids.length ? { ids, lk: { high: 'ls_high', medium: 'ls_medium', low: 'ls_low' }[jj] } : null; }
   else x = (b[kind] || [])[j] || null;
@@ -1216,6 +1264,31 @@ const LS_CSS = `
 .lsn-tl{ position:absolute; left:0; right:0; height:0; border-top:1.5px dashed var(--color-text); opacity:.55; pointer-events:none; }
 .lsn-tgt{ display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; padding:8px 12px; font-size:12px; color:var(--color-quiet); }
 .lsn-tgt .ui-link{ font-size:12.5px; }
+/* WAITING ON US, THE LEGORA + STRIPE WAY: a row = name · party and what the changes ask · their ask's § and words,
+   then the days and their bar, then ›; the whole row is the door into the negotiation */
+.lsn-wt .lsn-scope{ font-weight:var(--w-body); color:var(--color-quiet); }
+.lsn-wt .lsn-scope b{ font-weight:var(--w-strong); color:var(--color-text); }
+.lsn-wt-h, .lsn-wt-r{ display:grid; grid-template-columns:minmax(0,1fr) 76px 10px; gap:0 10px; align-items:center; }
+.lsn-wt-h{ padding:8px 12px 4px; font-size:11.5px; color:var(--color-quiet); }
+.lsn-wt-h .is-r{ text-align:right; }
+.lsn-wt-r{ width:100%; padding:7px 12px; border:0; border-top:1px solid var(--color-divider); background:none; text-align:left; font:inherit; color:inherit; }
+.lsn-wt-r.is-go{ cursor:pointer; }
+.lsn-wt-r.is-go:hover{ background:var(--row-hover); }
+.lsn-wt-w{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+.lsn-wt-n{ font-size:13px; font-weight:var(--w-label); color:var(--color-text); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; line-height:1.3; }
+.lsn-wt-s, .lsn-wt-q{ font-size:12px; line-height:1.35; color:var(--color-quiet); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.lsn-wt-q{ color:var(--color-text); }
+.lsn-wt-q small{ font-size:12px; color:var(--color-quiet); }
+.lsn-wt-none{ color:var(--st-amber-fg); }
+.lsn-wt-d{ display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+.lsn-wt-d b{ font-size:12.5px; font-weight:var(--w-strong); font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--color-text); }
+.lsn-wt-d b.is-r{ color:var(--st-ruby-fg); } .lsn-wt-d b.is-a{ color:var(--st-amber-fg); } .lsn-wt-d b.is-g{ color:var(--st-green-fg); }
+.lsn-wt-tr{ display:block; width:100%; height:6px; border-radius:3px; background:var(--color-neutral-200); overflow:hidden; }
+.lsn-wt-tr i{ display:block; height:100%; border-radius:3px; background:var(--accent-ink); }
+.lsn-wt-tr i.is-r{ background:var(--st-ruby-dot); } .lsn-wt-tr i.is-a{ background:var(--st-amber-dot); } .lsn-wt-tr i.is-g{ background:var(--st-green-dot); }
+.lsn-wt-c{ color:var(--color-quiet); font-size:16px; line-height:1; }
+.lsn-wt-f{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 12px; border-top:1px solid var(--color-divider); font-size:11.5px; color:var(--color-quiet); }
+.lsn-wt-f .ui-link{ font-size:12.5px; }
 .lsn-sp{ flex:1 1 0; }
 .lsn-lt{ display:inline-flex; align-items:center; gap:6px; font-weight:var(--w-strong); white-space:nowrap; }
 .lsn-lt i{ width:8px; height:8px; border-radius:50%; flex:none; }

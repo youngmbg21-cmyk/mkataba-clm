@@ -41184,3 +41184,20 @@ only, and fixes wait for the owner's "Deep Check: fix round N" (at the end of th
 
 ## PER-PERSON GRANTS · THE ONE DESK — NEEDS YOU · STREAM ACCESS (Deep Check round 1, found and fixed 29 Nov 2026)
 The owner's first Deep Check round ("Viewers and who may act"), then "Push it then fix all the bugs". Seven findings, each red at the parent: R1-1 an Editor ticked their own decide-standards grant (the self-service check's hand-written list missed `hasStd`; now one list `asked` + `SELF_FIELDS`); R1-2 the three signing guards asked only 'session-authenticated' signatures (`srvOurSigningAdds`); R1-3 made Viewer kept away cover and held requests (`srvViewerHandOn`, `awayCovers`); R1-4 a finding's question to a Viewer mailed for ever; R1-5 a Viewer's "/" list and typed commands (`write` on check and handover, `caCmdTypedWrite`); R1-6 Viewers live in hand-off pickers (`caPeopleFor`, `caSendBlock`); R1-7 save-as-template open on the server (reverses f331's Sep 2026 pin). The owner picked the recommended choice on all three questions (hide Check against from Viewers; grey Viewers out; close it on the server). Fresh eyes found R1-1 and the requests half of R1-3. Left for round 7: the signature-names-its-maker guard still asks only 'session-authenticated'. Tests f1286-deep-check-*.
+
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL (29 Nov 2026, waiting on us the Legora + Stripe way)
+The owner, from a phone photo of the lesson table "These are the negotiations sitting with us right now, longest-waiting
+first" (Agreement · Counterparty · Waiting on us 7, 6, 6…): "the charts can be very bland and boring". Measured on the real
+page before drawing: the number was how many of their changes waited for our answer (negWhoseMove().n), not days, and the
+rows were sorted by it, so Jambo's "longest-waiting first" was untrue; the head said "All contracts you can see · 194
+contracts" over a list of 43; a contract with no party had a blank cell. Four ways drawn over a photo of today's Board
+(artifact "Waiting on us table"); the owner picked "the Legora + Stripe way". Built: days from regNegoWaitDays (the
+Negotiations list's own reading, now one function both ask), the head counting the list and its oldest, the party or "No
+party on file" in amber and regNegoCols' words under the name, the first waiting ask's § and words (the Negotiations
+list's readers), a bar per row lit against a new personal target waiting_days (work's: only for one who may act; the
+server's WALK_TARGET_KEYS_SRV takes it), the foot saying what is not shown and how many are over, a row opening its
+negotiation by openRedlineWorkbench. Not as drawn: six rows not five (every lesson table shows LS_ROWS); a long name takes
+two lines (house rule) where the drawing cut it on one; the foot carries Set a target / Change target (the drawing showed
+the target already set, and without the link no light could ever be turned on); "over your target" counts every row
+above it, amber included (the drawing counted the red only, and 12 days is over a 10-day target). f1287 (red at the
+parent, 8 of 8).
