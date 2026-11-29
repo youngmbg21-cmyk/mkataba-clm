@@ -7629,15 +7629,17 @@ app.put('/api/private-streams/:fid', auth, admin, (req, res) => {
   /* AN APPROVAL STEP NOBODY NAMED CAN ANSWER IS SAID ON THE SAVE (Deep Check R2-10, owner 29 Nov 2026): a private
      stream is opened only by the people it names, so a rule step whose approvers are none of them (an admin step
      where no admin is named) could never be answered on its contracts. The save stands; the reply names the steps. */
-  const noAnswer = on ? psStepsNobodyAnswers(want) : [];
+  const noAnswer = on ? psStepsNobodyAnswers(want, fid) : [];
   res.json({ ok: true, stream: all[fid], ...(noAnswer.length ? { noApprover: noAnswer } : {}) });
 });
 /* The approval rules' steps none of these people may answer (R2-10): the step's approvers (ruleStepPeople) who may
    act, crossed with the people a private stream names — empty is a step its contracts could never clear. */
-function psStepsNobodyAnswers(ids) {
+function psStepsNobodyAnswers(ids, fid) {
   const users = db.prepare('SELECT * FROM users').all();
   const named = new Set((ids || []).map(String));
-  return srvApprovalRules().filter(r => r && !ruleStepPeople(r, users).some(u => named.has(String(u.id)) && srvMayAct(u)))
+  /* only rules that can ask of this stream's contracts: a rule kept to another stream is not this stream's */
+  const appliesHere = r => !(r && r.cond && r.cond.type === 'folder' && String(r.cond.value || '') !== String(fid || ''));
+  return srvApprovalRules().filter(r => r && appliesHere(r) && !ruleStepPeople(r, users).some(u => named.has(String(u.id)) && srvMayAct(u)))
     .map(r => String(r.name || r.id || '')).filter(Boolean);
 }
 /* The bell's "she added herself" line, read: only somebody the stream names
@@ -16315,7 +16317,7 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
       return false; })
     .map(c => visibleContract(dropSittingKeys(c), req.user));
   /* A PRIVATE CONTRACT TAKEN IN THE EXPORT IS AN OPEN, KEPT (Deep Check R2-6), as on /api/me/copy */
-  for (const c of contracts) if (c && psFolderPrivate(c.folder)) psRecordOpen(c.folder, c.id, req.user);
+  for (const c of contracts) if (c) psRecordOpen(c.folder, c.id, req.user);   // it asks the stream itself (on, or once private)
   /* AND A PRIVATE STREAM THAT DOES NOT NAME THIS ADMIN KEEPS ITS FILES (22 Oct 2026): the scope above leaves
      its contracts out, but every uploaded file went into the zip regardless — their documents left by the
      back door. A file belonging to any contract outside the scope stays out with it. */
@@ -25073,10 +25075,42 @@ app.post('/api/password/reset', (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------- migration batches: RETIRED (Deep Check R2-11, owner 29 Nov 2026) ----------
-   POST/PATCH /api/batches, GET /api/batches/unfinished and DELETE /api/batches/:id had no owner and no wall — any
-   member read everyone's import rows, any editor deleted anyone's — and no screen called them any more (the import
-   page keeps its own queue, /api/import/queue). The routes are gone; the table stays, read by nothing. */
+/* ---------- migration batches ----------
+   Just enough to answer "which files did not make it?" after a tab closes (the import page's interrupted-import
+   notice, migLoadUnfinished). EACH BATCH IS ITS STARTER'S (Deep Check R2-11, 29 Nov 2026): it records who started
+   it (by_id), and only they read, change or dismiss it — no colleague, a Viewer above all, reads another's rows. A
+   batch from before the column is nobody's to read. */
+addColumnIfMissing('batches', 'by_id', 'TEXT');
+app.post('/api/batches', auth, editor, (req, res) => {
+  const { id, rows } = req.body || {};
+  if (!id) return res.status(400).json({ error: 'Batch id required' });
+  const had = db.prepare('SELECT by_id FROM batches WHERE id=?').get(String(id));
+  if (had && String(had.by_id || '') !== String(req.user.id)) return res.status(404).json({ error: 'Batch not found' });
+  db.prepare('INSERT INTO batches (id,started_at,started_by,status,rows_json,by_id) VALUES (?,?,?,?,?,?) ' +
+    'ON CONFLICT(id) DO UPDATE SET rows_json=excluded.rows_json')
+    .run(String(id), now(), req.user.name || req.user.id, 'running', JSON.stringify(rows || []), String(req.user.id));
+  res.json({ ok: true });
+});
+app.patch('/api/batches/:id', auth, editor, (req, res) => {
+  const { rows, status } = req.body || {};
+  const row = db.prepare('SELECT id FROM batches WHERE id=? AND by_id=?').get(req.params.id, String(req.user.id));
+  if (!row) return res.status(404).json({ error: 'Batch not found' });
+  db.prepare('UPDATE batches SET rows_json=COALESCE(?,rows_json), status=COALESCE(?,status), finished_at=? WHERE id=?')
+    .run(rows ? JSON.stringify(rows) : null, status || null,
+      (status && status !== 'running') ? now() : null, req.params.id);
+  res.json({ ok: true });
+});
+// Batches that never reported a finish — the tab was closed or the page reloaded. The reader's own only.
+app.get('/api/batches/unfinished', auth, (req, res) => {
+  const rows = db.prepare("SELECT * FROM batches WHERE status='running' AND by_id=? ORDER BY started_at DESC LIMIT 5").all(String(req.user.id))
+    .map(b => { let r = []; try { r = JSON.parse(b.rows_json) || []; } catch (_) {}
+      return { id: b.id, startedAt: b.started_at, startedBy: b.started_by, rows: r }; });
+  res.json({ batches: rows });
+});
+app.delete('/api/batches/:id', auth, editor, (req, res) => {
+  db.prepare('DELETE FROM batches WHERE id=? AND by_id=?').run(req.params.id, String(req.user.id));
+  res.json({ ok: true });
+});
 
 /* THE ADMIN'S LOGS KEEP THE STREAM WALL (Deep Check R2-5, 29 Nov 2026): a private stream is seen only by the
    people it names, admins included — so the outbox and Jambo's question log leave out every row that names a
@@ -25413,8 +25447,18 @@ function runReminders() {
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
   const { eff: effExpiry, ownExp, kidsOf } = effExpiryReader(rows, parsed);
-  const admins = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
-  if (!admins.length) return { checked: 0, queued: nudged };
+  const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
+  if (!adminsAll.length) return { checked: 0, queued: nudged };
+  /* THE ADMINS' MAIL KEEPS THE STREAM WALL (Deep Check round 2, fresh eyes on the fixes): every admin rung and
+     fallback below reads `admins`, set per contract to the admins who may open it — and on a private stream that
+     names none, to the people it names who may act, so nothing goes quieter, and nobody outside is told. */
+  let admins = adminsAll;
+  const adminsFor = folder => {
+    const may = adminsAll.filter(a => { const u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(a).toLowerCase()); return !!u && inScope(folderScopeFor(u), folder); });
+    if (may.length || !psFolderPrivate(folder)) return may;
+    const p = privateStreamsAll()[String(folder || '')];
+    return psIds(p).map(id => db.prepare('SELECT * FROM users WHERE id=?').get(id)).filter(u => u && srvMayAct(u) && /.+@.+\..+/.test(String(u.email || ''))).map(u => u.email);
+  };
   const userByMailMemo = new Map();
   const userByMail = a => { const k = String(a || '').toLowerCase(); if (!userByMailMemo.has(k)) userByMailMemo.set(k, db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(k) || null); return userByMailMemo.get(k); };
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -25461,6 +25505,7 @@ function runReminders() {
   let queued = nudged, checked = 0;
   for (const c of rows) {
     checked++;
+    admins = adminsFor(c.folder);
     const full = parsed.get(c.id) || {};
     /* An ARCHIVED contract stops nagging (WO-5) — that is half of what the
        shelf is for. Skipped HERE, never inside effExpiryReader: an archived
@@ -29783,7 +29828,7 @@ function hatiSearch(ctx, q, opts) {
   const user = ctx.user || null, out = ctx.cnOut || new Map();
   const folders = new Map(db.prepare('SELECT id, folder, contract_no, name FROM contracts WHERE org_id=?').all(ctx.org).map(r => [r.id, r]));
   const reqs = new Map(db.prepare('SELECT id, by_id, folder, status FROM intake_requests').all().map(r => [r.id, r]));
-  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status FROM templates').all().map(t => [t.id, t])); } catch (_) {}
+  let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status, folder FROM templates').all().map(t => [t.id, t])); } catch (_) {}
   let nbMemo = null;
   const nbDocs = () => nbMemo || (nbMemo = new Map(db.prepare('SELECT * FROM notebook_docs').all().map(r => [r.id, nbDocOf(r)])));
   const partyKeys = (kinds.length === 0 || kinds.includes('party')) && user ? prVisibleKeys(user) : new Set();
