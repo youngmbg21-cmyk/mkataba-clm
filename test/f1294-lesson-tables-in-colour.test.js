@@ -1,5 +1,5 @@
 'use strict';
-/* f1292 — LESSON TABLES IN COLOUR, THE LEGORA + STRIPE WAY (owner's pick by name, 29 Nov 2026: "i never want to see
+/* f1294 — LESSON TABLES IN COLOUR, THE LEGORA + STRIPE WAY (owner's pick by name, 29 Nov 2026: "i never want to see
    bland charts … Go with Legora + Stripe").
    (1) renewals: a timeline of the decisions on top (a dot a day, red within a week, amber within a month), reaching as
        far as the decisions shown; rows with the stream's colour, the renew badge, the paper's own words and § where read
@@ -36,7 +36,7 @@ function world(){
 }
 const frag = html => { const { JSDOM } = require('jsdom'); return JSDOM.fragment('<div>' + html + '</div>').firstChild; };
 
-test('f1292 (1) renewals: timeline, coloured rows, the paper\'s words, the foot', () => {
+test('f1294 (1) renewals: timeline, coloured rows, the paper\'s words, the foot', () => {
   const w = world(), b = w.lessonBoard('renewals');
   assert.equal(b.renew, true); assert.equal(b.total, 5); assert.equal(b.week, 2); assert.equal(b.month, 1);
   assert.ok(b.span >= 400, 'the timeline reaches as far as the decisions shown');
@@ -60,7 +60,7 @@ test('f1292 (1) renewals: timeline, coloured rows, the paper\'s words, the foot'
   assert.match(d.querySelector('.lsn-scope').textContent, /ls_rn_head:5/);
 });
 
-test('f1292 (2)(3) every contract table carries its stream\'s colour; its head counts the list', () => {
+test('f1294 (2)(3) every contract table carries its stream\'s colour; its head counts the list', () => {
   const w = world(), b = w.lessonBoard('contracts');
   b.scope = { whole: true, n: 194 };
   const d = frag(w.lessonBoardHtml(b, 0, 1e9));
@@ -71,7 +71,7 @@ test('f1292 (2)(3) every contract table carries its stream\'s colour; its head c
   assert.match(LESSON, /stream: _lnStreamOf\(X, o\.cid\)/, 'and late duties');
 });
 
-test('f1292 (4) the sentence\'s numbers pass; both books', () => {
+test('f1294 (4) the sentence\'s numbers pass; both books', () => {
   const w = world();
   const L = { id: 'x', title: 'T', steps: [{ say: '5 renewal decisions; 2 fall due this week and 1 this month.', board: w.lessonBoard('renewals') }] };
   assert.deepEqual(JSON.parse(JSON.stringify(w.lessonCheck(L))), []);
