@@ -23085,6 +23085,14 @@ Noticed, not fixed: package.json's test:cardcollapse and test:themetokens name b
 - test/f672-jambos-words.test.js (7) "the word reader, the trail and the "/" rows call no route" is red on main as well; not this change.
 - Opening a contract's Plan or Dossier tab with no AI connection sends POST /api/ai/breakdown (502 in a test copy) on a signed contract too; not traced.
 
+## Fixed (28 Nov 2026, pop-up layers)
+- Fixed: any pop-up opened from a page drawn on top (New agreement, Duties, Key terms, Where the deal stands, History, the Send screen…) threw that page away; closing it left the reader on the page beneath. "Ask Legal" on New agreement was one case. Now the page waits beneath and comes back (f1281).
+- Fixed: Back after opening and closing New agreement went to Contracts or the Board instead of the page before (the page the sheet turns beneath itself was counted as a visit) (f1282).
+- Fixed: the browser's own Back button (and a mouse's back button) left HaTi instead of going to the page before; it now walks HaTi's pages, and stays in step with the bar's ‹ (f1282).
+- Fixed: with a pop-up open over a page, code looking for "the pop-up" could find the page waiting beneath instead (the waiting layer stood first in the page).
+- Fixed: the Send screen opened from the Details form was kept under itself instead of replacing it.
+- Fixed: closing the "Who else is on this agreement" list opened from Key terms closed Key terms too; Key terms now also redraws whenever it comes back from under a pop-up.
+- Fixed: nine tests and checks red on main after "one press fills the form" (they still expected the old green "Let Jambo fill" button and no AI call).
 ## Fixed (28 Nov 2026, walk me through, pull request 1084)
 - Fixed: the colour check (f965) counted an emoji's HTML number such as &#128200; as a hand-typed colour, so adding the weekly walk's chart emoji to the bell broke it. Root cause in the check's pattern: a # right after & is a character code, never a colour. The check now says so, and proves it in its own "the check bites" test.
 - Fixed: the Why? sentence's word was named ls_why_one, which the language check (f148) reads as half of a one/other plural pair. It is not a plural; renamed ls_why_single in both books.

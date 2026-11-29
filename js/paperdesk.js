@@ -3907,7 +3907,10 @@ function pdPeopleOpen(id, from){
     { label: _pdT('ppl_title'), maxWidth: (typeof LGP_W !== 'undefined' ? LGP_W : '480px'), ownFrame: true, onClose: () => {
       _pdPplSel = '';
       /* the close lands back where it was pressed: Key terms in the middle, else the Dossier as it stands */
-      setTimeout(() => { if (from === 'kt' && typeof pdKtMid === 'function') pdKtMid(String(id));
+      /* Key terms waited beneath the list (layers, 28 Nov 2026): it stands again by itself, so it is redrawn with the
+         people just added — opening it again would be a second press, which closes it */
+      setTimeout(() => { if (from === 'kt' && typeof pdMidUp === 'function' && pdMidUp('kt:' + String(id))) pdKtMidRepaint(true);
+        else if (from === 'kt' && typeof pdKtMid === 'function') pdKtMid(String(id));
         else if (typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} }, 0); } });
   paint();
   const host = document.getElementById('pd-ppl');
@@ -6320,12 +6323,20 @@ function pdKtMidHtml(c){
 }
 /* A POP-UP OPENED FROM KEY TERMS COMES BACK TO IT (as Who else is on this agreement does): the
    middle stands again once the last pop-up has closed, if the same paper is still up */
+/* A PAGE BACK FROM UNDER A POP-UP (layers): Key terms redraws what the pop-up may have changed */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('hati:layer-back', e => {
+  const p = e && e.detail && e.detail.panel;
+  if (p && p.querySelector && p.querySelector('[data-pd-mid-kt]')) setTimeout(() => { try { pdKtMidRepaint(true); } catch (_){} }, 0);
+});
 function pdKtAway(id, open){
   const root = document.getElementById('modal-root');
   const back = () => { if (typeof pdKtMid === 'function' && !pdMidUp('kt:' + id)) pdKtMid(String(id)); };
   const up = () => !!(root && root.querySelector('[role="dialog"]'));
   let r = null; try { r = open(); } catch (_){ r = null; }
   if (!root) return r;
+  /* the pop-up sits on top of Key terms (layers, 28 Nov 2026): its close brings Key terms back by itself, redrawn
+     (the hati:layer-back listener below) */
+  if (typeof window.modalLayered === 'function' && window.modalLayered()) return r;
   /* the door opened nothing over Key terms: it is still up, nothing to bring back */
   if (root.querySelector('[data-dlg-page][data-pd-mid]')) return r;
   let done = false;

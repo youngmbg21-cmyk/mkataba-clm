@@ -45,7 +45,7 @@ describe('f1260 (1) the line: words, three dots, Stop', () => {
     }
   });
   test('the owner\'s picture: plain grey words, no bubble and no face beside them', () => {
-    assert.ok(H.includes(':is(#app-shell, #modal-root, body) .jl-bub.jb-thinking{'));
+    assert.ok(H.includes(':is(#app-shell, #modal-root, #modal-under, body) .jl-bub.jb-thinking{'));
     assert.match(H, /\.jl-bub\.jb-thinking\{[^}]*padding:4px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var\(--color-neutral-400\)/);
     for (const f of ['js/ai.js', 'js/views/intelligence.js', 'js/views/settings.js']) {
       const src = R(f), at = src.indexOf('jb-wait-row');
@@ -90,4 +90,5 @@ describe('f1260 (3) the server sends the contract each step reads', () => {
     assert.equal(evs[0].tool, 'get_contract');
     assert.equal(evs[0].ref, 'MK-A1');
   });
-});
+});/* RE-POINTED 28 Nov 2026 (layers, f1281): a page resting under a pop-up keeps its look, so these rules name #modal-under beside #modal-root */
+

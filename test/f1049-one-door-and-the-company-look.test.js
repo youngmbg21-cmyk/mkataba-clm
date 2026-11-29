@@ -12,6 +12,7 @@
      7 the send screen, Four steps: 1 To · 2 What goes · 3 What they can do · 4 How it goes, a step opens in place
    At the parent every part fails: none of these names or rules exist there.
    Run: node --test test/f1049-one-door-and-the-company-look.test.js */
+/* RE-POINTED 28 Nov 2026 (layers, f1281): a page resting under a pop-up keeps its look, so these rules name #modal-under beside #modal-root */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -223,6 +224,6 @@ test('f1049 (10) From nothing\'s kept sections: a contents page on one paper siz
   assert.match(body(NS, 'nsShelfPanelHtml'), /tbLibraryFor\(x\.heading\)/, 'a library section quotes its first line');
   assert.match(PD, /if \(typeof nsShelfPanelHtml === 'function'\)\{ const sh = nsShelfPanelHtml\(\); if \(sh\) return/, 'the panel beside the sheet');
   assert.match(body(TB, 'tbStartWith'), /Array\.isArray\(st\.extra\)/, 'a standard added on the paper reaches the Builder');
-  assert.match(CSS, /html\.lg-new #modal-root \.modal-in:has\(#na-root\.na-one\) \.dlg-pg-head\.dlg-pg-head\{padding-top:14px;padding-bottom:14px\}/, 'the head is Jambo\'s head\'s height');
+  assert.match(CSS, /html\.lg-new :is\(#modal-root,#modal-under\) \.modal-in:has\(#na-root\.na-one\) \.dlg-pg-head\.dlg-pg-head\{padding-top:14px;padding-bottom:14px\}/, 'the head is Jambo\'s head\'s height');
   for (const k of ['nsl_contents', 'nsj_std_h', 'nsj_then', 'nsj_add', 'nsj_from_lib']) assert.ok(EN[k] && SV[k] && EN[k] !== SV[k], k + ' in both books');
 });

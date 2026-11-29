@@ -41118,3 +41118,51 @@ Reverses the 24 Aug 2026 rule. What it replaced, verbatim:
 Kept: build only what is asked (no unasked features, pages or design changes); a fix needing a design choice or the
 owner's ruling is asked. Parking-lot work orders saved before today (e.g. P-23 step 6) keep their words as given; the
 new rule governs over them.
+
+## THE POP-UPS, THE SAP WAY — POP-UP LAYERS (28 Nov 2026)
+The owner: "When I am on new agreements and I press on ask legal it moves me to another page … You are giving me short
+term fixes and not addressing the structural problems." Measured: #modal-root was ONE slot. Pages drawn in it
+(openModal page mode: New agreement, Duties, Key terms, Where the deal stands, History, the Send screen, the Brief, the
+Fill in form…) were thrown away by ANY pop-up opened from them; closing the pop-up left the reader on the page beneath.
+In a browser five pages were tried with a plain pop-up: all five gone after it closed. Places had grown their own second
+layers instead (Duties' `over` form, My notes' `mnSheetAway`, Key terms' `pdKtAway` re-open, Ask Legal closing the sheet
+first). Fix in the one place: `openModal` parks a page under a pop-up (#modal-under, inert, its guard/Escape/drag/pin/
+opener kept, its put-away NOT run); `closeModal` brings it back; `closeModalFirst` and `closeModalAllGuarded` put every
+layer away on a move; the bar's ‹ closes the pop-up first; Ask Legal opens over the sheet (nothing asked, nothing dropped);
+`pdKtAway` stands down. 237 style rules keyed on #modal-root now name #modal-under too (90 added to an existing :is()
+list, 147 widened to :is(#modal-root,#modal-under)) — without it the parked page lost its look (photographed). Seven
+style-wording tests and four wiring tests re-pointed. Duties' `over` form and My notes' sheet are designed forms and stay.
+Measured at the parent: popup-over-a-page-verify 12 FAIL; f1281 4 FAIL. Seen while measuring, for round 2: Esc on Key
+terms opened from the paper lands on the Board, not the paper (same at the parent).
+
+## THE SHELL — RAIL, BAR, PANELS — ONE BACK HISTORY (28 Nov 2026)
+The owner: "when I press back to go back to the page I was on, it does not take me there" and "fix the structural
+problems". Measured: Parties → Approvals → New agreement → close → ‹ landed on Contracts or the Board (the sheet turns
+Home beneath itself, naHomeFirst, and the trail, which notes whatever stands 300ms after each change, noted it as a
+visit); the browser's own Back left HaTi altogether (no page was ever a browser history step). Fix: (1) the trail notes
+nothing while the sheet stands (the only hidden move in HaTi, measured by search: setView(from…) appears once, in
+naBackFrom); (2) every noted page is a browser history step at the same address (dkHistPush) and popstate walks the
+trail through deskGoBack (dkHistPop), so Back with a pop-up up closes it, and a step that stays puts the browser's place
+back; at the first page nothing is held, so Back leaves HaTi as a browser's does; (3) the bar's ‹ moves the browser's
+place with it (dkHistSync), never a dead press. Kept as they are: the steps deskGoBack already orders in ONE function
+(the editor's row, the panel's step, a page in the middle, the sheet, the builder) — they are steps of one Back, not
+rival histories. Checked, not a fault: Esc on Key terms opened by script within 4s of arriving went to the Board (the
+arrival's origin), but a real press ends the arrival (pointerdown → pdArriveEnd), so a person's Esc returns to the paper.
+At the parent: one-back-history-verify 4 FAIL and stops (HaTi left); f1282 3 FAIL.
+
+## THE POP-UPS, THE SAP WAY — POP-UP LAYERS, GITHUB'S FIRST RUN (28 Nov 2026)
+GitHub's run on PR #1083: 11 browser checks and 2 node tests red. Each run here on the branch and on main:
+- Caused by the layers, fixed at the root: (1) the parked page stood BEFORE #modal-root, so `querySelector('[role="dialog"]')`
+  found the page beneath instead of the pop-up on top (who-else 4b) — #modal-under now stands after #modal-root, held
+  beneath by its own stack (`#modal-under{position:relative;z-index:var(--z-modal)}`); (2) the Send screen is drawn as a
+  pop-up and only then made a page (shareLetterPage), so opened from the Details form it was parked over it — it opens
+  `replace:true` (signing-without-the-facts 3c–3e); (3) the people list's onClose RE-OPENED Key terms, which now stood again
+  by itself, so the re-open was a second press and closed it (who-else 3c) — it redraws instead (`pdKtMidRepaint`), and a
+  page back from under a pop-up says so (`hati:layer-back`) so Key terms redraws after any pop-up of its own.
+- Tests that pinned "the page is gone while the pop-up is up": key-terms-legora-way 4e, code-names (closeModal then a
+  fresh open) — re-pointed; `closeModalAll` added for a deliberate clean slate.
+- Red on main too (house rule: fixed): f230 (the first `quote` in the server is now New agreement's own-words quote — the
+  test reads the first carrying AI_QUOTE_RULE), f679 3d (the form now carries `jamboFill`), new-agreement 1f, one-door 1c/3c,
+  one-sheet-as-drawn 3, jambos-list-panel 10g, show-it-here-first 7b — all the owner's "one press fills the form" (f1280):
+  no green "Let Jambo fill" button, the box's arrow is the press, that press asks Jambo once (/api/ai/draft), rows wait
+  in violet while he reads.

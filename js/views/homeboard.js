@@ -7963,7 +7963,7 @@ function hbAskInPanel(q, id){
 function hbPageScreenUp(){
   if (typeof document === 'undefined') return false;
   const waiting = typeof window.pdSendIsWaiting === 'function' && !!window.pdSendIsWaiting();
-  return !!document.querySelector(waiting ? '#modal-root .modal-in[data-dlg-page]:not([data-sh-page])' : '#modal-root .modal-in[data-dlg-page], #modal-root .modal-in[data-sh-page]');
+  return !!document.querySelector(waiting ? ':is(#modal-root, #modal-under) .modal-in[data-dlg-page]:not([data-sh-page])' : ':is(#modal-root, #modal-under) .modal-in[data-dlg-page], :is(#modal-root, #modal-under) .modal-in[data-sh-page]');
 }
 function hbPageLeaveThen(go){
   if (!hbPageScreenUp() || typeof window.closeModalFirst !== 'function') return false;

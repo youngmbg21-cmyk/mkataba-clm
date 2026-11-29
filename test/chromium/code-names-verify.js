@@ -128,7 +128,8 @@ const REAL = 'Exclusive Distribution — Carrefour Kenya', PARTY = 'Carrefour Ke
     console.log('\n4 · the owner\'s three screens');
     for (const vp of [{ width: 1440, height: 780 }, { width: 1536, height: 730 }, { width: 1366, height: 950 }]) {
       await page.setViewportSize(vp);
-      await page.evaluate(() => { closeModal(); roomOverviewOpen(getContract('FAL-1')); });
+      /* RE-POINTED 28 Nov 2026 (layers): closeModal shuts the pop-up on top and Key terms beneath stands again; a fresh start shuts every layer */
+      await page.evaluate(() => { closeModalAll(); roomOverviewOpen(getContract('FAL-1')); });
       await line();
       const fitLine = await page.evaluate(f => { const r = document.querySelector(f); const b = r.getBoundingClientRect();
         const go = r.querySelector('[data-pd-kt-cn]'); const rg = document.createRange(); rg.selectNodeContents(go);

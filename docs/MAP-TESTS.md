@@ -1351,3 +1351,11 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## STANDING LESSONS — READING MUST NOT WRITE (28 Nov 2026)
 - f1279-reading-a-signed-contract-saves-nothing-frozen: Send-screen readers read RAW; negoInit on a signed record keeps its negotiation off the record; unsigned unchanged.
+
+## THE POP-UPS, THE SAP WAY — POP-UP LAYERS (28 Nov 2026)
+- f1281-a-popup-sits-over-its-page (wiring); test/chromium/popup-over-a-page-verify.js (five pages, Ask Legal by Cancel / Esc / ‹, a move puts both away).
+- Re-pointed: f265, f393, f753, f1061, f1049, f1054, f1059, f1104, f1260, f877, f977.
+
+## THE SHELL — RAIL, BAR, PANELS — ONE BACK HISTORY (28 Nov 2026)
+- f1282-one-back-history; test/chromium/one-back-history-verify.js (sheet round trip, Ask Legal, the browser's Back, bar ‹ then browser Back, Back over a pop-up).
+- Re-pointed after GitHub's first run (28 Nov 2026): key-terms-legora-way-verify 4e, code-names-verify (closeModalAll), f679 (the New agreement checks, f230 and draft-from-a-sentence were re-pointed on main by #1084 the same night; main's versions kept).

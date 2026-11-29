@@ -1766,7 +1766,7 @@ function openDutiesPage(c, found, o){
   openModal(bodyHtml(), { maxWidth: 'none', label: i18t('dtp_title'), page: typeof pdMidPage === 'function' ? pdMidPage(i18t('dtp_title')) : undefined,
       onClose: () => { if (typeof pdMidOff === 'function') pdMidOff(); document.querySelectorAll('.dts-ov').forEach(x => x.remove());
         if (_obdNow && _obdNow.c === c){ _obdNow = null; panel(); } if (typeof paintKtTriage === 'function' && document.getElementById('kt-triage-slot')) try { paintKtTriage(c); } catch (_){} } });
-  if (mid && typeof pdMidOn === 'function' && document.querySelector('#modal-root [data-dlg-page]')) pdMidOn('obs:' + c.id);
+  if (mid && typeof pdMidOn === 'function' && document.querySelector('#modal-root [data-dlg-page], #modal-under [data-dlg-page]')) pdMidOn('obs:' + c.id);
   _obdNow = { c, face: faceHtml, press, input: q => { S.q = q; const el = document.getElementById('dtp-list'); if(el) el.innerHTML = tableHtml(); } };
   panel();
   /* a renewal's Decide asked for every reading again (roomReadOnArrival): spent HERE, where its door lands now — the hidden
@@ -1907,7 +1907,7 @@ function openObligationsReview(c, found, back, place){
       return mid ? { maxWidth: 'none', label: i18t('ob_proposed'), page: pdMidPage(i18t('ob_proposed')), onClose: () => { if (typeof pdMidOff === 'function') pdMidOff(); } }
         : { maxWidth: '920px', label: i18t('ob_proposed') };
     })());
-  if (typeof pdMidMay === 'function' && typeof pdMidOn === 'function' && document.querySelector('#modal-root [data-dlg-page]')) pdMidOn('obs:' + c.id);
+  if (typeof pdMidMay === 'function' && typeof pdMidOn === 'function' && document.querySelector('#modal-root [data-dlg-page], #modal-under [data-dlg-page]')) pdMidOn('obs:' + c.id);
   const modal = document.getElementById('modal-root');
   const obPicks = () => Array.prototype.slice.call(
     document.querySelectorAll('#modal-root [data-ob-pick]'));

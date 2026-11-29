@@ -16,6 +16,7 @@
 
    Run: node --test test/f877-attention-to-detail.test.js
    ============================================================ */
+/* RE-POINTED 28 Nov 2026 (layers, f1281): a page resting under a pop-up keeps its look, so these rules name #modal-under beside #modal-root */
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,8 +43,8 @@ describe('f877 attention to detail', () => {
   test('3 the Deal stands as a card on the ground, in line with its head', () => {
     /* RE-POINTED 26 Oct 2026 (f939 (4), the owner: "the bottom card is not aligned with the top one on the right
        edge"): the body keeps its scrollbar's gutter and the head is given the same room */
-    assert.match(I, /#modal-root \[data-pd-mid\^="deal:"\] \.dlg-pg-body\{background:transparent;padding:10px 12px 12px;scrollbar-gutter:stable\}/);
-    assert.match(I, /#modal-root \[data-pd-mid\^="deal:"\] \.dlg-pg-body > \.deal-mid\{max-width:none;background:var\(--color-surface\);border-radius:var\(--radius-lg\);/);
+    assert.match(I, /:is\(#modal-root,#modal-under\) \[data-pd-mid\^="deal:"\] \.dlg-pg-body\{background:transparent;padding:10px 12px 12px;scrollbar-gutter:stable\}/);
+    assert.match(I, /:is\(#modal-root,#modal-under\) \[data-pd-mid\^="deal:"\] \.dlg-pg-body > \.deal-mid\{max-width:none;background:var\(--color-surface\);border-radius:var\(--radius-lg\);/);
   });
   test('4 one thin scrollbar wherever none is named', () => {
     assert.match(I, /:where\(html\) \*\{scrollbar-width:thin;scrollbar-color:var\(--color-neutral-300\) transparent\}/);

@@ -4020,6 +4020,16 @@ function dlgPageAdopt(root, panel, page){
 const DLG_Z = 80;
 function openModal(html, opts={}){
   const root=document.getElementById('modal-root');
+  /* ---- A POP-UP OPENED FROM A PAGE SITS ON TOP OF IT (owner, 28 Nov 2026: "Ask Legal moves me to another page";
+     "fix the structural problem") ----
+     #modal-root was ONE slot: a page drawn in it (New agreement, Duties, Key terms, Where the deal stands, History,
+     the Send screen… data-dlg-page) was THROWN AWAY by any pop-up opened from it, so closing the pop-up left the
+     reader on whatever page lay under — and each place grew its own second layer to dodge it. Now the page is
+     PARKED, whole and alive, in #modal-under just beneath, and closeModal brings it back. Only a pop-up stacks: a
+     page opened from a page still takes its place (a move), and a pop-up handing over to its own next step still
+     replaces itself (nothing is parked under a pop-up). opts.replace forces the old replacing. */
+  const openerNow=document.activeElement;
+  const stacked=!!(root && !opts.page && !opts.replace && modalParkPage(root));
   /* ONE DIALOG REPLACING ANOTHER KEEPS THE FIRST ONE'S OPENER (26 Sep 2026,
      the overnight clean-up). The opener was read AFTER the old panel had been
      torn out, which is always <body> — so closing the second dialog dropped a
@@ -4039,7 +4049,7 @@ function openModal(html, opts={}){
          reader's place in it is put back.
      A first open, and a page-sized dialog, behave exactly as before. */
   const kept=replacing ? modalKeptOf(root) : null;
-  const opener=(replacing && _modalOpener) || document.activeElement;
+  const opener=stacked ? openerNow : ((replacing && _modalOpener) || document.activeElement);
   if(_modalRelease){ try{ _modalRelease(); }catch(e){} _modalRelease=null; }
   /* WHAT A CLOSE MUST ALSO PUT AWAY (opts.onClose; the send screen's face of
      Jambo's panel, round 11's gaps): a dialog replaced by another is closed
@@ -4070,7 +4080,7 @@ function openModal(html, opts={}){
      false) and the dialog stays. A modal that sets none behaves exactly as it
      always has. */
   _modalGuard = (typeof opts.onBeforeClose==='function') ? opts.onBeforeClose : null;
-  document.getElementById('modal-scrim').addEventListener('click',()=>closeModalGuarded());
+  root.querySelector('#modal-scrim').addEventListener('click',()=>closeModalGuarded());
   /* ---- A DIALOG SAYS IT IS ONE, AND KEEPS THE KEYBOARD INSIDE IT ----
      MEASURED before this: the share dialog — the most-used dialog in the
      product, 31 focusable controls behind a scrim at z-index 70 — reported
@@ -4140,9 +4150,10 @@ async function closeModalGuarded(){
   const g=_modalGuard;
   if(g){ let ok=true; try{ ok=await g(); }catch(_){ ok=true; }
     if(ok===false) return false; }
-  closeModal();
+  _modalLastBack=!!closeModal();
   return true;
 }
+let _modalLastBack=false;
 let _modalOpener=null, _modalRelease=null, _modalDrag=null, _modalPin=null, _modalOnClose=null;
 /* PUT AWAY NOW WHERE NOTHING NEEDS ASKING (15 Nov 2026, a page change puts a full-page screen away first): true =
    closed in this same call, so the move goes straight on and a screen it opens next is never closed by a late
@@ -4151,11 +4162,12 @@ let _modalOpener=null, _modalRelease=null, _modalDrag=null, _modalPin=null, _mod
 function closeModalFirst(){
   const root=document.getElementById('modal-root'), panel=root&&root.querySelector('.modal-in');
   const g=_modalGuard;
-  if(!g){ closeModal(); return true; }
+  /* a move puts away the page under a pop-up too (layers): each layer through its own guard */
+  if(!g){ return closeModal() ? closeModalFirst() : true; }
   let r; try{ r=g(); }catch(_){ r=true; }
   if(r===false) return false;
-  if(!r || typeof r.then!=='function'){ closeModal(); return true; }
-  const end=ok=>{ if(ok===false) return false; if(panel && !panel.isConnected) return true; if(_modalGuard!==g) return true; closeModal(); return true; };
+  if(!r || typeof r.then!=='function'){ return closeModal() ? closeModalFirst() : true; }
+  const end=ok=>{ if(ok===false) return false; if(panel && !panel.isConnected) return true; if(_modalGuard!==g) return true; return closeModal() ? closeModalFirst() : true; };
   return Promise.resolve(r).then(end, ()=>end(true));
 }
 
@@ -4355,8 +4367,62 @@ function closeModal(){
   if(_modalPin){ try{ _modalPin(); }catch(e){} _modalPin=null; }
   document.getElementById('modal-root').innerHTML='';
   modalOnCloseRun();
-  if(_modalOpener && _modalOpener.isConnected) fieldFocus(_modalOpener,{preventScroll:true});
-  _modalOpener=null;
+  const op=_modalOpener; _modalOpener=null;
+  /* THE PAGE A POP-UP WAS OPENED FROM COMES BACK (layers, 28 Nov 2026) — before the opener is focused: it lives on it */
+  const back=modalUnparkPage();
+  if(op && op.isConnected) fieldFocus(op,{preventScroll:true});
+  return back;
+}
+/* ---- THE LAYERS: pages parked under a pop-up, newest last (owner, 28 Nov 2026) ----
+   A parked layer keeps everything it was opened with — its close guard, its put-away (onClose, NOT run: the page did
+   not close), its drag, its pinned foot, its Escape and its opener — and is inert while the pop-up stands over it. */
+const _modalLayers=[];
+function modalLayered(){ return _modalLayers.some(L=>L && L.node && L.node.isConnected); }
+function modalUnderRoot(){
+  let u=document.getElementById('modal-under');
+  if(!u){ const r=document.getElementById('modal-root'); u=document.createElement('div'); u.id='modal-under';
+    /* after the pop-up slot: the first dialog in the document is always the one on top */
+    if(r && r.parentNode) r.parentNode.insertBefore(u, r.nextSibling); else document.body.appendChild(u); }
+  return u;
+}
+function modalParkPage(root){
+  const node=root && root.firstElementChild;
+  const panel=node && node.querySelector('.modal-in[role="dialog"]');
+  if(!panel || !panel.hasAttribute('data-dlg-page')) return false;
+  if(_modalRelease){ try{ _modalRelease(); }catch(_){} _modalRelease=null; }
+  _modalLayers.push({ node, panel, guard:_modalGuard, drag:_modalDrag, pin:_modalPin, onClose:_modalOnClose, opener:_modalOpener, esc:_rootEsc });
+  if(_rootEsc){ document.removeEventListener('keydown',_rootEsc); _rootEsc=null; }
+  _modalGuard=null; _modalDrag=null; _modalPin=null; _modalOnClose=null; _modalOpener=null;
+  node.setAttribute('data-dlg-under',''); node.setAttribute('inert',''); node.setAttribute('aria-hidden','true');
+  modalUnderRoot().appendChild(node);
+  return true;
+}
+function modalUnparkPage(){
+  let L=_modalLayers.pop();
+  while(L && !(L.node && L.node.isConnected)) L=_modalLayers.pop();
+  if(!L) return false;
+  const root=document.getElementById('modal-root'); if(!root) return false;
+  L.node.removeAttribute('data-dlg-under'); L.node.removeAttribute('inert'); L.node.removeAttribute('aria-hidden');
+  root.appendChild(L.node);
+  _modalGuard=L.guard; _modalDrag=L.drag; _modalPin=L.pin; _modalOnClose=L.onClose; _modalOpener=L.opener;
+  if(L.panel && L.panel.isConnected && typeof trapFocus==='function') _modalRelease=trapFocus(L.panel,{ opener:L.opener });
+  if(L.esc) rootEscSet(L.esc);
+  /* the page is told it stands again, so it redraws what the pop-up may have changed (Key terms: pdKtMidRepaint) */
+  try{ document.dispatchEvent(new CustomEvent('hati:layer-back',{ detail:{ panel:L.panel } })); }catch(_){}
+  return true;
+}
+/* every layer put away at once, asking nothing (a clean slate for code that means it: sign-out, a test's fresh start);
+   each layer's own put-away runs as it goes */
+function closeModalAll(){ for(let i=0;i<8;i++){ if(!closeModal()) break; } }
+/* every layer put away, each through its own guard (a typed page asks); false = one said stay */
+async function closeModalAllGuarded(){
+  for(let i=0;i<8;i++){
+    const root=document.getElementById('modal-root');
+    if(!(root && root.querySelector('[role="dialog"]')) && !modalLayered()) return true;
+    const ok=await closeModalGuarded(); if(ok===false) return false;
+    if(!_modalLastBack) return true;
+  }
+  return true;
 }
 
 /* ---- A PANEL THAT DOES NOT STAND IN FRONT OF WHAT IT IS TALKING ABOUT ----
@@ -9059,7 +9125,9 @@ async function openShareModal(c, opts={}){
      prefill, Jambo's words, a purpose's default) sets the value without one, so it never counts */
   _shNoteTyped=false;
   const shTyped=()=>{ const t=document.getElementById('sh-summary'); return _shNoteTyped && !!t && !!t.value.trim(); };
-  openModal(oneScreenHtml(_noPre, { opening:true }), { maxWidth:'64rem', onClose:()=>{ _shNoteTyped=false; shareColAttr(false); if(_onDesk) shareLetterPageOff(c); },
+  /* THE SEND SCREEN IS A PAGE (shareLetterPage marks it after it is drawn): opened from another page it takes that page's
+     place, never sits over it as a pop-up does (layers, 28 Nov 2026) */
+  openModal(oneScreenHtml(_noPre, { opening:true }), { replace:true, maxWidth:'64rem', onClose:()=>{ _shNoteTyped=false; shareColAttr(false); if(_onDesk) shareLetterPageOff(c); },
     onBeforeClose:()=>!shTyped() || Promise.resolve(confirmDialog({ title:i18t('sh_leave_q'), message:i18t('sh_leave_body'),
       confirmLabel:i18t('sh_leave_go'), cancelLabel:i18t('sh_leave_stay'), danger:true, leave:true })).then(x=>!!x) });
   shareLetterChecksPlace();
@@ -11677,6 +11745,7 @@ function endOrPauseOpen(c, opts = {}){
 }
 Object.assign(window,{END_ANSWERS,endOrPauseAnswers,endOrPauseOffered,endOrPauseOpen});
 
+Object.assign(window,{modalLayered,closeModalAll,closeModalAllGuarded,modalUnderRoot});
 Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,contractTypeRead,CKIND_SAYS_NOTHING,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
 
 /* ============================================================

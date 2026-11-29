@@ -1240,8 +1240,8 @@ let _leavingCe = false;
    Home's panel) on a move off Home; any other full-page screen on any move to another page. */
 function pageScreenStays(view){
   if(typeof document==='undefined') return false;
-  if(view!=='dashboard' && document.querySelector('#modal-root .modal-in[data-sh-page], #modal-root .modal-in[data-dlg-home]')) return true;
-  return !!document.querySelector('#modal-root .modal-in[data-dlg-page]:not([data-dlg-home]):not([data-sh-page])');
+  if(view!=='dashboard' && document.querySelector(':is(#modal-root, #modal-under) .modal-in[data-sh-page], :is(#modal-root, #modal-under) .modal-in[data-dlg-home]')) return true;
+  return !!document.querySelector(':is(#modal-root, #modal-under) .modal-in[data-dlg-page]:not([data-dlg-home]):not([data-sh-page])');
 }
 function viewLayersClosed(view){
   /* A REPAINT IS NOT A NAVIGATION, and this is the half of that rule that
@@ -1256,7 +1256,8 @@ function viewLayersClosed(view){
      through its own guarded close (naAskLeave asks while anything is typed), then goes on. */
   if(view!=='dashboard' && !_leavingCe && typeof window!=='undefined' && typeof window.naSheetUp==='function' && window.naSheetUp()
     && typeof window.closeModalGuarded==='function'){
-    Promise.resolve(window.closeModalGuarded()).then(ok=>{
+    /* every layer: a pop-up over the sheet goes first, then the sheet (layers, 28 Nov 2026) */
+    Promise.resolve(typeof window.closeModalAllGuarded==='function' ? window.closeModalAllGuarded() : window.closeModalGuarded()).then(ok=>{
       if(ok===false || window.naSheetUp()) return;
       _leavingCe = true;
       try{ setView(view); } finally { _leavingCe = false; }
