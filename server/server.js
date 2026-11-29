@@ -553,6 +553,15 @@ function contractFullBody(c) {
      on every turn. The stored WORDING is the senior of the two, because it is
      what the product renders and what a change is filed against; the reader's
      text answers only where there is no stored body. */
+  /* THE WORDS OF RECORD (Deep Check R8-7): a contract filed on a signed copy whose words differ is read by its signed
+     copy's words — search, Jambo and Discover alike (copilotRecordWording's reading) — never the agreed ones */
+  const sc = c.signedCopy;
+  if (sc && typeof sc.text === 'string' && sc.text.trim()) {
+    parts.push(sc.text);
+    if (c.metadata) parts.push(Object.values(c.metadata).filter(v => typeof v === 'string').join(' '));
+    if (Array.isArray(c.obligations)) parts.push(c.obligations.map(o => o.desc).join(' '));
+    return parts.filter(Boolean).join('  ');
+  }
   const hasBody = !!(c.redlineText && String(c.redlineText).trim());
   if (!hasBody && c.upload && c.upload.extractedText) parts.push(c.upload.extractedText);
   // A rich body is sanitised HTML; index the words, not the markup, or a
@@ -1267,6 +1276,16 @@ function srvRouteShape(s) {
   return (Array.isArray(s && s.signerPlan) ? s.signerPlan : [])
     .map(x => [x && x.id, x && x.party, x && x.name, x && x.email, x && x.order, x && x.memberId,
       x && x.step != null ? Number(x.step) : '', (x && x.partyId) || '', (x && x.role) || ''].join('|')).join('~');
+}
+/* WHO A PAPER IS BETWEEN, as its head prints it (contractParties → docPaperHeadHtml): each party's id, side, name and
+   role — never its address. And WHAT THE SIGNING RECORDED on each step. Both frozen once executed (Deep Check R8-5/6). */
+function srvPartiesShape(s) {
+  return (Array.isArray(s && s.parties) ? s.parties : []).filter(p => p && typeof p === 'object')
+    .map(p => [p.id || '', p.side || '', String(p.name || '').trim(), String(p.role || '').trim()].join('|')).join('~');
+}
+function srvStepsSigned(s) {
+  return (Array.isArray(s && s.signerPlan) ? s.signerPlan : []).filter(Boolean)
+    .map(x => JSON.stringify([x.id != null ? x.id : x.order, !!x.signed, x.at || null, x.by || null, x.signature || null])).join('~');
 }
 function srvSignSpotRefusal(prev, c, user) {
   const spots = Array.isArray(c && c.signSpots) ? c.signSpots.filter(Boolean) : [];
@@ -5400,6 +5419,9 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   { const cn = cnOf(req.params.id); if (cn) out._codeName = cn; }
   if (out._valuesHidden && signNeeds.length) out._signState = srvSignStateTransport(c, signNeeds);
   if (out._valuesHidden) out._ruleState = srvValueRuleState(c, req.user);
+  /* VERIFY SEAL FOR A READER WITHOUT THE MONEY (Deep Check R8-14): the seal binds the value they are never sent, so the
+     record half of the check is made here, off the stored record, and only its answer travels. Transport, never record. */
+  if (out._valuesHidden && c.hash && !['PRE-SEEDED', 'MIGRATED'].includes(c.hash)) out._sealRecordOk = srvSealRecordOk(c);
   /* The Contract Brief rides along as TRANSPORT (_brief, from its own table —
      WO-2): never part of the record, stripped again on PUT. A reader without
      canViewValues gets it with the money section removed — the same masking
@@ -6212,7 +6234,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   delete c._brief; delete c._briefLite;   // the list's lite concerns too (the board's risks split)
   delete c._renewalAdvice;   // W2-4: transport too, off its own table
   delete c._readings;        // idea 7: the plain-English layer, off its own table
-  delete c._signNeeds; delete c._signState; delete c._ruleState;   // approval before signing: read here, never stored
+  delete c._signNeeds; delete c._signState; delete c._ruleState; delete c._sealRecordOk;   // approval before signing: read here, never stored
   delete c._opens; delete c._access; delete c._opensCut;   // a private folder's trail: read here, never stored
   delete c._codeName; delete c._codeNamed;   // a confidential deal's code name: its own table, never the record
   delete c._reach;           // can they still answer: read off the links, never stored (srvReach)
@@ -6402,16 +6424,24 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     const bare = x => { if (!x || typeof x !== 'object') return null; const y = { ...x }; delete y.basis; return y; };
     if (prev && isExecutedRow(prev)) delete c.sealPrep;
     else if (c.sealPrep && typeof c.sealPrep === 'object') {
-      if (prev && prev.sealPrep && stable(bare(prev.sealPrep)) === stable(bare(c.sealPrep))) c.sealPrep = prev.sealPrep;
-      else c.sealPrep = { ...bare(c.sealPrep), basis: srvWordingBasis(c) };
+      /* …ONLY ON A PAPER THE SERVER CANNOT DRAW, AND MADE HERE (Deep Check R8-1): over stored words the page's copy is
+         dropped (the server draws those itself at the seal); on a paper built from the record it is taken through
+         srvPagePrep — its fingerprint, our name and its version this server's own */
+      /* the page's copy it was made from is remembered (`src`): the same copy sent again by a later save keeps the stamp
+         it was given — gone stale if the terms moved since — and is never stamped afresh over the terms as they now stand */
+      const src = srvSha256(stable(bare({ ...c.sealPrep, src: undefined, drawnBy: undefined })));
+      if (prev && prev.sealPrep && (prev.sealPrep.src === src || stable(bare(prev.sealPrep)) === stable(bare(c.sealPrep)))) c.sealPrep = prev.sealPrep;
+      else { const pp = srvPagePrep(c, c.sealPrep); if (pp) c.sealPrep = { ...pp, src }; else delete c.sealPrep; }
     } else if (prev && prev.sealPrep) c.sealPrep = prev.sealPrep;
     else delete c.sealPrep;
   }
   /* The copies the SERVER sent are filed on the stored record without moving
      its version (srvSendExecutedCopies); a page holding the record from
      before that does not unfile them. A newer send (Send again) wins. */
-  if (prev && prev.distribution && (!c.distribution || String(c.distribution.at || '') < String(prev.distribution.at || '')))
-    c.distribution = prev.distribution;
+  /* …AND ONLY THE SERVER FILES THEM (Deep Check R8-4): the receipt is written by the seal's sending
+     (srvSendExecutedCopies) and by Send again (POST …/distribute), never by a save — a receipt saved before the last
+     signature stopped the copies ever going, and one dated later replaced what the server did. */
+  if (prev && prev.distribution) c.distribution = prev.distribution; else delete c.distribution;
   /* What a send kept back stays kept back through a save — see rvKeptCarry. */
   rvKeptCarry(prev, c);
   /* ---- A CHASE ALREADY SENT IS NOT UNDONE BY A SAVE (27 Sep 2026) ----
@@ -6660,6 +6690,15 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
          absent and empty compared unequal. Both sides empty is no change;
          any content on either side is still compared as before. */
       && !(isHollow(prev[k]) && isHollow(c[k])));
+    /* ---- AND WHAT THE EXECUTED PAPER PRINTS AND RECORDS BESIDE ITS WORDS (Deep Check R8-5, R8-6, R8-13) ----
+       The look it was sealed in (the company name and footer words on the executed copy); who it is between (each
+       party's name, side and role — never their address, which the address book keeps current); the signing steps'
+       ticks and marks; and what kind of paper it is to its agreement (an extension relabelled a side-letter moved the
+       agreement's end back) — unless it is being filed under another agreement, which is its own guarded act. */
+    if (!(isHollow(prev.branding) && isHollow(c.branding)) && stable(prev.branding) !== stable(c.branding)) changed.push('branding');
+    if (srvPartiesShape(prev) !== srvPartiesShape(c)) changed.push('parties');
+    if (srvStepsSigned(prev) !== srvStepsSigned(c)) changed.push('signerPlan');
+    if (stable(prev.parentId || null) === stable(c.parentId || null) && String(prev.relation || '') !== String(c.relation || '')) changed.push('relation');
     if (changed.length) {
       return res.status(409).json({
         error: `${req.params.id} is executed — ${changed.join(', ')} cannot be changed after signature. Record an amendment instead.`,
@@ -6827,6 +6866,22 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       if (!srvMayAcceptDiffer(prev, req.user))
         return res.status(403).json({ error: 'A signed copy whose words differ is accepted by the person who approved this contract, or by an admin — with a reason.', differs: true });
     }
+    /* THE FILING'S RECORD AND SEAL ARE THIS SERVER'S (Deep Check R8-2): the page's execution was kept whole — a frozen
+       copy of any words (which the Dossier then drew as the paper of record), its own fingerprints, its own seal. What
+       the person says stands (how it was signed, the day it was signed); the file's fingerprint is measured off the
+       stored file, no frozen copy is kept (the signed copy is the document of record), and the v3 seal is made here. */
+    const ex0 = c.execution || {};
+    const scRow = hoFileRow(sc.file.fileId);
+    if (scRow && scRow.data) c.signedCopy = { ...c.signedCopy, file: { ...c.signedCopy.file, sha256: srvSha256(scRow.data) } };
+    const signedDay = /^\d{4}-\d{2}-\d{2}$/.test(String(ex0.signedOn || '')) ? String(ex0.signedOn) : '';
+    const filedAt = now();
+    c.execution = { at: filedAt, by: req.user.name || 'System', method: 'outside', offPlatform: true, via: String(ex0.via || ''),
+      fileName: String(ex0.fileName || sc.file.name || '').slice(0, 200), fileHash: c.signedCopy.file.sha256 || '',
+      fileId: sc.file.fileId, signedOn: signedDay,
+      firstParty: String(c.party || ((getSetting('org') || {}).name) || ''), sealedBy: 'server' };
+    c.signedAt = signedDay || filedAt;
+    c.sealVersion = 3;
+    c.hash = srvSha256(srvSealString(c));
   }
   /* ---------- WHICH DRAWER A CONTRACT IS FILED IN IS AN ADMIN'S TO CHANGE ----------
      This route already asked TWO questions about folders, both of them SCOPE
@@ -7523,17 +7578,20 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      the server's. A page that sends its own frozen copy (older pages did, on
      c.execution) is taken as the prep. */
   let sealedNow = false;
-  if (prev && !isExecutedRow(prev) && srvSealWanted(c)) {
-    if (!c.sealPrep && c.execution && c.execution.html && c.execution.textHash)
-      c.sealPrep = { html: c.execution.html, format: c.execution.format, hashMode: c.execution.hashMode, textHash: c.execution.textHash,
-        firstParty: c.execution.firstParty, esignature: c.execution.esignature, tzOffsetMin: c.execution.tzOffsetMin,
-        tzLabel: c.execution.tzLabel, basis: srvWordingBasis(c) };
-    /* The server draws its own copy only where a copy was looked for: a page
-       sent one that has gone stale, or a signing route has just completed.
-       A save carrying our mark with no route and no copy seals as before —
-       not at all; the single-signer page always sends its copy. */
-    const drawOk = !!c.sealPrep || (Array.isArray(c.signerPlan) && c.signerPlan.filter(Boolean).length > 0);
-    if (srvSealPrepOk(c) || (drawOk && srvSealPrepReady(c))) { delete c.execution; delete c.hash; delete c.sealVersion; srvSealNow(c, now()); sealedNow = true; }
+  /* A SAVE NEVER WRITES A SEAL (Deep Check R8-10): on a record not yet executed, the seal, its frozen copy, the signing
+     moment and a Signed status are this server's to write — here, when the signatures say it is done — or the filing's
+     of a copy signed outside HaTi (asked above). A save that brought its own is put back as it was stored; where every
+     signature is in and the paper is one only a page can draw, the trail says it waits for that page's copy. */
+  const filedOutside = !!(prev && !isExecutedRow(prev) && isExecutedRow(c) && c.execution && c.execution.offPlatform && c.execution.method === 'outside');
+  if (prev && !isExecutedRow(prev) && !filedOutside) {
+    for (const k of ['execution', 'hash', 'sealVersion', 'signedAt']) { if (prev[k] === undefined) delete c[k]; else c[k] = prev[k]; }
+    if (srvSealWanted(c) && srvSealPrepReady(c)) { srvSealNow(c, now()); sealedNow = true; }
+    else if (c.status === 'Signed' && prev.status !== 'Signed') {
+      c.status = prev.status;
+      if (srvSealWanted(c) && !(c.audit || []).concat(prev.audit || []).some(a => a && a.action === 'Seal waiting'))
+        c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Seal waiting',
+          detail: 'Every signature is in. This paper is drawn from the template by the page, so the sealed copy is drawn the next time anyone on our side opens HaTi — and sealed the same moment.' }]);
+    }
   }
   /* A CONTRACT'S LOOK FOLLOWS ITS STREAM UNTIL IT IS SIGNED (owner, 14 Nov 2026; srvLookFollowStream) */
   if (prev) { const moved = srvLookFollowStream(prev, c); if (moved) c.branding = moved; }
@@ -7665,7 +7723,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      in one conversation write seen marks and replies to the same record; without it the second save met a conflict) */
   try { livePing(c.id, 'internal', liveNotesSig(prev, false) !== liveNotesSig(c, false) ? 'record' : 'save');
     if (liveNotesSig(prev, true) !== liveNotesSig(c, true)) livePing(c.id, 'ours', 'record'); } catch (_) {}
-  res.json({ ok: true, version: next, signNeeds, ...(sealedNow ? { sealed: true } : {}),
+  res.json({ ok: true, version: next, signNeeds, ...((sealedNow || filedOutside) ? { sealed: true } : {}),
     /* The one ask record as stored — the browser takes it as given
        (asksTakeServer); money in a stamp masked for whoever may not see it. */
     ...(Array.isArray(c.asks) ? { asks: canViewValues(req.user) ? c.asks : asksMasked(c.asks) } : {}),
@@ -18760,7 +18818,7 @@ function executedAttachment(c) {
      branch never saw the bytes and an executed upload went out with no
      attachment at all. Read where the bytes are; and the browser names the
      file `fileName` — `name` was only ever the mailroom's spelling. */
-  if (c.upload && (c.upload.dataUrl || c.upload.fileId)) {
+  if (c.upload && (c.upload.dataUrl || c.upload.fileId) && !(c.execution && c.execution.sealsWords)) {
     let src = c.upload.dataUrl || '';
     if (!src && c.upload.fileId) { const f = hoFileRow(c.upload.fileId); src = (f && f.data) || ''; }
     const m = String(src).match(/^data:([^;]*);base64,(.*)$/s);
@@ -18906,9 +18964,26 @@ app.post('/api/contracts/:id/distribute', auth, editor, async (req, res) => {
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   let c; try { c = JSON.parse(row.json); } catch (_) { return res.status(500).json({ error: 'Contract record unreadable' }); }
   if (c.status !== 'Signed') return res.status(400).json({ error: 'Contract is not executed yet' });
-  const recipients = Array.isArray(req.body && req.body.recipients) ? req.body.recipients : [];
-  const appUrl = (req.body && req.body.appUrl) || `${req.protocol}://${req.get('host')}/`;
-  res.json(await srvDistributeTo(c, recipients, appUrl));
+  /* WHO GETS IT, ON WHICH SIDE, AND THE ADDRESS THEIR LINK POINTS AT ARE THE RECORD'S AND THIS SERVER'S (Deep Check R8-3,
+     R8-11): the request named all three — a link host of anybody's choosing with their live token in it, an address on
+     nothing, the other side's signer labelled ours (our door, a code-named deal's real name). Whatever the request
+     says, the copies go to the record's own people (srvDistRecipients, as the page's distributionRecipients reads it). */
+  const recipients = srvDistRecipients(c);
+  if (!recipients.length) return res.status(400).json({ error: 'Nobody on this contract has an email address to send the copy to.' });
+  const out = await srvDistributeTo(c, recipients, srvAppUrl(req));
+  /* …AND WHAT WAS SENT IS FILED HERE (R8-4): the receipt and its trail line are the server's, written on the stored
+     record without moving its version, as the seal's own sending does */
+  try {
+    const row2 = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id);
+    if (row2) {
+      const k = JSON.parse(row2.json);
+      k.distribution = { at: out.at, triggeredBy: 'manual', by: req.user.name || 'HaTi', fully: !!out.fullyExecuted, recipients: out.recipients };
+      k.audit = (Array.isArray(k.audit) ? k.audit : []).concat([{ at: now(), user: req.user.name || 'HaTi', action: 'Distributed',
+        detail: srvDistributionLine(!!out.fullyExecuted, out.recipients) }]);
+      db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(k), req.params.id);
+    }
+  } catch (e) { console.warn('[hati] filing the copies sent: ' + (e && e.message)); }
+  res.json(out);
 });
 /* THE SEND ITSELF, shared by the route above (the owner's "Send again") and by
    the server's own seal (srvSealAndSend), which sends the copies the moment the
@@ -19035,7 +19110,19 @@ async function srvDistributeTo(c, recipients, appUrl) {
    sealString's, byte for byte (js/core.js), so verifySeal agrees. */
 const srvSha256 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
 function srvSealString(c) {
-  const content = c.source === 'upload' ? 'file:' + ((c.upload && c.upload.fileHash) || '')
+  /* v3 — a copy signed outside HaTi and filed here (sealString's own branch, js/core.js), written by THIS server now
+     (Deep Check R8-2) */
+  if (Number(c.sealVersion || 0) >= 3 && c.execution && c.execution.method === 'outside') {
+    const sc = c.signedCopy || {};
+    return JSON.stringify({ v: 3, id: c.id, firstParty: c.execution.firstParty || '', counterparty: c.counterparty, value: c.value, valueType: c.valueType,
+      content: 'signed:' + ((sc.file && sc.file.sha256) || c.execution.fileHash || ''),
+      agreed: (c.handover && c.handover.agreedHash) || '', signedOn: c.execution.signedOn || '',
+      via: c.execution.via || '', filedAt: c.execution.at || '' });
+  }
+  /* AN UPLOAD WHOSE WORDS WERE NEGOTIATED SEALS THOSE WORDS (Deep Check R8-9, owner's ruling 29 Nov 2026): the seal
+     marks it (`execution.sealsWords`) and binds the frozen copy, as on any paper of ours */
+  const fileSeal = c.source === 'upload' && !(c.execution && c.execution.sealsWords);
+  const content = fileSeal ? 'file:' + ((c.upload && c.upload.fileHash) || '')
     : 'text:' + ((c.execution && c.execution.textHash) || '');
   const base = { id: c.id, firstParty: (c.execution && c.execution.firstParty) || '', counterparty: c.counterparty,
     value: c.value, valueType: c.valueType, content, signedAt: (c.execution && c.execution.at) || '' };
@@ -19070,7 +19157,19 @@ function srvSealWanted(c) {
   const sigs = (Array.isArray(c.signatures) ? c.signatures : []).filter(Boolean);
   return sigs.some(s => !theirs(s)) && sigs.some(theirs);
 }
-const srvSealPrepOk = c => !!c && (c.source === 'upload'
+/* AN UPLOAD WHOSE STORED WORDS ARE NOT ITS FILE'S (Deep Check R8-9): negotiated, its agreed words are what both sides
+   signed — sealed as words, never the file as it arrived. An upload whose stored words are the file's own reading (or
+   that stores none) is sealed as the file, as before. */
+function srvUploadSealsWords(c) {
+  if (!c || c.source !== 'upload' || !String(c.redlineText || '').trim()) return false;
+  const words = c.format === 'rich' ? richBodyToSearchText(c.redlineText) : String(c.redlineText);
+  return !srvSameWords(words, (c.upload && c.upload.extractedText) || '');
+}
+/* WHERE THE WORDS ARE STORED, THE SERVER DRAWS THE COPY ITSELF (Deep Check R8-1): a copy the page sent is never what is
+   sealed over stored words. Only a paper the page builds from the record (a built-in template, no words stored) keeps the
+   page's copy, and that copy is fingerprinted, named and versioned here (srvPagePrep). */
+const srvStoredWords = c => !!c && !!String(c.redlineText || '').trim() && (c.source !== 'upload' || srvUploadSealsWords(c));
+const srvSealPrepOk = c => !!c && ((c.source === 'upload' && !srvUploadSealsWords(c))
   || !!(c.sealPrep && c.sealPrep.html && c.sealPrep.textHash && c.sealPrep.basis && c.sealPrep.basis === srvWordingBasis(c)));
 /* ---- THE SERVER DRAWS THE FROZEN COPY ITSELF (Young, 9 Oct 2026: "teach
    the server to build the final copy of the sealed contract itself, without
@@ -19099,7 +19198,7 @@ function srvFreezeSafe(html) {
     .replace(/\s+style\s*=\s*(?:"[^"]*(?:expression|url\s*\()[^"]*"|'[^']*(?:expression|url\s*\()[^']*')/gi, '');
 }
 function srvDrawSealPrep(c) {
-  if (!c || c.source === 'upload' || !c.redlineText || !String(c.redlineText).trim()) return false;
+  if (!srvStoredWords(c)) return false;
   const rich = String(c.format || '') === 'rich';
   const body = String(c.redlineText);
   const html = rich
@@ -19120,23 +19219,65 @@ function srvDrawSealPrep(c) {
   return true;
 }
 /* A prep that stands, or one this server has just drawn. */
-const srvSealPrepReady = c => srvSealPrepOk(c) || (srvDrawSealPrep(c) && srvSealPrepOk(c));
+const srvSealPrepReady = c => srvStoredWords(c) ? (srvDrawSealPrep(c) && srvSealPrepOk(c))
+  : (srvSealPrepOk(c) || (srvDrawSealPrep(c) && srvSealPrepOk(c)));
+/* THE PAGE'S COPY OF A PAPER BUILT FROM THE RECORD (Deep Check R8-1, owner's ruling): the server cannot draw a built-in
+   template's paper, so the page's drawing is kept — made safe, fingerprinted by the reading both hosts share, named with
+   our party and statute as this server holds them, its 'Signed & sealed' version made from it here. Null for any
+   other paper, or a copy with no words. */
+/* the record half of Verify seal, off the stored record (sealString's twin; a seal made before the first party's name
+   was frozen onto it reads the workspace's name, as the page does) */
+function srvSealRecordOk(c) {
+  if (!c || !c.hash) return false;
+  const ex = c.execution || {};
+  const k = ex.firstParty ? c : { ...c, execution: { ...ex, firstParty: String(((getSetting('org') || {}).name) || '') } };
+  return srvSha256(srvSealString(k)) === c.hash;
+}
+function srvPagePrep(c, p) {
+  if (!c || !p || typeof p !== 'object' || !recordDrawnPaper(c) || c.source === 'upload') return null;
+  const html = srvFreezeSafe(p.html);
+  const text = sealPlainText(html);
+  if (!text) return null;
+  const vs = Array.isArray(c.versions) ? c.versions : [];
+  const lastV = vs[vs.length - 1];
+  return { html, format: 'text', hashMode: SEAL_HASH_PLAIN, textHash: srvSha256(text),
+    firstParty: String(c.party || ((getSetting('org') || {}).name) || ''), esignature: orgJx().esignatureShort || '',
+    tzOffsetMin: Math.max(-840, Math.min(840, Number(p.tzOffsetMin) || 0)), tzLabel: String(p.tzLabel || '').slice(0, 40),
+    ...(p.branding && typeof p.branding === 'object' && p.branding.designId ? { branding: { ...p.branding } } : {}),
+    ver: (lastV && lastV.text === text) ? { text, canon: lastV.canon || text, roundN: lastV.roundN, format: lastV.format, body: lastV.body }
+      : { text, canon: text, roundN: null, format: 'text', body: null },
+    drawnBy: 'page', basis: srvWordingBasis(c) };
+}
 /* THE ACT. Writes onto `c` (the caller stores it): the execution record, the
    seal, the status, the 'Signed & sealed' version and the trail line — by
    HaTi. The signatory is OUR last signer, never a bystander. */
 function srvSealNow(c, at) {
   const p = c.sealPrep || {};
   const J = orgJx();
+  const words = c.source !== 'upload' || srvUploadSealsWords(c);
+  /* THE FILE'S FINGERPRINT IS MEASURED, NEVER TAKEN (Deep Check R8-8): an upload sealed as its file binds the hash of
+     the file this server holds, whatever the page wrote */
+  if (c.source === 'upload' && !words && c.upload && c.upload.fileId) {
+    const f = hoFileRow(c.upload.fileId);
+    if (f && f.data) c.upload = { ...c.upload, fileHash: srvSha256(f.data) };
+  }
   const exec = { at, method: 'session-authenticated', consent: true, ua: '', ip: null, by: 'HaTi', sealedBy: 'server',
     firstParty: String(p.firstParty || c.party || ((getSetting('org') || {}).name) || 'this workspace'),
     esignature: p.esignature || J.esignatureShort || '',
     tzOffsetMin: Number(p.tzOffsetMin) || 0, tzLabel: p.tzLabel || '' };
-  if (c.source !== 'upload') {
+  if (words) {
     exec.html = p.html; exec.format = p.format || 'text'; exec.hashMode = p.hashMode || 'text'; exec.textHash = p.textHash;
+    if (c.source === 'upload') exec.sealsWords = true;
   }
+  /* A LATE SEAL KEEPS THE DAY IT WAS SIGNED (Deep Check R8-12): the overnight catch-up seals days or months after the
+     last signature; the signing day every reader takes (contractSignedOn / contractSignedAt: execution.signedOn first)
+     is the last signature's, the seal's own moment stays execution.at */
+  const lastSig = srvLastSignedAt(c);
+  const lateSeal = !!(lastSig && String(lastSig.toISOString()).slice(0, 10) !== String(at).slice(0, 10) && lastSig < new Date(at));
+  if (lateSeal) exec.signedOn = lastSig.toISOString().slice(0, 10);
   if (p.branding && p.branding.designId && !(c.branding && c.branding.designId)) c.branding = { ...p.branding };
   c.execution = exec;
-  c.signedAt = at;
+  c.signedAt = lateSeal ? lastSig.toISOString() : at;
   c.lastAction = String(at).slice(0, 10);
   const isTheirs = s => !!s && (s.party === 'counterparty' || s.party === 'external');
   const ours = (Array.isArray(c.signatures) ? c.signatures : []).filter(s => s && !isTheirs(s));
@@ -19148,7 +19289,7 @@ function srvSealNow(c, at) {
   c.status = 'Signed';
   /* The wording as it was sealed, kept as a version — prepared in the browser
      by the same captureVersion every other version comes from. */
-  if (c.source !== 'upload' && p.ver && p.ver.text) {
+  if (words && p.ver && p.ver.text) {
     const vs = Array.isArray(c.versions) ? c.versions : (c.versions = []);
     const lastV = vs[vs.length - 1];
     if (lastV && lastV.text === p.ver.text) { lastV.listed = true; lastV.kind = 'auto'; lastV.label = 'Signed & sealed'; }
@@ -19157,7 +19298,7 @@ function srvSealNow(c, at) {
   delete c.sealPrep;
   c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at, user: 'HaTi', action: 'Signed',
     detail: `Executed & sealed by HaTi the moment the last signature landed — ${c.signatures.length} signature(s) · `
-      + `${c.source === 'upload' ? 'file' : 'text'} hash ${String(exec.textHash || (c.upload && c.upload.fileHash) || '').slice(0, 16)}…` }]);
+      + `${words ? 'text' : 'file'} hash ${String(exec.textHash || (c.upload && c.upload.fileHash) || '').slice(0, 16)}…` }]);
   return c;
 }
 /* Everyone who gets the executed copy — distributionRecipients' twin

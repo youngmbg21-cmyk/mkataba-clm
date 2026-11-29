@@ -77,14 +77,18 @@ describe('f580 — the seal is the server\'s', () => {
       { signatures: [ourSig(at)], sealPrep: prep('<p>' + DOC + '</p>') });
     await put(c, 0);
     const held = await get('MK-SL1');
-    assert.ok(held.sealPrep && held.sealPrep.basis, 'the server stamps the frozen copy with what it was drawn from');
+    /* RE-POINTED (Deep Check R8-1, 29 Nov 2026): over stored words the page's copy is never kept — the server draws the
+       words as they stand at the seal */
+    assert.ok(!held.sealPrep, 'a copy the page sent over stored words is not what the server will seal');
     const s = await mint('MK-SL1', 'sg-cp');
     const r = await theySign(s.token);
     assert.equal(r.status, 200, JSON.stringify(r.json));
     const x = await get('MK-SL1');
     assert.equal(x.status, 'Signed', 'sealed the moment the signature landed — no browser opened');
     assert.equal(x.execution.by, 'HaTi');
-    assert.equal(x.execution.textHash, sha('<p>' + DOC + '</p>'));
+    assert.equal(x.execution.hashMode, 'plain', 'the server drew the copy itself (R8-1)');
+    assert.equal(x.execution.textHash, sha(require('../js/sealtext.js').sealPlainText(x.execution.html)));
+    assert.ok(/thirty \(30\) days/.test(x.execution.html), 'the copy is the stored words');
     assert.equal(x.sealVersion, 2);
     assert.equal(x.hash, sha(sealString(x)), 'the browser\'s sealString reproduces the seal — verifySeal agrees');
     assert.equal(x.signatory, 'Amina Otieno (Director)', 'our own signer, never a bystander');

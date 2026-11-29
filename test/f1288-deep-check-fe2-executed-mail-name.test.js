@@ -9,7 +9,8 @@ const C = { id: 'MK-X9', name: REAL, counterparty: 'Nandi Dairy', folder: 'proc'
   template: 'RM', fields: {}, metadata: {}, comments: [], audit: [], obligations: [], rounds: [], hash: 'abc123',
   redlineText: '<p>Wording.</p>', format: 'rich',
   execution: { at: '2026-11-01T10:00:00.000Z', html: '<p>Wording.</p>' },
-  signatures: [{ party: 'first', name: 'Amina', at: '2026-11-01T09:00:00.000Z' }, { party: 'counterparty', name: 'Ola', at: '2026-11-01T10:00:00.000Z' }] };
+  signatures: [{ party: 'first', name: 'Amina', at: '2026-11-01T09:00:00.000Z' }, { party: 'counterparty', name: 'Ola', email: 'ola@nandi.co.ke', at: '2026-11-01T10:00:00.000Z' }] };
+/* Ola's address is on her signature: Send again mails the record's own people (Deep Check R8-3), never a list the request names */
 before(async () => {
   h = await startHatiWithMail();
   W = await seedWorkspace(h, { contracts: [C], approvalRules: [] });

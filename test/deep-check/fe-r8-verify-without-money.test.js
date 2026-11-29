@@ -29,6 +29,12 @@ test('FE-R8 Verify seal agrees for a reader who may not see the money', async ()
   assert.equal(recompute(full), full.hash, '[control] the page\'s Verify agrees for a reader with money rights');
   const [seen] = await S.get(W.novalues, id);
   assert.equal(seen.hash, full.hash, '[control] the same seal is sent');
-  assert.equal(recompute(seen), seen.hash,
+  /* FIXED (R8-14): the reader is never sent the value the seal binds, so the record half of Verify is the server's answer
+     (_sealRecordOk, transport) and verifySeal reads it for a reader whose values are hidden */
+  assert.equal(seen._valuesHidden, true, '[control] this reader is sent the record without its money');
+  assert.equal(seen._sealRecordOk, true,
     `Verify recomputes the seal from the record it was sent (value ${JSON.stringify(seen.value)}, valueType ${JSON.stringify(seen.valueType)}) and calls the untouched contract tampered`);
+  const v = fnSrc(CORE, 'verifySeal');
+  assert.match(v, /c\._valuesHidden && typeof c\._sealRecordOk==='boolean'\) \? c\._sealRecordOk/, 'verifySeal takes the server\'s answer for such a reader');
+  assert.equal(full._sealRecordOk, undefined, 'a reader with the money checks it in the page, as before');
 });
