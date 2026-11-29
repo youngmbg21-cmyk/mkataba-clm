@@ -104,6 +104,9 @@ describe('f331 (2) — the server is the wall', () => {
       "app.post('/api/templates/:id/versions', auth, paperMaker,",
       "app.put('/api/templates/:id/versions/:vid', auth, paperMaker,",
       "app.post('/api/templates/:id/versions/:vid/publish', auth, paperMaker,",
+      /* RE-POINTED 29 Nov 2026 (Deep Check R1-7, owner: "close it on the server"): saving a contract as a template
+         makes new paper, and the page already refused it without the grant — the server now agrees */
+      "app.post('/api/contracts/:id/save-as-template', auth, paperMaker,",
     ]) assert.ok(SRV.includes(r), r + ' is gated');
   });
 
@@ -131,9 +134,12 @@ describe('f331 (3) — only an admin grants it', () => {
   test('PATCH takes newPaper, and a non-admin may not send it', () => {
     const b = strip(SRV).match(/app\.patch\('\/api\/users\/:id'[\s\S]{0,3000}/)[0];
     assert.match(b, /const hasPaper = b\.newPaper !== undefined/, 'the route reads it');
-    assert.match(b, /!hasClear2 && !hasPaper[^)]*\)\s*\n\s*return res\.status\(400\)/,
-      '"nothing to change" counts it');
-    assert.match(b, /!hasClear2 && !hasPaper[^)]*\)\)\s*\n\s*return res\.status\(403\)/,
+    /* RE-POINTED 29 Nov 2026 (Deep Check R1-1): both checks read ONE list of what the route changes, so a grant
+       left off a hand-written list (decideStandards was) can no longer be ticked by its holder */
+    assert.match(b, /const asked = \{[^}]*paper: hasPaper[^}]*std: hasStd[^}]*\}/, 'the one list holds it, and every grant');
+    assert.match(b, /if \(!askedAny\)\s*\n\s*return res\.status\(400\)/, '"nothing to change" counts it');
+    assert.match(b, /const SELF_FIELDS = \['title', 'name'\];/, 'only a title or a name is the person\'s own');
+    assert.match(b, /!\(self && \(hasTitle \|\| hasName\) && !askedAdminOnly\)\)\s*\n\s*return res\.status\(403\)/,
       'and the self-service door refuses it — somebody who could tick their own box is not governed');
   });
 
@@ -265,7 +271,7 @@ describe('f331 (5) — every door refuses the same way', () => {
     const gated = m[1].split(',').map(x => x.trim().replace(/'/g, ''));
     assert.deepEqual(gated.slice().sort(), ['scratch', 'template'],
       'only the two starts that mint a company standard from new wording');
-    assert.ok(!gated.includes('contract'), 'save-as-template carries templateManager, not paperMaker');
+    assert.ok(!gated.includes('contract'), 'the contract start asks newPaperBlock at its own door; its route carries paperMaker (R1-7)');
     /* RE-POINTED 10 Oct 2026 (the pop-ups as drawn): their paper is the
        list's fourth row, and Continue presses the same door for it. */
     const cp = /if \(k === 'cp'\)[^\n]*/.exec(NS);

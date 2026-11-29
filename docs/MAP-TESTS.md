@@ -77,7 +77,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 
 ## PER-PERSON GRANTS (admin-only, on ADMIN_ONLY_USER_FIELDS)
 - A REFUSED CHANGE TO A PERSON SAVES NONE OF IT (bug log batch 5, 27 Oct 2026): f946 (2) (new; red at the parent) — PATCH /api/users/:id is one transaction; a bad signing limit leaves the role and title as they were.
-- f193–f199, f331, f335, new-person-grants verify.
+- f193–f199, f331, f335, new-person-grants verify. Deep Check round 1: f1286-deep-check-* (all nine files).
 
 ## THE FLOW MAP — THE MAP IS PART OF THE PLATFORM (owner, 31 Oct 2026)
 - node --test test/f964-the-map-is-part-of-the-platform.test.js — every CA_PLACES word has its FLOW_MAP row and only places; one hub (document); the spine's stages in order; the page wired (app, core, copilotacts, navmap, brainmap, handbook, both books); the check bites.

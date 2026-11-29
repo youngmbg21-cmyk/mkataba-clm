@@ -1233,6 +1233,21 @@ function signFoldersOf(u) {
   if (v == null || v === '*' || (Array.isArray(v) && !v.length)) return '*';
   return v.map(String);
 }
+/* DOES THIS SAVE SIGN FOR OUR SIDE? (Deep Check R1-2, 29 Nov 2026) The signing limit, the folders a person may
+   sign in and the check before signing asked only of a new signature marked 'session-authenticated', so the same
+   signature sent with any other method word was stored over the limit — and the seal counts route rows and
+   signatures whatever their method (srvSealWanted). Asked as a DIFFERENCE against the stored record: a new
+   signature of ours (not the counterparty's, which arrives down its own link), whatever its method, or a route row
+   of ours newly marked signed. The counterparty's own door is guarded at POST /api/shares/:token/respond. */
+function srvOurSigningAdds(prev, c) {
+  const theirs = x => !x || x.party === 'counterparty' || x.party === 'external';
+  const key = x => `${(x && x.name) || ''}|${(x && x.email) || ''}|${(x && x.at) || ''}`;
+  const had = new Set((Array.isArray(prev && prev.signatures) ? prev.signatures : []).map(key));
+  if ((Array.isArray(c && c.signatures) ? c.signatures : []).some(x => !theirs(x) && !had.has(key(x)))) return true;
+  const was = new Map((Array.isArray(prev && prev.signerPlan) ? prev.signerPlan : []).filter(Boolean).map(x => [String(x.id != null ? x.id : x.order), x]));
+  return (Array.isArray(c && c.signerPlan) ? c.signerPlan : []).some(x => x && x.signed && x.party !== 'counterparty'
+    && !(was.get(String(x.id != null ? x.id : x.order)) || {}).signed);
+}
 function signCapOfRow(u) {
   const raw = u && u.sign_cap;
   if (raw == null || raw === '') return { answered: false, limit: null };
@@ -1449,6 +1464,14 @@ function srvViewerHandOn(target, by) {
       if (a && a.kind === 'member' && (String(a.id || '') === id || (!a.id && String(a.name || '') === String(target.name || '')))) { r.approver = { role: 'admin' }; rules++; } });
     if (rules) setSetting('appSettings', st);
   }
+  /* A STAND-IN WHO CAN NO LONGER ANSWER, AND REQUESTS HELD (Deep Check R1-3, 29 Nov 2026): a colleague's away rule
+     naming them is ended (the absent person answers for themself again; the admin is told below, by name), and
+     the open requests they held go back to the queue — PUT /api/me/away and PATCH /api/intake refuse a Viewer for both. */
+  const at = now();
+  const covered = db.prepare('SELECT user_name FROM away_rules WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?').all(id, awayToday()).map(r => r.user_name).filter(Boolean);
+  /* only rules still running: one already over keeps its "Away ended on its own" line in the trail */
+  db.prepare("UPDATE away_rules SET ended_at=?, ended_how='stand-in made a Viewer' WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?").run(at, id, awayToday());
+  const reqs = db.prepare("UPDATE intake_requests SET assignee_id=NULL, assignee_name=NULL, taken_at=NULL, updated_at=? WHERE assignee_id=? AND status IN ('open','accepted','drafted')").run(at, id).changes;
   let held = 0;
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Signed' AND status!='Declined'").all()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
@@ -1460,6 +1483,8 @@ function srvViewerHandOn(target, by) {
   const parts = [];
   if (people.length) parts.push(`no longer approves or reviews for ${people.join(', ')}`);
   if (rules) parts.push(`${rules} approval rule${rules === 1 ? '' : 's'} naming them now go${rules === 1 ? 'es' : ''} to the admins`);
+  if (covered.length) parts.push(`no longer stands in while ${covered.join(', ')} ${covered.length === 1 ? 'is' : 'are'} away — that cover has ended`);
+  if (reqs) parts.push(`${reqs} request${reqs === 1 ? '' : 's'} they held went back to the queue`);
   if (held) parts.push(`still owns, leads or is named to sign on ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`);
   try { acctRecord(by, target, 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
   return parts.length ? `${who} is now a Viewer: ${parts.join('; ')}.` : '';
@@ -6503,11 +6528,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      MONEY ONLY WHERE MONEY PASSES. A contract carrying no value cannot be over
      anybody's limit, so an unvalued or non-monetary agreement passes. */
   if (signCapOn() && req.user.role !== 'admin') {
-    const inApp = x => x && x.method === 'session-authenticated';
-    const key = x => `${x.name || ''}|${x.email || ''}|${x.at || ''}`;
-    const had = new Set((Array.isArray(prev && prev.signatures) ? prev.signatures : []).filter(inApp).map(key));
-    const fresh = (Array.isArray(c.signatures) ? c.signatures : []).filter(inApp).filter(x => !had.has(key(x)));
-    if (fresh.length) {
+    if (srvOurSigningAdds(prev, c)) {
       const cap = signCapOfRow(req.user);
       /* MEASURED AGAINST THE LARGER OF STORED AND INCOMING (audit, 14 Aug 2026).
          This read `c.value` — the value in the REQUEST — which is the one thing
@@ -6593,11 +6614,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      been refused above by the scope check, so this can take rights away and
      never hand them out. */
   if (signFoldersOn() && req.user.role !== 'admin') {
-    const inApp = x => x && x.method === 'session-authenticated';
-    const key = x => `${x.name || ''}|${x.email || ''}|${x.at || ''}`;
-    const had = new Set((Array.isArray(prev && prev.signatures) ? prev.signatures : []).filter(inApp).map(key));
-    const fresh = (Array.isArray(c.signatures) ? c.signatures : []).filter(inApp).filter(x => !had.has(key(x)));
-    if (fresh.length) {
+    if (srvOurSigningAdds(prev, c)) {
       const allowed = signFoldersOf(req.user);
       if (allowed !== '*' && !allowed.includes(String(c.folder)))
         return res.status(403).json({
@@ -6617,11 +6634,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      POST /api/shares/:token/respond; this is the in-app half, and both ask the
      one function. */
   if (prev && scGate() !== 'off') {
-    const inApp = x => x && x.method === 'session-authenticated';
-    const key = x => `${x.name || ''}|${x.email || ''}|${x.at || ''}`;
-    const had = new Set((Array.isArray(prev.signatures) ? prev.signatures : []).filter(inApp).map(key));
-    const fresh = (Array.isArray(c.signatures) ? c.signatures : []).filter(inApp).filter(x => !had.has(key(x)));
-    if (fresh.length) {
+    if (srvOurSigningAdds(prev, c)) {
       /* WITH ITS SIGNER (4 Oct 2026): the brief that stands for this wording,
          read by the person signing — the card's mandatory last step, now the
          wall's too. The stamp may ride this same save (c.briefRead), so it is
@@ -16561,6 +16574,7 @@ const awayRuleOf = userId => db.prepare(`SELECT * FROM away_rules WHERE user_id=
 /* THE ONE READING: is u the person's stand-in today */
 function awayCovers(u, personId) {
   if (!u || u.id == null || personId == null || personId === '' || String(u.id) === String(personId)) return false;
+  if (u.role && !srvMayAct(u)) return false;   // a Viewer answers for nobody (Deep Check R1-3)
   const t = awayToday();
   return !!db.prepare(`SELECT 1 FROM away_rules WHERE user_id=? AND deputy_id=? AND ended_at IS NULL AND d_from<=? AND d_to>=?`)
     .get(String(personId), String(u.id), t, t);
@@ -20334,6 +20348,9 @@ app.post('/api/findings/:id/send', auth, editor, rlIntake, (req, res) => {
   if (String(to.id) === String(req.user.id)) return res.status(400).json({ error: 'Choose someone other than yourself' });
   if (!fdServe(r, to)) return res.status(409).json({ error: `${to.name || 'They'} cannot see any of the contracts in this finding` });
   const ask = myText(b.ask, 600);
+  /* A QUESTION ASKS FOR AN ANSWER, WHICH A VIEWER CANNOT GIVE (Deep Check R1-4, 29 Nov 2026): the reply route is
+     editor-only, so a question put to a Viewer stayed open and was mailed again for ever. Sending it to read stays open. */
+  if (ask && !srvMayAct(to)) return res.status(400).json({ error: `${to.name || 'They'} is a Viewer and cannot answer a question. Send it to read, or choose a member who edits.`, why: 'viewer', viewerNamed: true });
   const open = db.prepare("SELECT * FROM map_finding_sends WHERE finding_id=? AND to_id=? AND from_id=? AND status='open'").get(r.id, to.id, req.user.id);
   if (open) return res.json({ ok: true, send: fdSendRow(open), again: true });
   const id = 'FS-' + rid(6).toUpperCase();
@@ -20408,7 +20425,15 @@ app.patch('/api/users/:id', auth, (req, res) => {
   /* A NAME IS AN ADMIN'S TO CHANGE (9 Oct 2026): the browser said "Saved" and
      kept it in its own memory only, so a refresh brought the old name back. */
   const hasName = b.name !== undefined;
-  if (!hasRole && !hasValues && !hasTitle && !hasCap && !hasChecked && !hasReviewer && !hasOverseer && !hasSa && !hasClear2 && !hasPaper && !hasReFile && !hasHold && !hasStd && !hasName)
+  /* ONE LIST OF WHAT THIS ROUTE CHANGES (Deep Check R1-1, 29 Nov 2026): the self-service check below listed the
+     admin's fields by hand and left out decideStandards, so an Editor ticked their own grant by sending it with
+     their title. Both checks now read this one list: a field added here is an admin's unless it is a title or name. */
+  const asked = { role: hasRole, values: hasValues, title: hasTitle, cap: hasCap, checked: hasChecked, reviewer: hasReviewer,
+    overseer: hasOverseer, sa: hasSa, clear2: hasClear2, paper: hasPaper, reFile: hasReFile, hold: hasHold, std: hasStd, name: hasName };
+  const SELF_FIELDS = ['title', 'name'];
+  const askedAny = Object.values(asked).some(Boolean);
+  const askedAdminOnly = Object.keys(asked).some(k => asked[k] && !SELF_FIELDS.includes(k));
+  if (!askedAny)
     return res.status(400).json({ error: 'Nothing to change' });
   const self = req.params.id === req.user.id;
   /* Only a title — and, since the gaps of 18 Oct 2026 (round 24 "One sheet":
@@ -20417,7 +20442,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
      and every change of one is recorded in the trail (acctRecord). An admin's
      change of someone else's name stays as it was. */
   if (req.user.role !== 'admin'
-    && !(self && (hasTitle || hasName) && !hasRole && !hasValues && !hasCap && !hasChecked && !hasReviewer && !hasOverseer && !hasSa && !hasClear2 && !hasPaper && !hasReFile && !hasHold))
+    && !(self && (hasTitle || hasName) && !askedAdminOnly))
     return res.status(403).json({ error: 'Admin access required' });
   if (userPrefs(req.user).mustChangePassword)
     return res.status(403).json({ error: 'Set your own password before making changes', mustChangePassword: true });
@@ -30310,7 +30335,7 @@ function tplNegotiatedClauses(c) {
    into the signature block it was, rather than copied as wording and signed
    twice. */
 const TPL_SIG_PARA = /<p><strong>Signed for ([^<]{1,160})<\/strong><br>Name: <span class="hati-field">full name<\/span><br>Title: <span class="hati-field">job title<\/span><br>Signature: <span class="hati-field">signature<\/span><\/p>/g;
-app.post('/api/contracts/:id/save-as-template', auth, templateManager, passwordCurrent, (req, res) => {
+app.post('/api/contracts/:id/save-as-template', auth, paperMaker, passwordCurrent, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   let c; try { c = JSON.parse(row.json); } catch (_) { return res.status(500).json({ error: 'The contract record could not be read' }); }

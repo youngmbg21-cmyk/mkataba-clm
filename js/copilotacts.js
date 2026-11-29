@@ -53,6 +53,13 @@ function caPeople(c){
 function caPeopleFor(c){
   const ref = c ? caRef(c) : '';
   return caPeople(c).map(p => {
+    /* A VIEWER CANNOT ANSWER A HAND-OFF (Deep Check R1-6; owner, 29 Nov 2026: "grey Viewers out"): every list here
+       ends in a pass (Jambo's @ send, the Send screen's "a colleague", the Handover pack's To), which the server
+       refuses a Viewer — offered greyed with the reason, never live */
+    if (p.kind === 'colleague' && typeof mayActOn === 'function' && typeof getUsers === 'function'){
+      let v = null; try { v = (getUsers() || []).find(x => x && String(x.id) === p.id) || null; } catch (_){ v = null; }
+      if (v && !mayActOn(null, v)) return Object.assign({}, p, { why: _caT('ca_is_viewer') });
+    }
     if (p.kind !== 'colleague' || !c || !c.folder || typeof canAccessFolder !== 'function' || typeof getUsers !== 'function') return p;
     let u = null; try { u = (getUsers() || []).find(x => x && String(x.id) === p.id) || null; } catch (_){ u = null; }
     let ok = true; try { ok = !u || canAccessFolder(c.folder, u); } catch (_){ ok = true; }
@@ -494,6 +501,11 @@ function caSendBlock(a){
   if (!c) return { why: _caT('ca_send_which'), fix: '' };
   if (a.person.kind === 'theirs') return { why: _caT('ca_send_theirs', { who: a.person.name }), fix: 'sendscreen' };
   if (typeof canEdit === 'function' && !canEdit()) return { why: _caT('ca_send_viewer'), fix: '' };
+  /* …and a colleague named in full who is a Viewer (Deep Check R1-6): said before the press, never the server's 400 */
+  if (a.person.kind === 'colleague' && typeof mayActOn === 'function' && typeof getUsers === 'function'){
+    let v = null; try { v = (getUsers() || []).find(x => x && String(x.id) === String(a.person.id)) || null; } catch (_){ v = null; }
+    if (v && !mayActOn(null, v)) return { why: _caT('ca_send_to_viewer', { who: a.person.name || v.name || '' }), fix: '' };
+  }
   return null;
 }
 function caCardHtml(a, i){
@@ -2074,7 +2086,9 @@ function caSlashRows(w, opts = {}){
    before anything else, and the rows answer: Amend ›  opens that agreement's own Amend question with the change already
    said (pd2AmAskOpen), Create request › opens the Send screen with nothing of the paper going (purpose 'status') and the
    request as the note. A Viewer is offered none of the four (`write`). */
-const CA_CMDS = [{ k: 'prepare', one: true }, { k: 'check', one: true, nb: true }, { k: 'handover', one: true }, { k: 'request', one: true, lead: true, write: true },
+/* `write`: an act the server refuses a Viewer (Deep Check R1-5: Check against and Handover pack's Send are editor-only
+   too, so a Viewer is not offered them; the owner ruled 29 Nov 2026 that Check against stays an editor's) */
+const CA_CMDS = [{ k: 'prepare', one: true }, { k: 'check', one: true, nb: true, write: true }, { k: 'handover', one: true, write: true }, { k: 'request', one: true, lead: true, write: true },
   { k: 'changed', act: true }, { k: 'chase', act: true, write: true }, { k: 'amend', lead: true, write: true }, { k: 'approve', act: true, write: true }];
 const CA_CMD_ROWS_MAX = 8;
 const CA_CMD_NB_MAX = 6;
@@ -3180,6 +3194,9 @@ function caCmdAmnCreate(A, idxs){
 /* the two LEAD commands, finished in words: read before anything else in every box (caAskAnywhere, jlAsk, intelAsk) */
 function caCmdTyped(text, host){
   const t = String(text || '').trim();
+  /* A VIEWER TYPES NO ACT (Deep Check R1-5): the commands typed in words skip the "/" list, so the same wall is asked
+     here — one plain line and Ask an admin, never Jambo's busy turn ending in the server's refusal */
+  if (typeof canEdit === 'function' && !canEdit() && caCmdTypedWrite(t)){ caCmdViewerWall(); return true; }
   /* "what's changed since Monday" / "in the last 30 days" / "/changed 30": What's changed for that period, in any box */
   { const p = caCmdChgPeriodOf(t); if (p != null){ caCmdChanged(host || caCmdHostOf(null), p, t); return true; } }
   /* while the Amend many card is the newest answer, the box tells Jambo how to change its wording ("/" stays a command) */
@@ -3202,6 +3219,19 @@ function caCmdTyped(text, host){
     }
   }
   return false;
+}
+/* the typed command a Viewer may not run: a write command named by its "/" word, or Amend many / Email request led in words */
+function caCmdTypedWrite(t){
+  const low = String(t || '').trim().toLowerCase(); if (!low) return false;
+  const m = /^\/(\S+)/.exec(low);
+  if (m) return CA_CMDS.some(x => x.write && caCmdWord(x.k).slice(1).toLowerCase() === m[1]);
+  return ['amend', 'request'].some(k => [_caT('ca_cmd_lead_' + k), k === 'amend' ? 'Amend many:' : 'Email request:']
+    .some(L => L && low.startsWith(String(L).toLowerCase())));
+}
+function caCmdViewerWall(){
+  if (typeof toast !== 'function') return;
+  const W = draftWallSay();
+  toast(_caT('viewer_reads_only'), 'warn', { action: { label: W.ask, onClick(){ draftWallSend(); } } });
 }
 /* each row's door, delegated once (the rows are drawn in moved turns) */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._caCmdWired){
