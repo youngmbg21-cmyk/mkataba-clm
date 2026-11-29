@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9 — R9-9 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-9-fold-before-refused-send.test.js
+/* DEEP CHECK ROUND 9 — R9-9 (found and FIXED 29 Nov 2026, "Deep Check: fix round 9"; the fold is held — undone on a refusal, said once it reached them). Run: node --test test/f1298-deep-check-r9-9-fold-before-refused-send.test.js
    THE PROMISE: our own paper goes out clean the FIRST time — our fixes are folded into the wording "before it was
    sent" (negoFoldOwnFirstSend's own History line); "a send that throws moves nothing" (D1).
    THE FAULT: the Send screen folds and saves BEFORE it asks the route, and nothing puts it back when the route refuses
@@ -12,7 +12,7 @@ const path = require('node:path');
 const CORE = fs.readFileSync(path.join(__dirname, '..', 'js', 'core.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 test('R9-9 a refused first send does not leave our fixes folded', () => {
-  const fold = CORE.indexOf("typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend(c)){");
+  const fold = CORE.indexOf("typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend(c, { hold:foldHold })){");
   assert.ok(fold > 0, 'the Send screen folds');
   const post = CORE.indexOf("await api('shares','POST',{ payload:payloadObj, channel:ch", fold);
   assert.ok(post > fold, 'the route is asked after the fold');

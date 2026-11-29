@@ -859,6 +859,9 @@ addColumnIfMissing('shares', 'party_id', 'TEXT');
    no account, no payload, nothing to press — so every route that hands out a
    contract's working copy must refuse it by name. See srvDealStands. */
 const SHARE_PURPOSES = ['negotiate', 'sign', 'view', 'history', 'advise', 'status'];
+/* what each kind of link is called on the contract's History (Deep Check R9-7) */
+const SHARE_KIND_WORD = { negotiate: 'Negotiation', sign: 'Signing', view: 'Read-only', history: 'Negotiation history',
+  advise: 'Adviser', status: 'Status page' };
 const sharePurposeOf = s => String((s && s.purpose) || 'negotiate');
 const shareIsViewOnly = s => sharePurposeOf(s) === 'view';
 const shareIsStatus = s => sharePurposeOf(s) === 'status';
@@ -2950,8 +2953,8 @@ async function hoMailFile(req, c, ho, to, note) {
   const b64 = row ? String(row.data || '').replace(/^data:[^,]*,/, '') : '';
   if (!b64) return { sent: false, detail: 'The agreed Word file is not on the server any more, so nothing was sent.' };
   const L = langForEmail(to.email);
-  const vars = { who: req.user.name || '', org: ((getSetting('org') || {}).name) || 'HaTi', name: c.name || contractRef(c),
-    them: to.name || '' };
+  const vars = { who: req.user.name || '', org: ((getSetting('org') || {}).name) || 'HaTi', name: srvTheirNameOf(c.id, c.name) || contractRef(c),
+    them: to.name || '' };   /* a code-named deal by its code (Deep Check R9-13) */
   const body = [
     tFor(L, 'mail_ho_line', vars),
     note ? `\n${tFor(L, 'mail_ho_note', { who: vars.who })}\n${String(note).slice(0, 1000)}` : '',
@@ -19800,7 +19803,8 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     if (!to) return res.json({ ok: false, reason: 'no-address', emailSent: false, emailConfigured: EMAIL_ON(), outbox: false,
       emailError: 'The agreed wording was downloaded and sent by hand, so HaTi has no address to chase. Send it again from here to give it one.' });
     const L = langForEmail(to.email);
-    const vars = { name: c.name || ref, who: me.name, day: hoDay(ho.at), them: to.name || '' };
+    /* a code-named deal is named by its code in every letter to them (Deep Check R9-13, as R3-7) */
+    const vars = { name: srvTheirNameOf(c.id, c.name) || ref, who: me.name, day: hoDay(ho.at), them: to.name || '' };
     const r = await sendEmail(to.email, tFor(L, 'mail_ho_chase_subject', vars),
       `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ho_chase_line', vars)}\n\n${tFor(L, 'mail_ho_replies', { who: me.name })}`,
       `handover chase: ${ref}`, { replyTo: mailReplyFor(req, null, c) });
@@ -19873,7 +19877,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
       emailError: 'The agreed wording was downloaded and sent by hand, so HaTi has no address to write to. Send them the differences yourself.' };
     if (to) {
       const L = langForEmail(to.email);
-      const vars = { name: c.name || ref, who: me.name, day: hoDay(ho.at) };
+      const vars = { name: srvTheirNameOf(c.id, c.name) || ref, who: me.name, day: hoDay(ho.at) };   /* R9-13 */
       report = mailReport(await sendEmail(to.email, tFor(L, both ? 'mail_ho_raise_subject' : 'mail_ho_back_subject', vars),
         `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, both ? 'mail_ho_raise_line' : 'mail_ho_back_line', vars)}\n\n${lines.join('\n\n')}\n\n${tFor(L, 'mail_ho_replies', { who: me.name })}`,
         `handover ${both ? 'raise' : 'send back'}: ${ref}`, { replyTo: mailReplyFor(req, null, c) }));
@@ -20007,7 +20011,7 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
      sentence for that case rather than a blank in the first one; the worklist
      draws Chase on a dated obligation and an undated one alike, and both are
      legitimate things to ask about. */
-  if (firm) vars.first = dayWords(String(o.chasedAt || '').slice(0, 10));
+  if (firm) vars.first = dayWords(String(o.chaseMailedAt || o.chasedAt || '').slice(0, 10));   /* the letter that left (R9-15) */
   /* NOT YET DUE IS "IS DUE ON", NEVER "WAS DUE ON" (B11, 8 Oct 2026): chasing
      early is allowed, and the sentence says what is true on the day it goes. */
   const soon = !!(o.due && String(o.due).slice(0, 10) > now().slice(0, 10));
@@ -20053,8 +20057,10 @@ app.get('/api/contracts/:id/chase-preview', auth, (req, res) => {
   const who = srvChaseTo(c, q.contactId);
   const to = who ? who.to : '';
   if (!/.+@.+\..+/.test(to)) return res.json({ ok: false, reason: q.contactId ? 'contact' : 'no-address', to: null });
-  const m = srvChaseMail(req, c, o, to, { firm: q.firm === '1' || q.firm === 'true' });
-  res.json({ ok: true, to, subject: m.subject, body: m.body, parts: m.parts, link: m.link });
+  /* the letter shown is the letter the chase sends: firmer only after a first that left (R9-15) */
+  const firm = !!o.chaseMailedAt;
+  const m = srvChaseMail(req, c, o, to, { firm });
+  res.json({ ok: true, to, firm, subject: m.subject, body: m.body, parts: m.parts, link: m.link });
 });
 app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
   const b = req.body || {};
@@ -20081,8 +20087,31 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
       emailSent: false, emailConfigured: EMAIL_ON(), outbox: false,
       emailError: 'There is no email address on file for the counterparty, so no message was sent. Add one on Key terms.' });
   const note = typeof b.note === 'string' ? clean(b.note).slice(0, CHASE_NOTE_MAX) : '';
-  const r = await srvChaseSend(req, c, o, to, { firm: !!b.firm, note });
-  res.json({ ok: true, to, ...mailReport(r) });
+  /* THE FIRMER LETTER QUOTES ONLY A LETTER THAT LEFT (Deep Check R9-15): "firm" came from the request, and the page's
+     stamp (`chasedAt`, the person's own record that they chased, written whatever the mail does — f255) was what the
+     firmer letter quoted, so a refused first chase was followed by "We wrote to you on …" about a letter that never
+     left. Now the firmer letter is sent only where this server stamped a first letter as delivered (`chaseMailedAt`),
+     and quotes that day; the route stamps it, and says the email in History, once the provider took it — returned so
+     the page's copy keeps them. */
+  const firm = !!o.chaseMailedAt;
+  const r = await srvChaseSend(req, c, o, to, { firm, note });
+  let stamp = null, trailLine = null;
+  if (r && r.sent) {
+    try {
+      const row2 = db.prepare('SELECT json FROM contracts WHERE id=?').get(req.params.id);
+      const cj = row2 ? JSON.parse(row2.json) : null;
+      const o2 = cj && (cj.obligations || []).find(x => x && String(x.id) === String(o.id));
+      if (o2) {
+        const by = String((req.user && req.user.name) || '');
+        stamp = firm ? { chaseFirmMailedAt: now().slice(0, 10) } : { chaseMailedAt: now().slice(0, 10) };
+        Object.assign(o2, stamp);
+        trailLine = { action: 'Obligation', detail: `${firm ? 'Firmer chase' : 'Chase'} emailed to ${to}: ${o2.desc || ''}` };
+        cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: by || 'System', ...trailLine }]);
+        db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), req.params.id);
+      }
+    } catch (_) { stamp = null; trailLine = null; }
+  }
+  res.json({ ok: true, to, firm, stamp: stamp || undefined, trailLine: trailLine || undefined, ...mailReport(r) });
 });
 
 /* ---------- "SOMEBODY NAMED YOU IN A NOTE" (owner-asked 2 Sep 2026) ----------
@@ -21835,7 +21864,7 @@ function shareState(s) {
       catch (_) { return 'changes'; }
     }
     if (shareExpired(s)) return 'expired';
-    return s.first_opened_at ? 'opened' : 'sent';
+    return s.first_opened_at ? 'opened' : shareNotSentState(s) || 'sent';
   }
   if (s.response) {
     try { const a = JSON.parse(s.response).action;
@@ -21844,7 +21873,18 @@ function shareState(s) {
   }
   if (shareExpired(s)) return 'expired';
   if (s.first_opened_at) return 'opened';
-  return 'sent';
+  return shareNotSentState(s) || 'sent';
+}
+/* "SENT" MEANS SENT (Deep Check R9-10): a link mailed by us (email, Word file) whose mail never left is not 'sent' —
+   'unsent' when the provider refused it or it waits in the outbox (send_error), 'held' when it is a signing link
+   waiting for its signer's turn. A link made to be copied or sent by WhatsApp is the sender's own hand-over: 'sent'. */
+function shareNotSentState(s) {
+  if (!s || s.sent_at || !['email', 'word'].includes(s.channel || 'link')) return null;
+  if (s.send_error) return 'unsent';
+  if (sharePurposeOf(s) === 'sign' && s.signer_id) {
+    try { const t = signerTurn(s.contract_id, s.signer_id); if (!t.ok && t.reason === 'awaiting') return 'held'; } catch (_) { return null; }
+  }
+  return null;
 }
 function shareInfo(s) {
   let r = null; try { r = s.response ? JSON.parse(s.response) : null; } catch (_) {}
@@ -22759,7 +22799,10 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   const shareId = (payload.contract && payload.contract.id) || null;
-  if (shareId && !idInScope(folderScopeFor(req.user), shareId)) return res.status(404).json({ error: 'Contract not found' });
+  /* A SEND IS ABOUT A CONTRACT WE HOLD (Deep Check R9-16): one naming none, or an id not on this server, went to any
+     address under our name with no check asked and no line on any record. Refused before anything is stored or mailed. */
+  if (!shareId) return res.status(400).json({ error: 'A send names the contract it is about.' });
+  if (!idInScope(folderScopeFor(req.user), shareId) || !srvStoredContract(shareId)) return res.status(404).json({ error: 'Contract not found' });
   /* ---- WHICH PARTY, AND THE SERVER IS THE WALL (22 Sep 2026) ----
      Read off the STORED contract, never taken on the body's word: the id has
      to name a party this contract really has, and a party recorded as SIGNS
@@ -22851,6 +22894,8 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
   const email = String(rec.email || '').trim().toLowerCase();
   const phone = String(rec.phone || '').replace(/[^\d+]/g, '');
   if (ch === 'email' && !/.+@.+\..+/.test(email)) return res.status(400).json({ error: 'A valid recipient email is required to send by email' });
+  /* the Word file is an email with the file attached: it needs an address too (Deep Check R9-6) */
+  if ({ word: 1 }[ch] && !/.+@.+\..+/.test(email)) return res.status(400).json({ error: 'A valid recipient email is required to send the Word file' });
   if (ch === 'whatsapp' && phone.replace(/\D/g, '').length < 9) return res.status(400).json({ error: 'A valid WhatsApp number (with country code) is required' });
   const days = Math.min(90, Math.max(1, Number(expiryDays) || SHARE_EXPIRY_DEFAULT_DAYS));
   const expires = new Date(Date.now() + days * 86400000).toISOString();
@@ -23187,33 +23232,34 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
     else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
       .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), token);
   }
+  /* EVERY SEND IS ONE LINE, WRITTEN HERE (Deep Check R9-1): the line was skipped when any "Shared" line was under two
+     minutes old, so a second send (another person, the phone) left none — and the page, which writes after this route
+     answers, added a second line for a desktop send. Every send's line is now this route's, returned (`trailLine`) so
+     the page that pressed adds the very same words and the append-only merge sees one line. A link's kind is said by
+     its own word (R9-7). */
+  let trailLine = null;
   if (shareId) {
     try {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(shareId);
       if (row) {
         const cj = JSON.parse(row.json);
         const trail = Array.isArray(cj.audit) ? cj.audit : [];
-        const recent = Date.now() - 120000;
-        const already = trail.some(a => a && /^Shared$/i.test(String(a.action || ''))
-          && Date.parse(a.at || '') >= recent);
         /* a new link to the same address answers their ask for one (round 8) */
         if (email && Array.isArray(cj.linkAsks)){ const left = cj.linkAsks.filter(a => !(a && String(a.email || '').toLowerCase() === String(email).toLowerCase()));
-          if (left.length !== cj.linkAsks.length){ if (left.length) cj.linkAsks = left; else delete cj.linkAsks; if (already) db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), shareId); } }
-        if (!already) {
-          const who = String(rec.name || email || phone || 'a recipient');
-          cj.audit = trail.concat([{
-            at: now(), user: (req.user && req.user.name) || 'System', action: 'Shared',
-            detail: `${purp === 'sign' ? 'Signing' : purp === 'view' ? 'Read-only' : 'Negotiation'} ${({ word: 'Word file' })[ch] || 'link'}${
-              heldForTurn ? ` for ${who} made — held until their turn to sign`
-              : ['email', 'word'].includes(ch)
-                ? (emailSent ? ` sent to ${who} by email`
-                  : ` for ${who} NOT sent by email — ${emailError || (EMAIL_ON() ? 'the email provider refused the message' : 'email is not set up on this server; the message is in the outbox')}`)
-                : ` made for ${who} to send by ${ch === 'whatsapp' ? 'WhatsApp' : 'link'}`}`,
-          }]);
-          db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), shareId);
-        }
+          if (left.length !== cj.linkAsks.length){ if (left.length) cj.linkAsks = left; else delete cj.linkAsks; } }
+        const who = String(rec.name || email || phone || 'a recipient');
+        trailLine = { at: now(), user: (req.user && req.user.name) || 'System', action: 'Shared',
+          detail: `${SHARE_KIND_WORD[purp] || 'Negotiation'} ${({ word: 'Word file' })[ch] || 'link'}${
+            heldForTurn ? ` for ${who} made — held until their turn to sign`
+            : ['email', 'word'].includes(ch)
+              ? (emailSent ? ` sent to ${who} by email`
+                : ` for ${who} NOT sent by email — ${emailError || (EMAIL_ON() ? 'the email provider refused the message' : 'email is not set up on this server; the message is in the outbox')}`)
+              : ` made for ${who} to send by ${ch === 'whatsapp' ? 'WhatsApp' : 'link'}`}${
+            email && email !== who.toLowerCase() ? ` (${email})` : ''}${String(message || '').trim() ? ' with a message' : ''}` };
+        cj.audit = trail.concat([trailLine]);
+        db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), shareId);
       }
-    } catch (_) { /* the share is made; a missing line must never fail the send */ }
+    } catch (_) { trailLine = null; /* the share is made; a missing line must never fail the send */ }
   }
   res.json({ ok: true, token, link, expiresAt: expires, channel: ch, durable: !!isDurable,
     signerId: signerId || undefined, heldForTurn: signerId ? heldForTurn : undefined,
@@ -23222,6 +23268,8 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
        a sender told "sent" about a round one change lighter has been misled. */
     withheldByReview: req.rvStripped || undefined,
     emailSent, emailConfigured: EMAIL_ON(), emailError,
+    /* the History line this send wrote, word for word (R9-1) */
+    trailLine: trailLine ? { action: trailLine.action, detail: trailLine.detail } : undefined,
     /* What the other side can do now — the browser takes it (reachTake), so a
        deal that was stuck stops reading as stuck the moment its link goes. */
     reach: srvReachOf(shareId) });
@@ -23277,7 +23325,7 @@ app.get('/api/shares/pending', auth, (req, res) => {         // owner side: resp
    declined, is finished; nothing any other link says about it can matter more
    than that, and a person scanning the list is looking for exactly this. Then
    the states that need somebody to act, then the ones that are merely waiting. */
-const SHARE_STATE_PRIORITY = ['signed', 'declined', 'changes', 'opened', 'sent', 'reviewed', 'expired', 'revoked'];
+const SHARE_STATE_PRIORITY = ['signed', 'declined', 'changes', 'opened', 'sent', 'held', 'unsent', 'reviewed', 'expired', 'revoked'];
 /* A share whose returned changes have already been dealt with is finished
    business: the round it raised on the contract has been accepted or rejected.
    Leaving it labelled "changes" kept it on the home page's attention list
@@ -24907,6 +24955,10 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
   if (refuseIfViewOnly(s, res)) return;
   if (!s.durable) return res.status(409).json({ error: 'Only a durable link can be refreshed — create a new share instead' });
   if (s.revoked_at) return res.status(409).json({ error: 'This link was revoked' });
+  /* A ROUND IS NOT SENT ONTO A LINK THAT HAS RUN OUT (Deep Check R9-2): it was mailed "open the same link" and stamped
+     sent, while the link answers "expired". A quiet catch-up changes nothing they can open, so it is left alone. */
+  if (!(req.body || {}).silent && shareExpired(s))
+    return res.status(409).json({ error: 'This link has already run out — send a fresh one instead.', expired: true });
   const { payload } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   if (payload.contract && s.contract_id && payload.contract.id !== s.contract_id)
@@ -25178,6 +25230,10 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
      the one link check's keeping rows are asked — the hold and the desk. */
   { const no = srvLinkRefusal(req, srvStoredContract(s.contract_id), sharePurposeOf(s), { keep: true, contractId: s.contract_id });
     if (no) return res.status(no.status).json(no.body); }
+  /* …AND NOT FOR A DEAL THAT IS OVER, NOR A SIGNING LINK BEFORE ITS TURN (Deep Check R9-14, R9-3): the overnight
+     reminder's own two questions (srvNudgeRefusal), so the press and the sweep never disagree */
+  { const no = srvNudgeRefusal(s);
+    if (no) return res.status(409).json({ error: no, held: /turn/.test(no) || undefined }); }
   const link = shareUrl(req, s.token);
   let emailSent = false, emailError = null;
   if ((s.channel || 'link') === 'email' && s.recipient_email) {
@@ -25194,8 +25250,26 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
     else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
       .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
   }
-  res.json({ ok: true, link, channel: s.channel || 'link', emailSent, emailConfigured: EMAIL_ON(), emailError });
+  /* A REMINDER IS SAID IN HISTORY (Deep Check R9-5), by this route, in what happened; returned for the page that pressed */
+  const trailLine = (s.channel || 'link') === 'email' && s.recipient_email
+    ? srvTrailAdd(s.contract_id, req.user && req.user.name, 'Shared', `Reminder ${emailSent ? 'sent' : 'NOT sent'} to ${s.recipient_name || s.recipient_email} by email${
+      emailSent ? '' : ` — ${emailError || (EMAIL_ON() ? 'the email provider refused the message' : 'email is not set up on this server; the message is in the outbox')}`}`)
+    : null;
+  res.json({ ok: true, link, channel: s.channel || 'link', emailSent, emailConfigured: EMAIL_ON(), emailError,
+    trailLine: trailLine || undefined });
 });
+/* ONE LINE ON A CONTRACT'S HISTORY, written by the server; returns { action, detail } so the page can add the same */
+function srvTrailAdd(contractId, who, action, detail) {
+  if (!contractId) return null;
+  try {
+    const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(contractId));
+    if (!row) return null;
+    const cj = JSON.parse(row.json);
+    cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: who || 'System', action, detail }]);
+    db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(contractId));
+    return { action, detail };
+  } catch (_) { return null; }
+}
 
 // E5-T4: engagement timeline for a contract (owner side)
 app.get('/api/contracts/:id/engagement', auth, (req, res) => {
@@ -26357,9 +26431,11 @@ const SHARE_NUDGE_DAYS = 3;
    facts read off the link and the STORED contract — our asks still waiting on them, by clause name. */
 const srvDayWords = v => { const d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
 function srvReminderMail(s, p, sender, title, unopened) {
-  const cur = s.contract_id ? srvStoredContract(s.contract_id) : null;
-  const waiting = cur && Array.isArray(cur.changes) ? cur.changes.filter(ch => ch && ch.authorSide === 'owner' && ch.status === 'pending' && !ch.withdrawn && !ch.superseded)
-    .map(ch => String(ch.clauseLabel || '').trim()).filter(Boolean) : [];
+  /* WHAT WAITS ON THEM IS ONLY WHAT THEIR LINK CARRIES (Deep Check R9-12): read off the record, the list named a change a
+     reviewer holds back, one a colleague only suggested, one never sent — clause names that never left. Now the asks
+     of ours their own stored copy carries that still stand (srvSignOpenAsks' reading). */
+  const waiting = srvSignOpenAsks(s).filter(ch => ch && !ch.withdrawn && !ch.superseded)
+    .map(ch => String(ch.clauseLabel || '').trim()).filter(Boolean);
   return reminderMailOf({ sender, title, org: p.org || '', cName: (p.contract && p.contract.name) || '', recName: s.recipient_name || '',
     link: shareUrl(null, s.token), expires: s.expires_at ? srvDayWords(s.expires_at) : '', since: srvDayWords(s.sent_at || s.created_at),
     waiting: [...new Set(waiting)], unopened, ...srvMailCodeOf(s.contract_id) });
@@ -26383,18 +26459,38 @@ function runShareNudges() {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(s.contract_id));
       cur = row ? JSON.parse(row.json) : null;
     } catch (_) { cur = null; }
-    if (!cur || isExecutedRow(cur) || cur.status === 'Declined' || cur.archived || (cur.hold && cur.hold.at)) continue;
+    if (!cur || srvNudgeRefusal(s, cur)) continue;
     let p = {}; try { p = JSON.parse(s.payload) || {}; } catch (_) {}
     const cName = (p.contract && p.contract.name) || s.contract_id || 'a contract';
     const L = outsideLookOn() ? srvReminderMail(s, p, p.sharedBy || '', '', true) : null;
-    if (L) sendEmail(s.recipient_email, L.subject, L.body, 'share nudge', { replyTo: mailReplyFor(null, s), html: L.html });
-    else sendEmail(s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
+    const went = L ? sendEmail(s.recipient_email, L.subject, L.body, 'share nudge', { replyTo: mailReplyFor(null, s), html: L.html })
+      : sendEmail(s.recipient_email, `Reminder: "${cName}" is waiting for your review`,
       `${p.sharedBy || 'The sender'} at ${p.org || 'HaTi'} shared "${cName}" with you ${SHARE_NUDGE_DAYS} days ago and it hasn't been opened yet.\n\nReview it here — no account needed:\n${shareUrl(null, s.token)}\n\n${s.expires_at ? `This link expires on ${chaseDayWords(s.expires_at, 'en')}.` : ''}`,
       'share nudge', { replyTo: mailReplyFor(null, s) });
-    db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
+    /* `reminded_at` MEANS A REMINDER WENT (Deep Check R9-4): stamped once the provider took it, or it waits in the outbox
+       of a server with no provider (honest delivery); a refused one is not stamped, so the next sweep tries again. */
+    Promise.resolve(went).then(r => {
+      if (r && (r.sent || r.provider === 'outbox')) db.prepare('UPDATE shares SET reminded_at=? WHERE token=?').run(now(), s.token);
+    }).catch(() => {});
     queued++;
   }
   return queued;
+}
+/* A REMINDER IS NOT SENT (the press and the sweep ask the same, Deep Check R9-3, R9-14): about a deal that is over
+   (signed, declined, archived, held, gone), nor a signing link whose signer's turn has not come — "it goes out when
+   their turn arrives". Returns the reason, or null. */
+function srvNudgeRefusal(s, stored) {
+  const cur = stored || (s && s.contract_id ? srvStoredContract(s.contract_id) : null);
+  if (!cur) return 'This contract is no longer on file, so no reminder goes.';
+  if (isExecutedRow(cur)) return 'This contract is signed, so no reminder goes.';
+  if (cur.status === 'Declined') return 'This contract was declined, so no reminder goes.';
+  if (cur.archived) return 'This contract is archived, so no reminder goes.';
+  if (cur.hold && cur.hold.at) return 'This contract is on hold, so no reminder goes.';
+  if (sharePurposeOf(s) === 'sign' && s.signer_id) {
+    const t = signerTurn(s.contract_id, s.signer_id);
+    if (!t.ok && t.reason === 'awaiting') return 'This signing link is held until their turn to sign — it goes out by itself when the signer before them has signed.';
+  }
+  return null;
 }
 /* WHO OWES THE WORK. The assignee on an obligation is free text — usually a
    colleague's name, sometimes an address. It resolves to a MEMBER record or to

@@ -117,10 +117,13 @@ describe('f241 (2) — every send door goes through the one act', () => {
 
   test('THE PHONE IS A THIRD DOOR and it is closed too', () => {
     const fn = strip(MOB).match(/async function mShareCreate\(\)\{[\s\S]*?\n\}/)[0];
-    assert.match(fn, /window\.contractLeavesDrafting/,
+    /* the desktop's own hand-over, the same one act (Deep Check R9-11): shareHandOver leaves Draft through
+       contractLeavesDrafting, and hands the turn over */
+    assert.match(fn, /window\.shareHandOver/,
       'this sheet posts to /api/shares itself and never saw the dialog');
     assert.match(fn, /persist\(c\)/, 'and saves, because no desktop caller is doing it for it');
-    const at = fn.indexOf('contractLeavesDrafting'), send = fn.indexOf("api('shares'");
+    assert.match(strip(read('js/core.js')).match(/function shareHandOver\([^)]*\)\{[\s\S]*?\n\}/)[0], /contractLeavesDrafting\(c,/);
+    const at = fn.indexOf('shareHandOver'), send = fn.indexOf("api('shares'");
     assert.ok(send > -1 && at > send, 'after the send, so a failure moves nothing');
   });
 

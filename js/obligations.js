@@ -5329,6 +5329,13 @@ async function obligationChase(cid, obId, opts){
   try{
     const body = Object.assign({ obligationId: obId }, firm ? { firm: true } : {}, _o.contactId ? { contactId: String(_o.contactId) } : {}, _o.note ? { note: String(_o.note).slice(0, 600) } : {});
     const r = await api(`contracts/${encodeURIComponent(cid)}/chase`, 'POST', body, _quiet?{quiet:true}:undefined);
+    /* the route stamps which letter really LEFT (chaseMailedAt) and says it in History (Deep Check R9-15): the page's
+       copy takes the very same, so its next save keeps them */
+    if(r && r.emailSent && (r.stamp || r.trailLine)){
+      if(r.stamp) Object.assign(o, r.stamp);
+      if(r.trailLine) logAudit(c, r.trailLine.action || 'Obligation', r.trailLine.detail);
+      persist(c);
+    }
     if(r && r.emailSent){ mail.sent = true; mail.to = r.to || ''; if(!_quiet) toast(i18t('ob_chase_sent', { to: r.to || '' }), 'ok'); }
     else if(r && r.outbox){ mail.outbox = true; if(!_quiet) toast(i18t('ob_chase_outbox'), 'warn'); }
     else { mail.error = String((r && r.emailError) || i18t('ob_chase_failed')); if(!_quiet) toast(mail.error, 'warn'); }

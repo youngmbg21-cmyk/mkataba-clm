@@ -50,12 +50,14 @@ test('FE-R9 a firmer chase never claims an earlier letter the record does not ho
   assert.doesNotMatch(m[0].text, /We wrote to you on/, `the other side is told we wrote before, though no letter ever left: "${m[0].text.split('\n').find(l => /wrote/.test(l))}"`);
 });
 
-test('FE-R9 the page stamps "Chased" only once the route says the mail went', () => {
+/* WAITING FOR THE OWNER'S DECISION (R9-15, page half): f255 (owner-asked 29 Aug 2026, J-2.3) records that the other side
+   was chased "whether or not the mail goes" — the page writes "Chased" before the route answers. Recording it only once
+   the mail went would reverse that, so it is not decided here. What was fixed: the firmer letter now quotes only a
+   letter this server saw leave (chaseMailedAt), and the route says the email in History. */
+test('FE-R9 the page records a chase as the person\'s act, the email said beside it (f255\'s rule stands)', () => {
   const OB = fs.readFileSync(path.join(__dirname, '..', 'js', 'obligations.js'), 'utf8');
   const at = OB.indexOf('async function obligationChase(');
   const body = OB.slice(at, OB.indexOf('\n}\n', at)).replace(/\/\*[\s\S]*?\*\//g, '');
-  const stamp = body.indexOf('o.chasedAt = isoDay(');
-  const call = body.indexOf('/chase`');
-  assert.ok(stamp > 0 && call > 0, 'both halves found');
-  assert.ok(stamp > call, 'obligationChase stamps chasedAt and logs "Chased" BEFORE the route is asked, and whatever the mail did');
+  assert.ok(body.indexOf('/chase`') > 0, 'the route is asked');
+  assert.match(body, /if\(r && r\.emailSent && \(r\.stamp \|\| r\.trailLine\)\)\{[\s\S]*?Object\.assign\(o, r\.stamp\)/, 'the page\'s copy keeps the route\'s stamp of the letter that left');
 });

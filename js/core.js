@@ -680,6 +680,9 @@ const contractStatusDotHtml = c => {
 // contract can be In Review while its shares are in several of these states.
 const SHARE_META = {
   sent:    {get label(){ return i18t('co_sh_sent'); },      dot:'var(--st-gray-dot)',  bg:'var(--st-gray-bg)',  tx:'var(--st-gray-fg)'},
+  /* "sent" means sent (Deep Check R9-10): a mail that never left, and a signing link waiting for its signer's turn */
+  unsent:  {get label(){ return i18t('co_sh_unsent'); },    dot:'var(--st-amber-dot)', bg:'var(--st-amber-bg)', tx:'var(--st-amber-fg)'},
+  held:    {get label(){ return i18t('co_sh_held'); },      dot:'var(--st-steel-dot)', bg:'var(--st-steel-bg)', tx:'var(--st-steel-fg)'},
   opened:  {get label(){ return i18t('co_sh_opened'); },    dot:'var(--st-steel-dot)', bg:'var(--st-steel-bg)', tx:'var(--st-steel-fg)'},
   changes: {get label(){ return i18t('co_sh_changes'); },   dot:'var(--st-amber-dot)', bg:'var(--st-amber-bg)', tx:'var(--st-amber-fg)'},
   accepted:{get label(){ return i18t('co_sh_accepted'); },  dot:'var(--st-green-dot)', bg:'var(--st-green-bg)', tx:'var(--st-green-fg)'},
@@ -5531,7 +5534,7 @@ function sharePurposePickerHtml(c, sel, o={}){
 async function shareSendExtras(c, o){
   const extra=(typeof shareMoreChosen==='function')?shareMoreChosen():[];
   if(!extra.length) return { sent:0, failed:0 };
-  let sent=0, failed=0;
+  let sent=0, failed=0, touched=false;
   for(const p of extra){
     /* A SIGNING LINK BELONGS TO ONE STEP (Deep Check R7-1): an extra address the signing order does not carry is not
        sent a signing link — said by its reason, not counted as a failure */
@@ -5542,14 +5545,19 @@ async function shareSendExtras(c, o){
     try{
       const r=await api('shares','POST',{ payload:o.payloadObj, channel:o.ch, message:o.msg,
         recipient:{ name:p.name, email:p.email, phone:'' },
-        expiryDays:o.expiryDays, durable:o.durable, purpose:o.payloadObj.purpose });
+        expiryDays:o.expiryDays, durable:o.durable, purpose:o.payloadObj.purpose,
+        /* the Word file goes to each of them, as to the first (R9-8: none went at all) */
+        ...(o.file?{ file:o.file }:{}) });
       reachTake(c, r);
-      logAudit(c,'Shared',`Sent to ${p.name||p.email} to ${p.email} via ${o.ch}${
-        o.purposeSel==='sign'?' (signing link)':''}`);
-      sent++;
+      /* "SENT" MEANS SENT (Deep Check R9-8): the line is the route's own, saying what happened (queued, refused, held,
+         sent), and only a send that reached them counts as sent */
+      if(r && r.trailLine) logAudit(c, r.trailLine.action||'Shared', r.trailLine.detail);
+      const reached=o.ch==='link' || o.ch==='whatsapp' || !!(r && (r.emailSent || r.alreadySentAt || r.heldForTurn));
+      if(reached) sent++; else failed++;
+      touched=true;
     }catch(_){ failed++; }
   }
-  if(sent) persist(c);
+  if(touched) persist(c);
   /* A CAP OR A FAILURE IS A FACT, NEVER A SILENT TRIM. */
   if(failed) toast(i18tn('co_more_failed',failed,{n:failed}),'warn');
   else if(sent) toast(i18tn('co_more_sent',sent,{n:sent}),'ok');
@@ -8291,7 +8299,9 @@ async function reshareToLastRecipient(c, opts={}){
       || (c.negotiation && c.negotiation.turnAt)));
     const reached=held || (ch==='email'||ch==='word' ? !!r.emailSent : true);
     if(reached) contractLeavesDrafting(c, `sent to ${who}`);
-    logAudit(c,'Shared',detail+stranded+(reached?'':' — nothing was handed over'));
+    /* a NEW link's line is the route's own, word for word (R9-1): one line a send; a stranded copy keeps its warning */
+    logAudit(c,'Shared',(!reused && !stranded && r && r.trailLine) ? r.trailLine.detail
+      : detail+stranded+(reached?'':' — nothing was handed over'));
     persist(c);
     return { share:r, recipient:last, reused:!!reused, delivered, quiet, channel:ch, reached,
              turnMail, outbox:!!r.outbox,
@@ -8649,19 +8659,28 @@ async function issueSigningRouteLinks(c){
      the first share request reads it back. */
   try{ await ensureFull(c); }catch(_){}
   /* the first send of our own paper goes out clean (negoFoldOwnFirstSend), on disk before the links are made */
-  if(typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend(c)) persist(c);
+  /* …and put back if no link could be made (Deep Check R9-9): said in History only once a link exists */
+  const foldHold={};
+  if(typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend(c, { hold:foldHold })) persist(c);
   try{ await flushSaves(); }catch(_){}
   const docHash=await sha256(canonicalDoc(c));
   if(c.status!=='Signed'){ const v=captureVersion(c,'Sent for signature',null,{auto:true}); if(v) persist(c); }
   const links=[];
-  for(const s of cps){
-    const payload=buildSharePayload(c, docHash, null, { purpose:'sign' });
-    const r=await api('shares','POST',{ payload, channel:'email',
-      recipient:{ name:s.name, email:s.email }, expiryDays:30, durable:false,
-      purpose:'sign', signerId:s.id });
-    reachTake(c, r);
-    links.push({ signer:s, ...r });
+  try{
+    for(const s of cps){
+      const payload=buildSharePayload(c, docHash, null, { purpose:'sign' });
+      const r=await api('shares','POST',{ payload, channel:'email',
+        recipient:{ name:s.name, email:s.email }, expiryDays:30, durable:false,
+        purpose:'sign', signerId:s.id });
+      reachTake(c, r);
+      links.push({ signer:s, ...r });
+    }
+  }catch(e){
+    if(!links.length && foldHold.undo && foldHold.undo()) persist(c);
+    else if(foldHold.say) foldHold.say();
+    throw e;
   }
+  if(foldHold.say) foldHold.say();
   /* One audit line for the act, naming what actually went and what is held —
      "3 links created" hides exactly the fact the route exists to record. */
   /* And the round closes, as every signing door closes it — see
@@ -8864,6 +8883,28 @@ function shareFillModal(html){
    each opening lowers it (openShareModal) */
 let _shNoteTyped=false;
 if(typeof document!=='undefined') document.addEventListener('input',e=>{ if(e.isTrusted&&e.target&&e.target.id==='sh-summary') _shNoteTyped=true; });
+/* WHAT A SEND THAT REACHED THEM DOES, ONCE, FOR EVERY DOOR (Deep Check R9-11: the phone's send only left Draft — the
+   turn stayed ours and no version "as it went out" was kept). The Send screen and the phone's sheet both call it, and
+   only once the send reached them ("sent" means sent, D1).
+     · THE DRAFT AS IT WENT OUT, on the version list a person reads ("go back to what we sent them on Tuesday");
+       captureVersion refuses a no-change capture, so sending twice without editing does not file two.
+     · THEIR MOVE NOW: negoHandOver is idempotent (null if the turn is already theirs). A signing link is not a
+       negotiating turn.
+     · A SIGNING LINK CLOSES THE ROUND, like Ready to sign (negoRoundClosesForSigning refuses anything undecided).
+     · NOT A DRAFT once it is with the other side (contractLeavesDrafting, one act). */
+function shareHandOver(c, o={}){
+  if(!c) return false;
+  const by=(typeof currentUser==='function' && currentUser()) ? currentUser().name : undefined;
+  if(c.status!=='Signed' && window.captureVersion)
+    captureVersion(c, `Sent to ${o.who||'them'}${o.purpose==='sign'?' for signature':''}`, by, { auto:true, listed:true });
+  if(o.purpose!=='sign' && c.status!=='Signed' && window.negoHandOver){
+    try{ negoHandOver(c, { to:'counterparty', by }); }catch(_){}
+  }
+  if(o.purpose==='sign' && window.negoRoundClosesForSigning){
+    try{ negoRoundClosesForSigning(c, by); }catch(_){}
+  }
+  return contractLeavesDrafting(c, `sent to ${o.who||'them'}`);
+}
 async function openShareModal(c, opts={}){
   /* the Send screen opens for who may act; a Viewer is told why at the door, never at the end of a form (Round C) */
   if(typeof mayActOn==='function' && !mayActOn(c)){ toast(i18t('viewer_reads_only'),'warn'); return; }
@@ -9910,7 +9951,10 @@ async function openShareModal(c, opts={}){
       /* OUR OWN PAPER GOES OUT CLEAN THE FIRST TIME (owner, 12 Nov 2026): on the first send of our paper our fixes
          become the wording they see (negoFoldOwnFirstSend refuses wherever any doubt stands); the wording moved, so
          its fingerprint and the copy are taken again, and the record is on disk before the link is made */
-      if(payloadObj.purpose!=='advise' && payloadObj.purpose!=='colleague' && typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend(c)){
+      /* …put back when the route refuses (R9-9): said in History once the send reached them (handOver) */
+      const foldHold={};
+      const unfold=()=>{ if(foldHold.undo && foldHold.undo()){ persist(c); try{ flushSaves(); }catch(_){} } };
+      if(payloadObj.purpose!=='advise' && payloadObj.purpose!=='colleague' && typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend(c, { hold:foldHold })){
         const pc=payloadObj.purposeChosen;
         docHash=await sha256(canonicalDoc(c));
         payloadObj=buildSharePayload(c, docHash, null, { purpose:payloadObj.purpose });
@@ -9960,7 +10004,7 @@ async function openShareModal(c, opts={}){
                  share a domain. */
               partyId:(pyPick&&pyPick.id)||undefined });
       }
-      catch(e){ toast(e.message,'err'); return false; }
+      catch(e){ unfold(); toast(e.message,'err'); return false; }
       reachTake(c, r);
       reuseNote = reuse ? `<div style="border:1px solid var(--color-divider);background:var(--st-steel-bg);border-radius:var(--radius);padding:10px var(--s-3);font-size:var(--t-meta);line-height:1.55;color:var(--st-steel-fg);margin-bottom:var(--s-2)">
         <b>${i18t('co_already_had_link',{who:esc(name||email)})}</b>
@@ -10078,29 +10122,10 @@ async function openShareModal(c, opts={}){
       let handed=false;
       const handOver=async(line)=>{
         if(handed) return; handed=true;
-        /* THE DRAFT AS IT WENT OUT, on the version list a person reads.
-           "Go back to what we sent them on Tuesday" is the commonest thing anyone
-           wants from a version list; captureVersion refuses a no-change capture,
-           so sending twice without editing does not file two. */
-        if(c.status!=='Signed' && window.captureVersion)
-          captureVersion(c, `Sent to ${rcptLabel}${payloadObj.purpose==='sign'?' for signature':''}`,
-            currentUser()?.name, { auto:true, listed:true });
-        /* AND IT IS THEIR MOVE NOW. negoHandOver is idempotent and returns null
-           if the turn is already theirs, so the room's send and this one cannot
-           fight. A signing link is excluded — a signature request is not a
-           negotiating turn. */
-        if(payloadObj.purpose!=='sign' && c.status!=='Signed' && window.negoHandOver){
-          try{ negoHandOver(c, { to:'counterparty', by:currentUser()?.name }); }catch(_){}
-        }
-        /* A SIGNING LINK CLOSES THE ROUND, like Ready to sign and the outside
-           hand-over (4 Oct 2026). negoRoundClosesForSigning asks
-           negoAdvanceRound, which refuses anything still undecided. */
-        if(payloadObj.purpose==='sign' && window.negoRoundClosesForSigning){
-          try{ negoRoundClosesForSigning(c, currentUser()?.name); }catch(_){}
-        }
-        /* ONE ACT, TWO DOORS — see contractLeavesDrafting. It is not a draft
-           once it is with the other side. */
-        contractLeavesDrafting(c, `sent to ${rcptLabel}`);
+        /* the version as it went out, their move, the signing round closed, out of Draft: ONE hand-over the phone
+           shares (shareHandOver, R9-11) */
+        shareHandOver(c, { purpose:payloadObj.purpose, who:rcptLabel });
+        if(foldHold.say) foldHold.say();   /* the clean copy is said once it reached them (R9-9) */
         logAudit(c,'Shared',line);
         persist(c); renderAuditSection(c);
         refreshShareOverview(); renderSharesSection(c);
@@ -10109,7 +10134,7 @@ async function openShareModal(c, opts={}){
            landed: a round nobody received is not a round to copy to three more
            people. */
         await shareSendExtras(c, { ch, msg, payloadObj, purposeSel,
-          expiryDays:Number(fval('sh-exp'))||14, durable:wantDurable });
+          expiryDays:Number(fval('sh-exp'))||14, durable:wantDurable, file:wordFile||undefined });
         if(typeof opts.onSent==='function')
           try{ opts.onSent({ channel:ch, recipient:rcptLabel, link:r.link||null,
             emailSent:!!r.emailSent, emailConfigured:!!r.emailConfigured }); }catch(e){}
@@ -10120,11 +10145,14 @@ async function openShareModal(c, opts={}){
         if(ch==='link'&&r.link){ try{ await navigator.clipboard.writeText(r.link); }catch(_){} }
         /* what the confirmation after Send says (round 11's gaps, second pass) */
         _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt) };
-        await handOver(`${reuse?`Published to ${rcptLabel}'s existing link`:`Sent to ${rcptLabel}`}${addr} via ${ch==='link'?'link':ch}${purposeSel==='sign'?' (signing link)':''}${msg?' with a message':''}`);
+        /* a new link's line is the route's own, word for word, so History holds one line a send (R9-1) */
+        await handOver((!reuse && r.trailLine) ? r.trailLine.detail
+          : `${reuse?`Published to ${rcptLabel}'s existing link`:`Sent to ${rcptLabel}`}${addr} via ${ch==='link'?'link':ch}${purposeSel==='sign'?' (signing link)':''}${msg?' with a message':''}`);
         return true;
       }
       const queued=r.emailConfigured===false;
-      logAudit(c,'Shared',`${ch==='word'?'Word file':'Link'} for ${rcptLabel}${addr} NOT sent — ${queued
+      logAudit(c,'Shared',(!reuse && r.trailLine) ? r.trailLine.detail
+        : `${ch==='word'?'Word file':'Link'} for ${rcptLabel}${addr} NOT sent — ${queued
         ? 'email is not set up on this server; the message is waiting in the outbox'
         : (r.emailError||'the mail provider refused it')}${purposeSel==='sign'?' (signing link)':''}. Nothing was handed over.`);
       persist(c); renderAuditSection(c);
@@ -10305,9 +10333,18 @@ function reshareNotSentModal(c, out, who){
 
    Returns null when there is nothing worth saying: no share, an anonymous
    copy-link (nobody to have seen it), or a contract already executed. */
+/* "SENT" MEANS SENT (Deep Check R9-10): did this link reach them? A link HaTi mails (email, Word file) reached them
+   only when its mail left — not while it waits in the outbox, was refused, or is held for its signer's turn (the
+   server's 'unsent' / 'held'); a link made to be copied or sent by WhatsApp is the sender's own hand-over. */
+function shareWent(s){
+  if(!s) return false;
+  if(s.sentAt || s.firstOpenedAt || s.respondedAt) return true;
+  if(!['email','word'].includes(s.channel||'link')) return true;
+  return !(s.state==='unsent' || s.state==='held' || s.sendError);
+}
 function counterpartySeenState(c, shares){
   if(!c || c.status==='Signed') return null;
-  const live=(shares||[]).filter(s=>!s.revokedAt && s.state!=='expired'
+  const live=(shares||[]).filter(s=>!s.revokedAt && s.state!=='expired' && shareWent(s)
     && (s.recipientEmail||s.recipientPhone||s.recipientName));
   if(!live.length) return null;
   const latest=live.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0];
@@ -10365,7 +10402,7 @@ function counterpartySeenHtml(c, shares){
    the last light; nothing here is a second source of truth. */
 function shareJourneyState(c, shares){
   if(!c) return null;
-  const live=(shares||[]).filter(s=>s&&!s.revokedAt&&s.state!=='revoked'&&s.state!=='expired');
+  const live=(shares||[]).filter(s=>s&&!s.revokedAt&&s.state!=='revoked'&&s.state!=='expired'&&shareWent(s));   /* R9-10 */
   if(!live.length) return null;
   const latest=live.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0];
   const who=latest.recipientName||latest.recipientEmail||latest.recipientPhone||'the counterparty';
@@ -10487,7 +10524,7 @@ async function renderSharesSection(c){
   if(!shares.length){ host.innerHTML=''; told(); return; }
   const esc=s=>String(s==null?'':s).replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
   const chLabel={email:'Email',whatsapp:'WhatsApp',link:'Link'};
-  const live=s=>s.state==='sent'||s.state==='opened';
+  const live=s=>s.state==='sent'||s.state==='opened'||s.state==='unsent'||s.state==='held';
   host.innerHTML=`<div class="px-5 py-4">
     ${''/* WO N4: the four-light journey replaced the single seen-state
          sentence here; counterpartySeenState still answers for the
@@ -10500,7 +10537,7 @@ async function renderSharesSection(c){
     <div class="space-y-2">
       ${shares.map(s=>{
         const who=esc(s.recipientName||s.recipientEmail||s.recipientPhone||'Open link');
-        const meta=[`sent ${fmtDT(s.sentAt||s.createdAt)}`,
+        const meta=[shareWent(s)?`sent ${fmtDT(s.sentAt||s.createdAt)}`:`${s.state==='held'?'held for their turn':'not sent'} · made ${fmtDT(s.createdAt)}`,
           s.firstOpenedAt?`opened ${fmtDT(s.firstOpenedAt)}`:null,
           s.respondedAt?`responded ${fmtDT(s.respondedAt)}`:null,
           (!s.respondedAt&&!s.revokedAt&&s.expiresAt)?`expires ${String(s.expiresAt).slice(0,10)}`:null].filter(Boolean).join(' · ');
@@ -10521,6 +10558,8 @@ async function renderSharesSection(c){
               /* A REMINDER IS A SEND (4 Oct 2026): the one link check's keeping
                  rows — the hold and the desk — greyed with its own sentence. */
               let no=null; try{ no=linkRefusal(c,{ purpose:SHARE_PURPOSE(s.purpose)||'negotiate', keep:true }); }catch(_){ no=null; }
+              /* a signing link held for its turn goes out by itself (R9-3): its Resend is grey, with why */
+              if(!no && s.state==='held') no={ why:i18t('co_sh_held_why') };
               return `<button data-sh-resend="${s.token}" type="button" class="ui-link"${no?` disabled aria-disabled="true" title="${esc(no.why).replace(/"/g,'&quot;')}"`:''}>${i18t('co_resend')}</button>`;
             })():''}
             <button data-sh-revoke="${s.token}" type="button" class="ui-link ui-link-danger">${i18t('co_revoke')}</button>
@@ -10543,6 +10582,8 @@ async function renderSharesSection(c){
        refused-and-why, and all three now reach the person who pressed. */
     const was=b.textContent; b.disabled=true; (window.busySet?busySet(b,i18t('co_sending')):(b.textContent=i18t('co_sending')));
     try{ const r=await api('shares/'+b.getAttribute('data-sh-resend')+'/resend','POST',{});
+      /* the route wrote the reminder's History line (R9-5): the page's copy takes the very same */
+      if(r.trailLine){ logAudit(c, r.trailLine.action||'Shared', r.trailLine.detail); persist(c); renderAuditSection(c); }
       if(r.emailSent) toast(i18t('co_resend_sent'),'ok');
       else if(r.outbox||r.emailConfigured===false) toast(i18t('co_resend_outbox'),'warn');
       else toast(i18t('co_resend_refused',{why:r.emailError||''}),'err');
@@ -11808,7 +11849,7 @@ function endOrPauseOpen(c, opts = {}){
 Object.assign(window,{END_ANSWERS,endOrPauseAnswers,endOrPauseOffered,endOrPauseOpen});
 
 Object.assign(window,{modalLayered,closeModalAll,closeModalAllGuarded,modalUnderRoot});
-Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,contractTypeRead,CKIND_SAYS_NOTHING,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
+Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,shareWent,shareHandOver,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,contractTypeRead,CKIND_SAYS_NOTHING,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
 
 /* ============================================================
    THE SEND SCREEN'S FORM, CARRIED WHOLE (owner, 13 Nov 2026, the flash survey)

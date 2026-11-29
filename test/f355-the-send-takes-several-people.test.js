@@ -30,6 +30,7 @@ const read = p => { try{ return fs.readFileSync(path.join(__dirname, '..', p), '
 const CORE = read('js/core.js');
 const PARTICIPANTS = read('js/participants.js');
 const I18N = read('js/i18n.js');
+const SRV = read('server/server.js');
 
 const fnBody = (src, name) => {
   const m = new RegExp('function\\s+' + name + '\\s*\\([^)]*\\)\\s*\\{').exec(src);
@@ -122,9 +123,12 @@ describe('f355 (2) everything that happens once still happens once', () => {
   });
 
   test('one audit line per address, because a link is a fact about one address', () => {
+    /* RE-POINTED (Deep Check R9-8, R9-1): each link's line is the route's own, saying what happened and naming the
+       address it went to — the page adds those very words */
     const b = fnBody(CORE, 'shareSendExtras');
-    assert.ok(/logAudit\(c,'Shared'/.test(b), 'each link says where it went');
-    assert.ok(/p\.email/.test(b), 'naming the address');
+    assert.ok(/logAudit\(c, r\.trailLine\.action\|\|'Shared', r\.trailLine\.detail\)/.test(b), 'each link says where it went');
+    assert.ok(/recipient:\{ name:p\.name, email:p\.email/.test(b), 'naming the address');
+    assert.match(SRV, /email && email !== who\.toLowerCase\(\) \? ` \(\$\{email\}\)` : ''/, 'the route\'s line names the address');
   });
 
   test('a refusal is counted and said, never swallowed', () => {

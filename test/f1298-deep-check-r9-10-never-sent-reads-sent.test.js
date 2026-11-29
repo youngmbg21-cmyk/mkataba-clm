@@ -27,8 +27,8 @@ test('R9-10a a link the provider refused is not listed as sent', async () => {
 
 test('R9-10b the Dossier\'s waiting card does not read a link that never went as sent', () => {
   const CORE = fs.readFileSync(path.join(__dirname, '..', 'js', 'core.js'), 'utf8');
-  const i = CORE.indexOf('function counterpartySeenState('); const j = CORE.indexOf('\n}\n', i);
-  const ctx = {}; vm.createContext(ctx); vm.runInContext(CORE.slice(i, j + 2) + '\nthis.run = counterpartySeenState;', ctx);
+  const fn = name => { const i = CORE.indexOf('function ' + name + '('); assert.ok(i >= 0, name); return CORE.slice(i, CORE.indexOf('\n}\n', i) + 2); };
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(fn('shareWent') + fn('counterpartySeenState') + '\nthis.run = counterpartySeenState;', ctx);
   const st = ctx.run({ status: 'Under Review' }, [{ token: 't', state: 'sent', channel: 'email', recipientName: 'Grace Njeri',
     recipientEmail: 'grace@client.co.ke', createdAt: '2026-11-29T09:00:00Z', sentAt: null,
     sendError: 'Resend rejected this message (422).' }]);
