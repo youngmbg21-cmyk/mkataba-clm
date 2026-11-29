@@ -23362,3 +23362,39 @@ Not proved: a review link may request a signing code; same-name signers' badge; 
   and a blank they filled in is an answer, not a change (the blank reader only existed in the browser). Both rules now
   live once in the shared outside-signing file and the server reads through them; a real changed word is still caught.
   Test f1297; f389's old control (which described the gap) reversed.
+## Deep Check round 8 — found, not yet fixed (29 Nov 2026, After signing)
+Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 8".
+- R8-1 (Serious): the PUT stamps a page-sent sealPrep with srvWordingBasis and srvSealNow seals its html, textHash, firstParty and ver unchecked (also an old page's c.execution taken as the prep). Fix: the server draws the copy itself wherever words are stored; asks: template-drawn papers. (r8-1-page-copy-sealed)
+- R8-2 (Serious): the offPlatform filing keeps the page's execution (html, textHash), hash and sealVersion. Fix: the server writes the outside filing's execution and v3 seal itself; no html. (r8-2-outside-filing-copy)
+- R8-3 (Serious): /distribute reads appUrl and recipients from the body. Fix: srvAppUrl and srvDistRecipients only. (r8-3-distribute-link-host)
+- R8-4 (Medium): c.distribution taken from any save (later-dated wins); srvSendExecutedCopies returns on a stored fully:true. Fix: the receipt is the server's alone (route-only, like dutyTicks). (r8-4-copies-receipt-page-word)
+- R8-5 (Medium): signerPlan off EXECUTED_IMMUTABLE; the lost-signature guard asks !isExecutedRow(prev) only. Fix: freeze the route's ticks and marks once executed. (r8-5-route-after-seal)
+- R8-6 (Medium): branding and parties off EXECUTED_IMMUTABLE (parties off the half-signed freeze too). Fix: add both. (r8-6-sealed-look-and-parties)
+- R8-7 (Medium): signedCopy.text read only by copilotRecordWording and obligationsText; contractFullBody (search, Jambo, Discover) and docBody read redlineText. Fix: one reading of the words of record; asks: the Dossier's paper. (r8-7-words-of-record-unread)
+- R8-8 (Medium): upload.fileHash sealed as written, never measured against upload.fileId's data. Fix: the server measures it. (r8-8-upload-seal-not-the-file)
+- R8-9 (Serious, fresh eyes): a negotiated upload seals as 'file:' with no frozen words; the executed mail attaches the original file. Asks: the sealed copy of an edited upload. (fe-r8-negotiated-upload-seal)
+- R8-10 (Serious, fresh eyes): on a template-drawn paper the last-signature save's own status/hash/execution (no textHash) are stored. Fix: a save never writes a seal; it waits for the server's. (fe-r8-page-seal-stands)
+- R8-11 (Medium, fresh eyes): /distribute takes each recipient's party from the body. Fix: as R8-3. (fe-r8-distribute-addresses)
+- R8-12 (Medium, fresh eyes): runSealCatchUp → srvSealNow sets signedAt/execution.at to the seal's moment. Fix: the signing day is the last signature's. (fe-r8-late-seal-signed-day)
+- R8-13 (Medium, fresh eyes): relation of a sealed amendment unguarded, untrailed. Asks: refuse or record. (fe-r8-sealed-amendment-relation)
+- R8-14 (Medium, fresh eyes): maskContractValues takes value/valueType the seal binds; Verify reads MISMATCH. Fix: Verify for such a reader asks the server. (fe-r8-verify-without-money)
+- R8-15 (Small, fresh eyes): seven after-signing refusals lack srvMsg Swedish patterns. (fe-r8-svenska-after-signing)
+Not proved: typed "fill in" on a signed contract (pdFillGo asks no pd2Sealed); amends/valueSetHere and signatory not frozen; a signature arriving on hold waits for a page; executed mails English only (on purpose); the signed Word file unread.
+
+## Deep Check round 8 — fixed (29 Nov 2026, "Deep Check: fix round 8, go with your recommendations")
+- Fixed R8-1: where words are stored the server draws the sealed copy itself (srvDrawSealPrep, srvStoredWords); a page's copy is kept only on a paper built from a template (srvPagePrep: made safe, its fingerprint, our name and its version the server's; `src` keeps a stale copy stale). Owner's ruling taken as recommended: the page's drawing stays for template papers, re-checked by the server.
+- Fixed R8-2: filing a copy signed outside HaTi — its execution, the file's fingerprint (measured) and the v3 seal are written by the server (srvSealString's v3 branch); no frozen copy kept.
+- Fixed R8-3, R8-11: Send again mails only the record's people (srvDistRecipients), each on their own side, with this server's address (srvAppUrl).
+- Fixed R8-4: the copies' receipt and its trail line are the server's alone (Send again files them; a save keeps the stored one); the page writes no "Distributed" line on a server.
+- Fixed R8-5, R8-6, R8-13: an executed record also freezes its look, who it is between (names, sides, roles — never addresses), its steps' ticks and marks (srvStepsSigned), and its kind and parent once filed under one (owner's ruling: refuse).
+- Fixed R8-7: the words of record (signedCopy.text) are read by search, Jambo, Discover, the one search's passages (hsWordingOf) and drawn as the paper on a signed record (docBody). Owner's ruling: the paper shows the signed words.
+- Fixed R8-8: an upload sealed as its file binds the fingerprint of the stored file, measured at the seal (the bytes on the record first).
+- Fixed R8-9: a negotiated upload seals its agreed words (execution.sealsWords; srvUploadSealsWords reads the stored file's own words, else any accepted change or fill); the executed mail sends the sealed copy; sealString and Verify read it the same way. Owner's ruling: the sealed copy is the agreed words.
+- Fixed R8-10: a save never writes a seal — a record not yet executed keeps its stored seal fields, a Signed status the server did not seal goes back, with "Seal waiting" where every signature is in.
+- Fixed R8-12: a late seal keeps the day of the last signature (execution.signedOn, signedAt).
+- Fixed R8-14: a reader without money gets the server's check of the record half of Verify (_sealRecordOk).
+- Fixed R8-15: eight after-signing refusals in Swedish.
+- Fresh eyes on the fixes found six, all fixed: the server's own drawing dropped the look worn and the signer's clock (kept from the page's copy, else the stream's or company's look); a negotiated upload was still sealed as its file on the page's real path; the one search's passages still read the agreed words; an upload kept on the record was sealed on the page's fingerprint; a signed amendment relabelled in two saves; the password-reset link (and the new-user and reset mails) took their address from the request's Host.
+- Fixed on the way: f133 had been red on main since round 6 — its cleanup saved the standards review off MK-B2, which only the server may now do; it plants it instead.
+- Re-pointed: f580 (1) (the page's copy over stored words is not sealed), f72, f55, f1288 fe2 (Send again mails the record's people, with this server's address).
+- Left as is, said to the owner: on a paper built from a template the sealed words are still the page's drawing (now checked and fingerprinted by the server); an unlinked or re-filed signed paper is refused, so a signed paper filed under the wrong agreement needs an admin to fix it by hand.

@@ -87,12 +87,16 @@ describe('F72 — an executed copy sends each party to the door that is theirs',
       'the link in a message about a signed contract should open the signed contract');
   });
 
+  /* RE-POINTED (Deep Check R8-3, R8-11, 29 Nov 2026): who gets the copy, on which side, and the address its link points
+     at are the RECORD's and the server's — the request's list, labels and appUrl are no longer read. */
   test('with no link of their own they get the seal and no link at all', async () => {
     const c = signed('MK-D3');
+    c.signatures = [c.signatures[0], { party: 'counterparty', name: 'Ana Silva', email: 'ana@othercorp.se', at: new Date().toISOString() }];
     await put(c);
-    await distribute(c.id, [{ name: 'Ana Silva', email: 'ana@othercorp.se', party: 'counterparty' }]);
+    await distribute(c.id, []);
     const mail = await mailTo('ana@othercorp.se');
-    assert.ok(!mail.body.includes(APP),
+    assert.ok(mail, 'the person who signed for them is on the record, so the copy goes to them');
+    assert.ok(!/Open it in HaTi|#share=/.test(mail.body),
       'no door at all beats the wrong door — the part-signed notice already works this way');
     assert.match(mail.body, /Document seal/);
   });
@@ -100,15 +104,18 @@ describe('F72 — an executed copy sends each party to the door that is theirs',
   test('our own people still get the platform link, because they have accounts', async () => {
     const mail = await mailTo('admin@example.co.ke');
     assert.ok(mail, 'the first party gets their copy too');
-    assert.ok(mail.body.includes(APP),
+    assert.match(mail.body, /Open it in HaTi:\nhttps?:\/\//,
       'somebody with a login is exactly who that link is for');
+    assert.ok(!mail.body.includes(APP), 'the link is this server\'s own address, never the one a request names (R8-3)');
   });
 
   test('the records archive is internal, and keeps its link', async () => {
+    await W.admin.json('/api/settings', { method: 'PUT', body: { recordsMailbox: 'records@example.co.ke' } });
     const c = signed('MK-D4');
     await put(c);
-    await distribute(c.id, [{ name: 'Records archive', email: 'records@example.co.ke', party: 'cc' }]);
+    await distribute(c.id, []);
     const mail = await mailTo('records@example.co.ke');
-    assert.ok(mail.body.includes(APP));
+    assert.ok(mail, 'the records mailbox an admin set gets the copy');
+    assert.match(mail.body, /Open it in HaTi:\nhttps?:\/\//);
   });
 });

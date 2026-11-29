@@ -3683,8 +3683,13 @@ function docTermSpan(c){
 }
 
 function docBody(c, opts){
-  if(isUpload(c)) return uploadDocBody(c);
+  /* the sealed copy first, an upload's too where its negotiated words were sealed (Deep Check R8-9) */
   if(c.status==='Signed' && c.execution && c.execution.html) return frozenDocBody(c);
+  /* THE WORDS OF RECORD (Deep Check R8-7, owner's ruling): a copy signed outside HaTi whose words differ is the paper —
+     its own words, read as filed (signedCopy.text), never the agreed ones */
+  if(c.status==='Signed' && c.signedCopy && typeof c.signedCopy.text==='string' && c.signedCopy.text.trim())
+    return redlineDocBody({ ...c, redlineText:c.signedCopy.text, format:'text', changes:[] });
+  if(isUpload(c)) return uploadDocBody(c);
   if(c.redlineText) return redlineDocBody(c);
   /* `|| TEMPLATES.ND` matches the `BUILD[c.template]||BUILD.ND` five lines from
      the end, which has always fallen back. This one did not, and read `t.kind`
@@ -19675,7 +19680,9 @@ async function distributeExecuted(c, opts={}){
   } else {
     c.distribution={ at:nowISO(), triggeredBy:'manual', fully, recipients:recipients.map(r=>({...r,status:'mailto'})) };
   }
-  logAudit(c,'Distributed',distributionLine(fully, c.distribution.recipients||[]));
+  /* on a server the receipt and its trail line are the server's own (Deep Check R8-4: POST …/distribute files them);
+     only the local copy says it for itself */
+  if(!API_MODE()) logAudit(c,'Distributed',distributionLine(fully, c.distribution.recipients||[]));
   persist(c); renderSignButton(c);
 }
 

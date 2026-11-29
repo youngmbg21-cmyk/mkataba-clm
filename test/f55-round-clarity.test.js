@@ -252,6 +252,9 @@ describe('F55 — the executed copy waits for every signature', () => {
     id, name: 'WH — Young Mbagaya', counterparty: 'Savannah Consumer Goods Limited',
     folder: FOLDER_A, status: 'Signed', hash: SEAL,
     fields: {}, metadata: {}, audit: [], rounds: [], versions: [], comments: [],
+    /* who gets the copy is the RECORD's (Deep Check R8-3, 29 Nov 2026): both people are on its signing route */
+    signerPlan: [{ id: 's1', party: 'internal', order: 1, name: 'Young Mbagaya', email: 'young@highland.co.ke', signed: true },
+      { id: 's2', party: 'counterparty', order: 2, name: 'Amara Njoroge', email: 'amara@savannah.co.ke', signed: false }],
   });
   const OURS = { party: 'first', name: 'Young Mbagaya', email: 'young@highland.co.ke', at: '2026-07-28T07:30:00Z' };
   const THEIRS = { party: 'counterparty', name: 'Amara Njoroge', email: 'amara@savannah.co.ke', at: '2026-07-28T09:05:00Z' };
@@ -285,14 +288,14 @@ describe('F55 — the executed copy waits for every signature', () => {
       assert.match(m.text, /Savannah Consumer Goods Limited has still to sign/);
       assert.ok(!m.text.includes(SEAL),
         'and it carries no seal — the seal is what makes it read as a finished agreement');
-      assert.ok(!/hati-clm\.onrender\.com/.test(m.text),
+      assert.ok(!/hati-clm\.onrender\.com|Open it in HaTi|#share=/.test(m.text),
         'nor a link to the document: both parties sign before the contract is shared');
     }
   });
 
   test('the second signature is what makes it fully executed', async () => {
     const before = resend.seen.length;
-    await file({ ...base('MK-EXEC-2'), signatures: [OURS, THEIRS] });
+    { const b = base('MK-EXEC-2'); await file({ ...b, signerPlan: b.signerPlan.map(x => ({ ...x, signed: true })), signatures: [OURS, THEIRS] }); }
     const r = await distribute('MK-EXEC-2');
     assert.equal(r.fullyExecuted, true);
 
@@ -310,8 +313,9 @@ describe('F55 — the executed copy waits for every signature', () => {
        having none, the seal and no link at all. */
     const ours = sent.find(m => m.to === 'young@highland.co.ke');
     const theirs = sent.find(m => m.to === 'amara@savannah.co.ke');
-    assert.match(ours.text, /hati-clm\.onrender\.com/,
+    assert.match(ours.text, /Open it in HaTi:\nhttps?:\/\//,
       'somebody with a login is exactly who that link is for');
+    assert.ok(!/hati-clm\.onrender\.com/.test(ours.text), 'this server\'s own address, never the one the request named (R8-3)');
     assert.ok(!/hati-clm\.onrender\.com/.test(theirs.text),
       'and an external party is not — no door beats the wrong door');
   });
