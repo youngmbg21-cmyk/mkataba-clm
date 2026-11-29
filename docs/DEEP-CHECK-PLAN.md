@@ -91,7 +91,7 @@ A slip here can show one client's data to the wrong person.
 | 1 | Viewers and who may act | A Viewer reads only: no work, no buttons that act, no mail, no approvals; per-person grants (signing cap, re-file, hold, new paper, decide standards) | THE ONE DESK — NEEDS YOU; PER-PERSON GRANTS; STREAM ACCESS, PEOPLE, RE-FILING (grants part) | ☑ 29 Nov 2026 |
 | 2 | Streams and private streams | Each person sees only their streams; private streams only by name, admins too; search, counts and Jambo respect the same walls | STREAM ACCESS, PEOPLE, RE-FILING; ONE SEARCH OVER HaTi; ALERT ME WHEN | ☑ 29 Nov 2026 |
 | 3 | What never reaches the other side | Internal review, held changes, suggestions, internal notes, code names, names of people, our advice — never in a link, email, Word file or their page | INTERNAL REVIEW; THE SEAT DECIDES; NOTES AND COMMENTS (rooms); WHERE THE DEAL STANDS; SETTINGS (code names) | ☑ 29 Nov 2026 |
-| 4 | Money rights | No money for people without money rights, anywhere; each contract in its own currency; no guessed rates | MONEY IN ITS OWN CURRENCY; DOES MONEY PASS; the money lines across the MAP | ☐ |
+| 4 | Money rights | No money for people without money rights, anywhere; each contract in its own currency; no guessed rates | MONEY IN ITS OWN CURRENCY; DOES MONEY PASS; the money lines across the MAP | ◐ 29 Nov 2026 |
 | 5 | The server's wall on saving | A contract save can only change what that person may change; signed records frozen; admin-only fields; sign-in limits | THE LEGAL AND LAUNCH AUDITS' FIXES; THE LIGHT LIST; THE SERVER IS THE WALL | ☐ |
 
 ### Group 2 — Signing
@@ -208,3 +208,24 @@ Fresh eyes added R3-4, R3-6, R3-8 and the signing letter of R3-7, and confirmed 
 - OWNER'S RULINGS (29 Nov 2026, "go with your recommendations"): R3-7 a code-named deal by its code in every letter to the other side and on the public status page (their own page keeps the real name, the paper they read names it); R3-8 an adviser reads only their own notes; R3-9 an adopted suggestion travels in the adopter's name.
 - FIXED 29 Nov 2026 ("Deep Check: fix round 3"): R3-1 … R3-9. Tests in the passing set as f1288-deep-check-*. Fresh eyes on the fixes found two things the fixes broke (a non-first party's own notes on links stored before; their own Word download) and four leaks still open (a single card's held draft and a revised ask on the status page; our private note in the history file; the signed copy's file name) — all fixed, tests f1288-deep-check-fe2-*. Their design question taken: only the page every party reads hides our drafts; our own screens (the Dossier's deal row, the Board) still count them. Their unproved one fixed too: Jambo's Email request is given the code name.
 
+
+### Round 4 — Money rights (found 29 Nov 2026, ◐)
+Found R4-1 … R4-15; fixed none yet. Tests in test/deep-check/ (r4-*, fe-r4-*), each failing on today's code. Details in BUGLOG.md, "Deep Check round 4 — found, not yet fixed".
+How it was hunted: every GET route read as the Editor without money rights (clean on a plain book); then each Jambo tool driven through a scripted model, the Jambo routes that answer a press, the record's money mask key by key, the save's money restore, the mails, the exports, and every comparison of a value against a limit.
+- R4-1 Serious — Jambo is handed the money blank for a reader without money: get_contract, compare_contracts and Discover's read build their text from the record (contractFullBody joins every field), and Jambo's own search finds a contract BY its amount and prints it.
+- R4-2 Serious — Jambo's list takes a "worth more / less than" cut for a reader without money: the binary search the minValue rule was written to stop.
+- R4-3 Serious — the brief POST (fresh or cached) answers the presser with its money section; only the GET removes it.
+- R4-4 Serious — the renewal POST answers with the value signals; the model is handed the figure and its reasons, which may restate it, reach every reader unmasked.
+- R4-5 Serious — the record's mask misses three copies of the amount: an amendment's new value (amendFacts), metadata.templateFields.value, metadata.sourceSpans.value.
+- R4-6 Medium (owner's ruling) — a request's stated value reaches every editor of its stream, money rights or not.
+- R4-7 Medium — the signing-limit refusal prints the contract's amount to a signer without money.
+- R4-8 Medium — Internal review's "above a value" compares the raw number on both hosts (no conversion, no missing-rate rule, amendments unread); on a masked screen the gate always reads off.
+- R4-9 Medium (fresh eyes) — approval rules are measured on the masked record in the browser: no step shown, Sign live, the server refuses.
+- R4-10 Medium (owner's ruling) — "check before signing: require" holds a signer without money over a value row their screen never draws.
+- R4-11 Medium — the contracts spreadsheet (server and the browser's three) heads "Value (KES)" over each deal's own-currency number, writes a salary as deal value, and gives a reader without money an empty Value column.
+- R4-12 Medium (fresh eyes) — approval sentences and the rule-step history line print a foreign contract's figure as KES (the history line kept for ever).
+- R4-13 Medium — the party brief adds a salary and a private stream's deals into the party's figure.
+- R4-14 Small (found on the way) — when Jambo's day budget is spent, every member is told the dollars ("$x of $y spent today"); f975 says only the admin's spending pages.
+- R4-15 Small (fresh eyes) — the Explorer map's card prints "Value · Non-monetary" to a reader without money on a money contract, and a salary as Value.
+Not proved / for the owner: other money blanks not mapped to the value (a fee, a deposit) are not masked — SECURITY.md promises only "money-mapped" blanks; a salary shows as a dash in some cells; the phone's "Non-monetary" in English; approval rules and the signing limit measure a salary as deal value (maybe intended); Jambo's value cuts mix currencies for readers who may see money (said on purpose in the tool); the settings question names the figure with a bare currency field and checks only the stream.
+Fresh eyes added R4-9, R4-12, R4-15, Discover's half of R4-1 and the empty-column half of R4-11, and found R4-8 and R4-11 on their own.
