@@ -1,5 +1,5 @@
 'use strict';
-/* f1293 — A WALK STEP READS AS WORDS (owner, 29 Nov 2026, from a photo of a lesson: "look at some of the answers").
+/* f1295 — A WALK STEP READS AS WORDS (owner, 29 Nov 2026, from a photo of a lesson: "look at some of the answers").
    (1) Jambo's chart tone marks ({!…}, {+…}, {-…}) are drawn as bold words, never as braces on the screen;
    (2) a date written 2026-11-30 is said as the reader's own date, never as an ISO string;
    (3) both are applied where the plan is filled, so the drawing, the number check and the copy read one sentence;
@@ -19,7 +19,7 @@ function world(){
   return win;
 }
 
-test('f1293 (1) tone marks become bold words', () => {
+test('f1295 (1) tone marks become bold words', () => {
   const w = world();
   assert.equal(w.lessonSayClean('{!MK-248 expires tomorrow}. Check it.'), '**MK-248 expires tomorrow**. Check it.');
   assert.equal(w.lessonSayClean('{+all clear} and {-two weak}'), '**all clear** and **two weak**');
@@ -28,7 +28,7 @@ test('f1293 (1) tone marks become bold words', () => {
   assert.match(html, /<b>MK-248<\/b>/);
 });
 
-test('f1293 (2) an ISO date is said as a date', () => {
+test('f1295 (2) an ISO date is said as a date', () => {
   const w = world();
   const t = w.lessonSayClean('expires tomorrow, 2026-11-30.');
   assert.doesNotMatch(t, /2026-11-30/);
@@ -36,24 +36,24 @@ test('f1293 (2) an ISO date is said as a date', () => {
   assert.equal(w.lessonSayClean('ref 2026-13-45 stays'), 'ref 2026-13-45 stays', 'not a real date: left as written');
 });
 
-test('f1293 (3) applied once, where the plan is filled', () => {
+test('f1295 (3) applied once, where the plan is filled', () => {
   const w = world();
   const L = w.lessonFill({ title: 'T', steps: [{ say: '{!MK-248} ends 2026-11-30', op: 'x' }] });
   assert.equal(L.steps[0].say, '**MK-248** ends 30 Nov 2026');
 });
 
-test('f1293 (4) a stage never breaks mid-word', () => {
+test('f1295 (4) a stage never breaks mid-word', () => {
   assert.match(LESSON, /\.lsn-tbl td:not\(:first-child\)\{ white-space:nowrap; overflow-wrap:normal; \}/);
 });
 
-test('f1293 (5) a mark wrapped round bold, or left unclosed, still never reaches the screen', () => {
+test('f1295 (5) a mark wrapped round bold, or left unclosed, still never reaches the screen', () => {
   const w = world();
   assert.equal(w.lessonSayClean('{!**Tomorrow (2026-11-30)**: **MK-470** expires.}'), '**Tomorrow (30 Nov 2026): MK-470 expires.**');
   assert.equal(w.lessonSayClean('It sits unassigned. {!This one needs attention.}'), 'It sits unassigned. **This one needs attention.**');
   assert.doesNotMatch(w.lessonSayClean('{!half open and never closed'), /\{/);
 });
 
-test('f1293 (6) a highlight step shows what it highlights, read off the drawing above', () => {
+test('f1295 (6) a highlight step shows what it highlights, read off the drawing above', () => {
   const w = world();
   const board = { type: 'table', head: ['ls_h_agreement', 'ls_h_renews', 'ls_h_decide'], rows: [
     { k: 'A', cells: [{ t: 'Renewal No. 1 to CUSTOMER INFORMATION REQUEST' }, { lk: 'ls_asks_first' }, { t: '30 Nov' }] },
@@ -66,7 +66,7 @@ test('f1293 (6) a highlight step shows what it highlights, read off the drawing 
   assert.match(w.lessonEchoHtml(L, 1, 0, 1e9), /class="lsn-echo"[\s\S]*PET Bottle &amp; Preform Supply/);
 });
 
-test('f1293 (7) when a highlight step\'s words fail the check, the plain sentence names its rows', () => {
+test('f1295 (7) when a highlight step\'s words fail the check, the plain sentence names its rows', () => {
   const w = world();
   const L = { title: 'T', steps: [{ say: 's', board: { type: 'table', rows: [], head: ['ls_h_agreement'] } }, { say: 'in 2 days', op: { what: 'highlight', names: ['MK-470'] } }] };
   w.lessonPlain(L, [{ i: 1, said: ['2'] }]);
