@@ -23,7 +23,7 @@
    Run: node test/chromium/refile-a-contract-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace, plantContract } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -117,7 +117,8 @@ const seed = (id, name, folder, over = {}) => ({
 (async () => {
   const h = await startHati();
   const W = await seedWorkspace(h);
-  const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+  /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
+  const put = c => (c.status === 'Signed' ? plantContract(h, W.admin, c) : W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } }));
   await put(seed('MK-RF1', 'Raw material supply — Kericho', 'proc'));
   await put(seed('MK-RF2', 'Executed and mis-filed', 'proc', {
     status: 'Signed', signedAt: '2026-08-05T09:00:00.000Z', hash: 'abc123',

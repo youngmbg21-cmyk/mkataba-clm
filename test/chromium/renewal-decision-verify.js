@@ -24,7 +24,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace, plantContract } = require('../helpers');
 
 const SHOTS = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'renewal-decision');
 /* A harness may PREFER this sandbox's browser; it may not REQUIRE it. Override,
@@ -57,6 +57,19 @@ const check = (name, pass, detail) => {
     await page.waitForTimeout(3500);
 
     const id = await page.evaluate(() => (state.contracts.find(x => x.status !== 'Declined') || state.contracts[0]).id);
+    /* THE SIGNED FIXTURE IS PLANTED ON THE SERVER (Deep Check R5-2: a save never SAYS signed, so a record signed only in
+       the page refused the decision's own save and the card vanished on the refetch); the page then opens it */
+    { const admin = h.client('plant');
+      await admin.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+      const me = (await admin.json('/api/bootstrap')).me;
+      const iso = d => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+      const c = await admin.json('/api/contracts/' + id); delete c._v;
+      c.status = 'Signed'; c.execution = { at: new Date().toISOString(), by: 'Amina Otieno' };
+      c.expiry = iso(150);
+      c.metadata = Object.assign({}, c.metadata, { expiryDate: iso(150), noticePeriodDays: 90, renewalType: 'auto-renew',
+        confidence: Object.assign({}, (c.metadata || {}).confidence, { noticePeriodDays: 'high' }) });
+      c.owner = { id: me.id, name: me.name };
+      await plantContract(h, admin, c); }
     await page.evaluate(i => openWorkspace(i, { room: true }), id);
     await page.waitForTimeout(2200);
     /* SET THE FIXTURE ON THE LOADED RECORD, not before — opening the room

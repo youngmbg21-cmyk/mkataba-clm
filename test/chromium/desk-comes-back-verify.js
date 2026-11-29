@@ -40,7 +40,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati } = require('../helpers');
+const { startHati, plantContract } = require('../helpers');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'desk-comes-back');
 const EXEC = process.env.CHROMIUM_BIN
@@ -73,6 +73,11 @@ const R = 'MK-9701', Q = 'MK-9702', KID = 'MK-9703';
     await page.click('#su-go'); await page.waitForTimeout(3500); await page.keyboard.press('Escape').catch(() => {});
     const en = await page.$('.lang-btn[data-lang="en"]'); if (en) { await en.click(); await page.waitForTimeout(800); }
 
+    /* A SIGNED RECORD IS PLANTED (Deep Check R5-2: a save never SAYS signed; this check is about the put-away, not the
+       signing): the page builds it through migrateContract as before, the test's side puts it on the server */
+    const admin = h.client('plant');
+    await admin.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+    const plantAll = async list => { for (const c of (list || [])) await plantContract(h, admin, c); return !!(list && list.length); };
     /* Move to a day, boot the app on it, and land on Home. */
     const at = async iso => {
       await page.clock.setFixedTime(new Date(iso + 'T09:00:00'));
@@ -117,10 +122,8 @@ const R = 'MK-9701', Q = 'MK-9702', KID = 'MK-9703';
          a 409 on `rounds`), and the put-away would never reach the server. */
       const a = migrateContract(mk(r, 'Primary Distribution — Nairobi to Coast', 'Sendy Ltd', '2027-06-30'));
       const b = migrateContract(mk(q, 'Central Warehouse & 3PL — Industrial Area', 'Siginon Group', '2027-06-15'));
-      state.contracts.unshift(a, b); persist(a); persist(b);
-      await flushSaves();
-      return true;
-    }, [R, Q]);
+      return [a, b];
+    }, [R, Q]).then(plantAll);
     await at('2027-05-01');
     const s0 = await look();
     ok('the stage: it is 1 May 2027, both renewals are prepared, and Home draws one',
@@ -164,11 +167,8 @@ const R = 'MK-9701', Q = 'MK-9702', KID = 'MK-9703';
         expiry: '2028-06-30', metadata: { expiryDate: '2028-06-30', effectiveDate: '2027-06-30' },
         signatures: [], comments: [], fields: {},
         audit: [{ at: nowISO(), user: 'System', action: 'Created', detail: 'Staged renewal for the desk check' }] };
-      const kk = migrateContract(k);
-      state.contracts.unshift(kk); persist(kk);
-      await flushSaves();
-      return true;
-    }, [R, KID]);
+      return [migrateContract(k)];
+    }, [R, KID]).then(plantAll);
     await at('2028-05-01');
     const gate = await page.evaluate(([r, kid]) => ({
       today: new Date().toISOString().slice(0, 10),

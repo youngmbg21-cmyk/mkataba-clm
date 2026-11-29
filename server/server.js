@@ -76,7 +76,7 @@ const { ASK_KINDS, ASK_STATES, ASK_WHY_MAX, askLapsed, askSamePerson, askRuleTo,
    whether a file is out for signature or what its number is. */
 const { isWorkingId, contractRef, signRouteOf, handoverOf, handoverActive,
   handoverReminderKey, handoverStillLiveDue, handoverDays, HANDOVER_FROZEN,
-  HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn, outsideCompare } = require('../js/outside.js');
+  HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn, outsideCompare, ohStripMarker } = require('../js/outside.js');
 /* WHO DOES WHAT (owner, 22 Nov 2026): the one reading both sides tick — the same file the browser loads */
 const { dutyPayload, dutyTickRefusal, dutyTickSet, dutyReading } = require('../js/dealduties.js');
 const NB = require('../js/notebook.js');   // the notebook's cutter and status, both hosts
@@ -2912,8 +2912,16 @@ function srvSignedCopyReading(prev, sc) {
   const agreed = srvFileWords(prev && prev.handover && prev.handover.file && prev.handover.file.fileId);
   const signed = srvFileWords(sc && sc.file && sc.file.fileId);
   if (agreed == null || signed == null) return null;
+  /* the agreed paragraphs as the page reads them (outsideAgreedParas): the first, unnumbered, short and set in capitals
+     or naming the contract, is the document's NAME — design their template may dress (their company beside it) */
+  const rows = agreed.split(/\r?\n/).map(t => t.trim()).filter(Boolean).map((text, i) => {
+    const own = (() => { try { return ohStripMarker(text).marker; } catch (_) { return ''; } })();
+    const title = i === 0 && !own && text.split(/\s+/).length <= 12
+      && ((/[A-Z]/.test(text) && text === text.toUpperCase()) || text.toLowerCase() === String((prev && prev.name) || '').trim().toLowerCase());
+    return { text, title };
+  });
   let same = false;
-  try { same = !!(outsideCompare(agreed, signed, {}) || {}).same; } catch (_) { same = srvSameWords(agreed, signed); }
+  try { same = !!(outsideCompare(rows, signed, {}) || {}).same; } catch (_) { same = srvSameWords(agreed, signed); }
   return { same, text: signed.trim() };
 }
 /* The agreed Word file, kept in the files table so it can be sent again and
@@ -25269,9 +25277,6 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
     if (st && signRouteOf(st) === 'outside')
       return res.status(409).json({ theySign: true,
         error: 'This contract is now signed on your side rather than on this link: the sender will hand the agreed words over as a file to be signed. Nothing can be signed here.' });
-    if (!s.signer_id)
-      return res.status(409).json({ unbound: true,
-        error: 'This signing link is not tied to a signer on the agreed signing order, so it cannot carry a signature. Ask the sender for a fresh signing link.' });
   }
   /* ---- AND NOTHING IS SIGNED BEFORE SIGNING WAS STARTED ----
      The second wall the owner asked for (11 Aug 2026), and the one that has to
@@ -25303,6 +25308,11 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
         + 'can be signed on this link. You can still read it, comment, propose changes or say you '
         + 'are happy with the wording — and the sender will send a signing link when they are ready.',
       reviewOnly: true });
+  /* …and a signature lands on the step its link was sent for (Deep Check R7-1): a link bound to no step — one from
+     before every signing link was bound — cannot be asked whose turn it is */
+  if (r.action === 'sign' && !s.signer_id)
+    return res.status(409).json({ unbound: true,
+      error: 'This signing link is not tied to a signer on the agreed signing order, so it cannot carry a signature. Ask the sender for a fresh signing link.' });
   /* ---- AND THE CHECK BEFORE SIGNING, WHERE THE WORKSPACE REQUIRES ONE ----
      (13 Sep 2026, phase 5.) Asked of the STORED contract, exactly like the
      route guard above it, and only where an admin has set the gate to require.

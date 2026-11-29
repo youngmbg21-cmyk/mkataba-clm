@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('../helpers');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'chase-many');
 const EXEC = process.env.CHROMIUM_BIN
@@ -36,7 +36,8 @@ const DOC = 'SUPPLY AGREEMENT\n\nArticle 1 Term\n\nThis Agreement runs for twelv
   try {
     const me = (await W.admin.json('/api/bootstrap')).me;
     const owner = { id: me.id, name: me.name };
-    const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
+    const put = c => (c.status === 'Signed' ? plantContract(h, W.admin, c) : W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } }));
     for (const [id, cp, mail] of [['MK-CM1', 'Savanna Foods Ltd', 'ops@savanna.example'], ['MK-CM2', 'Ndovu Logistics', 'ops@ndovu.example']]) {
       const c = fixtureContract(id, 'Supply ' + id, cp, FOLDER_A, 900000, 'Signed', DOC);
       Object.assign(c, { owner, hash: 'x', counterpartyEmail: mail,

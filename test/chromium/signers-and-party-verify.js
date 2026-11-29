@@ -36,7 +36,7 @@
    Run: node test/chromium/signers-and-party-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, nameASigner } = require('../helpers');
+const { startHati, seedWorkspace, nameASigner, plantContract } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -313,6 +313,10 @@ const contract = () => ({
           template: 'RM', fields: { effDate: '2026-08-01' }, docText: 'Article 1\n\nWording.',
           versions: [] } },
       channel: 'link', recipient: { name: 'Juno', email: 'juno@example.co.ke' } } });
+    /* RE-POINTED 29 Nov 2026 (Deep Check R7-3): every link minted now names its kind (none named = negotiation), so a
+       link from before purposes existed is made the only way one still exists — its purpose left empty on the row */
+    { const sqlite = require('node:sqlite'); const d = new sqlite.DatabaseSync(require('path').join(h.dataDir, 'hati.db'));
+      try { d.exec('PRAGMA busy_timeout = 5000'); d.prepare('UPDATE shares SET purpose=NULL WHERE token=?').run(loose.token); } finally { d.close(); } }
     const anon = h.client('juno');
     const signed = await anon.raw('/api/shares/' + loose.token + '/respond', { method: 'POST', body: {
       v: 1, kind: 'hati-response', id: 'MK-SP1', action: 'sign', name: 'Juno Director',
@@ -452,7 +456,8 @@ const contract = () => ({
     const signedDoc = await W.admin.json('/api/contracts/MK-SP1');
     const bv = signedDoc._v; delete signedDoc._v;
     signedDoc.signerPlan = signedDoc.signerPlan.map((s, i) => i === 0 ? { ...s, signed: true, at: '2026-08-11' } : s);
-    await W.admin.json('/api/contracts/MK-SP1', { method: 'PUT', body: { contract: signedDoc, baseVersion: bv } });
+    /* planted (Deep Check R5-1: their step is ticked only by their own link) — this section is about the route's lock */
+    await plantContract(h, W.admin, signedDoc); void bv;
     const withMark = await W.admin.json('/api/contracts/MK-SP1');
     const bv2 = withMark._v; delete withMark._v;
     /* Adding a third signatory while a mark stands: refused. */

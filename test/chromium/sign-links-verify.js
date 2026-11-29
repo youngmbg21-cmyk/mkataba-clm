@@ -32,7 +32,7 @@
    Run: node test/chromium/sign-links-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace, plantContract } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -56,7 +56,7 @@ const ROUTE = [
      5,000,000 default — which the SERVER now enforces, so the signing link
      section 3 mints and the executed record staged below were refused. The
      workspace states it has no rules (the helper's own note says why). */
-  await seedWorkspace(h, { approvalRules: [] });
+  const W = await seedWorkspace(h, { approvalRules: [] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
   const page = await ctx.newPage();
@@ -413,18 +413,17 @@ const ROUTE = [
        The contract is executed THROUGH THE APP'S OWN SAVE so the server keeps
        it — an in-memory status flip is overwritten by the refetch on open, and
        a fixture that quietly un-executes itself proves nothing. */
-    const execId = await page.evaluate(async () => {
-      const c = state.contracts.find(x => x.status !== 'Signed' && x.status !== 'Declined');
-      await ensureFull(c);
+    /* RE-POINTED 29 Nov 2026 (Deep Check R5-2): a save never SAYS a contract is signed, so the executed record is
+       PLANTED on the server (plantContract) — this section is about what an executed record draws, not the signing */
+    const execId = await page.evaluate(() => state.contracts.find(x => x.status !== 'Signed' && x.status !== 'Declined').id);
+    { const c = await W.admin.json('/api/contracts/' + execId); delete c._v;
       c.status = 'Signed';
       c.signatures = [{ name: 'Young Mbagaya', party: 'us', at: '2026-08-01T09:00:00.000Z', method: 'in-app' },
         { name: 'Ola Nordmann', party: 'counterparty', at: '2026-08-02T09:00:00.000Z', method: 'link' }];
       c.signerPlan = [{ id: 's1', name: 'Young Mbagaya', party: 'us', order: 1, signed: true, at: '2026-08-01T09:00:00.000Z' },
         { id: 's2', name: 'Ola Nordmann', party: 'counterparty', order: 2, signed: true, at: '2026-08-02T09:00:00.000Z' }];
       c.execution = { at: '2026-08-02T09:00:00.000Z', seal: 'abc123', html: '<p>frozen</p>' };
-      persist(c); await flushSaves();
-      return c.id;
-    });
+      await plantContract(h, W.admin, c); }
     await page.waitForTimeout(1200);
     await page.evaluate(id => openWorkspace(id, { room: true }), execId);
     await page.waitForTimeout(2000);

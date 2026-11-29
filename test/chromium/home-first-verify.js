@@ -17,7 +17,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('../helpers');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'home-first');
 const EXEC = process.env.CHROMIUM_BIN
@@ -41,7 +41,8 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
   try {
     const me = (await W.admin.json('/api/bootstrap')).me;
     const owner = { id: me.id, name: me.name };
-    const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
+    const put = c => (c.status === 'Signed' ? plantContract(h, W.admin, c) : W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } }));
     await put(Object.assign(fixtureContract('MK-HF1', 'Master Supply Agreement', 'Nordvane AB', FOLDER_A, 9000000, 'Under Review', DOC), { owner }));
     await put(Object.assign(fixtureContract('MK-HF2', 'Freight Services Agreement', 'Kabras Logistics', FOLDER_A, 7000000, 'Draft', DOC), { owner }));
     await put(Object.assign(fixtureContract('MK-HF3', 'Office Lease', 'Hill Plaza', FOLDER_A, 5000000, 'Draft', DOC), { owner }));

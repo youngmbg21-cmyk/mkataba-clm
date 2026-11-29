@@ -63,8 +63,10 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
   await W.admin.json('/api/users/' + jonas.id, { method: 'PATCH', body: { name: 'Jonas Berg' } }).catch(() => {});
   /* Jonas is away; the admin answers for him */
   await W.unrestricted.json('/api/me/away', { method: 'PUT', body: { deputyId: me.id, from: day(0), to: day(4) } });
-  const mk = (id, name, cp, folder, value, status, extra) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: Object.assign(
-    H.fixtureContract(id, name, cp, folder, value, status), { owner: { id: me.id, name: me.name } }, extra || {}) } });
+  /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
+  const mk = (id, name, cp, folder, value, status, extra) => { const c = Object.assign(
+    H.fixtureContract(id, name, cp, folder, value, status), { owner: { id: me.id, name: me.name } }, extra || {});
+    return c.status === 'Signed' ? H.plantContract(h, W.admin, c) : W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: c } }); };
   /* ten more parties, so the list pages; each with a main contact, so People pages too */
   const more = ['Bidco Africa Ltd', 'Brookside Dairy Ltd', 'Capwell Industries', 'Davis & Shirtliff', 'East African Breweries',
     'Mombasa Millers', 'Nairobi Bottlers', 'Pwani Oil Products', 'Twiga Foods', 'Unga Group'];

@@ -108,13 +108,24 @@ const R5_IN_PAGE = async () => {
   await save();
   /* the rule's yes, given through the one decision writer */
   if (typeof approveContract === 'function') { try { await approveContract(getContract('MK-A2') || c); } catch (_) {} }
-  /* then Nandi signs, by their link */
-  const cc = getContract('MK-A2') || c;
-  cc.signatures = [{ party: 'counterparty', name: 'Joseph Rotich', at: sigAt }];
-  cc.signerPlan = (cc.signerPlan || []).map(r => r.id === 's1' ? Object.assign({}, r, { signed: true, at: sigAt }) : r);
-  /* the promises check, read on the wording as it now stands on file */
-  try { cc.obligationsReadHash = playbookHashOf(obligationsText(cc)); cc.obligationsReadAt = new Date().toISOString(); } catch (_) {}
-  try { if (typeof persist === 'function') await persist(cc); } catch (_) {}
+  /* then Nandi signs, by their link — PLANTED from the test's side (R5_THEY_SIGN, below): since Deep Check R5-1 a
+     save never records their signature, only their own link does */
+  void sigAt;
   return true;
 };
-module.exports = { r5Contracts, R5_RULES, seedRound5, R5_IN_PAGE, iso, day };
+/* their signature on MK-A2, as their link would have filed it, planted on the server; then the page reads it back */
+async function R5_THEY_SIGN(h, client, page){
+  const { plantContract } = require('./helpers');
+  const c = await client.json('/api/contracts/MK-A2'); delete c._v;
+  const sigAt = new Date(Date.now() - 2.5 * 36e5).toISOString();
+  c.signatures = [{ party: 'counterparty', name: 'Joseph Rotich', at: sigAt, method: 'share-link' }];
+  c.signerPlan = (c.signerPlan || []).map(r => r.id === 's1' ? Object.assign({}, r, { signed: true, at: sigAt }) : r);
+  await plantContract(h, client, c);
+  if (page) await page.evaluate(async () => {
+    const f = await api('contracts/MK-A2'); const c = getContract('MK-A2');
+    if (f && c) { delete f._v; Object.assign(c, f); }
+    /* the promises check, read on the wording as it now stands on file */
+    try { c.obligationsReadHash = playbookHashOf(obligationsText(c)); c.obligationsReadAt = new Date().toISOString(); } catch (_) {}
+  });
+}
+module.exports = { r5Contracts, R5_RULES, seedRound5, R5_IN_PAGE, R5_THEY_SIGN, iso, day };
