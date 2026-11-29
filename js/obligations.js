@@ -4504,7 +4504,8 @@ function obwRowActHtml(r, c){
   if(r._dec) return btn('decide', i18t('ob_wk_decide'), i18t('ob_wk_decide_title'));
   if(obligationIsTheirs(r)){
     if(!r.id) return '';
-    return btn('chase', i18t(obChaseFirm(r) ? 'ob_wk_chase_again' : 'ob_chase'), i18t(obChaseFirm(r) ? 'ob_chase_firm_title' : 'ob_chase_title'));
+    const again = (typeof obChaseFirm === 'function') ? obChaseFirm(r) : !!r.chasedAt;
+    return btn('chase', i18t(again ? 'ob_wk_chase_again' : 'ob_chase'), i18t(again ? 'ob_chase_firm_title' : 'ob_chase_title'));
   }
   if(obligationIsMine(r) || !obligationReminderTo(r)) return btn('done', i18t('ob_mark_done'), '');
   return '';
