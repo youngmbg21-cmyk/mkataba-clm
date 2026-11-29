@@ -4217,6 +4217,8 @@ function mailReplyFor(req, share, c) {
 async function sendEmail(to, subject, body, devHint, opts = {}) {
   /* a confidential deal reaches a colleague outside its list by its code name (piece 11) */
   { const m = cnMailMask(to, { subject, body, html: opts.html || null }); subject = m.subject; body = m.body; if (opts.html) opts = { ...opts, html: m.html }; }
+  /* a contract's name as words, never its web-link spelling (owner, 29 Nov 2026) */
+  { const m = mailNamesShown({ subject, body, html: opts.html || null }); subject = m.subject; body = m.body; if (opts.html) opts = { ...opts, html: m.html }; }
   const id = 'e_' + rid(8), at = now();
   let sent = 0, provider = 'outbox', detail = null;
   const attachments = Array.isArray(opts.attachments)
@@ -4515,6 +4517,35 @@ function srvTheirNameOf(id, real) {
   return shareMailNameOf(srvMailCodeOf(id)) || real || '';
 }
 /* the text of an email, for the person it goes to */
+/* ---- A NAME THAT CAME FROM A WEB LINK IS WRITTEN AS WORDS IN EVERY EMAIL (owner, 29 Nov 2026: "clean them in emails
+   too") ----
+   The page shows "Supply%20Agreement" as "Supply Agreement" (js/api.js, contractNameShow) and never rewrites the stored
+   name; this is the same for the one door every email leaves by (sendEmail). Only the STORED names that carry such a
+   spelling are looked for, each as a whole, so a link in the same email (which may carry %20 itself) is left alone.
+   Decoded only where it decodes, the same rule as the page (a lone % in "50% Rebate" stays). */
+function mailNameDecoded(name) {
+  const s = String(name == null ? '' : name);
+  if (!/%[0-9a-f]{2}/i.test(s)) return s;
+  try { return decodeURIComponent(s).replace(/\s+/g, ' ').trim(); } catch (_) { return s; }
+}
+function mailNamesShown(parts) {
+  let rows = [];
+  try { rows = db.prepare("SELECT DISTINCT name FROM contracts WHERE name LIKE '%\\%%' ESCAPE '\\'").all(); } catch (_) { rows = []; }
+  const pairs = rows.map(r => String(r.name || '')).filter(n => n.length >= 3)
+    .map(n => [n, mailNameDecoded(n)]).filter(([a, b]) => b && a !== b).sort((x, y) => y[0].length - x[0].length);
+  if (!pairs.length) return parts;
+  const htmlEsc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const swap = (t, isHtml) => {
+    if (typeof t !== 'string' || t.indexOf('%') < 0) return t;
+    let out = t;
+    for (const [raw, shown] of pairs) {
+      out = out.split(raw).join(isHtml ? htmlEsc(shown) : shown);
+      if (isHtml) { const e = htmlEsc(raw); if (e !== raw) out = out.split(e).join(htmlEsc(shown)); }
+    }
+    return out;
+  };
+  return { ...parts, subject: swap(parts.subject, false), body: swap(parts.body, false), html: parts.html == null ? parts.html : swap(parts.html, true) };
+}
 function cnMailMask(to, parts) {
   const map = cnMap(); if (!map.size) return parts;
   const u = db.prepare('SELECT id FROM users WHERE lower(email)=?').get(String(to || '').trim().toLowerCase());

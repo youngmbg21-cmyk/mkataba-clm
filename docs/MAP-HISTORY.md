@@ -41875,3 +41875,9 @@ never rewrites a name (and a signed contract's frozen name is never "changed" by
 are not touched here — that is fileTitleOf's job at the moment a file becomes a name. LEFT AS IT IS, said to the
 owner: words the SERVER writes itself (emails, Jambo's answers, the search box's results) still print the stored
 spelling — those are written in many places on the server and were not part of "on screen".
+
+## THE UPLOAD — link-spelled names as words in every email too (owner, 29 Nov 2026: "Yes, clean them in emails too")
+Every email leaves by sendEmail; beside the code-name mask (cnMailMask, the precedent: one door, every mail) it now
+runs mailNamesShown, which looks up the STORED names carrying a % and writes each, whole, as words in the subject, the
+text and the html (html-escaped). A link in the same email is never touched — only whole stored names are replaced.
+The stored name is never rewritten. Jambo's answers and the search box still print the stored spelling (not asked).

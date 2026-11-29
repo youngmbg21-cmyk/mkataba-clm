@@ -23403,3 +23403,7 @@ Not proved: typed "fill in" on a signed contract (pdFillGo asks no pd2Sealed); a
   web-link spelling ("Supply%20Agreement") on every screen. They are now shown as words wherever a contract arrives in
   the app, and the stored name is never rewritten — the save puts its original spelling back unless someone renamed
   it. Emails and Jambo's own answers, which the server writes, still use the stored spelling (told to the owner).
+
+- Fixed (29 Nov 2026, owner: "Yes, clean them in emails too"): emails said a contract's name in web-link spelling
+  ("Fuel%20Supply Agreement"). Every email now writes it as words, at the one door all emails leave by; links in the
+  same email and the stored name are untouched. Test f1299. Jambo's answers and search results are not changed (not asked).
