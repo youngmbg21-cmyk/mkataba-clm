@@ -67,7 +67,7 @@ describe('f1271 (2) wired', () => {
     assert.match(CA, /if \(k === 'handover'\) return caCmdHandover\(host, chosen \|\| null\);/);
     assert.match(CA, /\.filter\(p => p\.kind === 'colleague' && !m\._hand\.to\.some\(t => t\.id === p\.id\)\)/);
     assert.match(CA, /\$\{p\.why \? ` disabled title="\$\{_caE\(p\.why\)\}"` : ''\}/);
-    assert.match(CA, /const r = await caPassSend\(c, p, note, \{ door: 'jambo', fromJambo: true \}\);/);
+    assert.match(CA, /const r = await caPassSend\(c, p, note, \{ door: 'jambo', fromJambo: true, what: 'handover' \}\);/);
     const f = CA.slice(CA.indexOf('async function caCmdHandover'), CA.indexOf('\n}\n', CA.indexOf('async function caCmdHandover')));
     assert.doesNotMatch(f, /api\(|intelAsk|aiSubmit/);
   });

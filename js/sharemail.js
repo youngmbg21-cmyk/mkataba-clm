@@ -453,7 +453,7 @@ function signerTurnMailOf(o){
    the link is the app's own address, never a guest link. In the colleague's
    language: `t(key, vars)` is the host's translator (the server's tFor for
    the address, the screen's i18t), the books' mail_* words.
-   o = { t, sender, title, org, recName, ref, cName, code, note, review, link, fromJambo } */
+   o = { t, sender, title, org, recName, ref, cName, code, note, review, link, fromJambo, what } (what 'handover': the pack) */
 const PASS_NOTE_MAX = 2000;
 function passMailOf(o){
   const x = o || {};
@@ -466,12 +466,15 @@ function passMailOf(o){
   /* the note straight after "Hello Young," — where the screen draws its box */
   const parts = [{ k: 'hello', t: first ? `${t('mail_hello')} ${first},` : `${t('mail_hello')},` }];
   if (note) parts.push({ k: 'msg', t: note });
-  parts.push({ k: 'say', t: t(x.review ? 'mail_pass_line_review' : 'mail_pass_line', { who: sender, ref, name: cName }) });
+  /* B-10 (29 Nov 2026): a handover pack is said as one, in the line and the subject — never "Jambo's summary" */
+  const handover = x.what === 'handover';
+  parts.push({ k: 'say', t: t(handover ? 'mail_pass_line_handover' : x.review ? 'mail_pass_line_review' : 'mail_pass_line', { who: sender, ref, name: cName }) });
   parts.push({ k: 'btn', t: t('mail_pass_btn', { ref: ref || cName }) });
   parts.push({ k: 'link', t: x.link == null ? null : String(x.link), at: true });
   parts.push({ k: 'say', t: t('mail_pass_inside') });
   parts.push({ k: 'foot', t: [sender, String(x.title || '').trim(), x.org || ''].filter(Boolean).join(' · ') });
-  const subject = x.fromJambo
+  const subject = handover ? t('mail_pass_subject_handover', { ref: ref || cName, who: _smFirst(sender) || sender })
+    : x.fromJambo
     ? t('mail_pass_subject_jambo', { ref: ref || cName, who: _smFirst(sender) || sender })
     : t('mail_pass_subject', { who: sender, name: cName });
   return { subject, parts, body: _smLetterJoin(parts), html: _smLetterHtml(parts) };

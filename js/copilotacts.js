@@ -404,7 +404,7 @@ function caScreenSent(a, r){
 async function caPassSend(c, person, note, o){
   const x = o || {};
   let r = null;
-  try { r = await api('contracts/' + encodeURIComponent(c.id) + '/pass', 'POST', { memberId: person.id, note: note || '', review: !!x.review, fromJambo: !!x.fromJambo, door: x.door || 'jambo' }); }
+  try { r = await api('contracts/' + encodeURIComponent(c.id) + '/pass', 'POST', { memberId: person.id, note: note || '', review: !!x.review, fromJambo: !!x.fromJambo, door: x.door || 'jambo', what: x.what || undefined }); }
   catch (e){ const why = (e && e.message) || String(e); return { state: 'failed', why, said: why }; }
   let state, why = '';
   if (!r || !r.asked){ state = 'failed'; why = _caT('ca_failed', { who: person.name }); }
@@ -3319,7 +3319,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       const bar = ho.closest('[data-ca-ho-bar]'), to = m._hand.to.slice(); if (!to.length) return;
       ho.disabled = true; ho.innerHTML = typeof window.busyHtml === 'function' ? window.busyHtml(_caT('ca_ho_sending', { n: to.length })) : _caE(_caT('ca_ho_sending', { n: to.length }));
       const note = caCmdHandText(c, caCmdHandRead(c)), lines = [];
-      for (const p of to){ const r = await caPassSend(c, p, note, { door: 'jambo', fromJambo: true }); lines.push(r.said || ''); }
+      for (const p of to){ const r = await caPassSend(c, p, note, { door: 'jambo', fromJambo: true, what: 'handover' }); lines.push(r.said || ''); }
       bar.innerHTML = `<span class="ca-cmd-said">${_caE(lines.filter(Boolean).join(' '))}</span>`;
       return; }
     /* Send N reminders: the ticked, each by its own door; each row then says what went */
@@ -3567,7 +3567,7 @@ const CA_GO = {
   /* a contract named with it: its strip on the Board, on its Overview (the strip's one door) */
   board: c => (c && typeof hbStripBring === 'function') ? (hbStripBring(c.id, 'ov') !== false || caHomeFace('board')) : caHomeFace('board'),
   needs: () => (typeof hbNeedsOpen === 'function') ? hbNeedsOpen() : caHomeFace('board'),
-  document: c => (c && typeof pdOpenOnHome === 'function') ? pdOpenOnHome(c.id, 'copilot') : caHomeFace('paper'),
+  document: c => (c && typeof pdOpenOnHome === 'function') ? pdOpenOnHome(c.id, 'copilot', { leaveMid: true }) : caHomeFace('paper'),
   calendar: () => typeof hbOpenCalendar === 'function' && hbOpenCalendar(),
   explorer: () => typeof hbOpenExplorer === 'function' && hbOpenExplorer(),
   /* "contracts", "all contracts": the Contracts place, EVERY contract, as he

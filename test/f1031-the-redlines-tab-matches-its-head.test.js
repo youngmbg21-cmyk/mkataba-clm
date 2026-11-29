@@ -63,6 +63,7 @@ async function stage(build, owed, o = {}){
   win.pdRedOpts = cc => Object.assign({}, win.rlBenchOpts(cc, { side: theirs ? 'counterparty' : 'owner', hostId: 'pd-redface', again: () => {}, scope: '#pd-redface' }),
     { cpPanel: false, noProgress: true, waitingInPile: true, dealDoor: true });
   win.DOSSIER_STAGE_OF = { ask: 'nego', share: 'nego', fill: 'fill' };
+  win.eval(fnSrc(PD, 'dossierRowStage'));
   win.dossierRowN = r => Number(r.n) || 1;
   win.dossierOf = () => ({ owed: owed || [] });
   win.eval(fnSrc(PD, 'pdTabCount'));

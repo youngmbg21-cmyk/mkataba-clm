@@ -1592,7 +1592,7 @@ function needsYouOf(c){
     if(!mine.length) return;
     const a=mine[mine.length-1];
     out.push({ kind:'look', urgent:!!(window.saWorkdays && a.at && saWorkdays(a.at)>=(window.SA_REMIND_WORKDAYS||2)),
-      n:mine.length, who:(a.by&&a.by.name)||'', note:a.note||'', review:!!(a.stamp&&a.stamp.review), at:a.at||null }); });
+      n:mine.length, who:(a.by&&a.by.name)||'', note:a.note||'', review:!!(a.stamp&&a.stamp.review), handover:!!(a.stamp&&a.stamp.what==='handover'), at:a.at||null }); });
   /* AN APPROVAL WAITING ON YOU (rule 6, 8 Oct 2026): work owed lives here, in
      the bell and on the phone — no longer on the Board. The approvals' own
      reading; it opens on Home's Paper with the pack. */

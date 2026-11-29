@@ -65,6 +65,9 @@ function hbStripBring(id, page){
   if (mid && typeof window[mid] === 'function' && onIt() && window[mid](c.id)) return true;
   /* the page in the middle comes once the paper stands; the paper is never shown on the way (pdMidArriving, f1099) */
   if (mid && typeof window.pdMidArriving === 'function') window.pdMidArriving(c.id);
+  /* B-5 (29 Nov 2026): THE PAPER ASKED FOR IS THE PAPER SHOWN — a page standing in the middle (Duties, Key terms) is put
+     away by its own way back when this door brings the paper and no page of its own */
+  if (!mid && typeof window.pdMidUp === 'function' && window.pdMidUp() && typeof window.pdMidClose === 'function') try { window.pdMidClose(); } catch (_){}
   /* THE PAPER WE CAME FROM IS NOT "ANOTHER CONTRACT" (22 Nov 2026, jambo-doors-verify 5 on a slow machine): the
      paper in front when the door was pressed stays in front until the new one stands, and the first ask came while
      it still did — so the wait ended at once and History never opened ("The history of MK-B1", the Dossier stayed).

@@ -1359,3 +1359,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## THE SHELL — RAIL, BAR, PANELS — ONE BACK HISTORY (28 Nov 2026)
 - f1282-one-back-history; test/chromium/one-back-history-verify.js (sheet round trip, Ask Legal, the browser's Back, bar ‹ then browser Back, Back over a pop-up).
 - Re-pointed after GitHub's first run (28 Nov 2026): key-terms-legora-way-verify 4e, code-names-verify (closeModalAll), f679 (the New agreement checks, f230 and draft-from-a-sentence were re-pointed on main by #1084 the same night; main's versions kept).
+
+## THE DOSSIER END TO END, L+S (four steps) — the bug sweep B-5 to B-20 (29 Nov 2026)
+- test/f1285-the-bug-sweep-b5-to-b20.test.js (B-5, B-9, B-10, B-12, B-16, B-18, B-19, B-20); also f869, f1271, f1031.

@@ -116,6 +116,52 @@ function deskKeyNow(){
   if (v === 'workspace' || v === 'doc') return state.activeId ? 'c:' + state.activeId : null;
   return 'v:' + v;
 }
+/* B-6 (owner, 29 Nov 2026: "make Back reopen the Duties page"): A PAGE STANDING OVER A CONTRACT IS A STEP OF ITS OWN —
+   Duties, Key terms, History, Where the deal stands. The trail (and the browser's history) notes 'm:<its key>' while it
+   stands; Back reopens it over its contract by its own door. deskKeyNow stays the contract's (the middle page belongs to
+   it: pdMidStale, Recent) */
+const DK_MID_OPEN = { obs: id => (typeof window.dutiesOpen === 'function' && typeof getContract === 'function' && getContract(id)) ? window.dutiesOpen(getContract(id)) : false,
+  kt: id => typeof window.pdKtMid === 'function' ? window.pdKtMid(id) : false,
+  hist: id => typeof window.pd2HistOpen === 'function' ? window.pd2HistOpen(id) : false,
+  where: id => typeof window.pd2StandsOpen === 'function' ? window.pd2StandsOpen(id) : false };
+const DK_MID_WORD = { obs: 'dtp_title', kt: 'og_kt_title', hist: 'tab_history', where: 'ds_eyebrow' };
+const DK_MID_TRIES = 30;
+function dkMidSplit(k){ const m = String(k || '').match(/^m:([a-z]+):(.+)$/); return m && DK_MID_OPEN[m[1]] ? { kind: m[1], id: m[2] } : null; }
+function deskTrailKeyNow(k){
+  if (k === undefined) k = deskKeyNow();
+  if (!k || !String(k).startsWith('c:') || typeof window === 'undefined' || typeof window.pdMidKeyNow !== 'function') return k;
+  const mk = window.pdMidKeyNow(), s = dkMidSplit('m:' + mk);
+  return (s && 'c:' + s.id === k) ? 'm:' + mk : k;
+}
+/* the trail as it stands, read only (the checks read it) */
+function dkTrailNow(){ return _dkTrail.slice(); }
+function dkTrailDropMid(k){
+  if (!k || _dkTrail[_dkTrail.length - 1] !== k) return;
+  _dkTrail.pop(); dkHistSync(); deskBarPaint();
+}
+function dkMidReopen(k){
+  const s = dkMidSplit(k); if (!s) return false;
+  const want = s.kind + ':' + s.id;
+  if (typeof window.pdMidKeyNow === 'function' && window.pdMidKeyNow() === want) return true;
+  if (typeof getContract === 'function' && !getContract(s.id)) return false;
+  /* the contract's paper first (from Settings or a list it has to arrive), then the page over it by its own door;
+     reopened by Back, its way back is the trail's, never the page it was first opened from (both bounded) */
+  const onPaper = () => { try { const pc = typeof window.pdContract === 'function' ? window.pdContract() : null;
+    return !!(pc && String(pc.id) === s.id && typeof window.pdOnPaper === 'function' && window.pdOnPaper()); } catch (_){ return false; } };
+  let n = 0, opened = false;
+  const step = () => {
+    if (!opened){
+      if (!onPaper()){ if (++n < DK_MID_TRIES){ setTimeout(step, 100); return; } }
+      opened = true; n = 0;
+      try { DK_MID_OPEN[s.kind](s.id); } catch (_){}
+    }
+    if (typeof window.pdMidKeyNow === 'function' && window.pdMidKeyNow() === want){ if (typeof window.pdMidFromClear === 'function') window.pdMidFromClear(); return; }
+    if (++n < DK_MID_TRIES) setTimeout(step, 100);
+  };
+  if (!onPaper() && typeof window.pdOpenOnHome === 'function') try { window.pdOpenOnHome(s.id, 'copilot'); } catch (_){}
+  step();
+  return true;
+}
 /* A page's name, read when it is drawn, so it follows the reader's language. */
 const DK_VIEW_WORD = { redline: 'nav_negotiations', customers: 'nav_customers', approvals: 'nav_approvals', obligations: 'nav_obligations',
   mynotes: 'nav_mynotes', reads: 'nav_reads', intel: 'nav_insights', jambo: 'nav_jambo', templates: 'nav_tpl_std', playbook: 'ld_page', migration: 'nav_import',
@@ -124,6 +170,7 @@ function deskTabLabel(k){
   k = String(k || '');
   /* 'home' is the Board since Home was deleted (10 Nov 2026) */
   if (k === 'home') return _cnT('hb_face_board');
+  { const s = dkMidSplit(k); if (s){ const cl = deskTabLabel('c:' + s.id); return cl ? cl + ' › ' + _cnT(DK_MID_WORD[s.kind]) : ''; } }
   if (k.startsWith(DK_SEND)){
     const c = (typeof getContract === 'function') ? getContract(k.slice(DK_SEND.length)) : null; if (!c) return '';
     return _cnT('dk_send_tab', { ref: (typeof contractRef === 'function') ? contractRef(c) : c.id });
@@ -204,7 +251,7 @@ function dkHistPop(e){
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('popstate', dkHistPop);
 function deskBackTarget(){
-  const now = deskKeyNow() || 'home';
+  const now = deskTrailKeyNow() || 'home';
   for (let i = _dkTrail.length - 1; i >= 0; i--){
     const k = _dkTrail[i]; if (k === now) continue;
     if (k === 'home' || deskTabLabel(k)) return { k, i };
@@ -229,7 +276,7 @@ function deskStepBack(press){
        one step up (One trail, 19 Oct 2026); the panel's own back and Esc are
        unchanged. */
     const t = w.pdTrail();
-    if (_dkLand && t && _dkLand.k === deskKeyNow() && _dkLand.back === t.back && deskBackTarget()) return false;
+    if (_dkLand && t && _dkLand.k === deskTrailKeyNow() && _dkLand.back === t.back && deskBackTarget()) return false;
     if (press) w.pdTrailBack(); return true; }
   /* JAMBO AS A TAB YOU FLIP TO (owner, 19 Oct 2026): a conversation beside a
      list, Import, Settings or the Calendar is one step up from its landing */
@@ -259,6 +306,19 @@ function deskGoBack(){
     if (from === 'home') deskGoCounter(); else deskTabOpen(from);
     if (typeof window.pdMidClose === 'function') window.pdMidClose();
     dkHistSync(); deskBarPaint(); return true;
+  }
+  /* B-6: A PAGE OVER A CONTRACT THAT IS A STEP OF THE TRAIL — ‹ goes to the step before it (Settings, the Board, the
+     contract's paper), never only to the paper beneath unless that is the step before */
+  const tk = deskTrailKeyNow();
+  if (tk && tk.startsWith('m:') && _dkTrail[_dkTrail.length - 1] === tk){
+    const t = deskBackTarget();
+    if (t){
+      const mk = tk.slice(2);
+      _dkTrail = _dkTrail.slice(0, t.i + 1); _dkMenuOpen = false;
+      if (t.k === 'home') deskGoCounter(); else deskTabOpen(t.k);
+      if (typeof window.pdMidKeyNow === 'function' && window.pdMidKeyNow() === mk && typeof window.pdMidClose === 'function') window.pdMidClose();
+      dkHistSync(); deskBarPaint(); return true;
+    }
   }
   /* a page standing in the middle beside the Dossier: ‹ brings the paper back (the middle, 21 Oct 2026) */
   if (typeof window.pdMidClose === 'function' && window.pdMidClose()) return true;
@@ -310,7 +370,7 @@ function deskTabsSync(){
       dkSave(L);
     }
     if (!(k && k.startsWith(DK_SEND))){
-      const nk = k || (dkHomeHere() ? 'home' : null);
+      const nk = deskTrailKeyNow(k) || (dkHomeHere() ? 'home' : null);
       /* the panel's face the page arrived with (deskStepBack) */
       if (nk && _dkTrail[_dkTrail.length - 1] !== nk){ let tb = null; try { const t = typeof window.pdTrail === 'function' ? window.pdTrail() : null; tb = t ? t.back : null; } catch (_){ tb = null; } _dkLand = { k: nk, back: tb }; }
       dkTrailNote(nk);
@@ -437,6 +497,7 @@ function deskTabOpen(k){
   if (dkLeavePageThen(() => deskTabOpen(k))) return true;
   if (dkLeaveSendThen(k, () => deskTabOpen(k))) return true;
   if (k === 'home'){ deskGoCounter(); return true; }
+  if (dkMidSplit(k)) return dkMidReopen(k);
   if (k.startsWith('home:')){
     const f = k.slice(5);
     if (f === 'contracts' && typeof hbOpenContracts === 'function'){ hbOpenContracts(); return true; }
@@ -758,6 +819,18 @@ function ndWaitedDays(c, it){
   }
   return null;
 }
+/* B-16 (29 Nov 2026): A BELL ROW WAITS TOO — an approval or details row that came from the bell (no checklist row covers
+   it) had no wait, so its Waited cell stood empty beside rows that said "today": its own time where it carries one, else
+   the one reading the checklist's rows use (ndWaitedDays: the ask's time, else the day the contract was raised) */
+const ND_AL_WAITS = ['approval', 'look-wait', 'details', 'mailroom'];
+function ndAlAge(a){
+  if (!a) return null;
+  if (a.at) return _ndAge(a.at);
+  if (!ND_AL_WAITS.includes(a.kind) || !a.id || typeof getContract !== 'function') return null;
+  const c = getContract(a.id); if (!c) return null;
+  let d = null; try { d = ndWaitedDays(c, { kind: ND_AL_KIND[a.kind] === 'approval' ? 'approval' : 'details' }); } catch (_){ d = null; }
+  return d;
+}
 function ndAgeOf(y){
   if (y.k === 'c') return y.x && y.x.age != null ? y.x.age : (y.x && typeof ndWaitedDays === 'function' ? ndWaitedDays(y.x.c, y.x.it) : null);
   if (y.k === 'req') return _ndAge(y.r && y.r.createdAt);
@@ -803,7 +876,7 @@ function ndRead(){
   AL.work.forEach(a => { if (ndAlCovered(a, rows, P, !!(S || R0.length))) return;
     const key = ndAlKey(a); if (seen.has(key)) return; seen.add(key);
     const lateBy = a.kind === 'obligation' && Number(a.days) < 0 ? -Number(a.days) : null;
-    you.push({ g: 'you', key, kind: ND_AL_KIND[a.kind] || 'ask', al: a, n: 1, late: a.late ? 1 : 0, age: lateBy }); });
+    you.push({ g: 'you', key, kind: ND_AL_KIND[a.kind] || 'ask', al: a, n: 1, late: a.late ? 1 : 0, age: lateBy != null ? lateBy : ndAlAge(a) }); });
   const mailOff = AL.work.find(a => a.kind === 'email-off') || null;
   const R = mailOff ? R0.filter(x => !(x && x.key === 'panel:mail')) : R0;
   if (S) you.push({ g: 'you', key: 'setup', kind: 'ask', setup: S, n: 1, late: 0, age: null });
@@ -1478,7 +1551,7 @@ if (typeof document !== 'undefined' && !window._cnWired){
   });
 }
 
-Object.assign(window, { dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
+Object.assign(window, { dkTrailNow, DK_MID_OPEN, DK_MID_WORD, dkMidSplit, deskTrailKeyNow, dkTrailDropMid, dkMidReopen, ndAlAge, ND_AL_WAITS, dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
   deskShellOn, DK_KEY, DK_RECENT, DK_SETTLE_MS, deskKeyNow, deskTabLabel, deskPageName, deskSheetUp, deskSheetFrom, deskSheetBackTo, deskTabsSync, deskRecentRows, deskRecentHtml, deskBarPaint, deskRecentToggle, deskBackTarget, deskGoBack, deskTabOpen, deskTabClose, deskGoCounter, dkHomeHere, DK_HOME_KEY,
   ndRowGo, cnCompanyGo, ND_PAGE, ND_BUNDLE_MIN, ND_MERGE, ND_KINDS, ND_NEWS, ndIsNews, ndAlerts, ndAlCovered, ndPieces, ndJamboFor, ndRead, ndOnBoard, ndWaitCounts, ndParts, ndSumWords, ndAvHtml, ndSapKeyOf, ndSapMarkHtml, ndKindOfRow, ndKindHtml, CN2_RANK, cn2Rows, cn2Say, cn2Greet, cn2Name, cn2QuoteOf, cn2QuoteHtml, ndWaitedDays, ndPanelHtml, ndBellNlHtml, ndTintOf, ndBoardHtml, ndBoardRowsHtml, ndRowsRepaint, ndShow, ndOpenBoard, ndPlace, ndPlacePut, ndBundleGo, ndFolded, ndFoldSet, ndFoldArrowHtml, ndFoldBtnHtml, ndFoldApply,
   CN_ROWS, counterNeedsCount });

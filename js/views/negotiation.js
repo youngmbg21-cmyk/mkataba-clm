@@ -3400,6 +3400,17 @@ function _negoKillAiPop(){
 /* Where the menu goes. Off the selection's own rectangle, clamped to the
    viewport so a clause selected at the bottom of the window does not put its
    menu below the fold. */
+const NEGO_BAR_HEADS = 'h1, h2, h3, h4, h5, h6, .rl-clause-h, .ce-th, .rl-paper-title';
+function _negoBarHidesHead(l, t, w, h){
+  try {
+    for (const el of document.querySelectorAll(NEGO_BAR_HEADS)){
+      if (el.closest('.nego-selmenu')) continue;
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+      if (r.bottom > t && r.top < t + h && r.right > l && r.left < l + w) return true;
+    }
+  } catch (_){}
+  return false;
+}
 function _negoAnchor(rect, w, h, mode){
   const pad = 10;
   /* ---- THE BAR SITS OVER THE MIDDLE OF WHAT WAS HIGHLIGHTED (Young ruled
@@ -3416,6 +3427,10 @@ function _negoAnchor(rect, w, h, mode){
     const l = Math.min(Math.max(pad, mid - w / 2), Math.max(pad, window.innerWidth - w - pad));
     let t = rect.top - h - 8;
     if (t < pad) t = rect.bottom + 8;
+    /* B-18 (29 Nov 2026, the owner's photo: the bar over "18. Notices"): above the words, but never over a heading — the
+       line above the first words of a clause is its heading, which is what the reader reads the words by. Where the bar
+       would cover one, it hangs under the highlight instead (still clear of the words) */
+    else if (_negoBarHidesHead(l, t, w, h) && rect.bottom + 8 + h <= window.innerHeight - pad) t = rect.bottom + 8;
     return { left: l, top: Math.min(Math.max(pad, t), Math.max(pad, window.innerHeight - h - pad)) };
   }
   let left = Math.min(Math.max(pad, rect.left), window.innerWidth - w - pad);

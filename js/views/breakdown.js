@@ -281,9 +281,15 @@ function stkReview(c, b, ctx){
   if (!b) return [];
   ctx = ctx || { rows: _stk.rows, nums: _stk.nums };
   const seen = (c && c.pointReviews && typeof c.pointReviews === 'object') ? c.pointReviews : {};
+  /* B-12 (29 Nov 2026): A FINDING OUR REDLINE MET IS ANSWERED HERE TOO — the papers' one check (pd2PointRedlineOf) asked
+     of every open point, so the tab's number, its list, What was found and Next step agree with the paper's "Resolved by
+     your redline"; the papers' own reading keeps it open (keepMet) to draw that green line beside it */
+  let metOf = null; try { metOf = (!ctx.keepMet && c && typeof window.pd2PointRedlineOf === 'function') ? window.pd2PointRedlineOf(c) : null; } catch (_){ metOf = null; }
   const pts = stkMerge(stkAll(c, b, ctx), ctx).map(p => {
     p.key = stkPointKey(p, ctx.nums);
     p.done = seen[p.key] || null;
+    if (!p.done && metOf && !p.blank){ const x = p.at >= 0 && ctx.rows ? ctx.rows[p.at] : null;
+      let ch = null; try { ch = metOf(p, x && x.el); } catch (_){ ch = null; } if (ch) p.done = { met: true, redline: String(ch.id || '') }; }
     p.afterAt = p.missing && p.after ? stkRowFor({ clause: p.after }, ctx.nums || []) : -1;
     p._place = p.at >= 0 ? p.at : p.afterAt >= 0 ? p.afterAt + 0.5 : 1e9;
     p._qat = stkQuoteAt(p, ctx);
@@ -489,7 +495,8 @@ function stkCardHtml(c, p, i, redWhy){
   const by = (p.bys || [p.by]).map(k => i18t('stk_by_' + k)).join(' · ');
   const markWhy = stkReviewWhy(), busy = !!_stk.marking[p.key];
   const dis = why => why ? ` disabled aria-disabled="true" title="${_bdE(why)}"` : '';
-  const mark = p.done
+  const mark = (p.done && p.done.met) ? `<span class="stk-mk is-done"><i class="stk-ring is-on" aria-hidden="true"></i>${_bdE(i18t('pd2_rn_answered'))}</span>`
+    : p.done
     ? `<span class="stk-mk is-done"><i class="stk-ring is-on" aria-hidden="true"></i>${_bdE(i18t('stk_reviewed_by', { who: String(p.done.name || '').trim().split(/\s+/)[0] || i18t('stk_someone') }))}</span><button type="button" class="stk-a stk-undo" data-stk-unreview="${i}"${dis(markWhy)}${busy ? ' disabled' : ''}>${_bdE(i18t('stk_review_undo'))}</button>`
     : `<button type="button" class="stk-a stk-mk" data-stk-review="${i}"${dis(markWhy)}${busy ? ' disabled' : ''}><i class="stk-ring" aria-hidden="true"></i>${_bdE(i18t('stk_mark_reviewed'))}</button>`;
   const stake = String(p.stake || '').trim();
@@ -525,7 +532,7 @@ function stkGroupHtml(c, ids, shown, redWhy){
   const markWhy = stkReviewWhy(), busy = ids.some(i => _stk.marking[shown[i].key]);
   const dis = why => why ? ` disabled aria-disabled="true" title="${_bdE(why)}"` : '';
   const who = p => String((p.done && p.done.name) || '').trim().split(/\s+/)[0] || i18t('stk_someone');
-  const lines = ps.map(p => `<li class="stk-gi is-${p.status}${p.done ? ' is-done' : ''}" data-stk-key="${_bdE(p.key)}"><i class="stk-d8 is-${p.status}" aria-hidden="true"></i><span>${_bdE(String(p.stake || p.title || '').trim())}${p.done ? ` <em class="stk-gdone">${_bdE(i18t('stk_reviewed_by', { who: who(p) }))}</em>` : ''}</span></li>`).join('');
+  const lines = ps.map(p => `<li class="stk-gi is-${p.status}${p.done ? ' is-done' : ''}" data-stk-key="${_bdE(p.key)}"><i class="stk-d8 is-${p.status}" aria-hidden="true"></i><span>${_bdE(String(p.stake || p.title || '').trim())}${p.done ? ` <em class="stk-gdone">${_bdE(p.done.met ? i18t('pd2_rn_answered') : i18t('stk_reviewed_by', { who: who(p) }))}</em>` : ''}</span></li>`).join('');
   const mark = open.length
     ? `<button type="button" class="stk-a stk-mk" data-stk-review-all="${open.join(',')}"${dis(markWhy)}${busy ? ' disabled' : ''}><i class="stk-ring" aria-hidden="true"></i>${_bdE(i18t('stk_mark_all'))}</button>`
     : `<span class="stk-mk is-done"><i class="stk-ring is-on" aria-hidden="true"></i>${_bdE(i18t('stk_all_reviewed'))}</span><button type="button" class="stk-a stk-undo" data-stk-unreview-all="${ids.join(',')}"${dis(markWhy)}${busy ? ' disabled' : ''}>${_bdE(i18t('stk_review_undo'))}</button>`;
