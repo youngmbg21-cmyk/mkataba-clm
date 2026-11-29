@@ -23,7 +23,7 @@
    Run: node --test test/f704-code-names.test.js */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, startAiStub, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B } = require('./helpers');
+const { startHatiWithMail, startAiStub, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B, plantContract } = require('./helpers');
 
 const REAL = 'Exclusive Distribution — Carrefour Kenya', PARTY = 'Carrefour Kenya';
 const soon = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
@@ -115,10 +115,11 @@ describe('f704 (4) what is not an answer', () => {
     assert.ok(JSON.parse(files['contracts.json']).some(c => c.id === 'OTH-1'), 'everything else is in it');
   });
   test('an email to somebody outside the list names the code, never the deal or its party', async () => {
-    const c = await W.unrestricted.json('/api/contracts/FAL-1'); const v = c._v; delete c._v;
+    const c = await W.unrestricted.json('/api/contracts/FAL-1'); delete c._v;
     delete c._codeName;
     c.expiry = soon(10); c.status = 'Signed';
-    assert.equal((await W.unrestricted.raw('/api/contracts/FAL-1', { method: 'PUT', body: { contract: c, baseVersion: v } })).status, 200);
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    assert.equal((await plantContract(h, W.unrestricted, c)).ok, true);
     await W.admin.raw('/api/daily-brief/run', { method: 'POST', body: {} });
     const end = Date.now() + 3000; let mine = [];
     while (Date.now() < end) { mine = h.mail.sent.filter(m => m.to === 'admin@example.co.ke'); if (mine.some(m => /Project Falcon/.test(m.text || m.body || ''))) break; await new Promise(r => setTimeout(r, 50)); }

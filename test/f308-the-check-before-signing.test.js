@@ -372,7 +372,8 @@ describe('f308 (5b) — the server is the wall', () => {
       body: { contract: { ...seen, ...patch }, baseVersion: seen._v } });
   };
   const gate = v => W.admin.json('/api/settings', { method: 'PUT', body: { signCheckGate: v } });
-  const sig = () => [{ name: 'Wanjiru Kamau', email: 'admin@example.co.ke',
+  /* the signer is the person saving, by address AND name (Deep Check round 5, R5-4): the admin of seedWorkspace */
+  const sig = () => [{ name: 'Amina Otieno', email: 'admin@example.co.ke',
     at: new Date().toISOString(), method: 'session-authenticated' }];
 
   test('with the gate off, a signature saves exactly as it always did', async () => {

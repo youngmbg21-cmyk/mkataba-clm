@@ -22,7 +22,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 (async () => {
   const h = await startHati();
-  const W = await seedWorkspace(h);
+  const W = await seedWorkspace(h, { approvalRules: [] });   /* it signs a fixture ≥5M: this workspace has no approval rules (house rule) */
   const admin = W.admin;
 
   /* A second Editor to attack with — a real member, not the admin. */
@@ -175,7 +175,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
        `signCapOn:true` set a key nothing reads, so this block was measuring a
        rule that was never in force. That is why the cap looked as though it
        held when the audit first ran. */
-    await admin.json('/api/settings', { method: 'PUT', body: { signCap: { on: true } } }).catch(() => {});
+    await admin.json('/api/settings', { method: 'PUT', body: { signCap: { on: true }, approvalRules: [] } }).catch(() => {});
 
     const cur = await get(ed, 'MK-A2');
     const c = clone(cur.contract);

@@ -21,7 +21,7 @@
    inbox — and the dedupe is proved by running the sweep twice. */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantContract } = require('./helpers');
 
 const isoDay = off => {
   const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off);
@@ -34,10 +34,11 @@ describe('F212 — obligation nudges route to the assignee', () => {
   const MEMBER_EMAIL = 'everything@example.co.ke';
   const ADMIN_EMAIL = 'admin@example.co.ke';
 
-  const put = (id, obligations) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, obligations) => plantContract(h, W.admin, {
     id, name: 'Facilities services — ' + id, counterparty: 'Savannah Consumer Goods Limited',
     status: 'Signed', fields: {}, metadata: {}, obligations,
-    audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+    audit: [], rounds: [], versions: [], signatures: [], comments: [] });
   const run = () => W.admin.raw('/api/reminders/run', { method: 'POST', body: {} });
   // The seeded portfolio and share nudges can mail too on any run — every
   // assertion filters to its own obligation's wording rather than counting.

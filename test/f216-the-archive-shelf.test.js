@@ -23,7 +23,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHatiWithMail, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -95,7 +95,10 @@ describe('F216 — the archive shelf, against a real server', () => {
   });
 
   test('a SIGNED contract can be archived — the flag is additive, like a note', async () => {
-    await put('MK-AR-SIGNED', { status: 'Signed', name: 'Completed haulage frame agreement' });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, { id: 'MK-AR-SIGNED', name: 'Completed haulage frame agreement',
+      counterparty: 'Savannah Consumer Goods Limited', folder: FOLDER_A, status: 'Signed', fields: {}, metadata: {},
+      obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] });
     const r = await putBack('MK-AR-SIGNED', c => { c.archived = { at: new Date().toISOString(), by: 'Amina Otieno' }; });
     assert.ok(r && r.ok !== false, 'the executed-immutability guard has no quarrel with filing');
     const c2 = await W.admin.json('/api/contracts/MK-AR-SIGNED');

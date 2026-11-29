@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A, FIXTURES } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, FIXTURES, plantContract } = require('./helpers');
 const { loadViews, STUB_TEMPLATES, STUB_FOLDERS } = require('./dom');
 
 /* ---------- a Resend stand-in that records every payload ---------- */
@@ -145,7 +145,8 @@ describe('the fully-executed email carries the contract itself', () => {
   test('a contract sealed before designs existed still gets a clean PDF, not a crash', async () => {
     resend.reset();
     const legacy = { ...executedGenerated(), id: 'MK-X4', branding: undefined };
-    await W.admin.json('/api/contracts/MK-X4', { method: 'PUT', body: { contract: legacy, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, legacy);
     const r = await distribute('MK-X4');
     assert.equal(r.attached, true);
     const doc = Buffer.from(resend.mails[0].attachments[0].content, 'base64').toString('latin1');
@@ -455,7 +456,8 @@ describe('identical in every facet of substance (Young, 02 Aug 2026)', () => {
     // which now resolves to Sweden on the server too, not the default.
     const legacy = { ...executedGenerated(), id: 'MK-X5', branding: undefined };
     delete legacy.execution.esignature;
-    await W.admin.json('/api/contracts/MK-X5', { method: 'PUT', body: { contract: legacy, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, legacy);
     resend.reset();
     await distribute('MK-X5', RECIPIENTS.slice(0, 1));
     assert.match(pdfOf(), /eIDAS/, 'server-built artefacts read the stored market');

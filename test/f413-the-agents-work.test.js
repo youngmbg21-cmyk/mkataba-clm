@@ -31,7 +31,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startScriptedAi, seedWorkspace, fixtureContract, FOLDER_A, nameASigner } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, fixtureContract, FOLDER_A, nameASigner, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const R = f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (_) { return ''; } };
@@ -79,9 +79,10 @@ describe('f413 (1) — every agent is logged, limited and can be run', () => {
     h = await startHati({ ANTHROPIC_BASE_URL: ai.base });
     W = await seedWorkspace(h, { contracts: [], approvalRules: [] });
     const owner = W.users.unrestricted;
-    await W.admin.json('/api/contracts/MK-EN-1', { method: 'PUT', body: { baseVersion: 0, contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, {
       ...fixtureContract('MK-EN-1', 'Cold room lease', 'Nandi Dairy', FOLDER_A, 900000, 'Signed', DOC),
-      hash: 'x', owner: { id: owner.id, name: owner.name }, expiry: day(40), metadata: { expiryDate: day(40), noticePeriodDays: 10 } } } });
+      hash: 'x', owner: { id: owner.id, name: owner.name }, expiry: day(40), metadata: { expiryDate: day(40), noticePeriodDays: 10 } });
   });
   after(async () => { await h.stop(); await ai.stop(); });
 
@@ -143,9 +144,10 @@ describe('f413 (1) — every agent is logged, limited and can be run', () => {
        was corrected to $2/$10.) */
     await W.admin.json('/api/agents/renew/settings', { method: 'PUT', body: { limit: 0.0001 } });
     const owner = W.users.unrestricted, ids = ['MK-EN-2', 'MK-EN-3', 'MK-EN-4'];
-    for (const id of ids) await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    for (const id of ids) await plantContract(h, W.admin, {
       ...fixtureContract(id, 'Forklift lease ' + id, 'Nandi Dairy', FOLDER_A, 900000, 'Signed', DOC),
-      hash: 'x', owner: { id: owner.id, name: owner.name }, expiry: day(50), metadata: { expiryDate: day(50), noticePeriodDays: 10 } } } });
+      hash: 'x', owner: { id: owner.id, name: owner.name }, expiry: day(50), metadata: { expiryDate: day(50), noticePeriodDays: 10 } });
     const out = await W.admin.raw('/api/agents/renew/run', { method: 'POST', body: {} });
     const body = out.json || {};
     assert.equal(body.agentLimit, true, JSON.stringify(body));
@@ -267,7 +269,8 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
     h = await startHati();
     W = await seedWorkspace(h, { contracts: [], approvalRules: [] });
     owner = W.users.unrestricted;
-    await W.admin.json('/api/contracts/MK-LC-1', { method: 'PUT', body: { baseVersion: 0, contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, {
       ...fixtureContract('MK-LC-1', 'Stock reporting', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
       counterpartyEmail: 'ops@kabras.example', owner: { id: owner.id, name: owner.name },
       obligations: [
@@ -276,7 +279,7 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
         { id: 'o3', desc: 'Pay the deposit', party: 'ours', due: day(-5), status: 'open' },
         { id: 'o4', desc: 'Second payment report', party: 'theirs', due: day(-2), status: 'open', after: 'o1' },
         { id: 'o5', desc: 'Chased yesterday', party: 'theirs', due: day(-9), status: 'open', chasedAt: day(-1) },
-      ] } } });
+      ] });
   });
   after(async () => { await h.stop(); });
 
@@ -332,7 +335,8 @@ describe('f413 (3o) — our promises: the person who owes it is reminded', () =>
     h = await startHati();
     W = await seedWorkspace(h, { contracts: [], approvalRules: [] });
     owner = W.users.unrestricted;
-    await W.admin.json('/api/contracts/MK-OP-1', { method: 'PUT', body: { baseVersion: 0, contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, {
       ...fixtureContract('MK-OP-1', 'Cold store services', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
       counterpartyEmail: 'ops@kabras.example', owner: { id: owner.id, name: owner.name },
       obligations: [
@@ -342,7 +346,7 @@ describe('f413 (3o) — our promises: the person who owes it is reminded', () =>
         { id: 'p4', desc: 'File the audit', party: 'ours', due: day(-4), status: 'open' },
         { id: 'pd', desc: 'Already done', party: 'ours', due: day(-1), status: 'done' },
         { id: 't1', desc: 'Their report', party: 'theirs', due: day(-1), status: 'open' },
-      ] } } });
+      ] });
   });
   after(async () => { await h.stop(); });
 
@@ -366,10 +370,11 @@ describe('f413 (3o) — our promises: the person who owes it is reminded', () =>
     assert.ok(s.agents.ours.runs.length >= 2 && s.agents.ours.runs[0].trigger === 'now');
   });
   test('3o-c switched off, it reminds nobody — the sweep does not quietly do it instead', async () => {
-    await W.admin.json('/api/contracts/MK-OP-2', { method: 'PUT', body: { baseVersion: 0, contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, {
       ...fixtureContract('MK-OP-2', 'Loading bay', 'Kabras Sugar', FOLDER_A, 900000, 'Signed', DOC), hash: 'x',
       owner: { id: owner.id, name: owner.name },
-      obligations: [{ id: 'q7', desc: 'Pay the bay rent', party: 'ours', due: day(7), status: 'open' }] } } });
+      obligations: [{ id: 'q7', desc: 'Pay the bay rent', party: 'ours', due: day(7), status: 'open' }] });
     await W.admin.json('/api/agents/ours/settings', { method: 'PUT', body: { on: false } });
     await W.admin.raw('/api/reminders/run', { method: 'POST', body: {} });
     assert.ok(!(await outbox(W)).some(m => /Pay the bay rent/.test(m.subject)));
@@ -475,7 +480,8 @@ describe('f413 (4) — their round came back: Copilot prepares the answers on ar
   test('4f a redo that did nothing is never answered as done — a signed contract\'s standards check is refused in words (8 Oct 2026)', async () => {
     const c = fixtureContract('MK-RD-3', 'Signed lease', 'Nandi Dairy', FOLDER_A, 900000, 'Signed');
     c.hash = 'x'; c.source = 'upload'; c.upload = { fileName: 'x.pdf', extractedText: LONG };
-    await W.admin.json('/api/contracts/MK-RD-3', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, c);
     const r = await W.admin.raw('/api/agents/paper/sendback', { method: 'POST', body: { contractId: 'MK-RD-3', note: 'Check again.' } });
     assert.equal(r.status, 409, r.text);
     assert.match(r.text, /signed, so its standards check is not redone/);

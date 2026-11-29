@@ -26,7 +26,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildWorld } = require('./world');
-const { startHati, startScriptedAi, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const TEXT = 'This Supply Agreement is made between Highland Corporate Ltd and Nordkust Industri AB. '
@@ -52,10 +52,11 @@ const answer = body => {
 
 describe('f529 (1)–(4) the overnight reading, against a real server', () => {
   let ai, h, W, owner;
-  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+  const record = (id, over) => ({
     id, name: 'Supply ' + id, counterparty: 'Nordkust Industri AB', folder: FOLDER_A, status: 'Under Review',
     template: null, fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],
-    signatures: [], comments: [], changes: [], value: 1000, redlineText: '<h2>1. Terms</h2><p>' + TEXT + '</p>', format: 'rich', ...over } } });
+    signatures: [], comments: [], changes: [], value: 1000, redlineText: '<h2>1. Terms</h2><p>' + TEXT + '</p>', format: 'rich', ...over });
+  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: record(id, over) } });
   const run = () => W.admin.json('/api/board/reading/run', { method: 'POST' });
   const kinds = () => ai.calls.map(c => c.body.tool_choice && c.body.tool_choice.name);
 
@@ -66,7 +67,8 @@ describe('f529 (1)–(4) the overnight reading, against a real server', () => {
     owner = W.users.unrestricted;
     const own = { id: owner.id, name: owner.name };
     await put('MK-BR-1', { owner: own });                         // open: read and checked onto the record
-    await put('MK-BR-2', { owner: own, status: 'Signed' });       // executed: read, checked BESIDE it
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, record('MK-BR-2', { owner: own, status: 'Signed' }));   // executed: read, checked BESIDE it
     await put('MK-BR-3', {});                                     // no owner
   });
   after(async () => { await h.stop(); await ai.stop(); });

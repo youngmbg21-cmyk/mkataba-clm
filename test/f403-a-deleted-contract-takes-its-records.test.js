@@ -19,7 +19,7 @@
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 
 const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n5. Payment shall be made within thirty (30) days.';
 const payloadFor = (id, text) => ({
@@ -135,9 +135,8 @@ describe('f403 — what goes with a deleted contract', () => {
   });
 
   test('f403 (5) CONTROL: an executed contract still cannot be deleted, and keeps everything', async () => {
-    await W.admin.json('/api/contracts/MK-EXEC-1', { method: 'PUT', body: {
-      contract: { ...fixtureContract('MK-EXEC-1', 'Executed Agreement', 'Nordkust Industri AB', FOLDER_A, 100, 'Signed') },
-      baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, { ...fixtureContract('MK-EXEC-1', 'Executed Agreement', 'Nordkust Industri AB', FOLDER_A, 100, 'Signed') });
     db.prepare("INSERT INTO signer_notices (id, contract_id, signer_id, email, sent, created_at) VALUES (?,?,?,?,1,?)")
       .run('sn_exec', 'MK-EXEC-1', 's_1', 'amina@example.co.ke', new Date().toISOString());
     const del = await W.admin.raw('/api/contracts/MK-EXEC-1', { method: 'DELETE' });

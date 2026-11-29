@@ -23242,6 +23242,40 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Fixed (R4-15): the Explorer card draws no money row without money rights, Pay under its own word, nothing for an unvalued money contract, "Non-monetary" in the reader's language (igCardMoneyRow).
 - Fixed (fresh eyes on the fixes): the brief's cache no longer flips between a reader with and without money (one fingerprint, the model's text apart); Discover's shared answers (above); the Explorer export's salary; Jambo's minValue converts (fxHome), drops a salary and counts what has no rate (minValueNoRate), both hosts.
 - Left as is, said to the owner: someone without money rights who drafts from a request carries no value into the new contract; the old Reports page's export (reachable only by name; the phone draws its own guarded page) still sums for whoever opens it.
+
+## Deep Check round 5 — found, not yet fixed (29 Nov 2026, The server's wall on saving)
+Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 5".
+- R5-1 (Serious): PUT /api/contracts/:id stores a signature with party 'counterparty' (and their route row ticked) from an ordinary save with no link behind it; srvSealWanted then seals. srvOurSigningAdds skips their marks by design. Fix: their marks arrive only from the respond route — a save may not ADD one that no stored response carries. (r5-1-their-signature-forged)
+- R5-2 (Serious): a save moving status to 'Signed' with no signature passes the signing limit, sign folders and the check before signing (all ask srvOurSigningAdds only); the record is then executed for good. Fix: Signed only by the seal (the server's), never by a status word. (r5-2-signed-without-a-signature 1)
+- R5-3 (Serious): SEAL_ACQUIRABLE lets a save write hash/execution/sealVersion/signedAt on a Signed-but-unsealed record — a page-made seal and frozen copy of any words. Fix: only srvSealNow writes them. (r5-2-signed-without-a-signature 2)
+- R5-4 (Serious): the "a signature names its maker" guard asks only method 'session-authenticated'; a 'typed' signature in a colleague's name is stored, and a colleague's route row without memberId is ticked signed by another. Fix: every new signature or route row of ours names the caller (email, else name). (r5-4-signing-in-a-colleagues-name)
+- R5-5 (Serious): srvApprovalDecisionRefusal runs only `if (prev)`: a NEW contract is stored with the admin's 'approved' (no stamp, never lapses) and then signed past the rule. Fix: ask it of a new record against an empty one. (r5-5-approval-born-given)
+- R5-6 (Medium): the signing restart (all marks gone, rows re-issued) is admin-only on the page (ap_restart_admin_only) and any editor's on the server; the contract can then be deleted. Fix: the restart is an admin's on the server too. (r5-6-restart-signing-admin-only)
+- R5-7 (Medium): a light list row (`_light`) saved back loses upload.dataUrl, upload.extractedText and comments (only signedCopy.text is kept). Fix: refuse a light copy, or fill what HEAVY left off from the stored record. (r5-7-light-copy-saved-over)
+- R5-8 (Medium, owner's ruling): the append-only trail keeps each new line as the page wrote it — user and time included; an editor adds "Amina Otieno — Approved". Ask: stamp every new line with the saver and the time? (r5-8-trail-in-anothers-name)
+- R5-9 (Medium, owner's ruling): `owner` is guarded only against a Viewer; any editor makes themself owner, then reopens a declined deal as "the owner" (B14). Ask: an owner changed by the owner or an admin only? (r5-9-owner-taken-then-reopened)
+- R5-10 (Small): DELETE /api/contracts/:id deletes a Declined (any unsigned) contract; the page's contractDeletable allows only Draft and Under Review, and the route's own note says that rule holds here. Fix: the same two statuses. (r5-10-small-walls 1)
+- R5-11 (Small): any status word is stored. Fix: refuse a status outside the product's list. (r5-10-small-walls 2)
+- R5-12 (Small): req.body.uid 1e999 / 'Infinity' stores null and the counter reads back 100 — it went DOWN; rlUid takes 1e308. Fix: only a finite whole number within reach raises a counter. (r5-10-small-walls 3)
+- R5-13 (Serious, fresh eyes): a NEW contract is born Signed with its maker's signature past an open approval rule — the approval, check-before-signing and stored-record guards run only `if (prev)`. Fix: a new record is asked every signing guard against an empty one (same root as R5-5). (fe-r5-fresh-eyes 1)
+- R5-14 (Serious, fresh eyes): value '36,000,000' is NaN to srvRuleMatches and the signing limit (moneyPasses false): rule and cap both pass a signature. Fix: refuse a value that is not a number (or read it as the page does) before any guard. (fe-r5-fresh-eyes 2)
+- R5-15 (Small, fresh eyes): the hold guard asks only was !== now; an editor without the grant rewrites hold.at/by/reason. Fix: any change to the hold record asks mayHoldRow. (fe-r5-fresh-eyes 3)
+- R5-16 (Small, fresh eyes): POST /api/password/change answers wrong current passwords without limit. Fix: count them like sign-in (rlAuth's failures). (fe-r5-fresh-eyes 4)
+Not proved: /api/me/totp/disable code guesses unlimited; a rename to a look-alike of a colleague's name.
+
+## Deep Check round 5 — fixed (29 Nov 2026, "Deep Check: fix round 5, yes to R5-8 and R5-9")
+- Fixed R5-1: their signature or step is taken from a save only where their link's answer is on file (name, time, address; a step bound by its link or address); a pasted response code is stored in the paster's name with a trail line (`viaCode`, `enteredBy`).
+- Fixed R5-2, R5-13: a record becomes executed (status, hash or execution stamp) only by its signatures (`srvSealWanted`), an outside handover, or — new — as an import; a new record is asked every signing and approval rule.
+- Fixed R5-3: a page no longer writes a seal; only the signing day is acquirable (reverses f107's Aug pin).
+- Fixed R5-4: every new signature and newly ticked step of ours names the caller — address and name, the stored step's.
+- Fixed R5-5: approval decisions on a new record are the approver's.
+- Fixed R5-6: a signature or signed step is taken away only by a full restart, an admin's.
+- Fixed R5-7: a save missing the light copy's parts (comments, the file, its text, the frozen words) keeps the stored ones.
+- Fixed R5-8 (owner: yes): every new trail line stamped by the server — the saver's name, the server's time; a line known by what it says.
+- Fixed R5-9 (owner: yes): a stored owner moves only by its owner or an admin; a missing one only to its raiser (name and id).
+- Fixed R5-10, R5-11, R5-12, R5-14, R5-15, R5-16: delete only Draft and Under Review; status one of four (emptying refused); counters only up, a safe whole number within 1,000; value a plain number; a hold's record the hold grant's; wrong current passwords counted (10 per 15 minutes, per person).
+- Fixed (fresh eyes on the fixes): the trail repeating on every save; a step ticked by naming another signer; a signature matched without its address; a stored signature rewritten; our address with a colleague's name; a step renamed and ticked in one save; an owner by the raiser's name and one's own id; a hash on a record under review.
+- Tests: f1291-deep-check-* (26). About forty older test files no longer make a signed contract by saying so; they plant it (`plantContract`).
 - 2026-11-29 · Fixed · deal-stands-verify went red on main after Deep Check round 3: its fixture's open point (ours, pending) was never handed over (no turnAt), so the page every party reads now rightly leaves it off (dsShownOf). The fixture now says the ask went two days ago, which is the case the test means ("the move is theirs").
 - 2026-11-29 · Fixed · The older Jambo panel's buttons (js/ai.js) made the FIRST button black whatever the turn said; a turn that names its lead (the walk's Next) now gets that one black, as the newer panel already did. Found building the walk card.
 

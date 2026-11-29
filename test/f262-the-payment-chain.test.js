@@ -518,7 +518,7 @@ describe('f262 (12) — the readings are published', () => {
    "nothing was sent" is exactly the shape a broken feature also has — so it is
    driven against a running server with a stand-in mail provider, with a
    CONTROL beside it: the same obligation, unchained, must still be nudged. */
-const { startHatiWithMail, seedWorkspace } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantContract } = require('./helpers');
 
 describe('f262 (13) — the sweep, against a real server', () => {
   let h, W, mail;
@@ -526,11 +526,11 @@ describe('f262 (13) — the sweep, against a real server', () => {
   const EMAIL = 'everything@example.co.ke';
   const iso = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const put = (id, obligations, v = 0, extra = {}) => W.admin.json('/api/contracts/' + id,
-    { method: 'PUT', body: { baseVersion: v, contract: Object.assign({
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, obligations, extra = {}) => plantContract(h, W.admin, Object.assign({
       id, name: 'Plant line — ' + id, counterparty: 'Rift Valley Engineering Ltd',
       status: 'Signed', fields: {}, metadata: {}, obligations,
-      audit: [], rounds: [], versions: [], signatures: [], comments: [] }, extra) } });
+      audit: [], rounds: [], versions: [], signatures: [], comments: [] }, extra));
   const run = () => W.admin.raw('/api/reminders/run', { method: 'POST', body: {} });
   const about = d => mail.sent.filter(m => (m.subject + ' ' + m.text).includes(d));
   const pause = ms => new Promise(r => setTimeout(r, ms));

@@ -106,7 +106,10 @@ describe('f109 — a reserved signing step is reserved on the server', () => {
     const { c, version } = await withRoute('MK-S5');
     const ok = await W.admin.raw('/api/contracts/MK-S5', { method: 'PUT',
       body: { contract: { ...c, signerPlan: sign(c.signerPlan, 'S3') }, baseVersion: version } });
-    assert.equal(ok.status, 200,
-      'the counterparty row carries no memberId — it is bound by its link and its code (W7/W8), not by this');
+    /* Deep Check R5-1 (29 Nov 2026): still not THIS rule's business (no member is named) — but the step is bound by its
+       link, and the server now says so: a save cannot tick their step with no answer from their link on file */
+    assert.equal(ok.status, 403, ok.text);
+    assert.equal(ok.json.theirSignature, true,
+      'the counterparty row carries no memberId — it is bound by its link and its code (W7/W8), not by the reserved-step rule');
   });
 });

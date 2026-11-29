@@ -38,7 +38,7 @@
    fields may go from empty to set once, and are frozen after. */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('./helpers');
+const { startHati, seedWorkspace, plantContract } = require('./helpers');
 
 describe('f107 — the server refuses to rewrite a sealed record', () => {
   let h, W;
@@ -64,8 +64,8 @@ describe('f107 — the server refuses to rewrite a sealed record', () => {
       audit: [{ at: new Date().toISOString(), user: 'System', action: 'Created', detail: 'fixture' }],
       changes: [], rounds: [], versions: [],
     };
-    const saved = await W.admin.json('/api/contracts/' + id,
-      { method: 'PUT', body: { contract, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say a contract is sealed (Deep Check round 5, R5-2/R5-13) */
+    const saved = await plantContract(h, W.admin, contract);
     return { id, contract, version: saved.version };
   }
 
@@ -159,24 +159,22 @@ describe('f107 — the server refuses to rewrite a sealed record', () => {
       assert.equal(r.status, 200, 'filing is not sealed content');
     });
 
-    test('a signed-but-unsealed record can still receive its seal, once', async () => {
+    /* REVERSED (Deep Check R5-3, 29 Nov 2026): this pinned that a PAGE may write the seal onto a signed-but-unsealed
+       record once (SEAL_ACQUIRABLE). D4 (8 Oct 2026) made the seal the server's — "a browser no longer seals" — and the
+       leftover let a save write its own hash and frozen copy, any words. Now only the signing day may be acquired. */
+    test('a signed-but-unsealed record is not sealed by a page; its signing day may still be said', async () => {
       const cur = await W.admin.json('/api/contracts/MK-A1');
       const v = cur._v; delete cur._v;
       assert.equal(cur.status, 'Signed');
-      assert.ok(!cur.hash, 'the fixture is signed and unsealed — the case that must not be blocked');
-
-      const seal = { at: new Date().toISOString(), textHash: 'c'.repeat(64),
-        html: '<p>as signed</p>', hashMode: 'text' };
-      const ok = await W.admin.raw('/api/contracts/MK-A1', { method: 'PUT',
+      assert.ok(!cur.hash, 'the fixture is signed and unsealed');
+      const seal = { at: new Date().toISOString(), textHash: 'c'.repeat(64), html: '<p>as signed</p>', hashMode: 'text' };
+      const r = await W.admin.raw('/api/contracts/MK-A1', { method: 'PUT',
         body: { contract: { ...cur, hash: 'd'.repeat(64), execution: seal }, baseVersion: v } });
-      assert.equal(ok.status, 200, 'sealing must remain possible on a signed record');
-
-      /* …and never again. A second seal over the top of the first is how a
-         record acquires a new past. */
-      const again = await W.admin.raw('/api/contracts/MK-A1', { method: 'PUT',
-        body: { contract: { ...cur, hash: 'e'.repeat(64), execution: seal }, baseVersion: ok.json.version } });
-      assert.equal(again.status, 409, 'a sealed record cannot be re-sealed');
-      assert.ok(again.json.immutable.includes('hash'));
+      assert.equal(r.status, 409, 'a seal the page wrote is refused');
+      assert.ok(r.json.immutable.includes('hash'));
+      const day = await W.admin.raw('/api/contracts/MK-A1', { method: 'PUT',
+        body: { contract: { ...cur, signedAt: '2026-07-30' }, baseVersion: v } });
+      assert.equal(day.status, 200, 'the day it was signed may still be said, once');
     });
   });
 });

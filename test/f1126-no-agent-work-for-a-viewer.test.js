@@ -31,7 +31,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { startHati, seedWorkspace } = require('./helpers');
+const { startHati, seedWorkspace, plantContract } = require('./helpers');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const HOME = R('js/views/home.js');
 const AG = R('js/views/agents.js');
@@ -97,31 +97,34 @@ describe('f1126 (5) nobody names a Viewer to do the work', () => {
   });
   after(async () => { await h.stop(); });
   const put = (c, v) => W.admin.raw('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: v } });
+  /* planted: the server no longer lets a save say this (Deep Check round 5) — the signed contract is state; the
+     saves that name a Viewer, the act under test, still go through PUT against the planted version */
+  const plant = async c => { const r = await plantContract(h, W.admin, c); assert.equal(r && r.ok, true, JSON.stringify(r)); return r.version; };
   const base = (id, over) => ({ id, name: 'Duty Fixture', counterparty: 'Kettle & Co', status: 'Signed', template: 'WH', folder: 'proc', value: 100000,
     fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [], changes: [], obligations: [], ...(over || {}) });
   const duty = (assignee, party) => ({ id: 'ob1', desc: 'Send the insurance certificate', due: '2027-03-01', recurring: 'none', party: party || 'ours', assignee, status: 'open' });
 
   test('5a a Viewer newly put on our duty is refused, and nothing is written', async () => {
     const c = base('MK-VD1');
-    assert.equal((await put(c, 0)).status, 200);
-    const r = await put({ ...c, obligations: [duty('Vera Viewer')] }, 1);
+    const v = await plant(c);
+    const r = await put({ ...c, obligations: [duty('Vera Viewer')] }, v);
     assert.equal(r.status, 400);
     assert.match(r.text, /Vera Viewer is a Viewer and cannot be given a duty/);
     assert.equal(((await W.admin.json('/api/contracts/MK-VD1')).obligations || []).length, 0);
-    assert.equal((await put({ ...c, obligations: [duty('vera@example.co.ke')] }, 1)).status, 400, 'by address too');
+    assert.equal((await put({ ...c, obligations: [duty('vera@example.co.ke')] }, v)).status, 400, 'by address too');
   });
   test('5b a Viewer made the owner is refused', async () => {
     const c = base('MK-VD2');
-    assert.equal((await put(c, 0)).status, 200);
-    const r = await put({ ...c, owner: { id: vera.id, name: 'Vera Viewer' } }, 1);
+    const v = await plant(c);
+    const r = await put({ ...c, owner: { id: vera.id, name: 'Vera Viewer' } }, v);
     assert.equal(r.status, 400);
     assert.match(r.text, /cannot own a contract/);
   });
   test('5c an outside name, their side\'s duty, and a plain save pass', async () => {
     const c = base('MK-VD3');
-    assert.equal((await put(c, 0)).status, 200);
-    assert.equal((await put({ ...c, obligations: [duty('Otieno at the depot')] }, 1)).status, 200);
-    assert.equal((await put({ ...c, obligations: [duty('Vera Viewer', 'theirs')] }, 2)).status, 200, 'their side\'s duty names nobody of ours');
+    const v = await plant(c);
+    assert.equal((await put({ ...c, obligations: [duty('Otieno at the depot')] }, v)).status, 200);
+    assert.equal((await put({ ...c, obligations: [duty('Vera Viewer', 'theirs')] }, v + 1)).status, 200, 'their side\'s duty names nobody of ours');
   });
   test('5d the duty form offers no Viewer, and refuses one typed in, in both books', () => {
     const f = strip(fnBody(OB, 'openObligationForm'));

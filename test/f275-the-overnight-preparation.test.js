@@ -35,7 +35,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startScriptedAi, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 const { buildWorld } = require('./world');
 
 const ROOT = path.join(__dirname, '..');
@@ -49,13 +49,14 @@ const tu = input => [{ type: 'tool_use', id: 'tu_rn', name: 'renewal_advice', in
 const BODY = 'This supply agreement runs for two years and renews unless either party gives notice. '.repeat(6);
 
 describe('F275 (1) — who pays, against a real server', () => {
-  let ai, h, W, owner;
-  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+  let ai, h, W, owner, filedV;
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, over) => plantContract(h, W.admin, {
     id, name: over.name || ('Prep fixture ' + id), counterparty: 'Nandi Dairy',
     folder: FOLDER_A, status: 'Signed', fields: {}, obligations: [],
     audit: [], rounds: [], versions: [], signatures: [], comments: [], searchText: BODY,
     metadata: { expiryDate: isoDay(75), noticePeriodDays: 30 },
-    ...over } } });
+    ...over });
 
   before(async () => {
     ai = await startScriptedAi();
@@ -65,7 +66,7 @@ describe('F275 (1) — who pays, against a real server', () => {
     /* ONE eligible contract, and four that must each be refused for their own
        reason — a sweep that prepared everything would pass a test that only
        counted what it prepared. */
-    await put('MK-OP-1', { name: 'Raw milk collection', owner: { id: owner.id, name: owner.name } });
+    filedV = (await put('MK-OP-1', { name: 'Raw milk collection', owner: { id: owner.id, name: owner.name } })).version;
     await put('MK-OP-2', { name: 'Migrated paper, nobody raised it' });               // no owner
     await put('MK-OP-3', { name: 'Still under review', status: 'Under Review',
       owner: { id: owner.id, name: owner.name } });                                   // not in force
@@ -137,18 +138,19 @@ describe('F275 (1) — who pays, against a real server', () => {
 
   test('nothing is written to the contract record', async () => {
     const c = await W.admin.json('/api/contracts/MK-OP-1');
-    assert.equal(c._v, 1, 'the version has not moved since it was filed');
+    assert.equal(c._v, filedV, 'the version has not moved since it was filed');
     assert.equal((c.audit || []).length, 0, 'and no audit line was added to a sealed record');
   });
 });
 
 describe('F275 (2) — the three bounds, against a real server', () => {
   let ai, h, W, owner;
-  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, over) => plantContract(h, W.admin, {
     id, name: 'Bounded ' + id, counterparty: 'Nandi Dairy', folder: FOLDER_A, status: 'Signed',
     fields: {}, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [],
     searchText: BODY, metadata: { expiryDate: isoDay(75), noticePeriodDays: 30 },
-    owner: { id: owner.id, name: owner.name }, ...over } } });
+    owner: { id: owner.id, name: owner.name }, ...over });
 
   before(async () => {
     ai = await startScriptedAi();

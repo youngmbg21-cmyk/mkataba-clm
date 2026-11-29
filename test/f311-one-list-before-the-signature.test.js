@@ -352,7 +352,8 @@ describe('f311 (6) — the server is the wall', () => {
     return client.json('/api/contracts/' + ID, { method: 'PUT',
       body: { contract: { ...seen, ...patch }, baseVersion: seen._v } });
   };
-  const sig = () => [{ name: 'Wanjiru Kamau', email: 'admin@example.co.ke',
+  /* the signer is the person saving, by address AND name (Deep Check round 5, R5-4): the admin of seedWorkspace */
+  const sig = () => [{ name: 'Amina Otieno', email: 'admin@example.co.ke',
     at: new Date().toISOString(), method: 'session-authenticated' }];
   const refused = async fn => { try { await fn(); return null; } catch (e) { return String(e.message || (e.body && e.body.error) || e); } };
 

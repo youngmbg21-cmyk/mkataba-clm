@@ -805,16 +805,17 @@ describe('f193 — the words', () => {
    real server rather than in a stub — does it refuse everybody but an admin,
    and does it decide by ORIGIN rather than by anything a name could fake. */
 const { before: _before, after: _after } = require('node:test');
-const { startHati: _startHati, seedWorkspace: _seedWorkspace } = require('./helpers');
+const { startHati: _startHati, seedWorkspace: _seedWorkspace, plantContract: _plantContract } = require('./helpers');
 
 let _h, _W;
 _before(async () => { _h = await _startHati(); _W = await _seedWorkspace(_h); });
 _after(async () => { await _h.stop(); });
 
 describe('f193 — clearing the samples goes by origin, and only an admin may', () => {
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
   const put = async (client, c) => {
-    const r = await client.raw('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
-    assert.ok(r.status < 400, `seeding ${c.id}: ${r.text}`);
+    const r = await _plantContract(_h, client, c);
+    assert.ok(r && r.ok, `seeding ${c.id}: ${JSON.stringify(r)}`);
   };
 
   test('a member cannot clear anything', async () => {

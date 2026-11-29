@@ -147,7 +147,9 @@ describe('F221 — what actually goes out', () => {
     await W.admin.json('/api/contracts/MK-WH-1', { method: 'PUT', body: { contract: {
       id: 'MK-WH-1', name: 'Signed thing', counterparty: 'X', folder: FOLDER_A, status: 'Signed',
       fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],
-      signatures: [], comments: [] } } });
+      /* signed for real: the saver's own signature (a save can no longer only SAY Signed, Deep Check round 5) */
+      signatures: [{ party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke', at: new Date().toISOString(),
+        method: 'session-authenticated', form: 'typed' }], comments: [] } } });
     await new Promise(r => setTimeout(r, 600));
     assert.equal(got.length, 0,
       'the registration guard is not the only guard — a name that resolves inside is refused when it fires');
