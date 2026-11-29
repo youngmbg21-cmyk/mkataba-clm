@@ -350,6 +350,8 @@ function teachTlItemHtml(st, at, i){
    step when a picture of the chapter numbers it, and every step behind "All n steps". Nothing invented: the picture is
    the chapter's own file, the badge says only what teachStepTurn found on the page. */
 const TEACH_CLAMP_AT = 200;
+/* a drawn chevron, never a typed glyph (f385); it turns over when the list opens */
+const TEACH_CHEV = '<svg class="teach-chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
 const TEACH_WHERE = { marked: ['teach_b_here', 'is-g', 'teach_marked'], opener: ['teach_b_opener', 'is-g', 'teach_opener'], go: ['teach_b_away', 'is-a', ''], not: ['teach_b_nothere', 'is-a', 'teach_not_here_short'] };
 /* the chapter's picture that numbers this step (its red box carries the step's number), or none */
 function teachPicOf(c, i){
@@ -380,7 +382,7 @@ function teachStepHtml(c, i, steps, where){
     + `<p class="teach-say${long ? ' is-clamp' : ''}">${teachRich(st)}</p>`
     + (long ? `<button type="button" class="jb-way teach-more" data-teach-more aria-expanded="false">${_thE(_thT('teach_more'))}</button>` : '')
     + whereHtml + picHtml + `</div>`
-    + `<button type="button" class="jb-way teach-all" data-teach-all aria-expanded="false">${_thE(_thT('teach_all_steps', { n }))} ▾</button>`
+    + `<button type="button" class="jb-way teach-all" data-teach-all aria-expanded="false"><span>${_thE(_thT('teach_all_steps', { n }))}</span>${TEACH_CHEV}</button>`
     + `<ol class="teach-tl" hidden>${tl}</ol></div>`;
 }
 /* ---------- "HOW DO I …?" ANSWERED IN STEPS, IN EVERY BOX (owner, 23 Nov 2026: "build both") ----------
@@ -563,7 +565,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const tm = t.closest('[data-teach-more]');
     if (tm){ e.preventDefault(); const p = tm.previousElementSibling; if (!p) return; const open = p.classList.toggle('is-open'); tm.setAttribute('aria-expanded', String(open)); tm.textContent = _thT(open ? 'teach_less' : 'teach_more'); return; }
     const ta = t.closest('[data-teach-all]');
-    if (ta){ e.preventDefault(); const ol = ta.nextElementSibling; if (!ol) return; ol.hidden = !ol.hidden; ta.setAttribute('aria-expanded', String(!ol.hidden)); ta.textContent = _thT('teach_all_steps', { n: ol.children.length }) + (ol.hidden ? ' ▾' : ' ▴'); return; }
+    if (ta){ e.preventDefault(); const ol = ta.nextElementSibling; if (!ol) return; ol.hidden = !ol.hidden; ta.setAttribute('aria-expanded', String(!ol.hidden)); return; }
     /* another step's name pressed: its whole sentence opens under it; pressed again, it shuts */
     const tlo = t.closest('[data-teach-tl-open]');
     if (tlo){ e.preventDefault(); const say = tlo.nextElementSibling; if (!say) return; const open = !!say.hidden; say.hidden = !open; tlo.setAttribute('aria-expanded', String(open)); return; }

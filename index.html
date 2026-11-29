@@ -15253,6 +15253,10 @@
   .teach-name{font-weight:var(--w-strong);font-size:15px;line-height:1.4;overflow-wrap:anywhere}
   .teach-say.is-clamp:not(.is-open){display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
   .teach-more,.teach-all{align-self:flex-start}
+  .teach-all{display:inline-flex;align-items:center;gap:4px}
+  .teach-all .teach-chev{transition:transform .15s}
+  .teach-all[aria-expanded="true"] .teach-chev{transform:rotate(180deg)}
+  @media (prefers-reduced-motion:reduce){ .teach-all .teach-chev{transition:none} }
   .teach-step .teach-tl[hidden],.teach-pic[hidden],.teach-step .teach-more[hidden]{display:none}
   .teach-wb{flex:none;font-size:12px;font-weight:var(--w-strong);border-radius:999px;padding:1px 8px;white-space:nowrap}
   .teach-wb.is-g{background:var(--st-green-bg);color:var(--st-green-fg)}
