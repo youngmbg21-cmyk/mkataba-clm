@@ -1,5 +1,5 @@
 'use strict';
-/* f1289 — THE WALK CARD, THE LEGORA + STRIPE WAY (owner's pick by name, 29 Nov 2026: "Go with Legora + Stripe and
+/* f1290 — THE WALK CARD, THE LEGORA + STRIPE WAY (owner's pick by name, 29 Nov 2026: "Go with Legora + Stripe and
    retake the pictures").
    (1) one head line: the step badge, the chapter in grey, the time left; a thin bar of the steps, behind filled, this lit;
    (2) the step's short name in bold; a long sentence held to five lines with "Read the whole step";
@@ -21,7 +21,7 @@ const { JSDOM } = require('jsdom');
 const dom = h => JSDOM.fragment('<div>' + h + '</div>').firstChild;
 const ch = k => global.hbkChapterOf(k);
 
-test('f1289 (1) one head line and a bar of the steps', () => {
+test('f1290 (1) one head line and a bar of the steps', () => {
   const c = ch('2.3'), n = c.how.length, d = dom(T.teachStepTurn('2.3', 3).html);
   const top = d.querySelector('.teach-top');
   assert.ok(top.querySelector('.teach-badge') && top.querySelector('.teach-title') && top.querySelector('.teach-left'));
@@ -30,7 +30,7 @@ test('f1289 (1) one head line and a bar of the steps', () => {
   assert.deepEqual(bar.map(i => i.className).slice(0, 4), ['is-done', 'is-done', 'is-cur', '']);
 });
 
-test('f1289 (2) the step\'s name in bold; a long sentence held, a short one not', () => {
+test('f1290 (2) the step\'s name in bold; a long sentence held, a short one not', () => {
   const c = ch('2.3'), steps = c.how;
   const long = steps.findIndex(s => T.teachPlain(s).length > T.TEACH_CLAMP_AT), short = steps.findIndex(s => T.teachPlain(s).length <= T.TEACH_CLAMP_AT);
   const d = dom(T.teachStepHtml(c, 1, steps, ''));
@@ -40,7 +40,7 @@ test('f1289 (2) the step\'s name in bold; a long sentence held, a short one not'
   assert.match(R('index.html'), /\.teach-say\.is-clamp:not\(\.is-open\)\{[^}]*-webkit-line-clamp:5/);
 });
 
-test('f1289 (3) where it is: a soft badge and one door', () => {
+test('f1290 (3) where it is: a soft badge and one door', () => {
   const d = dom(T.teachStepTurn('2.2', 1).html);
   assert.ok(d.querySelector('.teach-wb.is-a'), 'not on this screen: amber');
   assert.ok(d.querySelector('[data-teach-go="2.2:1"]'), 'Take me there, on the card');
@@ -49,7 +49,7 @@ test('f1289 (3) where it is: a soft badge and one door', () => {
   assert.ok(!g.querySelector('[data-teach-go]'), 'no door where it is already here');
 });
 
-test('f1289 (4) the Handbook\'s own picture of the step', () => {
+test('f1290 (4) the Handbook\'s own picture of the step', () => {
   const c = ch('2.2'), p = T.teachPicOf(c, 1);
   assert.ok(p && fs.existsSync(path.join(__dirname, '..', p.src)), 'a picture the Handbook took: ' + (p && p.src));
   const d = dom(T.teachStepTurn('2.2', 1).html);
@@ -59,7 +59,7 @@ test('f1289 (4) the Handbook\'s own picture of the step', () => {
   if (none) assert.ok(!dom(T.teachStepTurn('2.2', none).html).querySelector('.teach-pic'), 'no picture numbers it: none drawn');
 });
 
-test('f1289 (5) every step behind "All n steps"; Next leads, Back, Stop a link', () => {
+test('f1290 (5) every step behind "All n steps"; Next leads, Back, Stop a link', () => {
   const d = dom(T.teachStepTurn('2.3', 2).html);
   assert.ok(d.querySelector('[data-teach-all]')); assert.ok(d.querySelector('ol.teach-tl').hidden, 'shut until asked');
   const t = T.teachStepTurn('2.3', 2);
@@ -68,7 +68,7 @@ test('f1289 (5) every step behind "All n steps"; Next leads, Back, Stop a link',
   for (const f of ['js/ai.js', 'js/views/intelligence.js']) assert.match(R(f), /c\.link\?'jb-way igd-ch-link'/, f + ' draws a link choice as a link');
 });
 
-test('f1289 (6) the card\'s presses and both books', () => {
+test('f1290 (6) the card\'s presses and both books', () => {
   const s = R('js/teach.js');
   for (const a of ['data-teach-go', 'data-teach-ch', 'data-teach-more', 'data-teach-all']) assert.match(s, new RegExp(`t\\.closest\\('\\[${a}\\]'\\)`), a);
   const { STRINGS } = require('../js/i18n.js');
