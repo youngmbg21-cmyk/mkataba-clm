@@ -33,6 +33,8 @@ THE OWNER'S OWN WORDS, 28 Nov 2026 (reverses 24 Aug 2026's "do not fix the other
 
 **THE PARKING LOT — THE OWNER'S LIST OF THINGS TO BUILD LATER** (owner, 13 Nov 2026): docs/PARKING-LOT.md, items P-1, P-2… "Park this" / "Move this to the Parking lot" ADDS an item in plain words and builds NOTHING; "Show me the Parking lot" lists what waits; "Build P-n" starts it as ordinary work and marks it Done with its pull request; "Drop P-n" marks it Dropped, never deleted. Claude only suggests parking; the owner's word adds. A fault Claude notices is fixed, not parked (Fix every bug).
 
+**THE BUG REVIEW — HaTi CHECKED ONE PART AT A TIME** (owner, 29 Nov 2026): docs/BUG-REVIEW-PLAN.md, 30 rounds riskiest first, ONE ROUND PER CHAT, the same eight-step recipe there (promises → every place → loose ends → prove → fix at the root → fresh eyes → check → report). "Bug review: round N" runs it; "Show me the bug review list" shows progress; findings R<round>-<n>; each round ticked in that file.
+
 **BUGLOG.md — APPEND; READ ONLY WHEN THE OWNER ASKS, IN SLICES** (1.5 MB; block lifted by the owner, 22 Nov 2026: grep, never the whole file). Append only with `cat >> ./BUGLOG.md <<'EOF' … EOF` or `tee -a ./BUGLOG.md >/dev/null <<'EOF' … EOF` (both pre-approved). Verify with `git diff --stat -- ./BUGLOG.md`; house style `git show HEAD:BUGLOG.md | tail -80`. `.claude/settings.json` is strict JSON: no comments; an unknown key can take the hooks down.
 
 ## NO NEW BANDS ON THE PAGE — ASK FIRST (owner-asked 26 Aug 2026)
