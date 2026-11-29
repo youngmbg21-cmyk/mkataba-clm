@@ -1,6 +1,6 @@
 /* DEEP CHECK ROUND 7 — shared steps for the round's proving tests (found 29 Nov 2026). */
-const { startHati, seedWorkspace, get, put } = require('../f1292-deep-check-r6-steps');
-const { mkDocx, para } = require('../docxfix');
+const { startHati, seedWorkspace, get, put } = require('./f1292-deep-check-r6-steps');
+const { mkDocx, para } = require('./docxfix');
 const docx = lines => Buffer.from(mkDocx(lines.map(l => para(l)).join(''))).toString('base64');
 const today = () => new Date().toISOString().slice(0, 10);
 const WORDS = ['SUPPLY AGREEMENT', '1. Nandi Dairy delivers milk every Monday.', '2. Payment within thirty days of invoice.'];

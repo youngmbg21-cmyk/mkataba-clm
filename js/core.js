@@ -8200,7 +8200,7 @@ async function reshareToLastRecipient(c, opts={}){
      reading is 'sign' — so this is a fourth door onto the act, and it asks the
      one list. Thrown, like every refusal on this path. */
   if(payload && payload.purpose==='sign'){
-    const no=signLinkRefusal(c);
+    const no=signLinkRefusal(c, { email:last.email||'' });
     if(no){ vBack(); throw new Error(no.why); }
   }
   /* If this counterparty already has a standing link, refresh THAT rather than
@@ -8573,6 +8573,15 @@ function linkRefusal(c, opts={}){
   if(asks.has('value') && ask(()=>!c.parentId && (typeof isMonetary!=='function' || isMonetary(c))
     && !(Number(((window.approvalValueView?approvalValueView(c):c)||{}).value)>0)))
     return { kind:'value', why:i18t('sl_value_owed') };
+  /* A SIGNING LINK BELONGS TO ONE SIGNER (Deep Check R7-1, the server's own refusal at POST /api/shares): an address
+     the route does not carry, with no signer chosen, makes a link bound to nobody — refused here first */
+  if(asks.has('address') && !opts.signerId && opts.email && c.status!=='Signed'){
+    const theirs=(typeof signerPlan==='function'?signerPlan(c):[]).filter(x=>x&&x.party==='counterparty'&&!x.signed);
+    const mail=x=>String((x&&x.email)||'').trim().toLowerCase();
+    const next=theirs.slice().sort((a,b)=>((typeof signStepOf==='function'?signStepOf(a)-signStepOf(b):0)||((a.order||0)-(b.order||0))))[0];
+    if(!theirs.some(x=>mail(x)===String(opts.email).trim().toLowerCase()) && next && mail(next))
+      return { kind:'address', why:i18t('sl_signer_not_on_route') };
+  }
   if(asks.has('address') && opts.signerId && opts.email){
     const row=(typeof signerPlan==='function'?signerPlan(c):[]).find(x=>x&&String(x.id)===String(opts.signerId));
     const rowMail=String((row&&row.email)||'').trim().toLowerCase();

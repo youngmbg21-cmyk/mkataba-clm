@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-step-moved-after-signing.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-step-moved-after-signing.test.js
    THE PROMISE: the first signature shuts the route; changing who signs or in what order needs an admin's restart.
    THE FAULT: the lock compares each row's id, party, name, email, order and memberId — not its `step`, which is
    what the turn is read from (srvSignStep). After Grace signs, an editor moves Peter's step forward and Peter
    signs before our signatory, the route never restarted. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, mint, signOn, ours, grace, peter, get, put } = require('./fe-r7-steps');
+const { world, make, mint, signOn, ours, grace, peter, get, put } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

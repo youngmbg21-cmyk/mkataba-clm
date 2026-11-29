@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — R7-4 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r7-4-outside-route-old-link-signs.test.js
+/* DEEP CHECK ROUND 7 — R7-4 (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-r7-4-outside-route-old-link-signs.test.js
    THE PROMISE: where THEY run the signing, "a signing link is never issued" — the agreed words go as a Word file and
    nothing is signed on a HaTi link.
    THE FAULT: the mint refuses a NEW signing link on signRoute 'outside', but switching to 'outside' leaves a signing
    link already sent alive, and the respond route asks only a LIVE handover — so the old link signs on HaTi. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r7-steps');
+const S = require('./f1293-deep-check-r7-steps');
 let h, W;
 before(async () => { h = await S.startHati(); W = await S.seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-restart-old-link.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-restart-old-link.test.js
    THE PROMISE: starting the signing again retires every outstanding link ("Any signing link already sent no longer
    works", signingRestart's own audit line).
    THE FAULT: the restart retires a link only by changing the row ids its BINDING points at. A link minted with no
    address is bound to nothing, so after an admin's restart it still signs — and is filed on the NEW route's step. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, mint, signOn, ours, grace, get, put } = require('./fe-r7-steps');
+const { world, make, mint, signOn, ours, grace, get, put } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

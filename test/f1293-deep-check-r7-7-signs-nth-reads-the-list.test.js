@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 7 — R7-7 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r7-7-signs-nth-reads-the-list.test.js
+/* DEEP CHECK ROUND 7 — R7-7 (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-r7-7-signs-nth-reads-the-list.test.js
    THE PROMISE: who signs is printed under each line with "signs 1st" from the signing route's order; people in one step
    "sign in any order" (the route window, the Signing order card).
    THE FAULT: pagesSignNames numbers the badge by the row's place in the stored list (plan.findIndex), never its step:
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
-const R = f => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
+const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const FOOT = '<div id="cv"><div class="rl-paper-foot"><div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Highland Ltd</span></div>'
   + '<div class="rl-sigline"><span class="rl-sigrule"></span><span class="rl-sigfor">For Naivas</span></div></div></div>';
 function world(){

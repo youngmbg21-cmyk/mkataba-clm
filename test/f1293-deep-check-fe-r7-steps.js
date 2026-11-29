@@ -1,6 +1,6 @@
 /* DEEP CHECK ROUND 7 (fresh eyes) — shared steps for the round's proving tests (found 29 Nov 2026). */
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put } = require('../f1292-deep-check-r6-steps');
+const { startHati, seedWorkspace, get, put } = require('./f1292-deep-check-r6-steps');
 const iso = () => new Date().toISOString();
 const base = (id, plan, over = {}) => ({ id, name: 'Milk supply ' + id, counterparty: 'Nandi Dairy', folder: 'proc', status: 'Under Review',
   value: 600000, valueType: 'standard', template: null, redlineText: 'SUPPLY\n\n1. Nandi Dairy delivers milk.\n\n2. Payment within thirty days.',

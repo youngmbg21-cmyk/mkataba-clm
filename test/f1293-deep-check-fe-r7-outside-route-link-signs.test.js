@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-outside-route-link-signs.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-outside-route-link-signs.test.js
    THE PROMISE: where THEY run the signing (signRoute 'outside') there is no HaTi signing link.
    THE FAULT: only the MINT asks it. A signing link issued before the route was switched to 'outside' still signs
    on HaTi: respond asks the handover, never the route. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, mint, signOn, ours, grace, get, put } = require('./fe-r7-steps');
+const { world, make, mint, signOn, ours, grace, get, put } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

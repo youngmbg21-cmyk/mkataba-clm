@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-signspot-fill-not-mine.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-signspot-fill-not-mine.test.js
    THE PROMISE: a mark placed on the paper (c.signSpots) is filled only by the signer it is placed for (the page:
    signSpotFill → signSpotIsMine), and once sealed it is "the marks it was sealed with".
    THE FAULT: the server asks nothing of a spot's fill — any editor's save writes an image (any string, an outside
@@ -6,7 +6,7 @@
    and is frozen into the executed record. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, ours, grace, get, put, iso } = require('./fe-r7-steps');
+const { world, make, ours, grace, get, put, iso } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

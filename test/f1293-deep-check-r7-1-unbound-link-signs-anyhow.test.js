@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 7 — R7-1 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r7-1-unbound-link-signs-anyhow.test.js
+/* DEEP CHECK ROUND 7 — R7-1 (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-r7-1-unbound-link-signs-anyhow.test.js
    THE PROMISE: a signing link belongs to one signer on the stored route; it signs that signer's step, in their turn;
    "out of order is REFUSED, never refiled onto whichever row happens to be next"; a route change retires the links.
    THE FAULT: a signing link minted without a signer row — an address not on the route, or none (the resend
@@ -8,7 +8,7 @@
    with no mail server, typing the new signer's address ticks THEIR row in another person's name. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r7-steps');
+const S = require('./f1293-deep-check-r7-steps');
 let h, W;
 before(async () => { h = await S.startHati(); W = await S.seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });
@@ -17,8 +17,10 @@ test('R7-1a a signing link to an address not on the route does not sign before o
   const id = 'MK-R71A';
   await S.create(W, S.base(id, [{ ...S.ours(W), order: 1 }, { ...S.theirs, order: 2 }]));
   const l = await S.mint(W, id, { name: 'Grace Njeri', email: 'grace.home@gmail.com' });
-  assert.equal(l.status, 200, l.text);
-  const r = await S.signOn(h, l.json.token, 'grace.home@gmail.com');
+  /* FIXED (R7-1): a link to an address the route does not carry is not made at all — said, with the way forward */
+  assert.equal(l.status, 409, 'refused at the door: ' + l.text);
+  assert.match(l.json.error, /not on the signing order/);
+  const r = l.json.token ? await S.signOn(h, l.json.token, 'grace.home@gmail.com') : { status: 409 };
   const [c] = await S.get(W.admin, id);
   assert.notEqual(r.status, 200, `signed out of turn on a link bound to nobody: ${c.signatures.length} signature(s) stored, rows ${c.signerPlan.map(x => x.id + (x.signed ? ' signed' : ' open')).join(', ')}`);
 });

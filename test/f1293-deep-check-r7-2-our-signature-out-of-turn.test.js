@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — R7-2 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r7-2-our-signature-out-of-turn.test.js
+/* DEEP CHECK ROUND 7 — R7-2 (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-r7-2-our-signature-out-of-turn.test.js
    THE PROMISE: everybody signs in the route's order; the page's one list (signBlockers, "WHOSE TURN IT IS") holds our
    Sign while the step before is theirs, or a colleague's.
    THE FAULT: the server never asks the turn of a signature of OURS. A save carrying our signature and our step ticked
    is stored while their step (order 1) is still open — and a second colleague's step before the first's. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r7-steps');
+const S = require('./f1293-deep-check-r7-steps');
 let h, W;
 before(async () => { h = await S.startHati(); W = await S.seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

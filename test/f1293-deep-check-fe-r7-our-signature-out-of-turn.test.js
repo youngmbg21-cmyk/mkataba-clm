@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-our-signature-out-of-turn.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-our-signature-out-of-turn.test.js
    THE PROMISE: our signers sign in the app, each by the person the step names AND IN THEIR TURN.
    THE FAULT: PUT /api/contracts/:id asks who a newly signed step names, never whose turn it is. The page refuses
    (signBlockers' 'turn' row) but the server takes: our signature before their first-in-order signer; our second
    signer before our first; and a colleague who is on no step at all signing (no step ticked). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, ourSig, ours, grace, get, put, iso } = require('./fe-r7-steps');
+const { world, make, ourSig, ours, grace, get, put, iso } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

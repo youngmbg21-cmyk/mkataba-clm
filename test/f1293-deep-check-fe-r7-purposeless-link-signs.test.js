@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-purposeless-link-signs.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-purposeless-link-signs.test.js
    THE PROMISE: only a signing link signs; a review (negotiation) link never carries a signature.
    THE FAULT: POST /api/shares still mints a link with NO purpose today (purp null). Every other route reads such a
    link as a negotiation link (sharePurposeOf → 'negotiate'), but respond refuses a signature only on an EXPLICIT
@@ -6,7 +6,7 @@
    approvals, 'they run the signing') and signs. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, mint, signOn, ours, grace, get } = require('./fe-r7-steps');
+const { world, make, mint, signOn, ours, grace, get } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

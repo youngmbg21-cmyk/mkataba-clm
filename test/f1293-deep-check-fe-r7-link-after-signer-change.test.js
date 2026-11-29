@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-link-after-signer-change.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-link-after-signer-change.test.js
    THE PROMISE: a signing link belongs to ONE signer of the stored route; a link minted before the route changed
    signs nobody else's step (never re-filed on another row).
    THE FAULTS: (1) the signer editor keeps a row's id when the person on it is replaced (saveSignerPlan), and the
@@ -7,7 +7,7 @@
    the route moves to a new signer the old link files its holder's signature on the new signer's step. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, mint, signOn, ours, grace, peter, get, put } = require('./fe-r7-steps');
+const { world, make, mint, signOn, ours, grace, peter, get, put } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

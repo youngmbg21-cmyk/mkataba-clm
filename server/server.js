@@ -76,7 +76,7 @@ const { ASK_KINDS, ASK_STATES, ASK_WHY_MAX, askLapsed, askSamePerson, askRuleTo,
    whether a file is out for signature or what its number is. */
 const { isWorkingId, contractRef, signRouteOf, handoverOf, handoverActive,
   handoverReminderKey, handoverStillLiveDue, handoverDays, HANDOVER_FROZEN,
-  HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn } = require('../js/outside.js');
+  HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn, outsideCompare } = require('../js/outside.js');
 /* WHO DOES WHAT (owner, 22 Nov 2026): the one reading both sides tick — the same file the browser loads */
 const { dutyPayload, dutyTickRefusal, dutyTickSet, dutyReading } = require('../js/dealduties.js');
 const NB = require('../js/notebook.js');   // the notebook's cutter and status, both hosts
@@ -1132,6 +1132,10 @@ addColumnIfMissing('shares', 'reminded_at', 'TEXT');
    needs no migration — the plan lives in the contract's JSON blob — but the
    share side is a real table, so it gets a real column. */
 addColumnIfMissing('shares', 'signer_id', 'TEXT');
+/* WHO THE BOUND ROW NAMED WHEN THE LINK WAS ISSUED (Deep Check R7-8): the route editor keeps a row's id when the
+   person on it is replaced, so a link following the id alone signed the new person's step in the old one's name.
+   {name, email} of the row at issue; a signature asks the row still names them. */
+addColumnIfMissing('shares', 'signer_was', 'TEXT');
 /* WP-1.6: a view link DERIVED from a negotiate link by its holder. The parent
    token is recorded so the child's life is bound to it — a derived ticket is
    strictly weaker than the ticket it came from, and dies with it. */
@@ -1254,6 +1258,53 @@ function srvOurSigningAdds(prev, c) {
   const was = new Map((Array.isArray(prev && prev.signerPlan) ? prev.signerPlan : []).filter(Boolean).map(x => [String(x.id != null ? x.id : x.order), x]));
   return (Array.isArray(c && c.signerPlan) ? c.signerPlan : []).some(x => x && x.signed && x.party !== 'counterparty'
     && !(was.get(String(x.id != null ? x.id : x.order)) || {}).signed);
+}
+/* THE ROUTE AS AN ARRANGEMENT — who signs, for which party, with which title, in which step — and never whether a row is
+   signed yet. ONE reading for the two locks that ask "did the route move": once anybody has signed, and while the
+   words are out with them (Deep Check R7-5, R7-11: `step` decides the turn and was missing; the party and the title
+   print on the paper). `memberId` is in it (audit finding 2, 14 Aug 2026). */
+function srvRouteShape(s) {
+  return (Array.isArray(s && s.signerPlan) ? s.signerPlan : [])
+    .map(x => [x && x.id, x && x.party, x && x.name, x && x.email, x && x.order, x && x.memberId,
+      x && x.step != null ? Number(x.step) : '', (x && x.partyId) || '', (x && x.role) || ''].join('|')).join('~');
+}
+function srvSignSpotRefusal(prev, c, user) {
+  const spots = Array.isArray(c && c.signSpots) ? c.signSpots.filter(Boolean) : [];
+  const was = new Map((Array.isArray(prev && prev.signSpots) ? prev.signSpots : []).filter(Boolean).map(x => [String(x.id), x]));
+  const fill = x => JSON.stringify([(x && x.image) || null, (x && x.form) || null, (x && x.at) || null, (x && x.by) || null]);
+  /* a spot taken off the paper whole is a placement, the page's own act — only a mark put, changed or cleared is asked */
+  const moved = spots.filter(x => fill(x) !== fill(was.get(String(x.id)) || {}));
+  if (!moved.length) return null;
+  const plan = (Array.isArray(prev && prev.signerPlan) && prev.signerPlan.length ? prev.signerPlan : (Array.isArray(c.signerPlan) ? c.signerPlan : [])).filter(Boolean);
+  const mail = x => String((x && x.email) || '').trim().toLowerCase();
+  const seat = user && plan.find(x => x.party !== 'counterparty' && (x.memberId ? String(x.memberId) === String(user.id)
+    : mail(x) ? mail(x) === mail(user) : !!String(x.name || '').trim() && String(x.name || '').trim() === String(user.name || '').trim()));
+  for (const x of moved) {
+    if (!seat || String(x.signerId) !== String(seat.id)) return 'That place on the paper is for another signer. Only they can put their mark there.';
+    if (x.image && !sigImageOk(x.image)) return 'The mark in that place could not be read — sign it again.';
+    if (x.image && x.by && String(x.by).trim() !== String(user.name || '').trim()) return 'A mark on the paper carries the name of the person who put it there.';
+  }
+  return null;
+}
+/* WHOSE TURN IS OUR SIGNATURE? (Deep Check R7-2) A save that signs for our side is made by a person a step of ours
+   names, and only once every earlier step has signed — the respond route's signerTurn, asked of our own door. Read
+   off the STORED route (a new record: its own). Returns the refusal's words, or null. */
+function srvOurTurnRefusal(prev, c, user) {
+  /* an existing record, as the reserved-step rule beside it: a record born signed (an import, a filing) is asked by
+     the born-signed guards (R5-2, R5-13) */
+  if (!user || !prev || isExecutedRow(prev) || !srvOurSigningAdds(prev, c)) return null;
+  const plan = (Array.isArray(prev.signerPlan) ? prev.signerPlan : []).filter(Boolean);
+  if (!plan.length) return null;   /* both sides named is asked by its own guard (R6-3) */
+  const mail = x => String((x && x.email) || '').trim().toLowerCase();
+  const isMe = x => x.memberId ? String(x.memberId) === String(user.id)
+    : mail(x) ? mail(x) === mail(user)
+    : !!String(x.name || '').trim() && String(x.name || '').trim() === String(user.name || '').trim();
+  const mine = plan.find(x => x.party !== 'counterparty' && !x.signed && isMe(x));
+  if (!mine) return 'You are not named on this contract’s signing order, so you cannot sign it for our side. '
+    + 'Ask whoever runs the signing to add you, or the person named to sign.';
+  const waiting = plan.find(x => x !== mine && !x.signed && srvSignStep(x) < srvSignStep(mine));
+  if (waiting) return `It is not your turn to sign yet — ${waiting.name || 'an earlier signer'} signs before you on the agreed order.`;
+  return null;
 }
 /* HOW MUCH THIS PERSON MAY SIGN FOR — the one reading, asked of a save that signs for our side (PUT) and of the
    signatory a handover names (Deep Check R6-4). { status, body } to refuse with, or null. */
@@ -2832,6 +2883,28 @@ function hoPeople(c, opts) {
   (Array.isArray(c.approvalChain) ? c.approvalChain : []).forEach(s => {
     if (s && s.status === 'approved' && s.by) { const u = users.find(x => x.name === s.by); if (u) add(u.id, 'approver'); } });
   return [...out.values()];
+}
+/* A WORD FILE'S WORDS, read by the server's own minimal reader (tplZipEntry), a paragraph a line; null where the file
+   is not a Word document (Deep Check R7-6). */
+function srvFileWords(fileId) {
+  const row = hoFileRow(fileId);
+  if (!row) return null;
+  try {
+    const xml = tplZipEntry(Buffer.from(String(row.data || '').replace(/^data:[^,]*,/, ''), 'base64'), 'word/document.xml');
+    return xml ? tplXmlText(String(xml).replace(/<\/w:p>/g, '\n')) : null;
+  } catch (_) { return null; }
+}
+/* the same words, numbering, punctuation and spacing aside (a page's reading of one file against the server's) */
+const srvWordsOf = t => String(t || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !/^\d+$/.test(w)).join(' ');
+const srvSameWords = (a, b) => srvWordsOf(a) === srvWordsOf(b);
+/* The signed copy against the file handed over: { same, text } where the server can read both, else null. */
+function srvSignedCopyReading(prev, sc) {
+  const agreed = srvFileWords(prev && prev.handover && prev.handover.file && prev.handover.file.fileId);
+  const signed = srvFileWords(sc && sc.file && sc.file.fileId);
+  if (agreed == null || signed == null) return null;
+  let same = false;
+  try { same = !!(outsideCompare(agreed, signed, {}) || {}).same; } catch (_) { same = srvSameWords(agreed, signed); }
+  return { same, text: signed.trim() };
 }
 /* The agreed Word file, kept in the files table so it can be sent again and
    downloaded from their link. */
@@ -6680,6 +6753,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      request; the way to change them is to reopen, which is its own act. */
   if (prev && handoverActive(prev)) {
     const moved = HANDOVER_FROZEN.concat(['signRoute']).filter(k => stable(prev[k]) !== stable(c[k]));
+    /* …AND WHO SIGNS (Deep Check R7-5): "the route is locked" while it is out — the signatory checked at the handover is
+       the one on the route */
+    if (srvRouteShape(prev) !== srvRouteShape(c)) moved.push('signerPlan');
     if (moved.length) {
       return res.status(409).json({
         error: `${contractRef(prev)} has been handed over for signature, so its wording is locked `
@@ -6716,6 +6792,20 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
        on the handover and waits; it is never the contract of record. */
     if (sc.everyone !== true)
       return res.status(400).json({ error: 'A signed copy is filed once every party has signed it. Keep a part-signed copy on the waiting card instead.', everyone: false });
+    /* THE SERVER READS THE TWO FILES ITSELF (Deep Check R7-6): the page's comparison and the page's text were taken on
+       its word, so a copy saying 120 days was filed as "same" by any editor, and the words of record became whatever
+       text was sent. Where the signed copy is a Word file, its words are read here and set against the Word file
+       that was handed over; a difference asks the approver or an admin, whatever the page said. Its words of record
+       are the file's: none kept where it matches (the agreed words stand), and text that is not the file's is
+       replaced by the file's own. A file this server cannot read (a PDF, a scan) keeps the page's reading — and no
+       text of record without the approver's yes. */
+    const read = srvSignedCopyReading(prev, sc);
+    if (read) {
+      sc.compare = { ...(sc.compare && typeof sc.compare === 'object' ? sc.compare : {}), same: read.same, readBy: 'server' };
+      if (read.same) delete sc.text;
+      else if (!srvSameWords(sc.text, read.text)) sc.text = read.text;
+    } else if (!(sc.differs && sc.differs.by)) delete sc.text;
+    c.signedCopy = sc;
     const cmp = sc.compare || null;
     if (!cmp || cmp.same !== true) {
       const d = sc.differs || null;
@@ -6949,9 +7039,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
        "not bound to a member and not this rule's business", which was true a
        moment earlier and false now. With it here, removing it IS a route move
        and the lock above refuses. */
-    const idsOf = s => (Array.isArray(s && s.signerPlan) ? s.signerPlan : [])
-      .map(x => `${x && x.id}|${x && x.party}|${x && x.name}|${x && x.email}|${x && x.order}|${x && x.memberId}`).join('~');
-    const routeMoved = idsOf(prev) !== idsOf(c);
+    const routeMoved = srvRouteShape(prev) !== srvRouteShape(c);
     if (marks(prev) > 0 && routeMoved && marks(c) > 0)
       return res.status(409).json({
         error: 'Somebody has already signed this contract, so the signing route cannot be changed. '
@@ -7071,6 +7159,20 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       });
     }
   }
+
+  /* ---- OUR SIGNATURE, IN ITS TURN, BY A PERSON THE ROUTE NAMES (Deep Check R7-2, owner's ruling 29 Nov 2026) ----
+     The page holds our Sign while the step before is theirs or a colleague's (signBlockers' "WHOSE TURN IT IS");
+     the server asked only whose name a signature carries. Read off the STORED route: the caller's own unsigned step
+     of ours (their member id, else address, else name), and every step before it already signed. A colleague the
+     route does not name does not sign for our side. */
+  const turnWhy = srvOurTurnRefusal(prev, c, req.user);
+  if (turnWhy) return res.status(409).json({ error: turnWhy, signTurn: true });
+  /* ---- A PLACE ON THE PAPER IS FILLED BY THE SIGNER IT IS FOR (Deep Check R7-12) ----
+     The page fills only your own spot (signSpotIsMine); the save took any fill — an image in Grace's or a
+     colleague's spot "by" them, any string an image. Asked as a difference: a spot whose mark is newly put,
+     changed or taken away belongs to the caller's own step of ours, and a mark is a real image (sigImageOk). */
+  const spotWhy = srvSignSpotRefusal(prev, c, req.user);
+  if (spotWhy) return res.status(403).json({ error: spotWhy, signSpot: true });
 
   /* ---- A CONTRACT BECOMES SIGNED BY BEING SIGNED (Deep Check R5-2 and R5-13, 29 Nov 2026) ----
      A save that only said status 'Signed' was stored — no signature, so the signing limit, the streams one may sign
@@ -7487,6 +7589,11 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
 
      Deliberately not awaited: this save is finished and stored, and an email
      provider must never hold up a contract write or be able to fail it. */
+  /* A SIGNING LINK DIES WITH THE STEP IT WAS SENT FOR (Deep Check R7-4, R7-8, R7-9): a step taken off the route
+     (a restart re-issues every id), a step now naming somebody else, or the signing handed to them — each unanswered
+     signing link that belongs to it is withdrawn, so the sender's list says so too. The respond route refuses them
+     regardless. */
+  try { if (prev) srvRetireSignLinks(prev, c); } catch (e) { console.warn('[hati] retiring signing links: ' + (e && e.message)); }
   try {
     const turnOf = s => {
       const plan = (Array.isArray(s && s.signerPlan) ? s.signerPlan : [])
@@ -21891,6 +21998,33 @@ function srvSignStep(s) {
   const o = Number(s && s.order);
   return (Number.isFinite(o) && o >= 1) ? Math.floor(o) : 1;
 }
+/* who a bound row named at issue (Deep Check R7-8), and whether it still does: the address where both carry one, else
+   the name — case and spacing aside */
+const srvSignerWas = row => row ? JSON.stringify({ name: String(row.name || '').trim(), email: String(row.email || '').trim().toLowerCase() }) : null;
+function srvSignerStillNamed(s, row) {
+  if (!s || !s.signer_was || !row) return true;   /* a link issued before this was kept: its id is the whole binding */
+  let was = null; try { was = JSON.parse(s.signer_was); } catch (_) { return true; }
+  const fold = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (fold(was.email) !== fold(row.email)) return false;
+  return fold(was.name) === fold(row.name);
+}
+function srvRetireSignLinks(prev, c) {
+  if (!c || !c.id || isExecutedRow(c)) return 0;
+  const rows = db.prepare(`SELECT token, signer_id, signer_was FROM shares WHERE contract_id=? AND purpose='sign'
+    AND revoked_at IS NULL AND response IS NULL`).all(String(c.id));
+  if (!rows.length) return 0;
+  const plan = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(Boolean);
+  const outside = signRouteOf(c) === 'outside';
+  const moved = !prev || srvRouteShape(prev) !== srvRouteShape(c);
+  const at = now(); let n = 0;
+  for (const s of rows) {
+    const row = s.signer_id ? plan.find(x => String(x.id) === String(s.signer_id)) : null;
+    if (outside || (!s.signer_id ? moved : (!row || !srvSignerStillNamed(s, row)))) {
+      db.prepare('UPDATE shares SET revoked_at=? WHERE token=? AND revoked_at IS NULL').run(at, s.token); n++;
+    }
+  }
+  return n;
+}
 function signerTurn(contractId, signerId) {
   const rt = signerRouteFor(contractId);
   if (!rt) return { ok: false, reason: 'no-route' };
@@ -22466,8 +22600,11 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
      obeys, so it is the one that wins here — a row that disagreed with the
      document it serves would supersede the wrong links. Read before the wall
      below, because which questions a link answers depends on its kind. */
+  /* A LINK IS ALWAYS SOME KIND (Deep Check R7-3): one naming none was stored with no purpose — a review link on every
+     reading but the respond route's, which let it sign. It is a negotiation link, said on the row and the copy. */
   const purp = SHARE_PURPOSES.includes(payload.purpose) ? payload.purpose
-    : SHARE_PURPOSES.includes(purpose) ? purpose : null;
+    : SHARE_PURPOSES.includes(purpose) ? purpose : 'negotiate';
+  if (!SHARE_PURPOSES.includes(payload.purpose)) payload.purpose = purp;
   if (rvStored){
     /* ONE LINK CHECK FOR EVERY LINK KIND (4 Oct 2026): the hold, the desk,
        the sender's own review posture and the review gate, each asked of the
@@ -22522,6 +22659,8 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
   const token = rid(12);
   /* Durability is opt-in per share. The default stays one-shot: the signature
      pass wants exactly one answer bound to exactly one copy of the wording. */
+  /* (A standing signing link signs one step, its own: every signing link is bound to a row (Deep Check R7-1), and a
+     row signed once is refused again — signerTurn's 'already-signed'. R7-10.) */
   const isDurable = durable === true || durable === 1 ? 1 : 0;
   /* (`purp`, the kind of link this is, was read above the wall.) */
   /* ---- A STATUS LINK CARRIES NO CONTRACT AT ALL (idea 15, 4 Oct 2026) ----
@@ -22623,6 +22762,24 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
       .sort((a, b) => (a.order || 0) - (b.order || 0))[0];
     if (match) req.body.signerId = match.id;
   }
+  /* ---- A SIGNING LINK IS BOUND TO ONE SIGNER, OR IT IS NOT MADE (Deep Check R7-1) ----
+     A link bound to nobody was asked no turn at respond: it signed while our signatory's step came first, landed on
+     no row, outlived a change of signer and a restart. Now every signing link on a contract still to be signed
+     belongs to a row: no address — the counterparty step whose turn comes next (a copied link has no address to
+     disagree with); an address the route does not carry — refused, with the way forward. A signed record's copy
+     still travels on a Sign link with nothing to sign. */
+  if (purp === 'sign' && !contractIsExecuted(shareId) && !((req.body || {}).signerId != null && String(req.body.signerId).trim())) {
+    const rt = signerRouteFor(shareId);
+    const next = rt && rt.plan.filter(x => x && x.party === 'counterparty' && !rt.signedRow(x))
+      .sort((a, b) => (srvSignStep(a) - srvSignStep(b)) || ((a.order || 0) - (b.order || 0)))[0];
+    if (!next) return res.status(409).json({ needsSigner: true,
+      error: 'Everybody on their side has signed this contract, so there is no signing step left for a new link.' });
+    /* a step carrying an address of its own is reached at that address (the bound link's own rule below); one carrying
+       none is reached at the typed one, which stands */
+    if (email && String(next.email || '').trim()) return res.status(409).json({ needsSigner: true,
+      error: `${email} is not on the signing order. Choose who signs from the signing order, or put this address on their step first.` });
+    req.body.signerId = next.id;
+  }
   /* ---- W7: BIND THE LINK TO ONE ROW OF THE SIGNING ROUTE ----
      A bound link belongs to one signer, opens only in that signer's turn, and
      is the row an incoming signature is recorded against. Validated against
@@ -22670,9 +22827,9 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
       `SELECT * FROM shares WHERE contract_id=? AND signer_id=? AND revoked_at IS NULL AND response IS NULL
         ORDER BY created_at DESC LIMIT 1`).get(shareId, signerId);
     if (existing && !shareExpired(existing)) {
-      db.prepare('UPDATE shares SET payload=?, recipient_name=?, recipient_email=? WHERE token=?')
+      db.prepare('UPDATE shares SET payload=?, recipient_name=?, recipient_email=?, signer_was=? WHERE token=?')
         .run(JSON.stringify(payload), String(rec.name || '').slice(0, 120) || existing.recipient_name,
-          email || existing.recipient_email, existing.token);
+          email || existing.recipient_email, srvSignerWas(signerRow), existing.token);
       const exLink = shareUrl(req, existing.token);
       let exSent = false, exErr = null;
       const sendTo = email || existing.recipient_email;
@@ -22698,12 +22855,12 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
         reach: srvReachOf(shareId) });
     }
   }
-  db.prepare(`INSERT INTO shares (token,payload,created_at,contract_id,recipient_name,recipient_email,recipient_phone,channel,message,created_by,expires_at,durable,purpose,signer_id,party_id)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+  db.prepare(`INSERT INTO shares (token,payload,created_at,contract_id,recipient_name,recipient_email,recipient_phone,channel,message,created_by,expires_at,durable,purpose,signer_id,party_id,signer_was)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(token, JSON.stringify(payload), now(), (payload.contract && payload.contract.id) || null,
       String(rec.name || '').slice(0, 120) || null, email || null, phone || null, ch,
       String(message || '').slice(0, 1000) || null, req.user.id, expires, isDurable, purp, signerId,
-      partyId);
+      partyId, signerRow ? srvSignerWas(signerRow) : null);
   /* WO N7: a share created by the owner IS the "sent" moment, whatever the
      channel — the derived view-links and payload refreshes are not. */
   logActivation('sent', shareId, (req.user && req.user.name) || null);
@@ -25078,6 +25235,22 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
         + 'comments and an acceptance of the wording — but nothing can be signed on it. '
         + 'Ask the sender for a signing link.',
       purpose: 'negotiate' });
+  /* ---- ONLY A SIGNING LINK SIGNS, AND IT BELONGS TO ONE SIGNER (Deep Check R7-1, R7-3, R7-4) ----
+     A link stored with no purpose is one from before purposes existed (every link minted now names one); it reads as a
+     negotiation link everywhere else, and an unbound one could never be asked whose turn it is — so a signature
+     arrives only on a signing link bound to a step of the stored route. Where THEY run the signing, a link sent
+     before that was chosen signs nothing on HaTi. */
+  if (r.action === 'sign') {
+    if (s.purpose != null && String(s.purpose) !== 'sign')
+      return res.status(403).json({ error: 'This link was not sent for signature, so nothing can be signed on it. Ask the sender for a signing link.' });
+    const st = srvStoredContract(s.contract_id);
+    if (st && signRouteOf(st) === 'outside')
+      return res.status(409).json({ theySign: true,
+        error: 'This contract is now signed on your side rather than on this link: the sender will hand the agreed words over as a file to be signed. Nothing can be signed here.' });
+    if (!s.signer_id)
+      return res.status(409).json({ unbound: true,
+        error: 'This signing link is not tied to a signer on the agreed signing order, so it cannot carry a signature. Ask the sender for a fresh signing link.' });
+  }
   /* ---- AND NOTHING IS SIGNED BEFORE SIGNING WAS STARTED ----
      The second wall the owner asked for (11 Aug 2026), and the one that has to
      hold on its own: the mint refusal above stops NEW signerless signing links
@@ -25176,6 +25349,9 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
        be able to choose where it is filed. */
     if (s.signer_id) {
       const turn = signerTurn(s.contract_id, s.signer_id);
+      /* the step now names somebody else than the link was issued to (Deep Check R7-8) */
+      if (turn.signer && !srvSignerStillNamed(s, turn.signer))
+        return res.status(409).json({ error: 'The signing route on this contract was changed and this link no longer belongs to it. Ask the sender for a fresh signing link.' });
       if (turn.reason === 'awaiting') {
         const w = turn.waitingOn;
         return res.status(409).json({ error: w.party === 'counterparty'

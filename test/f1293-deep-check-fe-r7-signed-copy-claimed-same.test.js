@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-signed-copy-claimed-same.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-signed-copy-claimed-same.test.js
    THE PROMISE: a signed copy whose words differ from the agreed ones is filed only by the approver or an admin,
    with a reason.
    THE FAULT: the server takes the page's word for it — `signedCopy.compare.same === true` skips the whole check —
@@ -6,8 +6,8 @@
    thirty, simply by saying "same". */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, ours, grace, get, put, iso } = require('./fe-r7-steps');
-const { mkDocx, para } = require('../docxfix');
+const { world, make, ours, grace, get, put, iso } = require('./f1293-deep-check-fe-r7-steps');
+const { mkDocx, para } = require('./docxfix');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });
@@ -30,5 +30,9 @@ test('fe-r7 a signed copy with different words is not filed by an editor who say
     text: 'SUPPLY 1. Nandi Dairy delivers milk. 2. Payment within ONE HUNDRED AND TWENTY days.' };
   const r = await put(W.unrestricted, c, v);
   [c] = await get(W.admin, id);
-  assert.equal(r.status, 403, `filed by an editor (status now ${c.status}, its text: ${c.signedCopy && c.signedCopy.text})`);
+  /* FIXED (R7-6): the server reads the signed file itself — here the very file handed over, so the copy IS the same and
+     is filed; the text sent beside it is not the file's, so it never becomes the words of record */
+  assert.ok(r.status === 403 || !/HUNDRED AND TWENTY/i.test(String((c.signedCopy || {}).text || '')),
+    `the words of record became the text the page sent (status ${r.status}, ${c.status}): ${c.signedCopy && c.signedCopy.text}`);
+  assert.equal(((c.signedCopy || {}).compare || {}).readBy, 'server', 'the comparison is the server\'s own');
 });

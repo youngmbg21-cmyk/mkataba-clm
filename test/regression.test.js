@@ -133,9 +133,10 @@ describe('counterparty sharing still works end to end', () => {
      This test asserts the half that applies to this server. Deleting it when
      the status code changed would have quietly removed the guarantee. */
   test('signing through a share can never be anonymous', async () => {
+    /* a SIGNING link (Deep Check R7-3, 29 Nov 2026): a link naming no kind is a review link and signs nothing */
     const share = await W.admin.json('/api/shares', { method: 'POST', body: {
-      payload: { kind: 'hati-share', contract: { id: 'MK-A2', name: 'Raw Milk Collection' } },
-      channel: 'link', recipient: { name: 'Grace' } } });
+      payload: { kind: 'hati-share', purpose: 'sign', contract: { id: 'MK-A2', name: 'Raw Milk Collection' } },
+      channel: 'link', recipient: { name: 'Grace' }, purpose: 'sign' } });
     const anon = h.client('portal2');
     const r = await anon.raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: {
       kind: 'hati-response', id: 'MK-A2', action: 'sign', name: 'Grace Njeri' } });
@@ -145,8 +146,8 @@ describe('counterparty sharing still works end to end', () => {
 
   test('an unverified signature is stored as unverified, never as a checked one', async () => {
     const share = await W.admin.json('/api/shares', { method: 'POST', body: {
-      payload: { kind: 'hati-share', contract: { id: 'MK-A2', name: 'Raw Milk Collection' } },
-      channel: 'link', recipient: { name: 'Grace' } } });
+      payload: { kind: 'hati-share', purpose: 'sign', contract: { id: 'MK-A2', name: 'Raw Milk Collection' } },
+      channel: 'link', recipient: { name: 'Grace' }, purpose: 'sign' } });
     const anon = h.client('portal2b');
     const r = await anon.raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: {
       kind: 'hati-response', id: 'MK-A2', action: 'sign', name: 'Grace Njeri', email: 'grace@x.co.ke' } });

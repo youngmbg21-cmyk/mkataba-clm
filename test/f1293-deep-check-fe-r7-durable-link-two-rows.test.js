@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — fresh eyes (found 29 Nov 2026, NOT fixed). Run: node --test test/deep-check/fe-r7-durable-link-two-rows.test.js
+/* DEEP CHECK ROUND 7 — fresh eyes (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-fe-r7-durable-link-two-rows.test.js
    THE PROMISE: a signing link belongs to ONE signer row.
    THE FAULT: POST /api/shares takes `durable: true` on a signing link, and a durable link answers again and again;
    unbound, each answer is filed on whichever counterparty step is next. One link signs Grace's step and then
    Peter's, both times in Grace's name. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { world, make, mint, signOn, ours, grace, peter, get } = require('./fe-r7-steps');
+const { world, make, mint, signOn, ours, grace, peter, get } = require('./f1293-deep-check-fe-r7-steps');
 let h, W;
 before(async () => { ({ h, W } = await world()); });
 after(async () => { await h.stop(); });

@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — R7-5 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r7-5-route-moves-while-out.test.js
+/* DEEP CHECK ROUND 7 — R7-5 (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-r7-5-route-moves-while-out.test.js
    THE PROMISE (MAP-HISTORY, redline here, sign there): "While it is out: the words are frozen (HANDOVER_FROZEN), the
    route is locked, HaTi takes no signature".
    THE FAULT: the PUT guard freezes HANDOVER_FROZEN + signRoute, not signerPlan — after the handover an editor swaps
    our signatory on the route (the handover still names the one checked at handing over), and it is stored. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r7-steps');
+const S = require('./f1293-deep-check-r7-steps');
 let h, W;
 before(async () => { h = await S.startHati(); W = await S.seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

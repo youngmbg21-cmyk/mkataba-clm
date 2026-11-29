@@ -23,10 +23,10 @@ describe('f118 — W8: the invited address, never a typed one', () => {
   let h, W;
   const INVITED = 'md@nordfrakt.se';
 
-  const mkSignShare = (recipient) => W.admin.json('/api/shares', { method: 'POST', body: {
+  const mkSignShare = (recipient, id = 'MK-A2') => W.admin.json('/api/shares', { method: 'POST', body: {
     payload: { kind: 'hati-share', purpose: 'sign', purposeChosen: 'sign',
       org: 'Highland Corporate Ltd', sharedBy: 'Amina Otieno', at: new Date().toISOString(),
-      contract: { id: 'MK-A2', name: 'Raw Milk Collection', docText: 'Article 1\n\nWording.' } },
+      contract: { id, name: 'Raw Milk Collection', docText: 'Article 1\n\nWording.' } },
     channel: 'link', recipient, expiryDays: 30, durable: false, purpose: 'sign' } });
 
   const codeMails = async to => ((await W.admin.json('/api/outbox')).items || [])
@@ -42,7 +42,15 @@ describe('f118 — W8: the invited address, never a typed one', () => {
   before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); /* approvalRules: [] (27 Sep 2026) — the server now enforces the approval rules
      before signing; every fixture is above the legacy 5,000,000 default and this
      file is not about approval rules. See seedWorkspace. */
-    await nameASigner(W.admin, 'MK-A2', { name: 'Their Board', email: 'board@nordfrakt.se' }); });
+    /* Deep Check R7-1 (29 Nov 2026): a signing link belongs to one step, and a step carrying its own address is reached
+       there — so the step here carries NONE, and the typed invitation stands (the bound link's own rule) */
+    await nameASigner(W.admin, 'MK-A2', { name: 'Their Board', email: '' });
+    /* a second copy for the tests after MK-A2's one step of theirs has been signed (a signing link belongs to a step
+       still to sign) */
+    const a2 = await W.admin.json('/api/contracts/MK-A2'); delete a2._v;
+    await W.admin.json('/api/contracts/MK-A2B', { method: 'PUT', body: { contract: { ...a2, id: 'MK-A2B', contractNo: undefined,
+      signatures: [], signerPlan: [], audit: [] }, baseVersion: 0 } });
+    await nameASigner(W.admin, 'MK-A2B', { name: 'Their Board', email: '' }); });
   after(async () => { await h.stop(); });
 
   test('the code is sent to the invited address, whatever the page types', async () => {
@@ -99,7 +107,7 @@ describe('f118 — W8: the invited address, never a typed one', () => {
   });
 
   test('a link issued with no address cannot pretend to verify — refused, with the way out named', async () => {
-    const share = await mkSignShare({ name: 'Their MD' });   // no email recorded
+    const share = await mkSignShare({ name: 'Their MD' }, 'MK-A2B');   // no email recorded
     const anon = h.client('nobody');
     const before = (await codeMails()).length;
     const r = await anon.raw('/api/shares/' + share.token + '/otp', { method: 'POST',
@@ -110,7 +118,7 @@ describe('f118 — W8: the invited address, never a typed one', () => {
   });
 
   test('the code itself still never comes back to the caller', async () => {
-    const share = await mkSignShare({ name: 'Their MD', email: INVITED });
+    const share = await mkSignShare({ name: 'Their MD', email: INVITED }, 'MK-A2B');
     const r = await h.client('c').raw('/api/shares/' + share.token + '/otp', { method: 'POST', body: {} });
     assert.equal(r.status, 200);
     assert.ok(!/\b\d{6}\b/.test(r.text), 'the caller is the party being verified');

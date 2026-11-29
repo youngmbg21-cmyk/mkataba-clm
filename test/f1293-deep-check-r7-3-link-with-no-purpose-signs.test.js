@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 7 — R7-3 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r7-3-link-with-no-purpose-signs.test.js
+/* DEEP CHECK ROUND 7 — R7-3 (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-r7-3-link-with-no-purpose-signs.test.js
    THE PROMISE: a review link cannot sign. Every server reading of a link with no stored purpose calls it a review link
    (sharePurposeOf → 'negotiate'), and so do the mint's sign checks — none is asked of it.
    THE FAULT: POST /api/shares stores purpose NULL when neither the payload nor the body names one, and the respond
    route asks the RAW column (`String(s.purpose || '') === 'negotiate'`), so that "review" link signs. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r7-steps');
+const S = require('./f1293-deep-check-r7-steps');
 let h, W;
 before(async () => { h = await S.startHati(); W = await S.seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

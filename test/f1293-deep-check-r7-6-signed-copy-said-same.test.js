@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 7 — R7-6 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r7-6-signed-copy-said-same.test.js
+/* DEEP CHECK ROUND 7 — R7-6 (found and FIXED 29 Nov 2026, "Deep Check: fix round 7"). Run: node --test test/f1293-deep-check-r7-6-signed-copy-said-same.test.js
    THE PROMISE: a signed copy whose words differ from the agreed ones is filed only by the approver or an admin, with a
    reason; the signed copy's words become the words of record (signedCopy.text, read by the duties and the overnight
    reading).
@@ -7,7 +7,7 @@
    now reads whatever text was sent. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./r7-steps');
+const S = require('./f1293-deep-check-r7-steps');
 let h, W;
 before(async () => { h = await S.startHati(); W = await S.seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });
