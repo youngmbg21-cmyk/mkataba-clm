@@ -2458,50 +2458,64 @@ function srvApprovalRules() {
     approver: { kind: 'role', role: legacy.approverRole === 'legal' ? 'legal' : 'admin' } }] : [];
 }
 /* ---- WHAT A SAVE MAY MOVE ON THE STANDARDS CHECK AND THE SCAN (Deep Check R6-5, R6-8) ----
-   · WITHIN ONE RUN (the same `at`) a finding is what the run found: its status, its standard, its escalation stand as
-     stored, and a save cannot drop the check or a finding. Adding an escalation tightens, and is kept.
-   · A NEW RUN (a new `at`, the Check press) replaces the findings; a departure still found keeps the escalation and
-     the acceptance it carried (the browser's pbCarryDecisions, by standard in order).
+   · WITHIN ONE RUN (the same run stamp, checkedAt or at) a finding is what the run found: its status, standard, quote
+     and escalation stand as stored, and a save cannot drop the check or a finding. Adding an escalation tightens, and
+     is kept.
+   · A NEW RUN (the Check press) replaces the findings, but a departure on file is not lost by it while the WORDING IS
+     THE SAME as when it was found (srvBasis, this server's own reading of the wording, srvWordingBasis): only a person
+     who decides standards (stdDecides) clears one without a change to the words. A departure still found keeps the
+     escalation it carried (the browser's pbCarryDecisions, by standard in order).
    · AN ACCEPTANCE NAMES WHO GAVE IT, written here: a new or changed `accepted` is stamped with the caller's id, name
      and role from the account (sgAcceptedProperly reads the role), never the page's claim.
    · THE SCAN'S FINDINGS stand as stored within a run; a dismissal only hides a finding from the risk list, and the
      foreign-law rule reads the finding, dismissed or not (srvForeignLaw, contractForeignLaw). */
 function srvCheckFactsGuard(prev, c, user) {
   if (!c) return;
-  const stable2 = x => JSON.stringify(x == null ? null : x);
+  const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+  const runOf = x => String((x && (x.checkedAt || x.at)) || '');
+  const isDep = v => !!v && (v.status === 'deviation' || v.status === 'missing');
   const pp = prev && prev.playbook && Array.isArray(prev.playbook.verdicts) ? prev.playbook : null;
   if (pp && !(c.playbook && Array.isArray(c.playbook.verdicts))) c.playbook = pp;
   const cp = c.playbook && Array.isArray(c.playbook.verdicts) ? c.playbook : null;
   if (cp) {
-    const sameRun = !!pp && String(cp.at || '') === String(pp.at || '') && String(cp.key || '') === String(pp.key || '');
-    const queues = new Map();
-    if (pp && !sameRun) for (const v of pp.verdicts) { if (!v) continue; const k = String(v.category || ''); if (!queues.has(k)) queues.set(k, []); queues.get(k).push(v); }
     const stampOf = a => ({ ...a, by: String((user && user.name) || ''), byId: String((user && user.id) || ''), role: String((user && user.role) || '') });
-    const list = sameRun ? pp.verdicts.map((b, i) => [b, cp.verdicts[i]]) : cp.verdicts.map(v => {
-      const q = v ? queues.get(String(v.category || '')) : null; return [q && q.length ? q.shift() : null, v]; });
-    c.playbook = { ...cp, verdicts: list.map(([was, v]) => {
-      if (sameRun) {
+    const basisNow = srvWordingBasis(c);
+    const sameRun = !!pp && !!runOf(cp) && runOf(cp) === runOf(pp) && String(cp.key || '') === String(pp.key || '');
+    if (sameRun) {
+      c.playbook = { ...cp, srvBasis: pp.srvBasis || basisNow, verdicts: pp.verdicts.map((was, i) => {
         if (!was) return was;
-        const out = { ...was, ...(v || {}) };
+        const out = { ...was, ...(cp.verdicts[i] || {}) };
         for (const k of ['status', 'category', 'position', 'quote', 'escalate']) { if (k in was) out[k] = was[k]; else delete out[k]; }
         if (was.escalation) out.escalation = was.escalation;
-        if (stable2(out.accepted) !== stable2(was.accepted)) { if (out.accepted && out.accepted.at) out.accepted = stampOf(out.accepted); else delete out.accepted; }
+        if (!same(out.accepted, was.accepted)) { if (out.accepted && out.accepted.at) out.accepted = stampOf(out.accepted); else delete out.accepted; }
         return out;
-      }
-      if (!v) return v;
-      const out = { ...v };
-      const dep = out.status === 'deviation' || out.status === 'missing';
-      if (was && dep) {
-        if (was.escalate) out.escalate = true;
-        if (was.escalation && !out.escalation) out.escalation = was.escalation;
-      }
-      if (out.accepted && stable2(out.accepted) !== stable2(was && dep ? was.accepted : undefined)) out.accepted = stampOf(out.accepted);
-      return out;
-    }) };
+      }) };
+    } else {
+      const queues = new Map();
+      for (const v of (pp ? pp.verdicts : [])) { if (!v) continue; const k = String(v.category || ''); if (!queues.has(k)) queues.set(k, []); queues.get(k).push(v); }
+      const wordsSame = !!pp && (pp.srvBasis ? pp.srvBasis === basisNow : !!(pp.wordingHash && cp.wordingHash && pp.wordingHash === cp.wordingHash));
+      const keepDeps = wordsSame && !stdDecides(user);
+      const verdicts = cp.verdicts.map(v => {
+        if (!v) return v;
+        const q = queues.get(String(v.category || ''));
+        const was = q && q.length ? q.shift() : null;
+        /* the words did not move, so a departure on file stands — as it was found */
+        if (keepDeps && isDep(was) && !isDep(v)) return was;
+        const out = { ...v };
+        if (was && isDep(was) && isDep(out)) {
+          if (was.escalate) out.escalate = true;
+          if (was.escalation && !out.escalation) out.escalation = was.escalation;
+        }
+        if (out.accepted && !same(out.accepted, was && isDep(was) ? was.accepted : undefined)) out.accepted = stampOf(out.accepted);
+        return out;
+      });
+      if (keepDeps) for (const q of queues.values()) for (const was of q) if (isDep(was)) verdicts.push(was);
+      c.playbook = { ...cp, srvBasis: basisNow, verdicts };
+    }
   }
   const ps = prev && prev.scan && Array.isArray(prev.scan.findings) ? prev.scan : null;
   if (ps && !(c.scan && Array.isArray(c.scan.findings))) c.scan = ps;
-  else if (ps && String(c.scan.at || '') === String(ps.at || '')) c.scan = { ...c.scan, findings: ps.findings };
+  else if (ps && runOf(c.scan) && runOf(c.scan) === runOf(ps)) c.scan = { ...c.scan, findings: ps.findings };
 }
 function srvForeignLaw(c) {
   const scan = c && c.scan;

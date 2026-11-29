@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -144,12 +144,21 @@ describe('F221 — what actually goes out', () => {
   after(async () => { await h.stop(); await new Promise(r => sink.close(r)); });
 
   test('a rebound address is caught AT SEND TIME and nothing leaves', async () => {
-    await W.admin.json('/api/contracts/MK-WH-1', { method: 'PUT', body: { contract: {
-      id: 'MK-WH-1', name: 'Signed thing', counterparty: 'X', folder: FOLDER_A, status: 'Signed',
-      fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],
-      /* signed for real: the saver's own signature (a save can no longer only SAY Signed, Deep Check round 5) */
-      signatures: [{ party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke', at: new Date().toISOString(),
-        method: 'session-authenticated', form: 'typed' }], comments: [] } } });
+    /* SIGNED FOR REAL, BY BOTH SIDES (Deep Check R6-3, owner's ruling: a paper signed by one side alone never seals):
+       their mark is on file as their link filed it (planted), ours is added by the save that seals it */
+    const at0 = new Date().toISOString();
+    await plantContract(h, W.admin, { id: 'MK-WH-1', name: 'Signed thing', counterparty: 'X', folder: FOLDER_A, status: 'Under Review',
+      fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [], comments: [],
+      redlineText: 'Article 1\n\nX supplies.', format: 'text',
+      signerPlan: [{ id: 'th1', party: 'counterparty', order: 1, name: 'Their MD', email: 'md@x.example', signed: true, at: at0 },
+        { id: 'us1', party: 'internal', order: 2, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false }],
+      signatures: [{ party: 'counterparty', name: 'Their MD', email: 'md@x.example', at: at0, method: 'otp-verified', form: 'typed' }] });
+    const cur = await W.admin.json('/api/contracts/MK-WH-1'); const v0 = cur._v; delete cur._v;
+    cur.signerPlan = cur.signerPlan.map(x => x.id === 'us1' ? { ...x, signed: true, at: new Date().toISOString() } : x);
+    cur.signatures = cur.signatures.concat([{ party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke', at: new Date().toISOString(),
+      method: 'session-authenticated', form: 'typed' }]);
+    await W.admin.json('/api/contracts/MK-WH-1', { method: 'PUT', body: { contract: cur, baseVersion: v0 } });
+    assert.equal((await W.admin.json('/api/contracts/MK-WH-1')).status, 'Signed', 'it is signed, so contract.signed fires');
     await new Promise(r => setTimeout(r, 600));
     assert.equal(got.length, 0,
       'the registration guard is not the only guard — a name that resolves inside is refused when it fires');

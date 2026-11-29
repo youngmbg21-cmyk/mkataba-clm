@@ -49,3 +49,16 @@ test('R6-5 an editor cannot lift the "playbook departure" approval rule by marki
   const r2 = await put(W.unrestricted, c, v);
   assert.notEqual(r2.status, 200, `signed past the departure rule after relabelling the departure "aligned" (save ${r1.status})`);
 });
+
+test('R6-5 (fix) …nor by claiming a fresh check found nothing, while the words have not moved', async () => {
+  let [c, v] = await get(W.unrestricted, 'MK-B2');
+  assert.equal(c.playbook.verdicts[0].status, 'deviation', 'the departure stood (the relabel above was not stored)');
+  c.playbook = { ...c.playbook, at: new Date(Date.now() + 1000).toISOString(), checkedAt: new Date(Date.now() + 1000).toISOString(),
+    verdicts: [{ category: 'Limitation of liability', status: 'aligned' }] };
+  assert.equal((await put(W.unrestricted, c, v)).status, 200);
+  [c, v] = await get(W.unrestricted, 'MK-B2');
+  assert.ok(c.playbook.verdicts.some(x => x.category === 'Limitation of liability' && x.status === 'deviation'),
+    'the departure found on these same words is kept — clearing it without changing the words is a standards decision');
+  signOurs(W, c);
+  assert.notEqual((await put(W.unrestricted, c, v)).status, 200, 'and the departure rule still holds the signature');
+});

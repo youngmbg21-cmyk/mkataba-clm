@@ -272,6 +272,9 @@ describe('f463 (5) our signer reads the brief, at the wall too', () => {
     await W.admin.json('/api/contracts/' + ID, { method: 'PUT', body: { contract: {
       id: ID, name: 'Brief wall fixture', counterparty: 'Nordkust Industri AB', folder: 'proc', status: 'Under Review',
       fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [], changes: [],
+      /* both sides named before a signature (Deep Check R6-3) */
+      signerPlan: [{ id: 'sg-us', party: 'internal', order: 1, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false },
+        { id: 'sg-cp', party: 'counterparty', order: 2, name: 'Their MD', email: 'md@nordkust.se', signed: false }],
       obligations: [], value: 100000, valueType: 'estimated' } } });
     await W.admin.json('/api/settings', { method: 'PUT', body: { approvalRules: [], signCheckGate: 'advise' } });
   });

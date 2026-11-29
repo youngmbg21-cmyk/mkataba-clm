@@ -29,7 +29,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
-const { startHati, seedWorkspace } = require('./helpers');
+const { startHati, seedWorkspace, bothSidesNamed } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const S = require('../js/i18n.js').STRINGS.en;
@@ -268,6 +268,7 @@ after(async () => { await h.stop(); });
 async function trySign(client, id, extra = {}) {
   const full = await client.json('/api/contracts/' + id);
   const baseVersion = full._v; delete full._v;
+  bothSidesNamed(full);   /* both sides named before a signature (Deep Check R6-3) */
   full.signatures = (full.signatures || []).concat([{
     party: 'internal-planned', name: 'Unrestricted Legal', email: 'everything@example.co.ke',
     at: new Date().toISOString() + Math.random(), method: 'session-authenticated', form: 'typed',
@@ -392,7 +393,13 @@ describe('f195 — the server refuses, and only when it is told to', () => {
    that lets everything through is not an improvement on one that refuses too
    much. --------------------------------------------------------------------*/
 describe('f195 — the server asks whether money passes at all', () => {
+  /* A FRESH, UNSIGNED CONTRACT (Deep Check R6-7, 29 Nov 2026): MK-A2 is signed above, and the value and its kind are
+     fixed from the first signature now, so the kind is set on a contract nobody has signed yet */
   const setType = async (id, valueType) => {
+    const got = await W.admin.raw('/api/contracts/' + id);
+    if (got.status === 404) assert.equal((await W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: {
+      id, name: 'Milk collection', counterparty: 'Nandi Dairy', folder: 'proc', value: 36000000, valueType: 'standard', status: 'Under Review',
+      fields: {}, metadata: { currency: 'KES' }, audit: [], signatures: [] } } })).status, 200);
     const full = await W.admin.json('/api/contracts/' + id);
     const baseVersion = full._v; delete full._v;
     full.valueType = valueType;
@@ -403,15 +410,15 @@ describe('f195 — the server asks whether money passes at all', () => {
   test('a contract that carries no money is not over anybody\'s limit', async () => {
     await setSwitch(true);
     await W.admin.json('/api/users/' + W.users.unrestricted.id, { method: 'PATCH', body: { signCap: 1000 } });
-    await setType('MK-A2', 'none');            /* "no money passes under this contract" */
-    const r = await trySign(W.unrestricted, 'MK-A2');
+    await setType('MK-195', 'none');            /* "no money passes under this contract" */
+    const r = await trySign(W.unrestricted, 'MK-195');
     assert.equal(r.status, 200,
       'the guard\'s own comment says a non-monetary agreement passes — now the code does too');
   });
 
-  test('and the same contract, carrying money, is still refused', async () => {
-    await setType('MK-A2', 'standard');
-    const r = await trySign(W.unrestricted, 'MK-A2');
+  test('and the same kind of contract, carrying money, is still refused', async () => {
+    await setType('MK-196', 'standard');
+    const r = await trySign(W.unrestricted, 'MK-196');
     assert.equal(r.status, 403, 'the cap still bites where money really does pass');
     assert.match(r.json.error, /signing limit/i);
     await W.admin.json('/api/users/' + W.users.unrestricted.id, { method: 'PATCH', body: { signCap: null } });
@@ -420,7 +427,7 @@ describe('f195 — the server asks whether money passes at all', () => {
 
   test('the browser and the server now answer the same question', () => {
     const srv = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-    const gStart = srv.indexOf('if (signCapOn() && req.user.role !==');
+    const gStart = srv.indexOf('function srvSignCapRefusal(');   /* the one reading since Deep Check R6-4 */
     const guard = srv.slice(gStart, srv.indexOf('contractValue', gStart) + 200);
     assert.match(guard, /valueType/,
       'the server reads valueType, as signCapBlocker reads isMonetary');
