@@ -1,11 +1,19 @@
-# The bug review — HaTi, one part at a time
+# DEEP CHECK — HaTi's bug review, one part at a time
 
-The owner's plan (29 Nov 2026). HaTi is too big to check in one go, so it is checked in
+The owner's plan (29 Nov 2026). Its code name is **DEEP CHECK**, so it is never mixed up with
+the owner's everyday bug reviews (those still fix every bug as they go). HaTi is too big to check in one go, so it is checked in
 30 ROUNDS, one part of the app per round, riskiest first. Every round follows THE SAME
 RECIPE, so nothing is skipped and any new chat can carry on where the last one stopped.
 
-**How the owner starts a round:** "Bug review: round N" (or the round's name).
-**How the owner sees progress:** "Show me the bug review list".
+**THE ONE EXCEPTION (owner, 29 Nov 2026):** inside Deep Check, a round FINDS AND PROVES ONLY —
+it does NOT fix, even though the house rule says "fix every bug you come across". Fixes come
+at the end of the round, when the owner says so. Everywhere outside Deep Check the house rule
+stands unchanged.
+
+**How the owner starts a round:** "Deep Check: round N" (find and prove, no fixes).
+**How the owner gets the fixes:** "Deep Check: fix round N" (all of them), or
+"Deep Check: fix R1-1 and R1-3" (only those).
+**How the owner sees progress:** "Show me the Deep Check list".
 **Finding numbers:** R<round>-<n> (R1-1, R1-2 …) so they never clash with the earlier
 sweep's B-1 … B-20.
 
@@ -46,29 +54,34 @@ ends hide.
    FAILS on today's code, or exact steps: "do this, then this goes wrong". Anything
    that cannot be proved is listed separately as "Not proved", never fixed blind.
 
-5. **FIX, by the house rule** ("Fix every bug you come across", 28 Nov 2026): at the
-   ROOT CAUSE, in EVERY place it appears, with the test from step 4 turned green.
-   A fix that needs a design choice or a ruling only the owner can make is ASKED, not
-   guessed. Nothing new is built: no new features, pages or bands.
+5. **DO NOT FIX** (the Deep Check exception). Each proved finding gets a number
+   (R1-1, R1-2 …), how serious it is (Serious · Medium · Small), and one plain sentence
+   on what the fix would be and whether it needs the owner's decision. The failing test
+   is KEPT (saved, not wired into the passing set) so the fix can turn it green later.
 
 6. **FRESH EYES.** A second helper, which did not do steps 1–5, reviews the same part
    on its own: give it the promises and the code, NOT the findings. It looks for what
-   was missed and checks each fix. What it finds goes through steps 4–5 too.
+   was missed and challenges each finding (a false alarm is dropped). What it finds goes
+   through steps 4–5 too.
 
-7. **CHECK.** `npm run lint` (zero errors) and the round's tests from MAP-TESTS.md plus
+7. **REPORT** to the owner, short and plain: the promises; the findings, most serious
+   first; what needs the owner's decision; what could not be proved; what fresh eyes
+   added. Write the findings into this file's Round log and into BUGLOG.md under
+   "Deep Check round N — found, not yet fixed". Mark the round ◐ (found). Commit locally
+   and ASK before pushing.
+
+8. **THE FIXES — only on "Deep Check: fix round N"** (or named R-numbers). Each fix at the
+   ROOT CAUSE, in EVERY place it appears, its test turned green; nothing new built.
+   Fresh eyes check the fixes. `npm run lint` and the round's tests from MAP-TESTS.md plus
    every changed test file — never the full suite unless the owner asks. Photos at the
-   three screens for anything visible.
-
-8. **REPORT** to the owner, short and plain: the promises; what was wrong and is now
-   fixed (R-numbers); what needs the owner's ruling; what could not be proved; what
-   fresh eyes added. Each fix is a "Fixed" line in BUGLOG.md. Tick the round below.
-   Commit locally and ASK before pushing (unless the owner said "auto pilot").
+   three screens for anything visible. Each fix becomes a "Fixed" line in BUGLOG.md;
+   the round is ticked ☑. Commit locally and ASK before pushing (unless "auto pilot").
 
 ---
 
 ## THE ROUNDS — riskiest first
 
-Status: ☐ not started · ◐ in progress · ☑ done (date, pull request)
+Status: ☐ not started · ◐ found, waiting for fixes · ☑ fixed (date, pull request)
 
 ### Group 1 — Who can see and do what
 A slip here can show one client's data to the wrong person.
@@ -145,4 +158,4 @@ A slip here can show one client's data to the wrong person.
 
 ## Round log
 
-(Each finished round adds one line: date · round · fixed R-numbers · asked · pull request.)
+(Each round adds its findings when found, then the fixes: date · round · R-numbers found · R-numbers fixed · asked · pull request.)

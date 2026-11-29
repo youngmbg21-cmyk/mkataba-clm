@@ -41178,3 +41178,6 @@ and a second "fresh eyes" pass that is given the code, not the first pass's find
 under "nothing fixed during the review"; the owner's house rule of 28 Nov 2026 ("fix every bug you come across")
 reverses that, so the recipe fixes each PROVED finding at its root, and asks only where a ruling is the owner's.
 Finding numbers R<round>-<n>, so they never clash with the earlier sweep's B-1 … B-20.
+Later the same day the owner named it DEEP CHECK and made it the one exception: a Deep Check round finds and proves
+only, and fixes wait for the owner's "Deep Check: fix round N" (at the end of that round, the recommended reading of
+"fix them at the end"). The owner's everyday bug reviews still fix every bug as they go.
