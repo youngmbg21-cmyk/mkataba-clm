@@ -25361,7 +25361,7 @@ function weekWalkClean(v) {
   }
   return { walk: { wk: String(v.wk), st: v.st, day: String(v.day), figs, base } };
 }
-const WALK_TARGET_KEYS_SRV = ['days_to_sign', 'fig_overdue', 'fig_past', 'fig_us'];
+const WALK_TARGET_KEYS_SRV = ['days_to_sign', 'fig_overdue', 'fig_past', 'fig_us', 'waiting_days'];
 const WALK_TARGET_MAX_SRV = 100000;
 const AGENTS_LOOKS = ['plan', 'drawing'];
 /* the two answers a person gives Jambo about being new (js/teach.js TEACH_STATES) */

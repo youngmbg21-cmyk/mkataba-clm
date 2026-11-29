@@ -179,7 +179,11 @@ describe('f1189 (6) the walk: one step at a time, from the chapter itself', () =
   });
   test('not on the screen: Take me there, never a press', () => {
     const t = T.teachStepTurn('2.2', 1);
-    assert.ok(t.choices.some(x => x.teach === 'go' && x.place === 'contracts'));
+    /* the walk card (owner's pick, 29 Nov 2026): Take me there is the where-badge's own link on the card, and the
+       press goes to the page the chapter's picture was taken on */
+    assert.match(t.html, /data-teach-go="2\.2:1"/);
+    assert.ok(!t.choices.some(x => x.teach === 'go'), 'one door: the card\'s link, not a second button');
+    assert.equal(T.teachMarksOf(global.hbkChapterOf('2.2'), 1).place, 'contracts');
   });
   test('the walk is offered from the Handbook chapter, an answer\'s chapter button and the first steps', () => {
     assert.ok(/data-teach-walk="\$\{_hbkE\(c\.k\)\}"/.test(R('js/views/handbook.js')), 'the chapter page');
@@ -325,7 +329,8 @@ describe('f1189 (11) a step is drawn with its highlights: badge, green button, a
   test('every step of the chapter in the timeline, the ones behind ticked, this one lit', () => {
     const n = global.hbkChapterOf('2.3').how.length, h = T.teachStepTurn('2.3', 3).html;
     assert.equal((h.match(/class="teach-tl-i/g) || []).length, n);
-    assert.equal((h.match(/is-done/g) || []).length, 2);
+    assert.equal((h.match(/class="teach-tl-i is-done/g) || []).length, 2, 'the timeline: two behind ticked');
+    assert.equal((h.match(/<i class="is-done"><\/i>/g) || []).length, 2, 'the bar: two segments filled (the walk card, 29 Nov 2026)');
     assert.equal((h.match(/aria-current="step"/g) || []).length, 1);
   });
   test('the words are escaped; only HaTi\'s own marks are drawn', () => {

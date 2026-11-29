@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 5 — R5-8 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-8-trail-in-anothers-name.test.js
+/* DEEP CHECK ROUND 5 — R5-8 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1291-deep-check-r5-8-trail-in-anothers-name.test.js
    THE PROMISE: the trail is evidence; "every act leaves a record the server writes" (flow rule 8).
    THE FAULT: the append-only guard keeps old lines but takes every NEW line as the page wrote it, `user` included — an editor
    adds "Amina Otieno — Approved" and it stands in the trail as hers. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./f1290-deep-check-r5-steps');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1291-deep-check-r5-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

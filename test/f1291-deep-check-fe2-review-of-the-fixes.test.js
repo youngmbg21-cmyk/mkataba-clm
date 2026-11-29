@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 5 — fresh eyes on the fixes (29 Nov 2026). Each found against the first cut of the round's fixes
-   and fixed before the push. Run: node --test test/f1290-deep-check-fe2-review-of-the-fixes.test.js
+   and fixed before the push. Run: node --test test/f1291-deep-check-fe2-review-of-the-fixes.test.js
    a  the trail stamped by the server never repeats: the page keeps its own unstamped copy (srvAuditSays)
    b  their step is ticked only by an answer bound to it — never by `by` naming someone who signed another step
    c  their signature matches its answer by name, time AND address
@@ -11,7 +11,7 @@
    i  a status emptied is refused */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./f1290-deep-check-r5-steps');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1291-deep-check-r5-steps');
 const { plantContract, fixtureContract } = require('./helpers');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });

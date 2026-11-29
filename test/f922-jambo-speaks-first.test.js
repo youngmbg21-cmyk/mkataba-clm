@@ -240,7 +240,8 @@ describe('f922 (6) — the wiring', () => {
     const talk = dock.indexOf('pdTalkSync(dock)'), due = dock.indexOf('firstReadDue()'), again = dock.indexOf('pdTalkSync(dock)', due);
     assert.ok(talk > 0 && due > talk && again > due, 'said after the talk settles, and the talk looks again');
     assert.match(ig, /if\(c\.fr&&typeof window\.firstReadPress==='function'\)\{ firstReadPress\(c,m\); renderIntelDock\(\); return; \}/);
-    assert.match(ig, /class="ui-btn ui-btn-sm\$\{c\.lead\?' ui-btn-primary':''\}" data-ig-choice=/);
+    /* RE-POINTED 29 Nov 2026 (the walk card): a choice may be a link (Stop); the lead is still the one black button */
+    assert.match(ig, /class="\$\{c\.link\?'jb-way igd-ch-link':`ui-btn ui-btn-sm\$\{c\.lead\?' ui-btn-primary':''\}`\}" data-ig-choice=/);
   });
   test('no new AI call and nothing sent: the reading calls no route', () => {
     const tri = bare(read('js/triage.js'));

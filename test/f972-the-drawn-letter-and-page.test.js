@@ -54,7 +54,9 @@ test('3 without the switch the letter is as before (Hello, the button)', () => {
 test('4 the status page as drawn reads the one reading, after the route, in literal values', () => {
   assert.match(SRV, /const \{ dpPage(?:, dsShownOf)? \} = require\('\.\.\/js\/dealstands\.js'\);/);
   const page = SRV.slice(SRV.indexOf('function dealPageDrawnHtml'), SRV.indexOf('function dealPageDrawnHtml') + 6000);
-  assert.ok(/const P = dpPage\(c, D\);/.test(page));
+  /* RE-POINTED 29 Nov 2026 (Deep Check round 3, "the status page counts only what went", dsShownOf): the page asks
+     the one reading with `shared`, so it counts only what was sent */
+  assert.ok(/const P = dpPage\(c, D(?:, \{ shared: true \})?\);/.test(page), 'the one reading, as shared');
   assert.ok(!/var\(--|:root/.test(page.slice(0, page.indexOf('\n}\n'))), 'a standalone page has no stylesheet to read');
   for (const tag of ['<form', '<input', '<button', '<script']) assert.ok(!page.slice(0, page.indexOf('\n}\n')).includes(tag), tag);
 });

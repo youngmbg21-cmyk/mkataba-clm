@@ -65,7 +65,9 @@ const DEAL = {
       clauseLabel: '9. Liability Cap', kind: 'edit', changeType: 'edit', author: SECRET.colleague,
       createdAt: iso(-3), seq: 3 },
   ],
-  negotiation: { round: 2, rounds: [{ n: 1, at: iso(-4), changes: [] }] },
+  /* turnAt: the open point WENT to them two days ago (Deep Check R3, 29 Nov 2026: the page every party reads shows only
+     what has gone — dsShownOf; an ask never handed over is ours alone and is not on it) */
+  negotiation: { round: 2, rounds: [{ n: 1, at: iso(-4), changes: [] }], turnAt: iso(-2) },
   /* AN INTERNAL REVIEW AND A NOTE, both walled elsewhere and both seeded so
      this stage can prove they stay walled here. */
   review: { by: SECRET.reviewer, at: iso(-2), open: ['CHG-3'], due: null },

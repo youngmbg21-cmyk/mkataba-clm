@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 5 — R5-7 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-7-light-copy-saved-over.test.js
+/* DEEP CHECK ROUND 5 — R5-7 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1291-deep-check-r5-7-light-copy-saved-over.test.js
    THE PROMISE (THE LIGHT LIST): the list's light copy never saves over the full record.
    THE FAULT: PUT /api/contracts/:id drops the `_light` mark and stores what came. Only signedCopy.text is kept from the stored
    record; a light row saved back loses the uploaded file (upload.dataUrl), its read text (upload.extractedText) and the
    comments. The page's restoreHeavyFields is the only thing in the way. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('./f1290-deep-check-r5-steps');
+const { startHati, seedWorkspace } = require('./f1291-deep-check-r5-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 5 — R5-10, R5-11, R5-12 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-10-small-walls.test.js
+/* DEEP CHECK ROUND 5 — R5-10, R5-11, R5-12 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1291-deep-check-r5-10-small-walls.test.js
    R5-10: the delete route's own note says "the interface's 'only drafts can be deleted' rule has to hold here too", and the
    page deletes only Draft and Under Review (contractDeletable); the server deletes a Declined deal (anything unsigned).
    R5-11: any status word is stored ('Whatever'); every screen reads STATUS_META's three plus Declined.
    R5-12: "THE COUNTERS ONLY EVER GO UP" — a save carrying uid 1e999 (JSON's Infinity) sets the counter BACK to its start. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put } = require('./f1290-deep-check-r5-steps');
+const { startHati, seedWorkspace, get, put } = require('./f1291-deep-check-r5-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

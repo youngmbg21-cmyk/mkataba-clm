@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 5 — R5-9 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-9-owner-taken-then-reopened.test.js
+/* DEEP CHECK ROUND 5 — R5-9 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1291-deep-check-r5-9-owner-taken-then-reopened.test.js
    THE PROMISE (B14): a closed (Declined) deal is reopened by its owner or an admin only.
    THE FAULT: `owner` is guarded only against naming a Viewer (srvViewerNamedRefusal); any editor saves themself as owner, and
    the next save reopens the deal as "the owner". Two requests. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put } = require('./f1290-deep-check-r5-steps');
+const { startHati, seedWorkspace, get, put } = require('./f1291-deep-check-r5-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

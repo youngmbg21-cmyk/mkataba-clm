@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 5 — R5-6 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-6-restart-signing-admin-only.test.js
+/* DEEP CHECK ROUND 5 — R5-6 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1291-deep-check-r5-6-restart-signing-admin-only.test.js
    THE PROMISE: starting the signing again discards signatures already given — the page offers it to an admin only
    ("ap_restart_admin_only", js/approvals.js); the server is the wall.
    THE FAULT: PUT /api/contracts/:id accepts the restart (every mark gone, rows re-issued) from any editor; it recognises a
    restart only by its result and never asks who. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./f1290-deep-check-r5-steps');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1291-deep-check-r5-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

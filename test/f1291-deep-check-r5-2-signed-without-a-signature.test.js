@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 5 — R5-2 and R5-3 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-2-signed-without-a-signature.test.js
+/* DEEP CHECK ROUND 5 — R5-2 and R5-3 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1291-deep-check-r5-2-signed-without-a-signature.test.js
    THE PROMISE: a contract becomes Signed by being signed — the signing limit, the streams a person may sign in and the check
    before signing are asked; the SERVER seals, from its own frozen copy (D4: "a browser no longer seals").
    R5-2: a save that only sets status 'Signed' (no signature, no route row) is stored; the three signing guards ask only
@@ -7,7 +7,7 @@
    never on the contract. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./f1290-deep-check-r5-steps');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1291-deep-check-r5-steps');
 let h, W;
 before(async () => {
   h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });

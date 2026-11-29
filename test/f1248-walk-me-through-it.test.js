@@ -179,7 +179,10 @@ describe('f1248 (6) every word the lesson says is in both books', () => {
     const { STRINGS } = require('../js/i18n.js');
     const keys = [...new Set([...LESSON.matchAll(/'(ls_[a-z_]+)'/g)].map(m => m[1]))];
     assert.ok(keys.length > 40, 'the keys were read');
-    const plural = k => ['ls_days', 'ls_n_contracts', 'ls_left_out'].includes(k) ? [k + '_one', k + '_other'] : [k];
+    /* the plural keys are the lesson's own list (LS_PLURAL), read off the source, so a new one is checked too */
+    const PL = [...((LESSON.match(/const LS_PLURAL = new Set\(\[([^\]]*)\]/) || [])[1] || '').matchAll(/'(ls_[a-z_]+)'/g)].map(m => m[1]);
+    assert.ok(PL.includes('ls_days'), 'the plural list was read');
+    const plural = k => PL.includes(k) ? [k + '_one', k + '_other'] : [k];
     for (const k of keys) for (const kk of plural(k)) for (const lang of ['en', 'sv']) assert.ok(STRINGS[lang][kk], `${lang}.${kk}`);
   });
 });
@@ -318,10 +321,14 @@ describe('f1248 (12) the other readings tell the truth', () => {
     const on = lessonWorld({ book: [c], extra: { intel: { paper: { mode: 'paper', id: 'P1' } }, stkLivePoints: () => [{ status: 'need' }, { status: 'look' }], stkCounts: L => ({ need: 1, look: 1, note: 0 }) } }).lessonBoard('findings', c, { what: 'findings' });
     assert.equal(on.type, 'bars');
   });
-  test('waiting on us shows how many things wait (the list\'s own count), not a wait guessed from the last edit', () => {
-    const ctx = lessonWorld({ extra: { hbWaitingOnUs: cs => cs.filter(x => x.id === 'R1'), negWhoseMove: () => ({ k: 'you', n: 3 }) } });
+  /* REVERSED IN PLACE 29 Nov 2026 (owner's pick, "the Legora + Stripe way"): the number is DAYS the move has sat with
+     us — the Negotiations list's own reading (regNegoWaitDays) — sorted longest first, so Jambo's "longest-waiting
+     first" is true; how many changes wait moves under the name (regNegoCols' words). f1285 pins the drawing. */
+  test('waiting on us shows the days the move has sat with us, longest first (the list\'s own reading)', () => {
+    const ctx = lessonWorld({ extra: { hbWaitingOnUs: cs => cs.filter(x => x.id === 'R1'), negWhoseMove: () => ({ k: 'you', n: 3 }), regNegoWaitDays: () => 12,
+      regNegoCols: () => ({ changes: '3 redlines to answer' }) } });
     const b = ctx.lessonBoard('waiting_us', null, { what: 'waiting_us' });
-    assert.equal(J(b.head)[2], 'ls_h_waiting'); assert.equal(b.rows[0].cells[2].v, 3);
+    assert.equal(J(b.head)[1], 'ls_h_days_waiting'); assert.equal(b.rows[0].cells[2].v, 12); assert.equal(b.rows[0].what, '3 redlines to answer');
   });
   test('a money table without money rights is the contracts\' table, with the message', () => {
     const b = lessonWorld({ money: false }).lessonBoard('contracts_value', null, { what: 'contracts_value', where: { stream: 'mktg' } });
