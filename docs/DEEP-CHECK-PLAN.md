@@ -1,0 +1,161 @@
+# DEEP CHECK — HaTi's bug review, one part at a time
+
+The owner's plan (29 Nov 2026). Its code name is **DEEP CHECK**, so it is never mixed up with
+the owner's everyday bug reviews (those still fix every bug as they go). HaTi is too big to check in one go, so it is checked in
+30 ROUNDS, one part of the app per round, riskiest first. Every round follows THE SAME
+RECIPE, so nothing is skipped and any new chat can carry on where the last one stopped.
+
+**THE ONE EXCEPTION (owner, 29 Nov 2026):** inside Deep Check, a round FINDS AND PROVES ONLY —
+it does NOT fix, even though the house rule says "fix every bug you come across". Fixes come
+at the end of the round, when the owner says so. Everywhere outside Deep Check the house rule
+stands unchanged.
+
+**How the owner starts a round:** "Deep Check: round N" (find and prove, no fixes).
+**How the owner gets the fixes:** "Deep Check: fix round N" (all of them), or
+"Deep Check: fix R1-1 and R1-3" (only those).
+**How the owner sees progress:** "Show me the Deep Check list".
+**Finding numbers:** R<round>-<n> (R1-1, R1-2 …) so they never clash with the earlier
+sweep's B-1 … B-20.
+
+---
+
+## THE RECIPE — every round, in this order
+
+**ONE ROUND PER CHAT.** Start each round in a fresh chat; a crowded chat is where loose
+ends hide.
+
+0. **Get ready.** Bring the branch up to `origin/main`. Read this file, then the round's
+   headings below in CLAUDE.md's MAP, then the same headings in docs/MAP-HISTORY.md
+   (grep, never the whole file) and docs/MAP-TESTS.md. Never read a >300 KB file whole.
+
+1. **Write down the PROMISES.** In plain English, list what this part of HaTi promises
+   ("a Viewer can never press Send", "a signed contract's words never change"). Take
+   them from the rule book and from what the screens say. Show the list to the owner
+   at the top of the report.
+
+2. **Find EVERY PLACE each promise lives.** HaTi draws the same thing many times. For
+   each promise check: the page · the side panel (Jambo's) · the pop-ups · the phone
+   (js/mobile*.js) · the other side's page (portal) · Jambo's answers and chips ·
+   the bell, Needs you and emails · and THE SERVER (server routes must hold the promise
+   even if the page is skipped). A promise kept on the page but not on the server is a
+   bug.
+
+3. **Hunt the LOOSE ENDS.** For each promise ask:
+   - Does every button do what it says, and land where the reader expects?
+   - Does something start and never finish (a step that does not open the next, an ask
+     never closed, a count that never goes down)?
+   - Does a count on a door match the list behind it?
+   - Does a refusal say why and what to do next?
+   - Do old words, old buttons or old pages still linger after a change?
+   - Does reading something secretly save something?
+   - Does it hold in both languages (English, Swedish) and at the owner's three screens?
+
+4. **PROVE each finding.** A suspicion is not a finding. Each one needs a test that
+   FAILS on today's code, or exact steps: "do this, then this goes wrong". Anything
+   that cannot be proved is listed separately as "Not proved", never fixed blind.
+
+5. **DO NOT FIX** (the Deep Check exception). Each proved finding gets a number
+   (R1-1, R1-2 …), how serious it is (Serious · Medium · Small), and one plain sentence
+   on what the fix would be and whether it needs the owner's decision. The failing test
+   is KEPT (saved, not wired into the passing set) so the fix can turn it green later.
+
+6. **FRESH EYES.** A second helper, which did not do steps 1–5, reviews the same part
+   on its own: give it the promises and the code, NOT the findings. It looks for what
+   was missed and challenges each finding (a false alarm is dropped). What it finds goes
+   through steps 4–5 too.
+
+7. **REPORT** to the owner, short and plain: the promises; the findings, most serious
+   first; what needs the owner's decision; what could not be proved; what fresh eyes
+   added. Write the findings into this file's Round log and into BUGLOG.md under
+   "Deep Check round N — found, not yet fixed". Mark the round ◐ (found). Commit locally
+   and ASK before pushing.
+
+8. **THE FIXES — only on "Deep Check: fix round N"** (or named R-numbers). Each fix at the
+   ROOT CAUSE, in EVERY place it appears, its test turned green; nothing new built.
+   Fresh eyes check the fixes. `npm run lint` and the round's tests from MAP-TESTS.md plus
+   every changed test file — never the full suite unless the owner asks. Photos at the
+   three screens for anything visible. Each fix becomes a "Fixed" line in BUGLOG.md;
+   the round is ticked ☑. Commit locally and ASK before pushing (unless "auto pilot").
+
+---
+
+## THE ROUNDS — riskiest first
+
+Status: ☐ not started · ◐ found, waiting for fixes · ☑ fixed (date, pull request)
+
+### Group 1 — Who can see and do what
+A slip here can show one client's data to the wrong person.
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 1 | Viewers and who may act | A Viewer reads only: no work, no buttons that act, no mail, no approvals; per-person grants (signing cap, re-file, hold, new paper, decide standards) | THE ONE DESK — NEEDS YOU; PER-PERSON GRANTS; STREAM ACCESS, PEOPLE, RE-FILING (grants part) | ☐ |
+| 2 | Streams and private streams | Each person sees only their streams; private streams only by name, admins too; search, counts and Jambo respect the same walls | STREAM ACCESS, PEOPLE, RE-FILING; ONE SEARCH OVER HaTi; ALERT ME WHEN | ☐ |
+| 3 | What never reaches the other side | Internal review, held changes, suggestions, internal notes, code names, names of people, our advice — never in a link, email, Word file or their page | INTERNAL REVIEW; THE SEAT DECIDES; NOTES AND COMMENTS (rooms); WHERE THE DEAL STANDS; SETTINGS (code names) | ☐ |
+| 4 | Money rights | No money for people without money rights, anywhere; each contract in its own currency; no guessed rates | MONEY IN ITS OWN CURRENCY; DOES MONEY PASS; the money lines across the MAP | ☐ |
+| 5 | The server's wall on saving | A contract save can only change what that person may change; signed records frozen; admin-only fields; sign-in limits | THE LEGAL AND LAUNCH AUDITS' FIXES; THE LIGHT LIST; THE SERVER IS THE WALL | ☐ |
+
+### Group 2 — Signing
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ☐ |
+| 7 | Sign links and the signing route | Who signs, in what order, links bound to the route, review links cannot sign, signing on the paper | SIGN LINKS, SIGNERS; WHO SIGNS, ON THE WORKING PAPER; SIGNING ON THE PAPER; REDLINE HERE, SIGN THERE | ☐ |
+| 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ☐ |
+
+### Group 3 — Sending and the other side
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ☐ |
+| 10 | Guest links and codes | The code check, link kinds, links landing on the right thing, staff mail never carries secrets | A NAMED GUEST'S LINK; A LINK LANDS ON WHAT YOU CAME TO DO | ☐ |
+| 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☐ |
+
+### Group 4 — Negotiation
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 12 | Filing a change | The one funnel; guards; one proposal on the table; counters on top | THE MAP — HOW CHANGES GET FILED; ONE PROPOSAL; THE LAYERED REDLINE | ☐ |
+| 13 | The desk, seats and locks | Lead, contributor, reader; taking turns; follow me; who is in the room | THE NEGOTIATION DESK; THE SEAT DECIDES; TAKE IT IN TURNS; FOLLOW ME; WHO IS IN THE ROOM | ☐ |
+| 14 | Redlines and the clause editor | The changes column, the ladder, the editor, accept / reject / counter | NEGOTIATE; THE TRACKED-CHANGES COLUMN; THE CLAUSE PANEL AND THE LADDER; EDIT WITH COPILOT | ☐ |
+| 15 | Notes and live conversations | Notes, rooms, mentions, likes, live pings, edit/delete rules | NOTES AND COMMENTS | ☐ |
+| 16 | Playbook, standards and risks | Positions, departures, who decides, risk scan | STANDARDS — THE LADDER; OUR STANDARDS, THE PLAYBOOK; RISKS TO LOOK AT | ☐ |
+
+### Group 5 — Duties, dates and amendments
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 17 | Duties and reminders | Duties page, whose duty, chasing, their reminders, weekly walk | OBLIGATIONS | ☐ |
+| 18 | Amendments and renewals | Amend doors, the amended deal read everywhere, renewals | AN AMENDMENT IS WRITTEN HERE | ☐ |
+| 19 | Dates and overnight services | Calendar, nudges, daily brief, overnight jobs, dates that depend on the day | CALENDAR; GAP MAP; THE OVERNIGHT RUN; THE OVERNIGHT CLEAN-UP RULES; THE PROCESS REVIEW'S FIXES | ☐ |
+
+### Group 6 — Getting contracts in
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 20 | Upload and reading the paper | Upload, clause splitting, numbering, Word and PDF in and out | THE UPLOAD; WHAT COUNTS AS A CLAUSE; THE WORD FILE WE WRITE | ☐ |
+| 21 | New agreement and templates | New agreement sheet, draft from a sentence, templates, the builder, fill forms | NEW AGREEMENT; THE TEMPLATES PAGE, THE BUILDER; THE DETAILS TAB | ☐ |
+| 22 | Import and requests | Import check, requests, mailroom | THE SAP BENCHMARK, BATCH 2 | ☐ |
+
+### Group 7 — Jambo
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 23 | Jambo's honesty | Never writes without a press; cut-short said; no money figure for AI work; quotes real; follows the rules, never around them | THE AI'S READING RULES; COPILOT READS A CONTRACT ON ARRIVAL; JAMBO'S AGENTS; the Nine Flow Rules 7 and 7b | ☐ |
+| 24 | Jambo's ways around HaTi | Typing to move, "/" commands, Discover, the instructor, lessons | NAVIGABLE BY TYPING; JAMBO'S MAP; JAMBO THE INSTRUCTOR; ASK A COLUMN; WHAT JAMBO COULD NOT PLACE | ☐ |
+
+### Group 8 — Pages and everyday use
+
+| # | Round | What it covers | MAP headings to read | Status |
+|---|---|---|---|---|
+| 25 | Home, the Board and Needs you | Every count matches its list; rows go to their work | HOME — THE BOARD; THE ONE DESK; THE OVERVIEW | ☐ |
+| 26 | The Dossier | What stands, clauses tab, fill in, the middle, Back | THE DOSSIER END TO END; THE MIDDLE; THE THREAD; STAKES | ☐ |
+| 27 | Lists | Contracts list, folders, customers, list heads, filters | CONTRACTS AND NEGOTIATIONS ARE ONE TABLE; CUSTOMER FOLDERS; THE LIST HEAD; THE LIST INSPECTOR | ☐ |
+| 28 | Settings and people | Settings sheets, people, password reset, contract look, access check | SETTINGS & RULES; STREAM ACCESS, PEOPLE (people part) | ☐ |
+| 29 | The phone | Same readings, nothing filed, nothing missing | THE PHONE | ☐ |
+| 30 | Everything else | Notebook, my notes, Handbook, two languages, printing, pop-ups | THE NOTEBOOK; MY NOTES; THE HANDBOOK; TWO LANGUAGES; PRINTING; THE POP-UPS | ☐ |
+
+---
+
+## Round log
+
+(Each round adds its findings when found, then the fixes: date · round · R-numbers found · R-numbers fixed · asked · pull request.)
