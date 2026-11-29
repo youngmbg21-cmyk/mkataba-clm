@@ -386,10 +386,23 @@ function lessonBoard(what, c, show){
 }
 /* THE PLAN (js/walkplan.js) MADE A LESSON: every drawing filled now, kept with the message */
 let _lnSeq = 0;
+/* A STEP'S SENTENCE IS READ AS WORDS (owner, 29 Nov 2026, from a photo: "{!MK-248 (…) expires tomorrow, 2026-11-30}"):
+   the tone marks Jambo learns for charts ({!…} needs attention, {+…} good, {-…} weak) are drawn as bold, never as
+   braces; a date written as 2026-11-30 is said as the reader's own date ("30 Nov 2026"). Applied once, where the plan
+   is filled, so what is drawn, what is checked and what is copied all read the same sentence. */
+function lessonSayClean(say){
+  let t = String(say || '').replace(/\{[!+\-]\s*([^{}]*?)\s*\}/g, (m, w) => w ? '**' + w + '**' : '');
+  t = t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m, y, mo, d) => {
+    const dt = new Date(+y, +mo - 1, +d);
+    if (isNaN(dt) || dt.getMonth() !== +mo - 1) return m;
+    try { return dt.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return m; }
+  });
+  return t;
+}
 function lessonFill(plan){
   if (!plan || !Array.isArray(plan.steps) || !plan.steps.length) return null;
   const c = plan.contractId && typeof getContract === 'function' ? getContract(plan.contractId) : null;
-  const steps = plan.steps.map(s => s.show ? { say: String(s.say || ''), board: lessonBoard(s.show.what, c, s.show) } : { say: String(s.say || ''), op: s.op });
+  const steps = plan.steps.map(s => s.show ? { say: lessonSayClean(s.say), board: lessonBoard(s.show.what, c, s.show) } : { say: lessonSayClean(s.say), op: s.op });
   return { id: 'ls' + Date.now().toString(36) + (++_lnSeq), title: String(plan.title || ''), cid: c ? c.id : '', cname: c ? _lnName(c) : '', made: new Date().toISOString(), steps };
 }
 /* ---------------- EVERY NUMBER IN A SENTENCE IS ONE THE DRAWINGS SHOW ----------------
@@ -1199,6 +1212,9 @@ const LS_CSS = `
 .lsn-tbl table{ width:100%; border-collapse:collapse; font-size:12.5px; table-layout:auto; }
 .lsn-tbl th{ font-weight:var(--w-body); color:var(--color-quiet); text-align:left; padding:6px 8px 6px 0; white-space:nowrap; }
 .lsn-tbl td{ padding:7px 8px 7px 0; vertical-align:top; color:var(--color-text); overflow-wrap:anywhere; }
+/* a word never breaks mid-word ("Execute|d", owner's photo, 29 Nov 2026): only the agreement's name may wrap anywhere;
+   a stage, a date or a figure stays whole on its line */
+.lsn-tbl td:not(:first-child){ white-space:nowrap; overflow-wrap:normal; }
 .lsn-tbl .is-r{ text-align:right; white-space:nowrap; padding-right:0; }
 .lsn-tbl tbody tr{ opacity:0; animation:lsn-rise .35s ease-out forwards; transition:background-color var(--dur-2) var(--ease); }
 .lsn-tbl tr.is-hot td{ color:var(--st-ruby-fg); }
@@ -1347,6 +1363,6 @@ function lessonCssOn(){
   const el = document.createElement('style'); el.id = 'lsn-css'; el.textContent = LS_CSS; document.head.appendChild(el);
 }
 
-Object.assign(window, { LS_WEEK_FIGS, lessonWeekKey, lessonWeekOf, lessonWeekDue, lessonWeekPlan, lessonWeekStart, lessonWeekMark, LS_PIC_W, lessonPicture, lessonPictureCopy, LS_TARGETS, LS_TARGET_MAX, lessonTargets, lessonTargetOf, lessonLight, lessonTargetKeys, lessonTargetOpen, lessonTargetSave, lessonRepaintAll, lessonGo, lessonBoardAsk, lessonWords, lessonHeadOf, LS_HEADS, lessonScope, lessonScopeWords, lessonFigures, lessonNumbersOf, lessonCheck, lessonCheckNote, lessonPlain, lessonSettle, LS_WORD_MS, LS_AFTER_MS, LS_STILL_MS, LS_ALL_MS, LS_GAP, LS_READ, lsMoneyOk, lsMayAct, lessonBoard, lessonFill, lessonFromAnswer,
+Object.assign(window, { lessonSayClean, LS_WEEK_FIGS, lessonWeekKey, lessonWeekOf, lessonWeekDue, lessonWeekPlan, lessonWeekStart, lessonWeekMark, LS_PIC_W, lessonPicture, lessonPictureCopy, LS_TARGETS, LS_TARGET_MAX, lessonTargets, lessonTargetOf, lessonLight, lessonTargetKeys, lessonTargetOpen, lessonTargetSave, lessonRepaintAll, lessonGo, lessonBoardAsk, lessonWords, lessonHeadOf, LS_HEADS, lessonScope, lessonScopeWords, lessonFigures, lessonNumbersOf, lessonCheck, lessonCheckNote, lessonPlain, lessonSettle, LS_WORD_MS, LS_AFTER_MS, LS_STILL_MS, LS_ALL_MS, LS_GAP, LS_READ, lsMoneyOk, lsMayAct, lessonBoard, lessonFill, lessonFromAnswer,
   lessonRunOf, lessonBoardHtml, lessonStepHtml, lessonInnerHtml, lessonTurnHtml, lessonMountAll, lessonRetime, lessonOpsApply, lessonOpsOf, lessonPatch,
   lessonNext, lessonAll, lessonReplay, lessonText, lessonSave, lessonLessonOf, lessonCssOn, _lnRun, _lnKept });

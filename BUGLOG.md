@@ -23246,3 +23246,5 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - 2026-11-29 · Fixed · The older Jambo panel's buttons (js/ai.js) made the FIRST button black whatever the turn said; a turn that names its lead (the walk's Next) now gets that one black, as the newer panel already did. Found building the walk card.
 
 - 2026-11-29 · Fixed · The walk card's "All N steps" button carried a typed ▾ (f385: drawn icons only); it is a drawn chevron now that turns over when the list opens. f922 re-pointed: Jambo's buttons may draw a choice as a link (Stop), the lead is still the one black button.
+
+- 2026-11-29 · Fixed · A walk-through lesson step showed Jambo's chart marks as braces ("{!MK-248 … expires tomorrow, 2026-11-30}") and the date as 2026-11-30; the table under it broke "Executed" as "Execute|d". lessonSayClean (in lessonFill) draws the marks bold and says the date as a date; only a lesson table's name column may wrap anywhere. f1291.
