@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 const { docxExtract, docxXmlToText, docLineKind, docClausePrefix } = require('../js/docx.js');
 
 const FIX = p => new Uint8Array(fs.readFileSync(path.join(__dirname, '..', 'test-fixtures', p)));
@@ -174,12 +174,14 @@ describe('F9b — the server holds the signed door and the version-file lifecycl
     c.source='upload';
     c.upload=uploadBlock();
     c.execution={ at:new Date().toISOString(), by:'Amina Otieno' };
-    let r = await W.admin.raw('/api/contracts/MK-W1', { method:'PUT', body:{ contract:c, baseVersion:0 } });
-    assert.equal(r.status, 200);
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    const planted = await plantContract(h, W.admin, c);
+    assert.equal(planted.ok, true);
     // …now try to push a NEW Word version onto the executed record
     const tampered=JSON.parse(JSON.stringify(c));
     tampered.upload.versions.push({ n:3, roundN:2, fileName:'sneaky-v3.docx', size:999, fileHash:'bad' });
-    r = await W.admin.raw('/api/contracts/MK-W1', { method:'PUT', body:{ contract:tampered, baseVersion:1 } });
+    const r = await W.admin.raw('/api/contracts/MK-W1', { method:'PUT', body:{ contract:tampered,
+      baseVersion:(await W.admin.json('/api/contracts/MK-W1'))._v } });
     assert.equal(r.status, 409);
     assert.match(r.json.error, /executed/);
     assert.ok(r.json.immutable.includes('upload'));

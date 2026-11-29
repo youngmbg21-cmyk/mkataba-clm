@@ -37,6 +37,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 ## THE LEGAL AND LAUNCH AUDITS' FIXES
 - JAMBO'S RATE LIMITS ARE OFF (owner, 11 Nov 2026): `node --test test/f1004-the-jambo-rate-limits-are-off.test.js` (4) — 46 Jambo calls in a row are never refused (red at the parent: 429 at the 41st), the daily request and SPEND ceilings keep their numbers, wrong sign-in guesses are still walled, and both books say what 0 does.
 - f202, f204, f226, f396 (1c), test/audit/* (sim-d-server-attacks: 0 of 18).
+- DEEP CHECK ROUND 5, THE SERVER'S WALL ON SAVING (29 Nov 2026): `node --test test/f1291-deep-check-*.test.js` (17) — their signature only off their link (R5-1), Signed only by signing and no page-made seal (R5-2, R5-3), signing for a colleague (R5-4), a new record's approvals and born-Signed (R5-5, R5-13), restart admin's (R5-6), the light copy kept (R5-7), trail stamped (R5-8), owner (R5-9), delete only drafts, known statuses, counters (R5-10–12), value a number (R5-14), hold record (R5-15), password guesses (R5-16). Each red at the parent.
 
 ## GAP MAP, PHASE 2 AND 3 SERVICES
 - f212–f224.
@@ -485,6 +486,8 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - A signed copy that did not go out is said where you look (26 Oct 2026, flag D): test/chromium/copies-not-out-verify.js (15 checks: a real Send against a refusing provider, the receipt's last stop un-ticked with whose copy, Needs you's urgent row on Home and the bell, its Look landing on Send again and sending nothing, delivered again → ticked and gone, the three screens; red at the parent bbff1c4: 2a, 2b, 3a–3c, 4).
 - 21 Oct 2026 (overnight): the-road-as-drawn-verify 14b/14c (the head and the road's first stop never give two totals: "n of the N").
 - f308, f311, f319, f353, f909, f915, f676, f712, f752, f754, signing-flow, sign-beside-the-paper, the-road, the-road-as-drawn, two-copies verify.
+
+- DEEP CHECK ROUND 6 (29 Nov 2026): f1292-deep-check-* (R6-1 … R6-9 and fresh eyes), each red at the parent. Older tests that signed with one side named, or over an open change, now name both sides (`bothSidesNamed` in test/helpers.js) or plant the record; f580 (5) and f408 (4) reversed by the owner's rulings.
 
 ## A LINK LANDS ON WHAT YOU CAME TO DO
 - f445, approval-before-signing-verify 4L.

@@ -605,6 +605,49 @@ async function chipEnter(page, sel){
   if (!fn) return page.keyboard.press('Enter');
   return page.evaluate(([s, f]) => { const i = document.querySelector(s); const v = i ? i.value : ''; if (i){ i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); } return window[f](v); }, [sel, fn]);
 }
-module.exports = { startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+/* ---- A RECORD THAT IS ALREADY SIGNED, PUT ON THE SHELF (Deep Check round 5, 29 Nov 2026) ----
+   The server's wall (PUT /api/contracts/:id) no longer lets a save SAY a contract is signed — status 'Signed' with
+   no signature, a seal the page wrote, the other side's mark with no answer from their link behind it. Those were
+   the shortcuts many tests took to have "a signed contract" to work on. A test whose subject is NOT the signing puts
+   its record straight onto the shelf here, as /api/setup's sample book does, and then saves it once untouched
+   through the API so the server stores it the way it stores every contract (search index, columns). A test about
+   the ACT of signing signs the real way. Returns what the save returned ({ ok, version, … }). */
+async function plantContract(h, client, contract) {
+  const sqlite = require('node:sqlite');
+  const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
+  try {
+    d.exec('PRAGMA busy_timeout = 5000');
+    const c = { ...contract }; delete c._v;
+    const had = d.prepare('SELECT version, seq FROM contracts WHERE id=?').get(String(c.id));
+    const seq = had ? had.seq : ((d.prepare('SELECT MAX(seq) m FROM contracts').get() || {}).m || 0) + 1;
+    const version = had ? had.version + 1 : 1;
+    const row = { id: c.id, json: JSON.stringify(c), name: c.name || '', counterparty: c.counterparty || '', folder: c.folder || '',
+      status: c.status || '', value: Number(c.value) || 0, expiry: c.expiry || null, is_upload: c.source === 'upload' ? 1 : 0,
+      seq, version, updated_at: new Date().toISOString(), parent_id: c.parentId || null, contract_no: c.contractNo || null };
+    d.prepare(`INSERT INTO contracts (id,json,name,counterparty,folder,status,value,expiry,is_upload,seq,version,updated_at,parent_id,contract_no)
+      VALUES (@id,@json,@name,@counterparty,@folder,@status,@value,@expiry,@is_upload,@seq,@version,@updated_at,@parent_id,@contract_no)
+      ON CONFLICT(id) DO UPDATE SET json=excluded.json, name=excluded.name, counterparty=excluded.counterparty, folder=excluded.folder,
+        status=excluded.status, value=excluded.value, expiry=excluded.expiry, is_upload=excluded.is_upload, version=excluded.version,
+        updated_at=excluded.updated_at, parent_id=excluded.parent_id`).run(row);
+  } finally { d.close(); }
+  const full = await client.json('/api/contracts/' + contract.id);
+  const v = full._v; delete full._v;
+  return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract: full, baseVersion: v } });
+}
+/* ---- BOTH SIDES NAMED BEFORE A SIGNATURE OF OURS (Deep Check R6-3, owner's ruling 29 Nov 2026) ----
+   The server refuses our signature until the signing route names a signer on each side (the page always did), and
+   a paper signed by one side alone never seals. A test that signs by a save and is not about the route gives the
+   contract one with this — both rows UNSIGNED, so ticking or not ticking ours stays the test's own act. Leaves a
+   route that already names both sides as it is. */
+function bothSidesNamed(full, us = {}) {
+  const plan = Array.isArray(full.signerPlan) ? full.signerPlan.filter(Boolean) : [];
+  const ours = plan.some(x => x.party !== 'counterparty'), theirs = plan.some(x => x.party === 'counterparty');
+  if (ours && theirs) return full;
+  full.signerPlan = plan.concat(ours ? [] : [{ id: 'sg-us-both', party: 'internal', order: 1, name: us.name || 'Unrestricted Legal',
+    email: us.email || 'everything@example.co.ke', ...(us.memberId ? { memberId: us.memberId } : {}), signed: false }])
+    .concat(theirs ? [] : [{ id: 'sg-cp-both', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: false }]);
+  return full;
+}
+module.exports = { bothSidesNamed, plantContract, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

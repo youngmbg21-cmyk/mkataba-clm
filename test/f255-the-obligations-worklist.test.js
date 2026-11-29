@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildWorld, supplyContract } = require('./world');
-const { startHatiWithMail, seedWorkspace } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -320,14 +320,15 @@ describe('f255 (4) — chasing records the fact, whatever the mail does', () => 
 /* ================================================ 5 — THE SERVER */
 describe('f255 (5) — the address is the server’s to decide', () => {
   let h, W, mail;
-  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: Object.assign({
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, over) => plantContract(h, W.admin, Object.assign({
     id, name: 'Chase — ' + id, counterparty: 'Nordkust Industri AB',
     counterpartyEmail: 'ops@nordkust.test', status: 'Signed', fields: {}, metadata: {},
     obligations: [
       { id: 'th', desc: 'Deliver the audited accounts', due: '2026-01-01', status: 'open', party: 'theirs' },
       { id: 'us', desc: 'Pay the invoice', due: '2026-01-01', status: 'open', party: 'ours' },
       { id: 'fin', desc: 'Already filed', due: '2026-01-01', status: 'done', party: 'theirs' }],
-    audit: [], rounds: [], versions: [], signatures: [], comments: [] }, over || {}) } });
+    audit: [], rounds: [], versions: [], signatures: [], comments: [] }, over || {}));
   const chase = body => W.admin.raw('/api/contracts/MK-CHASE/chase', { method: 'POST', body });
   const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -382,11 +383,12 @@ describe('f255 (5) — the address is the server’s to decide', () => {
   });
 
   test('an obligation with no date is chased without "due on ."', async () => {
-    await W.admin.json('/api/contracts/MK-NODATE', { method: 'PUT', body: { contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, {
       id: 'MK-NODATE', name: 'Supply agreement', counterparty: 'Nordkust',
       counterpartyEmail: 'ops@nordkust.test', status: 'Signed', fields: {}, metadata: {},
       obligations: [{ id: 'th', desc: 'Deliver the audited accounts', status: 'open', party: 'theirs' }],
-      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+      audit: [], rounds: [], versions: [], signatures: [], comments: [] });
     mail.reset();
     const r = await W.admin.raw('/api/contracts/MK-NODATE/chase', { method: 'POST', body: { obligationId: 'th' } });
     assert.equal(r.status, 200);
@@ -409,11 +411,12 @@ describe('f255 (5) — the address is the server’s to decide', () => {
   test('NOWHERE TO WRITE IS A FACT, NOT A FAILURE', async () => {
     /* The browser has already recorded the chase; this says plainly that no
        message went and where to put an address. */
-    await W.admin.json('/api/contracts/MK-CHASE2', { method: 'PUT', body: { contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, {
       id: 'MK-CHASE2', name: 'No address', counterparty: 'Nordkust', status: 'Signed',
       fields: {}, metadata: {}, obligations: [
         { id: 'th', desc: 'Something they owe', due: '2026-01-01', status: 'open', party: 'theirs' }],
-      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+      audit: [], rounds: [], versions: [], signatures: [], comments: [] });
     const r = await W.admin.raw('/api/contracts/MK-CHASE2/chase', { method: 'POST', body: { obligationId: 'th' } });
     assert.equal(r.status, 200);
     assert.equal(r.json.reason, 'no-address');
@@ -429,12 +432,13 @@ describe('f255 (5) — the address is the server’s to decide', () => {
      in a stream the caller cannot see, and proves the same request works for
      somebody who can. */
   test('a contract out of the caller’s scope is invisible here too', async () => {
-    await W.admin.json('/api/contracts/MK-SCOPE', { method: 'PUT', body: { contract: {
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, {
       id: 'MK-SCOPE', name: 'Out of reach', counterparty: 'Nordkust',
       counterpartyEmail: 'ops@nordkust.test', status: 'Signed', folder: 'sales',
       fields: {}, metadata: {}, obligations: [
         { id: 'th', desc: 'Something they owe', due: '2026-01-01', status: 'open', party: 'theirs' }],
-      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+      audit: [], rounds: [], versions: [], signatures: [], comments: [] });
     const mine = await W.admin.raw('/api/contracts/MK-SCOPE/chase', { method: 'POST', body: { obligationId: 'th' } });
     assert.equal(mine.status, 200, 'the admin can see it, so the request itself is good');
     const r = await W.restricted.raw('/api/contracts/MK-SCOPE/chase', { method: 'POST', body: { obligationId: 'th' } });

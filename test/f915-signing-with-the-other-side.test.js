@@ -18,7 +18,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 const { buildPortal, sharePayloadFor, supplyContract } = require('./portalworld');
 
 const I18N = fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8');
@@ -44,7 +44,9 @@ describe('f915 (1)(2) — the server', () => {
       if (id === 'MK-SG2') c.changes = [
         { id: 'CHG-1', clauseId: 'c2', clauseLabel: '2. Payment', status: 'pending', authorSide: 'owner' },
         { id: 'CHG-2', clauseId: 'c1', clauseLabel: '1. Term', status: 'pending', authorSide: 'owner' }];
-      await W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+      /* planted: our signature over our own open asks is a state a save can no longer make (Deep Check R6-3) — the
+         route is about THEIR door, so the record is set down as it stands */
+      await plantContract(h, W.admin, c);
     }
   });
   after(async () => { await h.stop(); });

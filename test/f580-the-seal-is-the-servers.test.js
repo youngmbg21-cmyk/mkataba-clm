@@ -24,7 +24,7 @@
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 
 const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nInvoices are payable within thirty (30) days.';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -199,18 +199,20 @@ describe('f580 — the seal is the server\'s', () => {
     assert.equal(y.hash, sha(sealString(y)));
   });
 
-  test('(5) no route: our signature seals on its save, as it always did — by HaTi', async () => {
+  /* REVERSED (Deep Check R6-3, owner's ruling 29 Nov 2026: "a paper signed by one side alone never seals"): with no
+     route, our signature sealed the contract on its save. Now the signature is refused until both sides are named,
+     and nothing is sealed. */
+  test('(5) no route: our signature is refused until both sides are named, and nothing seals', async () => {
     const at = new Date().toISOString();
     const c = { ...contract('MK-SL4', []), counterparty: '', signatures: [] };
     await put(c, 0);
     const x = await get('MK-SL4'); const v = x._v; delete x._v;
     x.signatures = [{ party: 'first', name: 'Amina Otieno', email: 'admin@example.co.ke', at, method: 'session-authenticated', form: 'typed' }];
     x.sealPrep = prep('<p>' + DOC + '</p>');
-    const r = await put(x, v);
-    assert.equal(r.sealed, true);
+    let refused = null; try { await put(x, v); } catch (e) { refused = e; }
+    assert.ok(refused && refused.status === 409, 'refused: ' + (refused && refused.message));
     const y = await get('MK-SL4');
-    assert.equal(y.execution.by, 'HaTi'); assert.equal(y.hash, sha(sealString(y)));
-    assert.equal(y.signatory, 'Amina Otieno');
+    assert.notEqual(y.status, 'Signed'); assert.ok(!y.hash, 'nothing sealed');
   });
 
   test('(6) an older page that sealed for itself is re-sealed by the server', async () => {
@@ -219,7 +221,8 @@ describe('f580 — the seal is the server\'s', () => {
       { id: 'sg-cp', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: true, at },
       { id: 'sg-us', party: 'internal', order: 2, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false }],
       { signatures: [{ party: 'counterparty', name: 'Grace Njeri', at, method: 'share-link' }] });
-    await put(c, 0);
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, c);
     const x = await get('MK-SL5'); const v = x._v; delete x._v;
     x.signerPlan = x.signerPlan.map(p => ({ ...p, signed: true, at }));
     x.signatures = x.signatures.concat([ourSig(at)]);

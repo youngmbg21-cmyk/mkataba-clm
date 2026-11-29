@@ -11,7 +11,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const SRV = R('server/server.js');
 
@@ -44,7 +44,8 @@ describe('f419 (y11) absent and empty are one answer on a signed record', () => 
   test('a save adding an empty box goes through; a real change is still refused', async () => {
     const base = { id: 'MK-Y11', name: 'Old supply', counterparty: 'Acme', folder: FOLDER_A, status: 'Signed',
       hash: 'abc', value: 0, valueType: 'none', audit: [], changes: [] };   // no fields, no signatures
-    await W.admin.json('/api/contracts/MK-Y11', { method: 'PUT', body: { contract: base, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, base);
     let c = await W.admin.json('/api/contracts/MK-Y11'); let v = c._v; delete c._v;
     c.fields = {}; c.signatures = []; c.lastAction = 'today';
     const ok = await W.admin.raw('/api/contracts/MK-Y11', { method: 'PUT', body: { contract: c, baseVersion: v } });

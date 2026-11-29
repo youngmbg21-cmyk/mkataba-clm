@@ -27,7 +27,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
-const { startHati, seedWorkspace } = require('./helpers');
+const { startHati, seedWorkspace, bothSidesNamed } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const FILES = ['js/i18n.js', 'js/jurisdiction.js', 'js/templates.js', 'js/asks.js', 'js/approvals.js'];
@@ -140,6 +140,7 @@ after(async () => { await h.stop(); });
 async function trySign(client, id) {
   const full = await client.json('/api/contracts/' + id);
   const baseVersion = full._v; delete full._v;
+  bothSidesNamed(full, { name: 'Restricted Legal', email: 'restricted@example.co.ke' });   /* Deep Check R6-3 */
   full.signatures = (full.signatures || []).concat([{
     party: 'internal-planned', name: 'Restricted Legal', email: 'restricted@example.co.ke',
     at: new Date().toISOString() + Math.random(), method: 'session-authenticated', form: 'typed',

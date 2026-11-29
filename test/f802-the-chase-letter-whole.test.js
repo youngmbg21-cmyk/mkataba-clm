@@ -52,7 +52,7 @@ describe('f802 (1) the inbox and the screen say the same', () => {
     c.counterpartyEmail = 'insurance@kettle.example'; c.party = 'Highland Corporate Ltd';
     c.obligations = [{ id: 'ob-late', desc: 'the insurance certificate', due: day(-5), party: 'theirs', status: 'open' },
       { id: 'ob-firm', desc: 'the signed annex', due: day(-20), party: 'theirs', status: 'open', chasedAt: day(-9) }];
-    await W.admin.json('/api/contracts/MK-CL1', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */ await H.plantContract(h, W.admin, c);
     await W.admin.json('/api/contracts/MK-CL1/chase', { method: 'POST', body: { obligationId: 'ob-late' } });
     await W.admin.json('/api/contracts/MK-CL1/chase', { method: 'POST', body: { obligationId: 'ob-firm', firm: true } });
     const box = ((await W.admin.json('/api/outbox')).items || []).filter(m => m.to_addr === 'insurance@kettle.example');
@@ -147,11 +147,11 @@ describe('f802 (5) the letter as it will leave, link and all — the preview rou
     c.obligations = [{ id: 'ob-late', desc: 'the insurance certificate', due: day(-5), party: 'theirs', status: 'open' },
       { id: 'ob-ours', desc: 'Pay the invoice', due: day(-5), party: 'ours', status: 'open' },
       { id: 'ob-done', desc: 'the annex', due: day(-9), party: 'theirs', status: 'done' }];
-    await W.admin.json('/api/contracts/MK-CL5', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */ await H.plantContract(h, W.admin, c);
     const b = H.fixtureContract('MK-CL6', 'Listing', 'Naivas', H.FOLDER_B, 1e6, 'Signed', 'Words.');
     b.counterpartyEmail = 'ops@naivas.example';
     b.obligations = [{ id: 'ob-b', desc: 'the listing fee', due: day(-3), party: 'theirs', status: 'open' }];
-    await W.admin.json('/api/contracts/MK-CL6', { method: 'PUT', body: { contract: b, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */ await H.plantContract(h, W.admin, b);
     before0 = await W.admin.json('/api/contracts/MK-CL5');
   });
   after(async () => { await h.stop(); });

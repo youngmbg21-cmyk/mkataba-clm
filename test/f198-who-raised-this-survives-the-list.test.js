@@ -31,7 +31,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, seedWorkspace } = require('./helpers');
+const { startHati, seedWorkspace, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -66,7 +66,9 @@ before(async () => {
 });
 after(async () => { await h.stop(); });
 
-const put = (client, c) => client.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+/* planted: the server no longer lets a save say this (Deep Check round 5) —
+   each record arrives with its pre-dated trail (and the signed one, signed). */
+const put = (client, c) => plantContract(h, client, c);
 const rowOf = async (client, id) =>
   (await client.json('/api/contracts?limit=200')).rows.find(x => x.id === id);
 

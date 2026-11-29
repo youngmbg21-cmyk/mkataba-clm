@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildWorld, supplyContract } = require('./world');
-const { startHatiWithMail, seedWorkspace } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -194,16 +194,13 @@ describe('f254 (4) — the new instance is reminded about', () => {
   let h, W, mail;
   const MEMBER = 'Unrestricted Legal';
   const EMAIL = 'everything@example.co.ke';
-  /* The save route is optimistic-locked, so a second write to the same record
-     has to carry the version it is building on — which is also what the
-     browser does. `v` is passed by the caller because these tests deliberately
-     write the SAME contract twice: once as it stood, once as completing an
-     instance leaves it. */
-  const put = (id, obligations, v = 0) => W.admin.json('/api/contracts/' + id,
-    { method: 'PUT', body: { baseVersion: v, contract: {
+  /* These tests deliberately write the SAME contract twice: once as it stood,
+     once as completing an instance leaves it. Both are STATE the sweep reads.
+     planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, obligations) => plantContract(h, W.admin, {
       id, name: 'Supply — ' + id, counterparty: 'Savannah Consumer Goods Limited',
       status: 'Signed', fields: {}, metadata: {}, obligations,
-      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+      audit: [], rounds: [], versions: [], signatures: [], comments: [] });
   const run = () => W.admin.raw('/api/reminders/run', { method: 'POST', body: {} });
   const about = d => mail.sent.filter(m => (m.subject + ' ' + m.text).includes(d));
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -244,7 +241,7 @@ describe('f254 (4) — the new instance is reminded about', () => {
     /* Its date is one cadence step from the date it was DUE, so it lands in
        the future; the sweep's seven-day rung is what this measures. */
     madeByTheProduct[1].due = isoDay(7);
-    await put('MK-SER-1', madeByTheProduct, 1);
+    await put('MK-SER-1', madeByTheProduct);
     mail.reset();
     assert.equal((await run()).status, 200);
     await settle(() => about('Series quarterly filing').length >= 1);
@@ -267,7 +264,7 @@ describe('f254 (4) — the new instance is reminded about', () => {
       { id: 'ob_same', desc: 'Reused identity filing', due: isoDay(-2), status: 'done', assignee: MEMBER },
       /* the same id again, which is the mistake */
       { id: 'ob_same', desc: 'Reused identity filing', due: isoDay(7), status: 'open', assignee: MEMBER },
-    ], 1);
+    ]);
     mail.reset();
     await run();
     await pause(600);

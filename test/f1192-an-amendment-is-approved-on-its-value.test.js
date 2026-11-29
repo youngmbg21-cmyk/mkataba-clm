@@ -34,7 +34,7 @@ test('f1192 both rule readers measure through it, and Create keeps the currency'
 
 test('f1192 the signing limit measures it too, on the page and the server', () => {
   assert.match(fnOf(AP, 'signCapBlocker'), /const cv=approvalValueView\(c\);[\s\S]*fxHome\(cv\)/);
-  const i = SRV.indexOf('const cap = signCapOfRow(req.user);'), cut = SRV.slice(i, i + 6000);
+  const i = SRV.indexOf('const cap = signCapOfRow(user);'), cut = SRV.slice(i, i + 6000);
   assert.match(cut, /const pv = prev \? srvApprovalValueView\(prev\) : prev, cv = srvApprovalValueView\(c\);/);
   assert.match(cut, /convOf\(pv && pv\.metadata\)/);
   assert.match(cut, /convOf\(cv && cv\.metadata\)/);

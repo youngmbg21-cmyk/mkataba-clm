@@ -3,7 +3,7 @@
    a rule kept to another stream; a private contract's renewal mail reached an admin it does not name. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B, plantContract } = require('./helpers');
 
 let h, W;
 const iso = off => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + off); return d.toISOString().slice(0, 10); };
@@ -16,8 +16,9 @@ before(async () => {
   /* MK-B1 signed, ends in 30 days (the admins' rung) */
   const m = fixtureContract('MK-B9', 'Modern Trade Listing Nine', 'Naivas Supermarkets', FOLDER_B, 5000, 'Signed');
   m.expiry = iso(30);
-  const pr = await W.admin.raw('/api/contracts/MK-B9', { method: 'PUT', body: { contract: m, baseVersion: 0 } });
-  assert.equal(pr.status, 200, pr.text);
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const pr = await plantContract(h, W.admin, m);
+  assert.equal(pr && pr.ok, true, JSON.stringify(pr));
   const p = await W.admin.raw('/api/private-streams/' + FOLDER_B, { method: 'PUT', body: { on: true, ids: [uid] } });
   assert.equal(p.status, 200, p.text);
   h._psSave = p.json;

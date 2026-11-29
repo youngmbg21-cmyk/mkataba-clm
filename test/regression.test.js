@@ -7,7 +7,7 @@
    accident. */
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A, nameASigner } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, nameASigner, plantContract } = require('./helpers');
 
 let h, W, viewer;
 before(async () => {
@@ -67,8 +67,10 @@ describe('executed records stay immutable', () => {
     const cur = await W.admin.json('/api/contracts/MK-A1');
     const sealed = { ...cur, status: 'Signed', hash: 'a'.repeat(64),
       execution: { at: new Date().toISOString(), textHash: 'b'.repeat(64), html: '<p>frozen</p>', hashMode: 'text' } };
-    const saved = await W.admin.json('/api/contracts/MK-A1', { method: 'PUT',
-      body: { contract: sealed, baseVersion: cur._v } });
+    /* planted: the server no longer lets a save write a seal (Deep Check round 5, R5-3) — the sealed state is put on
+       the shelf, and what this test is about (a sealed record refuses change) is asked of it below */
+    delete sealed._v;
+    const saved = await plantContract(h, W.admin, sealed);
 
     const attempt = await W.admin.raw('/api/contracts/MK-A1', { method: 'PUT',
       body: { contract: { ...sealed, value: 1 }, baseVersion: saved.version } });

@@ -14,7 +14,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHatiWithMail, seedWorkspace } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantContract } = require('./helpers');
 
 const isoDay = off => {
   const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + off);
@@ -27,17 +27,18 @@ describe('f943 (1) the sweep', () => {
   const about = id => mail.sent.filter(m => (m.subject + ' ' + m.text).includes(id));
   before(async () => { h = await startHatiWithMail(); W = await seedWorkspace(h); mail = h.mail; });
   after(async () => { await h.stop(); });
-  const put = (id, extra) => W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: Object.assign({
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, extra) => plantContract(h, W.admin, Object.assign({
     id, name: 'Distribution — ' + id, counterparty: 'Savannah Consumer Goods Limited',
     status: 'Signed', folder: 'sales', fields: {}, metadata: {},
     audit: [], rounds: [], versions: [], signatures: [], comments: [], obligations: [],
-  }, extra) } });
+  }, extra));
 
   test('a served notice stops the expiry warning; the control still gets one', async () => {
     const served = 'MK-N1', loud = 'MK-N2', exp = isoDay(30);
     const r1 = await put(served, { expiry: exp, owner: { id: null, name: 'Unrestricted Legal' },
       notice: { servedOn: isoDay(-2), way: 'post', ref: 'REF-1', by: { name: 'Amina Otieno' }, at: new Date().toISOString() } });
-    assert.ok(r1.status < 300, 'saved');
+    assert.ok(r1.ok, 'saved');
     await put(loud, { expiry: exp, owner: { id: null, name: 'Unrestricted Legal' } });
     const stored = await W.admin.json('/api/contracts/' + served);
     assert.equal((stored.notice || {}).servedOn, isoDay(-2), 'the notice is on the record');

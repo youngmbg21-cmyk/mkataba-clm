@@ -39,7 +39,7 @@ test('the served reading: by is a person, decideBy the decide-by date, servedOn 
    and rolls the end date on where the renewal term is recorded; where it is
    not, it guesses nothing and tells the owner the new date is not known. */
 const { describe, before, after } = require('node:test');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 describe('f587 (B15) the nightly sweep and an auto-renewing contract', () => {
   let h, W, ownerId;
   before(async () => {
@@ -52,7 +52,8 @@ describe('f587 (B15) the nightly sweep and an auto-renewing contract', () => {
       c.expiry = isoDay(-10);
       c.metadata = { expiryDate: isoDay(-10), noticePeriodDays: 30, renewalType: 'auto-renew', ...(months ? { renewalTermMonths: months } : {}) };
       if (id === 'MK-AR3') c.notice = { servedOn: isoDay(-50), way: 'email', at: new Date().toISOString(), by: 'Amina Otieno' };
-      await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+      /* planted: the server no longer lets a save say this (Deep Check round 5) */
+      await plantContract(h, W.admin, c);
     }
     await W.admin.json('/api/reminders/run', { method: 'POST', body: {} });
     await new Promise(r => setTimeout(r, 400));

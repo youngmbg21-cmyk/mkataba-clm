@@ -17,7 +17,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startScriptedAi, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 const ROOT = path.join(__dirname, '..');
 const SRV = fs.readFileSync(path.join(ROOT, 'server/server.js'), 'utf8');
 function bodyOf(src, name){ const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let j = src.indexOf('{', i), d = 0;
@@ -36,11 +36,12 @@ const PLAYBOOK = { _default: { label: 'All contracts', positions: [{ category: '
 
 describe('F296 — the overnight standards review, against a real server', () => {
   let ai, h, W, owner;
-  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+  const record = (id, over) => ({
     id, name: 'Incoming ' + id, counterparty: 'Nordkust Industri AB', folder: FOLDER_A, status: 'Under Review',
     source: 'upload', template: null, fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],
     signatures: [], comments: [], changes: [], value: 1000, redlineText: '<h2>1. Payment</h2><p>' + TEXT + '</p>', format: 'rich',
-    upload: { name: 'a.docx', extractedText: TEXT }, ...over } } });
+    upload: { name: 'a.docx', extractedText: TEXT }, ...over });
+  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: record(id, over) } });
 
   before(async () => {
     ai = await startScriptedAi();
@@ -50,7 +51,8 @@ describe('F296 — the overnight standards review, against a real server', () =>
     const own = { id: owner.id, name: owner.name };
     await put('MK-PP-1', { owner: own });                                                          // the one that qualifies
     await put('MK-PP-2', {});                                                                       // no owner
-    await put('MK-PP-3', { owner: own, status: 'Signed' });                                         // executed
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, record('MK-PP-3', { owner: own, status: 'Signed' }));          // executed
     await put('MK-PP-4', { owner: own, playbook: { key: 'x', label: 'x', verdicts: [{ category: 'A', status: 'aligned' }] } }); // already reviewed
     await put('MK-PP-5', { owner: own, counterparty: '' });                                         // nobody on the other side
     await put('MK-PP-6', { owner: own, redlineText: '', format: null, upload: { name: 'scan.pdf', extractedText: 'too short' } }); // nothing readable

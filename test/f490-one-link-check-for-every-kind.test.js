@@ -64,8 +64,8 @@ describe('f490 (1) one table, both hosts', () => {
     for (const k of ['sign', 'negotiate', 'view', 'history', 'status']) assert.ok(T[k].includes('desk'), `${k} asks the desk`);
     assert.deepEqual(T.advise, ['hold'], 'an adviser link asks the hold alone');
     assert.ok(!T.status.includes('reviewgate'), 'a status page carries no wording for the gate to hold');
-    assert.deepEqual(T.sign, ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'address', 'ours'],
-      'the sign row is the list signLinkRefusal always asked, in its order — and, since 8 Oct 2026 (B2), our asks still open with them; since 9 Oct, an address of ours');
+    assert.deepEqual(T.sign, ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours'],
+      'the sign row is the list signLinkRefusal always asked, in its order — and, since 8 Oct 2026 (B2), our asks still open with them; since 9 Oct, an address of ours; since 29 Nov (Deep Check R6-7), the value owed');
     for (const k of ['sign', 'negotiate', 'view']) assert.ok(T[k].includes('ours'), `${k}: their link never goes to one of us`);
     for (const k of ['history', 'status', 'advise']) assert.ok(!T[k].includes('ours'), `${k} may go to a colleague`);
   });
@@ -82,7 +82,7 @@ function env(o = {}){
   return sb;
 }
 const KINDS = ['sign', 'negotiate', 'view', 'history', 'status', 'advise'];
-const C = { id: 'MK-1', status: 'Under Review' };
+const C = { id: 'MK-1', status: 'Under Review', value: 100000 };   /* a value filled in: the value row holds nothing (R6-7) */
 const kindsRefused = (s, extra = {}) => KINDS.filter(p => { const no = s.linkRefusal(C, { purpose: p, ...extra }); return !!no; });
 
 describe('f490 (2) each kind asks its own rows', () => {
@@ -117,6 +117,13 @@ describe('f490 (2) each kind asks its own rows', () => {
     assert.deepEqual(kindsRefused(s), ['sign']);
     assert.equal(s.linkRefusal(C, { purpose: 'negotiate', signerId: 's1', email: 'other@x.co' }), null, 'nor does the address');
     assert.equal(env().signLinkRefusal(C, { signerId: 's1', email: 'other@x.co' }).kind, 'address');
+  });
+  test('2e2 a money contract with no value refuses the signing link alone (Deep Check R6-7)', () => {
+    const s = env();
+    const blank = { id: 'MK-2', status: 'Under Review' };
+    assert.equal(s.linkRefusal(blank, { purpose: 'sign' }).kind, 'value');
+    assert.equal(s.linkRefusal(blank, { purpose: 'negotiate' }), null, 'a negotiation link goes out whatever the value');
+    assert.equal(s.linkRefusal({ ...blank, valueType: 'none' }, { purpose: 'sign' }), null, 'no money passes: nothing owed');
   });
   test('2f keeping a link (more time, a reminder) asks the hold and the desk only', () => {
     assert.deepEqual(kindsRefused(env({ reviewGateMessage: () => 'x', reviewActorBlockMessage: () => 'y' }), { keep: true }), []);

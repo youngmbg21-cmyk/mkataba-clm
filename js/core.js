@@ -8477,7 +8477,7 @@ function signLinkRefusal(c, opts={}){
    `keep` asks only the keeping rows (hold, desk): more time on a link, or a
    reminder, sends nothing new. Returns null, or { kind, why }. */
 const LINK_ASKS=Object.freeze({
-  sign:      ['hold','desk','reviewer','reviewgate','asks','signapproval','approval','signcheck','address','ours'],
+  sign:      ['hold','desk','reviewer','reviewgate','asks','signapproval','approval','signcheck','value','address','ours'],
   negotiate: ['hold','desk','reviewer','reviewgate','ours'],
   view:      ['hold','desk','reviewer','reviewgate','ours'],
   history:   ['hold','desk','reviewer','reviewgate'],
@@ -8568,6 +8568,11 @@ function linkRefusal(c, opts={}){
       return { kind:'signcheck', why:i18tn('sl_check_holds', held.length, { n:held.length, what }) };
     }
   }
+  /* THE VALUE, WHERE MONEY PASSES (Deep Check R6-7, owner's pick "Refuse the link", 29 Nov 2026): the value is fixed
+     from the first signature, so no signing link goes out while it is still blank — the server's srvValueOwed */
+  if(asks.has('value') && ask(()=>!c.parentId && (typeof isMonetary!=='function' || isMonetary(c))
+    && !(Number(((window.approvalValueView?approvalValueView(c):c)||{}).value)>0)))
+    return { kind:'value', why:i18t('sl_value_owed') };
   if(asks.has('address') && opts.signerId && opts.email){
     const row=(typeof signerPlan==='function'?signerPlan(c):[]).find(x=>x&&String(x.id)===String(opts.signerId));
     const rowMail=String((row&&row.email)||'').trim().toLowerCase();
@@ -10796,7 +10801,11 @@ async function applyResponse(c, r, opts={}){
     c.signatures=c.signatures||[];
     const sig={ form:r.signatureForm||null, image:r.signatureImage||null, imageHash:r.signatureImageHash||null,
       typedName:r.signatureTypedName||null, font:r.signatureFont||null };
+    /* A CODE PASTED BY ONE OF US SAYS SO (Deep Check R5-1, 29 Nov 2026): the server takes their signature from a save
+       only where their link's answer is on file; a code typed into Import is the one other way in, and is stored in
+       the name of the person who pasted it (`viaCode`). The poller applies answers that are on file (background). */
     c.signatures.push({ party:'counterparty', name:r.name, title:r.title||'', email:r.email||'', at:r.at,
+      ...(opts.background ? {} : { viaCode:true }),
       method:r.method||'share-link', verified:r.verified!==false, ip:r.ip||null, ua:r.ua||null, docHash:r.docHash,
       /* W3-3: which rung this was taken at, stamped as the response is
          applied. `verify` is the one-time code they proved against the

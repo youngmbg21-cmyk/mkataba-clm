@@ -127,7 +127,8 @@ describe('f168 — a caller who is not on the desk cannot write our redlines', (
   test('a reader at the desk may still record their own SIGNATURE', async () => {
     await setRule(true);
     const c = withDesk('MK-SA', W.users.unrestricted, {
-      changes: [aChange('CHG-001', 'aaa')],
+      /* the change is SETTLED: nobody signs over an open one (Deep Check R6-3) — this is about the desk, not that */
+      changes: [{ ...aChange('CHG-001', 'aaa'), status: 'accepted' }],
       signerPlan: [
         { id: 'S1', order: 1, party: 'internal', name: 'Restricted Legal',
           memberId: W.users.restricted.id, email: 'restricted@example.co.ke', signed: false },

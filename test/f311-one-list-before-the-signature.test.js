@@ -335,6 +335,8 @@ describe('f311 (5) — upstream quotes the same number', () => {
   });
 });
 
+const BOTH = [{ id: 'sg-us', party: 'internal', order: 1, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false },
+  { id: 'sg-cp', party: 'counterparty', order: 2, name: 'Their MD', email: 'md@nordkust.se', signed: false }];
 describe('f311 (6) — the server is the wall', () => {
   let h, W;
   const ID = 'MK-S311';
@@ -344,6 +346,7 @@ describe('f311 (6) — the server is the wall', () => {
       id: ID, name: 'Escalation wall fixture', counterparty: 'Nordkust Industri AB',
       folder: FOLDER_A, status: 'Under Review', fields: {}, metadata: {}, audit: [], rounds: [],
       versions: [], signatures: [], comments: [], changes: [], obligations: [],
+      signerPlan: BOTH,   /* both sides named before a signature (Deep Check R6-3) */
       value: 100000, valueType: 'estimated' } } });
   });
   after(async () => { await h.stop(); });
@@ -352,7 +355,8 @@ describe('f311 (6) — the server is the wall', () => {
     return client.json('/api/contracts/' + ID, { method: 'PUT',
       body: { contract: { ...seen, ...patch }, baseVersion: seen._v } });
   };
-  const sig = () => [{ name: 'Wanjiru Kamau', email: 'admin@example.co.ke',
+  /* the signer is the person saving, by address AND name (Deep Check round 5, R5-4): the admin of seedWorkspace */
+  const sig = () => [{ name: 'Amina Otieno', email: 'admin@example.co.ke',
     at: new Date().toISOString(), method: 'session-authenticated' }];
   const refused = async fn => { try { await fn(); return null; } catch (e) { return String(e.message || (e.body && e.body.error) || e); } };
 
@@ -366,16 +370,19 @@ describe('f311 (6) — the server is the wall', () => {
     assert.match(String(r), /escalated departure/i, 'escalated: refused');
   });
   test('accepted by the signer it still refuses; by the colleague asked it lets go', async () => {
-    const col = W.users.unrestricted, other = W.users.restricted;
+    const col = W.users.unrestricted;
     await put(W.admin, { signatures: [], playbook: { label: 'D', verdicts: [
       { category: 'Governing law', status: 'deviation', escalate: true,
-        escalation: { to: { id: col.id, name: col.name }, at: new Date().toISOString() },
-        accepted: { by: other.name, byId: other.id, role: 'legal', at: new Date().toISOString(), why: 'fine' } } ] } });
-    assert.match(String(await refused(() => put(W.admin, { signatures: sig() }))), /not escalated to/i);
-    await put(W.admin, { signatures: [], playbook: { label: 'D', verdicts: [
-      { category: 'Governing law', status: 'deviation', escalate: true,
-        escalation: { to: { id: col.id, name: col.name }, at: new Date().toISOString() },
-        accepted: { by: col.name, byId: col.id, role: 'legal', at: new Date().toISOString(), why: 'fine' } } ] } });
+        escalation: { to: { id: col.id, name: col.name }, at: new Date().toISOString() } } ] } });
+    /* EACH ACCEPTANCE IS SAVED BY THE PERSON GIVING IT (Deep Check R6-5): the server stamps who accepted from the
+       account, so the test no longer writes a colleague's acceptance from the admin's seat */
+    const accept = async client => { const seen = await client.json('/api/contracts/' + ID);
+      const pb = { ...seen.playbook, verdicts: seen.playbook.verdicts.map(v => ({ ...v, accepted: { by: 'anyone', role: 'admin', at: new Date().toISOString(), why: 'fine' } })) };
+      return put(client, { playbook: pb }); };
+    await accept(W.restricted);
+    assert.match(String(await refused(() => put(W.admin, { signatures: sig() }))), /not escalated to/i,
+      'the role the page claimed ("admin") is not believed: the server stamped Restricted Legal, a legal member');
+    await accept(W.unrestricted);
     assert.ok(!(await put(W.admin, { signatures: sig() })).error, 'the colleague asked settles it');
     await put(W.admin, { signatures: [] });
   });

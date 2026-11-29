@@ -9,7 +9,7 @@
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 
 const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
@@ -22,7 +22,8 @@ describe('f588 — the route', () => {
     c.obligations = [
       { id: 'ob-soon', desc: 'Deliver the insurance certificate', due: iso(20), party: 'theirs', status: 'open' },
       { id: 'ob-late', desc: 'Return the signed annex', due: iso(-5), party: 'theirs', status: 'open', chasedAt: iso(-2) }];
-    await W.admin.json('/api/contracts/MK-CH1', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, c);
   });
   after(async () => { await h.stop(); });
   const mails = async desc => ((await W.admin.json('/api/outbox')).items || []).filter(m => m.to_addr === 'ops@juno.example' && m.body.includes(desc));

@@ -30,7 +30,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildWorld } = require('./world');
 const http = require('node:http');
-const { startHati, seedWorkspace, FOLDER_A, Client, nameASigner } = require('./helpers');
+const { startHati, seedWorkspace, FOLDER_A, Client, nameASigner, plantContract } = require('./helpers');
 const F = require('./clausefixtures.js');
 
 function contract(over = {}){
@@ -257,7 +257,8 @@ describe('F55 — the executed copy waits for every signature', () => {
   const THEIRS = { party: 'counterparty', name: 'Amara Njoroge', email: 'amara@savannah.co.ke', at: '2026-07-28T09:05:00Z' };
   const recipients = [{ name: 'Young Mbagaya', email: 'young@highland.co.ke', party: 'first' },
     { name: 'Amara Njoroge', email: 'amara@savannah.co.ke', party: 'counterparty' }];
-  const file = rec => W.admin.json('/api/contracts/' + rec.id, { method: 'PUT', body: { contract: rec } });
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const file = rec => plantContract(h, W.admin, rec);
   const distribute = id => W.admin.json('/api/contracts/' + id + '/distribute',
     { method: 'POST', body: { recipients, appUrl: 'https://hati-clm.onrender.com/' } });
   const toParties = () => resend.seen.filter(m =>
@@ -339,8 +340,8 @@ describe('F55 — a negotiation is watched in the platform, and only its end is 
     W = await seedWorkspace(h);
     await W.admin.json('/api/contracts/' + CID, { method: 'PUT', body: { contract: {
       id: CID, name: 'WH — Young Mbagaya', counterparty: 'Savannah Consumer Goods Limited',
-      folder: FOLDER_A, status: 'Under Review', fields: {}, metadata: {},
-      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+      folder: FOLDER_A, status: 'Under Review', fields: {}, metadata: {}, value: 100000,
+      audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });   /* a value filled in: no signing link goes out while a money contract's value is owed (Deep Check R6-7) */
     const s = await W.admin.json('/api/shares', { method: 'POST', body: {
       payload, contractId: CID, durable: true, channel: 'email',
       recipient: { name: 'Amara Njoroge', email: 'amara@savannah.co.ke' } } });

@@ -146,6 +146,9 @@ describe('f104 — contract from template', () => {
        server refuses to issue a Sign link at all. This test is about the
        template form autosaving field by field, so the route is scaffolding. */
     await nameASigner(w.admin, contractId, { name: 'Grace Njeri', email: 'grace@client.co.ke' });
+    /* a value filled in: no signing link goes out while a money contract's value is owed (Deep Check R6-7) */
+    { const v0 = await w.admin.json('/api/contracts/' + contractId); const b = v0._v; delete v0._v;
+      if (!(Number(v0.value) > 0)) await w.admin.json('/api/contracts/' + contractId, { method: 'PUT', body: { contract: { ...v0, value: 100000 }, baseVersion: b } }); }
     const full = await w.admin.json('/api/contracts/' + contractId);
     delete full._v;
     // owner shares the contract (the payload carries the form, values and all)

@@ -14,7 +14,7 @@
    the endpoint is the admin's instrument, not every member's. */
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h); });
@@ -65,7 +65,22 @@ describe('N7 — the funnel fills from real transitions only', () => {
 
   test('turning Signed logs "signed" — once, on the transition', async () => {
     const c = fixtureContract('MK-N7-2', 'Fresh Produce Supply', 'Zucchini Ltd', FOLDER_A, 450000, 'Draft');
-    await put(W.admin, { ...c, scan: { at: 'now', findings: [] }, status: 'Signed', hash: 'a'.repeat(64) }, 3);
+    /* A REAL signing: the person saving adds their own signature (Deep Check
+       round 5 — a save can no longer just say "Signed"). */
+    const mine = { party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke',
+      at: new Date().toISOString(), method: 'session-authenticated', form: 'typed' };
+    /* …BY BOTH SIDES (Deep Check R6-3, owner's ruling: one side's mark alone never seals): theirs is on file as their
+       link filed it (planted), ours is added by the save that seals it */
+    const at0 = new Date().toISOString();
+    await plantContract(h, W.admin, { ...c, status: 'Under Review', redlineText: 'Article 1\n\nZucchini supplies.', format: 'text',
+      signerPlan: [{ id: 'th1', party: 'counterparty', order: 1, name: 'Their MD', email: 'md@zucchini.example', signed: true, at: at0 },
+        { id: 'us1', party: 'internal', order: 2, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false }],
+      signatures: [{ party: 'counterparty', name: 'Their MD', email: 'md@zucchini.example', at: at0, method: 'otp-verified', form: 'typed' }] });
+    const cur = await W.admin.json('/api/contracts/' + c.id); const v0 = cur._v; delete cur._v;
+    await put(W.admin, { ...cur, scan: { at: 'now', findings: [] },
+      signerPlan: cur.signerPlan.map(x => x.id === 'us1' ? { ...x, signed: true, at: mine.at } : x),
+      signatures: cur.signatures.concat([mine]) }, v0);
+    assert.equal((await W.admin.json('/api/contracts/' + c.id)).status, 'Signed', 'signed by both, sealed');
     const r = await funnel();
     assert.equal(r.events.signed.count, 1);
   });
