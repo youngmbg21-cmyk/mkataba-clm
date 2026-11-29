@@ -23203,3 +23203,5 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Fixed (found on the way, by reading): the Email request command gave Jambo a code-named deal's real name for a letter to the other side; it is given the code (srvTheirNameOf).
 - Fixed (29 Nov 2026, already red on main): f1053 still looked for the folder money sentence reading fxHome(c).missing; Deep Check round 2 moved it onto the folder tile's own figure (regFolderFig), so the tile and the sentence agree. The test now reads that.
 - Fixed (29 Nov 2026, already red on main): f972 (4) still expected dpPage(c, D) on the status page; Deep Check round 3 made it ask dpPage(c, D, { shared: true }) so it counts only what went. The test now allows that.
+
+- 2026-11-29 · Fixed · deal-stands-verify went red on main after Deep Check round 3: its fixture's open point (ours, pending) was never handed over (no turnAt), so the page every party reads now rightly leaves it off (dsShownOf). The fixture now says the ask went two days ago, which is the case the test means ("the move is theirs").
