@@ -952,6 +952,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - test/f580-the-seal-is-the-servers.test.js — the server seals, as HaTi.
 - test/f651-their-link-renewal-term-and-the-copy-the-server-draws.test.js — C3–C5: the reminder round seals "Seal waiting" AND a finished route with no note; the executed email says the day signed (and sealed).
 - test/f1002-the-seals-only-a-page-can-draw.test.js — the first page an editor opens draws the copies the server cannot (`sealCatchUpPage`).
+- DEEP CHECK ROUND 8 (29 Nov 2026): f1294-deep-check-* (R8-1 … R8-15, fresh eyes fe-r8 and fe2-r8), each red at the parent; f580 (1), f72, f55, f1288 fe2 re-pointed; f133 mended (plants the review).
 
 ## THE LIGHT LIST — A TYPED ANSWER IS NEVER TAKEN BACK (11 Nov 2026)
 - node --test test/f1005-a-typed-answer-is-never-taken-back.test.js test/f327-copilot-reads-and-fills-on-arrival.test.js
