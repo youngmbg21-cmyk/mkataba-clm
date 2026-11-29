@@ -11144,6 +11144,10 @@ const PD2_NB_OPEN = 'data-pd2-nb-open';
 function pd2NegoSpacesPaint(c, cv){
   try {
     if (!c || !cv || pd2FillOn(c.id) || cv.closest('.ig-signpaper') || !c.negotiation) return 0;
+    /* OUR PAPER ONLY: an upload is their paper, its spaces theirs to fill with their own tools (never marked for us);
+       their view and a signed paper keep the spaces as they stand */
+    if ((typeof isUpload === 'function' && isUpload(c)) || (typeof igTheirsOn === 'function' && igTheirsOn(c))
+      || (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c))) return 0;
     if (cv.querySelector('[' + PD2_NB_OPEN + ']')) return 0;
     const regions = [...cv.querySelectorAll('section.rl-clause[data-clause]')];
     const fh = cv.querySelector('header.rl-paper-head[data-clause]');

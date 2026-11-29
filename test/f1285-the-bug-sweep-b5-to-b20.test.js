@@ -83,6 +83,7 @@ test('f1285 B-19 the negotiated paper marks an unanswered space amber; Fill in t
   assert.match(sp, /pd2NegoSeq\(r\)/, 'the one walk of a clause\'s spaces');
   assert.match(sp, /sp\.className = 'up-blank'/, 'the plain paper\'s own amber dress');
   assert.match(sp, /pd2FillOn\(c\.id\)/);
+  assert.match(sp, /isUpload\(c\)\)/, 'never on their paper: an upload\'s spaces are theirs to fill (upload-blanks-verify 1c, 6a)');
   assert.match(fn(PD, 'pd2NegoMark'), /pd2NegoSpacesClear\(cv\);/);
   assert.match(fn(PD, 'pd2NotesPaint'), /pd2NegoSpacesPaint\(c, cv\)/);
 });
