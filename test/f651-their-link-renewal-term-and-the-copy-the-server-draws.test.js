@@ -23,7 +23,7 @@ const crypto = require('node:crypto');
 const { buildWorld } = require('./world');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const { loadViews } = require('./dom');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 
 const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
 const isoDay = off => {
@@ -138,7 +138,8 @@ describe('f651 (B) a "probably renewed" gets its date once the term is recorded 
     c.hash = 'h'; c.execution = { at: new Date(Date.now() - 400 * 864e5).toISOString() };
     c.expiry = isoDay(-10);
     c.metadata = { expiryDate: isoDay(-10), noticePeriodDays: 30, renewalType: 'auto-renew' };
-    await W.admin.json('/api/contracts/MK-651A', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, c);
     await W.admin.json('/api/reminders/run', { method: 'POST', body: {} });
     await new Promise(r => setTimeout(r, 300));
   });
@@ -187,6 +188,20 @@ describe('f651 (C) a seal already waiting is sealed by the next reminder round',
   let h, W;
   before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
   after(async () => { await h.stop(); });
+  /* planted: the server no longer lets a save say this (Deep Check round 5) — and a waiting seal cannot be
+     planted through plantContract either, because its one untouched save is itself a save that carries every
+     signature, which the server seals at once (D4). The state under test is a record left unsealed, so it is
+     written straight into the database, as plantContract's own first half does, with no save after it. */
+  const plantUnsaved = c => {
+    const d = new (require('node:sqlite').DatabaseSync)(path.join(h.dataDir, 'hati.db'));
+    try {
+      d.exec('PRAGMA busy_timeout = 5000');
+      const seq = ((d.prepare('SELECT MAX(seq) m FROM contracts').get() || {}).m || 0) + 1;
+      d.prepare(`INSERT INTO contracts (id,json,name,counterparty,folder,status,value,expiry,is_upload,seq,version,updated_at,parent_id,contract_no)
+        VALUES (?,?,?,?,?,?,?,?,0,?,1,?,NULL,NULL)`).run(c.id, JSON.stringify(c), c.name || '', c.counterparty || '', c.folder || '',
+        c.status || '', Number(c.value) || 0, c.expiry || null, seq, new Date().toISOString());
+    } finally { d.close(); }
+  };
   test('C3 every signature in, "Seal waiting" on the trail: the round seals it as HaTi from the words as they stand', async () => {
     const at = new Date().toISOString();
     const c = { ...fixtureContract('MK-651W', 'Supply Agreement', 'Juno Limited', FOLDER_A, 480000, 'Under Review', DOC),
@@ -197,7 +212,7 @@ describe('f651 (C) a seal already waiting is sealed by the next reminder round',
         { party: 'internal-planned', name: 'Amina Otieno', email: 'admin@example.co.ke', at, method: 'session-authenticated', form: 'typed' },
         { party: 'counterparty', name: 'Grace Njeri', email: 'grace@client.co.ke', at, method: 'share-link', form: 'typed' }] };
     c.audit = [{ at, user: 'HaTi', action: 'Seal waiting', detail: 'Every signature is in.' }];
-    await W.admin.json('/api/contracts/MK-651W', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    plantUnsaved(c);
     assert.notEqual((await W.admin.json('/api/contracts/MK-651W')).status, 'Signed', '[control] stored waiting');
     await W.admin.json('/api/reminders/run', { method: 'POST', body: {} });
     await new Promise(r => setTimeout(r, 300));
@@ -229,7 +244,7 @@ describe('f651 (C) a seal already waiting is sealed by the next reminder round',
   };
   test('C4 signed months ago with no "Seal waiting" note: the round seals it, and the email says both days', async () => {
     const c = oldSigned('MK-651O', true);
-    await W.admin.json('/api/contracts/MK-651O', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    plantUnsaved(c);
     assert.notEqual((await W.admin.json('/api/contracts/MK-651O')).status, 'Signed', '[control] stored unsealed');
     await W.admin.json('/api/reminders/run', { method: 'POST', body: {} });
     await new Promise(r => setTimeout(r, 300));
@@ -242,7 +257,8 @@ describe('f651 (C) a seal already waiting is sealed by the next reminder round',
     assert.doesNotMatch(mail.body, /is now fully signed/);
   });
   test('C5 [control] a route with a signer still to sign is left alone', async () => {
-    await W.admin.json('/api/contracts/MK-651P', { method: 'PUT', body: { contract: oldSigned('MK-651P', false), baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, oldSigned('MK-651P', false));
     await W.admin.json('/api/reminders/run', { method: 'POST', body: {} });
     await new Promise(r => setTimeout(r, 300));
     assert.notEqual((await W.admin.json('/api/contracts/MK-651P')).status, 'Signed');

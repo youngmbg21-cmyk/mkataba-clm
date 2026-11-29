@@ -24,7 +24,7 @@
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 
 const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nInvoices are payable within thirty (30) days.';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -219,7 +219,8 @@ describe('f580 — the seal is the server\'s', () => {
       { id: 'sg-cp', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: true, at },
       { id: 'sg-us', party: 'internal', order: 2, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false }],
       { signatures: [{ party: 'counterparty', name: 'Grace Njeri', at, method: 'share-link' }] });
-    await put(c, 0);
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, c);
     const x = await get('MK-SL5'); const v = x._v; delete x._v;
     x.signerPlan = x.signerPlan.map(p => ({ ...p, signed: true, at }));
     x.signatures = x.signatures.concat([ourSig(at)]);

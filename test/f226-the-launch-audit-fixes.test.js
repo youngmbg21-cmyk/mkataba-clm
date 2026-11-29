@@ -18,7 +18,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startHatiWithMail } = require('./helpers.js');
+const { startHati, startHatiWithMail, plantContract } = require('./helpers.js');
 
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -138,12 +138,13 @@ test('f226 — a raw save cannot rewrite the wording after the first signature',
   const admin = await setup(h);
 
   const SIXTY = '<h2>1. Payment</h2><p>Payable within sixty (60) days.</p>';
-  await put(admin, { id: 'MK-FZ', name: 'Supply agreement', status: 'Under Review',
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  await plantContract(h, admin, { id: 'MK-FZ', name: 'Supply agreement', status: 'Under Review',
     counterparty: 'Kabras Sugar', folder: 'commercial', redlineText: SIXTY,
     signatures: [{ name: 'Grace Njeri', email: 'grace@kabras.example', at: new Date().toISOString(),
       method: 'email one-time code', party: 'counterparty', verified: true }],
     signerPlan: [{ id: 'r1', side: 'counterparty', name: 'Grace Njeri', signed: true },
-      { id: 'r2', side: 'owner', name: 'Amina Otieno', signed: false }] }, 0);
+      { id: 'r2', side: 'owner', name: 'Amina Otieno', signed: false }] });
 
   /* ---- ARMED? Partly signed, and NOT executed — or the older guard would be
      the one doing the refusing and this would prove nothing. ---- */
@@ -169,11 +170,12 @@ test('f226 — the freeze is the WORDING only; the contract still works', async 
   const h = await startHati();
   t.after(() => h.stop());
   const admin = await setup(h);
-  await put(admin, { id: 'MK-FZ2', name: 'Supply agreement', status: 'Under Review',
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  await plantContract(h, admin, { id: 'MK-FZ2', name: 'Supply agreement', status: 'Under Review',
     counterparty: 'Kabras Sugar', folder: 'commercial',
     redlineText: '<h2>1. Payment</h2><p>Sixty days.</p>', obligations: [],
     signatures: [{ name: 'Grace Njeri', email: 'grace@kabras.example', at: new Date().toISOString(),
-      method: 'email one-time code', party: 'counterparty', verified: true }] }, 0);
+      method: 'email one-time code', party: 'counterparty', verified: true }] });
   const c = await admin.json('/api/contracts/MK-FZ2');
   assert.equal(c.signatures.length, 1, 'ARM: partly signed');
 
@@ -245,13 +247,14 @@ test('f226 — with APP_URL set, every scheduled mail links to the real address'
   const admin = await setup(h);
 
   const due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  await put(admin, { id: 'MK-ML', name: 'Supply agreement', status: 'Signed',
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  await plantContract(h, admin, { id: 'MK-ML', name: 'Supply agreement', status: 'Signed',
     counterparty: 'Kabras Sugar', folder: 'proc', value: 100000, valueType: 'standard',
     template: 'RM', signedAt: '2026-01-01', fields: {}, metadata: { currency: 'KES' },
     comments: [], signatures: [], rounds: [],
     audit: [{ at: new Date().toISOString(), user: 'Amina Otieno', action: 'Created', detail: 'seed' }],
     obligations: [{ id: 'ob1', desc: 'Quarterly report', due, status: 'open',
-      assignee: 'admin@example.co.ke' }] }, 0);
+      assignee: 'admin@example.co.ke' }] });
 
   h.mail.reset();
   await admin.json('/api/reminders/run', { method: 'POST' });

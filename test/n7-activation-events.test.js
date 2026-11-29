@@ -65,7 +65,12 @@ describe('N7 — the funnel fills from real transitions only', () => {
 
   test('turning Signed logs "signed" — once, on the transition', async () => {
     const c = fixtureContract('MK-N7-2', 'Fresh Produce Supply', 'Zucchini Ltd', FOLDER_A, 450000, 'Draft');
-    await put(W.admin, { ...c, scan: { at: 'now', findings: [] }, status: 'Signed', hash: 'a'.repeat(64) }, 3);
+    /* A REAL signing: the person saving adds their own signature (Deep Check
+       round 5 — a save can no longer just say "Signed"). */
+    const mine = { party: 'internal', name: 'Amina Otieno', email: 'admin@example.co.ke',
+      at: new Date().toISOString(), method: 'session-authenticated', form: 'typed' };
+    await put(W.admin, { ...c, scan: { at: 'now', findings: [] }, status: 'Signed', hash: 'a'.repeat(64),
+      signatures: [mine] }, 3);
     const r = await funnel();
     assert.equal(r.events.signed.count, 1);
   });

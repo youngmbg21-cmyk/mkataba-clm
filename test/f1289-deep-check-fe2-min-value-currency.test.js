@@ -6,11 +6,12 @@
    rate on file is left out of "at least KES 3,000,000". */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, startScriptedAi, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 let ai, h, W;
-const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+/* planted: the server no longer lets a save say this (Deep Check round 5) */
+const put = (id, over) => plantContract(h, W.admin, {
   id, name: over.name, counterparty: 'Global Freight Ltd', folder: FOLDER_A, status: 'Signed', fields: {}, metadata: {},
-  obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [], ...over } } });
+  obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [], ...over });
 before(async () => {
   ai = await startScriptedAi(); h = await startHati({ ANTHROPIC_BASE_URL: ai.base });
   W = await seedWorkspace(h, { contracts: [] });

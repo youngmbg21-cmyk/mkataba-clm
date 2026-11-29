@@ -16,14 +16,15 @@
    ═══════════════════════════════════════════════════════════════ */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, fixtureContract } = require('./helpers');
+const { startHati, fixtureContract, plantContract } = require('./helpers');
 const { seedDiscoverWorld, WORDING } = require('./discover-world');
 
 let h, w, capId, viewer;
 const CAP = 'Is our liability capped, and at what?';
 const NONE = 'Nothing in this Agreement limits or excludes the Supplier\'s liability arising from the provision of the Services.';
 const body = (title, party, words) => `${title.toUpperCase()}\n\nThis agreement is made between Highland Corporate Ltd and ${party}.\n\n1. Definitions\nWords in this agreement have their ordinary meaning.\n\n2. Liability\n${words}`;
-const put = (client, c) => client.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c } });
+/* planted: the server no longer lets a save say this (Deep Check round 5) — a signed contract arrives as state */
+const put = (client, c) => plantContract(h, client, c);
 const run = () => w.admin.json('/api/watches/run', { method: 'POST', body: {} });
 const mine = async (client) => ((await client.json('/api/me/watches')).watches || []).filter(x => x.kind === 'question');
 

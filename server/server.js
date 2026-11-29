@@ -5840,11 +5840,67 @@ function paperTerm(c, k){
    Every other immutable field — the wording, the parties, the money, the
    negotiation record — is refused outright, because none of them is something
    an unsealed-but-signed record is waiting to be given. */
-const SEAL_ACQUIRABLE = new Set(['hash', 'execution', 'sealVersion', 'signedAt']);
+/* …AND NOW ONLY THE DAY (Deep Check R5-3, 29 Nov 2026): hash, execution and sealVersion were acquirable too, so a
+   save wrote its OWN seal and frozen copy — any words — onto a record marked Signed and not yet sealed. HaTi seals
+   (srvSealNow, D4: "a browser no longer seals"); the signing day a record lacks may still be said. */
+const SEAL_ACQUIRABLE = new Set(['signedAt']);
 const isEmptyish = v => v === undefined || v === null || v === '';
 const isHollow = v => isEmptyish(v) || (Array.isArray(v) && !v.length)
   || (!!v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
 const stable = v => JSON.stringify(v === undefined ? null : v);
+
+/* ==== THE SERVER'S WALL ON SAVING, DEEP CHECK ROUND 5 (29 Nov 2026) — the readings the PUT below asks ==== */
+/* THE FOUR STATUSES a contract has (STATUS_META, js/core.js). A save that MOVES the status to anything else is refused
+   (R5-11); a stored status nobody moves stands. */
+const CONTRACT_STATUSES = ['Draft', 'Under Review', 'Signed', 'Declined'];
+/* AN IMPORT OF PAPER SIGNED ELSEWHERE is the one record born Signed (js/views/migration.js: hash 'MIGRATED', the
+   import's own record, no signature of ours) — a filing, not a signature. */
+const srvBornImported = c => !!(c && c.hash === 'MIGRATED' && c.migration && typeof c.migration === 'object'
+  && !(Array.isArray(c.signatures) && c.signatures.length) && !(Array.isArray(c.signerPlan) && c.signerPlan.some(x => x && x.signed)));
+/* WHO DOES NOT SIGN FOR A PERSON: the words the page writes on a trail line that is no one's name */
+const AUDIT_NOT_A_PERSON = new Set(['System', 'HaTi', 'Jambo', 'Copilot', 'Automation']);
+/* EVERY NEW TRAIL LINE IS STAMPED BY THE SERVER (R5-8, owner 29 Nov 2026: "yes"): the time is the server's and the
+   name the person saving; a line naming another person is that person's no more. A line the page writes as no one
+   (System, Jambo…) keeps its word and says who saved it (`by`). Old lines are matched as the reader was sent them. */
+/* A LINE IS KNOWN BY WHAT IT SAYS (fresh eyes on the fix): the page keeps its own unstamped copy of a line the server
+   stamped, so a line already on file is matched by its action, detail and data — never by its time or name, which
+   are the server's — and counted, so a line said twice is two lines. The trail that leaves here is what the reader
+   was sent, then the new lines, stamped; the append-only merge below keeps the stored lines as they stand. */
+const srvAuditSays = a => stable({ action: a && a.action, detail: a && a.detail, data: a && a.data });
+function srvAuditStampNew(prev, c, user) {
+  if (!Array.isArray(c.audit)) return;
+  const sentArr = prev && Array.isArray(prev.audit) ? (canViewValues(user) ? prev.audit : auditMasked(prev.audit)) : [];
+  const left = new Map();
+  for (const a of sentArr) { const k = srvAuditSays(a); left.set(k, (left.get(k) || 0) + 1); }
+  const name = String((user && user.name) || (user && user.email) || 'Unknown');
+  const fresh = [];
+  for (const a of c.audit) {
+    if (!a || typeof a !== 'object' || Array.isArray(a)) continue;       // a line is a record, or it is nothing
+    const k = srvAuditSays(a), n = left.get(k) || 0;
+    if (n > 0) { left.set(k, n - 1); continue; }                         // already on file
+    const word = typeof a.user === 'string' ? a.user : '';
+    fresh.push(AUDIT_NOT_A_PERSON.has(word) ? { ...a, at: now(), by: name } : { ...a, at: now(), user: name });
+  }
+  c.audit = sentArr.concat(fresh);
+}
+/* WHO RAISED IT, read off the stored trail as the page's _repairOwner reads it */
+function srvRaiserOf(c) {
+  const e = (Array.isArray(c && c.audit) ? c.audit : []).find(a => a && ['Created', 'Uploaded', 'Migrated'].includes(a.action));
+  const n = e && String(e.user || '');
+  return n && n !== 'System' ? n : '';
+}
+/* THEIR SIGNATURES ON FILE (R5-1): every 'sign' answer the other side gave on a link of this contract, applied or
+   not — the one place a signature of theirs comes from. */
+function srvTheirSignAnswers(contractId) {
+  const out = [];
+  const take = raw => { try { const r = JSON.parse(raw); if (r && r.action === 'sign') out.push(r); } catch (_) {} };
+  try { for (const r of db.prepare('SELECT response FROM shares WHERE contract_id=? AND response IS NOT NULL').all(String(contractId))) take(r.response); } catch (_) {}
+  try { for (const r of db.prepare('SELECT sr.response FROM share_responses sr JOIN shares s ON s.token=sr.token WHERE s.contract_id=?').all(String(contractId))) take(r.response); } catch (_) {}
+  return out;
+}
+const srvSigIsTheirs = x => !!x && (x.party === 'counterparty' || x.party === 'external');
+const srvSigKey = x => `${(x && x.name) || ''}|${(x && x.email) || ''}|${(x && x.at) || ''}`;
+const srvMailOf = x => String((x && x.email) || '').trim().toLowerCase();
 
 // Save ONE contract with its own optimistic-lock version.
 app.put('/api/contracts/:id', auth, editor, (req, res) => {
@@ -5879,6 +5935,123 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
 
   let prev = null;
   if (existing) { try { prev = JSON.parse(existing.json); } catch (_) { prev = null; } }
+
+  /* ---- A STATUS THE PRODUCT KNOWS (R5-11) ---- asked when the save MOVES it */
+  if ((!prev || String(prev.status || '') !== String(c.status || '')) && (prev || (c.status != null && c.status !== '')) && !CONTRACT_STATUSES.includes(String(c.status)))
+    return res.status(400).json({ error: `"${String(c.status).slice(0, 40)}" is not a status a contract can have.` });
+  /* ---- THE AMOUNT IS A NUMBER (R5-14) ---- "36,000,000" read as no number at all, so the approval rules never matched
+     and the signing limit saw no money pass. Asked when the save moves it; a number written as text is stored as one. */
+  {
+    /* a number, or a number written in plain digits — never true, a list, hex or "36,000,000" */
+    const numOk = v => v == null || v === '' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(v));
+    if ((!prev || stable(prev.value) !== stable(c.value)) && c.value != null && c.value !== '') {
+      if (!numOk(c.value) || Number(c.value) < 0)
+        return res.status(400).json({ error: 'The value has to be a number, written without commas or spaces.', valueNotANumber: true });
+      c.value = Number(c.value);
+    }
+    const af = c.amendFacts && typeof c.amendFacts === 'object' ? c.amendFacts : null;
+    if (af && af.value != null && af.value !== '' && (!prev || stable(prev.amendFacts && prev.amendFacts.value) !== stable(af.value))) {
+      if (!numOk(af.value) || Number(af.value) < 0)
+        return res.status(400).json({ error: 'The amendment\'s new value has to be a number, written without commas or spaces.', valueNotANumber: true });
+      c.amendFacts = { ...af, value: Number(af.value) };
+    }
+  }
+  /* ---- THE LIGHT COPY NEVER SAVES OVER THE RECORD (R5-7) ---- the list's copy leaves out the comments, the uploaded
+     file and its read text, the frozen copy's words (HEAVY). A save that arrives without one of them, where the stored
+     record has it and the save names the same file, keeps the stored one — a list row saved back can never wipe it.
+     (signedCopy.text and sealPrep keep theirs below.) */
+  if (prev) {
+    if (c.comments === undefined && Array.isArray(prev.comments) && prev.comments.length) c.comments = prev.comments;
+    const pu = prev.upload, cu = c.upload;
+    if (pu && cu && typeof pu === 'object' && typeof cu === 'object'
+        && String(pu.fileId || '') === String(cu.fileId || '') && String(pu.fileHash || '') === String(cu.fileHash || '')) {
+      const up = { ...cu };
+      for (const k of ['dataUrl', 'extractedText']) if (up[k] === undefined && pu[k] != null) up[k] = pu[k];
+      c.upload = up;
+    }
+    if (prev.execution && c.execution && typeof c.execution === 'object' && c.execution.html === undefined && prev.execution.html
+        && String(prev.execution.at || '') === String(c.execution.at || '')) c.execution = { ...c.execution, html: prev.execution.html };
+  }
+  /* ---- WHO OWNS A CONTRACT IS CHANGED BY ITS OWNER OR AN ADMIN (R5-9, owner 29 Nov 2026: "yes") ----
+     An owner reopens a closed deal (B14) and is mailed its work, so taking the field is taking those. A stored owner
+     moves only by its owner or an admin; a save without one keeps it. A record that has none takes the person who
+     raised it (the trail, as the page's _repairOwner reads it), the person saving where it is still open, or an admin's
+     choice. */
+  if (prev) {
+    const po = prev.owner && (prev.owner.id || prev.owner.name) ? prev.owner : null;
+    const no = c.owner && typeof c.owner === 'object' && (c.owner.id || c.owner.name) ? c.owner : null;
+    const isAdmin = req.user.role === 'admin';
+    if (po && !no) c.owner = po;
+    else if (po && no) {
+      const moved = (po.id && no.id) ? String(po.id) !== String(no.id) : String(po.name || '') !== String(no.name || '');
+      const mine = po.id ? String(po.id) === String(req.user.id) : String(po.name || '') === String(req.user.name || '');
+      if (moved && !isAdmin && !mine)
+        return res.status(403).json({ ownerMove: true,
+          error: `${contractRef(prev)} is ${po.name || 'a colleague'}'s. Only they, or an admin, can hand it to somebody else.` });
+    } else if (!po && no && !isAdmin) {
+      const raiser = srvRaiserOf(prev);
+      const self = no.id ? String(no.id) === String(req.user.id) : String(no.name || '') === String(req.user.name || '');
+      /* the raiser by name, and an id that is theirs (fresh eyes: the raiser's name with one's own id) */
+      const idName = no.id ? ((() => { try { return (db.prepare('SELECT name FROM users WHERE id=?').get(String(no.id)) || {}).name; } catch (_) { return null; } })() || '') : null;
+      const isRaiser = !!raiser && String(no.name || '') === raiser && (idName === null || idName === raiser);
+      if (!(isRaiser || (self && !raiser && prev.status !== 'Declined')))
+        return res.status(403).json({ ownerMove: true,
+          error: `Only an admin can say who owns ${contractRef(prev)}.` });
+    }
+  }
+  /* ---- A SIGNATURE ON FILE STANDS AS FILED (fresh eyes on R5-1) ---- a later save from a copy without the stamp the
+     server gave a pasted code's signature, or one that turned their signature into ours or changed its fingerprint,
+     wrote over it. A signature already stored is put back exactly as stored; taking one away is R5-6's question. */
+  if (prev && Array.isArray(prev.signatures) && Array.isArray(c.signatures)) {
+    const stored = new Map(prev.signatures.filter(Boolean).map(x => [srvSigKey(x), x]));
+    c.signatures = c.signatures.map(x => (x && stored.has(srvSigKey(x))) ? stored.get(srvSigKey(x)) : x);
+  }
+  /* ---- EVERY NEW TRAIL LINE IS STAMPED BY THE SERVER (R5-8) ---- */
+  srvAuditStampNew(prev, c, req.user);
+  /* ---- THEIR SIGNATURE COMES DOWN THEIR LINK (R5-1) ----
+     A signature of theirs, or their route row newly signed, is taken from a save only where the answer they gave on
+     their own link is on file (srvTheirSignAnswers). The one other door is a response code they sent back when their
+     page could not reach us, pasted by one of us (applyResponse, `viaCode`): the server cannot check a code, so it is
+     stored in the name of the person who pasted it and the trail says so. Anything else is somebody typing their mark. */
+  {
+    const had = new Set((Array.isArray(prev && prev.signatures) ? prev.signatures : []).map(srvSigKey));
+    const newTheirs = (Array.isArray(c.signatures) ? c.signatures : []).filter(x => srvSigIsTheirs(x) && !had.has(srvSigKey(x)));
+    const wasRow = new Map((Array.isArray(prev && prev.signerPlan) ? prev.signerPlan : []).filter(Boolean).map(x => [String(x.id != null ? x.id : x.order), x]));
+    const newRows = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(x => x && x.signed && x.party === 'counterparty'
+      && !(wasRow.get(String(x.id != null ? x.id : x.order)) || {}).signed);
+    if (newTheirs.length || newRows.length) {
+      const answers = srvTheirSignAnswers(req.params.id);
+      /* the answer's name, time AND address (fresh eyes: name and time alone let another address through) */
+      const backed = x => answers.some(r => String(r.name || '') === String(x.name || '') && String(r.at || '') === String(x.at || '')
+        && srvMailOf(r) === srvMailOf(x));
+      const codeSigs = [];
+      for (const x of newTheirs) {
+        if (backed(x)) continue;
+        if (x.viaCode === true) { codeSigs.push(x); continue; }
+        return res.status(403).json({ theirSignature: true,
+          error: `${x.name || 'Their'} signature has not come back from their link, so it cannot be recorded here. `
+            + 'The other side signs on the link they were sent; it is filed when they do.' });
+      }
+      for (const rowIn of newRows) {
+        /* the step as STORED says whose it is (fresh eyes: a step's address or name changed in the same save that
+           ticks it); an answer bound to it by its link, else one unbound from the same address (the next step, as
+           srvFileSignature files it), else — no address on either — the step's own name; never the `by` the save wrote */
+        const row = wasRow.get(String(rowIn.id != null ? rowIn.id : rowIn.order)) || rowIn;
+        const sameMan = x => srvMailOf(x) ? srvMailOf(x) === srvMailOf(row) : (!srvMailOf(row) && !!x.name && String(x.name) === String(row.name || ''));
+        const ok = answers.some(r => (r.signerId ? String(r.signerId) === String(row.id) : sameMan(r)))
+          || (Array.isArray(c.signatures) ? c.signatures : []).some(x => srvSigIsTheirs(x) && x.viaCode === true && !had.has(srvSigKey(x)) && sameMan(x));
+        if (!ok)
+          return res.status(403).json({ theirSignature: true,
+            error: `${row.name || 'Their'} step cannot be marked signed here — it is signed on their own link.` });
+      }
+      if (codeSigs.length) {
+        const who = String(req.user.name || req.user.email || '');
+        c.signatures = c.signatures.map(x => codeSigs.includes(x) ? { ...x, enteredBy: { id: String(req.user.id || ''), name: who }, assurance: 'pasted-code' } : x);
+        c.audit = (Array.isArray(c.audit) ? c.audit : []).concat(codeSigs.map(x => ({ at: now(), user: who, action: 'Signature entered',
+          detail: `${who} entered ${x.name || 'their'} signature from a response code they sent back — not received through their link, so HaTi could not check it` })));
+      }
+    }
+  }
 
   /* ---- contractSaveKeepsLocks: WHO IS HOLDING A CLAUSE IS NOT THIS ROUTE'S ----
      `locks` is written by POST /api/contracts/:id/lock and by nothing else, and
@@ -6110,6 +6283,11 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   {
     const was = !!(prev && prev.hold && prev.hold.at);
     const now = !!(c && c.hold && c.hold.at);
+    /* AND THE HOLD'S OWN RECORD — who, when, why — is the same grant's (Deep Check R5-15): a hold rewritten is a
+       hold set anew */
+    if (was && now && stable(prev.hold) !== stable(c.hold) && !mayHoldRow(req.user))
+      return res.status(403).json({ holdDenied: true,
+        error: 'Changing a hold is a permission an admin grants person by person. Ask an admin to tick it for you, or ask them to change it.' });
     if (was !== now && !mayHoldRow(req.user)) {
       return res.status(403).json({
         error: now
@@ -6549,6 +6727,46 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
         signingLocked: true });
   }
 
+  /* ---- A SIGNATURE GIVEN IS TAKEN AWAY ONLY BY STARTING THE SIGNING AGAIN, AND THAT IS AN ADMIN'S (R5-6) ----
+     The page offers the restart to admins alone (ap_restart_admin_only, js/approvals.js), and a signature is
+     evidence; the route above recognised the restart by its result and never asked who. Asked as a difference on a
+     record not yet executed (an executed one is frozen above): any signature or signed step of the stored record
+     that this save takes away. */
+  if (prev && !isExecutedRow(prev)) {
+    const keep = new Set((Array.isArray(c.signatures) ? c.signatures : []).map(srvSigKey));
+    const lostSig = (Array.isArray(prev.signatures) ? prev.signatures : []).some(x => x && !keep.has(srvSigKey(x)));
+    const nowRow = new Map((Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(Boolean).map(x => [String(x.id != null ? x.id : x.order), x]));
+    const lostRow = (Array.isArray(prev.signerPlan) ? prev.signerPlan : []).some(x => x && x.signed
+      && !(nowRow.get(String(x.id != null ? x.id : x.order)) || {}).signed);
+    if (lostSig || lostRow) {
+      const left = (Array.isArray(c.signatures) ? c.signatures : []).length + (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(x => x && x.signed).length;
+      if (left > 0)
+        return res.status(409).json({ signingLocked: true,
+          error: 'A signature already given cannot be taken off on its own. To change who signs or what is signed, an admin starts the signing again, which discards every signature given.' });
+      if (req.user.role !== 'admin')
+        return res.status(403).json({ restartAdminOnly: true,
+          error: 'Starting the signing again throws away the signatures already given, so it is an admin\'s to do. Ask an admin.' });
+    }
+  }
+  /* ---- A STEP OF OURS IS SIGNED BY THE PERSON IT NAMES (R5-4) ----
+     The reserved-step guard below asks only a step that carries a member id; a step of ours named by hand (an
+     address, a name) was ticked signed by anybody. Newly signed, it must name the caller — the address first, else
+     the name — exactly as a signature of ours must (below). */
+  if (Array.isArray(c.signerPlan)) {
+    const was = new Map((Array.isArray(prev && prev.signerPlan) ? prev.signerPlan : []).filter(Boolean).map(x => [String(x.id != null ? x.id : x.order), x]));
+    const me = req.user || {};
+    const other = c.signerPlan.map(x => {
+      if (!x || !x.signed || x.party === 'counterparty' || x.memberId) return null;
+      const st = was.get(String(x.id != null ? x.id : x.order));
+      if (st && st.signed) return null;
+      const row = st || x;    /* the step as stored says whose it is, not what this save renamed it to */
+      const wrong = (srvMailOf(row) && srvMailOf(row) !== srvMailOf(me)) || (String(row.name || '').trim() && String(row.name || '').trim() !== String(me.name || '').trim());
+      return wrong ? row : null;
+    }).find(Boolean);
+    if (other)
+      return res.status(403).json({ reservedFor: other.name || null,
+        error: `That signing step is ${other.name || 'another person'}'s. Only they can sign it.` });
+  }
   if (prev && Array.isArray(prev.signerPlan) && Array.isArray(c.signerPlan)) {
     const was = new Map(prev.signerPlan.map(s => [String(s && s.id || s && s.order), s]));
     const stolen = c.signerPlan.find(s => {
@@ -6587,16 +6805,23 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      carries no address at all the name has to answer, which is weaker and is
      the reason the app writes the address. */
   {
-    const inAppSig = x => x && x.method === 'session-authenticated';
+    /* EVERY SIGNATURE OF OURS, WHATEVER ITS METHOD WORD (Deep Check R5-4, 29 Nov 2026): this asked only
+       'session-authenticated', so the same signature marked 'typed' was stored in a colleague's name. Theirs come
+       down their own link (asked above). */
+    const inAppSig = x => !!x && !srvSigIsTheirs(x);
     const sigKey = x => `${(x && x.name) || ''}|${(x && x.email) || ''}|${(x && x.at) || ''}`;
     const before = new Set((Array.isArray(prev && prev.signatures) ? prev.signatures : []).map(sigKey));
     const added = (Array.isArray(c.signatures) ? c.signatures : [])
       .filter(x => inAppSig(x) && !before.has(sigKey(x)));
     const me = req.user || {};
+    /* THE ADDRESS AND THE NAME BOTH (Deep Check R5-4, fresh eyes): the caller's address with a colleague's name printed
+       on the signature was let through, the address winning */
     const mine = x => {
       const e = String((x && x.email) || '').trim().toLowerCase();
-      if (e) return e === String(me.email || '').trim().toLowerCase();
-      return String((x && x.name) || '').trim() === String(me.name || '').trim();
+      const n = String((x && x.name) || '').trim();
+      if (e && e !== String(me.email || '').trim().toLowerCase()) return false;
+      if (n && n !== String(me.name || '').trim()) return false;
+      return !!(e || n);
     };
     /* The same wall as the public respond route (see sigImageOk): a save that
        ADDS a signature — of any method — must carry a real image or none. */
@@ -6614,6 +6839,21 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     }
   }
 
+  /* ---- A CONTRACT BECOMES SIGNED BY BEING SIGNED (Deep Check R5-2 and R5-13, 29 Nov 2026) ----
+     A save that only said status 'Signed' was stored — no signature, so the signing limit, the streams one may sign
+     in and the check before signing (all asked of a new signature) never ran, and the record was executed for good
+     with nobody's mark. The status moves to Signed only where the signatures say it is done (srvSealWanted: every
+     step of the route, or our mark where there is no route), or the paper was signed outside HaTi (asked at the
+     handover below); a NEW record is born Signed only as an import of paper signed elsewhere. */
+  /* …AND NOT BY A SEAL WORD EITHER (fresh eyes): a hash or an execution stamp written onto a record under review made
+     it "executed" as surely as the status did. Any save that makes the record executed is asked. */
+  if (isExecutedRow(c) && !(prev && isExecutedRow(prev))) {
+    const basis = prev ? (srvSealWanted(c) || !!(c.execution && c.execution.offPlatform && c.execution.method === 'outside'))
+      : (srvBornImported(c) || srvSealWanted(c));
+    if (!basis)
+      return res.status(409).json({ notSigned: true,
+        error: `${prev ? contractRef(prev) : 'A contract'} is signed by its signers, not by its status. Sign it in Before you sign, or file a copy signed elsewhere through the handover.` });
+  }
   /* ---- HOW MUCH THIS PERSON MAY SIGN FOR, GUARDED ON THE WAY IN ----
      Warn before enforce: signCapOn() is a workspace setting that is OFF by
      default, so until an admin turns it on this guard passes everything and the
@@ -6746,14 +6986,14 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      The counterparty's own door is guarded separately at
      POST /api/shares/:token/respond; this is the in-app half, and both ask the
      one function. */
-  if (prev && scGate() !== 'off') {
+  if (scGate() !== 'off') {   /* a NEW record too (Deep Check R5-13): read off what arrives, there being nothing stored */
     if (srvOurSigningAdds(prev, c)) {
       /* WITH ITS SIGNER (4 Oct 2026): the brief that stands for this wording,
          read by the person signing — the card's mandatory last step, now the
          wall's too. The stamp may ride this same save (c.briefRead), so it is
          read from the incoming record over the stored one; it is the signer's
          own claim either way, keyed on facts the server holds. */
-      const refusal = signCheckRefusal(prev, { signer: { who: req.user && req.user.id,
+      const refusal = signCheckRefusal(prev || c, { signer: { who: req.user && req.user.id,
         brief: scBriefOf(req.params.id), briefRead: c.briefRead } });
       if (refusal) return res.status(403).json({ error: refusal, signCheck: true });
     }
@@ -6766,13 +7006,17 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      all once signing has begun, so a route in progress is never stopped half
      way and an inbound signature being applied is never refused by a rule it
      already passed. */
-  if (prev && !saStarted(prev, { responded: srvSaResponded(req.params.id) })) {
+  /* A NEW RECORD IS ASKED TOO (Deep Check R5-13): one born Signed with its maker's signature skipped every rule here,
+     which read only a stored record. Its own facts are what there is; an import of paper signed elsewhere is a
+     filing, not a signing, and is not asked. */
+  if (prev ? !saStarted(prev, { responded: srvSaResponded(req.params.id) }) : !srvBornImported(c)) {
+    const base = prev || c;
     const addsSig = Array.isArray(c.signatures) && c.signatures.length > 0;
-    const was = new Map((Array.isArray(prev.signerPlan) ? prev.signerPlan : []).filter(Boolean).map(x => [String(x.id), x]));
+    const was = new Map((Array.isArray(prev && prev.signerPlan) ? prev.signerPlan : []).filter(Boolean).map(x => [String(x.id), x]));
     const marksRow = (Array.isArray(c.signerPlan) ? c.signerPlan : []).some(x => x && x.signed && !(was.get(String(x.id)) || {}).signed);
-    const seals = c.status === 'Signed' && prev.status !== 'Signed';
+    const seals = c.status === 'Signed' && !(prev && prev.status === 'Signed');
     if (addsSig || marksRow || seals) {
-      const refusal = srvSignApprovalRefusal(prev);
+      const refusal = srvSignApprovalRefusal(base);
       if (refusal) return res.status(403).json({ error: refusal, signApproval: true });
       /* AND THE APPROVAL RULES (27 Sep 2026) — see srvApprovalChainOpenOf. */
       const ruled = srvApprovalChainRefusal(c, prev);
@@ -6781,8 +7025,10 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   }
   /* A STEP'S DECISION IS ITS APPROVER'S (27 Sep 2026) — asked as a difference;
      a save that moves no decision passes untouched. */
-  if (prev) {
-    const bad = srvApprovalDecisionRefusal(prev, c, req.user);
+  /* …and on a NEW record (Deep Check R5-5): a contract was stored carrying the admin's yes, written by an editor —
+     measured against nothing decided, as a record with no stored chain is. */
+  {
+    const bad = srvApprovalDecisionRefusal(prev || {}, c, req.user);
     if (bad) return res.status(403).json({ error: bad, approvalRule: true });
   }
 
@@ -7043,8 +7289,11 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   /* THE COUNTERS ONLY EVER GO UP. A browser that bootstrapped an hour ago
      carries an older count, and taking its word would hand the next file a
      number somebody already has. */
-  if (req.body.uid) setSetting('uid', Math.max(Number(getSetting('uid')) || 100, Number(req.body.uid) || 0));
-  if (req.body.rlUid) setSetting('rlUid', Math.max(Number(getSetting('rlUid')) || 0, Number(req.body.rlUid) || 0));
+  /* …AND ONLY BY A COUNT THAT IS ONE (Deep Check R5-12): 1e999 is JSON's Infinity, stored as null, and the counter
+     read back as its start — it went DOWN. A whole number, and no further than a browser's own count could be
+     ahead (SRV_COUNTER_STEP), raises it; anything else is ignored. */
+  srvCounterRaise('uid', req.body.uid, 100);
+  srvCounterRaise('rlUid', req.body.rlUid, 0);
   /* ---- WHOSE TURN IT IS MAY HAVE JUST CHANGED ----
      Two of the six rungs of the signing ladder land here and nowhere else: a
      route SAVED with an internal signer first (nothing was ever sent for that
@@ -7130,6 +7379,13 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     ...(canViewValues(req.user) ? {} : { signState: srvSignStateTransport(c, signNeeds), ruleState: srvValueRuleState(c, req.user) }) });
 });
 
+const SRV_COUNTER_STEP = 1000;
+function srvCounterRaise(key, asked, start) {
+  const n = Number(asked);
+  if (!Number.isSafeInteger(n) || n <= 0) return;
+  const cur = Number(getSetting(key)) || start;
+  if (n > cur && n <= cur + SRV_COUNTER_STEP) setSetting(key, n);
+}
 const ACTIVATION_EVENTS = ['added', 'scanned', 'sent', 'signed'];
 function logActivation(event, contractId, actor) {
   try {
@@ -7210,6 +7466,12 @@ app.delete('/api/contracts/:id', auth, editor, (req, res) => {
   /* NOTHING ON LEGAL HOLD IS DELETED (piece 10) */
   if (c && c.hold && c.hold.at)
     return res.status(409).json({ legalHold: true, error: `${contractRef(c)} is on legal hold, so it cannot be deleted until the hold is released.` });
+  /* ONLY A DRAFT IS DELETED (Deep Check R5-10, 29 Nov 2026): the page's contractDeletable — Draft or Under Review —
+     is the rule, as this route's own note says; a closed (Declined) deal is a record of a deal that did not happen,
+     and is archived, never deleted. */
+  if (c && !isExecutedRow(c) && c.status !== 'Signed' && !['Draft', 'Under Review'].includes(String(c.status || '')))
+    return res.status(409).json({ notDraft: true,
+      error: `${contractRef(c)} is ${c.status === 'Declined' ? 'closed' : 'not a draft'}, so it cannot be deleted. Only a draft or one in review is deleted; archive it instead.` });
   if (c && (isExecutedRow(c) || c.status === 'Signed')) {
     return res.status(409).json({
       error: `${req.params.id} is executed and cannot be deleted. An executed agreement is a record; archive it or record a termination instead.`,
@@ -25350,11 +25612,19 @@ app.post('/api/password/reset-request', rlReset, async (req, res) => {
 });
 /* Change your own password. Also the route that clears the
    must-change-password flag an admin-created account starts life with. */
-app.post('/api/password/change', auth, (req, res) => {
+/* WRONG GUESSES AT THE CURRENT PASSWORD ARE COUNTED (Deep Check R5-16, 29 Nov 2026): a session somebody else holds
+   could guess the password for ever and take the account. The sign-in's own rule — ten wrong in fifteen minutes,
+   counted per person here (the guesser already holds their session), a right one costs nothing. */
+const RL_PW_CHANGE_WIN = 15 * 60 * 1000;
+const rlPwChangeKey = req => 'u:' + String((req.user && req.user.id) || '');
+const rlPwChange = rateLimit('pwchange', 10, RL_PW_CHANGE_WIN, { countFailuresOnly: true, keyFn: rlPwChangeKey });
+app.post('/api/password/change', auth, rlPwChange, (req, res) => {
   const { current, password } = req.body || {};
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
-  if (!u || !safeEq(hashPw(current || '', u.salt), u.hash))
+  if (!u || !safeEq(hashPw(current || '', u.salt), u.hash)) {
+    rlRecord(rlKeyFor('pwchange', req, rlPwChangeKey), RL_PW_CHANGE_WIN);
     return res.status(400).json({ error: 'Your current password is incorrect' });
+  }
   if (!password || String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
   if (String(password) === String(current)) return res.status(400).json({ error: 'Choose a password you have not used here before' });
   const salt = rid(16);

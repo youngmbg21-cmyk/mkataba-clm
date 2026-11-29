@@ -25,7 +25,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, plantContract } = require('./helpers');
 
 const SERVER_SRC = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
 const PLAYBOOK_SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'playbook.js'), 'utf8');
@@ -446,7 +446,10 @@ describe('F-C — the panel and the chat read the same review', () => {
 
   before(async () => {
     await W.admin.json('/api/settings', { method: 'PUT', body: { playbook: SAVED_PLAYBOOK } });
-    await put('MK-A1', { playbook: REVIEW,
+    /* planted: the server no longer lets a save say this (Deep Check round 5) —
+       a save re-dates a new audit line; this one is a review run on 1 Sep. */
+    const seen = await W.admin.json('/api/contracts/MK-A1');
+    await plantContract(h, W.admin, { ...seen, playbook: REVIEW,
       audit: [{ at: '2026-09-01T09:00:00.000Z', user: 'Amina Otieno',
         action: 'Playbook', detail: 'Reviewed against Supply — 0 deviation(s), 1 missing' }] });
   });

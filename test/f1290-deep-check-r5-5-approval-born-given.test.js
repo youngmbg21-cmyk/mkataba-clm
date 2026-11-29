@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 5 — R5-5 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r5-5-approval-born-given.test.js
+/* DEEP CHECK ROUND 5 — R5-5 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-5-approval-born-given.test.js
    THE PROMISE: an approval step is decided by the approver its rule names, in their own name (srvApprovalDecisionRefusal).
    THE FAULT: that check runs only `if (prev)` — on a contract that already exists. A NEW contract is stored carrying the
    admin's "approved" (no stamp, so it never lapses: srvRuleYesLapsed), and the editor then signs past the rule. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./_r5');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1290-deep-check-r5-steps');
 const RULE = { id: 'big', name: 'Finance director', order: 1, cond: { type: 'value', op: '>=', value: 1000000 }, approver: { role: 'admin' } };
 const yes = () => [{ ruleId: 'big', status: 'approved', by: 'Amina Otieno', at: iso() }];
 let h, W;

@@ -41,7 +41,7 @@
 */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
 const { buildPortal, sharePayloadFor, supplyContract } = require('./portalworld');
 
 const AT = '2026-07-20T09:00:00.000Z';
@@ -76,9 +76,9 @@ describe('F78 — the server closes the link the moment the deal is executed', (
     W = await seedWorkspace(h);
     const live = fixtureContract('MK-X1', 'Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 4800000, 'Under Review');
     await W.admin.json('/api/contracts/MK-X1', { method: 'PUT', body: { contract: live, baseVersion: 0 } });
-    await W.admin.json('/api/contracts/MK-X2', { method: 'PUT', body: { contract: executed(
-      fixtureContract('MK-X2', 'Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 4800000, 'Under Review')),
-      baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, executed(
+      fixtureContract('MK-X2', 'Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 4800000, 'Under Review')));
   });
   after(async () => { await h.stop(); });
 

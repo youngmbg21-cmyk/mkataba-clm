@@ -341,7 +341,9 @@ describe('f375 (7) the server is the wall', () => {
     c = await get(W.unrestricted, 'MK-A2');
     c.status = 'Signed'; c.execution = { method: 'paper', at: new Date().toISOString() };
     r = await put(W.unrestricted, c);
-    assert.equal(r.status, 403, 'a signature on paper is still a signature');
+    /* Deep Check R5-2 (29 Nov 2026): a save that only SAYS it was signed on paper is refused before the approval is
+       asked — a contract is signed by its signatures, and paper signed elsewhere is filed through the handover */
+    assert.ok(r.status === 403 || (r.status === 409 && (r.json.notSigned || r.json.handoverNeeded)), 'a signature on paper is still refused: ' + r.text);
     r = await mkSign(W.unrestricted, 'MK-A2');
     assert.equal(r.status, 409, 'no new signing link');
     assert.equal(r.json.signApproval, true);

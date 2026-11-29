@@ -35,7 +35,7 @@
    sign without signing in. The internal mail carries an ordinary app URL. */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('./helpers');
+const { startHati, seedWorkspace, plantContract } = require('./helpers');
 
 const INT_SUBJECT = /your signature is needed/i;
 
@@ -280,7 +280,7 @@ describe('f185 — the internal turn email', () => {
         { id: 'S1', party: 'internal', name: 'Grace Otieno', memberId: cfoId, email: 'cfo@example.co.ke' },
         { id: 'S2', party: 'counterparty', name: 'Their MD', email: 'md@nordfrakt.se' },
       ]), { status: 'Signed', hash: 'deadbeef' });
-      await put(done);
+      await plantContract(h, W.admin, done);   /* planted: the server no longer lets a save say this (Deep Check round 5) */
       await new Promise(r => setTimeout(r, 200));
       assert.equal((await notices('MK-N8')).length, 0);
       const r = await W.admin.raw('/api/contracts/MK-N8/notify-signer', { method: 'POST',

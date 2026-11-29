@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 5 — R5-4 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r5-4-signing-in-a-colleagues-name.test.js
+/* DEEP CHECK ROUND 5 — R5-4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-4-signing-in-a-colleagues-name.test.js
    THE PROMISE: "a signature made in this app names the person who made it" — nobody signs for a colleague.
    THE FAULT: the guard asks only a signature whose method is 'session-authenticated' (inAppSig) and only a route row that
    carries a memberId (the reserved-step guard). The same signature with method 'typed', or the colleague's route row with no
@@ -6,7 +6,7 @@
    (Round 1 noted the method half for round 7; it is this round's wall.) */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, nameASigner, get, put, iso } = require('./_r5');
+const { startHati, seedWorkspace, nameASigner, get, put, iso } = require('./f1290-deep-check-r5-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

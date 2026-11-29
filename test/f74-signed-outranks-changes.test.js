@@ -25,7 +25,7 @@
 */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, FOLDER_A, Client, nameASigner } = require('./helpers');
+const { startHati, seedWorkspace, FOLDER_A, Client, nameASigner, plantContract } = require('./helpers');
 
 describe('F74 — the dashboard reads the negotiation the room actually writes', () => {
   let h, W;
@@ -44,7 +44,6 @@ describe('F74 — the dashboard reads the negotiation the room actually writes',
      it is replacing — same as the app does. */
   const put = async (c, baseVersion) => W.admin.json('/api/contracts/' + c.id,
     { method: 'PUT', body: { contract: c, ...(baseVersion == null ? {} : { baseVersion }) } });
-  const versionOf = async id => (await W.admin.json('/api/contracts/' + id))._v;
   const payload = c => ({ v: 1, kind: 'hati-share', org: 'Highland Corporate Ltd',
     sharedBy: 'Wanjiru Kamau', at: new Date().toISOString(), docHash: 'h', purpose: 'negotiate',
     contract: { id: c.id, name: c.name, counterparty: c.counterparty, fields: {}, docText: 'x', versions: [] } });
@@ -99,10 +98,10 @@ describe('F74 — the dashboard reads the negotiation the room actually writes',
     await answeredInTheRoom(c);
     assert.equal(await stateOf('MK-R5'), 'changes', 'while it is genuinely open');
 
-    await put({ ...c, status: 'Signed', hash: 'b'.repeat(64),
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await plantContract(h, W.admin, { ...(await W.admin.json('/api/contracts/MK-R5')), status: 'Signed', hash: 'b'.repeat(64),
       signatures: [{ party: 'first', name: 'Wanjiru Kamau', at: new Date().toISOString() },
-        { party: 'counterparty', name: 'Erik Lindqvist', at: new Date().toISOString() }] },
-      await versionOf('MK-R5'));
+        { party: 'counterparty', name: 'Erik Lindqvist', at: new Date().toISOString() }] });
     assert.notEqual(await stateOf('MK-R5'), 'changes',
       'an executed contract is the end of the story — nothing on it is waiting for a decision');
   });

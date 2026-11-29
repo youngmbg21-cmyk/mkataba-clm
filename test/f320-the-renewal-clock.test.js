@@ -41,7 +41,7 @@
    Every send lands on a recording mail stub; nothing reaches a real inbox. */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantContract } = require('./helpers');
 
 const isoDay = off => {
   const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off);
@@ -68,12 +68,13 @@ describe('F320 — the renewal clock and who it tells', () => {
   const about = id => mail.sent.filter(m => (m.subject + ' ' + m.text).includes(id));
   const toOf = id => about(id).map(m => m.to).sort();
 
-  /* One contract, one owner, one expiry that lands exactly on a milestone. */
-  const put = (id, extra) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: Object.assign({
+  /* One contract, one owner, one expiry that lands exactly on a milestone.
+     planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, extra) => plantContract(h, W.admin, Object.assign({
     id, name: 'Distribution — ' + id, counterparty: 'Savannah Consumer Goods Limited',
     status: 'Signed', folder: 'sales', fields: {}, metadata: {},
     audit: [], rounds: [], versions: [], signatures: [], comments: [], obligations: [],
-  }, extra) } });
+  }, extra));
 
   before(async () => {
     h = await startHatiWithMail();
@@ -510,11 +511,21 @@ describe('F320 — a recorded decision stops the sweep, and the server checks wh
     decideBy: expiry, expiry, notice: String(notice),
   }, over);
 
-  const put = (id, extra) => W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: Object.assign({
-    id, name: 'Distribution — ' + id, counterparty: 'Savannah Consumer Goods Limited',
-    status: 'Signed', folder: 'sales', fields: {}, metadata: {},
-    audit: [], rounds: [], versions: [], signatures: [], comments: [], obligations: [],
-  }, extra) } });
+  /* planted: the server no longer lets a save say this (Deep Check round 5) —
+     the signed contract is planted; the renewal decision, the act under test,
+     still arrives through a real save. */
+  const put = async (id, extra) => {
+    const { renewalDecision, ...rest } = extra;
+    await plantContract(h, W.admin, Object.assign({
+      id, name: 'Distribution — ' + id, counterparty: 'Savannah Consumer Goods Limited',
+      status: 'Signed', folder: 'sales', fields: {}, metadata: {},
+      audit: [], rounds: [], versions: [], signatures: [], comments: [], obligations: [],
+    }, rest));
+    const full = await W.admin.json('/api/contracts/' + id);
+    const v = full._v; delete full._v;
+    if (renewalDecision) full.renewalDecision = renewalDecision;
+    return W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: full, baseVersion: v } });
+  };
 
   test('20 an answered renewal stops the decision mail; an unanswered one still fires', async () => {
     const quiet = 'MK-D10', loud = 'MK-D11';

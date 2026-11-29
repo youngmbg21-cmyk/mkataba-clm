@@ -32,7 +32,8 @@ describe('f1105 the chase and the reminders on the server', () => {
     c.obligations = [{ id: 'ob-1', desc: 'Keep the goods insured', due: day(-3), party: 'theirs', status: 'open' },
       { id: 'ob-7', desc: 'Send the stock report', due: day(7), party: 'theirs', status: 'open', remindTheirs: true, remindTo: 'p-peter' },
       { id: 'ob-7b', desc: 'Return the pallets', due: day(7), party: 'theirs', status: 'open' }];
-    await W.admin.json('/api/contracts/MK-RM1', { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    await H.plantContract(h, W.admin, c);
   });
   after(async () => { await h.stop(); });
 

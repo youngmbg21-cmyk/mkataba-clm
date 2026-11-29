@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 5 — R5-1 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r5-1-their-signature-forged.test.js
+/* DEEP CHECK ROUND 5 — R5-1 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check). Run: node --test test/f1290-deep-check-r5-1-their-signature-forged.test.js
    THE PROMISE: the other side signs on their own link (POST /api/shares/:token/respond, behind its code); the server is the wall.
    THE FAULT: PUT /api/contracts/:id takes a signature marked party 'counterparty' from an ordinary save — no link was ever sent —
    and the server then SEALS the contract (srvSealWanted counts the route rows). srvOurSigningAdds skips their marks on purpose
    ("the counterparty's mark arrives down its own link"), and nothing asks whether it did. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./_r5');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1290-deep-check-r5-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

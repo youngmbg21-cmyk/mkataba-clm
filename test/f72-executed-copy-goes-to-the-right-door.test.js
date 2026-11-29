@@ -28,7 +28,7 @@
 */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 
 const APP = 'https://hati-clm.example/';
 
@@ -43,7 +43,8 @@ describe('F72 — an executed copy sends each party to the door that is theirs',
       { party: 'counterparty', name: 'Erik Lindqvist', email: 'erik@nordfrakt.se', at: new Date().toISOString() },
     ],
   });
-  const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c } });
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = c => plantContract(h, W.admin, c);
   const distribute = (id, recipients) => W.admin.json('/api/contracts/' + id + '/distribute',
     { method: 'POST', body: { recipients, appUrl: APP } });
   const mailTo = async addr => {

@@ -10796,7 +10796,11 @@ async function applyResponse(c, r, opts={}){
     c.signatures=c.signatures||[];
     const sig={ form:r.signatureForm||null, image:r.signatureImage||null, imageHash:r.signatureImageHash||null,
       typedName:r.signatureTypedName||null, font:r.signatureFont||null };
+    /* A CODE PASTED BY ONE OF US SAYS SO (Deep Check R5-1, 29 Nov 2026): the server takes their signature from a save
+       only where their link's answer is on file; a code typed into Import is the one other way in, and is stored in
+       the name of the person who pasted it (`viaCode`). The poller applies answers that are on file (background). */
     c.signatures.push({ party:'counterparty', name:r.name, title:r.title||'', email:r.email||'', at:r.at,
+      ...(opts.background ? {} : { viaCode:true }),
       method:r.method||'share-link', verified:r.verified!==false, ip:r.ip||null, ua:r.ua||null, docHash:r.docHash,
       /* W3-3: which rung this was taken at, stamped as the response is
          applied. `verify` is the one-time code they proved against the

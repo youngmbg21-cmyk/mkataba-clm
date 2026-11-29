@@ -155,7 +155,7 @@ READ DOWN THE STRIPE WAY: four figures (`.rd-fig`), "Jambo, in brief" (`hbRdnBri
 - Name via `fileTitleOf`/`srvFileTitleOf`; stored names never rewritten. ONE READER, TWO DOORS: `uploadReadFile` (drop `uploadFromDrop`); creator `submitUpload`. Upload doors → `pdDropDoor`; `openUploadModal` drop hand-off, phone; several files → Import.
 - Structure: `extractWordText` one door; numbering a WALK, never invented (`docxStyleChain`); styled heading that is wording = paragraph (`docxStyledIsWording`). PDFs `extractPdfRich`. Re-read refuses sealed/edited, carries ids (`clauseCarryIds`).
 ## THE LEGAL AND LAUNCH AUDITS' FIXES
-- PUT /api/contracts/:id: `status` in EXECUTED_IMMUTABLE; session signature names caller; parentId/relation a guarded difference; signing cap on max(prev.value, c.value) in BOTH currencies, missing rate REFUSES. `SIGNED_WORDING_FROZEN` on `anySignatureRow`; `recordDrawnPaper`: `PAPER_TERMS_FROZEN` too.
+- PUT /api/contracts/:id: a NEW record asked too; `status` in EXECUTED_IMMUTABLE, Signed only by signing; any signature or step of ours names caller, theirs off their link; trail lines stamped (R5); parentId/relation a guarded difference; signing cap on max(prev.value, c.value) in BOTH currencies, missing rate REFUSES. `SIGNED_WORDING_FROZEN` on `anySignatureRow`; `recordDrawnPaper`: `PAPER_TERMS_FROZEN` too.
 - Jambo's 15-minute limits OFF (`rateLimit` 0: `aiRateLight`/`aiRateDeep`/`aiRateOcr`); daily ceilings stand.
 - `ADMIN_ONLY_USER_FIELDS`; `/api/ai/spend` admin-only; `/api/ai/config` strips byPerson for non-admins. Review and `resolvedBy` walled. Sign-in limiter counts WRONG GUESSES. APP_URL, NODE_ENV=production in render.yaml.
 ## GAP MAP, PHASE 2 AND 3 SERVICES

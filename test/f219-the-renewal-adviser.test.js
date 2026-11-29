@@ -27,7 +27,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startScriptedAi, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, FOLDER_A, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -45,12 +45,13 @@ const tu = input => [{ type: 'tool_use', id: 'tu_rn', name: 'renewal_advice', in
 
 describe('F219 — the adviser, against a real server', () => {
   let ai, h, W;
-  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+  /* planted: the server no longer lets a save say this (Deep Check round 5) */
+  const put = (id, over) => plantContract(h, W.admin, {
     id, name: over.name || ('Renewal fixture ' + id), counterparty: 'Nandi Dairy',
     folder: FOLDER_A, status: 'Signed', fields: {}, metadata: {}, obligations: [],
     audit: [], rounds: [], versions: [], signatures: [], comments: [],
     searchText: 'This supply agreement runs for two years and renews unless either party gives notice. '.repeat(6),
-    ...over } } });
+    ...over });
 
   before(async () => {
     ai = await startScriptedAi();

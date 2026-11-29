@@ -37,6 +37,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 ## THE LEGAL AND LAUNCH AUDITS' FIXES
 - JAMBO'S RATE LIMITS ARE OFF (owner, 11 Nov 2026): `node --test test/f1004-the-jambo-rate-limits-are-off.test.js` (4) — 46 Jambo calls in a row are never refused (red at the parent: 429 at the 41st), the daily request and SPEND ceilings keep their numbers, wrong sign-in guesses are still walled, and both books say what 0 does.
 - f202, f204, f226, f396 (1c), test/audit/* (sim-d-server-attacks: 0 of 18).
+- DEEP CHECK ROUND 5, THE SERVER'S WALL ON SAVING (29 Nov 2026): `node --test test/f1290-deep-check-*.test.js` (17) — their signature only off their link (R5-1), Signed only by signing and no page-made seal (R5-2, R5-3), signing for a colleague (R5-4), a new record's approvals and born-Signed (R5-5, R5-13), restart admin's (R5-6), the light copy kept (R5-7), trail stamped (R5-8), owner (R5-9), delete only drafts, known statuses, counters (R5-10–12), value a number (R5-14), hold record (R5-15), password guesses (R5-16). Each red at the parent.
 
 ## GAP MAP, PHASE 2 AND 3 SERVICES
 - f212–f224.

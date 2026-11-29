@@ -23253,3 +23253,17 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - R5-15 (Small, fresh eyes): the hold guard asks only was !== now; an editor without the grant rewrites hold.at/by/reason. Fix: any change to the hold record asks mayHoldRow. (fe-r5-fresh-eyes 3)
 - R5-16 (Small, fresh eyes): POST /api/password/change answers wrong current passwords without limit. Fix: count them like sign-in (rlAuth's failures). (fe-r5-fresh-eyes 4)
 Not proved: /api/me/totp/disable code guesses unlimited; a rename to a look-alike of a colleague's name.
+
+## Deep Check round 5 — fixed (29 Nov 2026, "Deep Check: fix round 5, yes to R5-8 and R5-9")
+- Fixed R5-1: their signature or step is taken from a save only where their link's answer is on file (name, time, address; a step bound by its link or address); a pasted response code is stored in the paster's name with a trail line (`viaCode`, `enteredBy`).
+- Fixed R5-2, R5-13: a record becomes executed (status, hash or execution stamp) only by its signatures (`srvSealWanted`), an outside handover, or — new — as an import; a new record is asked every signing and approval rule.
+- Fixed R5-3: a page no longer writes a seal; only the signing day is acquirable (reverses f107's Aug pin).
+- Fixed R5-4: every new signature and newly ticked step of ours names the caller — address and name, the stored step's.
+- Fixed R5-5: approval decisions on a new record are the approver's.
+- Fixed R5-6: a signature or signed step is taken away only by a full restart, an admin's.
+- Fixed R5-7: a save missing the light copy's parts (comments, the file, its text, the frozen words) keeps the stored ones.
+- Fixed R5-8 (owner: yes): every new trail line stamped by the server — the saver's name, the server's time; a line known by what it says.
+- Fixed R5-9 (owner: yes): a stored owner moves only by its owner or an admin; a missing one only to its raiser (name and id).
+- Fixed R5-10, R5-11, R5-12, R5-14, R5-15, R5-16: delete only Draft and Under Review; status one of four (emptying refused); counters only up, a safe whole number within 1,000; value a plain number; a hold's record the hold grant's; wrong current passwords counted (10 per 15 minutes, per person).
+- Fixed (fresh eyes on the fixes): the trail repeating on every save; a step ticked by naming another signer; a signature matched without its address; a stored signature rewritten; our address with a colleague's name; a step renamed and ticked in one save; an owner by the raiser's name and one's own id; a hash on a record under review.
+- Tests: f1290-deep-check-* (26). About forty older test files no longer make a signed contract by saying so; they plant it (`plantContract`).

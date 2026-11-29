@@ -10,7 +10,7 @@
    effExpiryReader over every row) mail the master's owner the end date the hidden amendment set. FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_B } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_B, plantContract } = require('./helpers');
 
 let h, W;
 const iso = off => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + off); return d.toISOString().slice(0, 10); };
@@ -27,8 +27,10 @@ before(async () => {
   /* a named colleague files a signed amendment in the PRIVATE stream under it */
   const k = fixtureContract('MK-B3', 'Secret Amendment Zanzibar', 'Kabras Sugar', FOLDER_B, 5000, 'Signed');
   k.parentId = 'MK-A2'; k.relation = 'amendment'; k.expiry = IN90;
-  const r = await W.unrestricted.raw('/api/contracts/MK-B3', { method: 'PUT', body: { contract: k, baseVersion: 0 } });
-  assert.equal(r.status, 200, 'the cross-stream family is filed today: ' + r.text);
+  /* planted: the server no longer lets a save say this (Deep Check round 5) — the signed amendment is state;
+     its one untouched save is still the named colleague's, so the cross-stream filing is still asked of the PUT */
+  const r = await plantContract(h, W.unrestricted, k);
+  assert.equal(r && r.ok, true, 'the cross-stream family is filed today: ' + JSON.stringify(r));
 });
 after(async () => { await h.stop(); });
 

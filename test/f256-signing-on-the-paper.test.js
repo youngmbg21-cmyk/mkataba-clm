@@ -33,7 +33,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildWorld, supplyContract } = require('./world');
-const { startHati, seedWorkspace } = require('./helpers');
+const { startHati, seedWorkspace, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -624,27 +624,29 @@ describe('f256 (11) — the freeze holds and the marks are not it', () => {
   after(async () => { await h.stop(); });
 
   test('a mark may be placed AFTER somebody has signed; the wording may not move', async () => {
+    /* ONE signature, the same object on every save: a signature whose time
+       moved would read as the old one taken off (signingLocked). */
+    const SIG = { name: 'Wanjiku Kamau', at: new Date().toISOString(), method: 'in-app', capacity: 'Director' };
     let r = await put(base());
     assert.equal(r.status, 200, 'the record is filed');
 
     /* One signature — which is what negoWordingFrozen and the server's
        anySignatureRow both read, and the moment the words stop moving. */
-    r = await put(base({ signatures: [{ name: 'Wanjiku Kamau', at: new Date().toISOString(),
-      method: 'in-app', capacity: 'Director' }] }));
-    assert.equal(r.status, 200, 'a signature is recorded');
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    r = await plantContract(h, W.admin, base({ signatures: [SIG] }));
+    assert.equal(r.ok, true, 'a signature is recorded');
+    ver = (await W.admin.json('/api/contracts/MK-SPOT'))._v;
 
     /* THE MARK. Same wording, one place added. */
     r = await put(base({
-      signatures: [{ name: 'Wanjiku Kamau', at: new Date().toISOString(),
-        method: 'in-app', capacity: 'Director' }],
+      signatures: [SIG],
       signSpots: [{ id: 'sp_1', clauseId: 'cl_bbbb2222', signerId: 'r1', kind: 'signature' }] }));
     assert.equal(r.status, 200,
       'placing a mark is not signing, so the wording freeze has nothing to say about it');
 
     /* THE WORDING. Same marks, one word moved. */
     r = await put(base({
-      signatures: [{ name: 'Wanjiku Kamau', at: new Date().toISOString(),
-        method: 'in-app', capacity: 'Director' }],
+      signatures: [SIG],
       signSpots: [{ id: 'sp_1', clauseId: 'cl_bbbb2222', signerId: 'r1', kind: 'signature' }],
       redlineText: '<h1 data-clause-id="cl_aaaa1111">One</h1><p>The first clause, rewritten.</p>'
         + '<h2 data-clause-id="cl_bbbb2222">Two</h2><p>The second clause.</p>' }));
@@ -672,9 +674,10 @@ describe('f256 (11) — the freeze holds and the marks are not it', () => {
       fields: {}, metadata: {}, obligations: [], audit: [], rounds: [], versions: [],
       signatures: [{ name: 'Wanjiku Kamau', at: new Date().toISOString(), method: 'in-app' }],
       comments: [] };
-    let r = await W.admin.raw('/api/contracts/MK-SEALED', { method: 'PUT', body: { baseVersion: 0, contract: sealed } });
-    assert.equal(r.status, 200, 'the sealed record is filed');
-    r = await W.admin.raw('/api/contracts/MK-SEALED', { method: 'PUT', body: { baseVersion: r.json.version,
+    /* planted: the server no longer lets a save say this (Deep Check round 5) */
+    const planted = await plantContract(h, W.admin, sealed);
+    assert.equal(planted.ok, true, 'the sealed record is filed');
+    const r = await W.admin.raw('/api/contracts/MK-SEALED', { method: 'PUT', body: { baseVersion: (await W.admin.json('/api/contracts/MK-SEALED'))._v,
       contract: { ...sealed, signSpots: [
         { id: 'sp_1', clauseId: 'cl_aaaa1111', signerId: 'r1', kind: 'signature' },
         { id: 'sp_2', clauseId: 'cl_aaaa1111', signerId: 'r2', kind: 'initial' }] } } });

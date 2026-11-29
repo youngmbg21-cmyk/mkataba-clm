@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 5 — fresh eyes' own findings (found 29 Nov 2026, not yet fixed).
-   Run: node --test test/deep-check/fe-r5-fresh-eyes.test.js
+/* DEEP CHECK ROUND 5 — fresh eyes' own findings (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 5"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1290-deep-check-fe-r5-fresh-eyes.test.js
    R5-13: a NEW contract stored already Signed, with the maker's own signature, past an open approval rule — every check that
           reads the stored record runs only `if (prev)` (same root as R5-5).
    R5-14: a value sent as text with commas ('36,000,000') reads as NaN: the approval rule never matches and the signing limit
@@ -9,7 +9,7 @@
    R5-16: POST /api/password/change answers wrong guesses at the current password for ever (no limit, no count). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./_r5');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1290-deep-check-r5-steps');
 const RULE = { id: 'big', name: 'Finance director', order: 1, cond: { type: 'value', op: '>=', value: 1000000 }, approver: { role: 'admin' } };
 const mySig = () => [{ party: 'internal', name: 'Unrestricted Legal', email: 'everything@example.co.ke', at: iso(), method: 'session-authenticated', form: 'typed' }];
 let h, W;
