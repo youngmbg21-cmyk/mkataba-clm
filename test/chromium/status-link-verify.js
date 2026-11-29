@@ -50,7 +50,9 @@ const DEAL = {
       clauseLabel: '9. Liability Cap', kind: 'edit', changeType: 'edit', author: SECRET.author,
       createdAt: iso(-3), seq: 2 },
   ],
-  negotiation: { round: 2, rounds: [{ n: 1, at: iso(-4), changes: [] }] },
+  /* turnAt: the open point WENT to them (Deep Check R3, 29 Nov 2026: the public page shows only what has gone — dsShownOf —
+     so an ask never handed over is ours alone, and the owner's tab and the public page would rightly disagree on it) */
+  negotiation: { round: 2, rounds: [{ n: 1, at: iso(-4), changes: [] }], turnAt: iso(-2) },
   review: { by: SECRET.reviewer, at: iso(-2), open: ['CHG-2'] },
   thread: [{ id: 'm1', at: iso(-2), who: SECRET.reviewer, visibility: 'internal',
     text: 'Hold until ' + SECRET.word + ' confirms.' }],
