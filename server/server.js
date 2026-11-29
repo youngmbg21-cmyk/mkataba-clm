@@ -19216,6 +19216,8 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
   const note = clean(b.note);
   if (note.length > PASS_NOTE_MAX) return res.status(400).json({ error: `The note is ${note.length} characters; it holds ${PASS_NOTE_MAX}.`, why: 'note-cap', max: PASS_NOTE_MAX });
   const review = !!b.review;
+  /* B-10: the handover pack is said as one (subject, line, the colleague's row); any other word is no kind */
+  const what = b.what === 'handover' ? 'handover' : null;
   const cName = c.name || req.params.id;
   const ref = clean(c.contractNo || req.params.id).slice(0, 40);
   const link = contractUrl(req, req.params.id, 'terms');
@@ -19225,7 +19227,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
     /* ONE LETTER, BOTH HOSTS (js/sharemail.js passMailOf): the send screen
        draws these words and this route mails them */
     const M = passMailOf({ t: (k, v) => tFor(L, k, v), sender: req.user.name || '', title: req.user.title || '',
-      org: (getSetting('org') || {}).name || '', recName: u.name || '', ref, cName, note, review, link, fromJambo: !!b.fromJambo });
+      org: (getSetting('org') || {}).name || '', recName: u.name || '', ref, cName, note, review, link, fromJambo: !!b.fromJambo, what });
     r3 = await sendEmail(to, M.subject, M.body, `pass: ${req.params.id} -> ${to}`, { html: M.html });
   }
   const mail = r3 ? mailReport(r3) : { emailSent: false };
@@ -19237,7 +19239,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
     const cj = JSON.parse((now0 && now0.json) || row.json) || {};
     if (!cj.id) cj.id = req.params.id;
     ask = askOpen(cj, { kind: 'look', of: [String(req.params.id)], by: { id: String(req.user.id), name: req.user.name || '' },
-      to: { id: String(u.id), name: u.name || '' }, note: note || null, stamp: { review } });
+      to: { id: String(u.id), name: u.name || '' }, note: note || null, stamp: what ? { review, what } : { review } });
     /* A trail line is a RECORD, so it is kept in English (the trail's own
        rule); the browser's History tab draws it as it draws every line. */
     const how = !r3 ? 'no email address on file; it is in their list in HaTi'

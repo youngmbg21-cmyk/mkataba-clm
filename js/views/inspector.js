@@ -544,7 +544,7 @@ function insNeedWords(c, it){
   const cp = c.counterparty || i18t('ng_door_them');
   if (it.kind === 'look'){
     const d = _insDaysSince(it.at);
-    return Object.assign({ title: i18t(it.review ? 'ins_need_look_review' : 'ins_need_look', { who: it.who || '' }) },
+    return Object.assign({ title: i18t(it.handover ? 'ins_need_look_handover' : it.review ? 'ins_need_look_review' : 'ins_need_look', { who: it.who || '' }) },
       lineOf([it.note ? bit('\u201c' + it.note + '\u201d', false) : null,
         d == null ? null : bit(i18t('ins_need_waiting', { days: _insDaysWord(d) }), !!it.urgent)]));
   }

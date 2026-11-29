@@ -758,6 +758,18 @@ function ndWaitedDays(c, it){
   }
   return null;
 }
+/* B-16 (29 Nov 2026): A BELL ROW WAITS TOO — an approval or details row that came from the bell (no checklist row covers
+   it) had no wait, so its Waited cell stood empty beside rows that said "today": its own time where it carries one, else
+   the one reading the checklist's rows use (ndWaitedDays: the ask's time, else the day the contract was raised) */
+const ND_AL_WAITS = ['approval', 'look-wait', 'details', 'mailroom'];
+function ndAlAge(a){
+  if (!a) return null;
+  if (a.at) return _ndAge(a.at);
+  if (!ND_AL_WAITS.includes(a.kind) || !a.id || typeof getContract !== 'function') return null;
+  const c = getContract(a.id); if (!c) return null;
+  let d = null; try { d = ndWaitedDays(c, { kind: ND_AL_KIND[a.kind] === 'approval' ? 'approval' : 'details' }); } catch (_){ d = null; }
+  return d;
+}
 function ndAgeOf(y){
   if (y.k === 'c') return y.x && y.x.age != null ? y.x.age : (y.x && typeof ndWaitedDays === 'function' ? ndWaitedDays(y.x.c, y.x.it) : null);
   if (y.k === 'req') return _ndAge(y.r && y.r.createdAt);
@@ -803,7 +815,7 @@ function ndRead(){
   AL.work.forEach(a => { if (ndAlCovered(a, rows, P, !!(S || R0.length))) return;
     const key = ndAlKey(a); if (seen.has(key)) return; seen.add(key);
     const lateBy = a.kind === 'obligation' && Number(a.days) < 0 ? -Number(a.days) : null;
-    you.push({ g: 'you', key, kind: ND_AL_KIND[a.kind] || 'ask', al: a, n: 1, late: a.late ? 1 : 0, age: lateBy }); });
+    you.push({ g: 'you', key, kind: ND_AL_KIND[a.kind] || 'ask', al: a, n: 1, late: a.late ? 1 : 0, age: lateBy != null ? lateBy : ndAlAge(a) }); });
   const mailOff = AL.work.find(a => a.kind === 'email-off') || null;
   const R = mailOff ? R0.filter(x => !(x && x.key === 'panel:mail')) : R0;
   if (S) you.push({ g: 'you', key: 'setup', kind: 'ask', setup: S, n: 1, late: 0, age: null });
@@ -1478,7 +1490,7 @@ if (typeof document !== 'undefined' && !window._cnWired){
   });
 }
 
-Object.assign(window, { dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
+Object.assign(window, { ndAlAge, ND_AL_WAITS, dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
   deskShellOn, DK_KEY, DK_RECENT, DK_SETTLE_MS, deskKeyNow, deskTabLabel, deskPageName, deskSheetUp, deskSheetFrom, deskSheetBackTo, deskTabsSync, deskRecentRows, deskRecentHtml, deskBarPaint, deskRecentToggle, deskBackTarget, deskGoBack, deskTabOpen, deskTabClose, deskGoCounter, dkHomeHere, DK_HOME_KEY,
   ndRowGo, cnCompanyGo, ND_PAGE, ND_BUNDLE_MIN, ND_MERGE, ND_KINDS, ND_NEWS, ndIsNews, ndAlerts, ndAlCovered, ndPieces, ndJamboFor, ndRead, ndOnBoard, ndWaitCounts, ndParts, ndSumWords, ndAvHtml, ndSapKeyOf, ndSapMarkHtml, ndKindOfRow, ndKindHtml, CN2_RANK, cn2Rows, cn2Say, cn2Greet, cn2Name, cn2QuoteOf, cn2QuoteHtml, ndWaitedDays, ndPanelHtml, ndBellNlHtml, ndTintOf, ndBoardHtml, ndBoardRowsHtml, ndRowsRepaint, ndShow, ndOpenBoard, ndPlace, ndPlacePut, ndBundleGo, ndFolded, ndFoldSet, ndFoldArrowHtml, ndFoldBtnHtml, ndFoldApply,
   CN_ROWS, counterNeedsCount });

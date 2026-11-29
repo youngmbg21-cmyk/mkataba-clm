@@ -2869,10 +2869,11 @@ function negoCommitBody(c, body){
   /* the answers Fill in kept travel and are sealed with the wording (negoFillsBody) */
   body = negoFillsBody(c, body);
   const wasRich = !!(window.isRich && isRich(c.format) && c.redlineText != null);
-  const text = window.richToText ? richToText(body) : '';
+  let text = window.richToText ? richToText(body) : '';
   if (wasRich){
     c.redlineText = window.sanitizeRich ? sanitizeRich(body) : body;
   } else {
+    text = negoTextKeepsGaps(c.redlineText, body, text);
     c.redlineText = text;
   }
   if (c.upload && window.isUpload && window.isUpload(c)){
@@ -2880,6 +2881,24 @@ function negoCommitBody(c, body){
     c.upload.textChars = text.length;
   }
   return { flattened: false, text };
+}
+/* A PLAIN-TEXT CONTRACT KEEPS THE EMPTY LINE BETWEEN ITS CLAUSES (29 Nov 2026, found while fixing B-19): the rich body is
+   read back to text one line a block, so every save (an accepted change, a fill-in answer) closed "…\n\n2. Payment" up
+   to "…\n2. Payment". A heading that stood after an empty line in the stored words stands after one again; nothing else
+   moves, and a contract written without those lines gains none */
+function negoTextKeepsGaps(was, body, text){
+  try {
+    const prev = String(was || '').split('\n');
+    const gapBefore = new Set(prev.map((l, i) => (i > 0 && !prev[i - 1].trim() && l.trim()) ? l.trim() : null).filter(Boolean));
+    if (!gapBefore.size || typeof document === 'undefined') return text;
+    const d = document.createElement('div'); d.innerHTML = String(body || '');
+    const heads = new Set([...d.querySelectorAll('[data-clause-id]')].map(h => String(h.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean));
+    const out = [];
+    String(text || '').split('\n').forEach((l, i) => { const t = l.trim();
+      if (i > 0 && heads.has(t) && gapBefore.has(t) && out.length && out[out.length - 1].trim()) out.push('');
+      out.push(l); });
+    return out.join('\n');
+  } catch (_){ return text; }
 }
 /* Kept for callers that still speak text (the round model). */
 function negoCommitText(c, text){

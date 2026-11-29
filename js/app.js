@@ -2847,7 +2847,7 @@ function buildAlerts(){
       let mine=[]; try{ mine=asksLookFor(c, meL)||[]; }catch(_){ mine=[]; }
       if(!mine.length) return;
       const a=mine[mine.length-1];
-      push('look',c,i18t(a.stamp&&a.stamp.review?'al_look_review':'al_look',{ who:(a.by&&a.by.name)||'' }),
+      push('look',c,i18t(a.stamp&&a.stamp.what==='handover'?'al_look_handover':a.stamp&&a.stamp.review?'al_look_review':'al_look',{ who:(a.by&&a.by.name)||'' }),
         ()=>{ openWorkspace(c.id); if(window.roomGoTab) try{ roomGoTab(getContract(c.id)||c,'terms'); }catch(_){} },
         a.note?{ sub:'\u201c'+a.note+'\u201d' }:null);
     });
