@@ -1791,12 +1791,17 @@ function srvReviewValueMet(c, g) {
    or their own signing limit — it drew no step and a live Sign the server then refused. The server measures the
    stored record and sends the ANSWERS, never the figure: which value rules apply, whether the review applies by
    value, and whether this reader's own limit is passed ('over', 'norate' or nothing). Transport, never record. */
-function srvValueRuleState(c, user) {
-  const rules = srvApprovalRules().filter(r => r && r.id != null && r.cond && r.cond.type === 'value' && srvRuleMatches(r, c)).map(r => String(r.id));
-  const g = rvGateCfg();
+/* the settings it reads, once per answer (a list asks it of every row) */
+function srvValueRuleCtx() {
+  return { rules: srvApprovalRules().filter(r => r && r.id != null && r.cond && r.cond.type === 'value'), g: rvGateCfg(), gate: scGate(), capOn: signCapOn() };
+}
+function srvValueRuleState(c, user, cx) {
+  const X = cx || srvValueRuleCtx();
+  const rules = X.rules.filter(r => srvRuleMatches(r, c)).map(r => String(r.id));
+  const g = X.g;
   const out = { rules, review: !!(g.on && g.when === 'value' && srvReviewValueMet(c, g)) };
-  if (scGate() !== 'off' && srvValueRowOpen(c)) out.valueRow = true;
-  if (signCapOn() && user && user.role !== 'admin') {
+  if (X.gate !== 'off' && srvValueRowOpen(c)) out.valueRow = true;
+  if (X.capOn && user && user.role !== 'admin') {
     const cap = signCapOfRow(user), cv = srvApprovalValueView(c);
     if (cap.answered && cap.limit != null && cv && cv.valueType !== 'none' && Number(cv.value) > 0) {
       const h = fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} });
@@ -4798,6 +4803,7 @@ function srvListDecorate(dbRows, user) {
   const money = canViewValues(user);
   const moneyKeys = money ? null : moneyFieldKeys();
   const saUsers = srvSaUsers();
+  const vrc = money ? null : srvValueRuleCtx();
   const rows = dbRows
     .map(r => { const c = JSON.parse(r.json); c._v = r.version;
       /* APPROVAL BEFORE SIGNING rides the list too (23 Sep 2026), read off
@@ -4807,7 +4813,7 @@ function srvListDecorate(dbRows, user) {
       const x = HEAVY(money ? c : maskContractValues(c, moneyKeys));
       x._signNeeds = needs;
       if (!money && needs.length) x._signState = srvSignStateTransport(c, needs);
-      if (!money) x._ruleState = srvValueRuleState(c, user);
+      if (!money) x._ruleState = srvValueRuleState(c, user, vrc);
       return x; });
   /* ---- WHETHER COPILOT HAS READ THIS ONE (24 Aug 2026) ----
      The home page's coverage tile counts the live agreements Copilot has been
@@ -10819,13 +10825,18 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
   // out of scope reads exactly like "does not exist", as on every contract route
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) {}
-  const body = (typeof text === 'string' && text.trim()) ? text : contractFullBodyFor(full, canViewValues(req.user));
+  /* ONE BRIEF A CONTRACT, ONE FINGERPRINT (fresh eyes on Deep Check R4-1): the cache is keyed on the whole record's
+     text whoever presses; a presser without money rights has the model read the record with its money taken out, so
+     the two readers no longer overwrite each other's brief */
+  const given = (typeof text === 'string' && text.trim()) ? text : '';
+  const body = given || contractFullBody(full);
+  const toModel = given || contractFullBodyFor(full, canViewValues(req.user));
   if (!body || body.trim().length < 120) return res.status(400).json({ error: 'There is no wording to brief yet' });
   // The cache key is a hash of EXACTLY the text that was read — this route's
   // own promise, three comments above. Clip once, hash and send the same value:
   // hashing a different slice than was sent means a change past the cut never
   // refreshes the brief.
-  const sent = aiDocText(req, body);
+  const sent = aiDocText(req, body), sentToModel = toModel === body ? sent : aiDocText(req, toModel);
   const inputHash = sha(sent);
   const prev = db.prepare('SELECT json FROM briefs WHERE contract_id=?').get(String(id));
   if (prev && !force) {
@@ -10879,7 +10890,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
     },
   };
   const J = orgJx();
-  const prompt = `You are explaining a contract to a business owner who has no lawyer, under ${J.adjective} law. Read the DOCUMENT and return a short cover memo via contract_brief. ${AI_PLAIN_WORDS_RULE} Plain, everyday sentences — any unavoidable legal term gets an immediate plain explanation. Only state what the wording actually says: never invent, never guess, and never propose new wording — this is a reading aid, not a redraft. Keep every monetary amount in the money section only. If something is unusual for this kind of contract, say so plainly; if nothing is, return an empty unusual list. For every watchout and every unusual term, add one plain sentence saying WHY it is worth a look — the practical consequence for the reader, never whether to sign — and quote the wording it rests on where there is one. Give every watchout and every unusual term a short title of two to six words that names it. Mark each one "wording": true only if dealing with it would mean changing the contract's wording or adding wording to it; false if it is a step outside the contract, a box to fill, or simply a fact worth knowing.\n\nDOCUMENT:\n${sent}`;
+  const prompt = `You are explaining a contract to a business owner who has no lawyer, under ${J.adjective} law. Read the DOCUMENT and return a short cover memo via contract_brief. ${AI_PLAIN_WORDS_RULE} Plain, everyday sentences — any unavoidable legal term gets an immediate plain explanation. Only state what the wording actually says: never invent, never guess, and never propose new wording — this is a reading aid, not a redraft. Keep every monetary amount in the money section only. If something is unusual for this kind of contract, say so plainly; if nothing is, return an empty unusual list. For every watchout and every unusual term, add one plain sentence saying WHY it is worth a look — the practical consequence for the reader, never whether to sign — and quote the wording it rests on where there is one. Give every watchout and every unusual term a short title of two to six words that names it. Mark each one "wording": true only if dealing with it would mean changing the contract's wording or adding wording to it; false if it is a step outside the contract, a box to fill, or simply a fact worth knowing.\n\nDOCUMENT:\n${sentToModel}`;
   try {
     /* ---- ROOM FOR THE ANSWER THIS SCHEMA ASKS FOR ---- (owner-reported 10 Sep 2026)
        "The brief is written and readable; refresh and the card is back to Not
@@ -10972,6 +10983,14 @@ function colMayUnkeep(req, r) {
   const me = String(req.user.id);
   return req.user.role === 'admin' || String(r.created_by || '') === me || String(r.kept_by || '') === me;
 }
+/* Does a kept answer state a figure the money-free text it would be read from does not hold? (its words or its quote
+   carry an amount, and the quote is not in that text) */
+function colAnswerOwesMoney(r, sent) {
+  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { return false; }
+  const said = [a.answer, a.quote].filter(x => typeof x === 'string' && x).join(' ');
+  if (!said || historyLineMoneyless(said) === said.trim() && !/\d{5,}/.test(said)) return false;
+  return !(typeof a.quote === 'string' && a.quote.length >= 12 && String(sent || '').includes(a.quote));
+}
 function colAnswerOut(r) {
   let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) {}
   return { ...a, checked: r.checked_at ? { by: r.checked_name || '', id: r.checked_by || '', at: r.checked_at } : null };
@@ -10981,9 +11000,11 @@ function colAnswerOut(r) {
    template exists only where it is drawn, so the browser sends that drawing
    (`texts[id]`, the brief's own `text`). aiDocText clips at the one ceiling
    and says so. `has` is false where there is no wording at all. */
-/* `money` false (a reader without can_view_values, Deep Check R4-1): `sent` — what the model reads — is the record
-   with its money taken out; `text` stays the whole record's, so an answer is kept and found stale by one fingerprint
-   whoever asked. */
+/* DISCOVER READS THE PAPER, NOT OUR RECORD'S FIGURES (Deep Check R4-1 and its fresh eyes, 29 Nov 2026): `sent` — what
+   the model reads — is the record with its money taken out FOR EVERYONE, because an answer is kept per question and
+   contract and served to every reader, one without money rights too; a figure on the paper is still read from the
+   paper. `text` stays the whole record's, so an answer is kept and found stale by one fingerprint whoever asked.
+   `money` is kept for the callers' symmetry. */
 function colWording(req, full, given, money) {
   const stored = !!(full.redlineText && String(full.redlineText).trim()) || !!(full.upload && full.upload.extractedText);
   const g = typeof given === 'string' ? given.trim() : '';
@@ -10991,7 +11012,7 @@ function colWording(req, full, given, money) {
   const tail = drawn ? '\n\n' + g : '';
   const body = contractFullBody(full) + tail;
   const text = aiDocText(req, body);
-  const sent = money === false ? aiDocText(req, contractFullBodyFor(full, false) + tail) : text;
+  const sent = aiDocText(req, contractFullBodyFor(full, false) + tail);
   return { text, sent, has: stored || drawn, capped: body.length > aiDocChars() };
 }
 const colTexts = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
@@ -11391,7 +11412,9 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
     const hash = sha(w.text), need = [];
     for (const a of asks) {
       const prev = db.prepare('SELECT * FROM column_answers WHERE ask_id=? AND contract_id=?').get(a.id, id);
-      if (prev && prev.input_hash === hash && !b.force) { byAsk[a.id][id] = colAnswerOut(prev); cached++; }
+      /* an answer kept before Discover read money-free may carry a figure from our record, not the paper: for a reader
+         without money rights it is read again (money-free, and kept for everyone) rather than served (R4-1) */
+      if (prev && prev.input_hash === hash && !b.force && !(colAnswerOwesMoney(prev, sent) && !canViewValues(req.user))) { byAsk[a.id][id] = colAnswerOut(prev); cached++; }
       else need.push(a);
     }
     if (need.length) todo.push({ id, full, sent, hash, capped: w.capped, asks: need });
@@ -14331,7 +14354,15 @@ function copilotList(ctx, filter = {}) {
   if (filter.folder) cs = cs.filter(c => (c.folder || '') === filter.folder);
   // A minimum-value filter is itself a way to read values by binary search, so
   // it is ignored (not rejected) for a caller who may not see them.
-  if (ctx.money && Number(filter.minValue) > 0) cs = cs.filter(c => Number(c.value || 0) >= Number(filter.minValue));
+  /* "at least this much, in the workspace currency" (the tool's own words) is measured converted (fxHome), a salary is
+     not deal value, and a currency with no rate on file is left out and COUNTED, never guessed (fresh eyes on R4-8) */
+  let minLeftOut = 0;
+  if (ctx.money && Number(filter.minValue) > 0) cs = cs.filter(c => {
+    if (fxIsPay(c)) return false;
+    const h = fxHome({ value: Number(c.value) || 0, metadata: c.metadata || {} });
+    if (h.missing) { minLeftOut++; return false; }
+    return h.v >= Number(filter.minValue);
+  });
   if (Number(filter.expiringWithinDays) > 0) {
     const h = Number(filter.expiringWithinDays);
     cs = cs.filter(c => { const d = copilotDaysUntil(c.expiry); return c.expiry && c.status !== 'Declined' && d != null && d >= 0 && d <= h; });
@@ -14351,6 +14382,7 @@ function copilotList(ctx, filter = {}) {
     return row;
   });
   const out = { total: cs.length, offset: off, shown: shown.length, nextOffset: off + shown.length < cs.length ? off + shown.length : null, truncated: off + shown.length < cs.length, contracts: shown };
+  if (minLeftOut) out.minValueNoRate = { count: minLeftOut, note: 'Contracts in a currency with no exchange rate on file could not be measured against minValue and were left out; say so.' };
   /* THE TOTAL IS CONVERTED HERE, over the WHOLE filtered set (not the 40
      shown), so the model never adds anything itself; what had no rate is
      counted per currency and said. The wall holds: neither key travels to a
@@ -29227,7 +29259,7 @@ async function questionAlertsOnce() {
       const hash = sha(wd.text);
       const prev = db.prepare('SELECT * FROM column_answers WHERE ask_id=? AND contract_id=?').get(ask.id, row.id);
       let a = null;
-      if (prev && prev.input_hash === hash) { a = colAnswerOut(prev); res.cached++; }
+      if (prev && prev.input_hash === hash && !(colAnswerOwesMoney(prev, wd.sent) && !canViewValues(u))) { a = colAnswerOut(prev); res.cached++; }
       else {
         if (stop || (stop = aiCeilingNow())) { miss('ceiling'); continue; }
         const key = aiKey();

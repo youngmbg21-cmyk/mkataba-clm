@@ -3044,7 +3044,11 @@ function _localToolRun(name,a){
       if(a.where&&typeof graphWhereIds==='function'){ const ids=graphWhereIds(a.where); if(ids) { const keep=new Set(ids); l=l.filter(c=>keep.has(c.id)); } }
       if(a.status) l=l.filter(c=>(c.status||'')===a.status);
       if(a.folder) l=l.filter(c=>(c.folder||'')===a.folder);
-      if(Number(a.minValue)>0) l=l.filter(c=>Number(c.value||0)>=Number(a.minValue));
+      /* the server's twin (copilotList): converted, no salary, no rate = left out and counted */
+      let minLeftOut=0;
+      if(Number(a.minValue)>0) l=l.filter(c=>{ if(typeof fxIsPay==='function'&&fxIsPay(c)) return false;
+        const h=(typeof fxHome==='function')?fxHome(c):{ v:Number(c.value||0), missing:false };
+        if(h.missing){ minLeftOut++; return false; } return h.v>=Number(a.minValue); });
       if(Number(a.expiringWithinDays)>0) l=l.filter(c=>{ const d=c.expiry?_daysTo(c.expiry):null; return c.expiry&&c.status!=='Declined'&&!c.archived&&d!=null&&d>=0&&d<=Number(a.expiringWithinDays); });
       /* The cap is a fact the model must be handed, not a silent trim: forty
          rows with no total reads as "forty contracts", and the model reported
@@ -3053,6 +3057,7 @@ function _localToolRun(name,a){
       const off=Math.max(0,Math.floor(Number(a.offset)||0));
       const rows=l.slice(off,off+40).map(c=>({id:c.id,name:c.name,counterparty:c.counterparty||'',folder:c.folder||'',status:c.status||'',value:Number(c.value)||0,..._localMoneyOf(c),expiry:c.expiry||'',daysUntilExpiry:c.expiry?_daysTo(c.expiry):null,openFindings:(c.scan&&typeof openFindings==='function')?openFindings(c).length:0}));
       const out={ total:l.length, offset:off, shown:rows.length, nextOffset:off+rows.length<l.length?off+rows.length:null, truncated:off+rows.length<l.length, contracts:rows };
+      if(minLeftOut) out.minValueNoRate={ count:minLeftOut, note:'Contracts in a currency with no exchange rate on file could not be measured against minValue and were left out; say so.' };
       /* The total is converted HERE over the whole filtered set, and what had
          no rate is counted — the model never adds anything itself. */
       out.homeCurrency=jxCurrency();

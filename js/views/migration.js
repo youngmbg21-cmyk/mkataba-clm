@@ -950,7 +950,7 @@ function migExportSheet(){
   const body=rows.map(c=>{ const m=c.metadata||{}, conf=m.confidence||{};
     const low=Object.keys(conf).filter(k=>conf[k]==='low').join('; ');
     return [(window.contractRef?contractRef(c):c.id), c.upload&&c.upload.fileName||'', c.name, c.counterparty||'', m.contractType||'',
-      FOLDERS[c.folder]?.name||'', statusLabel(c.status), ...(money?[(isMonetary(c)&&Number(c.value)>0)?Number(c.value):'', (isMonetary(c)&&Number(c.value)>0)?((typeof contractCurrency==='function')?contractCurrency(c):(m.currency||'')):'']:[]),
+      FOLDERS[c.folder]?.name||'', statusLabel(c.status), ...(money?[(isMonetary(c)&&Number(c.value)>0)?Number(c.value):'', (isMonetary(c)&&Number(c.value)>0)?(m.currency||''):'']:[]),
       m.effectiveDate||'', m.expiryDate||c.expiry||'', m.renewalType||'', m.noticePeriodDays||'',
       m.governingLaw||'', m.paymentTerms||'', m.category||'', m.retentionPct||'', m.retentionReleaseDays||'',
       m.warrantyMonths||'', m.liabilityCapped||'', m.priceReview||'',

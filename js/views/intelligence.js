@@ -10288,13 +10288,19 @@ function igExplainCard(id){
 /* A map answer's set as a file: reference, name, counterparty, stage, value
    (in the contract's own currency, and only where money may be seen). Built
    here from the record; nothing is sent anywhere. */
+/* the money cells of the Explorer's export, as every export writes them (csvMoneyCells): the figure as written with its
+   own currency, and a salary left out — it is not deal value (fxIsPay; fresh eyes on Deep Check R4-11) */
+function igExportMoney(c){
+  const none=(typeof isMonetary==='function'&&!isMonetary(c))||!(Number(c.value||0)>0)||(typeof fxIsPay==='function'&&fxIsPay(c));
+  return none?['','']:[Number(c.value), (typeof contractCurrency==='function')?contractCurrency(c):''];
+}
 function igExportCsv(ids){
   const moneyOk=(typeof canViewValues!=='function')||canViewValues();
   const DQ=String.fromCharCode(34);
   const q=v=>{ const t=String(v==null?'':v); return (t.indexOf(DQ)>=0||t.indexOf(',')>=0||t.indexOf('\n')>=0)?DQ+t.split(DQ).join(DQ+DQ)+DQ:t; };
   const head=['Reference','Name','Counterparty','Status'].concat(moneyOk?['Value','Currency']:[]);
   const rows=ids.map(id=>getContract(id)).filter(Boolean).map(c=>[(window.contractRef?contractRef(c):c.id), c.name, c.counterparty||'', statusLabel(c.status)]
-    .concat(moneyOk?[(typeof isMonetary==='function'&&!isMonetary(c))||!(Number(c.value||0)>0)?'':Number(c.value), (typeof contractCurrency==='function')?contractCurrency(c):'']:[]));
+    .concat(moneyOk?igExportMoney(c):[]));
   return [head].concat(rows).map(r=>r.map(q).join(',')).join('\n');
 }
 function igExportList(ids){
