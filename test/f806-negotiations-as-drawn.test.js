@@ -161,7 +161,7 @@ describe('f806 (3) the page as drawn', () => {
        wear their words only.
    AT THE PARENT (8dc306a) and before this pass (14b2f8a) these FAIL. */
 describe('f806 (4) "What is open" in the drawing\'s words', () => {
-  const cols = (m, changes) => stage(['regNegoCols'], { negoMoveSay: () => m }).regNegoCols({ id: 'X', changes: changes || [], negotiation: { round: 2 } }).changes;
+  const cols = (m, changes) => stage(['regNegoWaitDays', 'regNegoCols'], { negoMoveSay: () => m }).regNegoCols({ id: 'X', changes: changes || [], negotiation: { round: 2 } }).changes;
   const ours = n => [...Array(n)].map(() => ({ authorSide: 'owner', status: 'pending' }));
   test('4a their redlines to answer: "2 redlines to answer", "1 redline to answer"', () => {
     assert.equal(cols({ k: 'you', n: 2 }), '2 redlines to answer');

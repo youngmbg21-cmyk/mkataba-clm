@@ -23141,6 +23141,11 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Tests: the round's nine files moved into the passing set as f1286-deep-check-*; f1262, f331, f102 re-pointed.
 - Fixed (found by fresh eyes on the R1-3 fix, before it left this computer): making someone a Viewer stamped away rules that had already run out, so the company trail lost their "Away ended on its own" line. Only rules still running are ended now.
 
+## Fixed (29 Nov 2026, waiting on us the Legora + Stripe way)
+- Fixed: the "waiting on us" lesson showed how many of their changes waited, under a column read as days, and sorted by it while Jambo said "longest-waiting first". It now shows days the move has sat with us (the Negotiations list's own reading, regNegoWaitDays, one function both ask) and sorts by them.
+- Fixed: its head counted the whole book ("All contracts you can see · 194 contracts") over a list of a few dozen; it now counts the list and names its oldest.
+- Fixed: a negotiation with no party on file drew a blank cell; it now says "No party on file" in amber.
+- Fixed (29 Nov 2026): the walk-me-through directions added a whole new card for every press of Next, Back or Take me there, so the panel filled with copies of the same step list. The walk now keeps one card and changes what it says (teachPush replaces the walk's own card while it is the newest thing said); Take me there redraws the whole step on that card.
 ## Deep Check round 2 — found, not yet fixed (29 Nov 2026, Streams and private streams)
 Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 2".
 - R2-1 (Serious, owner's ruling): an amendment can sit in a private stream under a master in an open stream; POST /api/ai/renewal (renewalSignalsOf, children read with no wall) shows the private amendment's name, status and end date to a reader of the master and sends them to Jambo, and runReminders (effExpiryReader over every row) mails the master's owner "Renewal in 90 days" off the hidden date. Same root in runDailyBriefs, runWatches, runRenewalPrep. Fix: forbid a family across a private wall, or read each family through the reader's walls. (r2-family-across-the-wall)
@@ -23196,6 +23201,10 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Fixed (R3-8): an adviser's link is served only that adviser's own notes.
 - Fixed (R3-9): an adopted suggestion travels in the adopter's name (shareAuthorOf; the server reads the stored adoption).
 - Fixed (found on the way, by reading): the Email request command gave Jambo a code-named deal's real name for a letter to the other side; it is given the code (srvTheirNameOf).
+- Fixed (29 Nov 2026, already red on main): f1053 still looked for the folder money sentence reading fxHome(c).missing; Deep Check round 2 moved it onto the folder tile's own figure (regFolderFig), so the tile and the sentence agree. The test now reads that.
+- Fixed (29 Nov 2026, already red on main): f972 (4) still expected dpPage(c, D) on the status page; Deep Check round 3 made it ask dpPage(c, D, { shared: true }) so it counts only what went. The test now allows that.
+
+- 2026-11-29 · Fixed · deal-stands-verify and status-link-verify went red on main after Deep Check round 3: its fixture's open point (ours, pending) was never handed over (no turnAt), so the page every party reads now rightly leaves it off (dsShownOf). The fixture now says the ask went two days ago, which is the case the test means ("the move is theirs").
 
 ## Deep Check round 4 — found, not yet fixed (29 Nov 2026, Money rights)
 Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 4".
@@ -23233,3 +23242,7 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Fixed (R4-15): the Explorer card draws no money row without money rights, Pay under its own word, nothing for an unvalued money contract, "Non-monetary" in the reader's language (igCardMoneyRow).
 - Fixed (fresh eyes on the fixes): the brief's cache no longer flips between a reader with and without money (one fingerprint, the model's text apart); Discover's shared answers (above); the Explorer export's salary; Jambo's minValue converts (fxHome), drops a salary and counts what has no rate (minValueNoRate), both hosts.
 - Left as is, said to the owner: someone without money rights who drafts from a request carries no value into the new contract; the old Reports page's export (reachable only by name; the phone draws its own guarded page) still sums for whoever opens it.
+- 2026-11-29 · Fixed · deal-stands-verify went red on main after Deep Check round 3: its fixture's open point (ours, pending) was never handed over (no turnAt), so the page every party reads now rightly leaves it off (dsShownOf). The fixture now says the ask went two days ago, which is the case the test means ("the move is theirs").
+- 2026-11-29 · Fixed · The older Jambo panel's buttons (js/ai.js) made the FIRST button black whatever the turn said; a turn that names its lead (the walk's Next) now gets that one black, as the newer panel already did. Found building the walk card.
+
+- 2026-11-29 · Fixed · The walk card's "All N steps" button carried a typed ▾ (f385: drawn icons only); it is a drawn chevron now that turns over when the list opens. f922 re-pointed: Jambo's buttons may draw a choice as a link (Stop), the lead is still the one black button.
