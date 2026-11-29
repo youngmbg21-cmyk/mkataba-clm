@@ -23350,3 +23350,8 @@ Not proved: a review link may request a signing code; same-name signers' badge; 
 - Fixed R7-12: a mark on the paper is put only by the signer it is for, as a real image (srvSignSpotRefusal); a restart clears them all.
 - Fresh eyes on the fixes found five, all fixed: a tracked deletion read as unchanged, a second address taking over a signer's link, a restart refused over filled marks, adding a signer's own address retiring their link, and two refusals English-only (SRV_MSG_PATTERN).
 - Left as it is, said to the owner: a signed copy this server cannot read (a PDF, a scan) still rests on the page's comparison (no PDF reader on the server); a record born signed is not asked the turn (the born-signed guards stand).
+
+- Fixed (29 Nov 2026, PR #1095): the "you are not named on this contract's signing order" refusal (Deep Check round 7)
+  was written as two joined pieces of text on the server, so the check that every Swedish-translated server sentence
+  really exists (f904) could not find it and failed on main too. The words a person sees were the same; the sentence
+  is now one piece of text, which is what the translation lookup reads.
