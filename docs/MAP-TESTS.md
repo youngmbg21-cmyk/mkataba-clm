@@ -498,6 +498,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 ## SIGN LINKS, SIGNERS AND THE SIGNING ROUTE
 - THE PHONE'S MARK KEEPS ITS SHAPE (bug log batch 3, 26 Oct 2026): phone-fits-verify 12b (new; red at the parent, canvas 3.06 against a 1.58 box) — the signature canvas takes its box's shape before drawing; the computer's pad stays 520×170.
 - f182, f185, f897, f398, sign-links, signing-route-timeline verify.
+- DEEP CHECK ROUND 7 (29 Nov 2026): f1293-deep-check-* (R7-1 … R7-12 and fresh eyes), each red at the parent. Older tests re-pointed: f109 and f409 name our signer first (our signature asks its turn); f118, f23, f55, regression sign on SIGNING links bound to a step (none with no purpose); f897's "stranger's email stays unbound" reversed (refused); nameASigner takes an empty address. Browser (GitHub): sign-links-verify, share-recipient-verify.
 - THE DOSSIER'S SIGNER DOOR (owner-reported 11 Nov 2026): dossier-signer-change-verify (new; red at the parent, the window never opens) — the new look's Signer · Change and the card's Name open the signing-order window; the one listener answers `[data-pd-og-route]` anywhere in `#pd-glance` and reads the contract off the button.
 
 ## SIGNING ON THE PAPER

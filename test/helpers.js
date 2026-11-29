@@ -529,7 +529,7 @@ async function nameASigner(client, contractId, signer = {}) {
      builds its own plan. */
   full.signerPlan = [
     { id: signer.id || 'sg-cp-1', party: 'counterparty', order: signer.order || 1,
-      name: signer.name || 'Grace Njeri', email: signer.email || 'grace@client.co.ke',
+      name: signer.name || 'Grace Njeri', email: signer.email != null ? signer.email : 'grace@client.co.ke',
       role: signer.role || 'Director', signed: false },
     { id: 'sg-us-1', party: 'internal', order: 2,
       name: 'Amina Otieno', email: 'admin@example.co.ke', role: 'Director', signed: false },

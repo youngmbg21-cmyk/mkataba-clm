@@ -435,8 +435,13 @@ describe('F55 — a negotiation is watched in the platform, and only its end is 
        (11 Aug 2026). This test is about which events are worth an email, so
        the route is the precondition rather than the subject. */
     await nameASigner(W.admin, CID, { name: 'Amara Njoroge', email: 'amara@savannah.co.ke' });
+    /* signed on a SIGNING link (Deep Check R7-3, 29 Nov 2026): the negotiation link above signs nothing */
+    const sl = await W.admin.json('/api/shares', { method: 'POST', body: {
+      payload: { ...payload, purpose: 'sign', purposeChosen: 'sign' }, purpose: 'sign', channel: 'email',
+      recipient: { name: 'Amara Njoroge', email: 'amara@savannah.co.ke' } } });
     const before = (await about()).length;
-    await respond({ action: 'sign', email: 'amara@savannah.co.ke' });
+    await anon().json('/api/shares/' + sl.token + '/respond', { method: 'POST', body: { kind: 'hati-response', id: CID,
+      name: 'Amara Njoroge', at: new Date().toISOString(), action: 'sign', email: 'amara@savannah.co.ke' } });
     const added = (await about()).slice(0, (await about()).length - before);
     assert.ok(added.some(m => /^Signed:/.test(m.subject)),
       'the one event that cannot be missed — got ' + JSON.stringify(added));

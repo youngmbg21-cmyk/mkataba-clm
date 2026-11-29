@@ -1598,6 +1598,9 @@ function signerPlanRefusal(c, rows){
    writes; the window asks it while the reader types, so a refusal already on
    screen follows what they fix. */
 function signerPlanWhy(c, out){
+  /* OUT WITH THEM, THE ROUTE IS LOCKED (Deep Check R7-5, the server's handover freeze): the signatory checked at the
+     handover is the one on the route until the negotiation is reopened */
+  if(typeof handoverActive==='function' && handoverActive(c)) return i18t('ap_route_out_with_them');
   const named=(out||[]).filter(s=>s && String(s.name||'').trim());
   const ourN=named.filter(s=>s.party!=='counterparty').length;
   const theirN=named.filter(s=>s.party==='counterparty').length;

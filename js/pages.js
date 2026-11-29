@@ -908,6 +908,19 @@ function pagesSignNamesOff(root){
   root.querySelectorAll('.rl-paper-foot .rl-signames').forEach(x => x.remove());
   root.querySelectorAll('.rl-paper-foot .rl-sigfor[data-sn-was]').forEach(x => { x.innerHTML = x.getAttribute('data-sn-was'); x.removeAttribute('data-sn-was'); });
 }
+/* WHICH TURN A SIGNER'S STEP IS (Deep Check R7-7): the route's own step (signStepOf's reading: `step`, else `order`;
+   a row carrying neither takes its place in the list), renumbered from 1 with no gaps as signSteps draws them — so
+   two people sharing a step both "sign 1st" (in any order), never 1st and 2nd by where they sit in the list.
+   0 where the row is not on the plan. ONE reading for the paper, Fill in's signer line and their page. */
+function pagesSignNth(plan, row){
+  const list = (Array.isArray(plan) ? plan : []).filter(Boolean);
+  const at = list.indexOf(row);
+  if(at < 0) return 0;
+  const stepOf = (x, i) => { const n = Number(x.step); if(Number.isFinite(n) && n >= 1) return Math.floor(n);
+    const o = Number(x.order); return (Number.isFinite(o) && o >= 1) ? Math.floor(o) : i + 1; };
+  const steps = [...new Set(list.map(stepOf))].sort((a, b) => a - b);
+  return steps.indexOf(stepOf(row, at)) + 1;
+}
 function pagesSignNames(root, c, opts){
   if(!root || !c) return 0;
   const o = opts || {};
@@ -936,8 +949,8 @@ function pagesSignNames(root, c, opts){
     let html = '';
     if(r && r.name){
       const first = String(r.name).split(' · ')[0];
-      const at = plan.findIndex(s => String(s.name) === first);
-      const badge = r.planned ? (at >= 0 ? T('pd2_ps_signs', { nth: nth(at + 1) }) : '') : T('pg_sn_signed');
+      const k = pagesSignNth(plan, plan.find(s => String(s.name) === first));
+      const badge = r.planned ? (k > 0 ? T('pd2_ps_signs', { nth: nth(k) }) : '') : T('pg_sn_signed');
       html = `<span class="rl-signames"><span class="rl-sn-name">${_pgAttr(r.name)}</span>${badge ? `<span class="rl-sn-badge${r.planned ? '' : ' is-signed'}">${_pgAttr(badge)}</span>` : ''}</span>`;
       if(forEl && r.title && who){ forEl.setAttribute('data-sn-was', forEl.innerHTML); forEl.textContent = T('pg_sn_title_for', { title: r.title, who }); }
     } else if(o.owed !== false){
@@ -949,5 +962,5 @@ function pagesSignNames(root, c, opts){
   });
   return n;
 }
-if(typeof window !== 'undefined') Object.assign(window, { pagesLetterheadName, pagesMarksFor, pagesWordFonts, pagesWordHeadFoot, pagesCoverFacts, pagesCoverHtml, pagesWordCoverHtml, pagesSignFoot, pagesSignFlags, pagesSignRows, pagesSignMarks, pagesSignNames, pagesSignNamesOff });
+if(typeof window !== 'undefined') Object.assign(window, { pagesLetterheadName, pagesMarksFor, pagesWordFonts, pagesWordHeadFoot, pagesCoverFacts, pagesCoverHtml, pagesWordCoverHtml, pagesSignFoot, pagesSignFlags, pagesSignRows, pagesSignMarks, pagesSignNames, pagesSignNamesOff, pagesSignNth });
 if(typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { pagesSignFoot, pagesLetterheadName });

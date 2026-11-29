@@ -1886,7 +1886,7 @@ function rlSignNamesPaint(host, c){
     const L = (window.PORTAL_OPTS && Array.isArray(window.PORTAL_OPTS.signerNames)) ? window.PORTAL_OPTS.signerNames : [];
     cc = Object.assign({}, c, { signerPlan: L.slice().sort((a, b) => (Number(a.step) || 0) - (Number(b.step) || 0)).map(r => ({
       party: r.side === 'theirs' ? 'counterparty' : 'internal', partyId: r.partyId || '', name: String(r.name || ''),
-      role: String(r.title || ''), signed: !!r.signed })) });
+      role: String(r.title || ''), signed: !!r.signed, step: Number(r.step) || undefined })) });
   } else owed = !(typeof window.docSealedCopy === 'function' && window.docSealedCopy(c)) && !(typeof window.mayActOn === 'function' && !window.mayActOn(c));
   host.querySelectorAll('.rl-paper').forEach(p => {
     if (p.closest('.pg-sign, .ig-signpaper') || p.querySelector('.pd2-ps')) return;
