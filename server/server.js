@@ -1255,6 +1255,102 @@ function srvOurSigningAdds(prev, c) {
   return (Array.isArray(c && c.signerPlan) ? c.signerPlan : []).some(x => x && x.signed && x.party !== 'counterparty'
     && !(was.get(String(x.id != null ? x.id : x.order)) || {}).signed);
 }
+/* HOW MUCH THIS PERSON MAY SIGN FOR — the one reading, asked of a save that signs for our side (PUT) and of the
+   signatory a handover names (Deep Check R6-4). { status, body } to refuse with, or null. */
+const srvRefuse403 = body => ({ status: 403, body });
+function srvSignCapRefusal(user, prev, c) {
+  if (!signCapOn() || !user || user.role === 'admin') return null;
+  const cap = signCapOfRow(user);
+  /* MEASURED AGAINST THE LARGER OF STORED AND INCOMING (audit, 14 Aug 2026).
+     This read `c.value` — the value in the REQUEST — which is the one thing
+     the person being capped controls. A capped signer sent their signature
+     and `value: 0` in the same save and the guard waved it through, then the
+     stored record carried the falsified figure. Every other guard on this
+     route asks its question of the STORED contract for exactly this reason.
+
+     The larger of the two rather than the stored one alone, because a save
+     may legitimately RAISE the value in the same breath as signing, and a
+     cap that only ever looked backwards would miss it. */
+  /* AN AMENDMENT IS MEASURED ON THE VALUE IT BRINGS (owner, 23 Nov 2026: "fix both"): the stored and the asked record
+     are each read as the value rules read them (srvApprovalValueView: an amendment's suggested figure and currency) */
+  const pv = prev ? srvApprovalValueView(prev) : prev, cv = srvApprovalValueView(c);
+  const raw = Math.max(Number((pv && pv.value) || 0), Number((cv && cv.value) || 0));
+  /* ---- MONEY ONLY WHERE MONEY PASSES, WHICH THIS GUARD SAID AND DID NOT DO ----
+     The comment above already states the rule — "a contract carrying no
+     value cannot be over anybody's limit, so an unvalued or non-monetary
+     agreement passes" — and the code only ever asked about `value`. So a
+     contract ticked "no money passes under this contract" on Key terms, or
+     an NDA carrying a figure, was exempt in the browser (signCapBlocker
+     asks isMonetary first) and capped here. The browser drew a live Sign
+     button, the person pressed it, this route answered 403 and the
+     signature was lost.
+     Read from the STORED record first, for the same reason the value and
+     the currency are: valueType is a fact about the contract, not something
+     the person being capped restates on the way past. Where the save is
+     also the first to declare it, the incoming answer is honoured — a
+     record that has never said anything reads as ordinary money, exactly as
+     contractCurrency falls back for the currency beside it. */
+  const vType = (prev && prev.valueType != null) ? prev.valueType
+              : (c && c.valueType != null) ? c.valueType : null;
+  const moneyPasses = vType !== 'none' && raw > 0;
+  /* ---- AND IN THE SAME CURRENCY AS THE LIMIT (W2-1) ----
+     The cap is written in the workspace currency. The currency comes off
+     the STORED record where there is one — the same reason the value does:
+     it is the half the person being capped does not get to restate on the
+     way past. No rate on file means the comparison cannot be made, and on
+     a signature an unanswerable question is refused, never waved through. */
+  /* AND THE SAME ARITHMETIC AS THE VALUE BESIDE IT (launch audit, 21 Aug 2026).
+     This read `(prev && prev.metadata) || (c && c.metadata) || {}`, which
+     does what the comment above forbids the moment the STORED record has no
+     metadata object at all — the ordinary shape of a template-made contract,
+     whose value is typed on Key terms and never writes a metadata block. The
+     falsy stored half fell through to the REQUEST's own currency, so a capped
+     signer sent their signature and `metadata:{currency:'TZS'}` in one save
+     and a sub-1 rate shrank a 10,000,000 contract to 500,000, under a
+     5,000,000 cap. The record was left mislabelled TZS as well.
+
+     READ BOTH AND TAKE THE LARGER, which is the value guard's own answer one
+     line up and safe in BOTH directions. Stored-only would close the reported
+     hole and open its mirror: a contract genuinely in a dearer currency,
+     declared for the first time in this same save, would be measured in
+     workspace money and under-counted. The larger of the two readings can
+     only ever refuse more, and contractCurrency already falls back to the
+     workspace currency where a record says nothing — so a metadata-less
+     contract is measured at its face value, exactly as every other screen in
+     the product reads it. */
+  const convOf = m => fxHome({ value: raw, metadata: m || {} });
+  const convStored = convOf(pv && pv.metadata);
+  const convAsked = convOf(cv && cv.metadata);
+  /* AN UNANSWERABLE QUESTION IS REFUSED, NEVER WAVED THROUGH — and it is
+     refused if EITHER reading cannot be made, because a rate missing on the
+     currency being claimed is exactly the state that must not become a pass. */
+  const conv = [convStored, convAsked].find(x => x.missing) || (convAsked.v > convStored.v ? convAsked : convStored);
+  if (cap.answered && cap.limit != null && moneyPasses && conv.missing)
+    return srvRefuse403({
+      error: `This contract is in ${conv.code} and no exchange rate for it has been set, `
+        + 'so it cannot be measured against your signing limit. Ask an admin to set the rate.',
+      signCap: cap.limit, fxMissing: conv.code });
+  const value = conv.v;
+  /* A SIGNER WHO MAY NOT SEE MONEY IS NOT TOLD THE AMOUNT BY ITS REFUSAL (Deep Check R4-7): the limit is their
+     own, the contract's figure is not theirs to learn */
+  if (cap.answered && cap.limit != null && moneyPasses && value > cap.limit)
+    return srvRefuse403(canViewValues(user) ? {
+      error: `This contract is ${value} and your signing limit is ${cap.limit}. `
+        + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
+      signCap: cap.limit, contractValue: value } : {
+      error: `This contract is above your signing limit of ${cap.limit}. `
+        + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
+      signCap: cap.limit });
+  return null;
+}
+/* …AND WHERE THEY MAY SIGN: the same two callers. */
+function srvSignFolderRefusal(user, folder) {
+  if (!signFoldersOn() || !user || user.role === 'admin') return null;
+  const allowed = signFoldersOf(user);
+  if (allowed !== '*' && !allowed.includes(String(folder)))
+    return { status: 403, body: { error: `You may not sign contracts filed under ${folder}. Ask an admin, or ask somebody who may.`, signFolder: folder } };
+  return null;
+}
 function signCapOfRow(u) {
   const raw = u && u.sign_cap;
   if (raw == null || raw === '') return { answered: false, limit: null };
@@ -2017,8 +2113,8 @@ function srvSaUsers() {
       overseerOn: u.overseer_on || null, overseerBackupId: u.overseer_backup_id || null, overseerWhen: u.overseer_when || null }));
 }
 const srvSaLegacyOn = () => !!(((getSetting('appSettings') || {}).overseer || {}).on);
-function srvSignNeeds(c, users) {
-  try { return saNeeds(c, users || srvSaUsers(), srvSaLegacyOn()); } catch (_) { return []; }
+function srvSignNeeds(c, users, signers) {
+  try { return saNeeds(c, users || srvSaUsers(), srvSaLegacyOn(), signers ? { signers } : undefined); } catch (_) { return []; }
 }
 /* A counterparty's signature lives on their share row until a browser applies
    it, so "has signing started" asks the shares table as well as the record. */
@@ -2043,15 +2139,15 @@ function srvSignStateTransport(c, needs) {
    and the counterparty's own signature. Asked of the STORED contract, never
    of the request, because the record arriving is the thing under suspicion.
    Null where nothing is owed or signing has already started. */
-function srvSignApprovalOpen(stored) {
+function srvSignApprovalOpen(stored, signers) {
   if (!stored) return [];
-  const needs = srvSignNeeds(stored);
+  const needs = srvSignNeeds(stored, null, signers);
   if (!needs.length) return [];
   const st = saState(stored, needs, { responded: srvSaResponded(stored.id) });
   return st.ok ? [] : st.open;
 }
-function srvSignApprovalRefusal(stored) {
-  const open = srvSignApprovalOpen(stored);
+function srvSignApprovalRefusal(stored, signers) {
+  const open = srvSignApprovalOpen(stored, signers);
   if (!open.length) return null;
   const r = open[0], appr = r.need.approverName || 'an admin';
   if (r.status === 'pending') return `This contract is waiting on ${appr}'s approval, and nobody signs until they approve.`;
@@ -2299,7 +2395,8 @@ function srvAsksMerge(prev, c, user) {
     if (to === 'no' && !why) return { status: 400, error: 'A refusal says why — the reason is what goes back.' };
     Object.assign(b, { state: to, answeredAt: now(), answeredBy: me, why: why || null },
       /* a reader who cannot see money sends a masked stamp (stampMasked): the record's own stands in */
-      b.kind === 'rule' && to === 'yes' && e.stamp ? { stamp: canViewValues(user) && !e.stamp._masked ? e.stamp : srvApprovalStamp(c) } : {});
+      /* …and the yes is stamped by THIS server from the record (Deep Check R6-1): a stamp the page wrote could be any */
+      b.kind === 'rule' && to === 'yes' ? { stamp: srvApprovalStamp(c) } : {});
     if (answeredFor) b.answeredFor = answeredFor; else delete b.answeredFor;   // only where a stand-in answered
   }
   return { list: asksBound(out) };
@@ -2360,9 +2457,56 @@ function srvApprovalRules() {
     cond: { type: 'value', op: '>=', value: threshold },
     approver: { kind: 'role', role: legacy.approverRole === 'legal' ? 'legal' : 'admin' } }] : [];
 }
+/* ---- WHAT A SAVE MAY MOVE ON THE STANDARDS CHECK AND THE SCAN (Deep Check R6-5, R6-8) ----
+   · WITHIN ONE RUN (the same `at`) a finding is what the run found: its status, its standard, its escalation stand as
+     stored, and a save cannot drop the check or a finding. Adding an escalation tightens, and is kept.
+   · A NEW RUN (a new `at`, the Check press) replaces the findings; a departure still found keeps the escalation and
+     the acceptance it carried (the browser's pbCarryDecisions, by standard in order).
+   · AN ACCEPTANCE NAMES WHO GAVE IT, written here: a new or changed `accepted` is stamped with the caller's id, name
+     and role from the account (sgAcceptedProperly reads the role), never the page's claim.
+   · THE SCAN'S FINDINGS stand as stored within a run; a dismissal only hides a finding from the risk list, and the
+     foreign-law rule reads the finding, dismissed or not (srvForeignLaw, contractForeignLaw). */
+function srvCheckFactsGuard(prev, c, user) {
+  if (!c) return;
+  const stable2 = x => JSON.stringify(x == null ? null : x);
+  const pp = prev && prev.playbook && Array.isArray(prev.playbook.verdicts) ? prev.playbook : null;
+  if (pp && !(c.playbook && Array.isArray(c.playbook.verdicts))) c.playbook = pp;
+  const cp = c.playbook && Array.isArray(c.playbook.verdicts) ? c.playbook : null;
+  if (cp) {
+    const sameRun = !!pp && String(cp.at || '') === String(pp.at || '') && String(cp.key || '') === String(pp.key || '');
+    const queues = new Map();
+    if (pp && !sameRun) for (const v of pp.verdicts) { if (!v) continue; const k = String(v.category || ''); if (!queues.has(k)) queues.set(k, []); queues.get(k).push(v); }
+    const stampOf = a => ({ ...a, by: String((user && user.name) || ''), byId: String((user && user.id) || ''), role: String((user && user.role) || '') });
+    const list = sameRun ? pp.verdicts.map((b, i) => [b, cp.verdicts[i]]) : cp.verdicts.map(v => {
+      const q = v ? queues.get(String(v.category || '')) : null; return [q && q.length ? q.shift() : null, v]; });
+    c.playbook = { ...cp, verdicts: list.map(([was, v]) => {
+      if (sameRun) {
+        if (!was) return was;
+        const out = { ...was, ...(v || {}) };
+        for (const k of ['status', 'category', 'position', 'quote', 'escalate']) { if (k in was) out[k] = was[k]; else delete out[k]; }
+        if (was.escalation) out.escalation = was.escalation;
+        if (stable2(out.accepted) !== stable2(was.accepted)) { if (out.accepted && out.accepted.at) out.accepted = stampOf(out.accepted); else delete out.accepted; }
+        return out;
+      }
+      if (!v) return v;
+      const out = { ...v };
+      const dep = out.status === 'deviation' || out.status === 'missing';
+      if (was && dep) {
+        if (was.escalate) out.escalate = true;
+        if (was.escalation && !out.escalation) out.escalation = was.escalation;
+      }
+      if (out.accepted && stable2(out.accepted) !== stable2(was && dep ? was.accepted : undefined)) out.accepted = stampOf(out.accepted);
+      return out;
+    }) };
+  }
+  const ps = prev && prev.scan && Array.isArray(prev.scan.findings) ? prev.scan : null;
+  if (ps && !(c.scan && Array.isArray(c.scan.findings))) c.scan = ps;
+  else if (ps && String(c.scan.at || '') === String(ps.at || '')) c.scan = { ...c.scan, findings: ps.findings };
+}
 function srvForeignLaw(c) {
   const scan = c && c.scan;
-  const fromScan = !!(scan && (scan.findings || []).some(f => f && f.id === 't-law' && !(scan.dismissed || []).includes('t-law')));
+  /* dismissed or not (Deep Check R6-8): a dismissal hides a finding from the risk list; the rule asks its approver */
+  const fromScan = !!(scan && (scan.findings || []).some(f => f && f.id === 't-law'));
   const fromPb = !!(c && c.playbook && (c.playbook.verdicts || []).some(v => v && v.category === 'Governing law' && v.status === 'deviation'));
   return fromScan || fromPb;
 }
@@ -5819,6 +5963,14 @@ const SIGNED_WORDING_FROZEN = ['body', 'redlineText', 'format', 'upload'];
    reading found), because that is the day the paper shows. */
 const recordDrawnPaper = c => !!(c && !c.redlineText && c.source !== 'upload' && !(c.execution && c.execution.html));
 const PAPER_TERMS_FROZEN = ['template', 'fields', 'counterparty', 'value', 'party', 'effDate', 'expiry'];
+/* THE VALUE FIXED AT THE FIRST SIGNATURE (R6-7): read as the value rules read it (srvApprovalValueView — an amendment's
+   suggested figure too), its kind, and its currency. */
+const SIGNED_VALUE_FROZEN = ['value', 'valueType', 'currency'];
+function signedValueTerm(c, k){
+  if (k === 'value') { const v = srvApprovalValueView(c || {}); return Number((v && v.value) || 0); }
+  if (k === 'valueType') return String((c && c.valueType) || '');
+  return String((((srvApprovalValueView(c || {}) || {}).metadata) || {}).currency || '').toUpperCase();
+}
 function paperTerm(c, k){
   const m = (c && c.metadata) || {};
   if (k === 'effDate') return String(((c && c.fields) || {}).effDate || m.effectiveDate || '').trim();
@@ -6045,6 +6197,14 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
             error: `${row.name || 'Their'} step cannot be marked signed here — it is signed on their own link.` });
       }
       if (codeSigs.length) {
+        /* A PASTED SIGNATURE IS ASKED WHAT THEIR LINK ASKS (Deep Check R6-6, 29 Nov 2026): the check before signing and
+           our asks still waiting on them (srvSignOpenAsks' reading) — their own door refuses both, the paste took them.
+           The paster is ours, so they are told our reason. */
+        const held = signCheckRefusal(prev || c);
+        if (held) return res.status(403).json({ error: held, signCheck: true });
+        const waiting = prev ? srvDsLive(prev).filter(x => x && x.status === 'pending' && x.authorSide === 'owner').length : 0;
+        if (waiting) return res.status(409).json({ openPoints: waiting,
+          error: `${waiting === 1 ? 'One of our asks is' : waiting + ' of our asks are'} still waiting on their answer, so their signature cannot be entered over it. Settle the negotiation first.` });
         const who = String(req.user.name || req.user.email || '');
         c.signatures = c.signatures.map(x => codeSigs.includes(x) ? { ...x, enteredBy: { id: String(req.user.id || ''), name: who }, assurance: 'pasted-code' } : x);
         c.audit = (Array.isArray(c.audit) ? c.audit : []).concat(codeSigs.map(x => ({ at: now(), user: who, action: 'Signature entered',
@@ -6188,18 +6348,29 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
         return ('amount' in w) ? { ...rest, amount: w.amount } : rest;
       });
     }
-    /* a rule step's stamp went out masked (stampMasked): the stored one stands; a step decided in this save
-       is stamped from the record as stored, money and all, never from what a masked page could compute */
-    if (Array.isArray(c.approvalChain)) {
-      const was = new Map((Array.isArray(prev.approvalChain) ? prev.approvalChain : []).filter(x => x && x.ruleId).map(x => [String(x.ruleId), x]));
-      c.approvalChain = c.approvalChain.map(st => {
-        if (!st || !st.ruleId) return st;
-        const w = was.get(String(st.ruleId));
-        const moved = !w || String(st.status || '') !== String(w.status || '') || String(st.at || '') !== String(w.at || '');
-        if (!moved) return w.stamp !== undefined ? { ...st, stamp: w.stamp } : st;
-        return (st.stamp && st.status === 'approved') ? { ...st, stamp: srvApprovalStamp(c) } : st;
-      });
-    }
+  }
+  /* ---- THE CHECK BEFORE SIGNING READS FACTS A SAVE MAY NOT REWRITE (Deep Check R6-5 and R6-8, 29 Nov 2026) ----
+     The check before signing and the 'deviation' and 'foreignLaw' approval rules read c.playbook and c.scan, and a
+     save took both as sent: an editor wrote "accepted by an admin" on an escalated departure, relabelled a departure
+     "aligned", or took the foreign-law finding away, and the next save signed. srvCheckFactsGuard holds them. */
+  srvCheckFactsGuard(prev, c, req.user);
+  /* ---- A RULE STEP'S STAMP IS THE SERVER'S (Deep Check R6-1, 29 Nov 2026) ----
+     The stamp is what a yes lapses by (srvRuleYesLapsed), and it was the page's to write: only a reader without money
+     had it put back. An editor took the stamp off a stale yes (a stamp-less yes "was given before stamps existed" and
+     never lapses) and signed 900M on a yes given for 36M. Now, for everyone, on a new record too: a step whose decision
+     did not move keeps the STORED stamp (or none); a step decided in this save is stamped here, from the record as it
+     will be stored (money put back above), whatever the page sent. */
+  if (Array.isArray(c.approvalChain)) {
+    const was = new Map((Array.isArray(prev && prev.approvalChain) ? prev.approvalChain : []).filter(x => x && x.ruleId).map(x => [String(x.ruleId), x]));
+    c.approvalChain = c.approvalChain.map(st => {
+      if (!st || !st.ruleId) return st;
+      const w = was.get(String(st.ruleId));
+      const moved = !w || String(st.status || '') !== String(w.status || '') || String(st.at || '') !== String(w.at || '')
+        || String(st.by || '') !== String(w.by || '');
+      const { stamp: _sent, ...rest } = st;
+      if (!moved) return w.stamp !== undefined ? { ...rest, stamp: w.stamp } : rest;
+      return st.status === 'approved' ? { ...rest, stamp: srvApprovalStamp(c) } : rest;
+    });
   }
   /* PAY ARRIVES IN ONE SHAPE (payClean, the browser's own cleaner, js/jurisdiction.js) */
   if (c.pay !== undefined) { const p = payClean(c.pay); if (p) c.pay = p; else delete c.pay; }
@@ -6392,7 +6563,14 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
          wording is stored (a negotiation, an edit) the list above is the
          whole of it again and Key terms stay open between signatures, as
          ruled. */
-      .concat(recordDrawnPaper(prev) ? PAPER_TERMS_FROZEN.filter(k => stable(paperTerm(prev, k)) !== stable(paperTerm(c, k))) : []);
+      .concat(recordDrawnPaper(prev) ? PAPER_TERMS_FROZEN.filter(k => stable(paperTerm(prev, k)) !== stable(paperTerm(c, k))) : [])
+      /* ---- AND THE DEAL'S VALUE, ON EVERY PAPER (Deep Check R6-7, owner's ruling 29 Nov 2026) ---- once one party has
+         signed, the approval rules are not asked again, so a value raised between two signatures (their mark first,
+         then 900M, then ours) was sealed past the rule the new figure engages. The value, its kind and its currency
+         are fixed from the first signature, as the wording is; a restart of the signing opens them again. A reader
+         without money had them put back above, so their saves never trip this. */
+      .concat(SIGNED_VALUE_FROZEN.filter(k => stable(signedValueTerm(prev, k)) !== stable(signedValueTerm(c, k))))
+      .filter((k, i, a) => a.indexOf(k) === i);
     if (changed.length) {
       return res.status(409).json({
         error: `${req.params.id} has already been signed by one party — the wording (${changed.join(', ')}) `
@@ -6452,10 +6630,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
           + `(${moved.join(', ')}). Reopen the negotiation to change it.`,
         immutable: moved, handoverFreeze: true });
     }
-    /* …and nobody signs it in HaTi while it is out: the signing is theirs. */
-    const inApp = x => x && x.method === 'session-authenticated';
-    const had = (Array.isArray(prev.signatures) ? prev.signatures : []).filter(inApp).length;
-    if ((Array.isArray(c.signatures) ? c.signatures : []).filter(inApp).length > had)
+    /* …and nobody signs it in HaTi while it is out: the signing is theirs. A signature of ours or a step of ours
+       ticked, WHATEVER ITS METHOD WORD (Deep Check R6-9: 'typed' was let through, R1-2's fault in a third place). */
+    if (srvOurSigningAdds(prev, c))
       return res.status(409).json({ error: `${contractRef(prev)} is out with them for signature. `
         + 'It is signed where they sign it — file the signed copy when it comes back.', handoverFreeze: true });
   }
@@ -6875,90 +7052,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
 
      MONEY ONLY WHERE MONEY PASSES. A contract carrying no value cannot be over
      anybody's limit, so an unvalued or non-monetary agreement passes. */
-  if (signCapOn() && req.user.role !== 'admin') {
-    if (srvOurSigningAdds(prev, c)) {
-      const cap = signCapOfRow(req.user);
-      /* MEASURED AGAINST THE LARGER OF STORED AND INCOMING (audit, 14 Aug 2026).
-         This read `c.value` — the value in the REQUEST — which is the one thing
-         the person being capped controls. A capped signer sent their signature
-         and `value: 0` in the same save and the guard waved it through, then the
-         stored record carried the falsified figure. Every other guard on this
-         route asks its question of the STORED contract for exactly this reason.
-
-         The larger of the two rather than the stored one alone, because a save
-         may legitimately RAISE the value in the same breath as signing, and a
-         cap that only ever looked backwards would miss it. */
-      /* AN AMENDMENT IS MEASURED ON THE VALUE IT BRINGS (owner, 23 Nov 2026: "fix both"): the stored and the asked record
-         are each read as the value rules read them (srvApprovalValueView: an amendment's suggested figure and currency) */
-      const pv = prev ? srvApprovalValueView(prev) : prev, cv = srvApprovalValueView(c);
-      const raw = Math.max(Number((pv && pv.value) || 0), Number((cv && cv.value) || 0));
-      /* ---- MONEY ONLY WHERE MONEY PASSES, WHICH THIS GUARD SAID AND DID NOT DO ----
-         The comment above already states the rule — "a contract carrying no
-         value cannot be over anybody's limit, so an unvalued or non-monetary
-         agreement passes" — and the code only ever asked about `value`. So a
-         contract ticked "no money passes under this contract" on Key terms, or
-         an NDA carrying a figure, was exempt in the browser (signCapBlocker
-         asks isMonetary first) and capped here. The browser drew a live Sign
-         button, the person pressed it, this route answered 403 and the
-         signature was lost.
-         Read from the STORED record first, for the same reason the value and
-         the currency are: valueType is a fact about the contract, not something
-         the person being capped restates on the way past. Where the save is
-         also the first to declare it, the incoming answer is honoured — a
-         record that has never said anything reads as ordinary money, exactly as
-         contractCurrency falls back for the currency beside it. */
-      const vType = (prev && prev.valueType != null) ? prev.valueType
-                  : (c && c.valueType != null) ? c.valueType : null;
-      const moneyPasses = vType !== 'none' && raw > 0;
-      /* ---- AND IN THE SAME CURRENCY AS THE LIMIT (W2-1) ----
-         The cap is written in the workspace currency. The currency comes off
-         the STORED record where there is one — the same reason the value does:
-         it is the half the person being capped does not get to restate on the
-         way past. No rate on file means the comparison cannot be made, and on
-         a signature an unanswerable question is refused, never waved through. */
-      /* AND THE SAME ARITHMETIC AS THE VALUE BESIDE IT (launch audit, 21 Aug 2026).
-         This read `(prev && prev.metadata) || (c && c.metadata) || {}`, which
-         does what the comment above forbids the moment the STORED record has no
-         metadata object at all — the ordinary shape of a template-made contract,
-         whose value is typed on Key terms and never writes a metadata block. The
-         falsy stored half fell through to the REQUEST's own currency, so a capped
-         signer sent their signature and `metadata:{currency:'TZS'}` in one save
-         and a sub-1 rate shrank a 10,000,000 contract to 500,000, under a
-         5,000,000 cap. The record was left mislabelled TZS as well.
-
-         READ BOTH AND TAKE THE LARGER, which is the value guard's own answer one
-         line up and safe in BOTH directions. Stored-only would close the reported
-         hole and open its mirror: a contract genuinely in a dearer currency,
-         declared for the first time in this same save, would be measured in
-         workspace money and under-counted. The larger of the two readings can
-         only ever refuse more, and contractCurrency already falls back to the
-         workspace currency where a record says nothing — so a metadata-less
-         contract is measured at its face value, exactly as every other screen in
-         the product reads it. */
-      const convOf = m => fxHome({ value: raw, metadata: m || {} });
-      const convStored = convOf(pv && pv.metadata);
-      const convAsked = convOf(cv && cv.metadata);
-      /* AN UNANSWERABLE QUESTION IS REFUSED, NEVER WAVED THROUGH — and it is
-         refused if EITHER reading cannot be made, because a rate missing on the
-         currency being claimed is exactly the state that must not become a pass. */
-      const conv = [convStored, convAsked].find(x => x.missing) || (convAsked.v > convStored.v ? convAsked : convStored);
-      if (cap.answered && cap.limit != null && moneyPasses && conv.missing)
-        return res.status(403).json({
-          error: `This contract is in ${conv.code} and no exchange rate for it has been set, `
-            + 'so it cannot be measured against your signing limit. Ask an admin to set the rate.',
-          signCap: cap.limit, fxMissing: conv.code });
-      const value = conv.v;
-      /* A SIGNER WHO MAY NOT SEE MONEY IS NOT TOLD THE AMOUNT BY ITS REFUSAL (Deep Check R4-7): the limit is their
-         own, the contract's figure is not theirs to learn */
-      if (cap.answered && cap.limit != null && moneyPasses && value > cap.limit)
-        return res.status(403).json(canViewValues(req.user) ? {
-          error: `This contract is ${value} and your signing limit is ${cap.limit}. `
-            + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
-          signCap: cap.limit, contractValue: value } : {
-          error: `This contract is above your signing limit of ${cap.limit}. `
-            + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
-          signCap: cap.limit });
-    }
+  if (srvOurSigningAdds(prev, c)) {
+    const capNo = srvSignCapRefusal(req.user, prev, c);
+    if (capNo) return res.status(capNo.status).json(capNo.body);
   }
 
   /* ---- AND WHICH FOLDERS THEY MAY SIGN IN ----
@@ -6966,14 +7062,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      switch. It only ever narrows: a folder the caller cannot SEE has already
      been refused above by the scope check, so this can take rights away and
      never hand them out. */
-  if (signFoldersOn() && req.user.role !== 'admin') {
-    if (srvOurSigningAdds(prev, c)) {
-      const allowed = signFoldersOf(req.user);
-      if (allowed !== '*' && !allowed.includes(String(c.folder)))
-        return res.status(403).json({
-          error: `You may not sign contracts filed under ${c.folder}. Ask an admin, or ask somebody who may.`,
-          signFolder: c.folder });
-    }
+  if (srvOurSigningAdds(prev, c)) {
+    const fNo = srvSignFolderRefusal(req.user, c.folder);
+    if (fNo) return res.status(fNo.status).json(fNo.body);
   }
 
   /* ---- AND THE CHECK BEFORE SIGNING, ON A SAVE THAT ADDS A SIGNATURE ----
@@ -6999,6 +7090,21 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     }
   }
 
+  /* ---- AND THE REST OF THE ONE LIST THE RECORD CAN ANSWER (Deep Check R6-3, 29 Nov 2026) ----
+     signBlockers holds our Sign while a change is still open and until BOTH sides are named to sign; the server asked
+     neither, so a save signed — and sealed — over their unanswered ask, and sealed a paper only we had signed. Asked
+     of a save that signs for our side (any method), never of an import of paper signed elsewhere, nor where they run
+     the signing (the handover asks its own). Owner's ruling (29 Nov 2026): a paper signed by one side alone never
+     seals. */
+  if (srvOurSigningAdds(prev, c) && !(!prev && srvBornImported(c)) && signRouteOf(prev || c) !== 'outside') {
+    const openCh = Math.max(srvNegotiationOpen(prev || {}), srvNegotiationOpen(c));
+    if (openCh) return res.status(409).json({ negotiationOpen: openCh,
+      error: `${openCh === 1 ? 'A change is' : openCh + ' changes are'} still open in the negotiation. Settle every change before anyone signs.` });
+    const plan = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(Boolean);
+    if (!plan.some(x => x.party !== 'counterparty') || !plan.some(x => x.party === 'counterparty'))
+      return res.status(409).json({ signersMissing: true,
+        error: `Name who signs on both sides before anyone signs — ${c.counterparty || 'the other side'}'s signer and ours — in Before you sign.` });
+  }
   /* ---- AND APPROVAL BEFORE SIGNING, ON A SAVE THAT STARTS SIGNING ----
      (23 Sep 2026.) The rule governs whether signing may START: the first
      signature of any kind, a route row newly marked signed, or the record
@@ -7016,7 +7122,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     const marksRow = (Array.isArray(c.signerPlan) ? c.signerPlan : []).some(x => x && x.signed && !(was.get(String(x.id)) || {}).signed);
     const seals = c.status === 'Signed' && !(prev && prev.status === 'Signed');
     if (addsSig || marksRow || seals) {
-      const refusal = srvSignApprovalRefusal(base);
+      const refusal = srvSignApprovalRefusal(base, srvOurSigningAdds(prev, c) ? [req.user.id] : null);   /* the signer too (R6-2) */
       if (refusal) return res.status(403).json({ error: refusal, signApproval: true });
       /* AND THE APPROVAL RULES (27 Sep 2026) — see srvApprovalChainOpenOf. */
       const ruled = srvApprovalChainRefusal(c, prev);
@@ -18766,8 +18872,12 @@ function srvSealWanted(c) {
   if (ex.offPlatform || ex.method === 'outside' || ex.method === 'paper') return false;
   if (c.hash === 'MIGRATED' || c.hash === 'PRE-SEEDED' || (c.migration && c.migration.executedOutside)) return false;
   const plan = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(Boolean);
-  if (plan.length) return plan.every(s => s.signed);
-  return (Array.isArray(c.signatures) ? c.signatures : []).some(s => s && s.party !== 'counterparty' && s.party !== 'external');
+  /* BOTH SIDES, or it is not executed (Deep Check R6-3, owner's ruling 29 Nov 2026): a route naming only our side, or
+     our mark with no route, sealed a paper the other side never signed */
+  const theirs = s => !!s && (s.party === 'counterparty' || s.party === 'external');
+  if (plan.length) return plan.every(s => s.signed) && plan.some(theirs) && plan.some(s => !theirs(s));
+  const sigs = (Array.isArray(c.signatures) ? c.signatures : []).filter(Boolean);
+  return sigs.some(s => !theirs(s)) && sigs.some(theirs);
 }
 const srvSealPrepOk = c => !!c && (c.source === 'upload'
   || !!(c.sealPrep && c.sealPrep.html && c.sealPrep.textHash && c.sealPrep.basis && c.sealPrep.basis === srvWordingBasis(c)));
@@ -19177,6 +19287,24 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     if (sa) return res.status(403).json({ error: sa, signApproval: true });
     const scr = signCheckRefusal(c);
     if (scr) return res.status(403).json({ error: scr, signCheck: true });
+    /* OUR SIGNATORY'S LIMIT AND STREAMS (Deep Check R6-4, 29 Nov 2026): HaTi cannot stop the signature made
+       elsewhere, so the handover asks what a signature here would — of the person who will sign, as signBlockers
+       does on the page. Asked before the file is kept or anything is mailed. */
+    const sgOurs = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(x => x && x.party === 'internal');
+    const sgPick = b.signatoryId ? sgOurs.find(x => String(x.id) === String(b.signatoryId)) : sgOurs[0];
+    if (sgPick && sgPick.memberId) {
+      const su = db.prepare('SELECT * FROM users WHERE id=?').get(String(sgPick.memberId));
+      const no = su && (srvSignCapRefusal(su, c, c) || srvSignFolderRefusal(su, c.folder));
+      if (no) {
+        const who = sgPick.name || 'Our signatory';
+        /* the reader's own money rights decide whether the figure is said, never the signatory's (R4-7) */
+        const why = no.body.signFolder != null ? `${who} may not sign contracts filed under ${no.body.signFolder}.`
+          : no.body.fxMissing ? `This contract is in ${no.body.fxMissing} and no exchange rate is set, so it cannot be measured against ${who}'s signing limit. Ask an admin to set the rate.`
+          : `This contract is above ${who}'s signing limit of ${no.body.signCap}.`;
+        return res.status(no.status).json({ signatory: who, signCap: no.body.signCap, signFolder: no.body.signFolder, fxMissing: no.body.fxMissing,
+          error: `${why} Choose another signatory in Before you sign, or ask an admin.` });
+      }
+    }
     /* HOW THEY AGREED: their Ready to sign on HaTi's link, read off the stored
        record — or the lead's word that they confirmed by email, with the day. */
     const how = b.how || {};

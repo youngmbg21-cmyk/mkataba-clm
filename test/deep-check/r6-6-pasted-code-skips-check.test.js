@@ -7,7 +7,7 @@
    The same door skips "nobody signs over a point still waiting on them" (srvSignOpenAsks). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, iso, signOurs } = require('./r6-steps');
 let h, W;
 before(async () => {
   h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });
@@ -17,7 +17,7 @@ after(async () => { await h.stop(); });
 
 test('R6-6 control: the "require" check holds our own signature on MK-B2 (passes today)', async () => {
   const [c, v] = await get(W.unrestricted, 'MK-B2');
-  c.signatures = [{ party: 'internal', name: 'Unrestricted Legal', email: 'everything@example.co.ke', at: iso(), method: 'session-authenticated', form: 'typed' }];
+  signOurs(W, c);
   const r = await put(W.unrestricted, c, v);
   assert.equal(r.status, 403, r.text);
   assert.match(r.json.error, /check before signing/);

@@ -6,7 +6,7 @@
    stamp "was given before stamps existed" and never lapses. The yes given for 36M then signs a contract of 900M. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, apStamp, mySig } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, apStamp, mySig, signOurs } = require('./r6-steps');
 const RULE = { id: 'big', name: 'Finance director', order: 1, cond: { type: 'value', op: '>=', value: 1000000 }, approver: { role: 'admin' } };
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [RULE] }); });
@@ -25,7 +25,7 @@ test('R6-1 control: a raised amount makes the yes stale, and signing is refused 
   c.value = 900000000; c.metadata = { ...(c.metadata || {}), value: 900000000 };
   assert.equal((await put(W.unrestricted, c, v)).status, 200);
   [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   assert.equal((await put(W.unrestricted, c, v)).status, 403, 'the stale yes holds the signature');
 });
 
@@ -35,7 +35,7 @@ test('R6-1 an editor cannot revive the stale yes by taking its stamp off', async
   c.approvalChain = c.approvalChain.map(s => { const { stamp, ...rest } = s; return rest; });
   const r1 = await put(W.unrestricted, c, v);
   [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   const r2 = await put(W.unrestricted, c, v);
   [c] = await get(W.admin, 'MK-A2');
   assert.notEqual(r2.status, 200, `the yes given for 36,000,000 signed a contract of 900,000,000 (stamp save ${r1.status}, status now ${c.status})`);

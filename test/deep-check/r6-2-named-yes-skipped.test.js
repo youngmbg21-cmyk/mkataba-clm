@@ -19,7 +19,8 @@ after(async () => { await h.stop(); });
 
 test('R6-2 control: named on the route, the marked person cannot sign without the yes (passes today)', async () => {
   let [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signerPlan = [{ id: 'us1', party: 'internal', order: 1, memberId: W.users.unrestricted.id, name: 'Unrestricted Legal', email: 'everything@example.co.ke', signed: false }];
+  c.signerPlan = [{ id: 'us1', party: 'internal', order: 1, memberId: W.users.unrestricted.id, name: 'Unrestricted Legal', email: 'everything@example.co.ke', signed: false },
+    { id: 'th1', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: false }];
   assert.equal((await put(W.unrestricted, c, v)).status, 200);
   [c, v] = await get(W.unrestricted, 'MK-A2');
   c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
@@ -30,8 +31,9 @@ test('R6-2 control: named on the route, the marked person cannot sign without th
 
 test('R6-2 …nor by taking their own row off the route first', async () => {
   let [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signerPlan = [];
-  assert.equal((await put(W.unrestricted, c, v)).status, 200, 'the row is taken off (nothing signed yet)');
+  c.signerPlan = [{ id: 'us9', party: 'internal', order: 1, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false },
+    { id: 'th1', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: false }];
+  assert.equal((await put(W.unrestricted, c, v)).status, 200, 'their own row is taken off (nothing signed yet); the admin signs for us');
   [c, v] = await get(W.unrestricted, 'MK-A2');
   c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
   const r = await put(W.unrestricted, c, v);

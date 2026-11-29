@@ -98,7 +98,7 @@ function saRuleOf(u, legacyOn){
    backup steps up where there is one; where there is not, the need names no
    approver and an admin decides it, in writing. Dropping the need instead
    would let a marked person sign freely the day their approver left. */
-function saNeeds(c, users, legacyOn){
+function saNeeds(c, users, legacyOn, opts){
   if (!c) return [];
   const list = (Array.isArray(users) ? users : []).filter(u => u && u.id != null);
   const byId = new Map(list.map(u => [String(u.id), u]));
@@ -121,6 +121,10 @@ function saNeeds(c, users, legacyOn){
     if (!s || s.party === 'counterparty') continue;
     add(s.memberId ? byId.get(String(s.memberId)) : byName(s.name), 'sign');
   }
+  /* …AND WHOEVER IS SIGNING NOW (Deep Check R6-2, 29 Nov 2026): a marked person took their own row off the route and
+     signed — the need was read off the route alone. `opts.signers` names the members putting a signature on in this
+     act (the server passes the caller of a save that signs for our side). */
+  for (const id of ((opts && Array.isArray(opts.signers)) ? opts.signers : [])) add(byId.get(String(id)), 'sign');
   const needs = [];
   const byKey = new Map();
   for (const { u, why } of people.values()){

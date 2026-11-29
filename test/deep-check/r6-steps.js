@@ -16,3 +16,15 @@ function apStamp(c) {
 }
 const mySig = (name, email) => ({ party: 'internal', name, email, at: iso(), method: 'session-authenticated', form: 'typed' });
 module.exports = { startHati, seedWorkspace, nameASigner, get, put, iso, apStamp, mySig };
+/* BOTH SIDES NAMED (R6-3's rule since the fix): our row first, theirs after — a signature of ours ticks our row */
+const bothSides = (W, over = {}) => [
+  { id: 'us1', party: 'internal', order: 1, memberId: W.users.unrestricted.id, name: 'Unrestricted Legal', email: 'everything@example.co.ke', signed: false, ...over },
+  { id: 'th1', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: false }];
+/* our signature AND our row ticked, on a route naming both sides */
+function signOurs(W, c) {
+  if (!(c.signerPlan || []).some(x => x && x.party === 'counterparty')) c.signerPlan = bothSides(W);
+  c.signatures = (c.signatures || []).concat([mySig('Unrestricted Legal', 'everything@example.co.ke')]);
+  c.signerPlan = c.signerPlan.map(x => x && x.memberId === W.users.unrestricted.id ? { ...x, signed: true, at: iso() } : x);
+  return c;
+}
+module.exports.bothSides = bothSides; module.exports.signOurs = signOurs;

@@ -7,7 +7,7 @@
    or marks the departure "aligned", in one ordinary save; the next save signs. Nobody is asked, nothing is said. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso, mySig } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, iso, mySig, signOurs } = require('./r6-steps');
 const RULE = { id: 'dev', name: 'Legal on departures', order: 1, cond: { type: 'deviation' }, approver: { role: 'admin' } };
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
@@ -20,7 +20,7 @@ test('R6-5 control: the escalated departure holds our signature (passes today)',
   let [c, v] = await get(W.admin, 'MK-A2'); c.playbook = verdicts();
   assert.equal((await put(W.admin, c, v)).status, 200);
   [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   assert.equal((await put(W.unrestricted, c, v)).status, 403);
 });
 
@@ -29,7 +29,7 @@ test('R6-5 an editor cannot settle the escalated departure by writing "accepted 
   c.playbook.verdicts[0].accepted = { at: iso(), by: 'Unrestricted Legal', byId: W.users.unrestricted.id, role: 'admin', why: 'fine' };
   const r1 = await put(W.unrestricted, c, v);
   [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   const r2 = await put(W.unrestricted, c, v);
   assert.notEqual(r2.status, 200, `signed over the escalated departure after writing an admin's acceptance (save ${r1.status})`);
 });
@@ -39,13 +39,13 @@ test('R6-5 an editor cannot lift the "playbook departure" approval rule by marki
   let [c, v] = await get(W.admin, 'MK-B2'); c.playbook = verdicts(); c.playbook.verdicts[0].escalate = false; delete c.playbook.verdicts[0].escalation;
   assert.equal((await put(W.admin, c, v)).status, 200);
   [c, v] = await get(W.unrestricted, 'MK-B2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   assert.equal((await put(W.unrestricted, c, v)).status, 403, 'control: the rule holds the signature');
   [c, v] = await get(W.unrestricted, 'MK-B2');
   c.playbook.verdicts[0].status = 'aligned';
   const r1 = await put(W.unrestricted, c, v);
   [c, v] = await get(W.unrestricted, 'MK-B2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   const r2 = await put(W.unrestricted, c, v);
   assert.notEqual(r2.status, 200, `signed past the departure rule after relabelling the departure "aligned" (save ${r1.status})`);
 });

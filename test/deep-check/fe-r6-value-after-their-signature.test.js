@@ -31,8 +31,13 @@ test('fe-r6 value raised after their signature: our signature is still held by t
   let [c, v] = await get(W.unrestricted, id);
   assert.ok(c.signerPlan.find(x => x.id === 'cp1').signed, 'their signature is filed on the record');
   c.value = 900000000; c.metadata = { ...(c.metadata || {}), value: 900000000 };
-  assert.equal((await put(W.unrestricted, c, v)).status, 200, 'the value moves after their signature (words are frozen, value is not)');
+  const moved = await put(W.unrestricted, c, v);
+  /* FIXED (R6-7, owner's ruling): the value is fixed from the first signature — the move itself is refused */
+  assert.equal(moved.status, 409, 'the value is fixed once they have signed: ' + moved.text);
+  assert.match(moved.json.error, /value/);
   [c, v] = await get(W.unrestricted, id);
+  assert.equal(c.value, 6000000, 'the stored value did not move');
+  c.value = 900000000; c.metadata = { ...(c.metadata || {}), value: 900000000 };
   c.signerPlan = c.signerPlan.map(x => x.id === 'us1' ? { ...x, signed: true, signedAt: new Date().toISOString() } : x);
   c.signatures = (c.signatures || []).concat([{ party: 'internal', name: 'Unrestricted Legal', email: 'everything@example.co.ke', at: new Date().toISOString(), method: 'session-authenticated', form: 'typed' }]);
   const r = await put(W.unrestricted, c, v);

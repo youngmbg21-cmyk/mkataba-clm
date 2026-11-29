@@ -5,7 +5,7 @@
    one ordinary save; the rule no longer matches either record of the next save, and that save signs. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, mySig } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, mySig, signOurs } = require('./r6-steps');
 const RULE = { id: 'law', name: 'Legal on foreign law', order: 1, cond: { type: 'foreignLaw' }, approver: { kind: 'role', role: 'admin' } };
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [RULE] }); });
@@ -16,7 +16,7 @@ test('fe-r6 control: the foreign-law finding holds our signature (passes today)'
   let [c, v] = await get(W.admin, 'MK-A2'); c.scan = scan();
   assert.equal((await put(W.admin, c, v)).status, 200);
   [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   assert.equal((await put(W.unrestricted, c, v)).status, 403);
 });
 test('fe-r6 an editor cannot lift the foreign-law rule by dismissing the scan finding in a save', async () => {
@@ -24,7 +24,7 @@ test('fe-r6 an editor cannot lift the foreign-law rule by dismissing the scan fi
   c.scan.dismissed = ['t-law'];
   assert.equal((await put(W.unrestricted, c, v)).status, 200, 'the dismissal is stored');
   [c, v] = await get(W.unrestricted, 'MK-A2');
-  c.signatures = [mySig('Unrestricted Legal', 'everything@example.co.ke')];
+  signOurs(W, c);
   const r = await put(W.unrestricted, c, v);
   const [s] = await get(W.admin, 'MK-A2');
   assert.notEqual(r.status, 200, `signed with the foreign-law step never approved (status now ${s.status})`);
