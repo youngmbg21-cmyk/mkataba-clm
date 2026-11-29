@@ -41201,3 +41201,13 @@ two lines (house rule) where the drawing cut it on one; the foot carries Set a t
 the target already set, and without the link no light could ever be turned on); "over your target" counts every row
 above it, amber included (the drawing counted the red only, and 12 days is over a 10-day target). f1287 (red at the
 parent, 8 of 8).
+
+## JAMBO THE INSTRUCTOR (29 Nov 2026, one card a walk)
+The owner, from a phone photo of the walk through "A contract's Dossier" drawn twice in the panel (step 2 above step 3, the
+same twelve-step list each time, "I cannot see it on this screen right now" said twice): "for every press it gives you a
+new card when you simply use the same card but just the information displayed above on the card changes"; offered a bug
+fix or a design round, "Fix it now as a bug fix". Cause: teachPush pushed every turn onto ai.history. Now each walk turn
+carries its chapter (`walk`), and the next one takes the walk's card's place while that card is the newest thing said;
+anything said after it keeps the order it happened in. "Take me there" used to push a short line of its own to avoid the
+whole step twice; on one card that line would have wiped the step, so it draws the whole step again. The look is
+unchanged. Photographed at the three screens: two presses of Next, one card, "Step 3 of 3". f1288 (red at the parent, 4 of 4).

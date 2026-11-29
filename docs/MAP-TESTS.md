@@ -1104,6 +1104,7 @@ sign-beside-the-paper 7b, contract-new-look 1 (no Value in the panel).
 - f1189 (12): a Handbook how-to in any box is answered in the chapter's steps with the walk, free; a move stays a move; no backslash before a quote in an answer, both hosts.
 
 - (28 Nov 2026) f1282-a-step-name-is-never-cut (red at the parent, 4 of 4): every Handbook step's short name in both books (≤40/≤44, distinct, never "…"); both timelines print it whole and the fallback is the first clause whole; the step's time left, every other step a press that opens its sentence in place; the start's time and the end's list of every step with Walk it again and Read the chapter.
+- (29 Nov 2026) f1288-one-card-a-walk (red at the parent, 4 of 4): Next, Back, Take me there and Done on the walk's one card; the start card becomes step 1; Stop is the same card; something said after it, or another chapter, starts a card below.
 ## THE HANDBOOK — HOW TO DO EACH THING (23 Nov 2026)
 - test/f1184-the-handbook-legora-stripe.test.js — the book's one table, its filters, a row chooses then opens, numbered steps with each picture under its step (red at the parent). Browser: handbook-verify 2a/2b/4′a–d, round7b 3.
 

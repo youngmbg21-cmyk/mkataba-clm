@@ -396,7 +396,7 @@ function teachHowTurn(k){
     + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_how_badge', { n: steps.length }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span></div>`
     + `<p class="teach-how-time">${_thE(_thT('teach_how_time', { n: teachMinutes(steps) }))}</p>`
     + `<ol class="teach-how-list">${list}</ol></div>`;
-  return { ask: 'how', html, read: _thRead(), choices: [
+  return { ask: 'how', walk: c.k, html, read: _thRead(), choices: [
     { label: _thT('teach_walk'), teach: 'walk', k: c.k, lead: true },
     { label: _thT('teach_read'), nav: { k: 'chapter', chapter: c.k } }] };
 }
@@ -409,13 +409,15 @@ function teachStepTurn(k, i, o){
   _walk = { k, i, n, sels: M.sels, pre: M.pre || [], opener: !!opener };
   /* `short`: the same step said again after "Take me there" — only where it is now, never the whole step twice */
   const where = el ? _thT('teach_marked') : opener ? _thT('teach_opener') : M.place ? _thT('teach_go_hint') : M.sels.length ? _thT('teach_not_here') : '';
-  const html = o && o.short ? _thLines([where || _thT('teach_not_here')]) : teachStepHtml(c, i, steps, where);
+  /* ONE CARD A WALK (owner, 29 Nov 2026: "for every press it gives you a new card when you simply use the same card"):
+     every step, "Take me there" included, is the whole step drawn again on the walk's one card (teachPush replaces it) */
+  const html = teachStepHtml(c, i, steps, where || (o && o.short ? _thT('teach_not_here') : ''));
   const choices = [];
   if (!el && !opener && M.place && !(o && o.short)) choices.push({ label: _thT('teach_go'), teach: 'go', k, i, place: M.place });
   choices.push(i < n ? { label: _thT('teach_next'), teach: 'step', k, i: i + 1, lead: true } : { label: _thT('teach_done'), teach: 'done', k, lead: true });
   if (i > 1) choices.push({ label: _thT('teach_back'), teach: 'step', k, i: i - 1 });
   choices.push({ label: _thT('teach_stop'), teach: 'stop' });
-  return { ask: 'walk', html, choices, read: _thRead() };
+  return { ask: 'walk', walk: k, html, choices, read: _thRead() };
 }
 /* THE WALK'S END (owner, 28 Nov 2026: a clear end): what was walked, every step ticked by its short name; then the
    next untried first steps, a way to walk it again and the chapter. What was learnt ticks its first step. */
@@ -432,13 +434,18 @@ function teachDoneTurn(k){
   const lines = _thLines([_thT('teach_done_say', { t: c ? teachPlain(c.title) : '' }), next.length ? _thT('teach_next_offer') : _thT('teach_all_offer')]);
   const choices = (next.length ? next : [{ label: _thT('teach_here_chip'), teach: 'here' }]).concat(c ? [
     { label: _thT('teach_replay'), teach: 'walk', k: c.k }, { label: _thT('teach_read'), nav: { k: 'chapter', chapter: c.k } }] : []);
-  return { ask: 'done', html: recap + lines, choices, read: _thRead() };
+  return { ask: 'done', walk: c ? c.k : k, html: recap + lines, choices, read: _thRead() };
 }
 /* one turn into the one conversation, drawn wherever the person is (born 'ai': its presses never travel) */
 function teachPush(turn){
   if (!turn || typeof window === 'undefined') return false;
   const A = window.ai; if (!A || !Array.isArray(A.history)) return false;
-  A.history.push(Object.assign({ role: 'assistant', host: 'ai', text: turn.html, read: turn.read || _thRead() }, turn.choices && turn.choices.length ? { choices: turn.choices } : {}));
+  const m = Object.assign({ role: 'assistant', host: 'ai', text: turn.html, read: turn.read || _thRead() }, turn.choices && turn.choices.length ? { choices: turn.choices } : {}, turn.walk ? { walk: turn.walk } : {});
+  /* ONE CARD A WALK: the next step of the same walk takes the place of the walk's card while that card is still the
+     newest thing said; once anything else has been said after it, the walk goes on below, in the order it happened */
+  const last = A.history[A.history.length - 1];
+  if (turn.walk && last && last.role === 'assistant' && last.walk === turn.walk) A.history[A.history.length - 1] = m;
+  else A.history.push(m);
   teachShow(); teachMarkKeep(); return true;
 }
 /* the panel redraws as the turn lands, and a redraw can replace the very thing that was outlined: it is found and
@@ -468,7 +475,7 @@ function teachChoicePress(c){
   if (c.teach === 'step') return teachPush(teachStepTurn(c.k, c.i));
   if (c.teach === 'done') return teachPush(teachDoneTurn(c.k));
   if (c.teach === 'here') return teachPush(teachHereTurn());
-  if (c.teach === 'stop'){ teachMarkOff(); _walk = null; return teachPush({ html: _thLines([_thT('teach_stopped')]), read: _thRead() }); }
+  if (c.teach === 'stop'){ const wk = _walk && _walk.k; teachMarkOff(); _walk = null; return teachPush(Object.assign({ html: _thLines([_thT('teach_stopped')]), read: _thRead() }, wk ? { walk: wk } : {})); }
   if (c.teach === 'off'){ teachMarkOff(); _walk = null; teachSet('off'); return teachPush({ html: _thLines([_thT('teach_off')]), read: _thRead() }); }
   if (c.teach === 'keep') return teachPush({ html: _thLines([_thT('teach_keep')]), read: _thRead() });
   if (c.teach === 'go'){
