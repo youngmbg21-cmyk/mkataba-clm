@@ -1356,3 +1356,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## THE SHELL — RAIL, BAR, PANELS — ONE BACK HISTORY (28 Nov 2026)
 - f1282-one-back-history; test/chromium/one-back-history-verify.js (sheet round trip, Ask Legal, the browser's Back, bar ‹ then browser Back, Back over a pop-up).
 - Re-pointed after GitHub's first run (28 Nov 2026): key-terms-legora-way-verify 4e, code-names-verify (closeModalAll), new-agreement-verify 1f, one-door-verify 1c/3c, one-sheet-as-drawn-verify 3, jambos-list-panel-verify 10g, show-it-here-first-verify 7b, f230, f679.
+- draft-from-a-sentence-verify re-pointed (28 Nov 2026, f1280): the one sheet's arrow is the one press; the old screen's #dr-read/#dr-go path kept for the old screen.

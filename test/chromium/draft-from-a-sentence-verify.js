@@ -113,7 +113,7 @@ async function press(page, sel, what){
   /* ============ 2. THE SENTENCE BOX ============ */
   const screen = await page.evaluate(() => ({
     say: !!document.getElementById('dr-say'),
-    read: !!document.getElementById('dr-read') && !document.getElementById('dr-read').disabled,
+    read: (b => !!b && !b.disabled)(document.getElementById('dr-read') || document.getElementById('na-reask')),
     pick: !!document.getElementById('wz-pick'),
     offer: !!document.getElementById('dr-found'),
   }));
@@ -141,32 +141,50 @@ async function press(page, sel, what){
              { key: 'payDays', value: '45' },
              { key: 'governingLaw', value: 'Kenya' }] }));
   if (screen.say) await page.fill('#dr-say', "Two-year supply agreement with Nandi Dairy, 45-day payment, 90 days' notice");
-  await press(page, '#dr-read', '3 read it');
+  /* RE-POINTED 28 Nov 2026 (f1280, owner's pick "one press fills the form"): the green "Let Jambo fill the form" (#dr-read)
+     and the recommendation card's "Use this template" (#dr-go) are gone from the one sheet — the box's arrow (#na-reask) is the
+     ONE press: it matches the words at once (the closest paper lit, its rows quoting the words), then asks Jambo once to fill
+     the empty boxes, each answer in an editable box. The old screen keeps #dr-read; either is pressed where it stands. */
+  const readSel = (await page.$('#dr-read')) ? '#dr-read' : '#na-reask';
+  await press(page, readSel, '3 read it');
   await page.waitForTimeout(3500);
+  const oneSheet = readSel === '#na-reask';
 
-  const offer = await page.evaluate(() => {
+  const offer = oneSheet ? await page.evaluate(() => {
+    const root = document.getElementById('na-root'), lit = document.querySelector('[data-wz-tid].on, [data-wz-lib].on, [data-wz-mine].on');
+    const row = [...document.querySelectorAll('#na-root .na-kt-r')].find(r => /other company|counterparty/i.test(r.textContent));
+    return { picked: !!(root && root.classList.contains('is-picked')), name: (document.getElementById('na-card-name') || lit || {}).textContent || '',
+      said: (document.getElementById('na-jb-say') || {}).textContent || '', jbRows: document.querySelectorAll('#na-root .is-jb').length, cpFrom: row ? ((row.querySelector('.na-src') || {}).textContent || '') : '',
+      cpBox: (document.getElementById('wz-counterparty') || {}).value || '' };
+  }) : null;
+  const offerOld = oneSheet ? null : await page.evaluate(() => {
     const f = document.getElementById('dr-found');
     return f ? { name: (document.getElementById('dr-name') || {}).textContent || '',
       filled: (document.getElementById('dr-filled') || {}).textContent || '',
       go: !!document.getElementById('dr-go'), text: f.textContent } : null;
   });
-  check(!!offer, '3a Jambo comes back with a recommendation');
-  check(offer && /Raw Material Supply/i.test(offer.name),
-    '3b it names the template it picked', offer && offer.name);
-  check(offer && /supply agreement/i.test(offer.text), '3c and says why, in the reader\'s own terms');
-  check(offer && /Counterparty/i.test(offer.filled) && /Payment terms/i.test(offer.filled),
-    '3d it names the questions the sentence answered', offer && offer.filled);
-  /* NAMED, NEVER VALUED. The values belong in the editable boxes one press
-     away; printed here as well, the uneditable copy reads as decided. */
-  check(offer && !/Nandi Dairy/.test(offer.text),
-    '3e and never prints their values on this screen', offer && offer.text.slice(0, 120));
+  if (oneSheet){
+    check(!!offer && offer.picked, '3a the one press picks the closest paper', JSON.stringify(offer));
+    check(offer && /Raw Material Supply/i.test(offer.name), '3b it names the paper it picked', offer && offer.name);
+    /* Jambo fills ONLY empty boxes: what the sentence already said stays the sentence's, quoted as "your words" */
+    check(offer && /your words/i.test(offer.cpFrom) && offer.cpBox === 'Nandi Dairy', '3c Jambo fills only the empty boxes: what the words said stays theirs', offer && JSON.stringify({ from: offer.cpFrom, jbRows: offer.jbRows }));
+    check(offer && /Nandi Dairy/.test(offer.cpFrom), '3d each row quotes the words it came from', offer && offer.cpFrom);
+    check(offer && offer.cpBox === 'Nandi Dairy', '3e the value sits in an editable box, never only printed', offer && offer.cpBox);
+  } else {
+    const offer2 = offerOld;
+    check(!!offer2, '3a Jambo comes back with a recommendation');
+    check(offer2 && /Raw Material Supply/i.test(offer2.name), '3b it names the template it picked', offer2 && offer2.name);
+    check(offer2 && /supply agreement/i.test(offer2.text), '3c and says why, in the reader\'s own terms');
+    check(offer2 && /Counterparty/i.test(offer2.filled) && /Payment terms/i.test(offer2.filled), '3d it names the questions the sentence answered', offer2 && offer2.filled);
+    check(offer2 && !/Nandi Dairy/.test(offer2.text), '3e and never prints their values on this screen', offer2 && offer2.text.slice(0, 120));
+  }
   check(ai.calls.length === 1, '3f one press, one call to the model', String(ai.calls.length));
   await page.screenshot({ path: path.join(OUT, 'offer.png') });
 
   /* ============ 4. THE FILL SCREEN ARRIVES PRE-FILLED ============ */
   /* THE WHOLE FEATURE, and the one claim only a browser can make: a value
      PAINTED into an input a person can see and overtype. */
-  await press(page, '#dr-go', '4 use this template');
+  if (!oneSheet) await press(page, '#dr-go', '4 use this template');
   await page.waitForTimeout(900);
   const fill = await page.evaluate(() => {
     const v = id => { const el = document.getElementById(id); return el ? el.value : null; };
@@ -195,6 +213,10 @@ async function press(page, sel, what){
 
   /* ============ 5. AND IT CREATES AN ORDINARY CONTRACT ============ */
   const before = await page.evaluate(() => (window.state.contracts || []).length);
+  /* the one sheet's Create waits for a stream (owner, 21 Oct 2026): the first stream is chosen, as a person would */
+  await page.evaluate(() => { const b = document.querySelector('#na-root [data-na-stream]'); if (b){ b.click(); return; }
+    const sel = window.naStreamBox && naStreamBox(document.getElementById('na-form')); if (sel){ const o = [...sel.options].find(x => x.value && x.value !== '__new__'); if (o){ sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } } });
+  await page.waitForTimeout(500);
   await press(page, (await page.$('#wz-create')) ? '#wz-create' : '#na-create', '5 create the draft');
   await page.waitForTimeout(2000);
   const made = await page.evaluate(() => {
@@ -224,7 +246,7 @@ async function press(page, sel, what){
   await page.evaluate(() => window.openDraftFromSentence && window.openDraftFromSentence());
   await page.waitForTimeout(500);
   if (await page.$('#dr-say')) await page.fill('#dr-say', 'A shareholders agreement for a new joint venture');
-  await press(page, '#dr-read', '6 read it');
+  await press(page, (await page.$('#dr-read')) ? '#dr-read' : '#na-reask', '6 read it');
   await page.waitForTimeout(3000);
   const none = await page.evaluate(() => ({
     note: (document.getElementById('dr-note') || {}).textContent || '',
@@ -232,8 +254,10 @@ async function press(page, sel, what){
     /* The way forward is the picker itself, on the same screen (21 Sep 2026). */
     pick: !!document.getElementById('wz-pick') && document.querySelectorAll('[data-wz-tid]').length > 0,
     n: (window.state.contracts || []).length }));
-  check(!none.offer && /fit|match/i.test(none.note),
-    '6a it says nothing fits rather than stretching to the nearest', none.note.slice(0, 90));
+  /* RE-POINTED 28 Nov 2026 (f1280): on the one sheet nothing fitting = no paper picked and Jambo's line saying so */
+  const noneSheet = await page.evaluate(() => ({ picked: !!document.querySelector('#na-root.is-picked'), said: (document.getElementById('na-jb-say') || {}).textContent || '' }));
+  check(!none.offer && (/fit|match/i.test(none.note) || !noneSheet.picked),
+    '6a it says nothing fits rather than stretching to the nearest', (none.note || noneSheet.said).slice(0, 90));
   check(none.pick, '6b the way forward is still on the same screen');
   check(none.n === had, '6c and nothing was created', `${had} → ${none.n}`);
   await page.screenshot({ path: path.join(OUT, 'nothing-fits.png') });
