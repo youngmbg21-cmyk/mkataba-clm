@@ -23281,6 +23281,11 @@ Not proved: /api/me/totp/disable code guesses unlimited; a rename to a look-alik
 
 - 2026-11-29 · Fixed · The walk card's "All N steps" button carried a typed ▾ (f385: drawn icons only); it is a drawn chevron now that turns over when the list opens. f922 re-pointed: Jambo's buttons may draw a choice as a link (Stop), the lead is still the one black button.
 
+- 2026-11-29 · Fixed · A walk-through lesson step showed Jambo's chart marks as braces ("{!MK-248 … expires tomorrow, 2026-11-30}") and the date as 2026-11-30; the table under it broke "Executed" as "Execute|d". lessonSayClean (in lessonFill) draws the marks bold and says the date as a date; only a lesson table's name column may wrap anywhere. f1291.
+
+- 2026-11-29 · Fixed · Walk-through: a tone mark wrapped round bold or left unclosed still showed its braces; a highlight step drew nothing of its own (its lit rows sat in the table above) and, when its numbers failed the check, two steps fell back to the same generic sentence. Now the marks are cleaned, a highlight step shows its lit rows with their figures under its sentence, and the fallback names them. f1293.
+
+- 2026-11-29 · Fixed · Found building the coloured lesson tables: a lesson table's head counted the whole book ("All contracts you can see · 194 contracts") over a list of 53; a list of agreements or duties now says how many it holds. Two apostrophes in the new Handbook sentence briefly broke js/handbook.js — escaped before commit; caught by the area's tests.
 ## Deep Check round 6 — found, not yet fixed (29 Nov 2026, Before you sign)
 Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 6".
 - R6-1 (Serious): a rule step's stamp is the page's to write (server re-stamps only for a reader without money); srvApprovalDecisionRefusal asks only status/by/at, so an editor deletes the stamp of a stale yes and a stamp-less yes never lapses (srvRuleYesLapsed). Fix: the stamp is the server's — kept from the stored step unless the decision moves, then stamped by the server. (r6-1-stale-yes-revived)
@@ -23307,6 +23312,15 @@ Not proved: their signature over their own unanswered change; approver by name (
 - Left as it was, said to the owner: the page's blank and empty-box rows stay on the page only (the server cannot read the paper as the page draws it); a claimed "fresh check" on CHANGED words still replaces the findings (the server cannot re-run the check itself).
 - Five older tests made signing links on money contracts with no value; they now carry a value (the owner's "Refuse the link" rule).
 
+- 2026-11-29 · Fixed · Two node tests went red on main with Deep Check round 6 (not this branch's): f335 (8) read a 700-character window that the new hold-record guard (R5-15) pushed "Releasing a hold" out of — widened to its region; f133 F-C cleared a planted playbook review with an ordinary save, which srvCheckFactsGuard now rightly refuses to drop, so the review leaked into the next three tests ("unknown tool") — it is taken off the way it was planted (plantContract).
+
+- Fixed (29 Nov 2026, while merging the walk-card colours, PR #1095): about twenty older browser checks built their
+  practice contracts with an ordinary save that set "Signed", or marked the other side's signature from our side, or
+  sent a signing link on a no-money agreement with no value. Deep Check round 6 rightly made the server refuse all
+  three, so the checks failed before they started. Root cause fixed once in the test helpers: `putFixture` plants a
+  signed fixture straight into the store, `plantRecord` plants a record staged inside a page (which then reloads);
+  every affected check uses them, the NDA says no money passes, and round 5's world hands Nandi's signature back to
+  be planted. No app code changed.
 ## Deep Check round 7 — found, not yet fixed (29 Nov 2026, Sign links and the signing route)
 Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 7".
 - R7-1 (Serious): respond asks signerTurn only `if (s.signer_id)`; a signing link bound to nobody (address off the route or none; reshareToLastRecipient and mOpenShareSheet send no signerId) signs out of turn onto no row, and survives a route change (srvFileSignature ticks the next row by typed address when mail is off). Fix: a signing link is bound or refused, at mint and at respond. (r7-1-unbound-link-signs-anyhow, fe-r7-unbound-link-out-of-turn)
@@ -23337,6 +23351,17 @@ Not proved: a review link may request a signing code; same-name signers' badge; 
 - Fresh eyes on the fixes found five, all fixed: a tracked deletion read as unchanged, a second address taking over a signer's link, a restart refused over filled marks, adding a signer's own address retiring their link, and two refusals English-only (SRV_MSG_PATTERN).
 - Left as it is, said to the owner: a signed copy this server cannot read (a PDF, a scan) still rests on the page's comparison (no PDF reader on the server); a record born signed is not asked the turn (the born-signed guards stand).
 
+- Fixed (29 Nov 2026, PR #1095): the "you are not named on this contract's signing order" refusal (Deep Check round 7)
+  was written as two joined pieces of text on the server, so the check that every Swedish-translated server sentence
+  really exists (f904) could not find it and failed on main too. The words a person sees were the same; the sentence
+  is now one piece of text, which is what the translation lookup reads.
+
+- Fixed (29 Nov 2026, PR #1095; red on main since Deep Check round 7): a copy signed outside HaTi could not be filed —
+  the server called its words different although the filing screen had just said "Same wording as agreed". The
+  server's own reading lacked two of the page's rules: their company's name beside the document's title is design,
+  and a blank they filled in is an answer, not a change (the blank reader only existed in the browser). Both rules now
+  live once in the shared outside-signing file and the server reads through them; a real changed word is still caught.
+  Test f1297; f389's old control (which described the gap) reversed.
 ## Deep Check round 8 — found, not yet fixed (29 Nov 2026, After signing)
 Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 8".
 - R8-1 (Serious): the PUT stamps a page-sent sealPrep with srvWordingBasis and srvSealNow seals its html, textHash, firstParty and ver unchecked (also an old page's c.execution taken as the prep). Fix: the server draws the copy itself wherever words are stored; asks: template-drawn papers. (r8-1-page-copy-sealed)

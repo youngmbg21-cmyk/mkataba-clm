@@ -40,7 +40,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati } = require('../helpers');
+const { startHati, plantRecord } = require('../helpers');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'desk-comes-back');
 const EXEC = process.env.CHROMIUM_BIN
@@ -117,10 +117,11 @@ const R = 'MK-9701', Q = 'MK-9702', KID = 'MK-9703';
          a 409 on `rounds`), and the put-away would never reach the server. */
       const a = migrateContract(mk(r, 'Primary Distribution — Nairobi to Coast', 'Sendy Ltd', '2027-06-30'));
       const b = migrateContract(mk(q, 'Central Warehouse & 3PL — Industrial Area', 'Siginon Group', '2027-06-15'));
-      state.contracts.unshift(a, b); persist(a); persist(b);
-      await flushSaves();
-      return true;
+      /* PLANTED, not saved (Deep Check R6, 29 Nov 2026): a save can no longer make a record Signed — only
+         signing does — so the staged records go straight into the store and the reload below reads them. */
+      return [a, b];
     }, [R, Q]);
+    if (staged) for (const c of staged) await plantRecord(h, c);
     await at('2027-05-01');
     const s0 = await look();
     ok('the stage: it is 1 May 2027, both renewals are prepared, and Home draws one',
@@ -164,11 +165,9 @@ const R = 'MK-9701', Q = 'MK-9702', KID = 'MK-9703';
         expiry: '2028-06-30', metadata: { expiryDate: '2028-06-30', effectiveDate: '2027-06-30' },
         signatures: [], comments: [], fields: {},
         audit: [{ at: nowISO(), user: 'System', action: 'Created', detail: 'Staged renewal for the desk check' }] };
-      const kk = migrateContract(k);
-      state.contracts.unshift(kk); persist(kk);
-      await flushSaves();
-      return true;
+      return migrateContract(k);
     }, [R, KID]);
+    if (renewed) await plantRecord(h, renewed);
     await at('2028-05-01');
     const gate = await page.evaluate(([r, kid]) => ({
       today: new Date().toISOString().slice(0, 10),

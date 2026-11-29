@@ -612,6 +612,12 @@ async function chipEnter(page, sel){
    its record straight onto the shelf here, as /api/setup's sample book does, and then saves it once untouched
    through the API so the server stores it the way it stores every contract (search index, columns). A test about
    the ACT of signing signs the real way. Returns what the save returned ({ ok, version, … }). */
+/* The record written straight into the store and nothing else — for a record staged inside a page (the
+   page then reloads or re-fetches it). Transport fields (_v, _light, _loaded…) never reach the store. */
+async function plantRecord(h, contract) {
+  const c = Object.fromEntries(Object.entries(contract || {}).filter(([k]) => !k.startsWith('_')));
+  return plantContract(h, null, c);
+}
 async function plantContract(h, client, contract) {
   const sqlite = require('node:sqlite');
   const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
@@ -630,6 +636,7 @@ async function plantContract(h, client, contract) {
         status=excluded.status, value=excluded.value, expiry=excluded.expiry, is_upload=excluded.is_upload, version=excluded.version,
         updated_at=excluded.updated_at, parent_id=excluded.parent_id`).run(row);
   } finally { d.close(); }
+  if (!client) return { ok: true };
   const full = await client.json('/api/contracts/' + contract.id);
   const v = full._v; delete full._v;
   return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract: full, baseVersion: v } });
@@ -648,6 +655,13 @@ function bothSidesNamed(full, us = {}) {
     .concat(theirs ? [] : [{ id: 'sg-cp-both', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: false }]);
   return full;
 }
-module.exports = { bothSidesNamed, plantContract, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+/* ---- A FIXTURE SAVED AS IT STANDS (Deep Check R6, 29 Nov 2026) ----
+   A save can no longer make a contract Signed — only signing does — so a test that needs a signed agreement
+   to READ (not to sign) plants it with plantContract; anything else is saved the ordinary way. */
+async function putFixture(h, client, contract) {
+  if (contract && contract.status === 'Signed') return plantContract(h, client, contract);
+  return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract, baseVersion: 0 } });
+}
+module.exports = { bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

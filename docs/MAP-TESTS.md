@@ -505,6 +505,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - f256, signing-on-paper-verify.
 
 ## REDLINE HERE, SIGN THERE — A FILE THEY SIGN (js/outside.js, both hosts)
+- (29 Nov 2026) f1297-server-reads-a-signed-copy-like-the-page (red at the parent, 3 of 3): the server reads the agreed Word file as the page does — their company beside the title is design, a filled blank is an answer (ohAgreedLines, ohIsTitleLine, the blank reader required on the server); a real changed word still differs. f389 2h reversed in place.
 - f388, f389, f342 (7)(8), f654, f655, redline-here-sign-there, signed-copy-differs, import-contracts verify.
 
 ## NEGOTIATE — FOLDED INTO HOME, AND ITS PAGE (the engine)
@@ -1114,6 +1115,8 @@ sign-beside-the-paper 7b, contract-new-look 1 (no Value in the panel).
 - (28 Nov 2026) f1282-a-step-name-is-never-cut (red at the parent, 4 of 4): every Handbook step's short name in both books (≤40/≤44, distinct, never "…"); both timelines print it whole and the fallback is the first clause whole; the step's time left, every other step a press that opens its sentence in place; the start's time and the end's list of every step with Walk it again and Read the chapter.
 - (29 Nov 2026) f1288-one-card-a-walk (red at the parent, 4 of 4): Next, Back, Take me there and Done on the walk's one card; the start card becomes step 1; Stop is the same card; something said after it, or another chapter, starts a card below.
 - (29 Nov 2026) f1290-the-walk-card-legora-stripe (red at the parent, 6 of 6): the walk card as picked — one head line and a bar of the steps; the step's name bold, a long sentence held to five lines; where as a green/amber badge with Take me there on the card; the Handbook's own picture of the step (a file that exists) with Chapter ›; every step behind All n steps; Next leads, Stop a link in both renderers; the presses and both books. f1189 (7)(11) re-pointed: Take me there is the card's link; the done count reads the timeline and the bar.
+- (29 Nov 2026) f1295-a-step-reads-as-words (red at the parent): {!…}/{+…}/{-…} drawn bold, 2026-11-30 said as 30 Nov 2026, both in lessonFill; a lesson table's non-name cells never wrap mid-word. (5)-(7): a mark wrapped round bold or left unclosed never shows; a highlight step echoes its lit rows with their figure; its plain fallback names them, both books.
+- (29 Nov 2026) f1296-lesson-tables-in-colour (red at the parent, 3 of 3): the renewals table as picked — timeline dots by day (red/amber/teal, a count on a shared day) reaching as far as the rows shown, the stream's colour, badge, § and words or "No renewal wording read yet", the days pill, the foot's week/month counts and stream key; contract tables carry the stripe; a list's head counts the list; the sentence's numbers pass; both books.
 ## THE HANDBOOK — HOW TO DO EACH THING (23 Nov 2026)
 - test/f1184-the-handbook-legora-stripe.test.js — the book's one table, its filters, a row chooses then opens, numbered steps with each picture under its step (red at the parent). Browser: handbook-verify 2a/2b/4′a–d, round7b 3.
 

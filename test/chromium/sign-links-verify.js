@@ -32,7 +32,7 @@
    Run: node test/chromium/sign-links-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace, plantRecord } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -413,7 +413,7 @@ const ROUTE = [
        The contract is executed THROUGH THE APP'S OWN SAVE so the server keeps
        it — an in-memory status flip is overwritten by the refetch on open, and
        a fixture that quietly un-executes itself proves nothing. */
-    const execId = await page.evaluate(async () => {
+    const execRec = await page.evaluate(async () => {
       const c = state.contracts.find(x => x.status !== 'Signed' && x.status !== 'Declined');
       await ensureFull(c);
       c.status = 'Signed';
@@ -422,9 +422,15 @@ const ROUTE = [
       c.signerPlan = [{ id: 's1', name: 'Young Mbagaya', party: 'us', order: 1, signed: true, at: '2026-08-01T09:00:00.000Z' },
         { id: 's2', name: 'Ola Nordmann', party: 'counterparty', order: 2, signed: true, at: '2026-08-02T09:00:00.000Z' }];
       c.execution = { at: '2026-08-02T09:00:00.000Z', seal: 'abc123', html: '<p>frozen</p>' };
-      persist(c); await flushSaves();
-      return c.id;
+      return JSON.parse(JSON.stringify(c));
     });
+    /* PLANTED, then read back (Deep Check R6, 29 Nov 2026): a save can no longer make a contract Signed or
+       mark the other side's signature — only signing does — so the executed record goes straight into the
+       store and the page reloads to read it, which is what "the server keeps it" asks for. */
+    await plantRecord(h, execRec);
+    const execId = execRec.id;
+    await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(2400);
+    await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(1200);
     await page.evaluate(id => openWorkspace(id, { room: true }), execId);
     await page.waitForTimeout(2000);

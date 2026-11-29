@@ -81,7 +81,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B, chipEnter } = require('../helpers');
+const { startHati, seedWorkspace, putFixture, fixtureContract, FOLDER_A, FOLDER_B, chipEnter } = require('../helpers');
 const { mkDocx, para } = require('../docxfix');
 
 const OUT = path.join(process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots'), 'every-door-lands-on-home');
@@ -307,7 +307,7 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
      MK-B1 (the checklist answers MK-B1's in place; the bell keeps MK-X1's) */
   const x1 = { ...fixtureContract('MK-X1', 'Pallet Hire', 'Mombasa Pallets', FOLDER_A, 600000, 'Signed'), expiry: day(20) };
   x1.metadata.expiryDate = day(20); x1.owner = { id: me.id, name: me.name };
-  await W.admin.json('/api/contracts/MK-X1', { method: 'PUT', body: { contract: x1, baseVersion: 0 } });
+  await putFixture(h, W.admin, x1);
   for (const id of ['MK-X1', 'MK-B1']) await W.unrestricted.json(`/api/contracts/${id}/pass`, { method: 'POST', body: { memberId: me.id, note: 'Please look over the term' } });
   /* a colleague asking to join a desk this reader leads (the bell's desk-join row, step 8) */
   const dj = { ...fixtureContract('MK-DJ', 'Cleaning Services', 'Sparkle Cleaners', FOLDER_A, 400000, 'Under Review'),

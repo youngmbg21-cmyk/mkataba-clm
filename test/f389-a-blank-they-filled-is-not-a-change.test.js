@@ -197,12 +197,16 @@ describe('f389 (2) the walls: a fill is not a door for new wording', () => {
     assert.equal(r.same, false);
     assert.ok(r.changed.some(c => c.label === '3 · Fees'), JSON.stringify(r.changed.map(c => c.label)));
   });
-  test('2h [control] without the panel\'s reader no blank is read, and a fill reads as a change — the old answer, which asks a person', () => {
+  /* REVERSED 29 Nov 2026: this was a control showing that without the page's reader no blank is read. The server is
+     exactly that host (it reads the signed copy itself since Deep Check R7-6), so every filled-in signed copy read as
+     different words there and was refused. The same reader is now required where the page's is absent: one reading of
+     a blank on both hosts. */
+  test('2h without the page\'s globals (the server) the same reader is loaded, so a fill is still a fill', () => {
     withoutPanel();
     try {
       const r = cmp(AGREED, SIGNED);
-      assert.equal(r.same, false);
-      assert.equal(r.fillCount || 0, 0);
+      assert.equal(r.same, true);
+      assert.ok((r.fillCount || 0) > 0, String(r.fillCount));
     } finally { withPanel(); }
   });
 });

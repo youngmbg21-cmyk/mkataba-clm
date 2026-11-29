@@ -20,7 +20,7 @@
    Run: node test/chromium/duties-map-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, putFixture, seedWorkspace } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -42,7 +42,7 @@ const BOOK = [['MK-D0', 0], ['MK-D1', 1], ['MK-D9', 9]];
 (async () => {
   const h = await startHati();
   const W = await seedWorkspace(h, { approvalRules: [] });
-  for (const [id, n] of BOOK) await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: contract(id, n), baseVersion: 0 } });
+  for (const [id, n] of BOOK) await putFixture(h, W.admin, contract(id, n));
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errors = [];
   try {

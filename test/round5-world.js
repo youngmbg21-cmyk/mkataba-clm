@@ -114,7 +114,19 @@ const R5_IN_PAGE = async () => {
   cc.signerPlan = (cc.signerPlan || []).map(r => r.id === 's1' ? Object.assign({}, r, { signed: true, at: sigAt }) : r);
   /* the promises check, read on the wording as it now stands on file */
   try { cc.obligationsReadHash = playbookHashOf(obligationsText(cc)); cc.obligationsReadAt = new Date().toISOString(); } catch (_) {}
-  try { if (typeof persist === 'function') await persist(cc); } catch (_) {}
-  return true;
+  /* THEIR SIGNATURE ARRIVES OFF THEIR OWN LINK, never by a save of ours (Deep Check R6, 29 Nov 2026: the server
+     refuses that save — theirSignature). The record as it now stands goes back to the test, which plants it in
+     the store and reloads (r5PlantSigned). */
+  return JSON.parse(JSON.stringify(cc));
 };
-module.exports = { r5Contracts, R5_RULES, seedRound5, R5_IN_PAGE, iso, day };
+/* the record R5_IN_PAGE handed back, planted, and the page reloaded onto it */
+async function r5PlantSigned(h, page, rec){
+  if (!rec) return false;
+  await require('./helpers').plantRecord(h, rec);
+  await page.reload({ waitUntil: 'networkidle' });
+  try { await page.waitForFunction(id => typeof getContract === 'function' && typeof currentUser === 'function' && !!currentUser()
+    && !!getContract(id), rec.id, { timeout: 40000 }); } catch (_) { return false; }
+  return page.evaluate(async id => { const c = getContract(id); if (window.ensureFull) await ensureFull(c);
+    return ((getContract(id) || c).signatures || []).some(x => x.party === 'counterparty'); }, rec.id);
+}
+module.exports = { r5Contracts, R5_RULES, seedRound5, R5_IN_PAGE, r5PlantSigned, iso, day };

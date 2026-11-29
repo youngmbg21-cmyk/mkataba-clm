@@ -19,7 +19,7 @@ const LS_WORD_MS = 45, LS_AFTER_MS = 150, LS_STILL_MS = 9000, LS_ALL_MS = 1600;
 const LS_GAP = { bars: 110, blocks: 160, table: 70, line: 0, ring: 0 };
 const LS_TOP = 7, LS_ROWS = 6;
 const _lnE = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const LS_PLURAL = new Set(['ls_waits_head', 'ls_waits_over', 'ls_days', 'ls_n_contracts', 'ls_left_out']);
+const LS_PLURAL = new Set(['ls_list_agreements', 'ls_list_duties', 'ls_rn_head', 'ls_rn_next', 'ls_rn_week', 'ls_rn_month', 'ls_rn_tl_first', 'ls_rn_tl_dot', 'ls_waits_head', 'ls_waits_over', 'ls_days', 'ls_n_contracts', 'ls_left_out']);
 const _lnT = (k, v) => (LS_PLURAL.has(k) && v && typeof i18tn === 'function') ? i18tn(k, Number(v.n) || 0, v) : (typeof i18t === 'function' ? i18t(k, v) : k);
 const LS_STAGE_WORD = { 'Draft': 'home_stage_drafting', 'Under Review': 'home_stage_in_review', 'Signed': 'home_stage_executed' };
 const _lnN = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
@@ -27,6 +27,20 @@ const _lnBook = () => (typeof hbBook === 'function') ? hbBook('all') : ((window.
 const _lnLive = () => _lnBook().filter(c => c.status !== 'Declined');
 const lsMoneyOk = () => (typeof canViewValues !== 'function') || !!canViewValues();
 const lsMayAct = () => (typeof mayActOn !== 'function') || !!mayActOn(null);
+/* the renewal table's windows: this week, this month, and how far its timeline looks ahead */
+const LS_RN_WEEK = 7, LS_RN_MONTH = 30, LS_RN_SPAN = 92, LS_RN_SPAN_MAX = 550;
+/* the paper's own renewal words and the § they stand under (the Dossier's own reader, pdObRenewQuoteHtml's sources):
+   null where nothing was read — the row says so, nothing is guessed */
+function _lnRenewQuote(c){
+  let R = null; try { R = (typeof ovMapRenewal === 'function') ? ovMapRenewal(c) : null; } catch (_){ R = null; }
+  const q = R && R.quote ? String(R.quote).replace(/\s+/g, ' ').trim() : '';
+  if (!q) return null;
+  let sec = ''; try { sec = (typeof pdKtSpanClause === 'function') ? pdKtSpanClause(c, q) : ''; } catch (_){ sec = ''; }
+  return { words: q.length > 140 ? q.slice(0, 137).replace(/\s+\S*$/, '') + '…' : q, sec: sec ? '§ ' + sec : '' };
+}
+/* a value stream's colour: the lists' own tone (listStreamTone), as a token */
+function _lnStreamTone(key){ const t = (typeof listStreamTone === 'function' && key) ? listStreamTone(key) : 'gray'; return `var(--st-${t}-dot)`; }
+function _lnStreamName(key){ try { const f = (typeof FOLDERS !== 'undefined' && FOLDERS) ? FOLDERS[key] : null; return (typeof STREAM_SHORT !== 'undefined' && STREAM_SHORT && STREAM_SHORT[key]) || (f && f.name) || key || ''; } catch (_){ return key || ''; } }
 const _lnDays = iso => { if (!iso) return null; try { return (typeof daysUntil === 'function') ? daysUntil(String(iso).slice(0, 10)) : null; } catch (_){ return null; } };
 const _lnMonthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 function _lnMonths(n, back){
@@ -134,8 +148,21 @@ const LS_READ = {
       .sort((a, b) => String(a.d).localeCompare(String(b.d)));
     if (!all.length) return null;
     const rows = all.slice(0, LS_ROWS);
-    return { type: 'table', more: all.length - rows.length, head: ['ls_h_agreement', 'ls_h_renews', 'ls_h_decide'], rows: rows.map((x, i) => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
-      cells: [{ t: _lnName(x.c) }, { lk: (typeof contractRenewsItself === 'function' && contractRenewsItself(x.c)) ? 'ls_by_itself' : 'ls_asks_first' }, { day: String(x.d).slice(0, 10) }], hot: i === 0 })) };
+    /* THE LEGORA + STRIPE WAY (owner's pick, 29 Nov 2026: "i never want to see bland charts"): the days left on each
+       decision (a pill lit by how soon), the value stream's own colour down the row, whether it renews by itself or asks
+       first as a soft badge, the paper's own renewal words with their § (only where they were read), a timeline of the
+       decisions on top and the counts in colour at the foot — all read off the record, nothing guessed */
+    const days = all.map(x => _lnDays(x.d));
+    return { type: 'table', renew: true, total: all.length, week: days.filter(d => d != null && d <= LS_RN_WEEK).length,
+      month: days.filter(d => d != null && d > LS_RN_WEEK && d <= LS_RN_MONTH).length,
+      /* the timeline looks three months ahead, or as far as the decisions shown reach (never past ~18 months) */
+      span: Math.min(LS_RN_SPAN_MAX, Math.max(LS_RN_SPAN, ...days.slice(0, LS_ROWS).filter(d => d != null).map(d => Math.ceil((d + 5) / 30) * 30))),
+      dots: all.map(x => ({ d: _lnDays(x.d), day: String(x.d).slice(0, 10) })).filter(x => x.d != null && x.d <= LS_RN_SPAN_MAX),
+      more: all.length - rows.length, head: ['ls_h_agreement', 'ls_h_renews', 'ls_h_decide'], rows: rows.map((x, i) => {
+        const self = typeof contractRenewsItself === 'function' && contractRenewsItself(x.c);
+        return { k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)], d: _lnDays(x.d), self, party: x.c.counterparty || '',
+          stream: x.c.folder || '', quote: _lnRenewQuote(x.c),
+          cells: [{ t: _lnName(x.c) }, { lk: self ? 'ls_by_itself' : 'ls_asks_first' }, { day: String(x.d).slice(0, 10) }], hot: i === 0 }; }) };
   },
   /* WAITING ON US: negWhoseMove's own count of what waits on our side (the list's own word), never a guessed wait */
   waiting_us(X){
@@ -195,7 +222,7 @@ const LS_READ = {
     if (!L.length) return null;
     const all = L.slice().sort((a, b) => a.days - b.days), rows = all.slice(0, LS_ROWS);
     /* A TRAFFIC LIGHT ON HOW LATE (owner, 28 Nov 2026): red past LS_LATE_RED days, amber up to it, the days written in it */
-    return { type: 'table', more: all.length - rows.length, key: 'ls_late_key', keyVars: { n: LS_LATE_RED }, head: ['ls_h_duty', 'ls_h_whose', 'ls_h_late'], rows: rows.map(o => ({ k: String(o.id || o.cid), names: [o.cid, o.cname, _lnDuty(o)],
+    return { type: 'table', more: all.length - rows.length, key: 'ls_late_key', keyVars: { n: LS_LATE_RED }, head: ['ls_h_duty', 'ls_h_whose', 'ls_h_late'], rows: rows.map(o => ({ k: String(o.id || o.cid), stream: _lnStreamOf(X, o.cid), names: [o.cid, o.cname, _lnDuty(o)],
       cells: [{ t: _lnDuty(o), sub: o.cname || '' }, { lk: _lnWhoseKey(_lnWhose(o)) }, { lk: 'ls_days', vars: { n: Math.abs(o.days) }, light: Math.abs(o.days) > LS_LATE_RED ? 'r' : 'a' }] })) };
   },
   risk(X){
@@ -221,7 +248,7 @@ const LS_READ = {
     const why = c => { let f = []; try { f = (typeof openFindings === 'function') ? (openFindings(c) || []) : []; } catch (_){ f = []; }
       const w = f.slice().sort((a, b) => (sevW[a.sev] ?? 3) - (sevW[b.sev] ?? 3))[0]; return w && w.title ? String(w.title) : ''; };
     const rows = all.slice(0, LS_ROWS);
-    return { type: 'table', more: all.length - rows.length, bar, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_risk'], rows: rows.map(x => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
+    return { type: 'table', more: all.length - rows.length, bar, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_risk'], rows: rows.map(x => ({ k: x.c.id, stream: x.c.folder || '', names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
       cells: [{ t: _lnName(x.c), sub: why(x.c) }, { t: x.c.counterparty || '' }, { lk: x.r >= 70 ? 'ls_high' : 'ls_medium', light: x.r >= 70 ? 'r' : 'a' }] })) };
   },
   signed_months(X){
@@ -290,7 +317,7 @@ const LS_READ = {
     const rows = all.slice(0, LS_ROWS + 2);
     acc.left = 0;
     return { type: 'table', more: all.length - rows.length, money, head: ['ls_h_agreement', 'ls_h_stage', money ? 'ls_h_value' : 'ls_h_ends'],
-      rows: rows.map(x => { const e = _lnExpiry(x); return { k: x.id, names: [x.id, _lnRef(x), _lnName(x), x.counterparty],
+      rows: rows.map(x => { const e = _lnExpiry(x); return { k: x.id, stream: x.folder || '', names: [x.id, _lnRef(x), _lnName(x), x.counterparty],
         cells: [{ t: _lnName(x), sub: x.counterparty || '' }, { st: x.status, lk: LS_STAGE_WORD[x.status] || '' }, money ? { money: val(x) } : (e ? { day: String(e).slice(0, 10) } : { t: '—' })] }; }), left: acc.left };
   },
   contracts_value(X, c){ return LS_READ.contracts(X, c, true); },
@@ -386,10 +413,25 @@ function lessonBoard(what, c, show){
 }
 /* THE PLAN (js/walkplan.js) MADE A LESSON: every drawing filled now, kept with the message */
 let _lnSeq = 0;
+/* A STEP'S SENTENCE IS READ AS WORDS (owner, 29 Nov 2026, from a photo: "{!MK-248 (…) expires tomorrow, 2026-11-30}"):
+   the tone marks Jambo learns for charts ({!…} needs attention, {+…} good, {-…} weak) are drawn as bold, never as
+   braces; a date written as 2026-11-30 is said as the reader's own date ("30 Nov 2026"). Applied once, where the plan
+   is filled, so what is drawn, what is checked and what is copied all read the same sentence. */
+function lessonSayClean(say){
+  let t = String(say || '').replace(/\{[!+\-]\s*([^{}]*?)\s*\}/g, (m, w) => { w = w.replace(/\*\*/g, '').trim(); return w ? '**' + w + '**' : ''; });
+  /* a stray mark the model left unclosed or unopened never reaches the screen */
+  t = t.replace(/\{[!+\-]/g, '').replace(/([.!?)\w])\}/g, '$1');
+  t = t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m, y, mo, d) => {
+    const dt = new Date(+y, +mo - 1, +d);
+    if (isNaN(dt) || dt.getMonth() !== +mo - 1) return m;
+    try { return dt.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return m; }
+  });
+  return t;
+}
 function lessonFill(plan){
   if (!plan || !Array.isArray(plan.steps) || !plan.steps.length) return null;
   const c = plan.contractId && typeof getContract === 'function' ? getContract(plan.contractId) : null;
-  const steps = plan.steps.map(s => s.show ? { say: String(s.say || ''), board: lessonBoard(s.show.what, c, s.show) } : { say: String(s.say || ''), op: s.op });
+  const steps = plan.steps.map(s => s.show ? { say: lessonSayClean(s.say), board: lessonBoard(s.show.what, c, s.show) } : { say: lessonSayClean(s.say), op: s.op });
   return { id: 'ls' + Date.now().toString(36) + (++_lnSeq), title: String(plan.title || ''), cid: c ? c.id : '', cname: c ? _lnName(c) : '', made: new Date().toISOString(), steps };
 }
 /* ---------------- EVERY NUMBER IN A SENTENCE IS ONE THE DRAWINGS SHOW ----------------
@@ -419,6 +461,7 @@ function lessonFigures(L){
     if (b.type === 'line') b.pts.forEach(x => { if (x.n != null) nums.push(Number(x.n)); });
     if (b.type === 'blocks') b.cols.forEach(x => add(x.n));
     if (b.type === 'table' && b.bar) Object.values(b.bar).forEach(v => add((v || []).length));
+    if (b.type === 'table' && b.renew){ add(b.total); add(b.week); add(b.month); add(b.week + b.month); b.rows.forEach(r => add(r.d)); }
     if (b.type === 'table' && b.waits){ add(b.total); if (b.oldest != null) add(b.oldest);
       b.rows.forEach(r => String(r.what || '').replace(/\d+/g, d => { add(Number(d)); return d; })); }
     if (b.type === 'table'){ add(b.rows.length); add(b.rows.length + (b.more || 0));
@@ -494,7 +537,8 @@ function lessonCheckNote(L, bad){
 /* what still fails after the one retry is said plainly, from the drawing itself — never with an unshown number */
 function lessonPlain(L, bad){
   bad.forEach(x => { const st = L.steps[x.i]; if (!st) return;
-    if (!st.board){ st.say = _lnT('ls_plain_lit'); st.plain = true; return; }
+    if (!st.board){ const nm = (st.op && st.op.names || []).slice(0, 3).join(', ');
+      st.say = nm ? _lnT('ls_plain_lit_names', { names: nm }) : _lnT('ls_plain_lit'); st.plain = true; return; }
     const b = st.board, H = lessonHeadOf(b);
     const what = b.type === 'table' ? _lnT(b.head && b.head[0] || 'ls_h_item') : `${_lnT(H[1])} · ${_lnT(H[0])}`;
     st.say = _lnT('ls_plain', { what, scope: b.scope ? lessonScopeWords(b.scope) : L.title }); st.plain = true; });
@@ -585,7 +629,18 @@ function lessonScopeWords(sc){
   if (sc.n != null) bits.push(_lnT('ls_n_contracts', { n: sc.n }));
   return bits.join(' · ');
 }
-const _lnScopeHtml = b => b && b.scope ? `<div class="lsn-scope">${_lnE(lessonScopeWords(b.scope))}</div>` : '';
+/* A TABLE'S HEAD COUNTS ITS OWN LIST (the owner's pick of the Legora + Stripe way, 29 Nov 2026): "All contracts you can
+   see · 194 contracts" over a list of 53 read as 194 rows; a list of agreements or duties says how many IT holds,
+   in bold, after what it was narrowed to — the book's size stays on every other drawing */
+const LS_LIST_NOUN = { ls_h_agreement: 'ls_list_agreements', ls_h_duty: 'ls_list_duties' };
+const _lnScopeHtml = b => {
+  if (!b || !b.scope) return '';
+  const noun = b.type === 'table' && b.head && LS_LIST_NOUN[b.head[0]];
+  if (!noun) return `<div class="lsn-scope">${_lnE(lessonScopeWords(b.scope))}</div>`;
+  const narrow = lessonScopeWords(Object.assign({}, b.scope, { n: null }));
+  return `<div class="lsn-scope">${narrow ? _lnE(narrow) + ' · ' : ''}<b>${_lnE(_lnT(noun, { n: b.rows.length + (b.more || 0) }))}</b></div>`;
+};
+const _lnStreamOf = (X, id) => { const c = ((X && X.cs) || []).find(x => String(x.id) === String(id)); return c ? (c.folder || '') : ''; };
 /* what a card leaves out is said in it: rows past the first few, sums missing a currency's contracts */
 function _lnFootHtml(b){
   const bits = [];
@@ -664,6 +719,47 @@ function _lnWaitsHtml(b, D, gap){
     + `<div class="lsn-wt-h" role="presentation"><span>${_lnE(_lnT('ls_h_waits'))}</span><span class="is-r">${_lnE(_lnT('ls_h_days_waiting'))}</span><span></span></div>`
     + b.rows.map(row).join('') + `<div class="lsn-wt-f">${more}${badge}<span class="lsn-sp"></span>${btn}</div></div>`;
 }
+/* THE RENEWALS TABLE, THE LEGORA + STRIPE WAY: a timeline of the decisions, rows with the stream's stripe, the badge,
+   the paper's words and a days-left pill; the foot counts this week and this month in colour and names the streams */
+/* a decision day, with its year once it is far enough off to be read as this year's ("1 Jan" 398 days away) */
+const _lnRnDay = (day, d) => { if (d == null || d < 300) return _lnDayWord(day); try { return new Date(day + 'T00:00:00').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return day; } };
+const _lnUrg = d => d == null ? 'n' : d <= LS_RN_WEEK ? 'r' : d <= LS_RN_MONTH ? 'a' : 'n';
+function _lnRenewTimelineHtml(b, D){
+  const span = b.span || LS_RN_SPAN, pts = (b.dots || []).filter(p => p.d <= span); if (!pts.length) return '';
+  const x = d => Math.min(98, Math.max(2, d / span * 100)).toFixed(1) + '%';
+  const by = {}; pts.forEach(p => { (by[p.d] = by[p.d] || []).push(p); });
+  /* month marks along the axis: every month over three months, every few over a longer look, the year on January */
+  const months = [], t0 = new Date(), n = Math.ceil(span / 30), step = Math.max(1, Math.ceil(n / 4));
+  for (let k = step; k <= n; k += step){ const m = new Date(t0.getFullYear(), t0.getMonth() + k, 1); const d = Math.round((m - new Date(t0.getFullYear(), t0.getMonth(), t0.getDate())) / 864e5);
+    if (d <= span * 0.97) months.push({ d, w: (() => { try { return m.toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, m.getMonth() === 0 || span > 200 ? { month: 'short', year: 'numeric' } : { month: 'short' }); } catch (_){ return ''; } })() }); }
+  const first = Math.min(...Object.keys(by).map(Number));
+  const dots = Object.keys(by).map(Number).sort((a, c) => a - c).map((d, i) => { const g = by[d], u = _lnUrg(d);
+    return `<span class="lsn-rt-p is-${u}" style="left:${x(d)}" title="${_lnE(_lnT('ls_rn_tl_dot', { n: g.length, day: _lnRnDay(g[0].day, d) }))}" ${D(200 + i * 60)}>${g.length > 1 ? `<b>${g.length}</b>` : ''}</span>`; }).join('');
+  const g0 = by[first], at = first / span * 100, lbl = `<span class="lsn-rt-l is-${_lnUrg(first)}${at < 12 ? ' is-start' : at > 85 ? ' is-end' : ''}" style="left:${x(first)}">${_lnE(_lnT('ls_rn_tl_first', { n: g0.length, day: _lnRnDay(g0[0].day, first) }))}</span>`;
+  return `<div class="lsn-rt" aria-hidden="true"><span class="lsn-rt-ax"></span><span class="lsn-rt-now"></span>${lbl}${dots}${months.map(m => `<span class="lsn-rt-m" style="left:${x(m.d)}">${_lnE(m.w)}</span>`).join('')}</div>`;
+}
+function _lnRenewHtml(b, D, gap){
+  const narrow = b.scope ? lessonScopeWords(Object.assign({}, b.scope, { whole: false, n: null })) : '';
+  const first = b.rows.length ? b.rows[0].d : null;
+  const head = [narrow ? _lnE(narrow) : '', `<b>${_lnE(_lnT('ls_rn_head', { n: b.total }))}</b>`, first != null ? _lnE(_lnT(first === 0 ? 'ls_rn_next_today' : 'ls_rn_next', { n: first })) : ''].filter(Boolean).join(' · ');
+  const streams = [];
+  const row = (r, i) => {
+    const go = _lnRowGo(r, i), tag = go ? 'button' : 'div', u = _lnUrg(r.d);
+    if (r.stream && !streams.includes(r.stream)) streams.push(r.stream);
+    const sub = [r.party ? _lnE(r.party) : '', `<span class="lsn-rn-b is-${r.self ? 'g' : 'a'}">${_lnE(_lnT(r.self ? 'ls_by_itself' : 'ls_asks_first'))}</span>`].filter(Boolean).join(' · ');
+    const q = r.quote ? `<span class="lsn-rn-q">${r.quote.sec ? `<small>${_lnE(r.quote.sec)}</small> ` : ''}“${_lnE(r.quote.words)}”</span>` : `<span class="lsn-rn-q is-none">${_lnE(_lnT('ls_rn_noquote'))}</span>`;
+    return `<${tag}${go ? ' type="button"' : ''} class="lsn-rn-r${go ? ' is-go' : ''}${r.hot ? ' is-hot' : ''}" style="--lsn-rn-tone:${_lnStreamTone(r.stream)}" data-lsn-k="${_lnE(r.k)}" data-lsn-names="${_lnE((r.names || []).filter(Boolean).join('\u0001'))}"${go} ${D(i * gap)}>`
+      + `<span class="lsn-rn-w"><span class="lsn-rn-n" title="${_lnE(r.cells[0].t)}">${_lnE(r.cells[0].t)}</span><span class="lsn-rn-s">${sub}</span>${q}</span>`
+      + `<span class="lsn-rn-d"><b class="is-${u}">${_lnE(r.d == null ? '—' : r.d === 0 ? _lnT('ls_rn_today') : _lnT('ls_days', { n: r.d }))}</b><span>${_lnE(_lnRnDay(r.cells[2].day, r.d))}</span></span></${tag}>`; };
+  const rows = b.rows.map(row).join('');
+  const more = b.more > 0 ? `<span>${_lnE(_lnT('ls_more', { n: b.more }))}</span>` : '';
+  const counts = (b.week ? `<span class="lsn-badge is-r"><i aria-hidden="true"></i>${_lnE(_lnT('ls_rn_week', { n: b.week }))}</span>` : '')
+    + (b.month ? `<span class="lsn-badge is-a"><i aria-hidden="true"></i>${_lnE(_lnT('ls_rn_month', { n: b.month }))}</span>` : '');
+  const key = streams.length > 1 ? `<span class="lsn-rn-key">${streams.map(k => `<span><i style="background:${_lnStreamTone(k)}"></i>${_lnE(_lnStreamName(k))}</span>`).join('')}</span>` : '';
+  return `<div class="lsn-bd lsn-card lsn-rn" data-lsn-type="table"><div class="lsn-scope">${head}</div>${_lnRenewTimelineHtml(b, D)}`
+    + `<div class="lsn-rn-h" role="presentation"><span>${_lnE(_lnT('ls_h_agreement'))}</span><span class="is-r">${_lnE(_lnT('ls_h_decide'))}</span></div>`
+    + rows + `<div class="lsn-rn-f">${counts}${more}<span class="lsn-sp"></span>${key}</div></div>`;
+}
 function lessonBoardHtml(b, start, el){
   const D = ms => _lnD(start + ms, el);
   const gap = LS_GAP[b.type] || 0;
@@ -682,6 +778,7 @@ function lessonBoardHtml(b, start, el){
         + `<span class="lsn-v" ${D(i * gap + 250)}>${_lnE(fig(x))}</span></${tag}>`; }).join('')
       + (b.pair ? `<div class="lsn-key"><span><i class="is-then"></i>${_lnE(_lnMonthWord(b.thenMonth, true))}</span><span><i class="is-now"></i>${_lnE(_lnT('ls_then_today'))}</span><span><i class="is-most"></i>${_lnE(_lnT('ls_then_most'))}</span></div>` : '') + FT + `</div>`;
   }
+  if (b.type === 'table' && b.renew) return _lnRenewHtml(b, D, gap);
   if (b.type === 'table' && b.waits) return _lnWaitsHtml(b, D, gap);
   if (b.type === 'table'){
     const lit = b.rows.some(r => r.tk && lessonTargetOf(r.tk) != null);
@@ -694,7 +791,7 @@ function lessonBoardHtml(b, start, el){
       + b.rows.map((r, i) => { const go = _lnRowGo(r, i, b), n = r.cells.length + (lit ? 1 : 0);
         const cells = r.cells.map((x, j) => { const c = cell(x, j, n); return j === 0 && go ? c.replace(/^<td([^>]*)>([\s\S]*?)(<span class="lsn-sub">|<\/td>)/, (m, a, w, end) => `<td${a}><button type="button" class="lsn-row-go"${go}>${w}</button>${end}`) : c; }).join('');
         const lt = lit ? `<td class="is-r">${r.tk ? (_lnLightHtml(lessonLight(r.v, lessonTargetOf(r.tk))) || '—') : ''}</td>` : '';
-        return `<tr class="${r.hot ? 'is-hot' : ''}" data-lsn-k="${_lnE(r.k)}" data-lsn-names="${_lnE((r.names || []).filter(Boolean).join('\u0001'))}" ${D(i * gap)}>${cells}${lt}</tr>`; }).join('')
+        return `<tr class="${r.hot ? 'is-hot' : ''}${r.stream ? ' has-tone' : ''}"${r.stream ? ` style="--lsn-rn-tone:${_lnStreamTone(r.stream)}"` : ''} data-lsn-k="${_lnE(r.k)}" data-lsn-names="${_lnE((r.names || []).filter(Boolean).join('\u0001'))}" ${D(i * gap)}>${cells}${lt}</tr>`; }).join('')
       + `</tbody></table>${b.key ? `<div class="lsn-foot">${_lnE(_lnT(b.key, b.keyVars))}</div>` : ''}${b.rows.some(r => r.tk) ? _lnTargetFootHtml(b.rows.find(r => r.tk).tk, lit) : ''}${FT}</div>`;
   }
   if (b.type === 'ring'){
@@ -799,7 +896,27 @@ function lessonStepHtml(L, R, i, now){
     if (pic || toBoard) bd += `<div class="lsn-tob">${pic ? `<button type="button" class="ui-link" data-lsn-act="pic" data-lsn-step-i="${i}">${_lnE(_lnT('ls_pic'))}</button>` : ''}`
       + `${toBoard ? `<button type="button" class="ui-link" data-lsn-act="board" data-lsn-step-i="${i}">${_lnE(_lnT('ls_to_board'))}</button>` : ''}</div>`;
   }
+  if (s.op && s.op.what === 'highlight') bd = lessonEchoHtml(L, i, words.length * LS_WORD_MS + LS_AFTER_MS, el);
   return `<div class="lsn-step${still ? ' is-still' : ''}${s.op ? ' is-op' : ''}" data-lsn-step="${i}"><p class="lsn-say">${say}</p>${bd}</div>`;
+}
+/* A HIGHLIGHT STEP SHOWS WHAT IT HIGHLIGHTS (owner, 29 Nov 2026: "i click next and i just get those sentences and
+   nothing draws or appears"): the rows or bars it lights on the drawing above, said again right under its sentence —
+   each with the drawing's own figure, in the lit row's tint. Read off the drawing, nothing new counted. */
+function _lnCellWord(c){ return c.day ? _lnDayWord(c.day) : c.money != null ? _lnFig(c.money, { money: true }) : c.st ? _lnLabel(c) : c.lk ? _lnT(c.lk, c.vars) : c.v != null ? String(c.v) : String(c.t == null ? '' : c.t); }
+function lessonEchoItems(b, names){
+  if (!b || !names || !names.length) return [];
+  const hit = (k, label, extra) => { const words = [k, label].concat(extra || []).map(_lnN).filter(Boolean);
+    return names.some(n => { const w = _lnN(n), sy = LS_SYN[w] || w; return words.includes(sy) || words.includes(w) || (w.length > 3 && words.some(x => x.includes(w))); }); };
+  if (b.type === 'table') return (b.rows || []).filter(r => hit(r.k, _lnCellWord(r.cells[0] || {}), r.names))
+    .map(r => ({ label: _lnCellWord(r.cells[0] || {}), fig: _lnCellWord(r.cells[r.cells.length - 1] || {}) }));
+  const list = b.items || b.parts || b.cols || [];
+  return list.filter(x => hit(x.k, _lnLabel(x))).map(x => ({ label: _lnLabel(x), fig: x.n != null ? _lnFig(x.n, b) : '' }));
+}
+function lessonEchoHtml(L, i, start, el){
+  const s = L.steps[i]; let k = i - 1; while (k >= 0 && !L.steps[k].board) k--;
+  const items = lessonEchoItems(k >= 0 ? L.steps[k].board : null, s.op.names).slice(0, 6);
+  if (!items.length) return '';
+  return `<div class="lsn-echo">${items.map((x, j) => `<span class="lsn-ec" ${_lnD(start + j * 90, el)}><b>${_lnE(x.label)}</b>${x.fig ? `<span>${_lnE(x.fig)}</span>` : ''}</span>`).join('')}</div>`;
 }
 function lessonCtlHtml(L, R){
   const n = L.steps.length, dots = L.steps.map((_, i) => `<i class="${i < R.shown ? 'on' : ''}"></i>`).join('');
@@ -1199,10 +1316,20 @@ const LS_CSS = `
 .lsn-tbl table{ width:100%; border-collapse:collapse; font-size:12.5px; table-layout:auto; }
 .lsn-tbl th{ font-weight:var(--w-body); color:var(--color-quiet); text-align:left; padding:6px 8px 6px 0; white-space:nowrap; }
 .lsn-tbl td{ padding:7px 8px 7px 0; vertical-align:top; color:var(--color-text); overflow-wrap:anywhere; }
+/* a word never breaks mid-word ("Execute|d", owner's photo, 29 Nov 2026): only the agreement's name may wrap anywhere;
+   a stage, a date or a figure stays whole on its line */
+.lsn-tbl td:not(:first-child){ white-space:nowrap; overflow-wrap:normal; }
 .lsn-tbl .is-r{ text-align:right; white-space:nowrap; padding-right:0; }
 .lsn-tbl tbody tr{ opacity:0; animation:lsn-rise .35s ease-out forwards; transition:background-color var(--dur-2) var(--ease); }
 .lsn-tbl tr.is-hot td{ color:var(--st-ruby-fg); }
 .lsn-tbl tr.is-lit{ background:var(--row-chosen); }
+/* the value stream's colour down a contract's row (the Legora + Stripe way, 29 Nov 2026) */
+.lsn-tbl tr.has-tone td:first-child{ box-shadow:inset 3px 0 0 var(--lsn-rn-tone); }
+.lsn-scope b{ font-weight:var(--w-strong); color:var(--color-text); }
+.lsn-echo{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.lsn-ec{ display:inline-flex; align-items:baseline; gap:8px; max-width:100%; padding:5px 10px; border-radius:8px; background:var(--row-chosen); font-size:12.5px; opacity:0; animation:lsn-rise .35s ease-out forwards; }
+.lsn-ec b{ font-weight:var(--w-strong); min-width:0; overflow-wrap:anywhere; }
+.lsn-ec span{ color:var(--color-quiet); white-space:nowrap; }
 .lsn-sub{ display:block; color:var(--color-quiet); font-size:11.5px; }
 .lsn-ring{ display:block; }
 .lsn-ring-pic{ display:flex; justify-content:center; padding:12px 12px 10px; }
@@ -1289,6 +1416,42 @@ const LS_CSS = `
 .lsn-wt-c{ color:var(--color-quiet); font-size:16px; line-height:1; }
 .lsn-wt-f{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 12px; border-top:1px solid var(--color-divider); font-size:11.5px; color:var(--color-quiet); }
 .lsn-wt-f .ui-link{ font-size:12.5px; }
+/* THE RENEWALS TABLE, THE LEGORA + STRIPE WAY (owner's pick, 29 Nov 2026) */
+.lsn-rn .lsn-scope{ font-weight:var(--w-body); color:var(--color-quiet); }
+.lsn-rn .lsn-scope b{ font-weight:var(--w-strong); color:var(--color-text); }
+.lsn-rt{ position:relative; height:52px; margin:4px 16px 6px; }
+.lsn-rt-ax{ position:absolute; left:0; right:0; top:26px; height:2px; border-radius:2px; background:var(--color-neutral-200); }
+.lsn-rt-now{ position:absolute; left:0; top:17px; width:2px; height:20px; border-radius:1px; background:var(--color-text); }
+.lsn-rt-p{ position:absolute; top:19px; width:16px; height:16px; margin-left:-8px; border-radius:50%; border:2px solid var(--color-surface); background:var(--accent-ink); display:grid; place-items:center; opacity:0; animation:lsn-rise .35s ease-out forwards; }
+.lsn-rt-p b{ font-size:9px; font-weight:var(--w-strong); color:var(--color-surface); line-height:1; }
+.lsn-rt-p.is-r{ background:var(--st-ruby-dot); } .lsn-rt-p.is-a{ background:var(--st-amber-dot); }
+.lsn-rt-l{ position:absolute; top:0; transform:translateX(-50%); font-size:11px; font-weight:var(--w-strong); white-space:nowrap; color:var(--accent-ink); }
+.lsn-rt-l.is-r{ color:var(--st-ruby-fg); } .lsn-rt-l.is-a{ color:var(--st-amber-fg); }
+.lsn-rt-l.is-start{ transform:none; margin-left:-6px; } .lsn-rt-l.is-end{ transform:translateX(-100%); }
+.lsn-rt-m{ position:absolute; top:38px; transform:translateX(-50%); font-size:11px; color:var(--color-quiet); }
+.lsn-rn-h, .lsn-rn-r{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 12px; align-items:start; }
+.lsn-rn-h{ padding:6px 12px 4px 15px; font-size:11.5px; color:var(--color-quiet); }
+.lsn-rn-h .is-r{ text-align:right; }
+.lsn-rn-r{ width:100%; padding:8px 12px 8px 12px; border:0; border-top:1px solid var(--color-divider); border-left:3px solid var(--lsn-rn-tone, var(--st-gray-dot)); background:none; text-align:left; font:inherit; color:inherit; }
+.lsn-rn-r.is-hot{ background:var(--row-chosen); }
+.lsn-rn-r.is-go{ cursor:pointer; }
+.lsn-rn-r.is-go:hover{ background:var(--row-hover); }
+.lsn-rn-w{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.lsn-rn-n{ font-size:13px; font-weight:var(--w-label); color:var(--color-text); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; line-height:1.3; }
+.lsn-rn-s{ font-size:12px; line-height:1.4; color:var(--color-quiet); }
+.lsn-rn-b{ display:inline-block; font-size:11px; font-weight:var(--w-strong); border-radius:999px; padding:0 7px; white-space:nowrap; }
+.lsn-rn-b.is-a{ background:var(--st-amber-bg); color:var(--st-amber-fg); } .lsn-rn-b.is-g{ background:var(--st-green-bg); color:var(--st-green-fg); }
+.lsn-rn-q{ font-size:12px; line-height:1.35; color:var(--color-text); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.lsn-rn-q small{ font-size:12px; color:var(--color-quiet); }
+.lsn-rn-q.is-none{ color:var(--color-quiet); }
+.lsn-rn-d{ display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.lsn-rn-d b{ font-size:12px; font-weight:var(--w-strong); font-variant-numeric:tabular-nums; white-space:nowrap; border-radius:6px; padding:1px 7px; background:var(--st-gray-bg); color:var(--st-gray-fg); }
+.lsn-rn-d b.is-r{ background:var(--st-ruby-bg); color:var(--st-ruby-fg); } .lsn-rn-d b.is-a{ background:var(--st-amber-bg); color:var(--st-amber-fg); }
+.lsn-rn-d span{ font-size:11.5px; color:var(--color-quiet); white-space:nowrap; }
+.lsn-rn-f{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 12px; border-top:1px solid var(--color-divider); font-size:11.5px; color:var(--color-quiet); }
+.lsn-rn-key{ display:flex; flex-wrap:wrap; gap:4px 10px; }
+.lsn-rn-key span{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.lsn-rn-key i{ width:8px; height:8px; border-radius:2px; }
 .lsn-sp{ flex:1 1 0; }
 .lsn-lt{ display:inline-flex; align-items:center; gap:6px; font-weight:var(--w-strong); white-space:nowrap; }
 .lsn-lt i{ width:8px; height:8px; border-radius:50%; flex:none; }
@@ -1336,7 +1499,7 @@ const LS_CSS = `
 @keyframes lsn-sweep{ to{ stroke-dashoffset:-289; } }
 @media (prefers-reduced-motion: reduce){
   .lsn *{ animation:none !important; transition:none !important; }
-  .lsn-w, .lsn-v, .lsn-li, .lsn-nomoney, .lsn-tbl tbody tr, .lsn-bk.is-shown .lsn-bk-n, .lsn-bk.is-shown .lsn-bk-l{ opacity:1; }
+  .lsn-w, .lsn-ec, .lsn-rt-p, .lsn-v, .lsn-li, .lsn-nomoney, .lsn-tbl tbody tr, .lsn-bk.is-shown .lsn-bk-n, .lsn-bk.is-shown .lsn-bk-l{ opacity:1; }
   .lsn-f i, .lsn-bk.is-shown .lsn-blk{ transform:none; }
   .lsn-wipe{ clip-path:none; }
   .lsn-cover{ display:none; }
@@ -1347,6 +1510,6 @@ function lessonCssOn(){
   const el = document.createElement('style'); el.id = 'lsn-css'; el.textContent = LS_CSS; document.head.appendChild(el);
 }
 
-Object.assign(window, { LS_WEEK_FIGS, lessonWeekKey, lessonWeekOf, lessonWeekDue, lessonWeekPlan, lessonWeekStart, lessonWeekMark, LS_PIC_W, lessonPicture, lessonPictureCopy, LS_TARGETS, LS_TARGET_MAX, lessonTargets, lessonTargetOf, lessonLight, lessonTargetKeys, lessonTargetOpen, lessonTargetSave, lessonRepaintAll, lessonGo, lessonBoardAsk, lessonWords, lessonHeadOf, LS_HEADS, lessonScope, lessonScopeWords, lessonFigures, lessonNumbersOf, lessonCheck, lessonCheckNote, lessonPlain, lessonSettle, LS_WORD_MS, LS_AFTER_MS, LS_STILL_MS, LS_ALL_MS, LS_GAP, LS_READ, lsMoneyOk, lsMayAct, lessonBoard, lessonFill, lessonFromAnswer,
+Object.assign(window, { lessonSayClean, lessonEchoItems, lessonEchoHtml, LS_WEEK_FIGS, lessonWeekKey, lessonWeekOf, lessonWeekDue, lessonWeekPlan, lessonWeekStart, lessonWeekMark, LS_PIC_W, lessonPicture, lessonPictureCopy, LS_TARGETS, LS_TARGET_MAX, lessonTargets, lessonTargetOf, lessonLight, lessonTargetKeys, lessonTargetOpen, lessonTargetSave, lessonRepaintAll, lessonGo, lessonBoardAsk, lessonWords, lessonHeadOf, LS_HEADS, lessonScope, lessonScopeWords, lessonFigures, lessonNumbersOf, lessonCheck, lessonCheckNote, lessonPlain, lessonSettle, LS_WORD_MS, LS_AFTER_MS, LS_STILL_MS, LS_ALL_MS, LS_GAP, LS_READ, lsMoneyOk, lsMayAct, lessonBoard, lessonFill, lessonFromAnswer,
   lessonRunOf, lessonBoardHtml, lessonStepHtml, lessonInnerHtml, lessonTurnHtml, lessonMountAll, lessonRetime, lessonOpsApply, lessonOpsOf, lessonPatch,
   lessonNext, lessonAll, lessonReplay, lessonText, lessonSave, lessonLessonOf, lessonCssOn, _lnRun, _lnKept });

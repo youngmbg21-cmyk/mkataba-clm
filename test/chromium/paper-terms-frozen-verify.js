@@ -19,7 +19,7 @@
    controls; 7 is the error sweep. */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace, plantContract } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -48,8 +48,10 @@ const contract = (id, signed) => ({
 (async () => {
   const h = await startHati();
   const W = await seedWorkspace(h);
-  for (const c of [contract('MK-PF1', true), contract('MK-PF2', false)])
-    await W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+  /* MK-PF1 carries a signature already — PLANTED (Deep Check R6, 29 Nov 2026: a save can no longer record a
+     signature, only signing does); MK-PF2, unsigned, is saved the ordinary way. */
+  await plantContract(h, W.admin, contract('MK-PF1', true));
+  await W.admin.json('/api/contracts/MK-PF2', { method: 'PUT', body: { contract: contract('MK-PF2', false), baseVersion: 0 } });
 
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errors = [];
