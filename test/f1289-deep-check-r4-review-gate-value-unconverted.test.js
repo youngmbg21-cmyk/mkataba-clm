@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r4-review-gate-value-unconverted.test.js
+/* DEEP CHECK ROUND 4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-r4-review-gate-value-unconverted.test.js
    THE PROMISE (MONEY IN ITS OWN CURRENCY): a limit written in the workspace currency is measured against a contract
    CONVERTED first (fxHome), and where no rate is on file the comparison is not guessed — a gate errs toward asking a
    person (the approval rules and the signing limit both do this).
@@ -11,7 +11,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(__dirname, '..');
 const JX = require(path.join(ROOT, 'js', 'jurisdiction.js'));
 const src = fs.readFileSync(path.join(ROOT, 'js', 'review.js'), 'utf8');
 const fnText = name => { const i = src.indexOf('function ' + name + '('); let d = 0, j = src.indexOf('{', i);
@@ -19,7 +19,7 @@ const fnText = name => { const i = src.indexOf('function ' + name + '('); let d 
 JX.fxSetRatesReader(() => ({ USD: { rate: 130 }, JPY: { rate: 0.09 } }));
 const ctx = vm.createContext({ ...JX, window: {}, reviewGateCfg: () => ({ on: true, when: 'value', value: 5000000 }), _rvMe: () => null,
   approvalValueView: c => c });
-vm.runInContext(fnText('reviewChecked') + '\n' + fnText('reviewGateApplies'), ctx);
+vm.runInContext(fnText('reviewChecked') + '\n' + fnText('reviewValueMet') + '\n' + fnText('reviewGateApplies'), ctx);
 const applies = c => vm.runInContext('reviewGateApplies', ctx)(c, null);
 
 test('a USD 50,000 deal (KES 6,500,000) is held for a KES 5,000,000 review', () => {
@@ -32,5 +32,6 @@ test('a JPY 10,000,000 deal (KES 900,000) is not held for it', () => {
 test('the server\'s twin reads the same converted figure (the two hosts must agree)', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
   const line = srv.split('\n').find(l => /if \(g\.when === 'value'\)/.test(l)) || '';
-  assert.doesNotMatch(line, /return Number\(\(c && c\.value\) \|\| 0\) >= g\.value/, 'the server measures the raw number: ' + line.trim());
+  assert.match(line, /srvReviewValueMet\(c, g\)/, 'the server measures the raw number: ' + line.trim());
+  assert.match(srv, /function srvReviewValueMet\(c, g\) \{[\s\S]{0,300}fxHome\(/, 'and its reading converts');
 });

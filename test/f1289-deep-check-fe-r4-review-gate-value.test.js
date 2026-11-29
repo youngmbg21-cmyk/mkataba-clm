@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/fe-r4-review-gate-value.test.js
+/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-fe-r4-review-gate-value.test.js
    THE PROMISE: a comparison against a limit converts first (fxHome, the one rate table) and refuses — here: engages
    the safety net — where no rate is on file; and a reader without money rights is shown the same answer the server
    enforces (the screen only shows the server's check).
@@ -14,8 +14,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const JX = require(path.join(__dirname, '..', '..', 'js', 'jurisdiction.js'));
-const src = f => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
+const JX = require(path.join(__dirname, '..', 'js', 'jurisdiction.js'));
+const src = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const fnText = (file, name) => { const s = src(file); const i = s.indexOf('function ' + name + '('); assert.ok(i >= 0, name + ' found');
   let d = 0, j = s.indexOf('{', i); for (let k = j; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}' && --d === 0) return s.slice(i, k + 1); } };
 const settings = { reviewGate: { on: true, when: 'value', value: 10000000 }, fxRates: { USD: { rate: 130, at: '2026-11-01' } } };
@@ -28,12 +28,12 @@ const masked = { id: 'MK-B2', metadata: {}, _valuesHidden: true };          // t
 
 function server() {
   const ctx = vm.createContext({ ...JX, getSetting: k => (k === 'appSettings' ? settings : null) });
-  vm.runInContext('const rvChecked = u => !(u && u.review_checked === 0);\n' + fnText('server/server.js', 'rvGateCfg') + '\n' + fnText('server/server.js', 'rvGateApplies'), ctx);
+  vm.runInContext('const rvChecked = u => !(u && u.review_checked === 0);\n' + fnText('server/server.js', 'rvGateCfg') + '\n' + fnText('server/server.js', 'srvApprovalValueView') + '\n' + fnText('server/server.js', 'srvReviewValueMet') + '\n' + fnText('server/server.js', 'rvGateApplies'), ctx);
   return vm.runInContext('rvGateApplies', ctx);
 }
 function browser() {
   const ctx = vm.createContext({ ...JX, window: {}, reviewGateCfg: () => settings.reviewGate, _rvMe: () => ({ id: 'u1' }), reviewChecked: () => true });
-  vm.runInContext(fnText('js/review.js', 'reviewGateApplies'), ctx);
+  vm.runInContext(fnText('js/approvals.js', 'approvalValueView') + '\n' + fnText('js/review.js', 'reviewValueMet') + '\n' + fnText('js/review.js', 'reviewGateApplies'), ctx);
   return vm.runInContext('reviewGateApplies', ctx);
 }
 test('control: the one conversion says the USD contract is worth more than the line', () => {

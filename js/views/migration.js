@@ -942,11 +942,15 @@ function migExportSheet(){
   const rows=migContracts();
   if(!rows.length){ toast(i18t('mig_nothing_migrated'),'err'); return; }
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
-  const head=['ID','File','Name','Counterparty','Contract type','Stream','Status',`Value (${jxCurrency()})`,'Currency','Effective date','Expiry date','Renewal','Notice (days)','Governing law','Payment terms','Category','Retention (%)','Retention release (days)','Warranty (months)','Our liability','Price changes','Needs review','Low-confidence fields'];
+  /* MONEY IN ITS OWN CURRENCY, ONLY FOR WHO MAY SEE IT (Deep Check R4-11): the figure as written beside its own
+     currency (the head said the workspace's whatever the deal's), and no money columns for a reader without money
+     rights — their copy holds no figure, so the cell read a confident 0 */
+  const money=(typeof canViewValues!=='function')||canViewValues();
+  const head=['ID','File','Name','Counterparty','Contract type','Stream','Status',...(money?['Value','Currency']:[]),'Effective date','Expiry date','Renewal','Notice (days)','Governing law','Payment terms','Category','Retention (%)','Retention release (days)','Warranty (months)','Our liability','Price changes','Needs review','Low-confidence fields'];
   const body=rows.map(c=>{ const m=c.metadata||{}, conf=m.confidence||{};
     const low=Object.keys(conf).filter(k=>conf[k]==='low').join('; ');
     return [(window.contractRef?contractRef(c):c.id), c.upload&&c.upload.fileName||'', c.name, c.counterparty||'', m.contractType||'',
-      FOLDERS[c.folder]?.name||'', statusLabel(c.status), isMonetary(c)?(c.value||0):'', m.currency||'',
+      FOLDERS[c.folder]?.name||'', statusLabel(c.status), ...(money?[(isMonetary(c)&&Number(c.value)>0)?Number(c.value):'', (isMonetary(c)&&Number(c.value)>0)?((typeof contractCurrency==='function')?contractCurrency(c):(m.currency||'')):'']:[]),
       m.effectiveDate||'', m.expiryDate||c.expiry||'', m.renewalType||'', m.noticePeriodDays||'',
       m.governingLaw||'', m.paymentTerms||'', m.category||'', m.retentionPct||'', m.retentionReleaseDays||'',
       m.warrantyMonths||'', m.liabilityCapped||'', m.priceReview||'',
@@ -963,7 +967,9 @@ async function migImportSheet(file){
   const iId=col('id');
   if(iId<0){ toast(i18t('mig_needs_id_col'),'err'); return; }
   const idx={ name:col('name'), cp:col('counterparty'), type:col('contracttype'), stream:col('stream'),
-    status:col('status'), value:col('value(kes)'), currency:col('currency'), eff:col('effectivedate'),
+    /* the Value column by its name alone, or the old "Value (KES)" / "Value (SEK)" of a sheet exported before (any
+       workspace's currency: this read 'value(kes)' alone, so a SEK workspace's values never came back) */
+    status:col('status'), value:head.findIndex(h=>h==='value'||/^value\([a-z]{3}\)$/.test(h)), currency:col('currency'), eff:col('effectivedate'),
     exp:col('expirydate'), renewal:col('renewal'), notice:col('notice(days)'), law:col('governinglaw'), pay:col('paymentterms'),
     cat:col('category'), retpct:col('retention()'), retrel:col('retentionrelease(days)'),
     warm:col('warranty(months)'), liab:col('ourliability'), price:col('pricechanges') };

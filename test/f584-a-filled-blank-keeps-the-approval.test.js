@@ -19,7 +19,7 @@ const SA = require('../js/signapproval.js');
 
 const lift = (src, name) => (new RegExp(`function ${name}\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\}`).exec(src) || [''])[0];
 const browser = new Function('fmtMoneyShort', lift(AP, 'approvalStamp') + '\n' + lift(AP, '_apHash') + '\n' + lift(AP, '_apLegacyDoc') + '\n'
-  + lift(AP, 'approvalDrift') + '\nreturn { approvalStamp, approvalDrift };')(v => String(v));
+  + lift(AP, '_apMoneyOf') + '\n' + lift(AP, 'approvalDrift') + '\nreturn { approvalStamp, approvalDrift };')(v => String(v));
 const srvHashLine = /const srvApHash = [^\n]*\n/.exec(SRV)[0];
 const server = new Function(srvHashLine + lift(SRV, 'srvApprovalStamp') + '\n' + lift(SRV, 'srvApprovalStampMoved') + '\nreturn { srvApprovalStamp, srvApprovalStampMoved };')();
 

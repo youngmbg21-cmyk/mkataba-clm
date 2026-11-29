@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/fe-r4-discover-read-carries-money.test.js
+/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-fe-r4-discover-read-carries-money.test.js
    THE PROMISE: Jambo is never handed a money figure in its prompt for a person without money rights (structured
    figures — the record's money blanks — not the paper's own wording, which is out of scope).
    THE FAULT: Discover's read (POST /api/ai/column, and the same colWording behind the alerts' reads) builds the
@@ -9,7 +9,7 @@
    (The R4 tool finding covered get_contract / compare_contracts inside the chat; this is a separate route.) */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 let h, W;
 const WORDS = ('The Supplier shall deliver goods to the Buyer\'s coastal outlets on the days agreed in writing, '
   + 'and the Buyer shall pay each invoice within thirty days of receipt. ').repeat(3);

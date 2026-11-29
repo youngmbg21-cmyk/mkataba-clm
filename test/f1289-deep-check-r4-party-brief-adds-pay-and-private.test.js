@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r4-party-brief-adds-pay-and-private.test.js
+/* DEEP CHECK ROUND 4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-r4-party-brief-adds-pay-and-private.test.js
    THE PROMISES: PAY IS NOT DEAL VALUE — a salary adds to no total (fxIsPay, fxCounted); a private stream's money is
    added to no shared total (Deep Check R2-8: the Parties list's "On paper", cunMoney, reads fxCounted for that).
    THE FAULT: Discover's party brief (POST /api/ai/party-brief → partyFactsFor) sums `f.value` per currency over the
@@ -7,7 +7,7 @@
    and a private stream's deals are added into the party's figure the Parties list leaves them out of. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W;
 const facts = () => { const c = h.ai.calls[h.ai.calls.length - 1]; const p = String(((c.body.messages || [])[0] || {}).content || '');

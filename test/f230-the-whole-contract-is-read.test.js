@@ -114,7 +114,8 @@ describe('F230 — the whole contract is read', () => {
        the relation they are. Pinned as one literal interpolation this failed
        the moment the same reading moved one function along, which is the
        lesson the paragraph above already records. */
-    assert.match(SERVER_CODE, /doc: aiDocText\(req, contractFullBody\(full\)\)/,
+    /* Deep Check R4-1: contractFullBodyFor — the same whole wording, the record's money taken out for a presser without money rights */
+    assert.match(SERVER_CODE, /doc: aiDocText\(req, contractFullBodyFor\(full, money\)\)/,
       'the route still reads the whole wording through the one capped reader');
     assert.match(SERVER_CODE, /DOCUMENT:\\n\$\{doc\}/,
       'and the prompt posts exactly what it was handed');

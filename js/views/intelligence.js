@@ -10243,6 +10243,17 @@ function igRankCard(r,i){
     <div class="px-2 pb-1 text-[11px] leading-snug text-ink/60">${igEsc(r.reason||'')}</div>
   </div>`;
 }
+/* THE CARD'S MONEY ROW (Deep Check R4-15): none for a reader without money rights (their copy holds no figure, and
+   "Non-monetary" under it was a false fact); a salary under its own word, Pay, never as the deal's Value; a money
+   contract with no figure yet draws no row rather than "Non-monetary"; a contract where no money passes says so. */
+function igCardMoneyRow(c,row){
+  if(typeof canViewValues==='function' && !canViewValues()) return '';
+  if(!isMonetary(c)) return row('Value', igEsc(i18t('ct_non_monetary')));
+  if(!(Number(c.value)>0)) return '';
+  const amt=(typeof fmtMoneyShortIn==='function'&&typeof contractCurrency==='function')?fmtMoneyShortIn(Number(c.value),contractCurrency(c)):String(c.value);
+  if(typeof fxIsPay==='function' && fxIsPay(c)) return row(igEsc(i18t('ov_f_pay')), amt);
+  return row('Value', amt);
+}
 function igExplainCard(id){
   const c=getContract(id); if(!c) return '';
   const eff=(window.effectiveExpiry?effectiveExpiry(c):null)||c.expiry;
@@ -10257,7 +10268,7 @@ function igExplainCard(id){
     </div>
     ${row('Type',igEsc(cKind(c)))}
     ${row('Counterparty',igEsc(c.counterparty||'—'))}
-    ${row('Value',isMonetary(c)&&c.value?(window.fmtMoneyShortOf?fmtMoneyShortOf(c):fmtMoneyShort(c.value)):'Non-monetary')}
+    ${igCardMoneyRow(c,row)}
     ${row('Status',statusLabel(c.status))}
     ${row('Expiry',eff?(eff+(d!=null?(d>=0?` · ${i18t('int_in_days',{n:d})}`:` · ${i18t('int_lapsed')}`):'')):'—')}
     ${row('Group',igEsc(groupLabelOf(c,intel.groupBy,intel.groups)))}

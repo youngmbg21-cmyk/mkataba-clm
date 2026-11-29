@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/fe-r4-approval-rule-masked-reader.test.js
+/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-fe-r4-approval-rule-masked-reader.test.js
    THE PROMISE: the check is on the server and the page only shows it; a reader without money rights still sees
    every step the server will ask before signing (the named approvals already ride `_signState` for exactly this).
    THE FAULT: the approval RULES ("value at least 5,000,000 → an admin approves") are measured in the browser by
@@ -13,8 +13,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const JX = require(path.join(__dirname, '..', '..', 'js', 'jurisdiction.js'));
-const src = f => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
+const JX = require(path.join(__dirname, '..', 'js', 'jurisdiction.js'));
+const src = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const fnText = (file, name) => { const s = src(file); const i = s.indexOf('function ' + name + '('); assert.ok(i >= 0, name + ' found');
   let d = 0, j = s.indexOf('{', i); for (let k = j; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}' && --d === 0) return s.slice(i, k + 1); } };
 const rule = { id: 'r-big', name: 'Above 5M', cond: { type: 'value', op: '>=', value: 5000000 }, approver: { role: 'admin' }, order: 1 };
@@ -23,7 +23,7 @@ const stored = { id: 'MK-B2', value: 78000000, valueType: 'standard', metadata: 
 const masked = { id: 'MK-B2', metadata: {}, fields: {}, _valuesHidden: true };
 function ctx() {
   const c = vm.createContext({ ...JX, window: {} });
-  vm.runInContext(fnText('js/approvals.js', 'approvalValueView') + '\n' + fnText('js/approvals.js', 'ruleMatches'), c);
+  vm.runInContext(fnText('js/approvals.js', 'approvalValueView') + '\n' + fnText('js/approvals.js', '_apHiddenValueRule') + '\n' + fnText('js/approvals.js', 'ruleMatches'), c);
   return c;
 }
 function serverCtx() {

@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r4-record-keys-the-mask-misses.test.js
+/* DEEP CHECK ROUND 4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-r4-record-keys-the-mask-misses.test.js
    THE PROMISE (SECURITY.md, "Value visibility"): for a member without can_view_values the server strips "the contract
    value and value type, money-mapped template blanks, extracted metadata amounts".
    THE FAULT: maskContractValues deletes metadata.value and metadata.currency only. Two more copies of the amount ride
@@ -12,7 +12,7 @@
    of the stream, whose contract will be minted with that same value masked. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W;
 before(async () => {

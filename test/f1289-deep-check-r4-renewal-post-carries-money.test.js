@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r4-renewal-post-carries-money.test.js
+/* DEEP CHECK ROUND 4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-r4-renewal-post-carries-money.test.js
    THE PROMISE (f219): a colleague reads the renewal recommendation "but not the money inside it, if money is not
    theirs to see" — the GET that carries `_renewalAdvice` blanks signals.valueInWorkspaceCurrency/valueAsWritten.
    THE FAULTS: (a) POST /api/ai/renewal answers the person who pressed it — fresh or cached — with those two
@@ -8,7 +8,7 @@
    the no-money reader through the GET too. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, startScriptedAi, seedWorkspace } = require('../helpers');
+const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
 
 const FIG = /78[,.   ]?000[,.   ]?000/;
 const ADVICE = { verdict: 'renegotiate', headline: 'Renew, but push on price.', because: ['At KES 78,000,000 this is your largest retail deal.'], pushOn: [], watchIf: '' };

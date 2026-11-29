@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 4 — R4 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r4-signcap-refusal-says-the-value.test.js
+/* DEEP CHECK ROUND 4 — R4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-r4-signcap-refusal-says-the-value.test.js
    THE PROMISE: a person without money rights is never told a contract's amount, by any road.
    THE FAULT: PUT /api/contracts/:id refuses a capped signer with "This contract is 78000000 and your
    signing limit is 1000" and a `contractValue` key — to a signer who may not see money. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });

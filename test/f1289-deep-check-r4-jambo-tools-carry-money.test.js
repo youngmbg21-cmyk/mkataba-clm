@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r4-jambo-tools-carry-money.test.js
+/* DEEP CHECK ROUND 4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-r4-jambo-tools-carry-money.test.js
    THE PROMISE: "the server never puts a figure in a Jambo prompt for someone without the right" (canViewValues,
    js/core.js), and "a minimum-value filter is itself a way to read values by binary search, so it is ignored for a
    caller who may not see them" (copilotList).
@@ -12,7 +12,7 @@
          minValue guard was written to stop. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, startScriptedAi, seedWorkspace } = require('../helpers');
+const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
 
 const FIG = /(85|78)[,.   ]?000[,.   ]?000/;
 let ai, h, W;

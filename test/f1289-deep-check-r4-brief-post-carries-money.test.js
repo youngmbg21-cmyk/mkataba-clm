@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 4 (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r4-brief-post-carries-money.test.js
+/* DEEP CHECK ROUND 4 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-r4-brief-post-carries-money.test.js
    THE PROMISE (f213): "a reader without canViewValues gets the brief with the money section removed".
    THE FAULT: only the GET that carries `_brief` removes it. POST /api/ai/brief answers the person who pressed
    Write the brief — fresh, or from the cache — with `data.money` whole ("KES 1,200,000 per year"). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, startScriptedAi, seedWorkspace } = require('../helpers');
+const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
 
 const TEXT = ('This agreement is made between Highland Corporate Ltd and Naivas Supermarkets for the listing of '
   + 'products in modern trade outlets across the named counties, with service levels set out below. ').repeat(3);

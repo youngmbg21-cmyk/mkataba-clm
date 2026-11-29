@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/fe-r4-csv-value-currency.test.js
+/* DEEP CHECK ROUND 4, FRESH EYES (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 4"); red at the parent: test/*.test.js did not reach test/deep-check).
+   Run: node --test test/f1289-deep-check-fe-r4-csv-value-currency.test.js
    THE PROMISES: each contract's money in its OWN currency; a salary (fxIsPay) is not deal value; where money is not
    the reader's, the money part is simply not there (no money label with nothing under it).
    THE FAULTS in GET /api/export/contracts.csv (the Contracts list's Export):
@@ -10,7 +10,7 @@
      c · a reader without money rights still gets the "Value (KES)" heading over an empty column. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, fixtureContract, FIXTURES, FOLDER_B } = require('../helpers');
+const { startHati, seedWorkspace, fixtureContract, FIXTURES, FOLDER_B } = require('./helpers');
 let h, W;
 const usd = { ...fixtureContract('MK-U1', 'Cold Chain Lease', 'Frigo Ltd', FOLDER_B, 500000, 'Signed'),
   metadata: { value: 500000, currency: 'USD' } };
