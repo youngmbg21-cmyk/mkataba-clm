@@ -77,6 +77,9 @@ const { ASK_KINDS, ASK_STATES, ASK_WHY_MAX, askLapsed, askSamePerson, askRuleTo,
 const { isWorkingId, contractRef, signRouteOf, handoverOf, handoverActive,
   handoverReminderKey, handoverStillLiveDue, handoverDays, HANDOVER_FROZEN,
   HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn, outsideCompare, ohStripMarker } = require('../js/outside.js');
+/* outside.js reads a blank by the upload panel's own reading, a global on the page; the server lends it the same one
+   (js/uploadblanks.js), so a blank they filled in is no change on either host (Deep Check R7-6) */
+Object.assign(global, require('../js/uploadblanks.js'));
 /* WHO DOES WHAT (owner, 22 Nov 2026): the one reading both sides tick — the same file the browser loads */
 const { dutyPayload, dutyTickRefusal, dutyTickSet, dutyReading } = require('../js/dealduties.js');
 const NB = require('../js/notebook.js');   // the notebook's cutter and status, both hosts
