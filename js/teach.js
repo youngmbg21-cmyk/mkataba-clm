@@ -343,15 +343,45 @@ function teachTlItemHtml(st, at, i){
   return `<li class="teach-tl-i${cls}">${mark}<div class="teach-tl-b"><button type="button" class="teach-tl-open" data-teach-tl-open aria-expanded="false">${_thE(teachStepShort(st))}</button>`
     + `<div class="teach-tl-say" hidden>${teachRich(st)}</div></div></li>`;
 }
+/* THE WALK CARD, THE LEGORA + STRIPE WAY (owner's pick by name, 29 Nov 2026: "Go with Legora + Stripe and retake the
+   pictures"): one head line (the step badge, the chapter in grey, the time left on the right), a thin bar of the steps,
+   the step's own short name in bold, its sentence held to five lines with "Read the whole step", where it is as a soft
+   badge (green when it is on this screen, amber when it is not) with its one door, the Handbook's own picture of the
+   step when a picture of the chapter numbers it, and every step behind "All n steps". Nothing invented: the picture is
+   the chapter's own file, the badge says only what teachStepTurn found on the page. */
+const TEACH_CLAMP_AT = 200;
+const TEACH_WHERE = { marked: ['teach_b_here', 'is-g', 'teach_marked'], opener: ['teach_b_opener', 'is-g', 'teach_opener'], go: ['teach_b_away', 'is-a', ''], not: ['teach_b_nothere', 'is-a', 'teach_not_here_short'] };
+/* the chapter's picture that numbers this step (its red box carries the step's number), or none */
+function teachPicOf(c, i){
+  const shots = (c && c.shots) || [];
+  for (let j = 0; j < shots.length; j++){
+    if ((shots[j].boxes || []).some(b => b && Number(b.step) === i)) return { src: `handbook/img/${c.k}-${j + 1}.png`, n: i };
+  }
+  return null;
+}
 function teachStepHtml(c, i, steps, where){
-  const n = steps.length;
-  const tl = steps.map((st, j) => teachTlItemHtml(st, j + 1, i)).join('');
+  const n = steps.length, st = steps[i - 1];
+  const w = where && typeof where === 'object' ? where : (where ? { say: where } : {});
+  const tl = steps.map((x, j) => teachTlItemHtml(x, j + 1, i)).join('');
+  const bar = steps.map((x, j) => `<i class="${j + 1 < i ? 'is-done' : j + 1 === i ? 'is-cur' : ''}"></i>`).join('');
+  const long = teachPlain(st).length > TEACH_CLAMP_AT;
+  const W = TEACH_WHERE[w.state];
+  const go = w.state === 'go' ? `<button type="button" class="jb-way" data-teach-go="${_thE(c.k)}:${i}">${_thE(_thT('teach_go'))} ›</button>` : '';
+  const whereHtml = W ? `<div class="teach-where"><span class="teach-wb ${W[1]}">${_thE(_thT(W[0]))}</span>${W[2] ? `<span>${_thE(_thT(W[2]))}</span>` : ''}${go}</div>`
+    : (w.say ? `<div class="teach-where">${TEACH_PIN}<span>${_thE(w.say)}</span></div>` : '');
+  const pic = teachPicOf(c, i);
+  const picHtml = pic ? `<figure class="teach-pic"><img src="${_thE(pic.src)}" alt="${_thE(teachStepShort(st))}" loading="lazy" data-teach-pic>`
+    + `<figcaption><span>${_thE(_thT('teach_pic_where', { n: pic.n }))}</span><button type="button" class="jb-way" data-teach-ch="${_thE(c.k)}">${_thE(_thT('teach_pic_ch'))} ›</button></figcaption></figure>` : '';
   return `<div class="teach-step" data-teach-step="${_thE(c.k)}:${i}">`
     + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_step_of', { i, n }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span>`
     + `<span class="teach-left">${_thE(_thT('teach_left', { n: teachMinutes(steps.slice(i - 1)) }))}</span></div>`
-    + `<p class="teach-say">${teachRich(steps[i - 1])}</p>`
-    + (where ? `<div class="teach-where">${TEACH_PIN}<span>${_thE(where).split(_thE(_thT('teach_go'))).join(`<b>${_thE(_thT('teach_go'))}</b>`)}</span></div>` : '')
-    + `<ol class="teach-tl">${tl}</ol></div>`;
+    + `<div class="teach-bar" aria-hidden="true">${bar}</div>`
+    + `<div class="teach-body"><div class="teach-name">${_thE(teachStepShort(st))}</div>`
+    + `<p class="teach-say${long ? ' is-clamp' : ''}">${teachRich(st)}</p>`
+    + (long ? `<button type="button" class="jb-way teach-more" data-teach-more aria-expanded="false">${_thE(_thT('teach_more'))}</button>` : '')
+    + whereHtml + picHtml + `</div>`
+    + `<button type="button" class="jb-way teach-all" data-teach-all aria-expanded="false">${_thE(_thT('teach_all_steps', { n }))} ▾</button>`
+    + `<ol class="teach-tl" hidden>${tl}</ol></div>`;
 }
 /* ---------- "HOW DO I …?" ANSWERED IN STEPS, IN EVERY BOX (owner, 23 Nov 2026: "build both") ----------
    A how-to the Handbook answers (the same reader as the Board's: navReadHandbook — a how-to about USING HaTi, no
@@ -408,15 +438,15 @@ function teachStepTurn(k, i, o){
   /* pressing an opener keeps the walk on this step (the card opens, then the step's own part is outlined) */
   _walk = { k, i, n, sels: M.sels, pre: M.pre || [], opener: !!opener };
   /* `short`: the same step said again after "Take me there" — only where it is now, never the whole step twice */
-  const where = el ? _thT('teach_marked') : opener ? _thT('teach_opener') : M.place ? _thT('teach_go_hint') : M.sels.length ? _thT('teach_not_here') : '';
+  const state = el ? 'marked' : opener ? 'opener' : (M.place && !(o && o.short)) ? 'go' : (M.sels.length || (o && o.short)) ? 'not' : '';
   /* ONE CARD A WALK (owner, 29 Nov 2026: "for every press it gives you a new card when you simply use the same card"):
-     every step, "Take me there" included, is the whole step drawn again on the walk's one card (teachPush replaces it) */
-  const html = teachStepHtml(c, i, steps, where || (o && o.short ? _thT('teach_not_here') : ''));
+     every step, "Take me there" included, is the whole step drawn again on the walk's one card (teachPush replaces it).
+     "Take me there" is the where-badge's own link on the card (data-teach-go), the one door to the step's page. */
+  const html = teachStepHtml(c, i, steps, { state });
   const choices = [];
-  if (!el && !opener && M.place && !(o && o.short)) choices.push({ label: _thT('teach_go'), teach: 'go', k, i, place: M.place });
   choices.push(i < n ? { label: _thT('teach_next'), teach: 'step', k, i: i + 1, lead: true } : { label: _thT('teach_done'), teach: 'done', k, lead: true });
   if (i > 1) choices.push({ label: _thT('teach_back'), teach: 'step', k, i: i - 1 });
-  choices.push({ label: _thT('teach_stop'), teach: 'stop' });
+  choices.push({ label: _thT('teach_stop'), teach: 'stop', link: true });
   return { ask: 'walk', walk: k, html, choices, read: _thRead() };
 }
 /* THE WALK'S END (owner, 28 Nov 2026: a clear end): what was walked, every step ticked by its short name; then the
@@ -446,7 +476,30 @@ function teachPush(turn){
   const last = A.history[A.history.length - 1];
   if (turn.walk && last && last.role === 'assistant' && last.walk === turn.walk) A.history[A.history.length - 1] = m;
   else A.history.push(m);
-  teachShow(); teachMarkKeep(); return true;
+  teachShow(); teachMarkKeep(); if (turn.walk) teachFadeIn(turn.html); teachClampSync(); return true;
+}
+/* "Read the whole step" only where the sentence is really cut: a long step that fits the panel's width whole carries no
+   dead button (measured after the panel draws, and again after a redraw, like the outline) */
+function teachClampSync(){
+  if (typeof document === 'undefined' || typeof setTimeout !== 'function') return;
+  [80, 400, 1200].forEach(ms => setTimeout(() => {
+    document.querySelectorAll('.teach-say.is-clamp:not(.is-open)').forEach(p => {
+      const b = p.nextElementSibling; if (!b || !b.hasAttribute('data-teach-more')) return;
+      b.hidden = !(p.scrollHeight > p.clientHeight + 1);
+    });
+  }, ms));
+}
+/* A STEP CHANGE FADES IN ONCE (the drawing's short fade): only the new step's body, only on the press that brought it,
+   never on a redraw of the panel; none for less motion */
+function teachFadeIn(html){
+  const m = String(html || '').match(/data-teach-step="([^"]+)"/); if (!m || typeof document === 'undefined') return;
+  setTimeout(() => {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const els = [...document.querySelectorAll(`[data-teach-step="${m[1]}"] .teach-body`)]; const el = els[els.length - 1];
+      if (el && el.animate) el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+    } catch (_){}
+  }, 60);
 }
 /* the panel redraws as the turn lands, and a redraw can replace the very thing that was outlined: it is found and
    outlined again a moment later, while the walk is still on that step */
@@ -456,6 +509,7 @@ function teachMarkKeep(){
     if (_walk !== W || (typeof document !== 'undefined' && document.querySelector('.teach-mark'))) return;
     const el = teachFind(W.opener ? W.pre : W.sels); if (el) teachMarkOn(el);
   }, ms));
+  teachClampSync();
 }
 /* the panel in front turns to the conversation (a page's panel, Settings), then every host draws it */
 function teachShow(){
@@ -491,6 +545,8 @@ function teachChoicePress(c){
 /* pressing the outlined thing is doing the step: the walk moves on by itself */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._teachWired){
   document._teachWired = true;
+  /* a picture the Handbook has not taken yet is left out, never a broken image */
+  document.addEventListener('error', e => { const im = e.target; if (im && im.matches && im.matches('img[data-teach-pic]')){ const f = im.closest('.teach-pic'); if (f) f.hidden = true; } }, true);
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
     const w = t.closest('[data-teach-walk]');
@@ -499,6 +555,15 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (row){ e.preventDefault(); teachPush(teachStepTurn(row.getAttribute('data-teach-task'), 1)); return; }
     const here = t.closest('[data-teach-here]');
     if (here){ e.preventDefault(); teachPush(teachHereTurn()); return; }
+    /* the walk card's own presses: Take me there, the chapter, the whole step, every step (class flips, nothing pushed) */
+    const tg = t.closest('[data-teach-go]');
+    if (tg){ e.preventDefault(); const [k, i] = String(tg.getAttribute('data-teach-go')).split(':'); const M = teachMarksOf(teachChapter(k), +i); teachChoicePress({ teach: 'go', k, i: +i, place: M.place }); return; }
+    const tc = t.closest('[data-teach-ch]');
+    if (tc){ e.preventDefault(); if (typeof hbkOpen === 'function') hbkOpen(tc.getAttribute('data-teach-ch')); return; }
+    const tm = t.closest('[data-teach-more]');
+    if (tm){ e.preventDefault(); const p = tm.previousElementSibling; if (!p) return; const open = p.classList.toggle('is-open'); tm.setAttribute('aria-expanded', String(open)); tm.textContent = _thT(open ? 'teach_less' : 'teach_more'); return; }
+    const ta = t.closest('[data-teach-all]');
+    if (ta){ e.preventDefault(); const ol = ta.nextElementSibling; if (!ol) return; ol.hidden = !ol.hidden; ta.setAttribute('aria-expanded', String(!ol.hidden)); ta.textContent = _thT('teach_all_steps', { n: ol.children.length }) + (ol.hidden ? ' ▾' : ' ▴'); return; }
     /* another step's name pressed: its whole sentence opens under it; pressed again, it shuts */
     const tlo = t.closest('[data-teach-tl-open]');
     if (tlo){ e.preventDefault(); const say = tlo.nextElementSibling; if (!say) return; const open = !!say.hidden; say.hidden = !open; tlo.setAttribute('aria-expanded', String(open)); return; }
@@ -549,7 +614,7 @@ function teachTasksGroup(){
 
 const TEACH_API = { TEACH_HINT_DAYS, TEACH_STATES, TEACH_STEPS, teachNorm, teachRead, teachState, teachOn, teachSeat, teachChoices, teachTurn, teachSet, teachSay, teachTakes, teachHintOn, teachPh, teachHintSweep,
   TEACH_WORDS, teachWordOf, teachWordTurn, TEACH_HERE_RE, teachHereAsked, teachHereChapters, teachHereTurn,
-  TEACH_FN_DOORS, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, TEACH_WPM, TEACH_STEP_S, teachMinutes, teachTlItemHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
+  TEACH_FN_DOORS, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, teachPicOf, teachFadeIn, teachClampSync, TEACH_WHERE, TEACH_CLAMP_AT, TEACH_WPM, TEACH_STEP_S, teachMinutes, teachTlItemHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
   TEACH_TASKS, TEACH_DONE_KEYS, teachDoneSet, teachTasks, teachDid, teachTasksGroup };
 if (typeof window !== 'undefined') Object.assign(window, TEACH_API);
 if (typeof module !== 'undefined' && module.exports) module.exports = TEACH_API;

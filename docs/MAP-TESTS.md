@@ -1108,6 +1108,7 @@ sign-beside-the-paper 7b, contract-new-look 1 (no Value in the panel).
 
 - (28 Nov 2026) f1282-a-step-name-is-never-cut (red at the parent, 4 of 4): every Handbook step's short name in both books (≤40/≤44, distinct, never "…"); both timelines print it whole and the fallback is the first clause whole; the step's time left, every other step a press that opens its sentence in place; the start's time and the end's list of every step with Walk it again and Read the chapter.
 - (29 Nov 2026) f1288-one-card-a-walk (red at the parent, 4 of 4): Next, Back, Take me there and Done on the walk's one card; the start card becomes step 1; Stop is the same card; something said after it, or another chapter, starts a card below.
+- (29 Nov 2026) f1289-the-walk-card-legora-stripe (red at the parent, 6 of 6): the walk card as picked — one head line and a bar of the steps; the step's name bold, a long sentence held to five lines; where as a green/amber badge with Take me there on the card; the Handbook's own picture of the step (a file that exists) with Chapter ›; every step behind All n steps; Next leads, Stop a link in both renderers; the presses and both books. f1189 (7)(11) re-pointed: Take me there is the card's link; the done count reads the timeline and the bar.
 ## THE HANDBOOK — HOW TO DO EACH THING (23 Nov 2026)
 - test/f1184-the-handbook-legora-stripe.test.js — the book's one table, its filters, a row chooses then opens, numbered steps with each picture under its step (red at the parent). Browser: handbook-verify 2a/2b/4′a–d, round7b 3.
 
