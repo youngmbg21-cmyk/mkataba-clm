@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 2 — R2-5 — found on the way (29 Nov 2026; red on today's code).
+/* DEEP CHECK ROUND 2 — R2-4 — found on the way (29 Nov 2026; red on today's code).
    Run: node --test --test-reporter=spec test/deep-check/r2-outbox-subject-unescaped.test.js
 
    THE PROMISE: text a person typed (a contract's name) is never run as page code on someone else's screen.

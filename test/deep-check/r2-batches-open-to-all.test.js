@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 2 — R2-7 — found on the way (29 Nov 2026; red on today's code).
+/* DEEP CHECK ROUND 2 — R2-11 — found on the way (29 Nov 2026; red on today's code).
    Run: node --test --test-reporter=spec test/deep-check/r2-batches-open-to-all.test.js
 
    THE PROMISE: what one person's import holds (file names, contracts made) is not read or removed by another

@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 2 — R2-4 — Streams and private streams (found 29 Nov 2026; red on today's code).
+/* DEEP CHECK ROUND 2 — R2-7 — Streams and private streams (found 29 Nov 2026; red on today's code).
    Run: node --test --test-reporter=spec test/deep-check/r2-reset-password-reads-private.test.js
 
    THE PROMISE: a private stream is seen only by the people it names, admins included; an admin who wants in

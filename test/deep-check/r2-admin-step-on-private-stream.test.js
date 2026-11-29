@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 2 — R2-6 — Streams and private streams (found 29 Nov 2026; red on today's code).
+/* DEEP CHECK ROUND 2 — R2-10 — Streams and private streams (found 29 Nov 2026; red on today's code).
    Run: node --test --test-reporter=spec test/deep-check/r2-admin-step-on-private-stream.test.js
 
    THE PROMISE: a refusal says why and what to do next; nothing starts that can never finish.
