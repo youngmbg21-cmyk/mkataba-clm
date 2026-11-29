@@ -4,7 +4,7 @@ The owner is not a developer. Explain everything in simple English. Keep summari
 
 Do not rewrite the Bug Fix Rules section without asking the owner first. Updating THE MAP to match the code is encouraged and does not need permission — but say in the summary what changed.
 
-THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **Keep it under about 80 KB.** Every trim, with the size before and after, is logged in MAP-HISTORY ("CLAUDE.MD TRIM, <date>"; each block holds verbatim what it cut); latest: 29 Nov 2026. Condensed with the owner's yes each time.
+THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **Keep it under about 100 KB** (owner, 29 Nov 2026: stop at 97 KB rather than cut the working map; was 80 KB). Every trim, with the size before and after, is logged in MAP-HISTORY ("CLAUDE.MD TRIM, <date>"; each block holds verbatim what it cut); latest: 29 Nov 2026. Condensed with the owner's yes each time.
 
 **THE STORY LIVES IN docs/MAP-HISTORY.md** (quotes, measurements, design arguments, the owner's picks and dates, STALE names). **THE TESTS PER AREA LIVE IN docs/MAP-TESTS.md.** Both use this file's MAP headings: BEFORE changing anything in an area, grep MAP-HISTORY.md for its heading or function names and read that section, and run that area's tests from MAP-TESTS.md.
 
