@@ -1469,7 +1469,8 @@ function srvViewerHandOn(target, by) {
      the open requests they held go back to the queue — PUT /api/me/away and PATCH /api/intake refuse a Viewer for both. */
   const at = now();
   const covered = db.prepare('SELECT user_name FROM away_rules WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?').all(id, awayToday()).map(r => r.user_name).filter(Boolean);
-  db.prepare("UPDATE away_rules SET ended_at=?, ended_how='stand-in made a Viewer' WHERE deputy_id=? AND ended_at IS NULL").run(at, id);
+  /* only rules still running: one already over keeps its "Away ended on its own" line in the trail */
+  db.prepare("UPDATE away_rules SET ended_at=?, ended_how='stand-in made a Viewer' WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?").run(at, id, awayToday());
   const reqs = db.prepare("UPDATE intake_requests SET assignee_id=NULL, assignee_name=NULL, taken_at=NULL, updated_at=? WHERE assignee_id=? AND status IN ('open','accepted','drafted')").run(at, id).changes;
   let held = 0;
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Signed' AND status!='Declined'").all()) {

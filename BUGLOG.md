@@ -23139,3 +23139,4 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Fixed (R1-6): the hand-off pickers (Jambo's @ send, the Send screen's "a colleague", the Handover pack's To) show a Viewer greyed with the reason, and a typed "send to @Name" naming a Viewer says why before the press (ca_is_viewer, ca_send_to_viewer, both books).
 - Fixed (R1-7): saving a contract as a template needs "May create new paper" on the server too (paperMaker), and on the page's last way in (saveContractAsTemplate); f331 and f102 re-pointed.
 - Tests: the round's nine files moved into the passing set as f1286-deep-check-*; f1262, f331, f102 re-pointed.
+- Fixed (found by fresh eyes on the R1-3 fix, before it left this computer): making someone a Viewer stamped away rules that had already run out, so the company trail lost their "Away ended on its own" line. Only rules still running are ended now.
