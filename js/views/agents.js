@@ -2078,7 +2078,9 @@ function agChaseMail(c, o, firm){
      October" inside the year, as drawn; the year only outside it */
   const today = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
   const dayWords = v => (typeof chaseDayWords === 'function') ? chaseDayWords(v, L, today) : (v || '');
-  const vars = { desc: (o && o.desc) || '', name: c.name || ref, id: ref, due: dayWords(o && o.due) };
+  /* a code-named deal reads by its code to the other side, as the route writes it (Deep Check R3-7, srvTheirNameOf) */
+  const coded = (c && c._codeName && c._codeName.code && window.shareMailNameOf) ? shareMailNameOf({ code: c._codeName.code, ref }) : '';
+  const vars = { desc: (o && o.desc) || '', name: coded || c.name || ref, id: ref, due: dayWords(o && o.due) };
   /* THE FIRMER ONE is the route's own `firm` keys, with the day the first went. */
   if (firm) vars.first = dayWords(String((o && o.chasedAt) || '').slice(0, 10));
   const soon = !!(o && o.due && String(o.due).slice(0, 10) > today);   // the route's own rule (B11)

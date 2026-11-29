@@ -50,7 +50,9 @@ describe('f620 (1) — the payload carries the parties, multi-party only', () =>
 
 describe('f620 (2) — their sheet reads the reader as "them"', () => {
   const open = () => ({ changes: [{ id: 'CHG-1', status: 'pending', authorSide: 'owner',
-    clauseId: 'c9', clauseLabel: '9. Liability', createdAt: new Date().toISOString() }] });
+    clauseId: 'c9', clauseLabel: '9. Liability', createdAt: new Date().toISOString() }],
+    /* handed over (Deep Check R3-1: an ask never sent is not on the shared page) */
+    negotiation: { turnAt: '2099-01-01T00:00:00.000Z' } });
   test('without a seat the first outside party holds the ask, as ever', () => {
     const w = buildWorld({});
     const D = w.win.dealStands(contract({ parties: PARTIES, ...open() }));

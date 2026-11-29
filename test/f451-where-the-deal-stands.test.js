@@ -76,7 +76,8 @@ function deal(extra){
       { id: 'CHG-2', status: 'pending', authorSide: 'owner', clauseId: 'c9',
         clauseLabel: '9. Liability Cap', author: 'Tomas Backroom', createdAt: iso(-3) },
     ],
-    negotiation: { round: 2, rounds: [{ n: 1, at: iso(-4), changes: [] }] },
+    /* turnAt: our ask CHG-2 went to them (Deep Check R3-1: an ask never handed over is not on the page) */
+    negotiation: { round: 2, turnAt: iso(-2.5), rounds: [{ n: 1, at: iso(-4), changes: [] }] },
     signatures: [], obligations: [], thread: [], ...extra };
 }
 function world(){

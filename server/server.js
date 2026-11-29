@@ -24,7 +24,7 @@ const { linkAskMailOf } = require('../js/sharemail.js');
 const { smTextLetterHtml, reminderMailOf, codeMailOf } = require('../js/sharemail.js');
 const { passMailOf, PASS_NOTE_MAX } = require('../js/sharemail.js');
 /* WHERE THE DEAL STANDS, AS DRAWN: the page's one reading, shared with the owner's tab (js/dealstands.js) */
-const { dpPage } = require('../js/dealstands.js');
+const { dpPage, dsShownOf } = require('../js/dealstands.js');
 /* One dictionary, two hosts. The server writes email and needs the recipient's
    own language from the SAME table the screens use — a second copy here would
    drift from js/i18n.js without anything noticing, which is the fault the
@@ -4129,6 +4129,12 @@ function srvMailCodeOf(id) {
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(id));
   let c = {}; try { c = row ? (JSON.parse(row.json) || {}) : {}; } catch (_) { c = {}; }
   return { code: cn.code, ref: contractRef(c) || String(id) };
+}
+/* THE NAME A LETTER TO THE OTHER SIDE CALLS THE DEAL (Deep Check R3-7, 29 Nov 2026; owner: "go with your
+   recommendations"): a code-named deal by its code and number only ("Project Falcon (MK-A2)"), as the link letter
+   always did — now every letter to them and the public status page; else its own name. */
+function srvTheirNameOf(id, real) {
+  return shareMailNameOf(srvMailCodeOf(id)) || real || '';
 }
 /* the text of an email, for the person it goes to */
 function cnMailMask(to, parts) {
@@ -9947,7 +9953,7 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
       body: { type: 'string', description: 'The whole email: greeting, what is needed as a numbered list (each with the clause it is for where one is known), a closing line and the sender\'s name.' },
       used: { type: 'array', items: { type: 'integer' }, description: 'The numbers of the listed items the email asks for.' } }, required: ['subject', 'body', 'used'] } };
   const list = items.map((x, i) => `${i + 1}. ${x.what}${x.where ? ' — ' + x.where : ''}`).join('\n');
-  const prompt = `${AI_GOVERNANCE_RULE}\n\nWrite an email from ${me || 'the person'}${c.party ? ' of ' + c.party : ''} to ${contact || 'their contact'}${them ? ' at ' + them : ''}, the other side of the agreement "${String(c.name || '').slice(0, 200)}". It goes to the other side: say nothing about our internal positions, limits, notes or reviews.\n`
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nWrite an email from ${me || 'the person'}${c.party ? ' of ' + c.party : ''} to ${contact || 'their contact'}${them ? ' at ' + them : ''}, the other side of the agreement "${String(srvTheirNameOf(c.id, c.name) || '').slice(0, 200)}". It goes to the other side: say nothing about our internal positions, limits, notes or reviews.\n`
     + `\nWhat ${me || 'the person'} needs from them, in their own words: "${said}"\n`
     + (items.length ? `\nWhat the agreement still waits for (match the person's words to these where they fit, and name the clause; ask only for what the person asked for):\n${list}\n${all.length > items.length ? `(${all.length - items.length} more not shown.)\n` : ''}` : '\nThe agreement lists nothing it still waits for; ask for what the person said.\n')
     + '\nWrite plainly and politely, short. Invent no figure, date, deadline, name or promise the person did not give: write a by-date ONLY if the person gave one.'
@@ -13594,6 +13600,8 @@ app.get('/deal/:token', (req, res) => {
   let c; try { c = JSON.parse(row.json); } catch (_) { return gone('This contract could not be read.'); }
   let D = null; try { D = srvDealStands(c); } catch (_) { D = null; }
   if (!D) return gone('This contract could not be read.');
+  /* a public page names a code-named deal by its code and number only (R3-7) */
+  D.name = srvTheirNameOf(c.id, D.name);
   let org = ''; try { org = ((getSetting('org') || {}).name) || ''; } catch (_) { org = ''; }
   res.type('html').send(process.env.NEW_LOOK_PUBLIC === '1' ? dealPageDrawnHtml(c, D, org) : dealPageHtml(D, org, { out: outsideLookOn() }));
 });
@@ -13604,7 +13612,7 @@ const DEAL_STAGE_WORDS = { arrive: 'Arrive', read: 'Read', fill: 'Fill', nego: '
 function dealPageDrawnHtml(c, D, org) {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
   const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
-  const P = dpPage(c, D);
+  const P = dpPage(c, D, { shared: true });
   const dot = st => st.state === 'done' ? 'background:#1D1D1F;border:1.5px solid #1D1D1F' : st.state === 'now' ? 'background:#fff;border:2px solid #8A5A0A' : 'background:#fff;border:1.5px solid #C7C7CC';
   const sub = st => st.k === 'arrive' ? day(st.at) : st.k === 'nego' && st.state === 'now' ? ['round ' + st.round, st.move ? st.move + '’s move' : ''].filter(Boolean).join(' · ') : st.state === 'done' && st.k !== 'read' ? 'done' : '';
   const stg = P.stages.map(st => `<td style="text-align:center;vertical-align:top;width:16.6%"><div style="width:14px;height:14px;border-radius:50%;margin:0 auto 8px;${dot(st)}"></div>
@@ -18190,9 +18198,9 @@ async function srvDistributeTo(c, recipients, appUrl) {
   const st = signedParties(c);
   const who = st.ours && !st.theirs ? st.ourName : st.theirs && !st.ours ? st.theirName : '';
   const waitingFor = st.theirs ? st.ourName : (st.counterparty || st.theirName);
-  const subject = st.fully
-    ? `Fully executed — "${c.name}"`
-    : `Signed by ${who || 'one party'} — "${c.name}"`;
+  const coded = srvTheirNameOf(c.id, '');
+  /* the other side reads a code-named deal by its code (R3-7); our own people by its name (sendEmail masks per person) */
+  const subjectOf = k => (st.fully ? `Fully executed — "${k.name}"` : `Signed by ${who || 'one party'} — "${k.name}"`);
   // The document travels ONLY with the fully-executed message — a progress
   // notice deliberately carries no copy and no seal.
   const attachment = st.fully ? executedAttachment(c) : null;
@@ -18225,16 +18233,22 @@ async function srvDistributeTo(c, recipients, appUrl) {
     const doorLine = door
       ? (external ? `Your copy of the signed contract:\n${door}\n\n` : `Open it in HaTi:\n${door}\n\n`)
       : '';
+    const k = (external && coded) ? { ...c, name: coded } : c;
+    const subject = subjectOf(k);
+    /* the file they get is named by the deal's reference, never its real name, where the deal has a code (R3-7) */
+    const att = (attachment && external && coded)
+      ? { ...(executedAttachment(k) || attachment), filename: `${contractRef(c)} — executed${(String(attachment.filename).match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0]}` }
+      : attachment;
     const body = st.fully
       ? `Hello${r.name ? ' ' + r.name : ''},\n\n` +
-        srvExecutedSentence(c) +
+        srvExecutedSentence(k) +
         `This message confirms your copy for safe keeping — a master copy is retained in HaTi.\n\n` +
-        (attachment ? `Your copy of the fully executed contract is attached to this email (${attachment.filename}).\n\n` : '') +
+        (att ? `Your copy of the fully executed contract is attached to this email (${att.filename}).\n\n` : '') +
         `Document seal (SHA-256):\n${seal}\n\n` +
         doorLine +
         `This is an automated notice from HaTi CLM.`
       : `Hello${r.name ? ' ' + r.name : ''},\n\n` +
-        `${who || 'One party'} has signed "${c.name}"${c.counterparty ? ' with ' + c.counterparty : ''}. ` +
+        `${who || 'One party'} has signed "${k.name}"${c.counterparty ? ' with ' + c.counterparty : ''}. ` +
         `It is NOT yet fully executed — ${waitingFor} has still to sign.\n\n` +
         `No copy of the contract is attached to this message, and none will be sent until every party has signed. ` +
         `This is a progress notice only.\n\n` +
@@ -18244,7 +18258,7 @@ async function srvDistributeTo(c, recipients, appUrl) {
     const drawnHtml = (external && outsideLookOn()) ? smTextLetterHtml(body, { drop: ['This is an automated notice from HaTi CLM.'], sign: { org: ourOrg } }) : null;
     const sent = await sendEmail(email, subject, body,
       st.fully ? `executed copy: ${c.id}` : `part-signed notice: ${c.id}`,
-      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(attachment ? { attachments: [attachment] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
+      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(att ? { attachments: [att] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
     /* Say what actually happened to each message. 'sent' used to stand for
        every non-delivered outcome, so a provider refusal and a not-configured
        outbox both wore a green light. Delivered / outbox / failed now, with
@@ -19039,7 +19053,7 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
      year only where it is not this year's ("14 October", as drawn) */
   const dayWords = v => chaseDayWords(v, L, now().slice(0, 10));
   const dueWords = dayWords(o.due);
-  const vars = { desc: o.desc || '', name: c.name || contractRef(c), id: contractRef(c), due: dueWords };
+  const vars = { desc: o.desc || '', name: srvTheirNameOf(c.id, c.name) || contractRef(c), id: contractRef(c), due: dueWords };
   /* ---- A DATE THAT DOES NOT EXIST IS NOT WRITTEN INTO A SENTENCE ----
      The line reads "...which was due on {due}. Could you let us know where it
      stands?", and an obligation with no date produced "due on ." in a message
@@ -19212,9 +19226,11 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
     }
     if (!/.+@.+\..+/.test(to)){ skipped.push({ id: p.id, name, why: 'no-address' }); continue; }
     const L = langForEmail(to);
-    const where = chId ? `${chId} — ${cName}` : cName;
+    /* the other side reads a code-named deal by its code (R3-7) */
+    const nm = inside ? cName : (srvTheirNameOf(req.params.id, cName) || cName);
+    const where = chId ? `${chId} — ${nm}` : nm;
     const r3 = await sendEmail(to,
-      tFor(L, 'mail_at_subject', { who: req.user.name, name: cName }),
+      tFor(L, 'mail_at_subject', { who: req.user.name, name: nm }),
       `${tFor(L, 'mail_hello')} ${name},\n\n`
         + tFor(L, 'mail_at_line', { who: req.user.name, where })
         + (note ? `\n\n"${note}"\n` : '\n')
@@ -21003,6 +21019,26 @@ function srvPartyOfShare(c, shareRow) {
    and WHICH party this link is, read off the stored ROW and the STORED record
    (the browser's payload is not this route's to trust). A two-party contract
    is left exactly as stored, so every ordinary link answers byte-identically. */
+/* EACH LINK READS ITS OWN PARTY'S NOTES ON A CHANGE (Deep Check R3-3, 29 Nov 2026): the copy carries each shared note
+   with the room it was written for, and one copy can stand on every party's link, so the room is chosen HERE, off the
+   stored record and the link's own party (srvMsgScope — the channel's wall). A note naming no party, or a party the
+   record no longer holds, is the first outside party's, as everywhere. The room tag itself never reaches the reader. */
+function srvThreadsForShare(p, s) {
+  try {
+    const ch = p && p.contract && Array.isArray(p.contract.changes) ? p.contract.changes : null;
+    if (!ch || !s || !s.contract_id) return p;
+    const sc = srvMsgScope(s.contract_id, s);
+    const known = new Set(srvContractParties(srvStoredContract(s.contract_id)).filter(x => x.side !== 'ours').map(x => String(x.id)));
+    const roomOf = m => { const w = String((m && m.partyId) || '').trim(); return (w && known.has(w)) ? w : sc.firstPartyId; };
+    for (const x of ch) {
+      if (!x || !Array.isArray(x.thread)) continue;
+      /* an untagged note is kept: a copy built before the room tag was filtered for its own link by the browser, and a
+         contract with one outside party has one room */
+      x.thread = x.thread.filter(m => !(m && m.partyId) || roomOf(m) === sc.partyId).map(m => { const { partyId, ...rest } = m; void partyId; return rest; });
+    }
+  } catch (_) {}
+  return p;
+}
 function srvPartiesOnPayload(p, s) {
   try {
     if (!p || !p.contract || !s || !s.contract_id) return p;
@@ -21053,6 +21089,8 @@ function srvDsClause(ch) {
 }
 function srvDealStands(c) {
   if (!c) return null;
+  /* only what has gone to them (Deep Check R3-1): js/dealstands.js's dsShownOf, the browser's own reading */
+  c = dsShownOf(c);
   /* ---- OUR OWN ROW HAS A NAME EVEN WHERE THE PAPER DOES NOT GIVE IT ONE ----
      srvContractParties builds our row out of c.party, which is the entity on
      THIS agreement; a contract that never named one leaves it blank and the
@@ -21239,7 +21277,7 @@ function signerTurnEmail({ signer, plan, payload, link, expiresAt, senderLang })
      draws the same letter). */
   const L = langForEmail(signer.email, senderLang);
   const m = signerTurnMailOf({ signer, plan,
-    cName: (payload && payload.contract && payload.contract.name) || 'a contract',
+    cName: srvTheirNameOf(payload && payload.contract && payload.contract.id, payload && payload.contract && payload.contract.name) || 'a contract',
     org: (payload && payload.org) || 'the sender',
     them: (payload && payload.contract && payload.contract.counterparty) || '',
     link, expiresAt, t: (k, v) => tFor(L, k, v), codeOn: EMAIL_ON(), stepOf: srvSignStep });
@@ -21669,6 +21707,78 @@ function srvLinkStrip(rvStored, payload, opts) {
   return before - (payload.contract.changes.length - back);
 }
 
+/* ---- THE COPY THEY ARE SERVED IS BUILT FROM NOTHING ON THE SERVER TOO (Deep Check R3-5, R3-6; 29 Nov 2026) ----
+   The browser builds the other side's copy as an allow-list (buildSharePayload); this server kept whatever envelope
+   arrived and took out a short list of named fields — so a field the copy should never carry (the review, the desk,
+   an internal note on a change, who ruled, our provenance note, risks, the standards check, the trail…) was served
+   whole to the counterparty the moment any copy carried it, and the round send (PUT …/payload) took out less than
+   the first send. ONE allow-list, mirroring buildSharePayload field for field, now builds what is stored, on BOTH
+   doors: what is not named here is not kept. Values are copied, never trusted in shape. */
+const shxObj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : null;
+const shxArr = v => (Array.isArray(v) ? v : null);
+function shxPick(src, keys) {
+  const o = {}; if (!src || typeof src !== 'object') return o;
+  for (const k of keys) if (src[k] !== undefined) o[k] = src[k];
+  return o;
+}
+function shxChange(x) {
+  if (!shxObj(x)) return null;
+  const o = shxPick(x, ['id', 'clauseId', 'clauseLabel', 'type', 'changeType', 'afterClauseId', 'headingText', 'bodyHtml',
+    'oldText', 'newText', 'hash', 'hashV', 'prevChangeHash', 'seq', 'status', 'needsReview', 'needsReviewWhy', 'author',
+    'authorSide', 'createdAt', 'roundN', 'counterOf', 'counteredBy', 'replacement', 'summary', 'why', 'reply', 'resolvedAt',
+    'revisionsOmitted', 'prevNotCarried']);
+  if (shxArr(x.ops)) o.ops = x.ops.filter(shxObj).map(op => ({ op: op.op, text: op.text }));
+  if (shxArr(x.bundle)) o.bundle = x.bundle.filter(shxObj).map(b => ({ id: b.id, was: b.was || 'pending', counteredBy: b.counteredBy || null }));
+  /* the author's aside travels only where it is THEIR words coming back (buildSharePayload's rule) */
+  o.note = (x.authorSide === 'counterparty' && x.note) ? x.note : null;
+  o.withdrawn = shxObj(x.withdrawn) ? { by: x.withdrawn.by, side: x.withdrawn.side, at: x.withdrawn.at } : null;
+  /* only the shared half of a thread, never an internal note */
+  o.thread = (shxArr(x.thread) || []).filter(m => shxObj(m) && m.visibility === 'shared')
+    .map(m => ({ who: m.who, side: m.side, visibility: 'shared', at: m.at, text: m.text, atHash: m.atHash || null,
+      ...(m.partyId ? { partyId: String(m.partyId).slice(0, 40) } : {}) }));
+  return o;
+}
+function srvShareEnvelope(payload, stored) {
+  if (!shxObj(payload)) return payload;
+  const out = shxPick(payload, ['v', 'kind', 'org', 'sharedBy', 'at', 'docHash', 'leadNotice', 'purpose', 'purposeChosen', 'signingOpen', 'branding']);
+  if (shxObj(payload.party)) out.party = shxPick(payload.party, ['id', 'role', 'others']);
+  const k = shxObj(payload.contract);
+  if (!k) return out;
+  const c = shxPick(k, ['id', 'name', 'template', 'source', 'contractNo', 'counterparty', 'value', 'valueType', 'currency', 'fields',
+    'fills', 'branding', 'docText', 'viewBody', 'adviseOn', 'adviseBody', 'redlineText', 'format']);
+  if (typeof k.party === 'string') c.party = k.party;
+  if (shxArr(k.parties)) c.parties = k.parties.filter(shxObj).map(p => shxPick(p, ['id', 'name', 'role', 'side', 'involvement']));
+  const executed = shxObj(k.executed) ? { at: k.executed.at || null } : undefined;
+  if (executed) c.executed = executed;
+  /* a mark's address and image wait for execution (owner, 14 Aug 2026) */
+  if (shxArr(k.signatures)) c.signatures = k.signatures.filter(shxObj).map(x => ({ party: x.party, name: x.name, title: x.title || null,
+    at: x.at || null, form: x.form || x.method || null, email: executed ? (x.email || null) : null, image: executed ? (x.image || null) : null }));
+  if (shxArr(k.changes)) c.changes = k.changes.map(shxChange).filter(Boolean);
+  /* AN ADOPTED SUGGESTION SPEAKS IN THE NAME OF WHO ADOPTED IT (R3-9; the browser's shareAuthorOf): read off the
+     STORED change, so the contributor's name never leaves however the copy was built */
+  if (c.changes && stored && Array.isArray(stored.changes)) {
+    const byId = new Map(stored.changes.filter(x => x && x.id != null).map(x => [String(x.id), x]));
+    for (const x of c.changes) {
+      const st = byId.get(String(x.id)); const g = st && st.suggested;
+      if (g && typeof g === 'object' && g.adoptedAt && st.authorSide !== 'counterparty') x.author = String(g.adoptedBy || out.sharedBy || x.author || '');
+    }
+  }
+  const n = shxObj(k.negotiation);
+  if (n) {
+    c.negotiation = shxPick(n, ['round', 'turn', 'turnAt', 'roundAt', 'startedAt', 'chainHead', 'chainSeq', 'seq', 'hashV', 'ready', 'baselineBody', 'baselineText']);
+    if (shxArr(n.rounds)) c.negotiation.rounds = n.rounds.filter(shxObj).map(r => ({ n: r.n, at: r.at || null,
+      baselineBody: r.baselineBody || '', baselineText: r.baselineText || '', changeIds: (shxArr(r.changeIds) || []).slice() }));
+  }
+  if (shxObj(k.upload)) c.upload = shxPick(k.upload, ['fileName', 'size', 'mime', 'fileHash', 'dataUrl', 'extractedText']);
+  if (shxObj(k.templateForm)) c.templateForm = shxPick(k.templateForm, ['templateId', 'templateVersionId', 'templateName', 'versionNumber', 'blocks', 'fields', 'values']);
+  if (shxArr(k.rounds)) c.rounds = k.rounds.filter(shxObj).map(r => ({ n: r.n, at: r.at, by: r.by, status: r.status, comment: r.comment || null,
+    blockDecisions: shxArr(r.blockDecisions) ? r.blockDecisions.filter(shxObj).map(b => shxPick(b, ['id', 'decision', 'before', 'after', 'note', 'reply'])) : undefined,
+    resolution: shxObj(r.resolution) ? shxPick(r.resolution, ['decision', 'at', 'comment']) : null }));
+  if (shxArr(k.openPoints)) c.openPoints = k.openPoints.filter(shxObj).map(x => shxPick(x, ['id', 'round', 'by', 'before', 'after', 'ask', 'reason']));
+  if (shxArr(k.versions)) c.versions = k.versions.filter(shxObj).map(x => shxPick(x, ['n', 'at', 'label', 'by', 'text']));
+  out.contract = c;
+  return out;
+}
 app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
@@ -21752,6 +21862,8 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
     delete payload.contract.arrivalOwed;       // a lane's bookkeeping is ours (4 Oct 2026)
     delete payload.contract._readings;          // idea 7: our plain-English reading of their paper is ours
     delete payload.contract._roundPrep; }       // Copilot's answers to their round are ours alone
+  /* and then the one allow-list (R3-5, R3-6): what is stored is only what may cross */
+  { const env = srvShareEnvelope(payload, rvStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
   /* 'word' joined the list on 13 Sep 2026: the round travels as an attached
      .docx instead of a link. An unknown channel still falls back to 'link',
      which mints the URL and mails nothing. */
@@ -22638,7 +22750,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
          held with its reason ("X signs first"). The same facts a sign link
          serves once its turn comes, minus nothing the reader could act on —
          the respond route still refuses a signature out of turn. */
-      payload: srvPartiesOnPayload(p, s), purpose: s.purpose || null, signingOrder: shareSigningOrder(s), signerNames: shareSignerNames(s),
+      payload: srvThreadsForShare(srvPartiesOnPayload(p, s), s), purpose: s.purpose || null, signingOrder: shareSigningOrder(s), signerNames: shareSignerNames(s),
       signatures: shareLiveSignatures(s, null), emailConfigured: EMAIL_ON(),
       share: { recipientName: s.recipient_name || '', recipientEmail: s.recipient_email || '',
         expiresAt: s.expires_at || null, channel: s.channel || 'link' } });
@@ -22741,7 +22853,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
       verified: r.action === 'sign' ? !!(r.verify || r.verified === true) : null,
       applied: lastR.applied == null ? null : (lastR.applied === 1 || lastR.applied === 2) }; } catch (_) {} }   // 2: filed by the server (D4)
   res.json({
-    payload: srvPartiesOnPayload(JSON.parse(s.payload), s),
+    payload: srvThreadsForShare(srvPartiesOnPayload(JSON.parse(s.payload), s), s),
     // whether this server can send a verification code at all — the portal
     // needs it BEFORE the signer presses sign, not as a failure afterwards
     emailConfigured: EMAIL_ON(),
@@ -23341,6 +23453,10 @@ function contractMessages(contractId, opts) {
   return db.prepare(
     `SELECT id, side, token, party_id, author, topic, topic_label AS topicLabel, body, at, meta
        FROM share_messages WHERE contract_id=? ORDER BY id ASC LIMIT 500`).all(contractId)
+    /* AN ADVISER'S LINK READS ITS OWN NOTES AND NOTHING ELSE (Deep Check R3-8, 29 Nov 2026; owner: "go with your
+       recommendations") — "their own notes only", as the list above says: with no party named the party wall below
+       reads "every room", so the conversation with every outside party was served to an outside adviser. */
+    .filter(m => !o.adviserToken || (m.side === MSG_SIDE_ADVISER && String(m.token || '') === String(o.adviserToken)))
     .filter(m => m.side !== MSG_SIDE_ADVISER ? true
       : (o.adviser === true ? true
         : (o.adviserToken ? String(m.token || '') === String(o.adviserToken) : false)))
@@ -23856,6 +23972,8 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
     try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { holds = []; }
     linkStripped = srvLinkStrip(linkStored, payload, { unsent: !!no, holds });
   }
+  /* THE ROUND SEND KEEPS WHAT THE FIRST SEND KEEPS (R3-5): the one allow-list, never a shorter list of its own */
+  { const env = srvShareEnvelope(payload, linkStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
   let oldText = '';
   try { oldText = String((JSON.parse(s.payload).contract || {}).docText || ''); } catch (_) {}
   if (!silent)
@@ -24204,7 +24322,13 @@ app.post('/api/shares/:token/verify-otp', rlOtp, rlOtpToken, (req, res) => {  //
 app.get('/api/shares/:token/handover-file', rlShare, (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s || s.revoked_at || shareExpired(s)) return res.status(404).json({ error: 'Share link not found or expired' });
-  if (shareIsHistory(s)) return res.status(404).json({ error: 'Nothing to download on this link' });
+  /* ONLY A LINK THAT CARRIES THE CONTRACT TO BE SIGNED (Deep Check R3-2): a negotiation or a signing link. A status
+     link carries no copy of the contract, an adviser's only the clauses asked about, a view link a dated snapshot,
+     a history link the record — none of them is handed the whole agreed paper. */
+  if (!['negotiate', 'sign'].includes(sharePurposeOf(s))) return res.status(404).json({ error: 'Nothing to download on this link' });
+  /* AND BEHIND THE SAME CODE THE CONTRACT ITSELF ASKS (GET /api/shares/:token): the file is every word of it */
+  if (shareNeedsCode(s) && !shareDoorOtpOk(s.token, req.query && req.query.t))
+    return res.status(401).json({ error: 'Check it is you before this opens.', needsCode: true, to: shareCodeMask(s.recipient_email) });
   const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
   let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
   const ho = c ? handoverOf(c) : null;

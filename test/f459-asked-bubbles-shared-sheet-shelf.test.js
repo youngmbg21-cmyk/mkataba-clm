@@ -120,7 +120,9 @@ describe('F459 (B) — the shared sheet', () => {
   const C = { id: 'MK-9', name: 'Supply', party: 'Highland Ltd', counterparty: 'Nordbygg AB',
     changes: [{ id: 'CHG-1', clauseLabel: '4. Payment Terms', status: 'accepted', authorSide: 'counterparty' },
       { id: 'CHG-2', clauseLabel: '9. Liability Cap', status: 'pending', authorSide: 'owner' },
-      { id: 'CHG-3', clauseId: 'cl_7f', status: 'pending', authorSide: 'counterparty' }], negotiation: { round: 2 } };
+      { id: 'CHG-3', clauseId: 'cl_7f', status: 'pending', authorSide: 'counterparty' }],
+    /* turnAt: our CHG-2 was handed to them (Deep Check R3-1: an ask never sent is not on the shared page) */
+    negotiation: { round: 2, turnAt: '2099-01-01T00:00:00.000Z' } };
   test('one title, one row of facts with what waits on each party, no disclaimer', () => {
     const w = buildWorld({}).win;
     const html = w.standsHtml(C, { mine: '<div class="ds-mine">X</div>', you: 'Nordbygg AB' });
