@@ -3,7 +3,7 @@
    ‹ walks the pages really visited: the page New agreement turns beneath itself (naHomeFirst) is not a visit; the
    browser's own Back walks the same trail (it left HaTi before); the bar's ‹ and the browser's Back keep in step; Back
    with a pop-up over a page closes the pop-up and the page stays.
-   At the parent: 1 and 2 land on Contracts or the Board, 3 leaves HaTi.
+   At the parent: 1 and 2 land on Contracts or the Board, 3 leaves HaTi; 6 lands on Settings (B-6, 29 Nov 2026).
    Run: node test/chromium/one-back-history-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
@@ -62,6 +62,25 @@ let fails = 0; const check = (n, ok, m) => { console.log(`${ok ? 'PASS' : 'FAIL'
     await browserBack();
     const st = await p.evaluate(() => ({ req: !!document.getElementById('ik-title'), sheet: !!document.querySelector('#modal-root #na-root') }));
     check('5 the browser\'s Back closes the pop-up and New agreement stands', !st.req && st.sheet, st);
+    /* 6 B-6 (owner, 29 Nov 2026: "make Back reopen the Duties page"): a page over a contract is a step of its own */
+    const mid = () => p.evaluate(() => (typeof pdMidKeyNow === 'function' ? pdMidKeyNow() : ''));
+    await p.keyboard.press('Escape'); await p.evaluate(() => { try { closeModalAll(); } catch (_){} });
+    await go('settings');
+    await p.evaluate(() => dutiesOpen(getContract('MK-B1'))); await until(p, () => pdMidKeyNow() === 'obs:MK-B1', null, 8000); await p.waitForTimeout(700);
+    await go('board');
+    await bar();
+    await until(p, () => pdMidKeyNow() === 'obs:MK-B1', null, 6000);
+    check('6 Duties → Board, ‹ reopens the Duties page', (await mid()) === 'obs:MK-B1', await mid());
+    await bar();
+    check('6 and ‹ again goes to the page before it (Settings), never only to the paper beneath', (await view()) === 'team', await view());
+    await p.evaluate(() => roomHomeLand('MK-A2', { open: true })); await p.waitForTimeout(1500);
+    await p.evaluate(() => dutiesOpen(getContract('MK-A2'))); await until(p, () => pdMidKeyNow() === 'obs:MK-A2', null, 8000); await p.waitForTimeout(700);
+    await go('settings');
+    await browserBack(); await until(p, () => pdMidKeyNow() === 'obs:MK-A2', null, 6000);
+    check('6 the browser\'s Back reopens it too', (await mid()) === 'obs:MK-A2', await mid());
+    await p.evaluate(() => pdMidClose()); await p.waitForTimeout(900);
+    await bar();
+    check('6 a page closed on purpose is not reopened by the next ‹', (await mid()) === '', await mid());
     check('no page errors', !errs.length, errs);
   } catch (e) { check('ran to the end', false, String(e).slice(0, 300)); }
   await b.close(); await h.stop();

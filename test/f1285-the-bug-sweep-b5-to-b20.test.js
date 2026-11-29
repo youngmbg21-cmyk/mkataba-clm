@@ -112,3 +112,19 @@ test('f1285 B-5 a door asking for the paper puts a page standing in the middle a
   assert.match(read('js/copilotacts.js'), /document: c => \(c && typeof pdOpenOnHome === 'function'\) \? pdOpenOnHome\(c\.id, 'copilot', \{ leaveMid: true \}\)/);
   assert.match(fn(read('js/views/boardstrip.js'), 'hbStripBring'), /!mid && typeof window\.pdMidUp === 'function' && window\.pdMidUp\(\)/);
 });
+
+test('f1285 B-6 a page over a contract is a step of the Back trail: noted, named, reopened, dropped when closed', () => {
+  const C = read('js/views/counter.js');
+  const split = new Function('DK_MID_OPEN', fn(C, 'dkMidSplit') + '; return dkMidSplit;')({ obs: 1, kt: 1, hist: 1, where: 1 });
+  assert.deepEqual(split('m:obs:MK-B1'), { kind: 'obs', id: 'MK-B1' });
+  assert.equal(split('m:brief:MK-B1'), null, 'only the pages Back can reopen by their own door');
+  assert.equal(split('c:MK-B1'), null);
+  assert.match(C, /const nk = deskTrailKeyNow\(k\) \|\| \(dkHomeHere\(\) \? 'home' : null\);/, 'the trail notes the page over the contract');
+  assert.match(fn(C, 'deskTabOpen'), /if \(dkMidSplit\(k\)\) return dkMidReopen\(k\);/);
+  assert.match(fn(C, 'deskTabLabel'), /DK_MID_WORD\[s\.kind\]/);
+  const back = fn(C, 'deskGoBack');
+  assert.ok(back.indexOf("tk.startsWith('m:')") > 0 && back.indexOf("tk.startsWith('m:')") < back.indexOf("window.pdMidClose()) return true;"), '‹ on such a step goes to the step before it');
+  assert.match(fn(PD, 'pdMidClose'), /dkTrailDropMid\('m:' \+ _pdMid\.key\)/, 'closed on purpose, it leaves the trail');
+  assert.match(fn(PD, 'pdMidOn'), /deskTabsSync\(\)/, 'opened over a contract already on screen, it is noted');
+  assert.match(fn(C, 'dkMidReopen'), /pdMidFromClear\(\)/);
+});

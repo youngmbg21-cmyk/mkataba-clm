@@ -29,7 +29,7 @@ test('f1282 (2) every noted page is a step of the browser\'s history; its Back w
 
 test('f1282 (3) the bar\'s ‹ keeps the browser\'s place in step', () => {
   const back = fn('deskGoBack');
-  assert.equal((back.match(/dkHistSync\(\); deskBarPaint\(\); return true;/g) || []).length, 2, 'both trail moves sync');
+  assert.equal((back.match(/dkHistSync\(\); deskBarPaint\(\); return true;/g) || []).length, 3, 'every trail move syncs (the page over a contract, B-6, is the third)');
   assert.match(fn('dkHistSync'), /history\.go\(d\)/);
   assert.match(fn('dkHistPop'), /if \(_dkHistQuiet\)\{ _dkHistQuiet = false; return; \}/);
 });
