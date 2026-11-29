@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — fresh eyes (found 29 Nov 2026, not fixed). Run: node --test test/deep-check/fe-r6-signed-in-app-while-out.test.js
+/* DEEP CHECK ROUND 6 — fresh eyes (found and FIXED 29 Nov 2026). Run: node --test test/f1292-deep-check-fe-r6-signed-in-app-while-out.test.js
    THE PROMISE: once the agreed words are handed over ("redline here, sign there"), nobody signs in HaTi — the signing is
    theirs, and the signed copy is filed when it comes back (PUT /api/contracts/:id, "nobody signs it in HaTi while it is out").
    THE FAULT: that wall counts only signatures whose method word is 'session-authenticated' — the very shape Deep Check
@@ -7,8 +7,8 @@
    no approval rule or named yes is asked of it either. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { mkDocx, para } = require('../docxfix');
-const { startHati, seedWorkspace, get, put, iso } = require('./r6-steps');
+const { mkDocx, para } = require('./docxfix');
+const { startHati, seedWorkspace, get, put, iso } = require('./f1292-deep-check-r6-steps');
 let h, W;
 const AGREED = ['SUPPLY AGREEMENT', 'This Agreement is made between Nordkust Industri AB and Highland Corporate Ltd.',
   '1. Price. The Customer pays 120,000 within thirty days of invoice.'];

@@ -8477,7 +8477,7 @@ function signLinkRefusal(c, opts={}){
    `keep` asks only the keeping rows (hold, desk): more time on a link, or a
    reminder, sends nothing new. Returns null, or { kind, why }. */
 const LINK_ASKS=Object.freeze({
-  sign:      ['hold','desk','reviewer','reviewgate','asks','signapproval','approval','signcheck','address','ours'],
+  sign:      ['hold','desk','reviewer','reviewgate','asks','signapproval','approval','signcheck','value','address','ours'],
   negotiate: ['hold','desk','reviewer','reviewgate','ours'],
   view:      ['hold','desk','reviewer','reviewgate','ours'],
   history:   ['hold','desk','reviewer','reviewgate'],
@@ -8568,6 +8568,11 @@ function linkRefusal(c, opts={}){
       return { kind:'signcheck', why:i18tn('sl_check_holds', held.length, { n:held.length, what }) };
     }
   }
+  /* THE VALUE, WHERE MONEY PASSES (Deep Check R6-7, owner's pick "Refuse the link", 29 Nov 2026): the value is fixed
+     from the first signature, so no signing link goes out while it is still blank — the server's srvValueOwed */
+  if(asks.has('value') && ask(()=>!c.parentId && (typeof isMonetary!=='function' || isMonetary(c))
+    && !(Number(((window.approvalValueView?approvalValueView(c):c)||{}).value)>0)))
+    return { kind:'value', why:i18t('sl_value_owed') };
   if(asks.has('address') && opts.signerId && opts.email){
     const row=(typeof signerPlan==='function'?signerPlan(c):[]).find(x=>x&&String(x.id)===String(opts.signerId));
     const rowMail=String((row&&row.email)||'').trim().toLowerCase();

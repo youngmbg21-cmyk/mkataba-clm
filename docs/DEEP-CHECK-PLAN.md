@@ -98,7 +98,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ◐ 29 Nov 2026 |
+| 6 | Before you sign | The one list of what blocks signing; approvals; a named person's yes; signing limits | SIGNING — ONE LIST; A NAMED PERSON'S YES; OTHER PAGES (approvals) | ☑ 29 Nov 2026 |
 | 7 | Sign links and the signing route | Who signs, in what order, links bound to the route, review links cannot sign, signing on the paper | SIGN LINKS, SIGNERS; WHO SIGNS, ON THE WORKING PAPER; SIGNING ON THE PAPER; REDLINE HERE, SIGN THERE | ☐ |
 | 8 | After signing | Signed words frozen; sealing and executed copies; blanks left when signed | THE OVERNIGHT RUN; THE DOSSIER (sealed paper); THE DOCUMENT TAB, AND THE TWO COPIES | ☐ |
 
@@ -271,4 +271,6 @@ How it was hunted: the page's one list (signBlockers) laid beside every server d
 - R6-9 Medium (fresh eyes) — while the agreed words are out with them, a signature of ours is refused only if its method word is 'session-authenticated'; 'typed' is stored (R1-2's one-word fault, in a third place).
 Not proved / for the owner: the other side may sign over their OWN unanswered change (maybe intended); approver matched by name in a few places (taking back a yes held when tried); a signing link is issued with template-form answers not yet in the wording; the sign-streams check reads the incoming folder (small, behind the re-file grant); the value moving between two signatures (R6-7's root) may be by design for stored wording (ruled 27 Sep: "Key terms stay open between signatures").
 Fresh eyes added R6-7, R6-8, R6-9 and confirmed R6-4 on their own; they checked and found holding: Viewers approve nothing, stand-ins say whom for, nobody approves their own, rule steps in order by the named approver, bulk approve re-checked by the server, the signing limit's money arithmetic, the phone's Sign reads signBlockers, every sgx_* text in both languages.
+- OWNER'S RULINGS (29 Nov 2026, "with your recommendations"): R6-3 a paper signed by one side alone never seals; R6-7 the value is fixed from the first signature; and, asked during the fixes, no signing link goes out while a money contract's value is owed ("Refuse the link").
+- FIXED 29 Nov 2026 ("Deep Check: fix round 6"): R6-1 … R6-9. Tests in the passing set as f1292-deep-check-*. Fresh eyes on the fixes found seven more, all fixed: re-asking a colleague undone, self-escalation, the scan's finding dropped by a new stamp, a refused ask counted settled, a marked person signing after the other side, a pasted code refused over our own draft, and a blank value made unfillable by the freeze (the owner's pick). Reversed: f580 (5) (our mark alone sealed), f408 (4) in part (the value open between signatures). Left as is, said to the owner: blank and empty-box rows stay on the page only; a claimed fresh standards check on changed words still replaces the findings.
 

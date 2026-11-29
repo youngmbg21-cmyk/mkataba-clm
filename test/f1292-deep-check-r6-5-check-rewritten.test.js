@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — R6-5 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r6-5-check-rewritten.test.js
+/* DEEP CHECK ROUND 6 — R6-5 (found and FIXED 29 Nov 2026, "Deep Check: fix round 6"). Run: node --test test/f1292-deep-check-r6-5-check-rewritten.test.js
    THE PROMISE: an escalated departure from our standards holds signing until the colleague it was escalated to, or an
    admin, clears it (the check before signing, advise by default); an approval rule "a playbook departure" holds signing
    until its approver says yes (srvRuleMatches 'deviation').
@@ -7,7 +7,7 @@
    or marks the departure "aligned", in one ordinary save; the next save signs. Nobody is asked, nothing is said. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso, mySig, signOurs } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, iso, signOurs } = require('./f1292-deep-check-r6-steps');
 const RULE = { id: 'dev', name: 'Legal on departures', order: 1, cond: { type: 'deviation' }, approver: { role: 'admin' } };
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });

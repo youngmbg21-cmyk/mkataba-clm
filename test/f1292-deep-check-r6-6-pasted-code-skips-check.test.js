@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — R6-6 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r6-6-pasted-code-skips-check.test.js
+/* DEEP CHECK ROUND 6 — R6-6 (found and FIXED 29 Nov 2026, "Deep Check: fix round 6"). Run: node --test test/f1292-deep-check-r6-6-pasted-code-skips-check.test.js
    THE PROMISE: the check before signing is asked at EVERY door that takes a signature — ours on a save, theirs on their
    link (POST /api/shares/:token/respond refuses with "not ready" while it is open), and the issuing of a signing link.
    THE FAULT: their signature has a second door — a response code pasted by one of us when their page could not reach us
@@ -7,7 +7,7 @@
    The same door skips "nobody signs over a point still waiting on them" (srvSignOpenAsks). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso, signOurs } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, iso, signOurs } = require('./f1292-deep-check-r6-steps');
 let h, W;
 before(async () => {
   h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });

@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 6 — fresh eyes (found 29 Nov 2026, not fixed). Run: node --test test/deep-check/fe-r6-foreign-law-dismissed.test.js
+/* DEEP CHECK ROUND 6 — fresh eyes (found and FIXED 29 Nov 2026). Run: node --test test/f1292-deep-check-fe-r6-foreign-law-dismissed.test.js
    THE PROMISE: the approval rule "foreign governing law" holds signing until its approver says yes.
    THE FAULT (R6-5's root, a second store): srvForeignLaw reads c.scan — the risk scan's findings and its `dismissed`
    list — and the save route takes c.scan as the page sends it. An editor dismisses (or deletes) the 't-law' finding in
    one ordinary save; the rule no longer matches either record of the next save, and that save signs. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, mySig, signOurs } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, signOurs } = require('./f1292-deep-check-r6-steps');
 const RULE = { id: 'law', name: 'Legal on foreign law', order: 1, cond: { type: 'foreignLaw' }, approver: { kind: 'role', role: 'admin' } };
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [RULE] }); });

@@ -23293,3 +23293,15 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - R6-8 (Medium, fresh eyes): srvForeignLaw reads c.scan, taken as sent; dismissing 't-law' lifts the rule. Fix: as R6-5. (fe-r6-foreign-law-dismissed)
 - R6-9 (Medium, fresh eyes): the "out with them for signature" freeze counts only 'session-authenticated' signatures; 'typed' is stored. Fix: ask srvOurSigningAdds. (fe-r6-signed-in-app-while-out)
 Not proved: their signature over their own unanswered change; approver by name (srvMayAcceptDiffer, hoPeople); a signing link with form answers not in the wording; sign streams read off the incoming folder.
+
+## Deep Check round 6 — fixed (29 Nov 2026, "Deep Check: fix round 6 with your recommendations")
+- Fixed R6-1: a rule step's stamp is the server's — kept from the stored step unless the decision moves, then stamped from the record; the ask record's rule yes too.
+- Fixed R6-2: the person signing is asked as a marked person (saNeeds `signers`), before signing starts and — fresh eyes — after the other side signed first (a marked person not on the shut route is told a colleague on it signs).
+- Fixed R6-3 (owner: a paper signed by one side never seals): our signature needs both sides named and no open change — a refused ask never withdrawn counts as open (fresh eyes; the handover too); srvSealWanted needs both sides. Reversed f580 (5).
+- Fixed R6-4: the handover asks our chosen signatory's signing limit and sign streams (srvSignCapRefusal / srvSignFolderRefusal, the one reading the save asks); the refusal names the figure only to a reader with money rights.
+- Fixed R6-5, R6-8: srvCheckFactsGuard — findings stand within a run; a new run cannot lose a departure or the foreign-law finding on unchanged words unless the person decides standards (srvBasis); acceptances and escalations stamped with the caller, never to oneself nor a Viewer (fresh eyes: re-asking a colleague kept, self-escalation refused); the foreign-law rule reads the finding dismissed or not, both hosts.
+- Fixed R6-6: a pasted response code is asked the check before signing and our asks that went to them (fresh eyes: never a draft that stayed on our desk).
+- Fixed R6-7 (owner: the value freezes at the first signature): SIGNED_VALUE_FROZEN; the page greys the value (valueFrozenAtSigning); and (owner's pick, "Refuse the link") no signing link goes out, nor their signature taken, while a money contract's value is owed (srvValueOwed, the link check's new 'value' row, both hosts, sl_value_owed both books). Reversed in part f408 (4).
+- Fixed R6-9: the handover's freeze asks srvOurSigningAdds (any method word).
+- Older tests that signed with one side named or over an open change now name both sides (bothSidesNamed) or plant the record.
+- Left as it was, said to the owner: the page's blank and empty-box rows stay on the page only (the server cannot read the paper as the page draws it); a claimed "fresh check" on CHANGED words still replaces the findings (the server cannot re-run the check itself).

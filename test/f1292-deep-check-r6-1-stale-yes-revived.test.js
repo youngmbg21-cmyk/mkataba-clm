@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — R6-1 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r6-1-stale-yes-revived.test.js
+/* DEEP CHECK ROUND 6 — R6-1 (found and FIXED 29 Nov 2026, "Deep Check: fix round 6"). Run: node --test test/f1292-deep-check-r6-1-stale-yes-revived.test.js
    THE PROMISE: an approval rule's yes lapses when the amount, the words, the filled terms or the parties move
    (srvRuleYesLapsed off the step's stamp); a lapsed yes holds signing until the approver says yes again.
    THE FAULT: the step's stamp is the page's to write. srvApprovalDecisionRefusal asks only whether status, by and at
@@ -6,7 +6,7 @@
    stamp "was given before stamps existed" and never lapses. The yes given for 36M then signs a contract of 900M. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, apStamp, mySig, signOurs } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, apStamp, signOurs } = require('./f1292-deep-check-r6-steps');
 const RULE = { id: 'big', name: 'Finance director', order: 1, cond: { type: 'value', op: '>=', value: 1000000 }, approver: { role: 'admin' } };
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [RULE] }); });

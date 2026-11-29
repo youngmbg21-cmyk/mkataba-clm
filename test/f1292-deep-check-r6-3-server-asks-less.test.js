@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — R6-3 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r6-3-server-asks-less.test.js
+/* DEEP CHECK ROUND 6 — R6-3 (found and FIXED 29 Nov 2026, "Deep Check: fix round 6"). Run: node --test test/f1292-deep-check-r6-3-server-asks-less.test.js
    THE PROMISE: signBlockers(c) is the ONE list before a signature, and Flow rule 5 says the check is on the server:
    nobody signs over an open negotiation, without signers named, or with the paper's blanks still owed.
    THE FAULT: PUT /api/contracts/:id asks a new signature of ours only the hold, the signing limit, the sign streams,
@@ -7,7 +7,7 @@
    The page draws Sign grey for each; a save sent without the page signs and seals. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, iso, mySig } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, iso, mySig } = require('./f1292-deep-check-r6-steps');
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
 after(async () => { await h.stop(); });

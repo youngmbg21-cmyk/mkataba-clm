@@ -1258,6 +1258,15 @@ function srvOurSigningAdds(prev, c) {
 /* HOW MUCH THIS PERSON MAY SIGN FOR — the one reading, asked of a save that signs for our side (PUT) and of the
    signatory a handover names (Deep Check R6-4). { status, body } to refuse with, or null. */
 const srvRefuse403 = body => ({ status: 403, body });
+/* IS THE DEAL'S VALUE STILL OWED? (Deep Check R6-7, fresh eyes) The page's contractReadiness 'value' row, asked on the
+   server: money passes (the record's valueType, else the NDA template's none, else money — isMonetary's order), it is
+   not a child of a signed agreement (B12: a blank holds the parent's money), and no value is set (an amendment's
+   suggested figure counts, srvApprovalValueView). */
+function srvValueOwed(c) {
+  if (!c || c.parentId) return false;
+  const money = c.valueType ? c.valueType !== 'none' : String(c.template || '') !== 'ND';
+  return money && !(Number((srvApprovalValueView(c) || {}).value) > 0);
+}
 function srvSignCapRefusal(user, prev, c) {
   if (!signCapOn() || !user || user.role === 'admin') return null;
   const cap = signCapOfRow(user);
@@ -2480,13 +2489,24 @@ function srvCheckFactsGuard(prev, c, user) {
   if (cp) {
     const stampOf = a => ({ ...a, by: String((user && user.name) || ''), byId: String((user && user.id) || ''), role: String((user && user.role) || '') });
     const basisNow = srvWordingBasis(c);
+    /* WHO WAS ASKED (fresh eyes on R6-5): asking a colleague again re-points the escalation, and it is kept — stamped
+       with who asked; but never to oneself (the escalate route's own rule) and never to someone who may not act, or an
+       editor named themself and accepted in one save. A refused re-point keeps what stood. */
+    const escOf = (next, was) => {
+      if (same(next, was)) return was;
+      const to = next && next.to && next.to.id != null ? String(next.to.id) : '';
+      const u = to && to !== String((user && user.id) || '') ? db.prepare('SELECT * FROM users WHERE id=?').get(to) : null;
+      if (!u || !srvMayAct(u)) return was;
+      return { ...next, to: { id: to, name: String(u.name || '') }, by: String((user && user.name) || ''), byId: String((user && user.id) || '') };
+    };
     const sameRun = !!pp && !!runOf(cp) && runOf(cp) === runOf(pp) && String(cp.key || '') === String(pp.key || '');
     if (sameRun) {
       c.playbook = { ...cp, srvBasis: pp.srvBasis || basisNow, verdicts: pp.verdicts.map((was, i) => {
         if (!was) return was;
         const out = { ...was, ...(cp.verdicts[i] || {}) };
         for (const k of ['status', 'category', 'position', 'quote', 'escalate']) { if (k in was) out[k] = was[k]; else delete out[k]; }
-        if (was.escalation) out.escalation = was.escalation;
+        const esc = escOf(out.escalation, was.escalation);
+        if (esc) out.escalation = esc; else delete out.escalation;
         if (!same(out.accepted, was.accepted)) { if (out.accepted && out.accepted.at) out.accepted = stampOf(out.accepted); else delete out.accepted; }
         return out;
       }) };
@@ -2502,10 +2522,10 @@ function srvCheckFactsGuard(prev, c, user) {
         /* the words did not move, so a departure on file stands — as it was found */
         if (keepDeps && isDep(was) && !isDep(v)) return was;
         const out = { ...v };
-        if (was && isDep(was) && isDep(out)) {
-          if (was.escalate) out.escalate = true;
-          if (was.escalation && !out.escalation) out.escalation = was.escalation;
-        }
+        const wasEsc = was && isDep(was) && isDep(out) ? was.escalation : undefined;
+        if (was && isDep(was) && isDep(out) && was.escalate) out.escalate = true;
+        const esc = escOf(out.escalation || wasEsc, wasEsc);
+        if (esc) out.escalation = esc; else delete out.escalation;
         if (out.accepted && !same(out.accepted, was && isDep(was) ? was.accepted : undefined)) out.accepted = stampOf(out.accepted);
         return out;
       });
@@ -2515,7 +2535,21 @@ function srvCheckFactsGuard(prev, c, user) {
   }
   const ps = prev && prev.scan && Array.isArray(prev.scan.findings) ? prev.scan : null;
   if (ps && !(c.scan && Array.isArray(c.scan.findings))) c.scan = ps;
-  else if (ps && runOf(c.scan) && runOf(c.scan) === runOf(ps)) c.scan = { ...c.scan, findings: ps.findings };
+  const cs = c.scan && Array.isArray(c.scan.findings) ? c.scan : null;
+  if (cs) {
+    const basisNow = srvWordingBasis(c);
+    if (ps && runOf(cs) && runOf(cs) === runOf(ps)) c.scan = { ...cs, findings: ps.findings, srvBasis: ps.srvBasis || basisNow };
+    else {
+      /* A NEW SCAN (or one with no stamp) DOES NOT LOSE THE FOREIGN-LAW FINDING on the same words (fresh eyes on R6-8): it
+         is the one finding an approval rule reads, so — as a departure on the standards check — only a person who decides
+         standards clears it without a change to the wording. A scan from before this kept no basis: kept to be safe. */
+      const lawWas = ps ? ps.findings.find(f => f && f.id === 't-law') : null;
+      const wordsSame = !!ps && (!ps.srvBasis || ps.srvBasis === basisNow);
+      const findings = (lawWas && wordsSame && !stdDecides(user) && !cs.findings.some(f => f && f.id === 't-law'))
+        ? cs.findings.concat([lawWas]) : cs.findings;
+      c.scan = { ...cs, findings, srvBasis: basisNow };
+    }
+  }
 }
 function srvForeignLaw(c) {
   const scan = c && c.scan;
@@ -2716,8 +2750,10 @@ function srvApprovalDecisionRefusal(prev, c, u) {
    well (negoSigningBlockers — are the answers AGREEMENT); the wall asks the
    one it can read off the record without the change model. */
 function srvNegotiationOpen(c) {
+  /* …and a REFUSED ask nobody withdrew (Deep Check R6-3, fresh eyes): the page's negoAlignment holds Sign over it
+     ("contested") — only the asker's withdrawal settles a refusal */
   return (Array.isArray(c && c.changes) ? c.changes : [])
-    .filter(x => x && (x.status === 'pending' || x.status === 'countered' || !x.status)).length;
+    .filter(x => x && (x.status === 'pending' || x.status === 'countered' || !x.status || (x.status === 'rejected' && !x.withdrawn))).length;
 }
 /* Who may hand over and reopen: the lead where a desk is claimed and the
    rule is on, an editor where nobody has claimed it, and an admin always. */
@@ -6216,7 +6252,13 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
            The paster is ours, so they are told our reason. */
         const held = signCheckRefusal(prev || c);
         if (held) return res.status(403).json({ error: held, signCheck: true });
-        const waiting = prev ? srvDsLive(prev).filter(x => x && x.status === 'pending' && x.authorSide === 'owner').length : 0;
+        /* only asks that WENT to them (fresh eyes): a draft still on our desk is nothing they could answer */
+        const sentIds = new Set();
+        try { for (const r of db.prepare('SELECT payload FROM shares WHERE contract_id=?').all(String(req.params.id))) {
+          let pl = null; try { pl = JSON.parse(r.payload); } catch (_) { pl = null; }
+          for (const x of ((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : [])) if (x && x.id != null) sentIds.add(String(x.id));
+        } } catch (_) {}
+        const waiting = prev ? srvDsLive(prev).filter(x => x && x.status === 'pending' && x.authorSide === 'owner' && sentIds.has(String(x.id))).length : 0;
         if (waiting) return res.status(409).json({ openPoints: waiting,
           error: `${waiting === 1 ? 'One of our asks is' : waiting + ' of our asks are'} still waiting on their answer, so their signature cannot be entered over it. Settle the negotiation first.` });
         const who = String(req.user.name || req.user.email || '');
@@ -7141,6 +7183,21 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       /* AND THE APPROVAL RULES (27 Sep 2026) — see srvApprovalChainOpenOf. */
       const ruled = srvApprovalChainRefusal(c, prev);
       if (ruled) return res.status(403).json({ error: ruled, approvalRule: true });
+    }
+  }
+  /* ---- A MARKED PERSON SIGNING AFTER THE OTHER SIDE (Deep Check R6-2, fresh eyes) ----
+     The named yes is asked only before signing starts, of the people on the route; a marked person NOT on it, signing
+     after the counterparty did, was asked nothing. Their own need is asked whatever has started — and once the route is
+     shut they cannot be added to it, so the way forward is a colleague on the route. */
+  if (prev && srvOurSigningAdds(prev, c) && saStarted(prev, { responded: srvSaResponded(req.params.id) })) {
+    const me = String(req.user.id);
+    const mine = n => (n.people || []).some(p => String(p.id) === me);
+    const had = srvSignNeeds(prev).filter(mine).map(n => n.key);
+    const extra = srvSignNeeds(prev, null, [req.user.id]).filter(n => mine(n) && !had.includes(n.key));
+    if (extra.length) {
+      const st = saState({ ...prev, signatures: [], handover: null }, extra, { responded: false });
+      if (!st.ok) return res.status(403).json({ signApproval: true,
+        error: `You sign only after ${extra[0].approverName || 'an admin'} approves, and you are not on this contract's signing order, which is shut now that signing has started. A colleague on the order signs it.` });
     }
   }
   /* A STEP'S DECISION IS ITS APPROVER'S (27 Sep 2026) — asked as a difference;
@@ -22140,7 +22197,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
    are asked of a sealed record as this route always asked them; on one there
    is nothing unsent for them to find. */
 const SRV_LINK_ASKS = Object.freeze({
-  sign:      ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'address', 'ours'],
+  sign:      ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours'],
   negotiate: ['hold', 'desk', 'reviewer', 'reviewgate', 'ours'],
   view:      ['hold', 'desk', 'reviewer', 'reviewgate', 'ours'],
   history:   ['hold', 'desk', 'reviewer', 'reviewgate'],
@@ -22541,6 +22598,11 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
            our first signature already passed it. */
     const checked = (stored && !started) ? signCheckRefusal(stored) : null;
     if (checked) return res.status(409).json({ error: checked, signCheck: true });
+    /* ---- AND NOT WHILE THE VALUE IS STILL OWED (Deep Check R6-7, fresh eyes; owner's pick 29 Nov 2026: "Refuse the
+       link") ---- the value is fixed from the first signature, so a link signed first on a money contract with no value
+       left our own Sign waiting for a figure no save could write. The page's own row says it: fill in the value. */
+    if (stored && srvValueOwed(stored)) return res.status(409).json({ valueOwed: true,
+      error: 'This contract carries money and its value is not filled in yet. Fill in the value (or tick that no money passes) before a signing link goes out.' });
   }
   /* ---- THE SHARE BUTTON REACHES THE ROUTE (auto-bind) ----
      Only the route's own issued links used to carry the signer binding, so a
@@ -25054,6 +25116,11 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
   if (r.action === 'sign') {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
     let stored = null; try { stored = row ? JSON.parse(row.json) : null; } catch (_) { stored = null; }
+    /* a link minted before the value was owed (or before this rule): the same "not ready" (Deep Check R6-7, fresh eyes) */
+    if (stored && srvValueOwed(stored)) {
+      scRecordHeldSignature(s.contract_id, 'the contract\'s value is not filled in yet');
+      return res.status(409).json({ error: SC_NOT_READY, notReady: true });
+    }
     const refusal = stored ? signCheckRefusal(stored) : null;
     /* THEY ARE TOLD WHAT THE APPROVAL'S REFUSAL TELLS THEM (4 Oct 2026): the
        reason named our internal departures and who had or had not accepted

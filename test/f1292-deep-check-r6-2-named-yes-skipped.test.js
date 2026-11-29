@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — R6-2 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r6-2-named-yes-skipped.test.js
+/* DEEP CHECK ROUND 6 — R6-2 (found and FIXED 29 Nov 2026, "Deep Check: fix round 6"). Run: node --test test/f1292-deep-check-r6-2-named-yes-skipped.test.js
    THE PROMISE: a person marked "approval before signing" (Settings › People: approver, always) does not sign until their
    approver says yes (js/signapproval.js saNeeds; server srvSignApprovalRefusal at every door that starts signing).
    THE FAULT: saNeeds finds the marked person only as the contract's owner or as a row of ours on the signing route. The
@@ -6,7 +6,7 @@
    no route at all, or after taking their own row off it in an earlier save — and no approval is owed. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put, mySig } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put, mySig } = require('./f1292-deep-check-r6-steps');
 let h, W;
 before(async () => {
   h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] });

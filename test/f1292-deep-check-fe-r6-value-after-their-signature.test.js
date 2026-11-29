@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — fresh eyes (found 29 Nov 2026, not fixed). Run: node --test test/deep-check/fe-r6-value-after-their-signature.test.js
+/* DEEP CHECK ROUND 6 — fresh eyes (found and FIXED 29 Nov 2026). Run: node --test test/f1292-deep-check-fe-r6-value-after-their-signature.test.js
    THE PROMISE: an approval rule (value above X) holds every signature until its approver says yes; a yes lapses when
    the amount moves.
    THE FAULT: the rules are asked only while signing "has not started" (saStarted). Once THEIR signature is in, the
@@ -6,7 +6,7 @@
    so the value is raised past the rule after they sign and we sign and seal with no approval. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, get, put } = require('./r6-steps');
+const { startHati, seedWorkspace, get, put } = require('./f1292-deep-check-r6-steps');
 const RULE = { id: 'big', name: 'Finance director', order: 1, cond: { type: 'value', op: '>=', value: 50000000 }, approver: { kind: 'role', role: 'admin' } };
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [RULE] }); });

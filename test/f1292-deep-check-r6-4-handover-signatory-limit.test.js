@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 6 — R6-4 (found 29 Nov 2026, not yet fixed). Run: node --test test/deep-check/r6-4-handover-signatory-limit.test.js
+/* DEEP CHECK ROUND 6 — R6-4 (found and FIXED 29 Nov 2026, "Deep Check: fix round 6"). Run: node --test test/f1292-deep-check-r6-4-handover-signatory-limit.test.js
    THE PROMISE: where THEY run the signing, the handover is the last moment HaTi can stop a signature, so signBlockers
    asks it everything it asks a signature — and the reader's own signing limit and sign streams "become OUR SIGNATORY's
    limit and folders, read off the signing order, because that is who will sign" (js/views/contract.js signBlockers).
@@ -7,8 +7,8 @@
    handover; a request sent past it hands the agreed words to a signatory capped far below the deal. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { mkDocx, para } = require('../docxfix');
-const { startHati, seedWorkspace } = require('./r6-steps');
+const { mkDocx, para } = require('./docxfix');
+const { startHati, seedWorkspace } = require('./f1292-deep-check-r6-steps');
 let h, W;
 const AGREED = ['SUPPLY AGREEMENT', 'This Agreement is made between Nordkust Industri AB and Highland Corporate Ltd.',
   '1. Price. The Customer pays 120,000 within thirty days of invoice.'];
