@@ -973,6 +973,18 @@ function reviewStandingReviewerFor(u){
 function reviewUncheckedPeople(){
   return ((window.getUsers ? window.getUsers() : []) || []).filter(u => u && u.reviewChecked === false);
 }
+/* THE REVIEW'S VALUE LINE IS WRITTEN IN THE WORKSPACE CURRENCY (Deep Check R4-8, 29 Nov 2026): the contract is read as
+   the approval rules read it (approvalValueView: an amendment's new value), converted first (fxHome), and a currency
+   with no rate ENGAGES the review. A screen that cannot see the value reads the server's answer (`_ruleState.review`,
+   srvValueRuleState) and, with none, engages. Twin: srvReviewValueMet. */
+function reviewValueMet(c, cfg){
+  if (c && c._valuesHidden){ const st = c._ruleState; return (st && typeof st.review === 'boolean') ? st.review : true; }
+  const cv = (typeof approvalValueView === 'function') ? approvalValueView(c) : c;
+  if (!cv || cv.valueType === 'none') return false;
+  const h = (typeof fxHome === 'function') ? fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} }) : { v: Number(cv.value) || 0, missing: false };
+  if (h.missing) return true;
+  return h.v >= Number((cfg && cfg.value) || 0);
+}
 function reviewGateApplies(c, u){
   const cfg = reviewGateCfg();
   if (!cfg.on) return false;
@@ -984,7 +996,7 @@ function reviewGateApplies(c, u){
   const who = (u === undefined) ? _rvMe() : u;
   if (!reviewChecked(who)) return false;
   if (cfg.when === 'always') return true;
-  if (cfg.when === 'value') return Number((c && c.value) || 0) >= Number(cfg.value || 0);
+  if (cfg.when === 'value') return reviewValueMet(c, cfg);
   /* The playbook's own reading, borrowed rather than re-derived: js/approvals.js
      already answers "has this contract deviated" for the approval rules, and two
      answers to one question is how they come to disagree. */

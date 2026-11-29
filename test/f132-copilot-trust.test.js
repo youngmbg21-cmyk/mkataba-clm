@@ -202,8 +202,11 @@ describe('F-B / F-D — the 50k read cap, and honesty past it', () => {
   test('the flag is computed from the FULL body — no upstream clip can fake "complete"', () => {
     // contractSearchBody slices at 40k for the FTS index; if copilotDetail read
     // THAT, a 60k document would report 40k chars and textTruncated:false.
-    assert.match(SERVER_SRC, /const body = contractFullBody\(c\);/,
+    /* Deep Check R4-1 (29 Nov 2026): through contractFullBodyFor, which is contractFullBody over the record — with its
+       money taken out for a reader without money rights — never the 40k search slice */
+    assert.match(SERVER_SRC, /const body = contractFullBodyFor\(c, ctx\.money\);/,
       'copilotDetail must read the unsliced body');
+    assert.match(SERVER_SRC, /function contractFullBodyFor\(c, money, moneyKeys\) \{\n\s+return contractFullBody\(/);
     assert.match(SERVER_SRC, /quoteNorm\(contractFullBody\(cj\)\)/,
       'quote verification must also run against the unsliced body');
   });

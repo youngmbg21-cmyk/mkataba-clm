@@ -38,6 +38,12 @@ function approvalValueView(c){
   const meta = (/^[A-Z]{3}$/.test(cur) && !(c.metadata && c.metadata.currency)) ? Object.assign({}, c.metadata || {}, { currency: cur }) : c.metadata;
   return Object.assign({}, c, { value: v, metadata: meta });
 }
+/* A SCREEN THAT CANNOT SEE THE VALUE ASKS THE SERVER'S ANSWER (Deep Check R4-9): the record arrived with its figures
+   taken out, so a value rule is read off `_ruleState` (srvValueRuleState); with no answer at all it ENGAGES — a
+   safety net, as for a currency with no rate */
+function _apHiddenValueRule(rule, c){
+  const st=c._ruleState; return (st && Array.isArray(st.rules)) ? st.rules.includes(String(rule.id)) : true;
+}
 function ruleMatches(rule, c){
   const cond=rule.cond||{};
   switch(cond.type){
@@ -46,6 +52,7 @@ function ruleMatches(rule, c){
        cannot be compared — and an approval rule is a SAFETY net, so the
        unknown case ENGAGES the rule (a human looks) rather than skipping it. */
     case 'value': {
+      if(c && c._valuesHidden) return _apHiddenValueRule(rule, c);
       const cv=approvalValueView(c);
       const h=(typeof fxHome==='function')?fxHome(cv):{v:Number(cv.value||0),missing:false};
       if(h.missing) return true;
@@ -173,12 +180,18 @@ function _apLegacyDoc(c){
 /* What moved since this step was approved, in the words a person would use.
    Empty means nothing did. An unstamped approval reports nothing moved, because
    it cannot tell — see above. */
+/* A figure an approval was OF, in the contract's own currency (fmtMoneyShortIn): a USD deal's stamp was printed as KES */
+function _apMoneyOf(c, n){
+  if(typeof fmtMoneyShortIn==='function' && typeof contractCurrency==='function') return fmtMoneyShortIn(Number(n||0), contractCurrency(c||{}));
+  return fmtMoneyShort(Number(n||0));
+}
 function approvalDrift(step, c){
   const was=step&&step.stamp, now=approvalStamp(c);
   if(!was) return [];
   const out=[];
   if(Number(was.value||0)!==now.value)
-    out.push(`the value changed from ${fmtMoneyShort(was.value||0)} to ${fmtMoneyShort(now.value)}`);
+    /* in the contract's OWN currency (Deep Check R4-12): the stamp holds the figure as written */
+    out.push(`the value changed from ${_apMoneyOf(c, was.value||0)} to ${_apMoneyOf(c, now.value)}`);
   if(Number(was.v||0)>=2){
     if(String(was.doc||'')!==now.doc) out.push('the wording changed');
     const moved=Object.keys(was.fields||{}).filter(k=>String((now.fields||{})[k]==null?'':now.fields[k])!==String(was.fields[k]));
@@ -346,7 +359,9 @@ async function approveContract(c, comment){
       const ask=askRuleFor(x, step.ruleId, { approver:step.approver, keepStep:true });
       askAnswer(x, ask.id, { state:'yes', by:u, why:comment||null, stamp, for:fw });
       logAudit(x,'Approved',`Step "${step.name}" approved by ${u.name}${fw?` for ${fw.name}`:''} (${ROLE_LABEL[u.role]})`
-        +` — for ${fmtMoneyShort(stamp.value)} and the wording as it stands`
+        /* the figure in the contract's own currency, and none where this screen holds none (a reader without money:
+           the server stamps the step from the record, srvApprovalStamp) — never a "KES 0" kept in the trail for ever */
+        +(x._valuesHidden ? ' — for the wording as it stands' : ` — for ${_apMoneyOf(x, stamp.value)} and the wording as it stands`)
         +(was==='stale'?' · re-approved after the contract changed':was==='rejected'?' · previously refused':'')
         +(comment?` — “${String(comment).slice(0,AP_YES_NOTE_MAX)}”`:''));
     };
@@ -2690,6 +2705,15 @@ function signCapBlocker(c, u){
   /* Money only where money passes. An NDA carries none and isMonetary is the
      one answer to that question in this product. */
   if(typeof isMonetary==='function' && !isMonetary(c)) return null;
+  /* A SIGNER WHO MAY NOT SEE MONEY (Deep Check R4-9): their copy carries no figure, so the server's answer is read
+     (`_ruleState.cap`), and the sentence names their own limit, never the contract's amount */
+  if(c._valuesHidden){
+    const st=(c._ruleState&&c._ruleState.cap)||'';
+    const lim=(typeof fmtMoneyShort==='function')?fmtMoneyShort(cap.limit):String(cap.limit);
+    if(st==='over') return { key:'signcap', label:i18t('sc_block_hidden',{cap:lim}), short:i18t('sc_block_short',{cap:lim}) };
+    if(st==='norate') return { key:'signcap', label:i18t('sc_block_norate_hidden'), short:i18t('sc_block_norate_hidden_short') };
+    return null;
+  }
   /* ---- COMPARE LIKE WITH LIKE (W2-1) ----
      A signing limit is written in the workspace currency. Measuring a USD
      contract's raw number against a KES ceiling is a silent lie in whichever

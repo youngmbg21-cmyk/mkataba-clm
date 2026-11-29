@@ -564,6 +564,13 @@ function contractFullBody(c) {
   if (Array.isArray(c.obligations)) parts.push(c.obligations.map(o => o.desc).join(' '));
   return parts.filter(Boolean).join('  ');
 }
+/* THE RECORD JAMBO READS FOR A READER WITHOUT MONEY RIGHTS (Deep Check R4-1, 29 Nov 2026): contractFullBody joins
+   every field the record holds, the money blank among them, so a reader without can_view_values handed it to the
+   model ("78000000 KES") on a contract whose paper names no figure. Such a reader's Jambo reads the record with its
+   money taken out first (maskContractValues) — the wording itself is untouched, as SECURITY.md says. */
+function contractFullBodyFor(c, money, moneyKeys) {
+  return contractFullBody(money ? c : maskContractValues(c, moneyKeys));
+}
 // The FTS index keeps its own bound — an index row is a convenience, not evidence.
 function contractSearchBody(c) {
   return contractFullBody(c).slice(0, 40000);
@@ -1769,6 +1776,40 @@ function rvGateCfg(){
    is what keeps a workspace with the gate already on behaving exactly as it
    did — see the column note above and reviewChecked in js/review.js. */
 const rvChecked = u => !(u && u.review_checked === 0);
+/* THE REVIEW'S VALUE LINE IS WRITTEN IN THE WORKSPACE CURRENCY (Deep Check R4-8, 29 Nov 2026): the contract is read as the
+   approval rules read it (an amendment's new value, srvApprovalValueView), converted first (fxHome), and a currency
+   with no rate on file ENGAGES the review — a person looks, never a guess. Twin: reviewValueMet (js/review.js). */
+function srvReviewValueMet(c, g) {
+  const cv = srvApprovalValueView(c);
+  if (!cv || cv.valueType === 'none') return false;
+  const h = fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} });
+  if (h.missing) return true;
+  return h.v >= Number((g && g.value) || 0);
+}
+/* WHAT THE VALUE DECIDES, FOR A SCREEN THAT CANNOT SEE THE VALUE (Deep Check R4-8/R4-9): a reader without money rights
+   holds the record with its figures taken out, so their browser cannot measure a value rule, the review's value line
+   or their own signing limit — it drew no step and a live Sign the server then refused. The server measures the
+   stored record and sends the ANSWERS, never the figure: which value rules apply, whether the review applies by
+   value, and whether this reader's own limit is passed ('over', 'norate' or nothing). Transport, never record. */
+/* the settings it reads, once per answer (a list asks it of every row) */
+function srvValueRuleCtx() {
+  return { rules: srvApprovalRules().filter(r => r && r.id != null && r.cond && r.cond.type === 'value'), g: rvGateCfg(), gate: scGate(), capOn: signCapOn() };
+}
+function srvValueRuleState(c, user, cx) {
+  const X = cx || srvValueRuleCtx();
+  const rules = X.rules.filter(r => srvRuleMatches(r, c)).map(r => String(r.id));
+  const g = X.g;
+  const out = { rules, review: !!(g.on && g.when === 'value' && srvReviewValueMet(c, g)) };
+  if (X.gate !== 'off' && srvValueRowOpen(c)) out.valueRow = true;
+  if (X.capOn && user && user.role !== 'admin') {
+    const cap = signCapOfRow(user), cv = srvApprovalValueView(c);
+    if (cap.answered && cap.limit != null && cv && cv.valueType !== 'none' && Number(cv.value) > 0) {
+      const h = fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} });
+      if (h.missing) out.cap = 'norate'; else if (h.v > cap.limit) out.cap = 'over';
+    }
+  }
+  return out;
+}
 function rvGateApplies(c, u){
   const g = rvGateCfg();
   if (!g.on) return false;
@@ -1778,7 +1819,7 @@ function rvGateApplies(c, u){
      a caller with nobody to name should get. */
   if (u !== undefined && !rvChecked(u)) return false;
   if (g.when === 'always') return true;
-  if (g.when === 'value') return Number((c && c.value) || 0) >= g.value;
+  if (g.when === 'value') return srvReviewValueMet(c, g);
   /* 'deviation' — the playbook says this contract is off-piste. */
   const pb = c && c.playbook;
   /* ---- THE STORED FIELD IS `status` (26 Sep 2026, the overnight clean-up) ----
@@ -1901,9 +1942,26 @@ function srvSignCheckOpen(c, opts){
     const same = field === 'value'
       ? Number(String(rec).replace(/[^\d.-]/g, '')) === Number(String(paper).replace(/[^\d.-]/g, ''))
       : rec.replace(/\s+/g, ' ').toLowerCase() === paper.replace(/\s+/g, ' ').toLowerCase();
-    if (!same) out.push(`the record and the wording disagree about ${field}`);
+    /* A SIGNER WHO MAY NOT SEE MONEY (Deep Check R4-10, owner's ruling 29 Nov 2026): the value row still holds — a
+       wrong price must not be signed — and is said so they can act: who settles it, never the figures */
+    if (!same) out.push(field === 'value' && scSignerMoneyless(opts) ? SC_VALUE_ROW_HIDDEN : `the record and the wording disagree about ${field}`);
   }
   return out;
+}
+const SC_VALUE_ROW_HIDDEN = "the contract's value and the value on the paper do not match, and someone who can see amounts must settle it (Ask an admin)";
+function scSignerMoneyless(opts) {
+  const id = opts && opts.signer && opts.signer.who;
+  if (!id) return false;
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(String(id));
+  return !!u && !canViewValues(u);
+}
+/* The value row of the check before signing, read for a screen that cannot see the value (R4-10): open where the
+   paper names a value, the record says another and nobody kept the record — srvSignCheckOpen's own comparison. */
+function srvValueRowOpen(c) {
+  const m = (c && c.metadata) || {}, kept = (c && c.recordAccepted) || {};
+  const paper = String(m.value == null ? '' : m.value).trim();
+  if (!paper || (kept.value && kept.value.at)) return false;
+  return Number(String(scRecordSays(c, 'value')).replace(/[^\d.-]/g, '')) !== Number(paper.replace(/[^\d.-]/g, ''));
 }
 /* The one refusal every signing door asks — the in-app signature (with its
    signer), the counterparty's signature and the issuing of a signing link
@@ -2722,8 +2780,18 @@ function maskContractValues(c, moneyKeys) {
   if (x.metadata && typeof x.metadata === 'object') {
     const m = { ...x.metadata };
     delete m.value; delete m.currency;
+    /* ...and the two copies of the amount that ride beside it (Deep Check R4-5): the template's answers kept under
+       metadata.templateFields (a request lane's mint, the template fill) and the phrase the reader read the amount
+       from (metadata.sourceSpans.value) */
+    if (m.templateFields && typeof m.templateFields === 'object') {
+      const tf = { ...m.templateFields }; for (const k of keys) delete tf[k]; m.templateFields = tf;
+    }
+    if (m.sourceSpans && typeof m.sourceSpans === 'object') { const sp = { ...m.sourceSpans }; delete sp.value; m.sourceSpans = sp; }
     x.metadata = m;
   }
+  /* ...and an amendment's new value: it files none of its own, its figure is the suggestion the approval rules and the
+     signing limit read as its value (srvApprovalValueView) */
+  if (x.amendFacts && typeof x.amendFacts === 'object') { const af = { ...x.amendFacts }; delete af.value; delete af.currency; x.amendFacts = af; }
   // a counterparty's counter-offer is a monetary figure like any other
   if (Array.isArray(x.rounds)) x.rounds = x.rounds.map(r => (r && r.proposedValue != null) ? { ...r, proposedValue: null } : r);
   /* ...and so is the figure an approval request records it was OF. The
@@ -3661,10 +3729,13 @@ function aiBudgetGuard(req, res, next) {
     const raw = getAllowance();
     if (raw.open) {
       res.setHeader('Retry-After', 3600);
-      return res.status(429).json({
+      const out = {
         error: `The onboarding allowance is used up (${money(raw.spent)} of ${raw.budget > 0 ? money(raw.budget) : 'no money cap'}${raw.docs > 0 ? `, ${raw.docsUsed} of ${raw.docs} documents` : ''}). Migration will carry on with the built-in pattern matcher — an admin can top it up in Team & Settings.`,
         kind: 'spendCap',
-        allowanceExhausted: true, retryAfter: 3600 });
+        allowanceExhausted: true, retryAfter: 3600 };
+      /* NO MONEY FIGURE FOR JAMBO'S WORK BUT THE ADMIN'S (f975; Deep Check R4-14): a member is told what stopped, never the dollars */
+      if (!req.user || req.user.role !== 'admin') out.error = AI_ALLOWANCE_MEMBER;
+      return res.status(429).json(out);
     }
     // no allowance open at all — fall through to the normal daily ceilings
   }
@@ -3673,6 +3744,12 @@ function aiBudgetGuard(req, res, next) {
     console.warn(cap.log);
     res.setHeader('Retry-After', 3600);
     const { log, ...out } = cap;
+    /* NO MONEY FIGURE FOR JAMBO'S WORK BUT THE ADMIN'S (f975; Deep Check R4-14): the day's spend and ceiling, and the
+       sentence that says them, only to an admin; a member is told what stopped and who lifts it */
+    if (out.spendLimit && (!req.user || req.user.role !== 'admin')) {
+      delete out.dailySpend; delete out.dailySpendLimit;
+      out.error = AI_SPEND_CAP_MEMBER;
+    }
     return res.status(429).json(out);
   }
   next();
@@ -3680,6 +3757,8 @@ function aiBudgetGuard(req, res, next) {
 /* THE TWO DAILY CEILINGS, ONE READING: the guard above refuses a press with it, and a read HaTi makes by itself (an
    alert's sweep, runQuestionAlerts) asks it before every call and SAYS the stop where its reader looks — never a silent
    skip. null = under both ceilings. */
+const AI_ALLOWANCE_MEMBER = 'The onboarding allowance is used up. Migration will carry on with the built-in pattern matcher; an admin can open a larger allowance.';
+const AI_SPEND_CAP_MEMBER = "Jambo's budget for today is used up. Waiting will not help — an admin needs to raise it in Team & Settings.";
 function aiCeilingNow() {
   const spendCeiling = aiDailySpendLimit();
   if (spendCeiling > 0) {
@@ -4724,6 +4803,7 @@ function srvListDecorate(dbRows, user) {
   const money = canViewValues(user);
   const moneyKeys = money ? null : moneyFieldKeys();
   const saUsers = srvSaUsers();
+  const vrc = money ? null : srvValueRuleCtx();
   const rows = dbRows
     .map(r => { const c = JSON.parse(r.json); c._v = r.version;
       /* APPROVAL BEFORE SIGNING rides the list too (23 Sep 2026), read off
@@ -4733,6 +4813,7 @@ function srvListDecorate(dbRows, user) {
       const x = HEAVY(money ? c : maskContractValues(c, moneyKeys));
       x._signNeeds = needs;
       if (!money && needs.length) x._signState = srvSignStateTransport(c, needs);
+      if (!money) x._ruleState = srvValueRuleState(c, user, vrc);
       return x; });
   /* ---- WHETHER COPILOT HAS READ THIS ONE (24 Aug 2026) ----
      The home page's coverage tile counts the live agreements Copilot has been
@@ -5040,6 +5121,7 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   /* a confidential deal's code name and who knows, for those who do (piece 11) */
   { const cn = cnOf(req.params.id); if (cn) out._codeName = cn; }
   if (out._valuesHidden && signNeeds.length) out._signState = srvSignStateTransport(c, signNeeds);
+  if (out._valuesHidden) out._ruleState = srvValueRuleState(c, req.user);
   /* The Contract Brief rides along as TRANSPORT (_brief, from its own table —
      WO-2): never part of the record, stripped again on PUT. A reader without
      canViewValues gets it with the money section removed — the same masking
@@ -5047,9 +5129,7 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   const b = db.prepare('SELECT json FROM briefs WHERE contract_id=?').get(req.params.id);
   if (b) {
     try {
-      const brief = JSON.parse(b.json);
-      if (!canViewValues(req.user) && brief.data) delete brief.data.money;
-      out._brief = brief;
+      out._brief = briefSeenBy(JSON.parse(b.json), req.user);
     } catch (_) {}
   }
   /* The renewal recommendation rides the same way and under the same rules
@@ -5057,11 +5137,7 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   const ra = db.prepare('SELECT json FROM renewal_advice WHERE contract_id=?').get(req.params.id);
   if (ra) {
     try {
-      const adv = JSON.parse(ra.json);
-      if (!canViewValues(req.user) && adv.signals) {
-        adv.signals = { ...adv.signals, valueInWorkspaceCurrency: undefined, valueAsWritten: undefined };
-      }
-      out._renewalAdvice = adv;
+      out._renewalAdvice = adviceSeenBy(JSON.parse(ra.json), req.user);
     } catch (_) {}
   }
   /* The plain-English layer rides the same way (idea 7). No masking of its own:
@@ -5794,7 +5870,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   delete c._brief; delete c._briefLite;   // the list's lite concerns too (the board's risks split)
   delete c._renewalAdvice;   // W2-4: transport too, off its own table
   delete c._readings;        // idea 7: the plain-English layer, off its own table
-  delete c._signNeeds; delete c._signState;   // approval before signing: read here, never stored
+  delete c._signNeeds; delete c._signState; delete c._ruleState;   // approval before signing: read here, never stored
   delete c._opens; delete c._access; delete c._opensCut;   // a private folder's trail: read here, never stored
   delete c._codeName; delete c._codeNamed;   // a confidential deal's code name: its own table, never the record
   delete c._reach;           // can they still answer: read off the links, never stored (srvReach)
@@ -5912,7 +5988,20 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       c.metadata = { ...(c.metadata || {}) };
       if ('value' in prev.metadata) c.metadata.value = prev.metadata.value;
       if ('currency' in prev.metadata) c.metadata.currency = prev.metadata.currency;
+      /* the copies masked beside it (R4-5) stand as stored */
+      const ptf = prev.metadata.templateFields;
+      if (ptf && typeof ptf === 'object') { c.metadata.templateFields = { ...(c.metadata.templateFields || {}) };
+        for (const k of keys) { if (k in ptf) c.metadata.templateFields[k] = ptf[k]; else delete c.metadata.templateFields[k]; } }
+      const psp = prev.metadata.sourceSpans;
+      if (psp && typeof psp === 'object' && 'value' in psp) c.metadata.sourceSpans = { ...(c.metadata.sourceSpans || {}), value: psp.value };
     }
+    if (prev.amendFacts && typeof prev.amendFacts === 'object') {
+      const af = { ...((c.amendFacts && typeof c.amendFacts === 'object') ? c.amendFacts : {}) };
+      delete af.value; delete af.currency;
+      if ('value' in prev.amendFacts) af.value = prev.amendFacts.value;
+      if ('currency' in prev.amendFacts) af.currency = prev.amendFacts.currency;
+      c.amendFacts = af;
+    } else if (c.amendFacts && typeof c.amendFacts === 'object') { const af = { ...c.amendFacts }; delete af.value; delete af.currency; c.amendFacts = af; }
     if (Array.isArray(c.rounds) && Array.isArray(prev.rounds))
       c.rounds = c.rounds.map((r, i) => (r && prev.rounds[i] && r.proposedValue == null) ? { ...r, proposedValue: prev.rounds[i].proposedValue } : r);
     /* a duty went out without its amount (maskContractValues): the stored amount stands on every duty already on
@@ -6619,11 +6708,16 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
             + 'so it cannot be measured against your signing limit. Ask an admin to set the rate.',
           signCap: cap.limit, fxMissing: conv.code });
       const value = conv.v;
+      /* A SIGNER WHO MAY NOT SEE MONEY IS NOT TOLD THE AMOUNT BY ITS REFUSAL (Deep Check R4-7): the limit is their
+         own, the contract's figure is not theirs to learn */
       if (cap.answered && cap.limit != null && moneyPasses && value > cap.limit)
-        return res.status(403).json({
+        return res.status(403).json(canViewValues(req.user) ? {
           error: `This contract is ${value} and your signing limit is ${cap.limit}. `
             + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
-          signCap: cap.limit, contractValue: value });
+          signCap: cap.limit, contractValue: value } : {
+          error: `This contract is above your signing limit of ${cap.limit}. `
+            + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
+          signCap: cap.limit });
     }
   }
 
@@ -7033,7 +7127,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     ...(numberedLine ? { numberedLine } : {}),
     ...(renewedLine ? { renewedLine, autoRenewed: c.autoRenewed } : {}),
     uid: Number(getSetting('uid')) || 100, rlUid: Number(getSetting('rlUid')) || 0,
-    ...(canViewValues(req.user) ? {} : { signState: srvSignStateTransport(c, signNeeds) }) });
+    ...(canViewValues(req.user) ? {} : { signState: srvSignStateTransport(c, signNeeds), ruleState: srvValueRuleState(c, req.user) }) });
 });
 
 const ACTIVATION_EVENTS = ['added', 'scanned', 'sent', 'signed'];
@@ -8315,6 +8409,10 @@ app.get('/api/ai/config', auth, (req, res) => {
 // Now carries today's SPEND too, which is the figure that actually matters.
 app.get('/api/ai/usage', auth, (req, res) => {
   const s = aiSpendToday();
+  /* NO MONEY FIGURE FOR JAMBO'S WORK BUT THE ADMIN'S (f975, 8 Nov 2026; Deep Check R4-14): the sidebar's running
+     figure was retired, and this route still handed every member the day's dollars, the ceiling and each feature's
+     cost. A member reads the count alone; the money is an admin's. */
+  if (req.user.role !== 'admin') return res.json({ date: s.date, count: s.requests, dailyLimit: aiDailyLimit(), tz: AI_DAY_TZ });
   res.json({ date: s.date, count: s.requests, dailyLimit: aiDailyLimit(), tz: AI_DAY_TZ,
     spend: s.cost, dailySpendLimit: aiDailySpendLimit(), byFeature: s.byFeature,
     allowance: allowanceView() });
@@ -10727,19 +10825,24 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
   // out of scope reads exactly like "does not exist", as on every contract route
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   let full = {}; try { full = JSON.parse(row.json) || {}; } catch (_) {}
-  const body = (typeof text === 'string' && text.trim()) ? text : contractFullBody(full);
+  /* ONE BRIEF A CONTRACT, ONE FINGERPRINT (fresh eyes on Deep Check R4-1): the cache is keyed on the whole record's
+     text whoever presses; a presser without money rights has the model read the record with its money taken out, so
+     the two readers no longer overwrite each other's brief */
+  const given = (typeof text === 'string' && text.trim()) ? text : '';
+  const body = given || contractFullBody(full);
+  const toModel = given || contractFullBodyFor(full, canViewValues(req.user));
   if (!body || body.trim().length < 120) return res.status(400).json({ error: 'There is no wording to brief yet' });
   // The cache key is a hash of EXACTLY the text that was read — this route's
   // own promise, three comments above. Clip once, hash and send the same value:
   // hashing a different slice than was sent means a change past the cut never
   // refreshes the brief.
-  const sent = aiDocText(req, body);
+  const sent = aiDocText(req, body), sentToModel = toModel === body ? sent : aiDocText(req, toModel);
   const inputHash = sha(sent);
   const prev = db.prepare('SELECT json FROM briefs WHERE contract_id=?').get(String(id));
   if (prev && !force) {
     try {
       const b = JSON.parse(prev.json);
-      if (b.inputHash === inputHash) return res.json({ brief: b, cached: true });
+      if (b.inputHash === inputHash) return res.json({ brief: briefSeenBy(b, req.user), cached: true });
     } catch (_) {}
   }
   const key = aiKey();
@@ -10787,7 +10890,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
     },
   };
   const J = orgJx();
-  const prompt = `You are explaining a contract to a business owner who has no lawyer, under ${J.adjective} law. Read the DOCUMENT and return a short cover memo via contract_brief. ${AI_PLAIN_WORDS_RULE} Plain, everyday sentences — any unavoidable legal term gets an immediate plain explanation. Only state what the wording actually says: never invent, never guess, and never propose new wording — this is a reading aid, not a redraft. Keep every monetary amount in the money section only. If something is unusual for this kind of contract, say so plainly; if nothing is, return an empty unusual list. For every watchout and every unusual term, add one plain sentence saying WHY it is worth a look — the practical consequence for the reader, never whether to sign — and quote the wording it rests on where there is one. Give every watchout and every unusual term a short title of two to six words that names it. Mark each one "wording": true only if dealing with it would mean changing the contract's wording or adding wording to it; false if it is a step outside the contract, a box to fill, or simply a fact worth knowing.\n\nDOCUMENT:\n${sent}`;
+  const prompt = `You are explaining a contract to a business owner who has no lawyer, under ${J.adjective} law. Read the DOCUMENT and return a short cover memo via contract_brief. ${AI_PLAIN_WORDS_RULE} Plain, everyday sentences — any unavoidable legal term gets an immediate plain explanation. Only state what the wording actually says: never invent, never guess, and never propose new wording — this is a reading aid, not a redraft. Keep every monetary amount in the money section only. If something is unusual for this kind of contract, say so plainly; if nothing is, return an empty unusual list. For every watchout and every unusual term, add one plain sentence saying WHY it is worth a look — the practical consequence for the reader, never whether to sign — and quote the wording it rests on where there is one. Give every watchout and every unusual term a short title of two to six words that names it. Mark each one "wording": true only if dealing with it would mean changing the contract's wording or adding wording to it; false if it is a step outside the contract, a box to fill, or simply a fact worth knowing.\n\nDOCUMENT:\n${sentToModel}`;
   try {
     /* ---- ROOM FOR THE ANSWER THIS SCHEMA ASKS FOR ---- (owner-reported 10 Sep 2026)
        "The brief is written and readable; refresh and the card is back to Not
@@ -10839,7 +10942,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
       truncated: !!resp.truncated, data: block.input || {} };
     db.prepare('INSERT INTO briefs (contract_id,json,created_at) VALUES (?,?,?) ON CONFLICT(contract_id) DO UPDATE SET json=excluded.json, created_at=excluded.created_at')
       .run(String(id), JSON.stringify(brief), now());
-    res.json({ brief, ...aiNotice(req, resp) });
+    res.json({ brief: briefSeenBy(brief, req.user), ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -10880,6 +10983,14 @@ function colMayUnkeep(req, r) {
   const me = String(req.user.id);
   return req.user.role === 'admin' || String(r.created_by || '') === me || String(r.kept_by || '') === me;
 }
+/* Does a kept answer state a figure the money-free text it would be read from does not hold? (its words or its quote
+   carry an amount, and the quote is not in that text) */
+function colAnswerOwesMoney(r, sent) {
+  let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) { return false; }
+  const said = [a.answer, a.quote].filter(x => typeof x === 'string' && x).join(' ');
+  if (!said || historyLineMoneyless(said) === said.trim() && !/\d{5,}/.test(said)) return false;
+  return !(typeof a.quote === 'string' && a.quote.length >= 12 && String(sent || '').includes(a.quote));
+}
 function colAnswerOut(r) {
   let a = {}; try { a = JSON.parse(r.json) || {}; } catch (_) {}
   return { ...a, checked: r.checked_at ? { by: r.checked_name || '', id: r.checked_by || '', at: r.checked_at } : null };
@@ -10889,12 +11000,20 @@ function colAnswerOut(r) {
    template exists only where it is drawn, so the browser sends that drawing
    (`texts[id]`, the brief's own `text`). aiDocText clips at the one ceiling
    and says so. `has` is false where there is no wording at all. */
-function colWording(req, full, given) {
+/* DISCOVER READS THE PAPER, NOT OUR RECORD'S FIGURES (Deep Check R4-1 and its fresh eyes, 29 Nov 2026): `sent` — what
+   the model reads — is the record with its money taken out FOR EVERYONE, because an answer is kept per question and
+   contract and served to every reader, one without money rights too; a figure on the paper is still read from the
+   paper. `text` stays the whole record's, so an answer is kept and found stale by one fingerprint whoever asked.
+   `money` is kept for the callers' symmetry. */
+function colWording(req, full, given, money) {
   const stored = !!(full.redlineText && String(full.redlineText).trim()) || !!(full.upload && full.upload.extractedText);
   const g = typeof given === 'string' ? given.trim() : '';
   const drawn = !stored && g.length >= 120;
-  const body = contractFullBody(full) + (drawn ? '\n\n' + g : '');
-  return { text: aiDocText(req, body), has: stored || drawn, capped: body.length > aiDocChars() };
+  const tail = drawn ? '\n\n' + g : '';
+  const body = contractFullBody(full) + tail;
+  const text = aiDocText(req, body);
+  const sent = aiDocText(req, contractFullBodyFor(full, false) + tail);
+  return { text, sent, has: stored || drawn, capped: body.length > aiDocChars() };
 }
 const colTexts = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
 function colContract(req, id) {
@@ -11288,12 +11407,14 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
   for (const id of ids) {
     const full = colContract(req, id);
     if (!full) { failed.push({ id, why: 'notFound' }); continue; }
-    const w = colWording(req, full, texts[id]), sent = w.text;
+    const w = colWording(req, full, texts[id], canViewValues(req.user)), sent = w.sent;
     if (!w.has) { for (const a of asks) byAsk[a.id][id] = { found: false, noWording: true, at, by: 'jambo', calls: 0 }; continue; }
-    const hash = sha(sent), need = [];
+    const hash = sha(w.text), need = [];
     for (const a of asks) {
       const prev = db.prepare('SELECT * FROM column_answers WHERE ask_id=? AND contract_id=?').get(a.id, id);
-      if (prev && prev.input_hash === hash && !b.force) { byAsk[a.id][id] = colAnswerOut(prev); cached++; }
+      /* an answer kept before Discover read money-free may carry a figure from our record, not the paper: for a reader
+         without money rights it is read again (money-free, and kept for everyone) rather than served (R4-1) */
+      if (prev && prev.input_hash === hash && !b.force && !(colAnswerOwesMoney(prev, sent) && !canViewValues(req.user))) { byAsk[a.id][id] = colAnswerOut(prev); cached++; }
       else need.push(a);
     }
     if (need.length) todo.push({ id, full, sent, hash, capped: w.capped, asks: need });
@@ -11599,7 +11720,10 @@ function partyFactsFor(req, name) {
   const ends = items.filter(f => /^\d{4}-\d{2}-\d{2}/.test(String(f.expiry || '')) && String(f.expiry).slice(0, 10) >= today)
     .sort((a, b) => String(a.expiry).localeCompare(String(b.expiry))).slice(0, 3).map(f => ({ ref: ref(f), name: f.name || '', day: String(f.expiry).slice(0, 10) }));
   const value = {};
-  if (money) for (const f of live) { const v = Number(f.value) || 0; if (v > 0) { const cur = String((f.metadata && f.metadata.currency) || f.currency || 'KES'); value[cur] = (value[cur] || 0) + v; } }
+  /* a salary is not deal value and a private stream's money adds to no shared total (Deep Check R4-13): the one
+     reading for a figure that adds (fxCounted) decides what counts, each currency kept apart as before */
+  if (money) for (const f of live) { const hc = fxCounted({ value: Number(f.value) || 0, metadata: f.metadata || {}, folder: f.folder }); if (hc.pay || hc.private) continue;
+    const v = Number(f.value) || 0; if (v > 0) { const cur = String((f.metadata && f.metadata.currency) || f.currency || 'KES'); value[cur] = (value[cur] || 0) + v; } }
   let dutiesOurs = 0, dutiesTheirs = 0;
   for (const f of items) for (const ob of (Array.isArray(f.obligations) ? f.obligations : [])) {
     if (!ob || ob.status === 'done') continue;
@@ -12780,6 +12904,16 @@ app.delete('/api/webhooks/:id', auth, admin, (req, res) => {
    able to follow what they asked for. An editor-and-up sees the queue,
    scoped by folder exactly as contracts are. Asking never grants edit
    rights, which is the whole point: reach without permission creep. */
+/* A REQUEST'S STATED VALUE IS MONEY (Deep Check R4-6, owner's ruling 29 Nov 2026): the amount an asker gave is the
+   contract's value-to-be, and it is masked like that value for a reader without can_view_values — but never from
+   the asker, who typed it. `reader` left out is the asker's own copy. */
+const intakeRowFor = (r, reader) => {
+  const row = intakeRow(r);
+  if (reader && !canViewValues(reader) && String(r.by_id) !== String(reader.id) && row.answers && 'value' in row.answers) {
+    const a = { ...row.answers }; delete a.value; row.answers = a;
+  }
+  return row;
+};
 const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: r.counterparty || '',
   folder: r.folder || '', status: r.status, by: { id: r.by_id, name: r.by_name },
   contractId: r.contract_id || null, decidedBy: r.decided_by || null, decidedAt: r.decided_at || null,
@@ -12868,7 +13002,7 @@ app.get('/api/intake', auth, (req, res) => {
      visible to any editor — somebody has to be able to pick it up. */
   const visible = rows.filter(r => r.by_id === req.user.id
     || (!mine && isEditor && (!r.folder || inScope(scope, r.folder))));
-  res.json({ requests: visible.map(intakeRow),
+  res.json({ requests: visible.map(r => intakeRowFor(r, req.user)),
     openCount: visible.filter(r => r.status === 'open').length });
 });
 /* ---- THE PERSON WHO ASKED IS TOLD WHAT HAPPENED (19 Aug 2026) ----
@@ -13013,7 +13147,7 @@ app.patch('/api/intake/:id', auth, (req, res) => {
      moved it. Re-saving the same status is not news. */
   if (status2 !== r.status && ['accepted', 'declined', 'done'].includes(status2) && r.by_id !== req.user.id)
     notifyIntakeDecision(after, req.user, req);
-  res.json({ ok: true, request: intakeRow(after) });
+  res.json({ ok: true, request: intakeRowFor(after, req.user) });
 });
 
 /* ---- THE PEOPLE WHO DRAFT ARE TOLD A REQUEST WAS RAISED (4 Oct 2026, the
@@ -13718,7 +13852,32 @@ function renewalSignalsOf(id, full, kids0, parsed) {
    `overnight` is stamped on the stored advice — ABSENT on every advice already
    written, which is the whole migration story — so the desk can say whether the
    memo was waiting when the reader arrived or was run by somebody. */
-async function aiRenewalAdvice(key, { id, signals, doc, by, overnight, note, before }, meter) {
+/* THE BRIEF AND THE RENEWAL ADVICE AS A READER SEES THEM, on every answer that carries one (Deep Check R4-3/R4-4,
+   29 Nov 2026): the GET masked them and the POST that wrote them did not, so the person who pressed got the money. */
+function briefSeenBy(b, user) {
+  if (!b || canViewValues(user) || !b.data) return b;
+  const data = { ...b.data }; delete data.money;
+  return { ...b, data };
+}
+const RENEWAL_MONEY_SIGNALS = ['valueInWorkspaceCurrency', 'valueAsWritten'];
+const renewalSignalsMoneyless = sg => { if (!sg || typeof sg !== 'object') return sg; const x = { ...sg }; for (const k of RENEWAL_MONEY_SIGNALS) delete x[k]; return x; };
+/* ...and the model's own sentences: it is told never to state an amount, and a reason that still names one is left
+   out for this reader, a sentence that must stand has the figure taken out (historyLineMoneyless) */
+function adviceSeenBy(a, user) {
+  if (!a || canViewValues(user)) return a;
+  const out = { ...a };
+  if (a.signals) out.signals = renewalSignalsMoneyless(a.signals);
+  if (a.data && typeof a.data === 'object') {
+    const d = { ...a.data }, has = t => historyLineMoneyless(t) !== String(t == null ? '' : t).trim();
+    for (const k of ['because', 'pushOn']) if (Array.isArray(d[k])) d[k] = d[k].filter(t => !has(t));
+    for (const k of ['headline', 'watchIf']) if (typeof d[k] === 'string') d[k] = historyLineMoneyless(d[k]);
+    out.data = d;
+  }
+  return out;
+}
+/* `money` false: the person who pressed may not see money, so the model is not handed the figure (SECURITY.md: no
+   value in any prompt for them); the advice is kept under the whole signals' fingerprint, as for everyone. */
+async function aiRenewalAdvice(key, { id, signals, doc, by, overnight, note, before, money }, meter) {
   const tool = {
     name: 'renewal_advice',
     description: 'Recommend what to do about an agreement coming up for renewal.',
@@ -13737,7 +13896,7 @@ async function aiRenewalAdvice(key, { id, signals, doc, by, overnight, note, bef
       required: ['verdict', 'headline', 'because'],
     },
   };
-  const prompt = `You are advising a business owner on an agreement coming up for renewal, under ${orgJx().adjective} law. Recommend renew, renegotiate or lapse, using ONLY the SIGNALS below and the wording — every date and figure there is computed from the record, so use them as given and never restate a date differently. Where the signals are too thin to justify a recommendation, answer 'unclear' and say what is missing rather than guessing. Do not draft any wording. Plain, everyday sentences.${sendBackPrompt(note, before)}\n\nSIGNALS:\n${JSON.stringify(signals)}\n\nDOCUMENT:\n${doc}`;
+  const prompt = `You are advising a business owner on an agreement coming up for renewal, under ${orgJx().adjective} law. Recommend renew, renegotiate or lapse, using ONLY the SIGNALS below and the wording — every date and figure there is computed from the record, so use them as given and never restate a date differently. Never write an amount of money into any sentence: the advice is read by colleagues who may not see the contract's value, so weigh it but do not state it. Where the signals are too thin to justify a recommendation, answer 'unclear' and say what is missing rather than guessing. Do not draft any wording. Plain, everyday sentences.${sendBackPrompt(note, before)}\n\nSIGNALS:\n${JSON.stringify(money === false ? renewalSignalsMoneyless(signals) : signals)}\n\nDOCUMENT:\n${doc}`;
   const resp = await anthropicMessages(key, 'deep', { max_tokens: 900, tools: [tool], tool_choice: { type: 'tool', name: 'renewal_advice' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'renewal', who: (meter && meter.who) || null });
   if (!resp.ok) return { ok: false, resp };
   const block = (resp.data.content || []).find(b => b.type === 'tool_use');
@@ -13768,16 +13927,17 @@ app.post('/api/ai/renewal', auth, editor, rlAiDeep, aiFeature('renewal'), aiBudg
   const inputHash = sha(JSON.stringify(signals));
   const prev = db.prepare('SELECT json FROM renewal_advice WHERE contract_id=?').get(String(id));
   if (prev && !force) {
-    try { const a = JSON.parse(prev.json); if (a.inputHash === inputHash) return res.json({ advice: a, cached: true }); } catch (_) {}
+    try { const a = JSON.parse(prev.json); if (a.inputHash === inputHash) return res.json({ advice: adviceSeenBy(a, req.user), cached: true }); } catch (_) {}
   }
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   try {
-    const r = await aiRenewalAdvice(key, { id: String(id), signals, doc: aiDocText(req, contractFullBody(full)),
-      by: (req.user && req.user.name) || '' }, { who: aiWho(req) });
+    const money = canViewValues(req.user);
+    const r = await aiRenewalAdvice(key, { id: String(id), signals, doc: aiDocText(req, contractFullBodyFor(full, money)),
+      by: (req.user && req.user.name) || '', money }, { who: aiWho(req) });
     if (!r.ok && r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
     if (!r.ok) return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
-    res.json({ advice: r.advice, ...aiNotice(req, r.resp) });
+    res.json({ advice: adviceSeenBy(r.advice, req.user), ...aiNotice(req, r.resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -13953,7 +14113,7 @@ function copilotDetail(ctx, id) {
   if (!c) return { id, found: false };
   const open = copilotOpenFindings(c);
   const d = copilotDaysUntil(c.expiry);
-  const body = contractFullBody(c);
+  const body = contractFullBodyFor(c, ctx.money);
   const detail = {
     found: true, id: c.id, contractNo: c.contractNo || undefined, name: c.name || c.id, counterparty: c.counterparty || 'none',
     folder: c.folder || '', template: c.template || '', isUpload: c.source === 'upload',
@@ -14131,6 +14291,14 @@ function copilotSearch(ctx, query, limit = 8) {
   const own = db.prepare('SELECT folder FROM contracts WHERE id=? AND org_id=?');
   const page = db.prepare(`SELECT f.id, f.name, f.counterparty, snippet(contracts_fts,3,'[',']','…',12) AS snippet, bm25(contracts_fts) AS rank
       FROM contracts_fts f WHERE contracts_fts MATCH ? ORDER BY rank LIMIT ? OFFSET ?`);
+  /* A SEARCH NEVER CONFIRMS A HIDDEN FIGURE — Jambo's own search too (Deep Check R4-1): for a reader without
+     can_view_values a hit must stand on the record's text without its money, as GET /api/search asks, and no
+     snippet travels (the index holds the money blank) */
+  const moneyless = !ctx.money;
+  const keys = moneyless ? moneyFieldKeys() : null, alts = moneyless ? q.replace(/["]/g, ' ').split(/\s+/).filter(Boolean).map(t => [t]) : null;
+  const full = moneyless ? db.prepare('SELECT json FROM contracts WHERE id=?') : null;
+  const standsWithoutMoney = id => { let c = null; try { c = JSON.parse((full.get(id) || {}).json || 'null'); } catch (_) { c = null; }
+    return !!c && srvTextHits(moneyFreeContractText(c, keys), alts); };
   const out = [];
   let total = 0, scanned = 0, off = 0, more = true;
   while (more && scanned < COPILOT_SEARCH_SCAN) {
@@ -14142,8 +14310,9 @@ function copilotSearch(ctx, query, limit = 8) {
       /* a confidential deal the reader is outside of is no hit at all: its name, party and words stay
          behind the wall, as in the one search (hatiSearch) */
       if (ctx.cnOut && ctx.cnOut.has(String(r.id))) continue;
+      if (moneyless && !standsWithoutMoney(r.id)) continue;
       total++;
-      if (out.length < want) out.push({ id: r.id, name: r.name, counterparty: r.counterparty || '', snippet: r.snippet || '' });
+      if (out.length < want) out.push({ id: r.id, name: r.name, counterparty: r.counterparty || '', snippet: moneyless ? '' : (r.snippet || '') });
     }
     scanned += rows.length; off += rows.length;
     more = rows.length === COPILOT_SEARCH_PAGE;
@@ -14173,6 +14342,8 @@ function copilotList(ctx, filter = {}) {
   /* THE GRAPH'S VOCABULARY (phase 4): the same fifteen keys, the same
      predicate (js/graphwhere.js), over the server's reading of each record. */
   const w = graphWhereClean(filter.where);
+  /* A VALUE CUT IS A WAY TO READ VALUES (Deep Check R4-2): ignored for a reader without money, like minValue below */
+  if (w && !ctx.money) { delete w.valueAbove; delete w.valueBelow; }
   const wantShelf = !!filter.archived || !!(w && w.archived === true);
   /* The amended end date is read over the whole readable book, before the
      shelf is set aside — a signed amendment is what moves the parent's end. */
@@ -14183,7 +14354,15 @@ function copilotList(ctx, filter = {}) {
   if (filter.folder) cs = cs.filter(c => (c.folder || '') === filter.folder);
   // A minimum-value filter is itself a way to read values by binary search, so
   // it is ignored (not rejected) for a caller who may not see them.
-  if (ctx.money && Number(filter.minValue) > 0) cs = cs.filter(c => Number(c.value || 0) >= Number(filter.minValue));
+  /* "at least this much, in the workspace currency" (the tool's own words) is measured converted (fxHome), a salary is
+     not deal value, and a currency with no rate on file is left out and COUNTED, never guessed (fresh eyes on R4-8) */
+  let minLeftOut = 0;
+  if (ctx.money && Number(filter.minValue) > 0) cs = cs.filter(c => {
+    if (fxIsPay(c)) return false;
+    const h = fxHome({ value: Number(c.value) || 0, metadata: c.metadata || {} });
+    if (h.missing) { minLeftOut++; return false; }
+    return h.v >= Number(filter.minValue);
+  });
   if (Number(filter.expiringWithinDays) > 0) {
     const h = Number(filter.expiringWithinDays);
     cs = cs.filter(c => { const d = copilotDaysUntil(c.expiry); return c.expiry && c.status !== 'Declined' && d != null && d >= 0 && d <= h; });
@@ -14203,6 +14382,7 @@ function copilotList(ctx, filter = {}) {
     return row;
   });
   const out = { total: cs.length, offset: off, shown: shown.length, nextOffset: off + shown.length < cs.length ? off + shown.length : null, truncated: off + shown.length < cs.length, contracts: shown };
+  if (minLeftOut) out.minValueNoRate = { count: minLeftOut, note: 'Contracts in a currency with no exchange rate on file could not be measured against minValue and were left out; say so.' };
   /* THE TOTAL IS CONVERTED HERE, over the WHOLE filtered set (not the 40
      shown), so the model never adds anything itself; what had no rate is
      counted per currency and said. The wall holds: neither key travels to a
@@ -17436,17 +17616,20 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
   if (req.query.status) { where.push('status=@status'); args.status = String(req.query.status); }
   const rows = db.prepare(`SELECT json FROM contracts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY seq DESC`).all(args)
     .map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(Boolean);
-  const head = ['ID', 'Name', 'Counterparty', 'Folder', `Value (${orgJx().currency})`, 'Status', 'Last action', 'Expiry'];
-  const monetary = c => c.valueType !== 'none';
+  /* MONEY IN ITS OWN CURRENCY, AND ONLY FOR WHO MAY SEE IT (Deep Check R4-11): each figure as written with its own
+     currency beside it (a EUR deal was printed under "Value (KES)"); a salary is not deal value (fxIsPay — the
+     browser's own cell is empty); a reader without money gets no money columns at all, not an empty one. */
+  const head = ['ID', 'Name', 'Counterparty', 'Folder', ...(money ? ['Value', 'Currency'] : []), 'Status', 'Last action', 'Expiry'];
+  const monetary = c => c.valueType !== 'none' && !fxIsPay(c);
+  const moneyCells = c => !money ? [] : (monetary(c) && Number(c.value) > 0) ? [Number(c.value), contractCurrency({ metadata: c.metadata || {} })] : ['', ''];
   const lines = [head.map(CSV_CELL).join(',')];
   /* a confidential deal is its code name and stage alone to a reader outside its list (piece 11) */
   const cnOut = cnOutsideFor(req.user);
   for (const c0 of rows) {
     const e = cnOut.get(String(c0.id));
-    if (e) { lines.push([c0.id, e.code, '', c0.folder || '', '', c0.status || '', '', ''].map(CSV_CELL).join(',')); continue; }
+    if (e) { lines.push([c0.id, e.code, '', c0.folder || '', ...(money ? ['', ''] : []), c0.status || '', '', ''].map(CSV_CELL).join(',')); continue; }
     const c = c0;
-    lines.push([c.id, c.name || '', c.counterparty || '', c.folder || '',
-      (money && monetary(c)) ? (Number(c.value) || 0) : '',
+    lines.push([c.id, c.name || '', c.counterparty || '', c.folder || '', ...moneyCells(c),
       c.status || '', c.lastAction || '', c.expiry || ''].map(CSV_CELL).join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -27157,11 +27340,13 @@ async function renewRedo(cid, note, who) {
   const signals = renewalSignalsOf(String(cid), full, kids, parsed);
   const prev = db.prepare('SELECT json FROM renewal_advice WHERE contract_id=?').get(String(cid));
   let before = null; try { before = prev ? (JSON.parse(prev.json) || {}).data : null; } catch (_) { before = null; }
-  const r = await aiRenewalAdvice(key, { id: String(cid), signals, doc: aiDocText(null, contractFullBody(full)),
-    by: (who && who.name) || '', note, before }, { who });
+  const asker = who && who.id ? db.prepare('SELECT * FROM users WHERE id=?').get(String(who.id)) : null;
+  const money = asker ? canViewValues(asker) : true;
+  const r = await aiRenewalAdvice(key, { id: String(cid), signals, doc: aiDocText(null, contractFullBodyFor(full, money)),
+    by: (who && who.name) || '', note, before, money }, { who });
   if (!r.ok || r.resp.truncated) return { failed: true };
   db.prepare('UPDATE contracts SET updated_at=? WHERE id=?').run(now(), String(cid));
-  return { prepared: 1, advice: r.advice };
+  return { prepared: 1, advice: asker ? adviceSeenBy(r.advice, asker) : r.advice };
 }
 async function paperRedo(cid, note, who, drawn) {
   const key = aiKey(); if (!key) return { noKey: true };
@@ -29069,19 +29254,19 @@ async function questionAlertsOnce() {
       if (full.archived || full.status === 'Declined') continue;
       const miss = why => { unread.push({ cid: row.id, why, at: now() }); res.unread++; };
       if (psFolderPrivate(row.folder)) { miss('private'); continue; }
-      const wd = colWording(null, full, null);
+      const wd = colWording(null, full, null, canViewValues(u));
       if (!wd.has) { miss('noWording'); continue; }
       const hash = sha(wd.text);
       const prev = db.prepare('SELECT * FROM column_answers WHERE ask_id=? AND contract_id=?').get(ask.id, row.id);
       let a = null;
-      if (prev && prev.input_hash === hash) { a = colAnswerOut(prev); res.cached++; }
+      if (prev && prev.input_hash === hash && !(colAnswerOwesMoney(prev, wd.sent) && !canViewValues(u))) { a = colAnswerOut(prev); res.cached++; }
       else {
         if (stop || (stop = aiCeilingNow())) { miss('ceiling'); continue; }
         const key = aiKey();
         if (!key) { miss('noKey'); continue; }
         const at = now();
         let R = null;
-        try { R = await colReadContract({ id: row.id, full, sent: wd.text, hash, capped: wd.capped, asks: [ask] }, key, { id: String(u.id), name: u.name || u.email || String(u.id) }, orgJx()); }
+        try { R = await colReadContract({ id: row.id, full, sent: wd.sent, hash, capped: wd.capped, asks: [ask] }, key, { id: String(u.id), name: u.name || u.email || String(u.id) }, orgJx()); }
         catch (_) { R = null; }
         res.read++;
         a = R && R.answers[ask.id];

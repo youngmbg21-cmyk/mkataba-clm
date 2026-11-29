@@ -1603,7 +1603,7 @@ async function saveContract(c){
   /* _signNeeds is the server's reading of who on this contract needs a named
      approval before signing (23 Sep 2026) — read with the whole roster,
      which a reader who is not an admin cannot see. Transport, never record. */
-  delete payload._signNeeds; delete payload._signState;
+  delete payload._signNeeds; delete payload._signState; delete payload._ruleState;
   /* _reach is the server's reading of whether the other side can still answer
      (srvReach) — read off the links, never the record. */
   delete payload._reach;
@@ -1647,6 +1647,8 @@ async function saveContract(c){
        of the approvals it needs rides back with the answer. */
     if(r && Array.isArray(r.signNeeds)) c._signNeeds=r.signNeeds;
     if(r && Array.isArray(r.signState)) c._signState=r.signState;
+    /* what the value decides, measured by the server for a screen that cannot see the value (Deep Check R4-8/R4-9) */
+    if(r && r.ruleState && typeof r.ruleState==='object') c._ruleState=r.ruleState;
     /* THE ONE ASK RECORD AS THE SERVER KEPT IT (4 Oct 2026): it may have
        opened a rule step's question this save made due, and it stamps the
        answers it accepted — taken as given, with anything asked here since
@@ -2313,7 +2315,12 @@ function canViewValues(u){
    authoritative, whole-register export is GET /api/export/contracts.csv, which
    the server masks the same way. */
 /* a salary is not deal value: an employment contract's export cell is empty, as its list cell is a dash (fxIsPay) */
-const csvValueCell = c => (!isMonetary(c) || !canViewValues() || (typeof fxIsPay === 'function' && fxIsPay(c))) ? '' : (c.value||0);
+const csvValueCell = c => (!isMonetary(c) || !canViewValues() || (typeof fxIsPay === 'function' && fxIsPay(c)) || !(Number(c.value) > 0)) ? '' : Number(c.value);
+/* THE MONEY COLUMNS OF EVERY BROWSER EXPORT, ONE PLACE (Deep Check R4-11): the figure as written and its OWN currency
+   beside it — never under the workspace currency's name — and none at all for a reader without money rights (the
+   server's export, GET /api/export/contracts.csv, says the same). */
+const csvMoneyHead = () => canViewValues() ? ['Value', 'Currency'] : [];
+const csvMoneyCells = c => !canViewValues() ? [] : [csvValueCell(c), csvValueCell(c) === '' ? '' : ((typeof contractCurrency === 'function') ? contractCurrency(c) : jxCurrency())];
 /* WHEN YOU'RE AWAY (piece 9) — the browser's reading of the server's
    awayCovers, from what the bootstrap carried for the person signed in
    (state.away: their own rule and whom they answer for). A stand-in answers
@@ -2345,7 +2352,7 @@ function awayByLabel(by, forWho){
   const n=String(by||'');
   return forWho&&forWho.name ? i18t('aw_by_for',{by:n,who:forWho.name}) : n;
 }
-Object.assign(window,{orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
+Object.assign(window,{csvMoneyHead,csvMoneyCells,orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
 
 const newSalt = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const hashPassword = (pw,salt) => sha256(`${salt}::${pw}`);
