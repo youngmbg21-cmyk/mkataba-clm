@@ -316,7 +316,7 @@ const contract = () => ({
     /* RE-POINTED 29 Nov 2026 (Deep Check R7-3): every link minted now names its kind (none named = negotiation), so a
        link from before purposes existed is made the only way one still exists — its purpose left empty on the row */
     { const sqlite = require('node:sqlite'); const d = new sqlite.DatabaseSync(require('path').join(h.dataDir, 'hati.db'));
-      try { d.exec('PRAGMA busy_timeout = 5000'); d.prepare('UPDATE shares SET purpose=NULL WHERE token=?').run(loose.token); } finally { d.close(); } }
+      try { d.exec('PRAGMA busy_timeout = 5000'); d.prepare("UPDATE shares SET purpose=NULL, payload=json_remove(payload, '$.purpose', '$.purposeChosen') WHERE token=?").run(loose.token); } finally { d.close(); } }
     const anon = h.client('juno');
     const signed = await anon.raw('/api/shares/' + loose.token + '/respond', { method: 'POST', body: {
       v: 1, kind: 'hati-response', id: 'MK-SP1', action: 'sign', name: 'Juno Director',

@@ -61,6 +61,8 @@ const GREY = /rgb\(2[0-9]\d, 2[0-9]\d, 2[0-9]\d\)/;
 function contract(){
   return { id: 'MK-LIVE', name: 'Mutual Non-Disclosure Agreement — Juno Limited',
     counterparty: 'Juno Limited', template: 'WH', status: 'Under Review', folder: 'proc',
+    /* a value filled in: no signing link goes out while a money contract's value is owed (Deep Check R6-7) */
+    value: 100000, valueType: 'standard',
     format: 'text', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [],
     redlineText: '1. Purpose\n\nThe Parties wish to explore a relationship.\n\n3. Term\n\nTwo (2) years.',
