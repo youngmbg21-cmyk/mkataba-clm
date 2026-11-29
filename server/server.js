@@ -4493,7 +4493,7 @@ app.get('/api/bootstrap', auth, (req, res) => {
       const p = publicUser(u);
       /* A PERSON'S SAVED VIEWS ARE THEIRS ALONE (10 Nov 2026): nobody else's row carries them, an admin's list included */
       /* …and so is "I'm new" (js/teach.js, 23 Nov 2026): only the person who said it */
-      if (u.id !== req.user.id && p.prefs) { delete p.prefs.igViews; delete p.prefs.teach; delete p.prefs.teachDone; }
+      if (u.id !== req.user.id && p.prefs) { delete p.prefs.igViews; delete p.prefs.teach; delete p.prefs.teachDone; delete p.prefs.walkTargets; delete p.prefs.weekWalk; }
       if (req.user.role !== 'admin' && u.id !== req.user.id) {
         for (const k of ADMIN_ONLY_USER_FIELDS) delete p[k];
         /* A COLLEAGUE'S PREFERENCES ARE THEIRS (bug log, 27 Oct 2026): what they put away, their Jambo levels,
@@ -24616,9 +24616,64 @@ app.put('/api/me/prefs', auth, (req, res) => {
       prefs.igViews = c.list;
     }
   }
+  /* A PERSON'S OWN TARGETS FOR THE WALK'S TRAFFIC LIGHTS (owner, 28 Nov 2026; js/lesson.js LS_TARGETS, the same keys):
+     a whole number per known measure, 0…WALK_TARGET_MAX_SRV; null takes one away, {walkTargets:null} all. Anything else
+     is REFUSED in words, never trimmed. Only this person sees them (the roster above drops them from every other row). */
+  if ('walkTargets' in (req.body || {})) {
+    const v = req.body.walkTargets;
+    if (v === null) delete prefs.walkTargets;
+    else if (typeof v === 'object' && !Array.isArray(v)) {
+      const mine = { ...(prefs.walkTargets && typeof prefs.walkTargets === 'object' ? prefs.walkTargets : {}) };
+      for (const [k, x] of Object.entries(v)) {
+        if (!WALK_TARGET_KEYS_SRV.includes(k)) return res.status(400).json({ error: 'No such measure for a target: ' + String(k).slice(0, 40) });
+        if (x === null || x === '') { delete mine[k]; continue; }
+        if (!Number.isInteger(x) || x < 0 || x > WALK_TARGET_MAX_SRV) return res.status(400).json({ error: 'A target must be a whole number from 0 to ' + WALK_TARGET_MAX_SRV + '.' });
+        mine[k] = x;
+      }
+      if (Object.keys(mine).length) prefs.walkTargets = mine; else delete prefs.walkTargets;
+    } else return res.status(400).json({ error: 'walkTargets must be an object or null' });
+  }
+  /* THE WEEKLY WALK'S OWN RECORD (owner, 28 Nov 2026; js/lesson.js lessonWeekStart): the week, where it stands, the day
+     and the figures it showed, and the figures it was set against — each shape checked, anything else REFUSED in
+     words; null clears it. Only this person sees it. */
+  if ('weekWalk' in (req.body || {})) {
+    const v = req.body.weekWalk;
+    if (v === null) delete prefs.weekWalk;
+    else {
+      const c = weekWalkClean(v);
+      if (c.error) return res.status(400).json({ error: c.error });
+      prefs.weekWalk = c.walk;
+    }
+  }
   db.prepare('UPDATE users SET prefs=? WHERE id=?').run(JSON.stringify(prefs), req.user.id);
   res.json({ ok: true, prefs });
 });
+const WEEK_WALK_FIGS_SRV = ['live', 'ending', 'past', 'overdue', 'us'];
+const WEEK_WALK_STATES_SRV = ['started', 'done', 'skip'];
+function weekWalkFigsClean(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  const out = {};
+  for (const [k, x] of Object.entries(f)) {
+    if (!WEEK_WALK_FIGS_SRV.includes(k) || !Number.isInteger(x) || x < 0 || x > 1e7) return null;
+    out[k] = x;
+  }
+  return out;
+}
+function weekWalkClean(v) {
+  const bad = { error: 'weekWalk must be { wk: "YYYY-Www", st: one of ' + WEEK_WALK_STATES_SRV.join(', ') + ', day: "YYYY-MM-DD", figs: whole numbers for ' + WEEK_WALK_FIGS_SRV.join(', ') + ', base: null or { day, figs } }' };
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return bad;
+  if (!/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(String(v.wk || '')) || !WEEK_WALK_STATES_SRV.includes(v.st) || !/^\d{4}-\d{2}-\d{2}$/.test(String(v.day || ''))) return bad;
+  const figs = weekWalkFigsClean(v.figs); if (!figs) return bad;
+  let base = null;
+  if (v.base != null) {
+    const bf = weekWalkFigsClean(v.base && v.base.figs);
+    if (!bf || !/^\d{4}-\d{2}-\d{2}$/.test(String(v.base.day || ''))) return bad;
+    base = { day: String(v.base.day), figs: bf };
+  }
+  return { walk: { wk: String(v.wk), st: v.st, day: String(v.day), figs, base } };
+}
+const WALK_TARGET_KEYS_SRV = ['days_to_sign', 'fig_overdue', 'fig_past', 'fig_us'];
+const WALK_TARGET_MAX_SRV = 100000;
 const AGENTS_LOOKS = ['plan', 'drawing'];
 /* the two answers a person gives Jambo about being new (js/teach.js TEACH_STATES) */
 const TEACH_STATES_SRV = ['on', 'off'];
@@ -24828,9 +24883,11 @@ app.get('/api/book/snapshots', auth, (req, res) => {
   const rows = db.prepare('SELECT * FROM book_snapshots ORDER BY month DESC LIMIT ?').all(BOOK_SNAPSHOTS_SHOWN).reverse();
   res.json({ snapshots: rows.map(r => {
     let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) {}
-    let live = 0, value = 0;
-    for (const [folder, x] of Object.entries(f)) { if (!inScope(scope, folder)) continue; live += Number(x.live) || 0; value += Number(x.value) || 0; }
-    const out = { month: r.month, takenAt: r.taken_at, live };
+    let live = 0, value = 0; const byFolder = {};
+    for (const [folder, x] of Object.entries(f)) { if (!inScope(scope, folder)) continue; live += Number(x.live) || 0; value += Number(x.value) || 0;
+      /* THEN AND NOW (owner, 28 Nov 2026): each stream this person may open, as the picture kept it — never another's */
+      byFolder[folder] = money ? { live: Number(x.live) || 0, value: Number(x.value) || 0 } : { live: Number(x.live) || 0 }; }
+    const out = { month: r.month, takenAt: r.taken_at, live, byFolder };
     if (money) out.value = value;
     return out;
   }) });

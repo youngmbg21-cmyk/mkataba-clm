@@ -227,7 +227,8 @@ describe('f679 (3) a sentence answers with the New agreement card', () => {
     const a = { kind: 'draft', sentence: 'draft an NDA with Volvo', state: 'ready', options: ctx.caDraftRank('draft an NDA with Volvo', cands, null), prefill: { purpose: 'A promotion', ignored: 'x' }, ai: false };
     ctx.caDraftForm(a);
     const best = { kind: 'tid', id: 'NDA' };
-    /* RE-POINTED 28 Nov 2026 (f1280, one press fills the form): the form carries jamboFill — false unless a press asked */
+    /* jamboFill (28 Nov 2026, "one press fills the form"): false here, because only a person's asking press
+       (fillNow) sets Jambo filling the gaps; opening the form never does */
     /* RE-POINTED 24 Oct 2026 (owner: "Pick it when clear"): the NDA is clearly the closest, so it is picked;
        the free reader's facts ride with the words (none in this sentence), the tab unnamed */
     assert.deepEqual(J(calls), [['form', { pick: best, prefill: { purpose: 'A promotion', counterparty: 'Volvo' }, asked: 'draft an NDA with Volvo', streamAsk: true, paper: '', jamboFill: false,

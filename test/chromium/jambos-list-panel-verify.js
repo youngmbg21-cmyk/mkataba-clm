@@ -484,10 +484,11 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.to
           /* RE-POINTED (owner, 8 Nov 2026: "remove all information related to jambo calls"): no cost is said — the answer turn is waited for, and says no cost */
           return a && !/\bcalls?\b|\bfree\b|costs? nothing/i.test(wd(a)) ? { view: state.view, answer: wd(a).slice(0, 120), box: document.getElementById('jl-q').value } : null; }, [want, q], 10000);
         await page.waitForTimeout(400);
-        check(`10g "${q}" in the list panel: ${want === 'form' ? 'the one form opens (a door)' : 'answered IN the panel, the reader stays on Approvals'}, nothing spent, no cost said`,
-          /* RE-POINTED 28 Nov 2026 (f1280, owner's pick "one press fills the form"): a sentence that opens the form also asks
-             Jambo ONCE to fill its empty boxes (POST /api/ai/draft) — that one call, nothing else; an answer in the panel spends nothing */
-          !!G && (want === 'form' ? aiCalls.every(u => /^\/api\/ai\/draft\b/.test(u)) && aiCalls.length <= 1 : !aiCalls.length) && (want === 'form' || G.box === ''), JSON.stringify({ G, aiCalls }));
+        /* RE-POINTED 28 Nov 2026 ("one press fills the form", owner's pick): the draft is a person's asking press, and that
+           press asks Jambo ONCE to fill the form's empty boxes (ai/draft); the two answers in the panel still spend nothing */
+        const spentOk = want === 'form' ? aiCalls.every(p => /ai\/draft$/.test(p)) && aiCalls.length <= 1 : !aiCalls.length;
+        check(`10g "${q}" in the list panel: ${want === 'form' ? 'the one form opens (a door), one Jambo fill and nothing else' : 'answered IN the panel, the reader stays on Approvals, nothing spent'}, no cost said`,
+          !!G && spentOk && (want === 'form' || G.box === ''), JSON.stringify({ G, aiCalls }));
       }
       /* the draft form is a page over Home: put it away so the next parts can press */
       await page.evaluate(() => { try { if (typeof closeModal === 'function') closeModal(); } catch (_) {} });

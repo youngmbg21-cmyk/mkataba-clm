@@ -317,20 +317,38 @@ function teachRich(v){
   return out.join('').replace(/\s+/g, ' ').trim();
 }
 const HBK_MARK_SRC = '\\{(ui|door):([a-z0-9_]+)\\}';
-/* a step's short name for the timeline: its own first clause */
+/* A STEP'S SHORT NAME for the timeline (owner, 28 Nov 2026: "fix the issue … where the sentence is not finished"):
+   the name the Handbook writes beside the step (`short`, both books), NEVER CUT; a step without one falls back to its
+   own first clause, whole — never chopped, never "…" */
 function teachStepShort(v){
-  const t = teachPlain(v); const cut = t.split(/(?<=[.:;])\s/)[0].replace(/[.:;]$/, '');
-  return cut.length > 64 ? cut.slice(0, 62).replace(/\s+\S*$/, '') + '…' : cut;
+  if (v && typeof v === 'object' && v.short){ const s = teachPlain(v.short).trim(); if (s) return s; }
+  const t = teachPlain(v); return t.split(/(?<=[.:;])\s/)[0].replace(/[.:;]$/, '');
 }
 const TEACH_PIN = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 14s5-4.6 5-8.5A5 5 0 0 0 3 5.5C3 9.4 8 14 8 14Z"/><circle cx="8" cy="5.5" r="1.8"/></svg>';
+/* HOW LONG IS LEFT (owner, 28 Nov 2026: "complete and as seamless as possible … absolute clarity"): an estimate SAID
+   as one ("about"), worked out from the steps' own words — reading at TEACH_WPM words a minute and TEACH_STEP_S
+   seconds to do each step — never fewer than one minute */
+const TEACH_WPM = 180, TEACH_STEP_S = 20;
+function teachMinutes(steps){
+  const list = steps || []; if (!list.length) return 0;
+  const words = list.reduce((s, st) => s + teachPlain(st).split(/\s+/).filter(Boolean).length, 0);
+  return Math.max(1, Math.ceil((words / TEACH_WPM * 60 + list.length * TEACH_STEP_S) / 60));
+}
+/* EVERY OTHER STEP OPENS IN PLACE: its short name is a press that shows its whole sentence under it, and a second
+   press shuts it (a class flip on the drawn turn; nothing is pushed, nothing moves the walk) */
+function teachTlItemHtml(st, at, i){
+  const cls = at === i ? ' is-cur' : at < i ? ' is-done' : '';
+  const mark = `<i>${at < i ? '✓' : at}</i>`;
+  if (at === i) return `<li class="teach-tl-i${cls}" aria-current="step">${mark}<span>${_thE(teachStepShort(st))}</span></li>`;
+  return `<li class="teach-tl-i${cls}">${mark}<div class="teach-tl-b"><button type="button" class="teach-tl-open" data-teach-tl-open aria-expanded="false">${_thE(teachStepShort(st))}</button>`
+    + `<div class="teach-tl-say" hidden>${teachRich(st)}</div></div></li>`;
+}
 function teachStepHtml(c, i, steps, where){
   const n = steps.length;
-  const tl = steps.map((st, j) => {
-    const at = j + 1, cls = at === i ? ' is-cur' : at < i ? ' is-done' : '';
-    return `<li class="teach-tl-i${cls}"${at === i ? ' aria-current="step"' : ''}><i>${at < i ? '✓' : at}</i><span>${_thE(teachStepShort(st))}</span></li>`;
-  }).join('');
+  const tl = steps.map((st, j) => teachTlItemHtml(st, j + 1, i)).join('');
   return `<div class="teach-step" data-teach-step="${_thE(c.k)}:${i}">`
-    + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_step_of', { i, n }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span></div>`
+    + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_step_of', { i, n }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span>`
+    + `<span class="teach-left">${_thE(_thT('teach_left', { n: teachMinutes(steps.slice(i - 1)) }))}</span></div>`
     + `<p class="teach-say">${teachRich(steps[i - 1])}</p>`
     + (where ? `<div class="teach-where">${TEACH_PIN}<span>${_thE(where).split(_thE(_thT('teach_go'))).join(`<b>${_thE(_thT('teach_go'))}</b>`)}</span></div>` : '')
     + `<ol class="teach-tl">${tl}</ol></div>`;
@@ -376,6 +394,7 @@ function teachHowTurn(k){
   const list = steps.map((st, j) => `<li class="teach-how-i"><i>${j + 1}</i><div>${teachRich(st)}</div></li>`).join('');
   const html = `<div class="teach-step teach-how" data-teach-how="${_thE(c.k)}">`
     + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_how_badge', { n: steps.length }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span></div>`
+    + `<p class="teach-how-time">${_thE(_thT('teach_how_time', { n: teachMinutes(steps) }))}</p>`
     + `<ol class="teach-how-list">${list}</ol></div>`;
   return { ask: 'how', html, read: _thRead(), choices: [
     { label: _thT('teach_walk'), teach: 'walk', k: c.k, lead: true },
@@ -398,16 +417,22 @@ function teachStepTurn(k, i, o){
   choices.push({ label: _thT('teach_stop'), teach: 'stop' });
   return { ask: 'walk', html, choices, read: _thRead() };
 }
-/* the walk's end: what was learnt ticks its first step, and the next untried ones are offered */
+/* THE WALK'S END (owner, 28 Nov 2026: a clear end): what was walked, every step ticked by its short name; then the
+   next untried first steps, a way to walk it again and the chapter. What was learnt ticks its first step. */
 function teachDoneTurn(k){
   teachMarkOff(); _walk = null;
-  const c = teachChapter(k);
+  const c = teachChapter(k), steps = teachWalkSteps(c);
   const task = (TEACH_TASKS[teachSeat()] || []).find(t => t[2] === k); if (task) teachDid(task[0]);
   const done = teachDoneSet();
   const next = (TEACH_TASKS[teachSeat()] || []).filter(t => !done.has(t[0]) && t[2] !== k).slice(0, 3)
     .map((t, j) => Object.assign({ label: _thT(t[1]), teach: 'walk', k: t[2] }, j === 0 ? { lead: true } : {}));
-  return { ask: 'done', html: _thLines([_thT('teach_done_say', { t: c ? teachPlain(c.title) : '' }), next.length ? _thT('teach_next_offer') : _thT('teach_all_offer')]),
-    choices: next.length ? next : [{ label: _thT('teach_here_chip'), teach: 'here' }], read: _thRead() };
+  const recap = steps.length ? `<div class="teach-step teach-end" data-teach-end="${_thE(c.k)}">`
+    + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_end_badge', { n: steps.length }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span></div>`
+    + `<ol class="teach-tl is-recap">${steps.map(st => `<li class="teach-tl-i is-done"><i>✓</i><span>${_thE(teachStepShort(st))}</span></li>`).join('')}</ol></div>` : '';
+  const lines = _thLines([_thT('teach_done_say', { t: c ? teachPlain(c.title) : '' }), next.length ? _thT('teach_next_offer') : _thT('teach_all_offer')]);
+  const choices = (next.length ? next : [{ label: _thT('teach_here_chip'), teach: 'here' }]).concat(c ? [
+    { label: _thT('teach_replay'), teach: 'walk', k: c.k }, { label: _thT('teach_read'), nav: { k: 'chapter', chapter: c.k } }] : []);
+  return { ask: 'done', html: recap + lines, choices, read: _thRead() };
 }
 /* one turn into the one conversation, drawn wherever the person is (born 'ai': its presses never travel) */
 function teachPush(turn){
@@ -467,6 +492,9 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (row){ e.preventDefault(); teachPush(teachStepTurn(row.getAttribute('data-teach-task'), 1)); return; }
     const here = t.closest('[data-teach-here]');
     if (here){ e.preventDefault(); teachPush(teachHereTurn()); return; }
+    /* another step's name pressed: its whole sentence opens under it; pressed again, it shuts */
+    const tlo = t.closest('[data-teach-tl-open]');
+    if (tlo){ e.preventDefault(); const say = tlo.nextElementSibling; if (!say) return; const open = !!say.hidden; say.hidden = !open; tlo.setAttribute('aria-expanded', String(open)); return; }
     const m = t.closest('.teach-mark'); if (!m || !_walk) return;
     const W = _walk; m.classList.remove('teach-mark');
     /* an opener pressed: once the card is there, the same step's own part is outlined (no new turn) */
@@ -514,7 +542,7 @@ function teachTasksGroup(){
 
 const TEACH_API = { TEACH_HINT_DAYS, TEACH_STATES, TEACH_STEPS, teachNorm, teachRead, teachState, teachOn, teachSeat, teachChoices, teachTurn, teachSet, teachSay, teachTakes, teachHintOn, teachPh, teachHintSweep,
   TEACH_WORDS, teachWordOf, teachWordTurn, TEACH_HERE_RE, teachHereAsked, teachHereChapters, teachHereTurn,
-  TEACH_FN_DOORS, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
+  TEACH_FN_DOORS, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, TEACH_WPM, TEACH_STEP_S, teachMinutes, teachTlItemHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
   TEACH_TASKS, TEACH_DONE_KEYS, teachDoneSet, teachTasks, teachDid, teachTasksGroup };
 if (typeof window !== 'undefined') Object.assign(window, TEACH_API);
 if (typeof module !== 'undefined' && module.exports) module.exports = TEACH_API;

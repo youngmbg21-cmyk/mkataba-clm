@@ -88,8 +88,9 @@ const SAY = "Two-year supply agreement with Nandi Dairy, 45-day payment, 90 days
     check('1b with no words yet: "Most used on our paper", three rows, nothing picked', !!s1 && s1.head === 'Most used on our paper' && s1.rows.length === 3 && s1.checked === 0 && !s1.picked, JSON.stringify(s1 && { head: s1.head, rows: s1.rows.length, checked: s1.checked }));
     /* RE-POINTED (P-36, owner's pick 20 Nov 2026: New agreement the Legora + Stripe way) */ /* the sheet's one panel (naSheetFive) carries a badge before its headline, no eyebrow */
     /* RE-POINTED 21 Nov 2026 (P-36, as drawn): "Jambo picks the paper that fits." */
-    /* RE-POINTED 28 Nov 2026 (f1280, one press fills the form): the panel's line is "Jambo picks the paper that fits and fills in what you said" */
-    check('1c Jambo says what the sheet is for beside it', !!s1 && s1.jambo.some(x => /Jambo picks the paper that fits/.test(x)), JSON.stringify(s1 && s1.jambo));
+    /* RE-POINTED 28 Nov 2026 ("one press fills the form", owner's pick): the panel leads with its ring ("0 of 2 ready")
+       and says "Jambo picks the paper that fits and fills in what you said." (jov5_na_s) */
+    check('1c Jambo says what the sheet is for beside it', !!s1 && s1.jambo.some(x => /Jambo picks the paper that fits and fills in what you said\./.test(x)), JSON.stringify(s1 && s1.jambo));
     await still(); await page.screenshot({ path: path.join(OUT, '01-word.png') });
     await cancel();
 
@@ -107,9 +108,9 @@ const SAY = "Two-year supply agreement with Nandi Dairy, 45-day payment, 90 days
     /* 3 the sentence with details, in the side panel */
     await page.evaluate(() => setView('register')); await until(() => !!document.getElementById('igd-input'));
     await page.fill('#igd-input', SAY); /* RE-PINNED 28 Oct 2026 ("Door above the box"): asked as a chip asks */ await H.chipEnter(page, '#igd-input');
-    /* RE-POINTED 28 Nov 2026 (f1280): the sentence's press also asks Jambo to fill the gaps; while he reads, an empty row waits
-       in violet with no words — the rows are read once he is done */
-    const s3 = await until(() => { const r = document.getElementById('na-root'); return r && r.classList.contains('is-picked') && !r.querySelector('.na-kt-r.is-jb-wait') ? true : null; }, null, 20000) && await page.evaluate(SHEET);
+    /* RE-POINTED 28 Nov 2026 ("one press fills the form"): the same press has Jambo fill the gaps, and while he reads an
+       empty box waits for him (.is-jb-wait, no label); the rows are read once his read has ended, however it ended */
+    const s3 = await until(() => { const r = document.getElementById('na-root'); return r && r.classList.contains('is-picked') && !r.querySelector('.na-kt-r.is-jb-wait') ? true : null; }, null, 15000) && await page.evaluate(SHEET);
     const from = k => ((s3 && s3.src) || []).find(x => new RegExp(k, 'i').test(x.term));
     check('3a the paper is picked: it is clearly the closest', !!s3 && s3.picked && !!s3.card, JSON.stringify(s3 && { picked: s3.picked, card: s3.card }));
     check('3b the details are in its rows, each quoting the words it came from',

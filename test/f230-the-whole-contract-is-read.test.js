@@ -361,9 +361,11 @@ describe('F230 — the whole contract is read', () => {
        CONTINUOUS passage — and an unbounded quote times twenty is what spent
        the token ceiling. The extract route's span has said "under 140
        characters" all along; this one had nothing. */
-    /* RE-POINTED 28 Nov 2026: the first quote in the server is now New agreement's (the asker's OWN typed words, f1280),
-       not a contract's; the contract read's quote is the first that carries AI_QUOTE_RULE */
-    const q = SERVER_CODE.match(/quote: \{ type: 'string', description: '([^']*)' \+ AI_QUOTE_RULE/)[1];
+    /* Read inside the duties reader's own schema, by its name: the first quote field in the file is whichever
+       route happens to sit highest (the New agreement fill's, since 28 Nov 2026), which is not the one meant. */
+    const at = SERVER_CODE.indexOf("name: 'list_obligations'");
+    assert.ok(at > 0, 'the duties reader is still named list_obligations');
+    const q = SERVER_CODE.slice(at).match(/quote: \{ type: 'string', description: '([^']*)'/)[1];
     assert.match(q, /under \d+ characters/);
   });
 

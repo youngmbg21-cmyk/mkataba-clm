@@ -676,7 +676,7 @@ function ndPieces(){
    or the piece Jambo prepared for it, ND_AL_PIECES), and the rest joins the
    one desk as a row of its own ('al'), so nothing the bell rang about is lost
    now that it counts what Home counts. */
-const ND_NEWS = ['review-out', 'ap-cleared', 'dep-allowed', 'std-approved', 'std-refused', 'look-approved', 'look-sent-back', 'gift', 'settings-answer', 'finding-sent', 'finding-answer', 'stream-self', 'nego-news'];
+const ND_NEWS = ['week-walk', 'review-out', 'ap-cleared', 'dep-allowed', 'std-approved', 'std-refused', 'look-approved', 'look-sent-back', 'gift', 'settings-answer', 'finding-sent', 'finding-answer', 'stream-self', 'nego-news'];
 const ND_AL_ROWS = { 'review-mine': ['review'], suggest: ['suggest'], look: ['look'], details: ['details'], 'note-mine': ['note'], approval: ['approval', 'refused'], 'ap-refused': ['refused'], 'desk-quiet': ['quiet'], 'desk-join': ['join'], negotiation: ['quiet'], renewal: ['renewal'], signature: ['sign'] };
 const ND_AL_PIECES = { negotiation: ['answer'], 'desk-quiet': ['answer'], renewal: ['renewal', 'notice'], details: ['read'] };
 /* the admin's own list (stNeedsAll) already holds these: the setup or company row stands for them, last of
