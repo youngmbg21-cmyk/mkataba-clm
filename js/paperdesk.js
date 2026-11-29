@@ -11734,7 +11734,7 @@ function pd2FillSigPaint(c, cv){
     if (!_pd2Fill.sig[i]) _pd2Fill.sig[i] = named.length ? [] : [{ name: '', email: '', memberId: '', role: '', isNew: false }];
     const held = _pd2Fill.sig[i];
     const nth = k => (typeof i18ord === 'function') ? i18ord(k) : String(k);
-    const order = s => { const at = plan.indexOf(s); return at >= 0 ? at + 1 : 0; };
+    const order = s => (typeof pagesSignNth === 'function' ? pagesSignNth(plan, s) : 0);
     const namedH = named.map(s => `<span class="pd2-ps-nm">${E(s.name)}</span>`).join('');
     const mayDrop = named.length + held.length > 1;
     const heldH = held.map((x, j) => {

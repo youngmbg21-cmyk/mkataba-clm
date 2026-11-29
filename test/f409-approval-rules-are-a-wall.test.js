@@ -38,9 +38,10 @@ const contract = (id, over = {}) => ({
   status: 'Under Review', value: 6000000, valueType: 'estimated', template: 'RM',
   fields: { effDate: '2026-10-01' }, metadata: {}, comments: [], audit: [], signatures: [],
   rounds: [], versions: [], obligations: [],
+  /* ours first: these saves sign for our side, and our signature is asked its turn (Deep Check R7-2, 29 Nov 2026) */
   signerPlan: [
-    { id: 'sg-us-1', party: 'internal', order: 2, name: 'Amina Otieno', email: 'admin@example.co.ke', role: 'Director', signed: false },
-    { id: 'sg-cp-1', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@client.co.ke', role: 'Director', signed: false },
+    { id: 'sg-us-1', party: 'internal', order: 1, name: 'Amina Otieno', email: 'admin@example.co.ke', role: 'Director', signed: false },
+    { id: 'sg-cp-1', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@client.co.ke', role: 'Director', signed: false },
   ],
   ...over,
 });

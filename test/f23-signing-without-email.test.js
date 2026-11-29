@@ -24,7 +24,8 @@ const { startHati, seedWorkspace, fixtureContract, FOLDER_A, nameASigner } = req
 const { loadViews, STUB_TEMPLATES, STUB_FOLDERS } = require('./dom');
 
 const payloadFor = id => ({
-  v: 1, kind: 'hati-share', org: 'Wanjiru Catering Ltd', sharedBy: 'Wanjiru Kamau',
+  /* a signing link names its kind (Deep Check R7-3, 29 Nov 2026: a link with none is a review link and signs nothing) */
+  v: 1, kind: 'hati-share', purpose: 'sign', purposeChosen: 'sign', org: 'Wanjiru Catering Ltd', sharedBy: 'Wanjiru Kamau',
   at: new Date().toISOString(), docHash: 'h1',
   contract: { id, name: 'Supply Agreement', counterparty: 'Nordkust Industri AB',
     template: 'RM', value: 4800000, valueType: 'estimated', fields: {},
@@ -46,6 +47,11 @@ describe('F23 — a server that cannot send codes', () => {
        all (11 Aug 2026). This file is about the verification CODE, not about
        the route, so the route is set once as the precondition it now is. */
     await nameASigner(W.admin, 'MK-SIGN', { name: 'Erik Lindqvist', email: 'erik@nordkust.se' });
+    /* a second contract for the address test: a signing link belongs to a step still to sign (Deep Check R7-1) */
+    await W.admin.json('/api/contracts/MK-SIGN3', { method: 'PUT', body: {
+      contract: fixtureContract('MK-SIGN3', 'Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 4800000, 'Under Review'),
+      baseVersion: 0 } });
+    await nameASigner(W.admin, 'MK-SIGN3', { name: 'Erik Lindqvist', email: 'erik@nordkust.se' });
     const made = await W.admin.json('/api/shares', { method: 'POST', body: {
       payload: payloadFor('MK-SIGN'), channel: 'email',
       recipient: { name: 'Erik Lindqvist', email: 'erik@nordkust.se' }, expiryDays: 30 } });
@@ -76,16 +82,16 @@ describe('F23 — a server that cannot send codes', () => {
 
   test('a signature still needs a real email address on it', async () => {
     const made = await W.admin.json('/api/shares', { method: 'POST', body: {
-      payload: payloadFor('MK-SIGN'), channel: 'email',
+      payload: payloadFor('MK-SIGN3'), channel: 'email',
       recipient: { name: 'Erik Lindqvist', email: 'erik@nordkust.se' }, expiryDays: 30 } });
     const r = await W.admin.raw('/api/shares/' + made.token + '/respond', { method: 'POST',
-      body: signature('MK-SIGN', { email: 'not-an-email' }) });
+      body: signature('MK-SIGN3', { email: 'not-an-email' }) });
     assert.equal(r.status, 400, 'dropping the code does not mean dropping identity altogether');
   });
 
   test('the other response types are untouched by any of this', async () => {
     const made = await W.admin.json('/api/shares', { method: 'POST', body: {
-      payload: payloadFor('MK-SIGN'), channel: 'email',
+      payload: { ...payloadFor('MK-SIGN'), purpose: 'negotiate', purposeChosen: 'negotiate' }, channel: 'email',
       recipient: { name: 'Erik Lindqvist', email: 'erik@nordkust.se' }, expiryDays: 30 } });
     const r = await W.admin.raw('/api/shares/' + made.token + '/respond', { method: 'POST',
       body: signature('MK-SIGN', { action: 'changes', comment: 'Net-60 please.' }) });

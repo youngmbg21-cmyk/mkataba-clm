@@ -45,7 +45,8 @@ describe('f109 — a reserved signing step is reserved on the server', () => {
   });
   after(async () => { await h.stop(); });
 
-  /* A contract whose second step is reserved for the CFO. */
+  /* A contract whose FIRST step is reserved for the CFO (Deep Check R7-2, 29 Nov 2026: our signature is asked its turn
+     too, so the CFO signs first here — the reserved-step rule is what is measured, not the order). */
   async function withRoute(id){
     const c = { id, name: 'Supply Agreement ' + id, counterparty: 'Kabras Sugar',
       folder: 'proc', value: 1000000, valueType: 'standard', template: 'RM',
@@ -53,8 +54,8 @@ describe('f109 — a reserved signing step is reserved on the server', () => {
       fields: {}, metadata: {}, comments: [], obligations: [], rounds: [], versions: [],
       audit: [], signatures: [],
       signerPlan: [
-        { id: 'S1', order: 1, party: 'internal', name: 'Highland Admin', memberId: adminId, signed: false },
-        { id: 'S2', order: 2, party: 'internal', name: 'Grace Otieno', memberId: cfoId, signed: false },
+        { id: 'S1', order: 2, party: 'internal', name: 'Highland Admin', memberId: adminId, signed: false },
+        { id: 'S2', order: 1, party: 'internal', name: 'Grace Otieno', memberId: cfoId, signed: false },
         { id: 'S3', order: 3, party: 'counterparty', name: 'Their MD', signed: false },
       ] };
     const r = await W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });

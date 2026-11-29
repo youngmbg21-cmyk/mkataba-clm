@@ -23306,3 +23306,33 @@ Not proved: their signature over their own unanswered change; approver by name (
 - Older tests that signed with one side named or over an open change now name both sides (bothSidesNamed) or plant the record.
 - Left as it was, said to the owner: the page's blank and empty-box rows stay on the page only (the server cannot read the paper as the page draws it); a claimed "fresh check" on CHANGED words still replaces the findings (the server cannot re-run the check itself).
 - Five older tests made signing links on money contracts with no value; they now carry a value (the owner's "Refuse the link" rule).
+
+## Deep Check round 7 — found, not yet fixed (29 Nov 2026, Sign links and the signing route)
+Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 7".
+- R7-1 (Serious): respond asks signerTurn only `if (s.signer_id)`; a signing link bound to nobody (address off the route or none; reshareToLastRecipient and mOpenShareSheet send no signerId) signs out of turn onto no row, and survives a route change (srvFileSignature ticks the next row by typed address when mail is off). Fix: a signing link is bound or refused, at mint and at respond. (r7-1-unbound-link-signs-anyhow, fe-r7-unbound-link-out-of-turn)
+- R7-2 (Medium): PUT asks no turn of our signature (signBlockers' "WHOSE TURN IT IS" is page-only). Fix: srvOurSigningAdds asks srvSignStep like signerTurn. Asks: a colleague on no step. (r7-2-our-signature-out-of-turn, fe-r7-our-signature-out-of-turn)
+- R7-3 (Small): purpose NULL stored; respond refuses only the raw 'negotiate'. Fix: sign only on sharePurposeOf === 'sign' (owner: legacy links). (r7-3-link-with-no-purpose-signs, fe-r7-purposeless-link-signs)
+- R7-4 (Medium): respond never asks signRouteOf(stored) === 'outside'. Fix: refuse there; the switch withdraws open signing links. (r7-4-outside-route-old-link-signs, fe-r7-outside-route-link-signs)
+- R7-5 (Medium): handoverActive freezes HANDOVER_FROZEN + signRoute, not signerPlan. Fix: add the route. (r7-5-route-moves-while-out, fe-r7-handover-route-frozen)
+- R7-6 (Serious): the offPlatform filing trusts signedCopy.compare.same and signedCopy.text from the page. Fix: the server reads the stored file and compares it with the agreed words itself. (r7-6-signed-copy-said-same, fe-r7-signed-copy-claimed-same)
+- R7-7 (Small): pagesSignNames, Fill in's signer line (paperdesk.js) and rlSignNamesPaint number "signs Nth" by list position, never step. Fix: one reading by srvSignStep's rule. (r7-7-signs-nth-reads-the-list)
+- R7-8 (Serious, fresh eyes): a bound link follows its row id when the row's person/address changes before signing. Fix: a row's person moved withdraws its links. (fe-r7-link-after-signer-change)
+- R7-9 (Serious, fresh eyes): signingRestart retires bound links only; an unbound one signs the new route. Fix: a restart withdraws every unanswered signing link. (fe-r7-restart-old-link)
+- R7-10 (Serious, fresh eyes): POST /api/shares accepts durable on a signing link; it signs twice. Fix: a signing link is one-shot. (fe-r7-durable-link-two-rows)
+- R7-11 (Serious, fresh eyes): the signed-route lock does not compare `step` (nor partyId, role). Fix: compare them. (fe-r7-step-moved-after-signing)
+- R7-12 (Medium, fresh eyes): c.signSpots fills taken as sent: any spot, any name, any image URL. Fix: a new fill is the saver's own spot, image checked as sigImageOk. (fe-r7-signspot-fill-not-mine)
+Not proved: a review link may request a signing code; same-name signers' badge; names drawn for a Viewer / sealed paper (intended).
+
+## Deep Check round 7 — fixed (29 Nov 2026, "Deep Check: fix round 7 with your recommendations")
+- Fixed R7-1: every signing link on a contract still to be signed is bound to one counterparty step — no address takes the next step, an address the route does not carry is refused when that step has its own (with the way forward), and respond refuses an unbound link; the send screen, the resend, the phone and the extra recipients ask the same (signLinkRefusal's 'address' row).
+- Fixed R7-2: our signature is asked its turn on the server, and a colleague the route does not name cannot sign for our side (srvOurTurnRefusal; owner's ruling).
+- Fixed R7-3: a link is always stored with its kind (none named = negotiation); only a 'sign' link signs, a link stored with none (before purposes) only if bound.
+- Fixed R7-4: respond refuses a signature where they run the signing; the switch retires the open signing links.
+- Fixed R7-5: the route is frozen while handed over (server and the route editor, ap_route_out_with_them).
+- Fixed R7-6: the server reads both Word files and compares them itself (srvSignedCopyReading), tracked deletions and field codes left out; the page's "differs" stands; the words of record are the file's; an unreadable file keeps no text without the approver.
+- Fixed R7-7: "signs Nth" by step on our paper, Fill in and their page (pagesSignNth).
+- Fixed R7-8 … R7-10: a bound link remembers who its step named (signer_was) and is refused and retired when the step names somebody else, is taken off, or the signing restarts (srvRetireSignLinks); a standing signing link signs its own step once.
+- Fixed R7-11: the signed-route lock compares step, party and title too (srvRouteShape).
+- Fixed R7-12: a mark on the paper is put only by the signer it is for, as a real image (srvSignSpotRefusal); a restart clears them all.
+- Fresh eyes on the fixes found five, all fixed: a tracked deletion read as unchanged, a second address taking over a signer's link, a restart refused over filled marks, adding a signer's own address retiring their link, and two refusals English-only (SRV_MSG_PATTERN).
+- Left as it is, said to the owner: a signed copy this server cannot read (a PDF, a scan) still rests on the page's comparison (no PDF reader on the server); a record born signed is not asked the turn (the born-signed guards stand).

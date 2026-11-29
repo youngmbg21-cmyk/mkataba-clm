@@ -388,9 +388,15 @@ describe('a signing share addressed to a route signer is auto-bound to their row
     assert.equal(again.reused, true, 'the live bound link is refreshed in place, not duplicated');
   });
 
-  test('a signing share to a stranger\'s email stays unbound', async () => {
-    const r = await share('MK-R9', 'outside.counsel@lawfirm.com');
-    assert.ok(!r.signerId, 'no route row matches — an ordinary share, exactly as before');
+  /* REVERSED 29 Nov 2026 (Deep Check R7-1, the owner's "fix round 7"): an unbound signing link was asked no turn and
+     signed out of order, on no row — so a signing link to an address the route does not carry is not made at all,
+     refused with the way forward. Outside counsel gets a negotiation or view link. */
+  test('a signing share to a stranger\'s email is refused, with the way forward', async () => {
+    const r = await W.admin.raw('/api/shares', { method: 'POST', body: {
+      payload: payloadFor('MK-R9'), channel: 'email', recipient: { name: 'Young', email: 'outside.counsel@lawfirm.com' },
+      expiryDays: 30, durable: false, purpose: 'sign' } });
+    assert.equal(r.status, 409, r.text);
+    assert.match(r.json.error, /not on the signing order/);
   });
 
   test('sent_at means the provider ACCEPTED it — a refused send records why instead', async () => {
