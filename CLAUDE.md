@@ -35,6 +35,8 @@ THE OWNER'S OWN WORDS, 28 Nov 2026 (reverses 24 Aug 2026's "do not fix the other
 
 **DEEP CHECK — THE BUG REVIEW, ONE PART AT A TIME** (owner, 29 Nov 2026): docs/DEEP-CHECK-PLAN.md, 30 rounds riskiest first, ONE ROUND PER CHAT, the recipe there. THE ONE EXCEPTION to "fix every bug": a Deep Check round FINDS AND PROVES ONLY; fixes wait for "Deep Check: fix round N" (or named R-numbers). Every other bug review still fixes as it goes. "Show me the Deep Check list" shows progress; findings R<round>-<n>.
 
+**WHO MUST NOT? — ASKED BEFORE ANY NEW FEATURE OR CHANGE IS CALLED DONE** (owner, 29 Nov 2026): list who must NOT be able to see or do it — a Viewer, someone outside the stream or private stream, someone without money rights or the grant, the other side, someone going straight to the server — and check each refusal in EVERY place the thing appears (page, side panel, pop-ups, phone, Jambo's answers and chips, bell and emails, their page, the server). Each refusal gets a test that FAILS without it. Say in the summary who was checked.
+
 **BUGLOG.md — APPEND; READ ONLY WHEN THE OWNER ASKS, IN SLICES** (1.5 MB; block lifted by the owner, 22 Nov 2026: grep, never the whole file). Append only with `cat >> ./BUGLOG.md <<'EOF' … EOF` or `tee -a ./BUGLOG.md >/dev/null <<'EOF' … EOF` (both pre-approved). Verify with `git diff --stat -- ./BUGLOG.md`; house style `git show HEAD:BUGLOG.md | tail -80`. `.claude/settings.json` is strict JSON: no comments; an unknown key can take the hooks down.
 
 ## NO NEW BANDS ON THE PAGE — ASK FIRST (owner-asked 26 Aug 2026)
