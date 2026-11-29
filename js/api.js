@@ -73,7 +73,28 @@ async function api(path, method='GET', body, opts){
      back and the notice says something about it — that its input was cut, say.
      It was painted red as though the call had failed. */
   if(data&&data.notice&&!(opts&&opts.quiet)&&typeof toast==='function') toast(data.notice,'warn');
+  /* every contract that ARRIVES is shown by its readable name (a list page, or one whole record) */
+  if(method==='GET' && data && /^contracts(\?|\/[^\/?]+$)/.test(String(path))){
+    if(Array.isArray(data.rows)) data.rows.forEach(contractNameShow); else contractNameShow(data);
+  }
   return data;
+}
+/* ---- A NAME THAT CAME FROM A WEB LINK IS SHOWN AS WORDS (owner, 29 Nov 2026: "Yes, show them cleaned") ----
+   A contract filed before fileTitleOf existed can carry its file's link spelling — "Supply%20Agreement". It is SHOWN
+   decoded on every screen, and the STORED name is never rewritten: the spelling it arrived with rides as
+   `_nameStored` (transport, never the record) and persist() puts it back on the way out unless the person renamed it.
+   One door in (api(), above, for every contract that arrives), one door out (persist). Decoded only where it decodes
+   (a lone % in "50% Rebate" is kept); the extension and underscores are not touched — the name is the person's. */
+function contractNameDecoded(name){
+  const s=String(name==null?'':name);
+  if(!/%[0-9a-f]{2}/i.test(s)) return s;
+  try{ return decodeURIComponent(s).replace(/\s+/g,' ').trim(); }catch(_){ return s; }
+}
+function contractNameShow(c){
+  if(!c || typeof c!=='object' || typeof c.name!=='string' || c._nameStored) return c;
+  const shown=contractNameDecoded(c.name);
+  if(shown && shown!==c.name){ c._nameStored=c.name; c.name=shown; }
+  return c;
 }
 /* SSE POST for the streaming Copilot chat. Deliberately its OWN helper: api()
    above is JSON-only and every caller relies on that; bending it to also
@@ -165,4 +186,4 @@ async function loadBootstrap(){
   state.folderId=ui.folderId||null;
   if(state.view==='workspace'&&!state.activeId) state.view='dashboard';
 }
-Object.assign(window,{API_MODE,api,apiStream,loadBootstrap});
+Object.assign(window,{API_MODE,api,apiStream,loadBootstrap,contractNameDecoded,contractNameShow});
