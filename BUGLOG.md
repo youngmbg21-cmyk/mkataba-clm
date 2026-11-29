@@ -23313,3 +23313,11 @@ Not proved: their signature over their own unanswered change; approver by name (
 - Five older tests made signing links on money contracts with no value; they now carry a value (the owner's "Refuse the link" rule).
 
 - 2026-11-29 · Fixed · Two node tests went red on main with Deep Check round 6 (not this branch's): f335 (8) read a 700-character window that the new hold-record guard (R5-15) pushed "Releasing a hold" out of — widened to its region; f133 F-C cleared a planted playbook review with an ordinary save, which srvCheckFactsGuard now rightly refuses to drop, so the review leaked into the next three tests ("unknown tool") — it is taken off the way it was planted (plantContract).
+
+- Fixed (29 Nov 2026, while merging the walk-card colours, PR #1095): about twenty older browser checks built their
+  practice contracts with an ordinary save that set "Signed", or marked the other side's signature from our side, or
+  sent a signing link on a no-money agreement with no value. Deep Check round 6 rightly made the server refuse all
+  three, so the checks failed before they started. Root cause fixed once in the test helpers: `putFixture` plants a
+  signed fixture straight into the store, `plantRecord` plants a record staged inside a page (which then reloads);
+  every affected check uses them, the NDA says no money passes, and round 5's world hands Nandi's signature back to
+  be planted. No app code changed.

@@ -21,7 +21,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
+const { startHati, putFixture, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'home-prepared-by-copilot');
 const EXEC = process.env.CHROMIUM_BIN
@@ -45,7 +45,7 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
   try {
     const me = (await W.admin.json('/api/bootstrap')).me;
     const owner = { id: me.id, name: me.name };
-    const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    const put = c => putFixture(h, W.admin, c);
     /* Their round came back: an ask of theirs waiting on us. */
     const round = fixtureContract('MK-HC1', 'Cane Supply Agreement', 'Juno Limited', FOLDER_A, 480000, 'Under Review', DOC);
     Object.assign(round, { owner, negotiation: { round: 2, turn: 'owner', turnAt: iso(-2), rounds: [] },

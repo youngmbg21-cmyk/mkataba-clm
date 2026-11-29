@@ -36,7 +36,7 @@
    Run: node test/chromium/signers-and-party-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, nameASigner } = require('../helpers');
+const { startHati, seedWorkspace, nameASigner, plantContract } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -452,7 +452,10 @@ const contract = () => ({
     const signedDoc = await W.admin.json('/api/contracts/MK-SP1');
     const bv = signedDoc._v; delete signedDoc._v;
     signedDoc.signerPlan = signedDoc.signerPlan.map((s, i) => i === 0 ? { ...s, signed: true, at: '2026-08-11' } : s);
-    await W.admin.json('/api/contracts/MK-SP1', { method: 'PUT', body: { contract: signedDoc, baseVersion: bv } });
+    /* PLANTED (Deep Check R6, 29 Nov 2026): the first row is THEIR signer, and their mark arrives only off
+       their own link — a save of ours marking it is refused (theirSignature). The mark is the stage here,
+       not the subject, so it goes straight into the store; the refusal below is what is asked. */
+    void bv; await plantContract(h, W.admin, signedDoc);
     const withMark = await W.admin.json('/api/contracts/MK-SP1');
     const bv2 = withMark._v; delete withMark._v;
     /* Adding a third signatory while a mark stands: refused. */
