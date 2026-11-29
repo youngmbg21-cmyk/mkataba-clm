@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 1 — R1-3 (found 29 Nov 2026, NOT YET FIXED; kept out of the passing set).
-   Run: node --test test/deep-check/r1-made-viewer-keeps-stand-in.test.js
+/* DEEP CHECK ROUND 1 — R1-3 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 1"); red at the parent).
+   Run: node --test test/f1286-deep-check-r1-made-viewer-keeps-stand-in.test.js
 
    THE PROMISE: someone made a Viewer has their work handed on, and the admin is told what was held
    (srvViewerHandOn: "made Viewer → srvViewerHandOn"). A Viewer can never be named a stand-in
@@ -10,7 +10,7 @@
    FAILS on today's code. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
@@ -18,7 +18,7 @@ after(async () => { await h.stop(); });
 
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
-test('R1-3 a stand-in made a Viewer: the away rule is ended or the admin is told (FAILS today)', async () => {
+test('R1-3 a stand-in made a Viewer: the away rule is ended or the admin is told (red before the fix)', async () => {
   const put = await W.unrestricted.raw('/api/me/away', { method: 'PUT', body: { from: day(0), to: day(5), deputyId: W.users.restricted.id } });
   assert.equal(put.status, 200, 'control: an Editor may name an Editor to stand in');
   const r = await W.admin.json('/api/users/' + W.users.restricted.id, { method: 'PATCH', body: { role: 'viewer' } });

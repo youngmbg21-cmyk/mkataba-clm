@@ -379,6 +379,9 @@ function updateTemplateRecord(id, patch){
 /* "Save as template" from a contract's workspace — reuse paper you like. */
 function saveContractAsTemplate(c){
   if(!tplCanManage()){ toast(i18t('lib_viewers_no_save'),'err'); return; }
+  /* NEW PAPER IS A GRANT (Deep Check R1-7; owner, 29 Nov 2026: "close it on the server"): asked here too, so every
+     way to save a contract as a template asks it, as the server's route now does (paperMaker) */
+  if(typeof newPaperBlock==='function' && newPaperBlock()) return;
   const text=docPlainText(c);
   if(!text||text.length<40){ toast(i18t('lb_no_reusable_text'),'err'); return; }
   // a formatted contract is saved as a formatted template — reusing your own

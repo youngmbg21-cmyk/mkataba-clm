@@ -129,6 +129,9 @@ describe('f102 — save-as-template', () => {
 
   test('folder scope holds, and viewers cannot template anything', async () => {
     // restricted (folder A only) cannot template a folder-B contract — 404, not 403
+    /* RE-POINTED 29 Nov 2026 (Deep Check R1-7): the route asks the new-paper grant first (paperMaker), so the
+       scope is tested on somebody who holds it */
+    await w.admin.json('/api/users/' + w.users.restricted.id, { method: 'PATCH', body: { newPaper: true } });
     const out = await w.restricted.raw('/api/contracts/MK-B1/save-as-template', { method: 'POST', body: {} });
     assert.equal(out.status, 404);
     const vr = await viewer.raw('/api/contracts/MK-A1/save-as-template', { method: 'POST', body: {} });

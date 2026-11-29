@@ -88,7 +88,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 1 | Viewers and who may act | A Viewer reads only: no work, no buttons that act, no mail, no approvals; per-person grants (signing cap, re-file, hold, new paper, decide standards) | THE ONE DESK — NEEDS YOU; PER-PERSON GRANTS; STREAM ACCESS, PEOPLE, RE-FILING (grants part) | ◐ |
+| 1 | Viewers and who may act | A Viewer reads only: no work, no buttons that act, no mail, no approvals; per-person grants (signing cap, re-file, hold, new paper, decide standards) | THE ONE DESK — NEEDS YOU; PER-PERSON GRANTS; STREAM ACCESS, PEOPLE, RE-FILING (grants part) | ☑ 29 Nov 2026 |
 | 2 | Streams and private streams | Each person sees only their streams; private streams only by name, admins too; search, counts and Jambo respect the same walls | STREAM ACCESS, PEOPLE, RE-FILING; ONE SEARCH OVER HaTi; ALERT ME WHEN | ☐ |
 | 3 | What never reaches the other side | Internal review, held changes, suggestions, internal notes, code names, names of people, our advice — never in a link, email, Word file or their page | INTERNAL REVIEW; THE SEAT DECIDES; NOTES AND COMMENTS (rooms); WHERE THE DEAL STANDS; SETTINGS (code names) | ☐ |
 | 4 | Money rights | No money for people without money rights, anywhere; each contract in its own currency; no guessed rates | MONEY IN ITS OWN CURRENCY; DOES MONEY PASS; the money lines across the MAP | ☐ |
@@ -170,4 +170,4 @@ Found R1-1 … R1-7; fixed none yet. Tests in test/deep-check/ (r1-*, fe-r1-*), 
 - R1-6 Small — a Viewer offered live in the hand-off picker; the pass is refused. Asks: may a Viewer receive a Handover pack?
 - R1-7 Medium — save-as-template made without the new-paper grant on the server. Asks: close the route (reverses f331's Sep pin)?
 Fresh eyes added R1-1 and the held-requests half of R1-3, and confirmed R1-3 and R1-5 on their own.
-
+- FIXED 29 Nov 2026 ("Deep Check: fix round 1"): R1-1 … R1-7, all seven; owner's rulings: hide Check against and Handover pack from Viewers (R1-5), grey Viewers in hand-off pickers (R1-6), close save-as-template on the server (R1-7). Tests moved into the passing set as f1286-deep-check-*. Left for round 7: the signature-names-its-maker guard asks only 'session-authenticated'.

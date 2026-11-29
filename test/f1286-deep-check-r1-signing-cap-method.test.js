@@ -1,5 +1,5 @@
-/* DEEP CHECK ROUND 1 — R1-2 (found 29 Nov 2026, NOT YET FIXED; kept out of the passing set:
-   test/*.test.js does not reach this folder). Run: node --test test/deep-check/r1-signing-cap-method.test.js
+/* DEEP CHECK ROUND 1 — R1-2 (found 29 Nov 2026, FIXED 29 Nov 2026 ("Deep Check: fix round 1"); red at the parent:
+   test/*.test.js does not reach this folder). Run: node --test test/f1286-deep-check-r1-signing-cap-method.test.js
 
    THE PROMISE: a person with a signing limit cannot sign a contract worth more than it; the SERVER is the wall.
    THE FAULT: PUT /api/contracts/:id asks the limit (and "where you may sign", and the check before signing)
@@ -8,7 +8,7 @@
    Each test below FAILS on today's code (expects 403, gets 200). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
@@ -29,12 +29,12 @@ test('R1-2a the signing limit refuses the app\'s own signature (control: passes 
   assert.equal(r.status, 403);
 });
 
-test('R1-2b …and the same signature with another method word is refused too (FAILS today)', async () => {
+test('R1-2b …and the same signature with another method word is refused too (red before the fix)', async () => {
   const r = await sign(W.unrestricted, 'MK-B2', 'typed');
   assert.equal(r.status, 403, 'a 36,000,000+ contract took a signature from someone capped at 1,000');
 });
 
-test('R1-2c "where you may sign" holds the same way (FAILS today)', async () => {
+test('R1-2c "where you may sign" holds the same way (red before the fix)', async () => {
   await W.admin.json('/api/users/' + W.users.unrestricted.id, { method: 'PATCH', body: { signCap: 'none' } });
   await W.admin.json('/api/settings', { method: 'PUT', body: { signCap: { on: false }, signFolders: { on: true, by: { [W.users.unrestricted.id]: ['__nowhere__'] } }, approvalRules: [] } });
   const ok = await sign(W.unrestricted, 'MK-A2', 'session-authenticated');

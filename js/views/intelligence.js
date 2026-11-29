@@ -7054,6 +7054,9 @@ document.addEventListener('click',async e=>{
   const sd=t.closest('[data-ig-fd-send]');
   if(sd){ const id=sd.getAttribute('data-ig-fd-send'), to=String(document.getElementById('ig-fd-to-'+id)?.value||''), ask=String(document.getElementById('ig-fd-q-'+id)?.value||'').trim();
     if(!to){ if(typeof toast==='function') toast(i18t('int_fd_to_pick'),'warn'); return; }
+    /* a question asks for an answer, which a Viewer cannot give (Deep Check R1-4; the server refuses it too) */
+    { const u0=((typeof getUsers==='function'?getUsers():[])||[]).find(u=>String(u.id)===to);
+      if(ask && u0 && typeof mayActOn==='function' && !mayActOn(null, u0)){ if(typeof toast==='function') toast(i18t('int_fd_viewer_ask',{ who:u0.name||'' }),'warn'); return; } }
     sd.disabled=true;
     try{ const r=await api('findings/'+encodeURIComponent(id)+'/send','POST',{ to, ask });
       (intel.fdUi||{})[id]=''; await igFindingsLoad(); renderIntelDock();

@@ -1,5 +1,5 @@
-/* FRESH EYES, ROUND 1 — R1-3 (held requests; the stand-in half is also r1-made-viewer-keeps-stand-in) — Viewers and who may act (found 29 Nov 2026, NOT YET FIXED; outside the passing set).
-   Run: node --test --test-reporter=spec test/deep-check/fe-r1-viewer-hand-on.test.js
+/* FRESH EYES, ROUND 1 — R1-3 (held requests; the stand-in half is also r1-made-viewer-keeps-stand-in) — Viewers and who may act (found 29 Nov 2026, FIXED 29 Nov 2026; red at the parent).
+   Run: node --test --test-reporter=spec test/f1286-deep-check-fe-r1-viewer-hand-on.test.js
 
    THE PROMISE: a Viewer is never named to do work, and someone MADE a Viewer has their work handed on
    (srvViewerHandOn: approver/backup/reviewer links cleared, approval rules to the admins, contracts counted).
@@ -10,7 +10,7 @@
    Viewer, yet the hand-on neither moves nor counts it. The admin's sentence says neither. FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W;
 before(async () => { h = await startHati(); W = await seedWorkspace(h, { approvalRules: [] }); });
@@ -24,7 +24,7 @@ test('control: an away rule cannot NAME a Viewer as stand-in', async () => {
   assert.equal(r.status, 400);
 });
 
-test('a stand-in made a Viewer no longer answers for the absent colleague (FAILS today)', async () => {
+test('a stand-in made a Viewer no longer answers for the absent colleague (red before the fix)', async () => {
   const set = await W.restricted.raw('/api/me/away', { method: 'PUT', body: { from: day(0), to: day(5), deputyId: W.users.unrestricted.id } });
   assert.equal(set.status, 200, 'the away rule was set while the stand-in was an Editor');
   const p = await W.admin.json('/api/users/' + W.users.unrestricted.id, { method: 'PATCH', body: { role: 'viewer' } });
@@ -33,7 +33,7 @@ test('a stand-in made a Viewer no longer answers for the absent colleague (FAILS
   assert.ok(!still, 'the absent person\'s approvals are still "covered" by a Viewer; admin was told: ' + JSON.stringify(p.handedOn || ''));
 });
 
-test('a request held by someone made a Viewer is handed on, or at least said (FAILS today)', async () => {
+test('a request held by someone made a Viewer is handed on, or at least said (red before the fix)', async () => {
   // a fresh Editor to hold the request
   const created = await W.admin.json('/api/users', { method: 'POST', body: { name: 'Holder Legal', email: 'holder@example.co.ke', role: 'legal', password: 'temporary-pass-1' } });
   const holder = created.user;

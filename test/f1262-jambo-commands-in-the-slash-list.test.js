@@ -43,9 +43,11 @@ describe('f1262 (1) "/" is the eight commands, and nothing else (owner, 28 Nov 2
     assert.ok(R.every(r => r.kind === 'cmd' && !/MK-398|Ventura/.test(r.sub)), 'no command is tied to the open contract');
     assert.equal(W(ctx.caSlashList('/hand', null)), '/handover');
   });
-  test('a Viewer is offered the four that only read', () => {
+  /* RE-POINTED 29 Nov 2026 (Deep Check R1-5; owner: "hide it from Viewers"): Check against and the Handover pack's
+     Send are refused a Viewer by the server, so they are not offered */
+  test('a Viewer is offered the two that only read', () => {
     const { ctx } = load(); ctx.canEdit = () => false;
-    assert.equal(W(ctx.caSlashList('/', null)), '/prepare | /check | /handover | /changed');
+    assert.equal(W(ctx.caSlashList('/', null)), '/prepare | /changed');
   });
   test('a contract command asks which contract: the reader\'s contracts, narrowed by what is typed, the open one first', () => {
     const { ctx } = load(); ctx.canEdit = () => true;
