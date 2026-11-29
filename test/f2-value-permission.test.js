@@ -74,17 +74,18 @@ describe('F2 — a no-values user receives no monetary amounts', () => {
     assert.deepEqual(leaks(r.text), []);
   });
 
-  test('CSV export emits the Value column empty, not missing', async () => {
+  /* REVERSED 29 Nov 2026 (Deep Check R4-11, the owner's "go with your recommendations"): the export kept an empty
+     "Value (KES)" column for a reader without money so positions never shifted; a money label over nothing is what
+     every list already refuses ("a list column loses it without money rights, no gap left"), so the money columns
+     (Value, Currency) are simply not there for them. */
+  test('CSV export carries no money columns for a reader without money rights', async () => {
     const r = await W.novalues.raw('/api/export/contracts.csv');
     assert.equal(r.status, 200);
     assert.deepEqual(leaks(r.text), [], 'an amount appeared in the CSV');
     const lines = r.text.trim().split('\n');
     assert.equal(lines.length, 5, 'header + 4 rows — the rows are still there');
-    assert.ok(lines[0].includes('Value (KES)'), 'the column header stays so column positions do not shift');
-    for (const line of lines.slice(1)) {
-      const cells = line.split('","');
-      assert.equal(cells[4], '', 'the value cell should be empty');
-    }
+    assert.ok(!/Value|Currency/.test(lines[0]), 'no money column for them: ' + lines[0]);
+    assert.equal(lines[0].split(',').length, lines[1].split('","').length, 'every row has the header\'s cells');
   });
 
   test('the workspace-wide activity feed carries no amounts', async () => {

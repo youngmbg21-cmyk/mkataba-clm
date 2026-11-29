@@ -114,7 +114,8 @@ describe('F230 — the whole contract is read', () => {
        the relation they are. Pinned as one literal interpolation this failed
        the moment the same reading moved one function along, which is the
        lesson the paragraph above already records. */
-    assert.match(SERVER_CODE, /doc: aiDocText\(req, contractFullBody\(full\)\)/,
+    /* Deep Check R4-1: contractFullBodyFor — the same whole wording, the record's money taken out for a presser without money rights */
+    assert.match(SERVER_CODE, /doc: aiDocText\(req, contractFullBodyFor\(full, money\)\)/,
       'the route still reads the whole wording through the one capped reader');
     assert.match(SERVER_CODE, /DOCUMENT:\\n\$\{doc\}/,
       'and the prompt posts exactly what it was handed');
@@ -167,7 +168,7 @@ describe('F230 — the whole contract is read', () => {
     for (const route of ['obligations', 'brief', 'renewal', 'playbook']) {
       const at = SERVER_CODE.indexOf(`app.post('/api/ai/${route}'`);
       assert.ok(at > 0, `route ${route} not found`);
-      const body = SERVER_CODE.slice(at, at + 6000);
+      const body = SERVER_CODE.slice(at, at + 7000);   // 6000 → 7000: the brief's money-free reading (Deep Check R4-1)
       assert.match(body, /aiNotice\(req,/, `${route} never surfaces aiInputCapped`);
     }
   });
@@ -175,8 +176,11 @@ describe('F230 — the whole contract is read', () => {
   /* ---------- 4. the brief hashes what it sends ---------- */
 
   test('the brief caches on exactly the text it read', () => {
-    assert.match(SERVER_CODE, /const sent = aiDocText\(req, body\);\s*\n\s*const inputHash = sha\(sent\);/);
-    assert.match(SERVER_CODE, /DOCUMENT:\\n\$\{sent\}/);
+    /* Deep Check R4-1 (29 Nov 2026): the key is the clipped WHOLE record's text whoever presses (one brief a contract);
+       a presser without money rights has the model read the same text with the record's money taken out
+       (sentToModel) — for everyone else the two are one value */
+    assert.match(SERVER_CODE, /const sent = aiDocText\(req, body\), sentToModel = toModel === body \? sent : aiDocText\(req, toModel\);\s*\n\s*const inputHash = sha\(sent\);/);
+    assert.match(SERVER_CODE, /DOCUMENT:\\n\$\{sentToModel\}/);
     /* Both halves, or a contract edited past the cut keeps a stale memo. */
     assert.ok(!/sha\(String\(body\)\.slice/.test(SERVER_CODE),
       'the cache key is a slice again, and no longer matches what was sent');

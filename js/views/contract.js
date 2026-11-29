@@ -17875,6 +17875,10 @@ function signCheckCardHtml(c){
         why=[r.dateless?i18tn('sc_obgap_nodate',r.dateless,{n:r.dateless}):'', r.ownerless?i18tn('sc_obgap_noowner',r.ownerless,{n:r.ownerless}):''].filter(Boolean).join(' ');
         acts.push(verb('data-sc-obtab','1','sc_obgap_btn')); break;
       case 'record':
+        /* the value row as a reader without money rights sees it (Deep Check R4-10): who settles it, and the one door to ask */
+        if(r.hidden){ why=i18t('sc_rec_hidden_w');
+          acts.push(`<button type="button" data-ai-rule-door="ask_admin" data-ai-rule="signcheck" data-ai-rule-q="${esc(i18t('sc_rec_hidden_q',{name:(c&&(c.name||c.id))||''}))}">${esc(i18t('sc_rec_hidden_btn'))}</button>`);
+          break; }
         if(r.settled) why=i18t('sc_kept_by',{who:r.kept.by||i18t('sc_somebody'),when:day(r.kept.at)});
         else { why=i18t('sc_rec_w',{record:shown(r,r.record)||i18t('sc_blank'),paper:shown(r,r.paper)});
           acts.push(verb('data-sc-take',r.field,'sc_take_btn',i18t('sc_take_title',{v:shown(r,r.paper)})));

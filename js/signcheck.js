@@ -170,7 +170,13 @@ function signCheckRecord(c){
   const mayMoney = _scCall('canViewValues') !== false;
   const rows = [];
   for (const spec of SIGN_RECORD_ROWS){
-    if (spec.money && !mayMoney) continue;
+    /* A READER WHO MAY NOT SEE MONEY (Deep Check R4-10): no figures, but an open value row is still a row — the server
+       holds a signature on it — so it is drawn from the server's answer (`_ruleState.valueRow`) with who settles it */
+    if (spec.money && !mayMoney){
+      if (c && c._ruleState && c._ruleState.valueRow)
+        rows.push({ field: spec.field, record: '', paper: '', unknown: false, agrees: false, kept: null, hidden: true });
+      continue;
+    }
     const paper = _scStr(m[spec.field]);
     const record = _scStr(signCheckRecordValue(c, spec.field));
     const unknown = !paper;
@@ -635,7 +641,7 @@ function signCheckRows(c, r){
       ownerless: rd.obligations.ownerless || 0, settled: false, escalate: false });
   rd.record.rows.filter(x => x.agrees === false).forEach(x => rows.push({
     kind: 'record', key: 'rec:' + x.field, field: x.field, record: x.record, paper: x.paper,
-    kept: x.kept, settled: !!x.kept, escalate: false }));
+    kept: x.kept, settled: !!x.kept, escalate: false, ...(x.hidden ? { hidden: true } : {}) }));
   const gate = signCheckGate();
   rows.forEach(row => {
     row.current = rd.current === true;
