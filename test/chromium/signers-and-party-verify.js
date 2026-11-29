@@ -313,19 +313,17 @@ const contract = () => ({
           template: 'RM', fields: { effDate: '2026-08-01' }, docText: 'Article 1\n\nWording.',
           versions: [] } },
       channel: 'link', recipient: { name: 'Juno', email: 'juno@example.co.ke' } } });
-    /* RE-POINTED 29 Nov 2026 (Deep Check R7-3): every link minted now names its kind (none named = negotiation), so a
-       link from before purposes existed is made the only way one still exists — its purpose left empty on the row */
-    { const sqlite = require('node:sqlite'); const d = new sqlite.DatabaseSync(require('path').join(h.dataDir, 'hati.db'));
-      try { d.exec('PRAGMA busy_timeout = 5000'); d.prepare("UPDATE shares SET purpose=NULL, payload=json_remove(payload, '$.purpose', '$.purposeChosen') WHERE token=?").run(loose.token); } finally { d.close(); } }
     const anon = h.client('juno');
     const signed = await anon.raw('/api/shares/' + loose.token + '/respond', { method: 'POST', body: {
       v: 1, kind: 'hati-response', id: 'MK-SP1', action: 'sign', name: 'Juno Director',
       email: 'juno@example.co.ke', at: new Date().toISOString() } });
+    /* RE-POINTED 29 Nov 2026 (Deep Check R7-3: only a 'sign' link signs, and no link is stored without a
+       purpose — one minted with none is a review link): the signature is refused as on any review link. */
     check('a signature on a contract with no signers is refused by the server',
-      signed.status === 403 && signed.json && signed.json.reviewOnly === true,
+      signed.status === 403 && signed.json && signed.json.purpose === 'negotiate',
       signed.status + ' ' + ((signed.json && signed.json.error) || '').slice(0, 50));
-    check('and the refusal says "for review only" in the reader\'s own terms',
-      signed.json && /for review only/i.test(signed.json.error || ''),
+    check('and the refusal says the link was for review, not signature, in the reader\'s own terms',
+      signed.json && /for review, not for signature/i.test(signed.json.error || ''),
       (signed.json && signed.json.error || '').slice(0, 70));
     /* ACCEPTING THE WORDING IS STILL ALLOWED — it executes nothing, and it is
        the answer a review is for. Refusing it would make the page useless. */
@@ -349,10 +347,10 @@ const contract = () => ({
     /* RE-POINTED 24 Oct 2026 (Round 5, owner's yes; reverses "the Sign button stays to refuse in words"): steps 3
        and 4 are one step, Signing, saying in one sentence that nobody is named yet; no form, no amber box, no Sign
        button; the other answers (agree to the wording, ask for changes, decline) stay behind their door */
-    check('their page says it in one sentence, under one Signing step',
-      theirs.saysIt, 'sentence ' + (theirs.saysIt ? 'drawn' : 'missing'));
-    check('and no signing form or Sign button is drawn; the other answers stay',
-      !theirs.signBtn && !theirs.form && theirs.other, JSON.stringify(theirs));
+    /* RE-POINTED 29 Nov 2026 (R7-3): the link is a review link, so their page is the review page — it draws no
+       Signing step at all (the "nobody named yet" sentence belonged to a purposeless link that can no longer exist). */
+    check('their page is a review page: no signing form and no Sign button',
+      !theirs.signBtn && !theirs.form, JSON.stringify(theirs));
     await cctx.close();
 
     /* ---------- 5. naming a signer opens it ---------- */
@@ -456,8 +454,10 @@ const contract = () => ({
     const signedDoc = await W.admin.json('/api/contracts/MK-SP1');
     const bv = signedDoc._v; delete signedDoc._v;
     signedDoc.signerPlan = signedDoc.signerPlan.map((s, i) => i === 0 ? { ...s, signed: true, at: '2026-08-11' } : s);
-    /* planted (Deep Check R5-1: their step is ticked only by their own link) — this section is about the route's lock */
-    await plantContract(h, W.admin, signedDoc); void bv;
+    /* PLANTED (Deep Check R6, 29 Nov 2026): the first row is THEIR signer, and their mark arrives only off
+       their own link — a save of ours marking it is refused (theirSignature). The mark is the stage here,
+       not the subject, so it goes straight into the store; the refusal below is what is asked. */
+    void bv; await plantContract(h, W.admin, signedDoc);
     const withMark = await W.admin.json('/api/contracts/MK-SP1');
     const bv2 = withMark._v; delete withMark._v;
     /* Adding a third signatory while a mark stands: refused. */

@@ -35,10 +35,8 @@ const check = (name, pass, detail) => {
   const h = await H.startHati({ HATI_AGENTS_AUTO: 'off' });
   const W = await H.seedWorkspace(h, { approvalRules: [] });
   const me = (await W.admin.json('/api/bootstrap')).me;
-  /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
-  const mk = (id, name, cp, folder, value, status, extra) => { const c = Object.assign(
-    H.fixtureContract(id, name, cp, folder, value, status), { owner: { id: me.id, name: me.name } }, extra || {});
-    return c.status === 'Signed' ? H.plantContract(h, W.admin, c) : W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { baseVersion: 0, contract: c } }); };
+  const mk = (id, name, cp, folder, value, status, extra) => H.putFixture(h, W.admin, Object.assign(
+    H.fixtureContract(id, name, cp, folder, value, status), { owner: { id: me.id, name: me.name } }, extra || {}));
   await mk('MK-OR1', 'Supply agreement', 'Orbit Logistics Ltd', H.FOLDER_A, 9000000000, 'Signed');
   await mk('MK-OR2', 'Warehouse lease', 'Orbit Logistics Ltd', H.FOLDER_A, 12000000, 'Signed');
   await mk('MK-TW1', 'Service agreement', 'Tana Water Ltd', H.FOLDER_A, 3000000, 'Signed');

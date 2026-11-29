@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, fixtureContract, plantContract } = require('../helpers');
+const { startHati, putFixture, fixtureContract } = require('../helpers');
 const { seedDiscoverWorld } = require('../discover-world');
 
 const SHOTS = process.env.ALERT_SHOTS || '';
@@ -120,8 +120,7 @@ const spills = page => page.evaluate(() => {
         await shot('4-alerting');
 
         /* 4 · a new contract not capped arrives; the sweep reads it */
-        /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
-        await plantContract(h, W.admin, fixtureContract('DV-21', 'Fleet Services', 'Savanna Fuels', 'sales', 5e6, 'Signed', body('Fleet Services', 'Savanna Fuels')));
+        await putFixture(h, W.admin, fixtureContract('DV-21', 'Fleet Services', 'Savanna Fuels', 'sales', 5e6, 'Signed', body('Fleet Services', 'Savanna Fuels')));
         const run = await W.admin.json('/api/watches/run', { method: 'POST', body: {} });
         check(`${nm} 4a the sweep reads the new contract and catches it once`, run.questions && run.questions.alerted === 1, run.questions);
       } else if (res){

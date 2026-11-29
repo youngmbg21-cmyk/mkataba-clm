@@ -20,7 +20,7 @@
    Run: node test/chromium/settings-tabs-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, plantContract } = require('../helpers');
+const { startHati, seedWorkspace, plantRecord } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -443,18 +443,18 @@ const signIn = async (page, base, email, pass) => {
        through the per-contract delete (which refuses anything past Draft, and
        half the samples are seeded as Signed). Pressed for real, with the
        confirm answered yes, and then checked against the register. */
-    /* Two contracts a name-matching implementation would get wrong. PLANTED (Deep Check R5-2: a save never SAYS signed;
-       this is about clearing the samples, not the signing) */
-    const mkD = (id, name, seeded) => ({ id, name, counterparty: 'Kabras', folder: 'proc',
+    /* Two contracts a name-matching implementation would get wrong — PLANTED (Deep Check R6, 29 Nov 2026:
+       a save can no longer make a record Signed, only signing does), then put on the page's list. */
+    const sampleMk = (id, name, seeded) => ({ id, name, counterparty: 'Kabras', folder: 'proc',
       status: 'Signed', value: 1, seeded: seeded || undefined, audit: [], signatures: [] });
-    const dRows = [mkD('MK-D1', 'Seeded Sugar', true), mkD('MK-D2', 'Seeded Sugar', false)];
-    for (const c of dRows) await plantContract(h, W.admin, c);
-    await page.evaluate(async rows => {
-      for (const c of rows) state.contracts.push(c);
+    const samplePair = [sampleMk('MK-D1', 'Seeded Sugar', true), sampleMk('MK-D2', 'Seeded Sugar', false)];
+    for (const c of samplePair) await plantRecord(h, c);
+    await page.evaluate(async pair => {
+      for (const c of pair) state.contracts.push(c);
       window.__confirmWas = window.confirmDialog;
       window.confirmDialog = async () => true;
       settingsGoTab('build'); stDrawerOpen('samples');
-    }, dRows);
+    }, samplePair);
     await page.waitForTimeout(600);
     const samplesBefore = await page.evaluate(() => ({
       chip: (document.querySelector('[data-st-panel="samples"] .st-row-chip') || {}).textContent || '',

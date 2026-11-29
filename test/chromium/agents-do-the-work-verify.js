@@ -25,7 +25,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, startScriptedAi, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('../helpers');
+const { startHati, putFixture, startScriptedAi, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
 const { DatabaseSync } = require('node:sqlite');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'agents-do-the-work');
@@ -61,8 +61,7 @@ const answer = body => {
     /* ---- the stage, through the server's own routes ---- */
     const me = (await W.admin.json('/api/bootstrap')).me;
     const owner = { id: me.id, name: me.name };
-    /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
-    const put = c => (c.status === 'Signed' ? plantContract(h, W.admin, c) : W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } }));
+    const put = c => putFixture(h, W.admin, c);
     const round = fixtureContract('MK-DW1', 'Cane Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 480000, 'Under Review', DOC);
     Object.assign(round, { owner, negotiation: { round: 2, turn: 'owner', turnAt: iso(-2), rounds: [] },
       changes: [{ id: 'CHG-2', clauseId: 'cl_pay', clauseLabel: '2. PAYMENT', status: 'pending', authorSide: 'counterparty',

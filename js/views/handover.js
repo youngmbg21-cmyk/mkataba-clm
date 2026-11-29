@@ -98,9 +98,7 @@ function outsideAgreedParas(c){
     /* THE DOCUMENT'S NAME: the first block, carrying no clause number, short,
        and set as a title — an h1, capitals, or the contract's own name. Their
        template may put their company beside it (outsideCompare). */
-    const title = !out.length && !own && text.split(/\s+/).length <= 12
-      && (el.tagName === 'H1' || (/[A-Z]/.test(text) && text === text.toUpperCase())
-        || text.toLowerCase() === String(c.name || '').trim().toLowerCase());
+    const title = !out.length && ohIsTitleLine(text, { h1: el.tagName === 'H1', name: c.name });
     /* the document's NAME is not a clause heading: set as an h1, it used to
        head every paragraph under it, so a difference in clause 3 was named
        "3. · SERVICES AGREEMENT" (10 Oct 2026) */

@@ -60,9 +60,7 @@ const GREY = /rgb\(2[0-9]\d, 2[0-9]\d, 2[0-9]\d\)/;
 
 function contract(){
   return { id: 'MK-LIVE', name: 'Mutual Non-Disclosure Agreement — Juno Limited',
-    counterparty: 'Juno Limited', template: 'WH', status: 'Under Review', folder: 'proc',
-    /* a value filled in: no signing link goes out while a money contract's value is owed (Deep Check R6-7) */
-    value: 100000, valueType: 'standard',
+    counterparty: 'Juno Limited', template: 'WH', status: 'Under Review', folder: 'proc', valueType: 'none',
     format: 'text', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
     signatures: [], comments: [],
     redlineText: '1. Purpose\n\nThe Parties wish to explore a relationship.\n\n3. Term\n\nTwo (2) years.',
@@ -441,7 +439,7 @@ const READ = () => {
       + '<h2 data-clause-id="cl_purp01">1. Purpose</h2><p>The Distributor wholesales wines; the Client purchases for resale.</p>'
       + '<h2 data-clause-id="cl_term02">2. Term</h2><p>Two (2) years from the effective date.</p>';
     const rich = { id: 'MK-LIVE-R', name: 'Distribution Agreement — Juno Limited',
-      counterparty: 'Juno Limited', template: 'WH', status: 'Under Review', folder: 'proc',
+      counterparty: 'Juno Limited', template: 'WH', status: 'Under Review', folder: 'proc', valueType: 'none',
       format: 'rich', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
       signatures: [], comments: [], changes: [],
       redlineText: RICH_BODY,

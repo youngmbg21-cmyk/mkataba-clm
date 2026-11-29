@@ -333,10 +333,19 @@ function ohChunks(text){
    Words anywhere else still differ, whatever they say. Their copy is never
    read for blanks: a bracket THEY added is words they added. */
 const OH_FILL_MAX = 20;
+let _ohUpHits;
+function _ohServerUpHits(){
+  if (_ohUpHits !== undefined) return _ohUpHits;
+  _ohUpHits = null;
+  try { if (typeof require === 'function') _ohUpHits = require('./uploadblanks.js').upHits || null; } catch (_) { _ohUpHits = null; }
+  return _ohUpHits;
+}
 function ohBlankHits(text){
   const s = String(text == null ? '' : text);
   let hits = [];
-  try { hits = (typeof upHits === 'function') ? upHits(s) : []; } catch (_) { hits = []; }
+  /* the page's matcher (js/uploadblanks.js); on the server the same file, required — a blank the server could not
+     see made every filled-in signed copy read as different words (29 Nov 2026) */
+  try { hits = (typeof upHits === 'function') ? upHits(s) : ((_ohServerUpHits() || (() => []))(s)); } catch (_) { hits = []; }
   return (Array.isArray(hits) ? hits : []).filter(h => h && Number.isFinite(h.s) && Number.isFinite(h.e) && h.e > h.s
     && (h.kind === 'rule' || !OH_NOT_BLANK.test(String(h.raw || '').trim())));
 }
@@ -1050,12 +1059,31 @@ function outsideBlanksIn(text){
   return [...seen].slice(0, OH_BLANKS_MAX);
 }
 
+/* ---- THE DOCUMENT'S NAME, READ THE SAME WAY ON BOTH HOSTS (29 Nov 2026) ----
+   The first block, carrying no clause number, short, and set as a title — an h1, capitals, or the contract's own
+   name. Their template may put their company beside it (outsideCompare's `title`). The page reads it off the agreed
+   markup (outsideAgreedParas); the server reads the handed-over Word file's lines (srvSignedCopyReading) — and
+   without this rule there, a signed copy whose title carried their company's name was refused as different words
+   that the page had just called the same. ONE rule, two hosts. */
+function ohIsTitleLine(text, o){
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const k = o || {};
+  if (!t || ohStripMarker(t).marker || t.split(/\s+/).length > 12) return false;
+  return !!k.h1 || (/[A-Z]/.test(t) && t === t.toUpperCase()) || t.toLowerCase() === String(k.name || '').trim().toLowerCase();
+}
+/* the agreed wording as plain lines → rows for outsideCompare, its first line marked when it is the title */
+function ohAgreedLines(text, name){
+  const lines = String(text || '').split(/\r?\n/).map(t => t.trim()).filter(Boolean);
+  return lines.map((t, i) => ({ text: t, ...(i === 0 && ohIsTitleLine(t, { name }) ? { title: true } : {}) }));
+}
+
 const OUTSIDE_API = { WORKING_PREFIX, HANDOVER_REMIND_WORKDAYS, HANDOVER_REMIND_EVERY_DAYS, HANDOVER_LIVE_DAYS,
   SIGNED_VIA, HANDOVER_FROZEN, isWorkingId, workingIdOf, contractRef, refHtml, contractIsWorkingFile, contractRefMatches,
   signRouteOf, handoverOf, handoverActive, outsideListed, ohWorkdays, ohAddWorkdays, handoverDays,
   handoverFirstReminderAt, handoverReminderKey, handoverNextReminderAt, handoverLiveFrom, handoverStillLiveDue,
   handoverStage, handoverLastCheck, outsideSignatory, outsideFileIds, ohStripMarker, ohNorm, ohChunks, ohAgreedParas, ohSignedStream, ohLcsOps,
   OH_FILL_MAX, OH_FILLS_SHOWN, ohBlankHits, ohBlankName, ohChunksBlanks, ohFillOps,
-  outsideCompare, outsideCompareLine, ohDates, outsideReadCopy, outsideStartsOnSignature, outsideBlanksIn };
+  outsideCompare, outsideCompareLine, ohDates, outsideReadCopy, outsideStartsOnSignature, outsideBlanksIn,
+  ohIsTitleLine, ohAgreedLines };
 if (typeof window !== 'undefined') Object.assign(window, OUTSIDE_API);
 if (typeof module !== 'undefined' && module.exports) module.exports = OUTSIDE_API;

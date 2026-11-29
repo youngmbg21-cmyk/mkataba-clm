@@ -47,13 +47,11 @@ const contract = (id, signed) => ({
 
 (async () => {
   const h = await startHati();
-  /* RE-POINTED 29 Nov 2026 (Deep Check rounds 5-6): this check is about the paper's terms freezing, not the rules or
-     the signing — no approval rules, and the one already signed by us is PLANTED (a save never records a signature
-     past the server's walls) */
-  const W = await seedWorkspace(h, { approvalRules: [] });
-  for (const c of [contract('MK-PF1', true), contract('MK-PF2', false)])
-    if (c.signerPlan.some(x => x.signed)) await plantContract(h, W.admin, c);
-    else await W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+  const W = await seedWorkspace(h);
+  /* MK-PF1 carries a signature already — PLANTED (Deep Check R6, 29 Nov 2026: a save can no longer record a
+     signature, only signing does); MK-PF2, unsigned, is saved the ordinary way. */
+  await plantContract(h, W.admin, contract('MK-PF1', true));
+  await W.admin.json('/api/contracts/MK-PF2', { method: 'PUT', body: { contract: contract('MK-PF2', false), baseVersion: 0 } });
 
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errors = [];

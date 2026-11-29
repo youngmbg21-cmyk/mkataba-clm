@@ -1607,6 +1607,13 @@ async function saveContract(c){
   /* _reach is the server's reading of whether the other side can still answer
      (srvReach) — read off the links, never the record. */
   delete payload._reach;
+  /* THE NAME IT WAS STORED WITH GOES BACK (js/api.js, contractNameShow): the screen shows a link-spelled name as words;
+     unless the person renamed it, the save carries the stored spelling, so nothing is rewritten by being shown */
+  if(typeof payload._nameStored==='string'){
+    const decode=(typeof window!=='undefined'&&typeof window.contractNameDecoded==='function')?window.contractNameDecoded:(x=>x);
+    if(payload.name===decode(payload._nameStored)) payload.name=payload._nameStored;
+  }
+  delete payload._nameStored;
   /* ONE SITTING'S MARKS ARE NEVER THE RECORD (26 Sep 2026, the overnight
      clean-up): the fetched notes and their "already fetched" flags, and the two
      in-flight flags. Stored, the next sitting skipped its fetch and a check
@@ -4763,7 +4770,8 @@ function execHashInput(exec){
   return normText(html);
 }
 function sealString(c){
-  const content = isUpload(c) ? 'file:'+(c.upload?.fileHash||'') : 'text:'+(c.execution?.textHash||'');
+  /* an upload whose negotiated words were sealed binds those words (Deep Check R8-9; srvSealString's twin) */
+  const content = (isUpload(c) && !(c.execution && c.execution.sealsWords)) ? 'file:'+(c.upload?.fileHash||'') : 'text:'+(c.execution?.textHash||'');
   /* H-6: the seal must bind the first-party name AS IT WAS AT SIGNING, not the
      live workspace name. It used to read the FIRST_PARTY global, which is set
      from the org name at each login — so renaming the workspace (a corrected
@@ -4835,7 +4843,7 @@ async function verifySeal(c){
     }
     if(!url){ toast(i18t('co_seal_copy_unread'),'err'); return; }
     if(await sha256(url)!==f.sha256){ toast(i18t('co_seal_mismatch_copy'),'err'); return; }
-  } else if(!isUpload(c)){
+  } else if(!isUpload(c) || (c.execution && c.execution.sealsWords)){
     if(!c.execution?.html){ toast(i18t('co_no_snapshot'),'err'); return; }
     const th=await sha256(execHashInput(c.execution));
     if(th!==c.execution.textHash){ toast(i18t('co_seal_mismatch_text'),'err'); return; }
@@ -4847,8 +4855,10 @@ async function verifySeal(c){
         if(ih!==s.imageHash){ toast(i18t('co_seal_mismatch_mark'),'err'); return; } }
     }
   }
-  const h=await sha256(sealString(c));
-  if(h!==c.hash){ toast(i18t('co_seal_mismatch_record'),'err'); return; }
+  /* A READER WITHOUT THE MONEY is never sent the value the seal binds, so the record half is the server's answer
+     (Deep Check R8-14: an untouched contract read MISMATCH for them) */
+  const recOk=(c._valuesHidden && typeof c._sealRecordOk==='boolean') ? c._sealRecordOk : (await sha256(sealString(c)))===c.hash;
+  if(!recOk){ toast(i18t('co_seal_mismatch_record'),'err'); return; }
   /* The seal can be perfectly valid and the workspace still be showing
      different wording, because the seal is computed over the frozen copy and
      this asks about the live one. Reported here rather than left to be noticed,
@@ -4872,7 +4882,7 @@ async function verifySeal(c){
      because sha256IsReal() answers for the fallback having been used at all,
      not only for this call. */
   const weak=(typeof sha256IsReal==='function')&&!sha256IsReal();
-  const ok=isUpload(c)?i18t('co_seal_valid_file'):i18t('co_seal_valid_text');
+  const ok=(isUpload(c)&&!(c.execution&&c.execution.sealsWords))?i18t('co_seal_valid_file'):i18t('co_seal_valid_text');
   if(weak){ toast(`${ok}. ${i18t('co_seal_weak')}`,'err'); return; }
   /* And the GOOD verdict is a verdict too. Bare, it printed nothing — so a
      reader who pressed Verify integrity on an intact contract got the same

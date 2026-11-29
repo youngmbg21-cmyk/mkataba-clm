@@ -23281,6 +23281,11 @@ Not proved: /api/me/totp/disable code guesses unlimited; a rename to a look-alik
 
 - 2026-11-29 · Fixed · The walk card's "All N steps" button carried a typed ▾ (f385: drawn icons only); it is a drawn chevron now that turns over when the list opens. f922 re-pointed: Jambo's buttons may draw a choice as a link (Stop), the lead is still the one black button.
 
+- 2026-11-29 · Fixed · A walk-through lesson step showed Jambo's chart marks as braces ("{!MK-248 … expires tomorrow, 2026-11-30}") and the date as 2026-11-30; the table under it broke "Executed" as "Execute|d". lessonSayClean (in lessonFill) draws the marks bold and says the date as a date; only a lesson table's name column may wrap anywhere. f1291.
+
+- 2026-11-29 · Fixed · Walk-through: a tone mark wrapped round bold or left unclosed still showed its braces; a highlight step drew nothing of its own (its lit rows sat in the table above) and, when its numbers failed the check, two steps fell back to the same generic sentence. Now the marks are cleaned, a highlight step shows its lit rows with their figures under its sentence, and the fallback names them. f1293.
+
+- 2026-11-29 · Fixed · Found building the coloured lesson tables: a lesson table's head counted the whole book ("All contracts you can see · 194 contracts") over a list of 53; a list of agreements or duties now says how many it holds. Two apostrophes in the new Handbook sentence briefly broke js/handbook.js — escaped before commit; caught by the area's tests.
 ## Deep Check round 6 — found, not yet fixed (29 Nov 2026, Before you sign)
 Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 6".
 - R6-1 (Serious): a rule step's stamp is the page's to write (server re-stamps only for a reader without money); srvApprovalDecisionRefusal asks only status/by/at, so an editor deletes the stamp of a stale yes and a stamp-less yes never lapses (srvRuleYesLapsed). Fix: the stamp is the server's — kept from the stored step unless the decision moves, then stamped by the server. (r6-1-stale-yes-revived)
@@ -23307,6 +23312,15 @@ Not proved: their signature over their own unanswered change; approver by name (
 - Left as it was, said to the owner: the page's blank and empty-box rows stay on the page only (the server cannot read the paper as the page draws it); a claimed "fresh check" on CHANGED words still replaces the findings (the server cannot re-run the check itself).
 - Five older tests made signing links on money contracts with no value; they now carry a value (the owner's "Refuse the link" rule).
 
+- 2026-11-29 · Fixed · Two node tests went red on main with Deep Check round 6 (not this branch's): f335 (8) read a 700-character window that the new hold-record guard (R5-15) pushed "Releasing a hold" out of — widened to its region; f133 F-C cleared a planted playbook review with an ordinary save, which srvCheckFactsGuard now rightly refuses to drop, so the review leaked into the next three tests ("unknown tool") — it is taken off the way it was planted (plantContract).
+
+- Fixed (29 Nov 2026, while merging the walk-card colours, PR #1095): about twenty older browser checks built their
+  practice contracts with an ordinary save that set "Signed", or marked the other side's signature from our side, or
+  sent a signing link on a no-money agreement with no value. Deep Check round 6 rightly made the server refuse all
+  three, so the checks failed before they started. Root cause fixed once in the test helpers: `putFixture` plants a
+  signed fixture straight into the store, `plantRecord` plants a record staged inside a page (which then reloads);
+  every affected check uses them, the NDA says no money passes, and round 5's world hands Nandi's signature back to
+  be planted. No app code changed.
 ## Deep Check round 7 — found, not yet fixed (29 Nov 2026, Sign links and the signing route)
 Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 7".
 - R7-1 (Serious): respond asks signerTurn only `if (s.signer_id)`; a signing link bound to nobody (address off the route or none; reshareToLastRecipient and mOpenShareSheet send no signerId) signs out of turn onto no row, and survives a route change (srvFileSignature ticks the next row by typed address when mail is off). Fix: a signing link is bound or refused, at mint and at respond. (r7-1-unbound-link-signs-anyhow, fe-r7-unbound-link-out-of-turn)
@@ -23345,3 +23359,55 @@ Not proved: a review link may request a signing code; same-name signers' badge; 
 - Fixed (auto pilot, the 19 browser checks): sixteen set up a signed contract by a save (refused since R5-2) or ticked the other side's signature from the page (R5-1), or created one in the page — each now PLANTS its signed record (plantContract), as the node tests have since round 5 (alert-me-when, parties-and-contracts-as-drawn, refile-a-contract, home-first, home-prepared-by-copilot, every-door-lands-on-home, duties-map, parties-and-people, agents-do-the-work, chase-many, settings-tabs, sign-links, paper-terms-frozen, desk-comes-back, renewal-decision, round5-new-look via R5_THEY_SIGN, signers-and-party's mark); live-verify's fixture carries a value (R6-7); signers-and-party's legacy no-purpose link is made by emptying its purpose on the row (R7-3).
 - Fixed (found by redline-here-sign-there): R7-6's server comparison read the agreed title line as wording, so a signed copy whose title wore their company read as different; the server marks the title as the page does (outsideAgreedParas' rule). And respond asks "nobody named to sign" before "not bound to a step", so a legacy link gets the plainer sentence.
 - Fixed (found by redline-here-sign-there 8d): the server's comparison of a signed copy could not read a ruled-line blank (the upload panel's blank reader lived only on the page), so a copy whose blanks they filled read as changed words; js/uploadblanks.js now lends upHits and its readers to the server, one reading on both hosts.
+- Fixed (29 Nov 2026, PR #1095): the "you are not named on this contract's signing order" refusal (Deep Check round 7)
+  was written as two joined pieces of text on the server, so the check that every Swedish-translated server sentence
+  really exists (f904) could not find it and failed on main too. The words a person sees were the same; the sentence
+  is now one piece of text, which is what the translation lookup reads.
+
+- Fixed (29 Nov 2026, PR #1095; red on main since Deep Check round 7): a copy signed outside HaTi could not be filed —
+  the server called its words different although the filing screen had just said "Same wording as agreed". The
+  server's own reading lacked two of the page's rules: their company's name beside the document's title is design,
+  and a blank they filled in is an answer, not a change (the blank reader only existed in the browser). Both rules now
+  live once in the shared outside-signing file and the server reads through them; a real changed word is still caught.
+  Test f1297; f389's old control (which described the gap) reversed.
+## Deep Check round 8 — found, not yet fixed (29 Nov 2026, After signing)
+Each has a test that fails on today's code in test/deep-check/ (outside the passing set). Fixes wait for "Deep Check: fix round 8".
+- R8-1 (Serious): the PUT stamps a page-sent sealPrep with srvWordingBasis and srvSealNow seals its html, textHash, firstParty and ver unchecked (also an old page's c.execution taken as the prep). Fix: the server draws the copy itself wherever words are stored; asks: template-drawn papers. (r8-1-page-copy-sealed)
+- R8-2 (Serious): the offPlatform filing keeps the page's execution (html, textHash), hash and sealVersion. Fix: the server writes the outside filing's execution and v3 seal itself; no html. (r8-2-outside-filing-copy)
+- R8-3 (Serious): /distribute reads appUrl and recipients from the body. Fix: srvAppUrl and srvDistRecipients only. (r8-3-distribute-link-host)
+- R8-4 (Medium): c.distribution taken from any save (later-dated wins); srvSendExecutedCopies returns on a stored fully:true. Fix: the receipt is the server's alone (route-only, like dutyTicks). (r8-4-copies-receipt-page-word)
+- R8-5 (Medium): signerPlan off EXECUTED_IMMUTABLE; the lost-signature guard asks !isExecutedRow(prev) only. Fix: freeze the route's ticks and marks once executed. (r8-5-route-after-seal)
+- R8-6 (Medium): branding and parties off EXECUTED_IMMUTABLE (parties off the half-signed freeze too). Fix: add both. (r8-6-sealed-look-and-parties)
+- R8-7 (Medium): signedCopy.text read only by copilotRecordWording and obligationsText; contractFullBody (search, Jambo, Discover) and docBody read redlineText. Fix: one reading of the words of record; asks: the Dossier's paper. (r8-7-words-of-record-unread)
+- R8-8 (Medium): upload.fileHash sealed as written, never measured against upload.fileId's data. Fix: the server measures it. (r8-8-upload-seal-not-the-file)
+- R8-9 (Serious, fresh eyes): a negotiated upload seals as 'file:' with no frozen words; the executed mail attaches the original file. Asks: the sealed copy of an edited upload. (fe-r8-negotiated-upload-seal)
+- R8-10 (Serious, fresh eyes): on a template-drawn paper the last-signature save's own status/hash/execution (no textHash) are stored. Fix: a save never writes a seal; it waits for the server's. (fe-r8-page-seal-stands)
+- R8-11 (Medium, fresh eyes): /distribute takes each recipient's party from the body. Fix: as R8-3. (fe-r8-distribute-addresses)
+- R8-12 (Medium, fresh eyes): runSealCatchUp → srvSealNow sets signedAt/execution.at to the seal's moment. Fix: the signing day is the last signature's. (fe-r8-late-seal-signed-day)
+- R8-13 (Medium, fresh eyes): relation of a sealed amendment unguarded, untrailed. Asks: refuse or record. (fe-r8-sealed-amendment-relation)
+- R8-14 (Medium, fresh eyes): maskContractValues takes value/valueType the seal binds; Verify reads MISMATCH. Fix: Verify for such a reader asks the server. (fe-r8-verify-without-money)
+- R8-15 (Small, fresh eyes): seven after-signing refusals lack srvMsg Swedish patterns. (fe-r8-svenska-after-signing)
+Not proved: typed "fill in" on a signed contract (pdFillGo asks no pd2Sealed); amends/valueSetHere and signatory not frozen; a signature arriving on hold waits for a page; executed mails English only (on purpose); the signed Word file unread.
+
+## Deep Check round 8 — fixed (29 Nov 2026, "Deep Check: fix round 8, go with your recommendations")
+- Fixed R8-1: where words are stored the server draws the sealed copy itself (srvDrawSealPrep, srvStoredWords); a page's copy is kept only on a paper built from a template (srvPagePrep: made safe, its fingerprint, our name and its version the server's; `src` keeps a stale copy stale). Owner's ruling taken as recommended: the page's drawing stays for template papers, re-checked by the server.
+- Fixed R8-2: filing a copy signed outside HaTi — its execution, the file's fingerprint (measured) and the v3 seal are written by the server (srvSealString's v3 branch); no frozen copy kept.
+- Fixed R8-3, R8-11: Send again mails only the record's people (srvDistRecipients), each on their own side, with this server's address (srvAppUrl).
+- Fixed R8-4: the copies' receipt and its trail line are the server's alone (Send again files them; a save keeps the stored one); the page writes no "Distributed" line on a server.
+- Fixed R8-5, R8-6, R8-13: an executed record also freezes its look, who it is between (names, sides, roles — never addresses), its steps' ticks and marks (srvStepsSigned), and its kind and parent once filed under one (owner's ruling: refuse).
+- Fixed R8-7: the words of record (signedCopy.text) are read by search, Jambo, Discover, the one search's passages (hsWordingOf) and drawn as the paper on a signed record (docBody). Owner's ruling: the paper shows the signed words.
+- Fixed R8-8: an upload sealed as its file binds the fingerprint of the stored file, measured at the seal (the bytes on the record first).
+- Fixed R8-9: a negotiated upload seals its agreed words (execution.sealsWords; srvUploadSealsWords reads the stored file's own words, else any accepted change or fill); the executed mail sends the sealed copy; sealString and Verify read it the same way. Owner's ruling: the sealed copy is the agreed words.
+- Fixed R8-10: a save never writes a seal — a record not yet executed keeps its stored seal fields, a Signed status the server did not seal goes back, with "Seal waiting" where every signature is in.
+- Fixed R8-12: a late seal keeps the day of the last signature (execution.signedOn, signedAt).
+- Fixed R8-14: a reader without money gets the server's check of the record half of Verify (_sealRecordOk).
+- Fixed R8-15: eight after-signing refusals in Swedish.
+- Fresh eyes on the fixes found six, all fixed: the server's own drawing dropped the look worn and the signer's clock (kept from the page's copy, else the stream's or company's look); a negotiated upload was still sealed as its file on the page's real path; the one search's passages still read the agreed words; an upload kept on the record was sealed on the page's fingerprint; a signed amendment relabelled in two saves; the password-reset link (and the new-user and reset mails) took their address from the request's Host.
+- Fixed on the way: f133 had been red on main since round 6 — its cleanup saved the standards review off MK-B2, which only the server may now do; it plants it instead.
+- Re-pointed: f580 (1) (the page's copy over stored words is not sealed), f72, f55, f1288 fe2 (Send again mails the record's people, with this server's address).
+- Left as is, said to the owner: on a paper built from a template the sealed words are still the page's drawing (now checked and fingerprinted by the server); an unlinked or re-filed signed paper is refused, so a signed paper filed under the wrong agreement needs an admin to fix it by hand.
+
+- Fixed (29 Nov 2026, owner: "Yes, show them cleaned"): contracts filed before file names were cleaned still showed
+  web-link spelling ("Supply%20Agreement") on every screen. They are now shown as words wherever a contract arrives in
+  the app, and the stored name is never rewritten — the save puts its original spelling back unless someone renamed
+  it. Emails and Jambo's own answers, which the server writes, still use the stored spelling (told to the owner).

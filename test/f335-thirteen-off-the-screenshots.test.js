@@ -299,8 +299,8 @@ describe('f335 (8) — a hold is a per-person grant, and it is on the row menu',
   });
   test('BOTH DIRECTIONS — lifting a freeze anyone could lift is worth nothing', () => {
     const at = SERVER.indexOf('const was = !!(prev && prev.hold && prev.hold.at);');
-    /* RE-POINTED 29 Nov 2026: Deep Check R5-15's own refusal (a hold rewritten) sits between, so the region is wider */
-    assert.match(SERVER.slice(at, at + 1200), /now\s*\?[\s\S]{0,400}:\s*'Releasing a hold/,
+    /* RE-POINTED 29 Nov 2026: Deep Check R5-15 put the hold's own-record guard above this ternary, so the region is wider */
+    assert.match(SERVER.slice(at, at + 1400), /now\s*\?[\s\S]{0,400}:\s*'Releasing a hold/,
       'setting and releasing each get their own sentence');
   });
   test('the column, the field and the admin-only list', () => {

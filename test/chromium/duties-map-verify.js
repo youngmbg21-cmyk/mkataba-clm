@@ -20,7 +20,7 @@
    Run: node test/chromium/duties-map-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, plantContract } = require('../helpers');
+const { startHati, putFixture, seedWorkspace } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -42,8 +42,7 @@ const BOOK = [['MK-D0', 0], ['MK-D1', 1], ['MK-D9', 9]];
 (async () => {
   const h = await startHati();
   const W = await seedWorkspace(h, { approvalRules: [] });
-  /* a signed record is planted (Deep Check R5-2: a save never SAYS signed; this check is not about the signing) */
-  for (const [id, n] of BOOK) await plantContract(h, W.admin, contract(id, n));
+  for (const [id, n] of BOOK) await putFixture(h, W.admin, contract(id, n));
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errors = [];
   try {

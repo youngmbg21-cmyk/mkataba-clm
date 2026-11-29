@@ -480,16 +480,17 @@ describe('F-C — the panel and the chat read the same review', () => {
 
   test('the verdict list is bounded and the omission is counted', async () => {
     const many = Array.from({ length: 55 }, (_, i) => ({ category: 'Cat ' + i, status: 'aligned' }));
-    await put('MK-B2', { playbook: { ...REVIEW, verdicts: many } });
+    /* planted, and taken off again the same way: a stored standards review is the server's to write (Deep Check R6-5), so a
+       save neither puts one on nor takes it off — the old cleanup left this one on MK-B2 for the tests below */
+    const seenB2 = await W.admin.json('/api/contracts/MK-B2');
+    await plantContract(h, W.admin, { ...seenB2, playbook: { ...REVIEW, verdicts: many } });
     ai.reset();
     ai.script(toolCall('get_contract', { id: 'MK-B2' }), deliver({ answer: 'ok', citations: [] }));
     await ask(W.admin, 'what does MK-B2 say?');
     const r = lastToolResult(ai.calls[1]).standardsReview;
     assert.equal(r.verdicts.length, 40, 'bounded like the negotiation block beside it');
     assert.equal(r.verdictsOmitted, 15, 'and what was left out is a number, never a silent trim');
-    /* planted: since Deep Check R6-5 the standards review is the server's — a save that drops it keeps the stored
-       one — so the clean-up plants the record as it was (the document it was given stays) */
-    { const seen = await W.admin.json('/api/contracts/MK-B2'); await plantContract(h, W.admin, { ...seen, playbook: null }); }
+    { const k = await W.admin.json('/api/contracts/MK-B2'); delete k.playbook; await plantContract(h, W.admin, k); }   // the document it was given stays
   });
 
   test('the review that travels carries no figure and no colleague', () => {

@@ -24,7 +24,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, plantContract } = require('../helpers');
+const { startHati, seedWorkspace, plantRecord } = require('../helpers');
 
 const SHOTS = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'renewal-decision');
 /* A harness may PREFER this sandbox's browser; it may not REQUIRE it. Override,
@@ -57,27 +57,37 @@ const check = (name, pass, detail) => {
     await page.waitForTimeout(3500);
 
     const id = await page.evaluate(() => (state.contracts.find(x => x.status !== 'Declined') || state.contracts[0]).id);
-    /* THE SIGNED FIXTURE IS PLANTED ON THE SERVER (Deep Check R5-2: a save never SAYS signed, so a record signed only in
-       the page refused the decision's own save and the card vanished on the refetch); the page then opens it */
-    { const admin = h.client('plant');
-      await admin.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
-      const me = (await admin.json('/api/bootstrap')).me;
-      const iso = d => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
-      const c = await admin.json('/api/contracts/' + id); delete c._v;
-      c.status = 'Signed'; c.execution = { at: new Date().toISOString(), by: 'Amina Otieno' };
-      c.expiry = iso(150);
-      c.metadata = Object.assign({}, c.metadata, { expiryDate: iso(150), noticePeriodDays: 90, renewalType: 'auto-renew',
-        confidence: Object.assign({}, (c.metadata || {}).confidence, { noticePeriodDays: 'high' }) });
-      c.owner = { id: me.id, name: me.name };
-      await plantContract(h, admin, c); }
     await page.evaluate(i => openWorkspace(i, { room: true }), id);
     await page.waitForTimeout(2200);
     /* SET THE FIXTURE ON THE LOADED RECORD, not before — opening the room
        re-fetches the whole contract and would replace anything written first.
        The owner is a REAL member, because renewalNoticeTo resolves an owner to
        somebody with an address and a name matching nobody reaches nobody. */
-    /* (the fixture is the planted record above; the page's own copy is not re-stamped — a new execution time on a signed
-       record is a change the server refuses, which threw the decision's save away) */
+    const staged = await page.evaluate(i => {
+      const iso = d => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+      const c = state.contracts.find(x => x.id === i);
+      c.status = 'Signed';
+      c.execution = { at: new Date().toISOString(), by: 'Amina Otieno' };
+      c.expiry = iso(150);
+      c.metadata = c.metadata || {};
+      c.metadata.expiryDate = iso(150);
+      c.metadata.noticePeriodDays = 90;
+      c.metadata.renewalType = 'auto-renew';
+      c.metadata.confidence = c.metadata.confidence || {};
+      c.metadata.confidence.noticePeriodDays = 'high';
+      const us = (typeof getUsers === 'function') ? (getUsers() || []) : [];
+      const me = us.find(u => /admin@/.test(u.email || '')) || us[0] || {};
+      c.owner = { id: me.id, name: me.name };
+      return JSON.parse(JSON.stringify(c));
+    }, id);
+    /* PLANTED, then read back (Deep Check R6, 29 Nov 2026): a save can no longer make a contract Signed —
+       only signing does — so the signed fixture goes straight into the store, and the page reloads and
+       reopens the room on the stored record (an in-memory flip would be refused by every later save). */
+    await plantRecord(h, staged);
+    await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.evaluate(i => openWorkspace(i, { room: true }), id);
+    await page.waitForTimeout(2200);
     /* away and back so the Overview repaints off the fixture — via History
        since 11 Oct 2026 (the Document tab is gone, owner) */
     /* RE-POINTED 14 Oct 2026 (the one-page Home plan, stage 5): the History

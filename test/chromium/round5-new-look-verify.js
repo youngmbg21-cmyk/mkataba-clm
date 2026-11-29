@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 const { startHati } = require('../helpers');
-const { seedRound5, R5_IN_PAGE, R5_THEY_SIGN } = require('../round5-world');
+const { seedRound5, R5_IN_PAGE, r5PlantSigned } = require('../round5-world');
 
 const OUT = process.env.ROUND5_SHOTS || path.join(__dirname, 'shots', 'round5-new-look');
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -31,7 +31,7 @@ const txt = (page, sel) => page.evaluate(s => { const e = document.querySelector
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati();
-  const R5W = await seedRound5(h);
+  await seedRound5(h);
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 780 } });
   page.on('pageerror', e => console.log('PAGE ERROR', String(e).slice(0, 200)));
@@ -40,8 +40,8 @@ const txt = (page, sel) => page.evaluate(s => { const e = document.querySelector
   await page.fill('#li-email', 'admin@example.co.ke'); await page.fill('#li-pass', 'adminpassword1'); await page.click('#li-go');
   await until(page, () => typeof caGo === 'function' && typeof currentUser === 'function' && !!currentUser() && typeof getContract === 'function' && !!getContract('MK-A2'), null, 40000);
   await page.evaluate(async () => { await stPrefSet('newLook', true); newLookApply(); });
-  await page.evaluate(R5_IN_PAGE);
-  await R5_THEY_SIGN(h, R5W.admin, page);
+  await r5PlantSigned(h, page, await page.evaluate(R5_IN_PAGE));
+  await page.evaluate(async () => { await stPrefSet('newLook', true); newLookApply(); });
 
   /* 1 · Approvals */
   try {
