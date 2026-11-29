@@ -299,7 +299,7 @@ describe('F218 — the guards compare like with like', () => {
        Anchored on the guard's own closing refusal instead. Every claim below is
        unchanged; only what counts as "the guard" is now read off the code rather
        than guessed. */
-    const gStart = srv.indexOf('if (signCapOn() && req.user.role !==');
+    const gStart = srv.indexOf('function srvSignCapRefusal(');   /* the one reading since Deep Check R6-4 */
     const gEnd = srv.indexOf('contractValue', gStart);
     const guard = srv.slice(gStart, gEnd > gStart ? gEnd + 200 : gStart + 6000);
     /* CLAIM REVERSED IN PLACE (launch audit, 21 Aug 2026). This pinned the exact

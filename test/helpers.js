@@ -634,6 +634,20 @@ async function plantContract(h, client, contract) {
   const v = full._v; delete full._v;
   return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract: full, baseVersion: v } });
 }
-module.exports = { plantContract, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+/* ---- BOTH SIDES NAMED BEFORE A SIGNATURE OF OURS (Deep Check R6-3, owner's ruling 29 Nov 2026) ----
+   The server refuses our signature until the signing route names a signer on each side (the page always did), and
+   a paper signed by one side alone never seals. A test that signs by a save and is not about the route gives the
+   contract one with this — both rows UNSIGNED, so ticking or not ticking ours stays the test's own act. Leaves a
+   route that already names both sides as it is. */
+function bothSidesNamed(full, us = {}) {
+  const plan = Array.isArray(full.signerPlan) ? full.signerPlan.filter(Boolean) : [];
+  const ours = plan.some(x => x.party !== 'counterparty'), theirs = plan.some(x => x.party === 'counterparty');
+  if (ours && theirs) return full;
+  full.signerPlan = plan.concat(ours ? [] : [{ id: 'sg-us-both', party: 'internal', order: 1, name: us.name || 'Unrestricted Legal',
+    email: us.email || 'everything@example.co.ke', ...(us.memberId ? { memberId: us.memberId } : {}), signed: false }])
+    .concat(theirs ? [] : [{ id: 'sg-cp-both', party: 'counterparty', order: 2, name: 'Grace Njeri', email: 'grace@client.co.ke', signed: false }]);
+  return full;
+}
+module.exports = { bothSidesNamed, plantContract, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

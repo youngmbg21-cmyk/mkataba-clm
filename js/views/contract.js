@@ -6080,15 +6080,28 @@ function paperTermsFrozen(c){
     : ((Array.isArray(c.signatures) && c.signatures.length) || (c.signerPlan||[]).some(x=>x&&x.signed))); }
   catch(_){ return false; }
 }
+/* ---- AND THE VALUE FREEZES AT THE FIRST SIGNATURE ON EVERY PAPER (Deep Check R6-7, owner's ruling 29 Nov 2026) ----
+   A value raised after the first signature was asked no approval rule (the rules are asked before signing starts):
+   the deal's value is now fixed from the first signature until the route is restarted, whatever the paper. The
+   server's twin: SIGNED_VALUE_FROZEN, PUT /api/contracts/:id. */
+function valueFrozenAtSigning(c){
+  if(!c || c.status==='Signed' || (c.execution && c.execution.html)) return false;
+  try{ return !!(window.negoAnySignature ? window.negoAnySignature(c)
+    : ((Array.isArray(c.signatures) && c.signatures.length) || (c.signerPlan||[]).some(x=>x&&x.signed))); }
+  catch(_){ return false; }
+}
+/* the one question every Key terms box asks: is this term fixed now? */
+function paperTermFrozen(c,k){
+  return (PAPER_TERM_KEYS.includes(k) && paperTermsFrozen(c)) || (k==='value' && valueFrozenAtSigning(c));
+}
 /* A printed term that has frozen: the read-out says so on its hover. */
 function paperTermFrozenRead(c,k,read){
-  if(!(PAPER_TERM_KEYS.includes(k) && paperTermsFrozen(c))) return read;
+  if(!paperTermFrozen(c,k)) return read;
   return `<span title="${esc(i18t('ov_paper_frozen'))}">${read}</span>`;
 }
 function ktTermsRowsHtml(c,opts={}){
   const ed=!!opts.editable;
-  const frozen=paperTermsFrozen(c);
-  const edK=k=>ed && !(frozen && PAPER_TERM_KEYS.includes(k));
+  const edK=k=>ed && !paperTermFrozen(c,k);
   /* ---- ONE ROW BUILDER, TWO SECTIONS (16 Sep 2026) ----
      The Overview splits these rows between two named sections: the deal (what
      was agreed) and the record (who it is with and where it is filed). They are
@@ -7255,7 +7268,7 @@ function ktFieldCell(c,k,edit,marks){
   if(k==='value'&&typeof canViewValues==='function'&&!canViewValues()) return null;
   /* A PRINTED TERM THAT HAS FROZEN IS NOT A BOX (27 Sep 2026) — see
      paperTermsFrozen. Its read-out says why on the hover. */
-  const frozenTerm=PAPER_TERM_KEYS.includes(k) && paperTermsFrozen(c);
+  const frozenTerm=paperTermFrozen(c,k);
   if(frozenTerm) edit=false;
   const m=(c&&c.metadata)||{};
   const R=ktFactReads(c);
@@ -10464,7 +10477,7 @@ function detBasicsHtml(c, opts){
   const cellHtml = k => { const cell = ktFieldCell(c, k, may, null); return cell ? cell[1] : ''; };
   /* A PRINTED TERM THAT HAS FROZEN IS NOT A BOX (paperTermsFrozen, 27 Sep
      2026): who we are and the other party are read-outs saying why. */
-  const frozen = k => PAPER_TERM_KEYS.includes(k) && paperTermsFrozen(c);
+  const frozen = k => paperTermFrozen(c,k);
   const readOut = (k, v) => frozen(k) ? paperTermFrozenRead(c, k, esc(v||'')) : esc(v||'');
   /* ONLY WHAT THE PAPER NEEDS (owner, 13 Oct 2026: "this area is only
      supposed to be used to fill in the blanks needed on the paper, the rest
@@ -19778,7 +19791,7 @@ function distributionPanelHtml(c){
 
 
 
-Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold,signApprovalRowWhy,docReadLongSplit,DOC_READ_LONG_WORDS,DOC_READ_RUN_MIN,docThreadHomeMarks,TH_HOSTS,thHomeLive,ovRenewTermDoorHtml,ovRenewTermAsk,ctTheirEmail,ctSetTheirEmail,PAPER_TERM_KEYS,paperTermsFrozen,paperTermFrozenRead,paintOverviewDocs,ktDocsRowsHtml,ktDocsSummary,roomHeadRefresh,
+Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold,signApprovalRowWhy,docReadLongSplit,DOC_READ_LONG_WORDS,DOC_READ_RUN_MIN,docThreadHomeMarks,TH_HOSTS,thHomeLive,ovRenewTermDoorHtml,ovRenewTermAsk,ctTheirEmail,ctSetTheirEmail,PAPER_TERM_KEYS,paperTermsFrozen,paperTermFrozenRead,paperTermFrozen,valueFrozenAtSigning,paintOverviewDocs,ktDocsRowsHtml,ktDocsSummary,roomHeadRefresh,
   /* TWO COPIES OF ONE CONTRACT (25 Sep 2026): the sheet's builders and the
      signing copy's controls. The other side's signing link draws the signing
      copy through signCopySheetHtml, so it must be on this list — a name read

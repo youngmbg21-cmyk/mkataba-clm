@@ -174,6 +174,9 @@ test('f226 — the freeze is the WORDING only; the contract still works', async 
   await plantContract(h, admin, { id: 'MK-FZ2', name: 'Supply agreement', status: 'Under Review',
     counterparty: 'Kabras Sugar', folder: 'commercial',
     redlineText: '<h2>1. Payment</h2><p>Sixty days.</p>', obligations: [],
+    /* both sides named (Deep Check R6-3): theirs signed, ours still to sign */
+    signerPlan: [{ id: 'r1', party: 'counterparty', order: 1, name: 'Grace Njeri', email: 'grace@kabras.example', signed: true },
+      { id: 'r2', party: 'internal', order: 2, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false }],
     signatures: [{ name: 'Grace Njeri', email: 'grace@kabras.example', at: new Date().toISOString(),
       method: 'email one-time code', party: 'counterparty', verified: true }] });
   const c = await admin.json('/api/contracts/MK-FZ2');

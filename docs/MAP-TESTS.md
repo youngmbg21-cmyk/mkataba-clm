@@ -487,6 +487,8 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - 21 Oct 2026 (overnight): the-road-as-drawn-verify 14b/14c (the head and the road's first stop never give two totals: "n of the N").
 - f308, f311, f319, f353, f909, f915, f676, f712, f752, f754, signing-flow, sign-beside-the-paper, the-road, the-road-as-drawn, two-copies verify.
 
+- DEEP CHECK ROUND 6 (29 Nov 2026): f1292-deep-check-* (R6-1 … R6-9 and fresh eyes), each red at the parent. Older tests that signed with one side named, or over an open change, now name both sides (`bothSidesNamed` in test/helpers.js) or plant the record; f580 (5) and f408 (4) reversed by the owner's rulings.
+
 ## A LINK LANDS ON WHAT YOU CAME TO DO
 - f445, approval-before-signing-verify 4L.
 

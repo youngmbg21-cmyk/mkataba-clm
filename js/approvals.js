@@ -20,7 +20,8 @@ function approvalRules(){
 function saveApprovalRules(rules){ state.settings=state.settings||{}; state.settings.approvalRules=rules; delete state.settings.approval; saveSettings(); }
 
 function contractForeignLaw(c){
-  const fromScan=(c.scan&&(c.scan.findings||[]).some(f=>f.id==='t-law'&&!(c.scan.dismissed||[]).includes('t-law')));
+  /* dismissed or not (Deep Check R6-8, twin srvForeignLaw): a dismissal hides a finding from the risk list, the rule asks its approver */
+  const fromScan=(c.scan&&(c.scan.findings||[]).some(f=>f&&f.id==='t-law'));
   const fromPb=(c.playbook&&(c.playbook.verdicts||[]).some(v=>v.category==='Governing law'&&v.status==='deviation'));
   return !!(fromScan||fromPb);
 }

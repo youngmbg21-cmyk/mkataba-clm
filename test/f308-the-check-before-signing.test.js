@@ -363,6 +363,9 @@ describe('f308 (5b) — the server is the wall', () => {
       id: ID, name: 'Signing wall fixture', counterparty: 'Nordkust Industri AB',
       folder: 'dist', status: 'Under Review', fields: {}, metadata: {}, audit: [], rounds: [],
       versions: [], signatures: [], comments: [], changes: [], obligations: [],
+      /* both sides named before a signature (Deep Check R6-3) */
+      signerPlan: [{ id: 'sg-us', party: 'internal', order: 1, name: 'Amina Otieno', email: 'admin@example.co.ke', signed: false },
+        { id: 'sg-cp', party: 'counterparty', order: 2, name: 'Their MD', email: 'md@nordkust.se', signed: false }],
       value: 100000, valueType: 'estimated' } } });
   });
   after(async () => { await h.stop(); });
@@ -408,8 +411,9 @@ describe('f308 (5b) — the server is the wall', () => {
     /* AND A FOURTH DOOR, 4 Oct 2026 (f463): issuing a signing link at
        POST /api/shares asks it too, so a link is never minted that its own
        signature would be refused on. */
-    assert.equal((SERVER.match(/signCheckRefusal\(/g) || []).length, 5,
-      'declared once and asked at the in-app save, at the counterparty\'s respond route, at the handover and at the signing link');
+    /* AND A FIFTH, 29 Nov 2026 (Deep Check R6-6): their signature entered from a pasted response code */
+    assert.equal((SERVER.match(/signCheckRefusal\(/g) || []).length, 6,
+      'declared once and asked at the in-app save, at the counterparty\'s respond route, at the handover, at the signing link and at a pasted code');
     assert.match(SERVER, /if \(act === 'hand'\)[\s\S]{0,1600}signCheckRefusal\(c\)/,
       'and the handover asks it before anything leaves');
   });

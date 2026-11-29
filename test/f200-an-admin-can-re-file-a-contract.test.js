@@ -34,7 +34,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { startHati, seedWorkspace, FOLDER_A, FOLDER_B } = require('./helpers');
+const { startHati, seedWorkspace, FOLDER_A, FOLDER_B, plantContract } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -142,7 +142,8 @@ describe('f200 — an admin can', () => {
    ============================================================ */
 describe('f200 — D-1: an executed contract is still filed somewhere', () => {
   before(async () => {
-    await put(W.admin, contract('MK-MV-SIGNED', FOLDER_A, {
+    /* planted as signed (a save no longer makes a record executed by saying so, nor with one side's mark alone) */
+    await plantContract(h, W.admin, contract('MK-MV-SIGNED', FOLDER_A, {
       status: 'Signed', signedAt: '2026-08-05T09:00:00.000Z', hash: 'abc123',
       signatures: [{ name: 'Amina Otieno', at: '2026-08-05T09:00:00.000Z', method: 'session-authenticated' }],
       execution: { at: '2026-08-05T09:00:00.000Z' },

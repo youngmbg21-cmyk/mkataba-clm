@@ -89,8 +89,13 @@ describe('f408 — the terms a record-drawn paper prints freeze with it', () => 
 
   test('f408 (4) CONTROL: with STORED wording, and before anybody signs, Key terms stay open', async () => {
     const stored = await make({ redlineText: '<h1>SUPPLY</h1><p>The Supplier shall supply.</p>', format: 'rich' });
-    assert.equal((await save(stored, { counterparty: 'Someone Else AB', value: 1 })).status, 200,
+    assert.equal((await save(stored, { counterparty: 'Someone Else AB' })).status, 200,
       'the stored wording is the paper, and its own freeze is unchanged');
+    /* REVERSED IN PART (Deep Check R6-7, owner's ruling 29 Nov 2026): the deal's VALUE is fixed from the first signature
+       on every paper — a value moved between two signatures was asked no approval rule */
+    const v = await save(stored, { value: 1 });
+    assert.equal(v.status, 409, 'the value is fixed once anyone has signed');
+    assert.ok(v.json.immutable.includes('value'));
     const unsigned = await make({ signerPlan: BASE().signerPlan.map(s => ({ ...s, signed: false, signedAt: undefined })) });
     assert.equal((await save(unsigned, { counterparty: 'Someone Else AB', value: 1 })).status, 200, 'nobody has signed');
   });
