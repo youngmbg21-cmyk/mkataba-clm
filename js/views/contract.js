@@ -11499,7 +11499,9 @@ function wordTrackedFile(c,opts){
    (shareAuthorOf, R3-9). A view of the record, never written back; the integrity check still runs on the record. */
 function wordHistoryOutward(c,hiddenIds){
   const skip=new Set((hiddenIds||[]).map(String));
-  const fix=ch=>{ if(!ch) return ch; const o={ ...ch, author:(window.shareAuthorOf?shareAuthorOf(ch, ch.author):ch.author) }; delete o.resolvedBy; return o; };
+  /* our aside on our own change (`note`) is ours; their note on theirs travels back (buildSharePayload's rule) */
+  const fix=ch=>{ if(!ch) return ch; const o={ ...ch, author:(window.shareAuthorOf?shareAuthorOf(ch, ch.author):ch.author) }; delete o.resolvedBy;
+    if(o.authorSide!=='counterparty') o.note=null; return o; };
   const keep=ch=>ch && !skip.has(String(ch.id));
   const neg=c.negotiation?{ ...c.negotiation, rounds:(Array.isArray(c.negotiation.rounds)?c.negotiation.rounds:[]).map(r=>({ ...r, changes:(Array.isArray(r&&r.changes)?r.changes:[]).filter(keep).map(fix) })) }:c.negotiation;
   return { ...c, audit:[], negotiation:neg, changes:(Array.isArray(c.changes)?c.changes:[]).filter(keep).map(fix) };
@@ -11574,7 +11576,9 @@ function wordCommentsOf(c,side,wo){
   const opts={side,messages:Array.isArray(msgs)?msgs.filter(m=>m&&m.side!=='adviser'):msgs};
   const theirs=(window.partiesMulti&&window.partiesTheirs&&partiesMulti(c))?(partiesTheirs(c)||[]):[];
   const want=String((wo&&wo.partyId)||'').trim();
-  const room=theirs.length>1?('p:'+String((theirs.find(p=>String(p.id)===want)||theirs[0]).id)):'external';
+  /* THEIR SEAT reads only its own room already (the server scopes what their page is served): the outside room as is */
+  const ownSeat=side==='counterparty'||!!(window.PORTAL_MODE);
+  const room=(!ownSeat&&theirs.length>1)?('p:'+String((theirs.find(p=>String(p.id)===want)||theirs[0]).id)):'external';
   const out=[];
   const quoteOf=ch=>{
     const ops=Array.isArray(ch&&ch.ops)?ch.ops:[];

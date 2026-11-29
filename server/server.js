@@ -9953,7 +9953,7 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
       body: { type: 'string', description: 'The whole email: greeting, what is needed as a numbered list (each with the clause it is for where one is known), a closing line and the sender\'s name.' },
       used: { type: 'array', items: { type: 'integer' }, description: 'The numbers of the listed items the email asks for.' } }, required: ['subject', 'body', 'used'] } };
   const list = items.map((x, i) => `${i + 1}. ${x.what}${x.where ? ' — ' + x.where : ''}`).join('\n');
-  const prompt = `${AI_GOVERNANCE_RULE}\n\nWrite an email from ${me || 'the person'}${c.party ? ' of ' + c.party : ''} to ${contact || 'their contact'}${them ? ' at ' + them : ''}, the other side of the agreement "${String(c.name || '').slice(0, 200)}". It goes to the other side: say nothing about our internal positions, limits, notes or reviews.\n`
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nWrite an email from ${me || 'the person'}${c.party ? ' of ' + c.party : ''} to ${contact || 'their contact'}${them ? ' at ' + them : ''}, the other side of the agreement "${String(srvTheirNameOf(c.id, c.name) || '').slice(0, 200)}". It goes to the other side: say nothing about our internal positions, limits, notes or reviews.\n`
     + `\nWhat ${me || 'the person'} needs from them, in their own words: "${said}"\n`
     + (items.length ? `\nWhat the agreement still waits for (match the person's words to these where they fit, and name the clause; ask only for what the person asked for):\n${list}\n${all.length > items.length ? `(${all.length - items.length} more not shown.)\n` : ''}` : '\nThe agreement lists nothing it still waits for; ask for what the person said.\n')
     + '\nWrite plainly and politely, short. Invent no figure, date, deadline, name or promise the person did not give: write a by-date ONLY if the person gave one.'
@@ -13612,7 +13612,7 @@ const DEAL_STAGE_WORDS = { arrive: 'Arrive', read: 'Read', fill: 'Fill', nego: '
 function dealPageDrawnHtml(c, D, org) {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
   const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
-  const P = dpPage(c, D);
+  const P = dpPage(c, D, { shared: true });
   const dot = st => st.state === 'done' ? 'background:#1D1D1F;border:1.5px solid #1D1D1F' : st.state === 'now' ? 'background:#fff;border:2px solid #8A5A0A' : 'background:#fff;border:1.5px solid #C7C7CC';
   const sub = st => st.k === 'arrive' ? day(st.at) : st.k === 'nego' && st.state === 'now' ? ['round ' + st.round, st.move ? st.move + '’s move' : ''].filter(Boolean).join(' · ') : st.state === 'done' && st.k !== 'read' ? 'done' : '';
   const stg = P.stages.map(st => `<td style="text-align:center;vertical-align:top;width:16.6%"><div style="width:14px;height:14px;border-radius:50%;margin:0 auto 8px;${dot(st)}"></div>
@@ -18235,11 +18235,15 @@ async function srvDistributeTo(c, recipients, appUrl) {
       : '';
     const k = (external && coded) ? { ...c, name: coded } : c;
     const subject = subjectOf(k);
+    /* the file they get is named by the deal's reference, never its real name, where the deal has a code (R3-7) */
+    const att = (attachment && external && coded)
+      ? { ...(executedAttachment(k) || attachment), filename: `${contractRef(c)} — executed${(String(attachment.filename).match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0]}` }
+      : attachment;
     const body = st.fully
       ? `Hello${r.name ? ' ' + r.name : ''},\n\n` +
         srvExecutedSentence(k) +
         `This message confirms your copy for safe keeping — a master copy is retained in HaTi.\n\n` +
-        (attachment ? `Your copy of the fully executed contract is attached to this email (${attachment.filename}).\n\n` : '') +
+        (att ? `Your copy of the fully executed contract is attached to this email (${att.filename}).\n\n` : '') +
         `Document seal (SHA-256):\n${seal}\n\n` +
         doorLine +
         `This is an automated notice from HaTi CLM.`
@@ -18254,7 +18258,7 @@ async function srvDistributeTo(c, recipients, appUrl) {
     const drawnHtml = (external && outsideLookOn()) ? smTextLetterHtml(body, { drop: ['This is an automated notice from HaTi CLM.'], sign: { org: ourOrg } }) : null;
     const sent = await sendEmail(email, subject, body,
       st.fully ? `executed copy: ${c.id}` : `part-signed notice: ${c.id}`,
-      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(attachment ? { attachments: [attachment] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
+      { ...(external ? { replyTo: mailReplyFor(null, null, c) } : {}), ...(att ? { attachments: [att] } : {}), ...(drawnHtml ? { html: drawnHtml } : {}) });
     /* Say what actually happened to each message. 'sent' used to stand for
        every non-delivered outcome, so a provider refusal and a not-configured
        outbox both wore a green light. Delivered / outbox / failed now, with
@@ -21028,7 +21032,9 @@ function srvThreadsForShare(p, s) {
     const roomOf = m => { const w = String((m && m.partyId) || '').trim(); return (w && known.has(w)) ? w : sc.firstPartyId; };
     for (const x of ch) {
       if (!x || !Array.isArray(x.thread)) continue;
-      x.thread = x.thread.filter(m => roomOf(m) === sc.partyId).map(m => { const { partyId, ...rest } = m; void partyId; return rest; });
+      /* an untagged note is kept: a copy built before the room tag was filtered for its own link by the browser, and a
+         contract with one outside party has one room */
+      x.thread = x.thread.filter(m => !(m && m.partyId) || roomOf(m) === sc.partyId).map(m => { const { partyId, ...rest } = m; void partyId; return rest; });
     }
   } catch (_) {}
   return p;
