@@ -2146,7 +2146,7 @@ function regFolderSays(book, r){
     out.push({ kind:'date', say, src:[refOf(c), Q.sec, days<=RFP_SOON_DAYS?day:''].filter(Boolean).join(' · '), quote:Q.quote,
       acts:[{ attr:`data-rfp-open="${esc(c.id)}"${Q.quote?` data-rfp-quote="${esc(Q.quote)}"`:''}`, label:i18t('rfp_say_open') }] }); }
   /* 3 · what the sum left out: no rate on file is said with its currency and its one door, never guessed */
-  if(r.noRate){ const out0=book.filter(c=>{ try{ return !(typeof fxIsPay==='function'&&fxIsPay(c))&&typeof fxHome==='function'&&!!fxHome(c).missing; }catch(_){ return false; } });
+  if(r.noRate){ const fig=regFolderFig(book), out0=book.filter(c=>!!fig(c).missing);
     const codes=Array.from(new Set(out0.map(c=>{ try{ return fxHome(c).code; }catch(_){ return ''; } }).filter(Boolean)));
     const admin=typeof isAdmin==='function'&&isAdmin();
     out.push({ kind:'money', n:out0.length, codes:codes.join(', '), say:i18tn('rfp_say_norate', out0.length, { n:out0.length, sum:r.val!=null?fmtMoneyShort(r.val):'', codes:codes.join(', ') }),
@@ -2193,8 +2193,10 @@ function regGlanceEnds(book){
 /* WHERE A FOLDER'S MONEY IS: each contract's value in the home currency, the largest first; pay and a value with no rate
    add nothing (fxCounted's rule), so the bars and the folder's sum say the same */
 function regGlanceMoney(book){
-  return book.map(c=>{ let h=null; try{ h=typeof fxHome==='function'?fxHome(c):{ v:Number(c.value)||0 }; }catch(_){ h=null; }
-    return (!h||h.missing||(typeof fxIsPay==='function'&&fxIsPay(c)))?null:{ c, v:Number(h.v)||0 }; }).filter(x=>x&&x.v>0).sort((a,b)=>b.v-a.v);
+  /* the folder sum's own reading (regFolderFig: a private stream's money only on its own tile, R2-8) */
+  const fig=regFolderFig(book);
+  return book.map(c=>{ const h=fig(c);
+    return (!h||h.missing)?null:{ c, v:Number(h.v)||0 }; }).filter(x=>x&&x.v>0).sort((a,b)=>b.v-a.v);
 }
 function regGlanceMonthWord(ym, long){
   try{ return new Date(ym+'-15T12:00:00Z').toLocaleDateString((typeof langLocale==='function')?langLocale():undefined, long?{ month:'long', year:'numeric', timeZone:'UTC' }:{ month:'short', timeZone:'UTC' }); }catch(_){ return ym; }
@@ -3900,15 +3902,28 @@ function ctfDockAgain(){ ctfFaceSync(); if (typeof window.renderIntelDock === 'f
 const CTF_WORDS = { sign:'ctf_n_sign', approval:'ctf_n_approval', details:'ctf_n_details', review:'ctf_n_review', note:'ctf_n_note', suggest:'ctf_n_suggest', look:'ctf_n_look', refused:'ctf_n_refused', quiet:'ctf_n_quiet', join:'ctf_n_join' };
 /* a door asking for a stage (regGoFiltered({stage})) shows that list, never the Folders with the stage out of sight (#762) */
 function regFoldersOn(R){ return regHome() && typeof window.newLookOn === 'function' && newLookOn() && _ctFolders && (!R.type || R.type === 'all') && !R.only && !(R.stage && R.stage !== 'all') && R.view !== 'archived' && !String((state.reg && state.reg.query) || '').trim(); }
+function regFolderFig(cs){
+  const oneStream = cs.length > 0 && cs.every(c => String(c.folder || '') === String(cs[0].folder || ''));
+  return c => { try {
+    if (oneStream && typeof fxPrivate === 'function' && fxPrivate(c) && !(typeof fxIsPay === 'function' && fxIsPay(c))) return fxHome(c);
+    if (typeof fxCounted === 'function') return fxCounted(c);
+    if (typeof fxIsPay === 'function' && fxIsPay(c)) return { v: 0 };
+    return (typeof fxHome === 'function') ? fxHome(c) : { v: Number(c.value) || 0 };
+  } catch (_){ return { v: 0 }; } };
+}
 function regFolderRead(cs){
   const money = !(typeof canViewValues === 'function' && !canViewValues());
-  const val = cs.reduce((s, c) => { try { const h = (typeof fxHome === 'function') ? fxHome(c) : { v: Number(c.value) || 0 }; return s + ((typeof fxIsPay === 'function' && fxIsPay(c)) || h.missing ? 0 : (Number(h.v) || 0)); } catch (_){ return s; } }, 0);
+  /* A PRIVATE STREAM'S MONEY IS ADDED TO NO SHARED TOTAL (Deep Check R2-8, owner 29 Nov 2026): one figure through
+     fxCounted — except the stream's OWN tile (every contract in one stream), which shows its own total to the people
+     it names (they hold its contracts; nobody else has them to add) */
+  const fig = regFolderFig(cs);
+  const val = cs.reduce((s, c) => { const h = fig(c); return s + (h.missing ? 0 : (Number(h.v) || 0)); }, 0);
   const signed = cs.filter(c => typeof negoExecuted === 'function' ? negoExecuted(c) : c.status === 'Signed').length;
   const review = cs.filter(c => c.status === 'Under Review').length;
   const needs = {}; let needN = 0;
   cs.forEach(c => { let n = []; try { n = (typeof needsYouOf === 'function') ? needsYouOf(c) : []; } catch (_){ n = []; } if (n.length) needN++; n.forEach(x => { needs[x.kind] = (needs[x.kind] || 0) + (x.n || 1); }); });
   /* A MISSING RATE IS SAID, NEVER DROPPED QUIETLY (the triage, 11 Nov 2026): how many contracts the sum left out */
-  const noRate = money ? cs.filter(c => { try { return !(typeof fxIsPay === 'function' && fxIsPay(c)) && typeof fxHome === 'function' && !!fxHome(c).missing; } catch (_){ return false; } }).length : 0;
+  const noRate = money ? cs.filter(c => !!fig(c).missing).length : 0;
   return { n: cs.length, val: money ? val : null, signed, review, needN, needs, noRate };
 }
 function regFolderNeedWords(r){

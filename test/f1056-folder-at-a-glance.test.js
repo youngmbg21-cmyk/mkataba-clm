@@ -33,7 +33,8 @@ test('f1056 · when they end: twelve months from this one, each contract in its 
 
 test('f1056 · where the money is: the home currency, the largest first; pay and a missing rate add nothing', () => {
   const C = [{ id: 'a', v: 3 }, { id: 'b', v: 96 }, { id: 'c', v: 50, missing: true }, { id: 'd', v: 70, pay: true }, { id: 'e', v: 0 }];
-  const { regGlanceMoney } = run(['regGlanceMoney'], { fxHome: c => ({ v: c.v, missing: !!c.missing }), fxIsPay: c => !!c.pay });
+  /* re-pointed (Deep Check R2-8, 29 Nov 2026): the bars read the folder sum's own figure, regFolderFig */
+  const { regGlanceMoney } = run(['regFolderFig', 'regGlanceMoney'], { fxHome: c => ({ v: c.v, missing: !!c.missing }), fxIsPay: c => !!c.pay });
   assert.deepEqual(regGlanceMoney(C).map(x => x.c.id), ['b', 'a']);
 });
 

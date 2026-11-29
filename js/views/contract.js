@@ -8776,7 +8776,7 @@ function histOutcome(e){
   if(e._k==='signature') return { w:i18t('ct_hist_signed'), t:'g' };
   if(e._k==='sealed') return { w:i18t('ct_hist_sealed'), t:'g' };
   if(e._k==='opened') return { w:i18t('ct_hist_opened'), t:'n' };
-  if(e._k==='access') return { w:i18t(e._act==='remove'?'ct_hist_ps_removed':e._act==='on'?'ct_hist_ps_private':e._act==='off'?'ct_hist_ps_open':'ct_hist_ps_named'), t:'n' };
+  if(e._k==='access') return { w:i18t(e._act==='remove'?'ct_hist_ps_removed':e._act==='on'?'ct_hist_ps_private':e._act==='off'?'ct_hist_ps_open':e._act==='reset'?'ct_hist_ps_reset':'ct_hist_ps_named'), t:'n' };
   const a=String((e._audit&&e._audit.action)||'').trim();
   if(!a) return null;
   /* an upload is how the contract was made (round 12 as drawn: "Created") */
@@ -8804,7 +8804,7 @@ function histPrivateEvents(c){
   const opens=(Array.isArray(c._opens)?c._opens:[]).map(o=>({ _k:'opened', at:o.at||'',
     actor:(o.by&&o.by.name)||'', text:i18t('ct_hist_opened_line'), clauseLabel:'', round:null }));
   const born=String((Array.isArray(c.audit)&&c.audit[0]&&c.audit[0].at)||'');
-  const say={ self:'ct_hist_ps_self_line', add:'ct_hist_ps_add_line', remove:'ct_hist_ps_remove_line', on:'ct_hist_ps_on_line', off:'ct_hist_ps_off_line' };
+  const say={ self:'ct_hist_ps_self_line', add:'ct_hist_ps_add_line', remove:'ct_hist_ps_remove_line', on:'ct_hist_ps_on_line', off:'ct_hist_ps_off_line', reset:'ct_hist_ps_reset_line' };
   const access=(Array.isArray(c._access)?c._access:[]).filter(a=>a&&say[a.act]&&(!born||String(a.at||'')>=born))
     .map(a=>({ _k:'access', _act:a.act, at:a.at||'', actor:(a.by&&a.by.name)||'',
       text:i18t(say[a.act],{ who:(a.who&&a.who.name)||'', folder }), clauseLabel:'', round:null }));

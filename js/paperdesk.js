@@ -2262,6 +2262,8 @@ function pdRoadRuleHtml(c, r){
     const money = Number(c.value) > 0 && typeof fmtMoneyShortIn === 'function' ? fmtMoneyShortIn(Number(c.value), cur) : '';
     const what = money ? _pdT('pd_rd_y_now') + _pdT('pd_rd_y_and') + money : _pdT('pd_rd_y_now');
     facts = _pdT('pd_rd_rule_facts', { rule: step.name || '', who: r.who, what });
+    /* the real reason where the step stands (Deep Check R2-10): its private stream names nobody who may approve it */
+    if (typeof approvalPrivateNobody === 'function' && approvalPrivateNobody(c, step.approver)) facts += ' ' + _pdT('apn_tl_private_nobody');
   } else if (st === 'rejected') facts = step.comment ? _pdT('pd_rd_rule_refused_why', { by: step.by || '', why: step.comment }) : _pdT('pd_rd_rule_refused', { by: step.by || '' });
   else if (st === 'stale') facts = _pdT('pd_rd_rule_lapsed');
   const acts = [];

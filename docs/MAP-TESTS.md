@@ -74,6 +74,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 ## STREAM ACCESS, PEOPLE, RE-FILING
 - A COLLEAGUE'S PREFERENCES ARE THEIRS (bug log batch 4, 27 Oct 2026): f945 (2) (new; red at the parent) — /api/bootstrap gives a non-admin no prefs on a colleague's row but "invited, not signed in"; their own row and an admin's read keep them. With people-directory-verify.
 - f1, f160, f200, f202, f326, f330, f669, f695, f688 (3), f795, people-directory, refile-a-contract, private-streams, parties-and-people verify.
+- Deep Check round 2 (streams and private streams, 29 Nov 2026): f1287-deep-check-* (all fifteen files: family across the wall, import re-file, agent runs, outbox escaped, admin logs, take-over told, password reset, private money, child under a parent, admin step, batches gone, monthly letter, private template, opens). Re-pointed: f1056 (the bars read regFolderFig), f1118 (2) (the stream held on a private contract). The /api/batches routes stay (each batch its starter's); fresh eyes' three checks are f1287-deep-check-fe2-review-of-the-fixes.
 
 ## PER-PERSON GRANTS (admin-only, on ADMIN_ONLY_USER_FIELDS)
 - A REFUSED CHANGE TO A PERSON SAVES NONE OF IT (bug log batch 5, 27 Oct 2026): f946 (2) (new; red at the parent) — PATCH /api/users/:id is one transaction; a bad signing limit leaves the role and title as they were.
