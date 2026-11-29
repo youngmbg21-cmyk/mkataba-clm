@@ -23398,3 +23398,8 @@ Not proved: typed "fill in" on a signed contract (pdFillGo asks no pd2Sealed); a
 - Fixed on the way: f133 had been red on main since round 6 — its cleanup saved the standards review off MK-B2, which only the server may now do; it plants it instead.
 - Re-pointed: f580 (1) (the page's copy over stored words is not sealed), f72, f55, f1288 fe2 (Send again mails the record's people, with this server's address).
 - Left as is, said to the owner: on a paper built from a template the sealed words are still the page's drawing (now checked and fingerprinted by the server); an unlinked or re-filed signed paper is refused, so a signed paper filed under the wrong agreement needs an admin to fix it by hand.
+
+- Fixed (29 Nov 2026, owner: "Yes, show them cleaned"): contracts filed before file names were cleaned still showed
+  web-link spelling ("Supply%20Agreement") on every screen. They are now shown as words wherever a contract arrives in
+  the app, and the stored name is never rewritten — the save puts its original spelling back unless someone renamed
+  it. Emails and Jambo's own answers, which the server writes, still use the stored spelling (told to the owner).

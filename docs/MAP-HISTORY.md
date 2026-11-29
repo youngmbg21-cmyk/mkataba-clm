@@ -41865,3 +41865,13 @@ The owner: "Deep Check: round 8", then "Deep Check: fix round 8, go with your re
 - THE WORDS OF RECORD: contractFullBody, hsWordingOf and docBody read signedCopy.text where it is kept.
 - VERIFY WITHOUT MONEY: _sealRecordOk (srvSealRecordOk), transport only, stripped on PUT.
 Measured: every r8 and fe-r8 test red at 690f72b (main before the round); fe2-r8 tests red on the first cut of the fixes (one, the look, red only because of it).
+
+## THE UPLOAD — an old link-spelled name is shown as words (owner, 29 Nov 2026: "Yes, show them cleaned")
+Contracts filed before fileTitleOf (3 Oct 2026) can carry their file's link spelling — "17.04.01%20BPS…". The owner
+ruled: show them cleaned, keep the stored name as it is. One door in: api() reads every contract that arrives (a list
+page or one record) through contractNameShow — decoded where it decodes, `_nameStored` keeps the spelling (transport,
+never the record). One door out: persist() puts the stored spelling back unless the person renamed it, so being shown
+never rewrites a name (and a signed contract's frozen name is never "changed" by a save). Underscores and extensions
+are not touched here — that is fileTitleOf's job at the moment a file becomes a name. LEFT AS IT IS, said to the
+owner: words the SERVER writes itself (emails, Jambo's answers, the search box's results) still print the stored
+spelling — those are written in many places on the server and were not part of "on screen".
