@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 2 — R2-5 — Streams and private streams (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r2-admin-logs-see-private.test.js
+   Run: node --test --test-reporter=spec test/f1287-deep-check-r2-admin-logs-see-private.test.js
 
    THE PROMISE: a private stream is seen only by the people it names, ADMINS INCLUDED.
    THE FAULT: two admin-only logs read every row with no wall. GET /api/outbox (drawn in Settings, the email
@@ -8,7 +8,7 @@
    An admin the stream does not name reads both. FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace, FOLDER_B } = require('../helpers');
+const { startHatiWithMail, seedWorkspace, FOLDER_B } = require('./helpers');
 
 let h, W;
 before(async () => {

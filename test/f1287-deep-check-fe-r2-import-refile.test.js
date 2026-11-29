@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 2, FRESH EYES — R2-2 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/deep-check/fe-r2-import-refile.test.js
+/* DEEP CHECK ROUND 2, FRESH EYES — R2-2 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/f1287-deep-check-fe-r2-import-refile.test.js
    FRESH EYES — the archive-import reader re-files a contract by Jambo's guess of
    its type, with no re-file right and no scope check: a restricted Editor can
    move a contract they see into a private stream nobody but its people see. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, startScriptedAi, seedWorkspace } = require('../helpers');
+const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LONG = ('This retail distributor agreement between Highland Corporate Ltd and a retailer covers listing and sales of '
   + 'finished goods in modern trade. Invoices are payable within thirty days. ').repeat(4);
@@ -31,11 +31,22 @@ test('a restricted Editor without the re-file right cannot move MK-A2 out of the
   assert.ok(r.status === 403, 'PUT refuses the move: ' + r.status);
 });
 
-test('…but the import reader moves it into the private stream for them', async () => {
+test('the import reader reads only imports: a contract that is not one is not queued, nor rewritten', async () => {
   const q = await W.restricted.json('/api/import/read', { method: 'POST', body: { items: [{ contractId: 'MK-A2', text: LONG, folderAuto: true }] } });
-  assert.deepEqual(q.queued, ['MK-A2']);
+  assert.deepEqual(q.queued, [], 'MK-A2 is no import: the reader leaves it alone');
+});
+
+test('a real import is never filed into a stream its importer cannot open; the trail says why', async () => {
+  const imp = { id: 'MK-IM1', name: 'Scanned distributor agreement', counterparty: '', folder: 'proc', status: 'Signed',
+    value: 0, valueType: 'none', template: 'upload', expiry: null, fields: {}, metadata: {}, comments: [], signatures: [],
+    obligations: [], rounds: [], audit: [], migration: { needsReview: true } };
+  const put = await W.restricted.raw('/api/contracts/MK-IM1', { method: 'PUT', body: { contract: imp, baseVersion: 0 } });
+  assert.equal(put.status, 200, put.text);
+  const q = await W.restricted.json('/api/import/read', { method: 'POST', body: { items: [{ contractId: 'MK-IM1', text: LONG, folderAuto: true }] } });
+  assert.deepEqual(q.queued, ['MK-IM1']);
   let row = null;
-  for (let i = 0; i < 100; i++) { const x = await W.unrestricted.raw('/api/contracts/MK-A2'); if (x.status === 200 && x.json.migration && x.json.migration.readAt) { row = x.json; break; } await sleep(80); }
-  // the contract was re-filed into 'sales' (private) by a person with no re-file right and no access to 'sales'
-  assert.notEqual(row && row.folder, 'sales', 'MK-A2 was re-filed into the private stream sales by the restricted member');
+  for (let i = 0; i < 100; i++) { const x = await W.restricted.raw('/api/contracts/MK-IM1'); if (x.status === 200 && x.json.migration && x.json.migration.readAt) { row = x.json; break; } await sleep(80); }
+  assert.ok(row, 'the import was read and the importer still opens it');
+  assert.equal(row.folder, 'proc', 'kept in the importer\'s own stream, not moved into the private one');
+  assert.ok((row.audit || []).some(a => /Kept in proc/.test(a.detail || '')), 'the trail says why it was not moved');
 });

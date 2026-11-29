@@ -390,19 +390,23 @@ function saveContractAsTemplate(c){
   const saveBody=rich?sanitizeRich(c.redlineText):text;
   const defName=c.name.replace(/\s*\(Draft\)\s*$/,'').replace(/\s*—.*$/,'').trim()||c.name;
   const opts=folderOptionsHtml(c.folder, false);
+  /* A PRIVATE CONTRACT'S TEMPLATE STAYS IN ITS PRIVATE STREAM (owner, 29 Nov 2026, Deep Check round 2): the pop-up
+     says so before the press, the stream cannot be changed, and the server shows it only to the people it names */
+  const privFid=(typeof fxPrivate==='function'&&fxPrivate(c))?String(c.folder):'';
+  const privSay=privFid?` <b>${_tplEsc(i18t('lib_tpl_stays_private',{ name:(FOLDERS[privFid]&&FOLDERS[privFid].name)||privFid }))}</b>`:'';
   /* THE ONE EDIT POP-UP, THE LEGORA WAY (f1118): two lines, the name and the stream, label beside the words; the
      same ids, the same check, the same save. Enter in the name presses Save, as the button does. */
   lgpOpen({ id:'tpl-sat', title:i18t('lib_save_as_template'),
-    subHtml:`Saves this document's current text (${text.length.toLocaleString()} characters${rich?', with its formatting':''}) as a reusable template. It will appear under <b>${i18t('lib_cp_templates')}</b> ${i18t('lib_and_in_new_menu')}`,
+    subHtml:`Saves this document's current text (${text.length.toLocaleString()} characters${rich?', with its formatting':''}) as a reusable template. It will appear under <b>${i18t('lib_cp_templates')}</b> ${i18t('lib_and_in_new_menu')}${privSay}`,
     rows:[{ k:i18t('lib_template_name'), id:'tpl-name', value:defName }],
-    html:`<label class="lgp-row"><span class="lgp-k">${_tplEsc(i18t('lib_value_stream'))}</span><span class="lgp-v"><select id="tpl-folder" class="lgp-in">${opts}</select></span></label>`,
+    html:`<label class="lgp-row"><span class="lgp-k">${_tplEsc(i18t('lib_value_stream'))}</span><span class="lgp-v"><select id="tpl-folder" class="lgp-in"${privFid?' disabled':''}>${opts}</select></span></label>`,
     primary:{ label:i18t('lib_save_template'), attr:'id="tpl-save"' }, cancelAttr:'data-dlg-cancel id="tpl-cancel"' });
   document.getElementById('tpl-cancel').addEventListener('click',closeModal);
   bindFolderSelect(document.getElementById('tpl-folder'));
   document.getElementById('tpl-save').addEventListener('click',()=>{
     const name=document.getElementById('tpl-name').value.trim();
     if(!name){ toast(i18t('lb_give_template_name'),'err'); return; }
-    saveTemplateRecord(name, document.getElementById('tpl-folder').value, saveBody, 'contract:'+c.id,
+    saveTemplateRecord(name, privFid||document.getElementById('tpl-folder').value, saveBody, 'contract:'+c.id,
       rich?{ format:RICH_FORMAT, chars:text.length }:null);
     logAudit(c,'Template','Saved as reusable template “'+name+'”'); persist(c);
     closeModal(); toast(`Template “${name}” saved`);

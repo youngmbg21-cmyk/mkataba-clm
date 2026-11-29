@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 2 — R2-10 — Streams and private streams (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r2-admin-step-on-private-stream.test.js
+   Run: node --test --test-reporter=spec test/f1287-deep-check-r2-admin-step-on-private-stream.test.js
 
    THE PROMISE: a refusal says why and what to do next; nothing starts that can never finish.
    THE FAULT: an approval rule answered by "an admin" on a contract in a private stream that names no admin can
@@ -10,7 +10,7 @@
    named person, or say it on the contract). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, FOLDER_B } = require('../helpers');
+const { startHati, seedWorkspace, FOLDER_B } = require('./helpers');
 
 let h, W, made;
 before(async () => {

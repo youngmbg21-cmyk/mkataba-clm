@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 2 — R2-11 — found on the way (29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r2-batches-open-to-all.test.js
+   Run: node --test --test-reporter=spec test/f1287-deep-check-r2-batches-open-to-all.test.js
 
    THE PROMISE: what one person's import holds (file names, contracts made) is not read or removed by another
    person who may not see it; old routes nothing uses do not linger.
@@ -8,7 +8,7 @@
    DELETE or PATCH anyone's batch. No screen in HaTi calls them any more. FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 
 let h, W, viewer;
 before(async () => {
@@ -17,17 +17,22 @@ before(async () => {
   viewer = h.client('viewer@example.co.ke');
   await viewer.json('/api/login', { method: 'POST', body: { email: 'viewer@example.co.ke', password: 'temporary-pass-1' } });
   await viewer.raw('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
-  const b = await W.unrestricted.raw('/api/batches', { method: 'POST', body: { id: 'b1', rows: [{ file: 'Naivas secret listing.pdf', id: 'MK-B9' }] } });
-  assert.equal(b.status, 200, b.text);
 });
 after(async () => { await h.stop(); });
 
-test('a Viewer does not read another person\'s import batch (red before the fix)', async () => {
-  const r = await viewer.raw('/api/batches/unfinished');
-  assert.doesNotMatch(r.text, /Naivas secret listing/, 'a Viewer reads a colleague\'s import: ' + r.text.slice(0, 200));
+/* THE OWNER'S RULING (29 Nov 2026): remove them. Red at the parent: each answered 200. */
+test('nobody stores an import batch any more (the route is gone)', async () => {
+  const b = await W.unrestricted.raw('/api/batches', { method: 'POST', body: { id: 'b1', rows: [{ file: 'Naivas secret listing.pdf' }] } });
+  assert.equal(b.status, 404, 'POST /api/batches still answers: ' + b.status);
 });
 
-test('another editor does not delete someone else\'s batch (red before the fix)', async () => {
-  const r = await W.restricted.raw('/api/batches/b1', { method: 'DELETE' });
-  assert.notEqual(r.status, 200, 'a colleague\'s batch was deleted by another editor');
+test('a Viewer reads no import batch (the route is gone)', async () => {
+  const r = await viewer.raw('/api/batches/unfinished');
+  assert.equal(r.status, 404, 'GET /api/batches/unfinished still answers: ' + r.status);
+  assert.doesNotMatch(r.text, /"batches"/);
+});
+
+test('no editor changes or deletes a batch (the routes are gone)', async () => {
+  assert.equal((await W.restricted.raw('/api/batches/b1', { method: 'DELETE' })).status, 404);
+  assert.equal((await W.restricted.raw('/api/batches/b1', { method: 'PATCH', body: { status: 'done' } })).status, 404);
 });

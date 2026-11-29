@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 2 — R2-1 — Streams and private streams (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r2-family-across-the-wall.test.js
+   Run: node --test --test-reporter=spec test/f1287-deep-check-r2-family-across-the-wall.test.js
 
    THE PROMISE: a private stream's contracts are seen only by the people it names — nobody else learns their name,
    status or dates, on a screen, in a mail or through Jambo.
@@ -10,7 +10,7 @@
    effExpiryReader over every row) mail the master's owner the end date the hidden amendment set. FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_B } = require('../helpers');
+const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_B } = require('./helpers');
 
 let h, W;
 const iso = off => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + off); return d.toISOString().slice(0, 10); };

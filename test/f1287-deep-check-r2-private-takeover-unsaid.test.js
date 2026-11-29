@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 2 — R2-6 — Streams and private streams (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r2-private-takeover-unsaid.test.js
+   Run: node --test --test-reporter=spec test/f1287-deep-check-r2-private-takeover-unsaid.test.js
 
    THE PROMISE (owner's decision 1, 17 Oct 2026): an admin may add themself to a private stream, and that is
    RECORDED and TOLD to the people already named; every open of a private contract is recorded in its History.
@@ -9,7 +9,7 @@
    off, read, and turn it on, and the History shows no open by them. FAILS today. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, FOLDER_B } = require('../helpers');
+const { startHati, seedWorkspace, FOLDER_B } = require('./helpers');
 
 let h, W, adminId, uid;
 const ps = body => W.admin.raw('/api/private-streams/' + FOLDER_B, { method: 'PUT', body });

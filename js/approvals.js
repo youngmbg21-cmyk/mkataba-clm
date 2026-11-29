@@ -106,6 +106,22 @@ function userCanApprove(a, u){
   return u.role===a.role;
 }
 
+/* ---- A PRIVATE STREAM THAT NAMES NOBODY WHO MAY APPROVE (Deep Check R2-10, owner 29 Nov 2026) ----
+   A private stream is opened only by the people it names, so a rule step whose approvers are none of them can never
+   be answered on its contracts. Read off the stream as this browser holds it (psSettingsFor's ids, or an admin's
+   people) and the members, asked the one question userCanApprove. The server says the same on the stream's save
+   (noApprover) and on Remind (why 'private'). */
+function approvalPrivateNobody(c, approver){
+  try{
+    if(!c||!approver) return false;
+    const ps=(((typeof state==='object'&&state&&state.settings)||{}).privateStreams||{})[c.folder];
+    if(!ps||!ps.on) return false;
+    const ids=new Set((Array.isArray(ps.ids)?ps.ids:(Array.isArray(ps.people)?ps.people.map(x=>x&&x.id):[])).map(String));
+    const users=(typeof getUsers==='function'?getUsers():[])||[];
+    return !users.some(u=>u&&ids.has(String(u.id))&&userCanApprove(approver,u));
+  }catch(_){ return false; }
+}
+
 /* ---- WHAT WAS ACTUALLY APPROVED ----
 
    An approval is a person saying yes to a specific contract: this amount, this
@@ -2579,7 +2595,7 @@ function wireApprovalPanel(c){
    "have they seen it" — it reads shares.first_opened_at, which is stamped once
    on the first real open and never re-counted. */
 
-Object.assign(window,{AP_YES_NOTE_MAX,approvalYesNote,AP_UNDO_MS,approvalUndoable,approvalUndo,approvalRulesCleared,approvalDecidableNow,approvalRefuseWhy,approvalDecideAsk,signStepOf,signSteps,signStepIndex,signStepDone,signStepOpen,signRowOpen,signStepNow,signOpenRows,overseerCfg,OVERSEER_STEP_ID,approvalStamp,approvalDrift,resubmitApproval,approvalRules,saveApprovalRules,contractForeignLaw,contractHasDeviation,approvalValueView,ruleMatches,approverLabelOf,approverForOf,userCanApprove,buildApprovalChain,approvalState,approveContract,rejectApprovalStep,signerPlan,signingRouteOpen,signingRouteMissing,signingLocked,signingRestart,openSigningLockedNotice,nextSigner,allSigned,internalAllSigned,signersRemaining,signerLinkState,signerNotices,signerNoticeState,distributionRecipients,executionParties,bothPartiesSigned,openSignerPlanEditor,saveSignerPlan,signerRouteWindow,signerPlanWhy,signerPlanRefusal,signerIsCompany,signerHasEmail,approvalPanelHtml,approvalChainHtml,APPROVAL_CLEAR_SAYS,approvalClearRows,approvalClearHtml,signerRouteHtml,wireApprovalPanel,
+Object.assign(window,{approvalPrivateNobody,AP_YES_NOTE_MAX,approvalYesNote,AP_UNDO_MS,approvalUndoable,approvalUndo,approvalRulesCleared,approvalDecidableNow,approvalRefuseWhy,approvalDecideAsk,signStepOf,signSteps,signStepIndex,signStepDone,signStepOpen,signRowOpen,signStepNow,signOpenRows,overseerCfg,OVERSEER_STEP_ID,approvalStamp,approvalDrift,resubmitApproval,approvalRules,saveApprovalRules,contractForeignLaw,contractHasDeviation,approvalValueView,ruleMatches,approverLabelOf,approverForOf,userCanApprove,buildApprovalChain,approvalState,approveContract,rejectApprovalStep,signerPlan,signingRouteOpen,signingRouteMissing,signingLocked,signingRestart,openSigningLockedNotice,nextSigner,allSigned,internalAllSigned,signersRemaining,signerLinkState,signerNotices,signerNoticeState,distributionRecipients,executionParties,bothPartiesSigned,openSignerPlanEditor,saveSignerPlan,signerRouteWindow,signerPlanWhy,signerPlanRefusal,signerIsCompany,signerHasEmail,approvalPanelHtml,approvalChainHtml,APPROVAL_CLEAR_SAYS,approvalClearRows,approvalClearHtml,signerRouteHtml,wireApprovalPanel,
   signApprovalLegacyOn,signApprovalNeeds,signApprovalStateOf,saStepName,saMoney,saDriftWords,SA_CHAIN_STATUS,saChainStep,
   signApprovalDecidable,signApprovalWaitsOn,SA_PAPER_KEYS,signApprovalPaperHolds,signApprovalRequestable,signApprovalRound,
   saFmtDay,saWhen,saShowsLine,signApprovalNotify,saNoticeOf,saDeliveryWords,signApprovalRequest,signApprovalDecide,

@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 2, FRESH EYES — R2-9 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/deep-check/fe-r2-child-under-private.test.js
+/* DEEP CHECK ROUND 2, FRESH EYES — R2-9 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/f1287-deep-check-fe-r2-child-under-private.test.js
    FRESH EYES — creating a contract filed UNDER another skips every parent
    check (the creation case is not caught), so a member who cannot see MK-B1
    (private stream, or simply another stream) can file a child under it. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, fixtureContract } = require('../helpers');
+const { startHati, seedWorkspace, fixtureContract } = require('./helpers');
 let h, W;
 before(async () => {
   h = await startHati();

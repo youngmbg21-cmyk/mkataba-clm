@@ -41,7 +41,8 @@ test('f1118 (1) the saved-template fill: the short form is the one sheet, in ste
 test('f1118 (2) Save as template and Create in bulk open through lgpOpen, ids kept', () => {
   const s = strip(fnBody(LIB, 'saveContractAsTemplate'));
   assert.match(s, /lgpOpen\(\{ id:'tpl-sat'/); assert.match(s, /id:'tpl-name', value:defName/);
-  assert.match(s, /<select id="tpl-folder" class="lgp-in">/); assert.match(s, /attr:'id="tpl-save"'/);
+  /* re-pointed (Deep Check round 2, 29 Nov 2026): a private contract's stream is held (disabled) */
+  assert.match(s, /<select id="tpl-folder" class="lgp-in"\$\{privFid\?' disabled':''\}>/); assert.match(s, /attr:'id="tpl-save"'/);
   noBoxes(s, 'Save as template');
   const b = strip(fnBody(LIB, 'openBulkCreateModal'));
   assert.match(b, /lgpOpen\(\{ id:'bk-form'/);

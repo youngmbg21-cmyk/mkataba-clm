@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 2, FRESH EYES — R2-6 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/deep-check/fe-r2-private-opens.test.js
+/* DEEP CHECK ROUND 2, FRESH EYES — R2-6 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/f1287-deep-check-fe-r2-private-opens.test.js
    FRESH EYES — "every open of a private contract is recorded". Two ways a
    private contract's whole record is read leave no open in its History:
    (1) a named admin's workspace export (the /api/me/copy twin DOES record);
@@ -6,7 +6,7 @@
        the open is not recorded and the named people are not told on the bell. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace } = require('./helpers');
 let h, W;
 const opensBy = (c, id) => (c._opens || []).filter(o => String(o.by.id) === String(id));
 before(async () => {

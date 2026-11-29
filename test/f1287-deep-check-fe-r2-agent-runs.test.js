@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 2, FRESH EYES — R2-3 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/deep-check/fe-r2-agent-runs.test.js
+/* DEEP CHECK ROUND 2, FRESH EYES — R2-3 (found 29 Nov 2026; red on today's code). Run: node --test --test-reporter=spec test/f1287-deep-check-fe-r2-agent-runs.test.js
    FRESH EYES — GET /api/agents/status hands every member each agent run's
    subject (a contract id) and its whole result, with no scope: a named person's
    "send back to Jambo" on a private contract shows its id and the standards
@@ -6,7 +6,7 @@
    member. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, startScriptedAi, seedWorkspace } = require('../helpers');
+const { startHati, startScriptedAi, seedWorkspace } = require('./helpers');
 const SECRET = 'Naivas pays a listing fee of four percent on every shelf';
 const DRAWN = (SECRET + '. Invoices are payable within thirty days of delivery to each Naivas store. ').repeat(3);
 const PLAYBOOK = { _default: { label: 'Company standard', positions: [{ category: 'Payment terms', preferred: 'Pay within 30 days' }] } };

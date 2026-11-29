@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 2 — R2-4 — found on the way (29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r2-outbox-subject-unescaped.test.js
+   Run: node --test --test-reporter=spec test/f1287-deep-check-r2-outbox-subject-unescaped.test.js
 
    THE PROMISE: text a person typed (a contract's name) is never run as page code on someone else's screen.
    THE FAULT: Settings' email panel (stLoadOutbox, js/views/settings.js) prints each outbox row's subject, address
@@ -11,7 +11,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
+const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_A } = require('./helpers');
 
 const EVIL = 'Fuel <img src=x onerror=alert(1)>';
 let h, W;
@@ -30,7 +30,7 @@ test('the server half: the outbox subject carries the typed tag', async () => {
 });
 
 test('the screen half: the outbox list escapes subject, address and hint (red before the fix)', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'views', 'settings.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'views', 'settings.js'), 'utf8');
   const at = src.indexOf('function stLoadOutbox(');
   assert.ok(at >= 0, 'stLoadOutbox exists');
   const region = src.slice(at, src.indexOf('\n}\n', at)).replace(/\/\*[\s\S]*?\*\//g, '');

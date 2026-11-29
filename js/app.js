@@ -2606,11 +2606,13 @@ const ALERT_TONE = { amber:'var(--st-amber-dot)', green:'var(--st-green-dot)',
 /* The private folder's line, pressed: the server marks it read for this
    person, the bell drops it, and the reader lands on that folder's contracts —
    the ones the person who named themself can now open too. */
-function streamNewsSeen(fid){
+function streamNewsSeen(fid, go){
   const me=(typeof currentUser==='function')?currentUser():null;
   if(me&&Array.isArray(me.streamNews)) me.streamNews=me.streamNews.filter(n=>n.fid!==fid);
   if(typeof API_MODE==='function'&&API_MODE()) api('private-streams/'+encodeURIComponent(fid)+'/seen','POST',{}).catch(()=>{});
-  if(typeof regGoFiltered==='function') regGoFiltered({ type:fid });
+  /* a reader removed from the stream has nothing there to land on: the line is read, nothing moves (R2-6) */
+  if(go!==false&&typeof regGoFiltered==='function') regGoFiltered({ type:fid });
+  else if(typeof toast==='function') toast(i18t('al_stream_read'),'ok');
 }
 /* Every alert is a DOOR — it goes to the thing that needs doing, not to a list.
    `go` is what the row's press runs. */
@@ -3224,7 +3226,15 @@ function buildAlerts(){
     const meS=(typeof currentUser==='function')?currentUser():null;
     (meS&&Array.isArray(meS.streamNews)?meS.streamNews:[]).forEach(n=>{
       const f=(typeof FOLDERS==='object'&&FOLDERS&&FOLDERS[n.fid])||{ name:n.fid };
-      push('stream-self',null,i18t('al_stream_self',{who:(n.who&&n.who.name)||'',name:f.name}),()=>streamNewsSeen(n.fid));
+      /* every act told on a private stream (Deep Check R2-6, R2-7): a self-add, a removal, a switch-off, a password
+         reset; one kind, its own words; the press goes to the stream only where the reader may still open it */
+      const who=(n.who&&n.who.name)||'', by=(n.by&&n.by.name)||'';
+      const meId=meS&&String(meS.id||'');
+      const words=n.act==='remove'?i18t(n.who&&String(n.who.id)===meId?'al_stream_remove_you':'al_stream_remove',{who,by,name:f.name})
+        :n.act==='off'?i18t('al_stream_off',{by,name:f.name})
+        :n.act==='reset'?i18t('al_stream_reset',{who,by,name:f.name})
+        :i18t('al_stream_self',{who,name:f.name});
+      push('stream-self',null,words,()=>streamNewsSeen(n.fid,n.open!==false));
     });
   }catch(e){}
   try{

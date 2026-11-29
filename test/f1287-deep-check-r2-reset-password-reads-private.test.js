@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 2 — R2-7 — Streams and private streams (found 29 Nov 2026; red on today's code).
-   Run: node --test --test-reporter=spec test/deep-check/r2-reset-password-reads-private.test.js
+   Run: node --test --test-reporter=spec test/f1287-deep-check-r2-reset-password-reads-private.test.js
 
    THE PROMISE: a private stream is seen only by the people it names, admins included; an admin who wants in
    adds themself, which is recorded on the stream and told to the people named.
@@ -10,7 +10,7 @@
    decision (refuse it, require the self-add first, or record and tell). */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, FOLDER_B } = require('../helpers');
+const { startHati, seedWorkspace, FOLDER_B } = require('./helpers');
 
 let h, W, uid;
 before(async () => {
