@@ -21,7 +21,9 @@ test('f1053 · every sentence is read, never guessed, and spends nothing', () =>
   const says = fn('regFolderSays');
   assert.match(says, /stdRowReading\(c\)/, 'the standards\' own reading');
   assert.match(says, /effectiveExpiry\(c\)/, 'the live end date, as amended');
-  assert.match(says, /fxHome\(c\)\.missing/, 'the sum\'s own left-out reading');
+  /* RE-POINTED 29 Nov 2026 (Deep Check round 2, "own tile regFolderFig"): the sentence reads the folder TILE's own
+     figure, so the tile's sum and the sentence about what it left out can never disagree */
+  assert.match(says, /regFolderFig\(book\)[\s\S]*\.missing/, 'the sum\'s own left-out reading (the tile\'s own figure)');
   assert.match(says, /if\(r\.noRate\)/, 'the money sentence only where the sum left something out');
   assert.doesNotMatch(says + fn('regFolderGlanceHtml'), /api\/ai|aiAsk|copilot|fetch\(/i, 'no AI, no call');
   assert.doesNotMatch(says, /c\.playbook\s*=|\.verdicts\.push|persist\(/, 'reading never writes');

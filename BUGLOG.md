@@ -23201,3 +23201,5 @@ Each has a test that fails on today's code in test/deep-check/ (outside the pass
 - Fixed (R3-8): an adviser's link is served only that adviser's own notes.
 - Fixed (R3-9): an adopted suggestion travels in the adopter's name (shareAuthorOf; the server reads the stored adoption).
 - Fixed (found on the way, by reading): the Email request command gave Jambo a code-named deal's real name for a letter to the other side; it is given the code (srvTheirNameOf).
+- Fixed (29 Nov 2026, already red on main): f1053 still looked for the folder money sentence reading fxHome(c).missing; Deep Check round 2 moved it onto the folder tile's own figure (regFolderFig), so the tile and the sentence agree. The test now reads that.
+- Fixed (29 Nov 2026, already red on main): f972 (4) still expected dpPage(c, D) on the status page; Deep Check round 3 made it ask dpPage(c, D, { shared: true }) so it counts only what went. The test now allows that.
