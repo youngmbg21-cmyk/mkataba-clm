@@ -407,6 +407,8 @@ function agLateFirmItems(cs){
     if (!c || c.archived || (c.hold && c.hold.at)) continue;
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])){
       if (!o || !o.chasedAt) continue;
+      /* the firmer letter only after a first that left (R9-15: obChaseFirm, the route's reading) */
+      if (typeof obChaseFirm === 'function' && !obChaseFirm(o)) continue;
       if (typeof obligationIsTheirs === 'function' && !obligationIsTheirs(o)) continue;
       if (typeof obState === 'function' ? obState(o) !== 'overdue' : true) continue;
       if (typeof obligationBlocked === 'function' && obligationBlocked(o, c)) continue;
@@ -2082,7 +2084,7 @@ function agChaseMail(c, o, firm){
   const coded = (c && c._codeName && c._codeName.code && window.shareMailNameOf) ? shareMailNameOf({ code: c._codeName.code, ref }) : '';
   const vars = { desc: (o && o.desc) || '', name: coded || c.name || ref, id: ref, due: dayWords(o && o.due) };
   /* THE FIRMER ONE is the route's own `firm` keys, with the day the first went. */
-  if (firm) vars.first = dayWords(String((o && o.chasedAt) || '').slice(0, 10));
+  if (firm) vars.first = dayWords(String((o && (o.chaseMailedAt || o.chasedAt)) || '').slice(0, 10));   /* the letter that left (R9-15) */
   const soon = !!(o && o.due && String(o.due).slice(0, 10) > today);   // the route's own rule (B11)
   /* ONE LETTER, TWO HOSTS (js/sharemail.js chaseMailOf): signed by the person
      who will press Send, for our company on this agreement. The standing link

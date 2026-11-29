@@ -106,7 +106,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ◐ 29 Nov 2026 |
+| 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ☑ 29 Nov 2026 (auto pilot; branch claude/deep-check-round-9, pull request not opened — the push was blocked in this session) |
 | 10 | Guest links and codes | The code check, link kinds, links landing on the right thing, staff mail never carries secrets | A NAMED GUEST'S LINK; A LINK LANDS ON WHAT YOU CAME TO DO | ☐ |
 | 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☐ |
 
@@ -339,4 +339,14 @@ How it was hunted: every door that mails the other side (first send, extra peopl
 - R9-15 Medium (fresh eyes) — the duty chase is stamped "Chased" and written in History by the page before the route is asked and whatever the mail did; the next one says "Second reminder … we wrote to you on" a letter that never left; "firmer" is taken from the request.
 - R9-16 Medium (fresh eyes) — a send naming no contract, or an id not on the server, is mailed to any address under our name with no checks and no record.
 Not proved / for the owner: an agreed file handed over by email still locks the words when the provider refused it (History says not delivered — may be intended); the overnight reminder may mail an old unopened link after a newer one went to the same address; a Word file's name is the page's; the "sent" count for the activation log is taken before delivery (internal count only).
+- FIXED 29 Nov 2026 ("Deep Check: fix round 9", auto pilot, owner asleep): R9-1 … R9-14, R9-16; R9-15 in part. Tests in the passing set as f1298-deep-check-*. Fresh eyes on the fixes found four, all fixed: the chase's "letter left" stamp wiped or faked by a save (now the route's alone), the page still deciding "firmer" on its own (one reading, obChaseFirm), a signing link's send still written twice (route issue and the page's summary; a stranded copy), and Resend looking pressable on a deal that is over.
+- Deep Check: decided by Claude's recommendation, for the owner to check:
+  · R9-16 — a send must name a contract this server holds (refused otherwise). Other option: allow it for links with no contract. Undo: remove the two lines after `const shareId` in POST /api/shares.
+  · R9-10 — two new link states on the Shares list, "Not sent" and "Held for their turn", where the mail never left or a signing link waits its turn; a copy-link or WhatsApp link stays "Sent". Other option: keep "Sent" and only add a note. Undo: shareNotSentState returns null.
+  · R9-4 — a reminder waiting in the outbox (no mail provider) counts as reminded, so it is not re-queued nightly. Other option: only a provider's yes counts. Undo: drop `|| r.provider === 'outbox'` in runShareNudges.
+  · R9-15 — the firmer chase letter needs a first letter this server saw leave; duties chased before today have no such stamp, so their next chase is the first letter again. Other option: treat an old "Chased" as a letter that left. Undo: obChaseFirm and the chase route read `chasedAt` too.
+  · R9-14 — Resend refused on a signed, declined, archived or held deal (as the overnight reminder already was). Undo: remove srvNudgeRefusal from the resend route.
+- Deep Check: waiting for the owner's decision:
+  · R9-15 (page half) — should HaTi write "Chased" on the duty only once the email really left? Today the person's own "Chased" is written whatever the mail does (f255, owner-asked 29 Aug 2026), so a refused chase still reads "Chased" (the History now also says whether the email went). Left as is: changing it reverses that rule.
+Left as is, said to the owner: the "awaiting" counts on the Contracts list and Home leave out links that never went (unsent, held) — read as right, not decided by anyone; CLAUDE.md is past its 97 KB stop, so the round's lines went to MAP-HISTORY and MAP-TESTS only.
 

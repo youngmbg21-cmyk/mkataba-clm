@@ -6398,6 +6398,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      out of a room they are sitting in. The STORED map wins, always. */
   if (prev && prev.here) c.here = prev.here; else delete c.here;
   srvKeepNoteReactions(prev, c);
+  /* WHICH CHASE LETTER LEFT IS THE CHASE ROUTE'S ALONE (Deep Check R9-15, fresh eyes on the fix): the stored stamps
+     win on every duty, so a copy opened before the chase cannot wipe one and a page cannot write one */
+  srvKeepChaseMailed(prev, c);
   /* the asks for a new link are POST /api/shares/:token/ask-new's alone (round 8): the stored list wins */
   if (prev && Array.isArray(prev.linkAsks)) c.linkAsks = prev.linkAsks; else delete c.linkAsks;
   /* ---- AND WHICH POINTS A PERSON MARKED REVIEWED (21 Oct 2026) ----
@@ -25258,6 +25261,16 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
   res.json({ ok: true, link, channel: s.channel || 'link', emailSent, emailConfigured: EMAIL_ON(), emailError,
     trailLine: trailLine || undefined });
 });
+const CHASE_MAILED_KEYS = ['chaseMailedAt', 'chaseFirmMailedAt'];
+function srvKeepChaseMailed(prev, c) {
+  if (!c || !Array.isArray(c.obligations)) return;
+  const was = new Map(((prev && Array.isArray(prev.obligations)) ? prev.obligations : []).filter(o => o && o.id != null).map(o => [String(o.id), o]));
+  for (const o of c.obligations) {
+    if (!o || typeof o !== 'object') continue;
+    const p = o.id != null ? was.get(String(o.id)) : null;
+    for (const k of CHASE_MAILED_KEYS) { if (p && p[k]) o[k] = p[k]; else delete o[k]; }
+  }
+}
 /* ONE LINE ON A CONTRACT'S HISTORY, written by the server; returns { action, detail } so the page can add the same */
 function srvTrailAdd(contractId, who, action, detail) {
   if (!contractId) return null;

@@ -4504,7 +4504,7 @@ function obwRowActHtml(r, c){
   if(r._dec) return btn('decide', i18t('ob_wk_decide'), i18t('ob_wk_decide_title'));
   if(obligationIsTheirs(r)){
     if(!r.id) return '';
-    return btn('chase', i18t(r.chasedAt ? 'ob_wk_chase_again' : 'ob_chase'), i18t(r.chasedAt ? 'ob_chase_firm_title' : 'ob_chase_title'));
+    return btn('chase', i18t(obChaseFirm(r) ? 'ob_wk_chase_again' : 'ob_chase'), i18t(obChaseFirm(r) ? 'ob_chase_firm_title' : 'ob_chase_title'));
   }
   if(obligationIsMine(r) || !obligationReminderTo(r)) return btn('done', i18t('ob_mark_done'), '');
   return '';
@@ -5159,7 +5159,7 @@ function obRemindSeed(c, o){
 function obRemindOpen(cid, obId){
   const hit = findObligation(cid, obId); if(!hit) return false;
   const { c, o } = hit;
-  _obr = Object.assign({ cid: String(cid), oid: String(obId), firm: !!o.chasedAt, note: '', remind: o.remindTheirs === true, menu: false, srv: null }, obRemindSeed(c, o));
+  _obr = Object.assign({ cid: String(cid), oid: String(obId), firm: obChaseFirm(o), note: '', remind: o.remindTheirs === true, menu: false, srv: null }, obRemindSeed(c, o));
   if(typeof chasePreviewRead === 'function' && o.id){
     const want = _obr;
     chasePreviewRead(cid, o.id, want.firm).then(r => { if(_obr === want && r && r.ok && r.subject){ want.srv = { subject: String(r.subject), body: String(r.body || '') }; obRemindPaint(); } }, () => {});
@@ -5285,6 +5285,14 @@ if(typeof document !== 'undefined' && !document._obrWired){ document._obrWired =
     _obr.remind = !!t.checked; obRemindPaint();
   });
 }
+/* IS THE NEXT CHASE THE FIRMER ONE? ONE READING, THE ROUTE'S (Deep Check R9-15, fresh eyes on the fix): on a server the
+   firmer letter goes only after a first letter that LEFT (`chaseMailedAt`, stamped by the chase route alone) — the
+   person's own "Chased" record (`chasedAt`) is written whatever the mail did; with no server it is that record. */
+function obChaseFirm(o){
+  if(!o) return false;
+  if(typeof API_MODE === 'function' && API_MODE()) return !!o.chaseMailedAt;
+  return !!o.chasedAt;
+}
 async function obligationChase(cid, obId, opts){
   const _o = opts || {};
   const _quiet = !!_o.quiet;
@@ -5303,7 +5311,7 @@ async function obligationChase(cid, obId, opts){
   /* ON A COMPUTER, CHASE NOW OPENS THE SEND SCREEN AS A REMINDER (owner's pick, 19 Nov 2026): the page asks who and
      shows the letter; its Send comes back here with confirm:false, the person's id and the note */
   if(_o.confirm !== false && !_quiet && obRemindPageOn()){ obRemindOpen(cid, obId); return null; }
-  const firm = !!o.chasedAt;
+  const firm = obChaseFirm(o);
   const ok = (_o.confirm === false) ? true : await confirmDialog({
     title: i18t(firm ? 'ob_chase_firm_title' : 'ob_chase_title'),
     message: i18t(firm ? 'ob_chase_firm_body' : 'ob_chase_body', { who: c.counterparty || i18t('ob_side_theirs'), desc: o.desc || '' }),
@@ -6487,7 +6495,7 @@ if(typeof document !== 'undefined' && !document._obnWired){ document._obnWired =
     obOpenContract(cid, go.getAttribute('data-key'));
   }, true);
 }
-Object.assign(window,{dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
+Object.assign(window,{obChaseFirm,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
   OB_DOC_SOON_DAYS,contractDocuments,contractDocsLapsed,contractDocsMissing,
   obligationAfter,obligationPrev,obligationBlocked,obligationChain,obligationChains,obligationStepNo,obligationRoll,
   obligationAlreadyOn,obligationRequireDoc,obFindBusy,obFinding,OB_FIND_DOORS,obligationAmount,obligationHasAmount,obligationBandTotal,obligationMoneyVisible,obligationMoneyText,

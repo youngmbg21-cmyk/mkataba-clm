@@ -8300,8 +8300,11 @@ async function reshareToLastRecipient(c, opts={}){
     const reached=held || (ch==='email'||ch==='word' ? !!r.emailSent : true);
     if(reached) contractLeavesDrafting(c, `sent to ${who}`);
     /* a NEW link's line is the route's own, word for word (R9-1): one line a send; a stranded copy keeps its warning */
-    logAudit(c,'Shared',(!reused && !stranded && r && r.trailLine) ? r.trailLine.detail
-      : detail+stranded+(reached?'':' — nothing was handed over'));
+    if(!reused && r && r.trailLine){
+      logAudit(c,'Shared',r.trailLine.detail);
+      /* the stale copy they hold is its own fact, said beside the send (not a second telling of it) */
+      if(stranded) logAudit(c,'Shared',`The copy ${who} already holds cannot be refreshed and will not update — they must use the new link`);
+    } else logAudit(c,'Shared',detail+stranded+(reached?'':' — nothing was handed over'));
     persist(c);
     return { share:r, recipient:last, reused:!!reused, delivered, quiet, channel:ch, reached,
              turnMail, outbox:!!r.outbox,
@@ -8688,13 +8691,16 @@ async function issueSigningRouteLinks(c){
   if(links.length && window.negoRoundClosesForSigning){
     try{ if(negoRoundClosesForSigning(c, (currentUser()||{}).name)) persist(c); }catch(_){}
   }
-  const made=links.filter(x=>!x.reused).length;
-  const sent=links.find(x=>x.emailSent);
-  if(made || sent){
-    const bit=x=>`${x.signer.name} (${x.emailSent?'emailed their link':x.heldForTurn?'link held until their turn':'link ready'})`;
-    logAudit(c,'Shared',`Signing links issued from the route — ${links.map(bit).join(', ')}. Each link is bound to its signer and released in order.`);
-    persist(c);
+  /* ONE LINE A LINK, THE ROUTE'S OWN (Deep Check R9-1, fresh eyes on the fix): each new link's line was written by the
+     route, and the page added a summary naming them all again; now the page adds the route's words, nothing more. A
+     refreshed link the route did not mail writes nothing; one it mailed is said by the page as before. */
+  const bit=x=>`${x.signer.name} (${x.emailSent?'emailed their link':x.heldForTurn?'link held until their turn':'link ready'})`;
+  let wrote=false;
+  for(const x of links){
+    if(x.trailLine){ logAudit(c, x.trailLine.action||'Shared', x.trailLine.detail); wrote=true; }
+    else if(x.reused && x.emailSent){ logAudit(c,'Shared',`Signing link for ${bit(x)} — the link already issued, sent now its turn has come`); wrote=true; }
   }
+  if(wrote) persist(c);
   try{ await sharesRefresh(c); }catch(_){}
   return { links };
 }
@@ -10560,6 +10566,10 @@ async function renderSharesSection(c){
               let no=null; try{ no=linkRefusal(c,{ purpose:SHARE_PURPOSE(s.purpose)||'negotiate', keep:true }); }catch(_){ no=null; }
               /* a signing link held for its turn goes out by itself (R9-3): its Resend is grey, with why */
               if(!no && s.state==='held') no={ why:i18t('co_sh_held_why') };
+              /* …and none on a deal that is over (R9-14): the route's own three refusals, said before the press */
+              if(!no && (c.status==='Signed' || (c.execution&&c.execution.at))) no={ why:i18t('srv_nudge_signed') };
+              if(!no && c.status==='Declined') no={ why:i18t('srv_nudge_declined') };
+              if(!no && c.archived) no={ why:i18t('srv_nudge_archived') };
               return `<button data-sh-resend="${s.token}" type="button" class="ui-link"${no?` disabled aria-disabled="true" title="${esc(no.why).replace(/"/g,'&quot;')}"`:''}>${i18t('co_resend')}</button>`;
             })():''}
             <button data-sh-revoke="${s.token}" type="button" class="ui-link ui-link-danger">${i18t('co_revoke')}</button>

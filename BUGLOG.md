@@ -23416,3 +23416,28 @@ Each has a test that fails on today's code (test/f1298-deep-check-r9-*, fe-r9-*)
 - R9-14 (Medium, fresh eyes): /resend on a declined, archived or signed deal. Fix: the nudge's own "deal is over" check. (fe-r9-resend-deal-over)
 - R9-15 (Medium, fresh eyes): the duty chase is stamped and trailed by the page before and whatever the mail did; "firm" from the request. Fix: the route stamps and trails on delivery, firmness from the stored stamp. (fe-r9-chase-said-unsent)
 - R9-16 (Medium, fresh eyes): POST /api/shares with no contract, or one not stored, mails anyone. Fix: refuse. (fe-r9-send-about-nothing)
+## Deep Check round 9 — fixed (29 Nov 2026, "Deep Check: fix round 9", auto pilot)
+- Fixed R9-1, R9-7: every send's History line is the route's (no two-minute skip), with its kind (status page, adviser, history…), address and "with a message"; the page adds the very same words everywhere it sends (Send screen, extra people, Send again, signing-route links, phone) — one line a send.
+- Fixed R9-2: no round onto a standing link that has run out (a quiet catch-up still passes).
+- Fixed R9-3, R9-14: Resend and the overnight reminder ask one question (srvNudgeRefusal): not for a deal signed, declined, archived, on hold or gone, nor a signing link before its turn; the Shares row greys Resend with the same reason.
+- Fixed R9-4: the overnight reminder is stamped only once it went (or waits in a provider-less outbox).
+- Fixed R9-5: Resend writes its History line on the server.
+- Fixed R9-6: a Word-file send needs an address.
+- Fixed R9-8: the Send screen's extra people are counted and written as what really happened, and get the Word file too.
+- Fixed R9-9: the first-send clean copy is put back when the send is refused, and said in History only once it reached them.
+- Fixed R9-10: a link whose mail never left reads "Not sent", a signing link waiting its turn "Held for their turn"; neither drives the waiting card or the journey strip.
+- Fixed R9-11: the phone's send hands the turn over and keeps the version as sent (shareHandOver, the desktop's own act).
+- Fixed R9-12: a reminder names only the asks their link carries.
+- Fixed R9-13: the hand-over letters (agreed file, chase for the signed copy, differences sent back) name a code-named deal by its code.
+- Fixed R9-15 (in part): the firmer chase letter goes only after a first letter that left (chaseMailedAt, the route's, kept by every save); the preview and every page door read it the same (obChaseFirm).
+- Fixed R9-16: a send must name a contract this server holds.
+- Fresh eyes on the fixes found four, all fixed: the "letter left" stamp wiped or faked by a save, the page deciding "firmer" on its own, a signing link's send still said twice, Resend looking live on a deal that is over.
+- Re-pointed: f10, f903 (a seeded contract under review), f1015 (5), f241, f355, f412, f413, f588, f802 (the firmer letter needs a first that left).
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 9)
+- R9-16: refuse a send about a contract the server does not hold (other: allow for contract-less links; undo: the two lines after `const shareId` in POST /api/shares).
+- R9-10: new link states "Not sent" / "Held for their turn" (other: keep "Sent" with a note; undo: shareNotSentState returns null).
+- R9-4: a reminder queued in a provider-less outbox counts as reminded (other: only a provider's yes; undo: drop the outbox clause in runShareNudges).
+- R9-15: duties chased before 29 Nov 2026 get the first letter again on their next chase (other: an old "Chased" counts as a letter that left; undo: obChaseFirm and the route also read chasedAt).
+- R9-14: Resend refused on a signed, declined, archived or held deal (undo: remove srvNudgeRefusal from the resend route).
+## Deep Check: waiting for the owner's decision (round 9)
+- R9-15 page half: write "Chased" on a duty only once its email left? Today it is written whatever the mail does (f255, owner-asked 29 Aug 2026); left as is because changing it reverses that rule. History now also says whether the email went.
