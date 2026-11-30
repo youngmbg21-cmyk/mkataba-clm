@@ -12402,7 +12402,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   const go = t.closest('#ig-dock [data-pd2-wk-go]');
   if (go){ e.preventDefault(); const id = _pd2Walk.id, k = go.getAttribute('data-pd2-wk-go'), key = go.getAttribute('data-pd2-wk-key') || '';
     pd2WalkClose(); const c = getContract(id); if (!c) return;
-    if (k === 'fill') pd2FillStart(id); else if (k === 'redline' && key && typeof riskEditStart === 'function') riskEditStart(c, key); return; }
+    /* the one Fill in door, which says why it waits and opens the way forward (Deep Check round 26, fresh eyes) */
+    if (k === 'fill') pdFillGo(id); else if (k === 'redline' && key && typeof riskEditStart === 'function') riskEditStart(c, key); return; }
   /* Add the duties: the existing review (the Dossier's own door) — the walk is put away first */
   if (t.closest('#ig-dock .pd2-dossier.is-walk [data-pd-ds-obl]')) pd2WalkClose();
 }, true);

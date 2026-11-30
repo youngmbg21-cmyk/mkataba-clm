@@ -1563,7 +1563,7 @@ Object.assign(window, { tplFormSigned, tplDtPanelPaint, tplDtApplyZoom, tplDtTab
   openTemplateLibDetail, tplLibEdit, tplLibCanManage, tplLibCancelPending,
   tplLibSheetHtml, tplLibRestore, tplLibArchivedAsk,
   tplLibNewContract, renderTemplateFormSection, openTemplateConfirm,
-  tplFormPending, tplFormPendingKeys, tplFormApply, tplFormSig,
+  tplFormPending, tplFormLocked, tplFormPendingKeys, tplFormApply, tplFormSig,
   tplFormCommit, tplFormBlankClick,
   TPLLIB_CATEGORIES, TPLLIB_STATUS, templateCategories, tplCategoryName, tplCatSaved, tplLibStreamPick,
   addTemplateCategory, renameTemplateCategory, removeTemplateCategory,

@@ -1086,7 +1086,10 @@ Object.assign(window, { readOnce, readOnceBusy, readOnceSteps, STK_READ_ONCE, st
 /* the Preamble row's Fill it in: the paper's blanks filled where they stand (the new look's one door for them) */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('[data-stk-pre-fill]') : null; if (!b) return;
-  e.preventDefault(); const c = stkContract(); if (c && typeof window.pd2FillStart === 'function') window.pd2FillStart(c.id, b.getAttribute('data-stk-pre-fill'));
+  e.preventDefault(); const c = stkContract();
+  /* the one Fill in door: while Fill in waits (a change open, their paper, signed wording) it says why and opens the way
+     forward — the bare start answered a held paper with nothing at all (Deep Check round 26, fresh eyes) */
+  if (c && typeof window.pdFillGo === 'function') window.pdFillGo(c.id, b.getAttribute('data-stk-pre-fill'));
 });
 /* ---- ALL N IN PLAIN ENGLISH, ONE AT A TIME (owner, 31 Oct 2026: "Reverse but you choose to translate one at a time";
    REVERSES 6 Oct's "there should never be an option to translate all clauses", on the new look) ----

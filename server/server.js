@@ -1339,6 +1339,22 @@ function srvValueOwed(c) {
   const money = c.valueType ? c.valueType !== 'none' : String(c.template || '') !== 'ND';
   return money && !(Number((srvApprovalValueView(c) || {}).value) > 0);
 }
+/* IS A COMPANY STANDARD'S FORM STILL OWED? (Deep Check round 26, fresh eyes; decided by Claude's recommendation) The page's
+   signBlockers 'fields' row and the other side's own refusal, asked on the server (Flow rule 5): the form's boxes as the
+   paper answers them (templateFormAnswered — an answer Fill in kept on the paper, c.fills, counts) checked by the ONE
+   registry (fieldLibValidate). `more` adds what else answers it on the other side's door: their link's own form values
+   and fills. Returns the labels still owed ([] = none, or no form). */
+function srvFormOwed(c, more) {
+  const form = c && c.templateForm;
+  if (!form || !Array.isArray(form.fields) || !form.fields.length) return [];
+  const m = more || {};
+  let f = { fields: form.fields, values: Object.assign({}, form.values || {}, m.values || {}) };
+  f = templateFormAnswered(f, c.fills);
+  if (m.fills) f = templateFormAnswered(f, m.fills);
+  return templateFormProblems(f, fieldLibValidate).map(p => String(p.label || p.fieldKey));
+}
+/* ONE LITERAL, the Swedish lookup's pattern (SRV_MSG_PATTERN, f904) */
+const srvFormOwedSay = labels => `Fill in every required box on the form before anyone signs: ${labels.slice(0, 4).join(', ')}${labels.length > 4 ? ', …' : ''}.`;
 function srvSignCapRefusal(user, prev, c) {
   if (!signCapOn() || !user || user.role === 'admin') return null;
   const cap = signCapOfRow(user);
@@ -7598,6 +7614,10 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     const openCh = Math.max(srvNegotiationOpen(prev || {}), srvNegotiationOpen(c));
     if (openCh) return res.status(409).json({ negotiationOpen: openCh,
       error: `${openCh === 1 ? 'A change is' : openCh + ' changes are'} still open in the negotiation. Settle every change before anyone signs.` });
+    /* …and a company standard's required boxes answered (Deep Check round 26, fresh eyes): read off the record as
+       this save would store it — the first signature's save may carry the last answer, and from then the form is frozen */
+    const formOwed = srvFormOwed(c);
+    if (formOwed.length) return res.status(409).json({ formOwed, error: srvFormOwedSay(formOwed) });
     const plan = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(Boolean);
     if (!plan.some(x => x.party !== 'counterparty') || !plan.some(x => x.party === 'counterparty'))
       return res.status(409).json({ signersMissing: true,
@@ -26311,6 +26331,20 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
       scRecordHeldSignature(s.contract_id, 'the contract\'s value is not filled in yet');
       return res.status(409).json({ error: SC_NOT_READY, notReady: true });
     }
+    /* A COMPANY STANDARD'S FORM, ANSWERED (Deep Check round 26, fresh eyes): the portal's own refusal, asked here. The
+       boxes are the STORED form's (never only what the link's copy carries); an answer counts from the stored form, the
+       link's form (their autosave, POST …/template-values), the answers this signature carries, and either paper's
+       fill-ins. They fill the boxes on the same page, so they are told which. */
+    if (stored) {
+      let pk = null; try { pk = JSON.parse(s.payload); } catch (_) { pk = null; }
+      const lk = (pk && pk.contract) || {};
+      const tv = r.templateValues && typeof r.templateValues === 'object' && !Array.isArray(r.templateValues) ? r.templateValues : {};
+      const owed = srvFormOwed(stored, { values: Object.assign({}, (lk.templateForm && lk.templateForm.values) || {}, tv), fills: lk.fills });
+      if (owed.length) {
+        scRecordHeldSignature(s.contract_id, 'the form\'s required boxes are not filled in yet');
+        return res.status(409).json({ formOwed: owed, error: srvFormOwedSay(owed) });
+      }
+    }
     const refusal = stored ? signCheckRefusal(stored) : null;
     /* THEY ARE TOLD WHAT THE APPROVAL'S REFUSAL TELLS THEM (4 Oct 2026): the
        reason named our internal departures and who had or had not accepted
@@ -32181,7 +32215,7 @@ const TPL_ORIGINS = ['upload', 'saved_from_contract', 'built_in_hati'];
    entry in that file, nowhere else. */
 const { FIELD_LIB: TPL_FIELD_LIB, fieldLibValidate } = require(path.join(__dirname, '..', 'js', 'fieldlib.js'));
 const { templateFormDocHtml, templateFormResolveDefaults, tplFormRichSafe, tplFormBlockText,
-  tplFormBlockReplace, tplFormCopyBlocks, TPLFORM_RICH_MAX } = require(path.join(__dirname, '..', 'js', 'templateform.js'));
+  tplFormBlockReplace, tplFormCopyBlocks, TPLFORM_RICH_MAX, templateFormProblems, templateFormAnswered } = require(path.join(__dirname, '..', 'js', 'templateform.js'));
 /* ---- A BLOCK MAY CARRY THE DOCUMENT'S OWN MARKUP (one door, 24 Sep 2026) ----
    `format` is 'rich' or absent. Absent on every block stored before this, and
    absent reads as plain — no backfill, because every one of them IS plain.
