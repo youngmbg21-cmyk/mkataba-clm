@@ -9287,14 +9287,26 @@ function pd2StdNotes(c){
   const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoExecuted === 'function' && negoExecuted(c));
   const go = k => may ? `<button type="button" class="ui-link" data-pd2-go="std-draft">${E(_pdT(k))}</button>` : '';
   const say = v => (typeof pbVerdictWords === 'function') ? String(pbVerdictWords(v) || '') : String(v.position || '');
-  V.filter(v => v && v.status === 'deviation' && v.category).forEach(v => {
+  /* REDLINED IS NOT AGREED (owner, 30 Nov 2026): a standard our redline meets is no longer "Not in the contract" nor
+     "Differs" with a door to draft it again — it stands by its redline's clause and says Redlined, or Agreed once both sides
+     agreed, as the redlined paper does (pd2StdRedlineOf, the one check) */
+  const metBy = pd2StdRedlineOf(c), unsent = pd2UnsentOf(c);
+  const met = new Map();
+  V.filter(v => v && v.category && (v.status === 'deviation' || v.status === 'missing')).forEach(v => { const ch = metBy(v); if (ch) met.set(v, ch); });
+  met.forEach((ch, v) => {
+    const q = String(v.quote || '').replace(/\s+/g, ' ').trim(), id = CSS.escape(String(ch.id));
+    out.push({ tone: 'fact', std: true, met: pd2MetOf(ch, v.status === 'missing', unsent), k: _pdT('pd2_rn_std', { name: String(v.category) }),
+      at: { sel: `section[data-nego-card-anchor~="${id}"]` }, also: [ch.clauseId ? { sel: `section[data-clause="${CSS.escape(String(ch.clauseId))}"]` } : null, q.length >= 12 ? { text: [q.slice(0, 60)] } : null].filter(Boolean),
+      orOwn: _pdT('pd2_std_own') });
+  });
+  V.filter(v => v && v.status === 'deviation' && v.category && !met.has(v)).forEach(v => {
     const q = String(v.quote || '').replace(/\s+/g, ' ').trim();
     /* NEEDS LEGAL, SAID ON THE CLAUSE (Round B, as drawn): a departure the Playbook escalates says so, and what waits on it */
     out.push({ tone: 'owe', std: true, word: _pdT(v.escalate ? 'pd2_std_needs_legal' : 'pd2_std_differs'), k: String(v.category), w: say(v) + (v.escalate ? ' ' + _pdT('pd2_std_legal_waits') : ''), acts: go('pd2_std_redline'),
       /* the quote whole, else its words up to the first figure (a filled box splits the line on the paper) */
       at: { text: [q.slice(0, 60), (q.split(/\d/)[0] || '').trim()].filter(t => t.length >= 12) }, orOwn: _pdT('pd2_std_own') });
   });
-  const miss = V.filter(v => v && v.status === 'missing' && v.category);
+  const miss = V.filter(v => v && v.status === 'missing' && v.category && !met.has(v));
   if (miss.length) out.push({ tone: 'miss', std: true, own: _pdT('pd2_std_missing_h'), k: miss.map(v => String(v.category)).join(' · '),
     w: _pdT('pd2_std_missing_w'), acts: go('pd2_std_add'), at: { text: [] } });
   return out;
@@ -9375,7 +9387,7 @@ function pd2RedAnswers(c, cv){
   let L = []; try { L = (typeof riskItemsOf === 'function') ? (riskItemsOf(c) || []) : []; } catch (_){ L = []; }
   const chs = Array.isArray(c.changes) ? c.changes : [];
   /* "not sent" is read only where a negotiation already stands (the red paper is drawn from one): reading never starts one */
-  let unsent = new Set(); try { if (c.negotiation && typeof negoUnsentAsks === 'function') unsent = new Set(negoUnsentAsks(c, 'owner').map(x => String(x.id))); } catch (_){ unsent = new Set(); }
+  const unsent = pd2UnsentOf(c);
   const may = typeof riskMayAct === 'function' ? riskMayAct(c, { side: 'owner' }) : false;
   const sec = sel => { try { const el = cv.querySelector(sel); return el ? { el } : null; } catch (_){ return null; } };
   const plain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -9388,7 +9400,8 @@ function pd2RedAnswers(c, cv){
       /* the words the redline brings: the first sentence of the new wording that the old did not have */
       const was = plain(ch.oldText).toLowerCase(), now = plain(ch.newText || ch.newHtml);
       const q = now.split(/(?<=[.;:])\s+/).find(t => t.length > 3 && !was.includes(t.toLowerCase())) || now; const cut = q.length > 70 ? q.slice(0, 70).replace(/\s+\S*$/, '') + ' …' : q;
-      out.push({ tone: 'done', red: true, k, state: _pdT(unsent.has(String(ch.id)) ? 'pd2_rn_unsent' : 'pd2_rn_sent'), quote: cut, acts: '',
+      const met = pd2MetOf(ch, !!it.missing, unsent);
+      out.push({ tone: met.tone, red: true, met, k, state: met.state, quote: cut, acts: '',
         hit: sec(`section[data-nego-card-anchor~="${CSS.escape(String(ch.id))}"]`) || (ch.clauseId ? sec(`section[data-clause="${CSS.escape(String(ch.clauseId))}"]`) : null),
         orOwn: _pdT('pd2_g_missing') });
       return;
@@ -9409,6 +9422,44 @@ function pd2RedAnswers(c, cv){
    ours on that clause, or on the finding's topic (riskCoverOf, the risks' own matcher), answers it — green, sent or not,
    agreed — else it stays open with the word it has on Clean (Needs you · Worth a look · Not in the contract). A reading,
    nothing written; our seat only (pd2RedAnswers' own walls). */
+/* REDLINED IS NOT AGREED (owner, 30 Nov 2026: "in clean it should only show a green checkmark when the redline has been
+   approved by both parties. If not, maybe write next to the header of the notes something like addressed or redlined"):
+   a note our redline meets says HOW FAR it got, the same on both papers and on Clauses — still a redline of ours (filed,
+   sent or not: "Redlined", no tick) or agreed by both sides ("Agreed", the green tick). One reading of the change. */
+function pd2MetOf(ch, adds, unsent){
+  const agreed = !!(ch && ch.status === 'accepted');
+  return { agreed, tone: agreed ? 'done' : 'red',
+    lead: _pdT(agreed ? 'pd2_rn_agreed_both' : adds ? 'pd2_rn_adds' : 'pd2_rn_changes'),
+    state: agreed ? '' : _pdT(unsent && unsent.has(String(ch.id)) ? 'pd2_rn_unsent' : 'pd2_rn_sent') };
+}
+/* the redlines of ours still waiting to be sent (read only where a negotiation already stands: reading never starts one) */
+function pd2UnsentOf(c){
+  try { return (c && c.negotiation && typeof negoUnsentAsks === 'function') ? new Set(negoUnsentAsks(c, 'owner').map(x => String(x.id))) : new Set(); } catch (_){ return new Set(); }
+}
+/* THE ONE ANSWER TO "DID OUR REDLINE MEET THIS STANDARD?" — both papers ask it (the Clean paper's notes, pd2StdNotes, and
+   the redlined paper's, pd2RedStdAnswers): a pending or agreed redline of ours filed for that standard ("Playbook —
+   <category>", Prepare redlines' own note), else one standing on the words the check quoted */
+function pd2StdRedlineOf(c){
+  const plain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), norm = t => plain(t).toLowerCase();
+  const ours = (Array.isArray(c && c.changes) ? c.changes : []).filter(ch => ch && ch.authorSide === 'owner' && !ch.withdrawn && !ch.superseded && ch.status !== 'superseded');
+  const forStd = ch => { const m = /^Playbook — ([^:(]+)/.exec(String(ch.note || '')); return m ? norm(m[1]) : ''; };
+  return v => {
+    if (!v || !ours.length) return null;
+    const cat = norm(v.category), qn = norm(v.quote).slice(0, 60);
+    const ch = ours.find(o => forStd(o) === cat) || (qn.length >= 12 ? ours.find(o => norm(o.oldText).includes(qn)) : null);
+    return ch && (ch.status === 'pending' || ch.status === 'accepted') ? ch : null;
+  };
+}
+/* the paper's numbered row a note stands in: the row that holds it, or the last row before it; a note standing on a WHOLE
+   section (an inserted clause, hit by its section) belongs to the first row inside that section, never the row before it
+   (owner-reported 30 Nov 2026: the Data protection note stood under "PAYMENT TERMS") */
+function pd2RowOfNode(rows, node){
+  let k = -1, inside = -1;
+  rows.forEach((r, i) => { if (!r.el || !node) return;
+    if (inside < 0 && node !== r.el && node.contains && node.contains(r.el)) inside = i;
+    if (r.el === node || r.el.contains(node) || (r.el.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) k = i; });
+  return inside >= 0 ? inside : k;
+}
 /* THE ONE ANSWER TO "DID OUR REDLINE MEET THIS FINDING?" — both papers ask it: a pending or agreed redline of ours on the
    finding's own clause (the section its row stands in), else one on its topic (riskCoverOf, the risks' own matcher) */
 function pd2PointRedlineOf(c){
@@ -9442,7 +9493,8 @@ function pd2RedPointAnswers(c, cv, x){
     if (ch){
       const was = plain(ch.oldText).toLowerCase(), now = plain(ch.newText || ch.newHtml);
       const w = now.split(/(?<=[.;:])\s+/).find(t => t.length > 3 && !was.includes(t.toLowerCase())) || now;
-      out.push({ tone: 'done', red: true, point: true, k, state: _pdT(ch.status === 'accepted' ? 'pd2_rn_agreed' : unsent.has(String(ch.id)) ? 'pd2_rn_unsent' : 'pd2_rn_sent'),
+      const met = pd2MetOf(ch, !!p.missing, unsent);
+      out.push({ tone: met.tone, red: true, point: true, met, k, state: met.state,
         quote: cut(w), acts: '', hit: { el }, orOwn: _pdT('pd2_g_missing') });
       return;
     }
@@ -9462,21 +9514,21 @@ function pd2RedPointAnswers(c, cv, x){
 function pd2RedStdAnswers(c, cv, x){
   const V = (c && c.playbook && Array.isArray(c.playbook.verdicts)) ? c.playbook.verdicts : [];
   if (!V.length) return [];
-  const E = _pdE, out = [], { chs, unsent, sec, plain } = x;
+  const E = _pdE, out = [], { unsent, sec, plain } = x;
   const norm = t => plain(t).toLowerCase();
   const cut = q => q.length > 70 ? q.slice(0, 70).replace(/\s+\S*$/, '') + ' …' : q;
   const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoExecuted === 'function' && negoExecuted(c));
-  const ours = chs.filter(ch => ch && ch.authorSide === 'owner' && !ch.withdrawn && !ch.superseded && ch.status !== 'superseded');
-  const forStd = ch => { const m = /^Playbook — ([^:(]+)/.exec(String(ch.note || '')); return m ? norm(m[1]) : ''; };
+  const metBy = pd2StdRedlineOf(c);
   V.filter(v => v && v.category && (v.status === 'deviation' || v.status === 'missing')).forEach(v => {
-    const cat = norm(v.category), q = plain(v.quote), qn = norm(q).slice(0, 60);
-    const ch = ours.find(o => forStd(o) === cat) || (qn.length >= 12 ? ours.find(o => norm(o.oldText).includes(qn)) : null);
+    const q = plain(v.quote), qn = norm(q).slice(0, 60);
+    const ch = metBy(v);
     const miss = v.status === 'missing';
-    if (ch && (ch.status === 'pending' || ch.status === 'accepted')){
+    if (ch){
       const was = norm(ch.oldText), now = plain(ch.newText || ch.newHtml);
       const w = now.split(/(?<=[.;:])\s+/).find(t => t.length > 3 && !was.includes(t.toLowerCase())) || now;
-      out.push({ tone: 'done', red: true, std: true, k: _pdT('pd2_rn_std', { name: String(v.category) }),
-        state: _pdT(ch.status === 'accepted' ? 'pd2_rn_agreed' : unsent.has(String(ch.id)) ? 'pd2_rn_unsent' : 'pd2_rn_sent'), quote: cut(w), acts: '',
+      const met = pd2MetOf(ch, miss, unsent);
+      out.push({ tone: met.tone, red: true, std: true, met, k: _pdT('pd2_rn_std', { name: String(v.category) }),
+        state: met.state, quote: cut(w), acts: '',
         hit: sec(`section[data-nego-card-anchor~="${CSS.escape(String(ch.id))}"]`) || (ch.clauseId ? sec(`section[data-clause="${CSS.escape(String(ch.clauseId))}"]`) : null),
         orOwn: _pdT('pd2_std_own') });
       return;
@@ -9498,7 +9550,7 @@ function pd2RedStdAnswers(c, cv, x){
 function pd2RedBlocks(c, cv, notes){
   const blocks = [], by = new Map();
   let rows = []; try { rows = (typeof docXrayRows === 'function') ? (docXrayRows(c, cv) || []) : []; } catch (_){ rows = []; }
-  const rowOf = node => { let k = -1; rows.forEach((r, i) => { if (!r.el) return; if (r.el === node || r.el.contains(node) || (r.el.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) k = i; }); return k; };
+  const rowOf = node => pd2RowOfNode(rows, node);
   notes.forEach(n => {
     if (!n.red){ blocks.push({ ask: true, n, items: [n], hit: n.hit, at: 'ask:' + blocks.length }); return; }
     const node = n.own ? null : (n.hit.el || (n.hit.range && n.hit.range.startContainer));
@@ -9524,6 +9576,11 @@ function pd2RedChipsHtml(nOpen, nDone){
   return `<div class="pd2-rn-chips" role="group" aria-label="${E(_pdT('pd2_notes'))}">${[['all', 'pd2_rn_chip_all'], ['open', 'pd2_rn_chip_open'], ['done', 'pd2_rn_chip_done']]
     .map(([k, w]) => `<button type="button" class="pd2-rn-chip" data-pd2-rn-chip="${k}" aria-pressed="${_pd2RedShow === k}">${k === 'all' ? E(_pdT(w)) : `<i class="w-l">${E(_pdT(w))}</i><i class="w-s">${E(_pdT(w + '_s'))}</i>`} <span>${n[k]}</span></button>`).join('')}<button type="button" class="pd2-rn-hide ui-link" data-pd2-notes-tg="hide" aria-pressed="false">${E(_pdT('pd2_notes_hide_s'))}</button></div>`;     /* Hide, at the end of the same row (L+S, 24 Nov 2026): the one toggle's own press */
 }
+/* the mark before a met note's title: the green tick only once both sides agreed; a hollow ring while it is our redline */
+function pd2MetIcon(met){
+  return met && met.agreed ? `<i class="pd2-rn-tick" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" focusable="false"><use href="#i-check"/></svg></i>`
+    : `<i class="pd2-rn-ring" aria-hidden="true"></i>`;
+}
 /* their ask, drawn as it always was */
 function pd2RedAskHtml(n, i){
   const E = _pdE;
@@ -9543,15 +9600,16 @@ function pd2RedFloor(host){
 }
 function pd2RedGroupHtml(g, i){
   const E = _pdE;
-  const tone = g.items.some(x => x.tone !== 'done') ? 'owe' : 'done';
-  const tick = `<i class="pd2-rn-tick" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" focusable="false"><use href="#i-check"/></svg></i>`;
-  const line = (x, k) => `<div class="pd2-mg-i is-${x.tone}${k ? ' is-more' : ''}"><div class="pd2-mg-l">${x.tone === 'done' ? tick : '<i class="pd2-mn-dot" aria-hidden="true"></i>'}${E(x.k)}</div>`
-    + `<div class="pd2-mn-w">${x.tone === 'done' ? `<b class="pd2-rn-ans">${E(_pdT('pd2_rn_answered'))}</b> · ` : ''}${E(x.state)}</div>`
+  /* REDLINED IS NOT AGREED (owner, 30 Nov 2026): Outstanding while one note waits for a redline, Redlined while one is ours
+     only, Agreed once every one is agreed by both sides; only Agreed wears the green tick */
+  const tone = g.items.some(x => x.tone !== 'done' && x.tone !== 'red') ? 'owe' : g.items.some(x => x.tone === 'red') ? 'red' : 'done';
+  const line = (x, k) => `<div class="pd2-mg-i is-${x.tone}${k ? ' is-more' : ''}"><div class="pd2-mg-l">${x.met ? pd2MetIcon(x.met) : '<i class="pd2-mn-dot" aria-hidden="true"></i>'}${E(x.k)}</div>`
+    + `<div class="pd2-mn-w">${x.met ? `<b class="pd2-rn-ans">${E(x.met.lead)}</b>${x.state ? ' · ' : ''}` : ''}${E(x.state)}</div>`
     + (x.quote ? `<div class="pd2-mg-q">“${E(x.quote)}”</div>` : '') + (pd2ActsFor(x.acts) ? `<div class="pd2-mn-a">${pd2ActsFor(x.acts)}</div>` : '') + `</div>`;
   const more = g.items.length > 1 ? `<button type="button" class="ui-link pd2-mg-more" data-pd2-unfold>${E(_pdTn('pd2_g_more', g.items.length - 1, { n: g.items.length - 1 }))}</button>` : '';
   const less = g.items.length > 1 ? `<button type="button" class="ui-link pd2-mg-less" data-pd2-fold>${E(_pdT('pd2_g_less'))}</button>` : '';
   const kept = (_pd2Unfolded.has(String(g.cid) + '|' + g.at) ? ' data-pd2-open="1"' : '') + (_pd2Shut.has(String(g.cid) + '|' + g.at) ? ' data-pd2-shut="1"' : '');
-  return `<div class="pd2-mn pd2-mg pd2-rn is-${tone}" data-pd2-note="${i}" data-pd2-at="${E(String(g.at))}"${kept}><div class="pd2-mg-h"><span class="pd2-mg-ht">${E(g.label)}</span><span class="pd2-rn-bd is-${tone}">${E(_pdT(tone === 'done' ? 'pd2_rn_chip_done' : 'pd2_rn_chip_open'))}</span></div>${g.items.map((x, k) => line(x, k > 0)).join('')}${more}${less}</div>`;
+  return `<div class="pd2-mn pd2-mg pd2-rn is-${tone}" data-pd2-note="${i}" data-pd2-at="${E(String(g.at))}"${kept}><div class="pd2-mg-h"><span class="pd2-mg-ht">${E(g.label)}</span><span class="pd2-rn-bd is-${tone}">${E(_pdT(tone === 'done' ? 'pd2_rn_bd_agreed' : tone === 'red' ? 'pd2_rn_bd_red' : 'pd2_rn_chip_open'))}</span></div>${g.items.map((x, k) => line(x, k > 0)).join('')}${more}${less}</div>`;
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('#pd2-dock [data-pd2-rn-chip]') : null; if (!b) return;
@@ -9774,7 +9832,7 @@ let _pd2Ctl = { pinned: false, last: 0, raf: 0 };
 function pd2CtlEls(){ return [...document.querySelectorAll(PD2_CTL_SEL)]; }
 function pd2CtlOutstanding(){
   const host = document.getElementById('pd2-notes'); if (!host) return 0;
-  return [...host.querySelectorAll('.pd2-mg, .pd2-mn')].filter(x => !x.closest('.pd2-mg .pd2-mg') && !x.classList.contains('is-done') && !(x.parentElement && x.parentElement.closest('.pd2-mg'))).length;
+  return [...host.querySelectorAll('.pd2-mg, .pd2-mn')].filter(x => !x.closest('.pd2-mg .pd2-mg') && !x.classList.contains('is-done') && !x.classList.contains('is-red') && !(x.parentElement && x.parentElement.closest('.pd2-mg'))).length;
 }
 function pd2CtlPill(show){
   let pill = document.getElementById('pd2-ctl-pill');
@@ -9980,7 +10038,7 @@ function pd2NotesPaint(c, seat){
   const notes = pd2NotesOnPaper(c, cv, red);
   const groups = red ? [] : pd2Groups(c, cv, notes, { checked: onClauses });
   /* on the redlined paper: their asks and the answers' groups, in the paper's order, and the chips' choice (asks count as open) */
-  const isOpen = n => n.tone !== 'done';
+  const isOpen = n => n.tone !== 'done' && n.tone !== 'red';
   const nOpen = red ? notes.filter(n => n.red && isOpen(n)).length + notes.filter(n => !n.red && n.tone === 'ask').length : 0;
   const nDone = red ? notes.filter(n => n.red && !isOpen(n)).length : 0;
   const chips = red ? pd2RedChipsHtml(nOpen, nDone) : '';
@@ -10037,7 +10095,8 @@ function pd2NotesPaint(c, seat){
 /* THE NOTES ON A PAPER, in the paper's order (ONE reading for the Dossier and a seat): the Dossier's notes, or on a
    redlined paper their asks and our answers; a standard with no words on the paper stands at the paper's end */
 function pd2NotesOnPaper(c, cv, red){
-  return (red ? pd2RedNotes(c, cv).concat(pd2RedAnswers(c, cv).map(n => Object.assign(n, { at: {} }))) : pd2Notes(c)).map(n => { const hit = n.hit || (n.own ? null : pd2Find(cv, n.at));
+  return (red ? pd2RedNotes(c, cv).concat(pd2RedAnswers(c, cv).map(n => Object.assign(n, { at: {} }))) : pd2Notes(c)).map(n => { let hit = n.hit || (n.own ? null : pd2Find(cv, n.at));
+      if (!hit && !n.own && Array.isArray(n.also)) for (const a of n.also){ hit = pd2Find(cv, a); if (hit) break; }
       if (hit) return Object.assign(n, { hit });
       if (n.own || n.orOwn) return Object.assign(n, { own: n.own || n.orOwn, hit: pd2EndHit(cv) });
       return n; }).filter(n => n.hit)
@@ -10109,17 +10168,17 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
    is the opening's group */
 function pd2Groups(c, cv, notes, opts){
   const { rows, pts } = pd2ClausePoints(c, cv);
-  const rowOf = node => { let k = -1; rows.forEach((r, i) => { if (!r.el) return; if (r.el === node || r.el.contains(node) || (r.el.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) k = i; }); return k; };
+  const rowOf = node => pd2RowOfNode(rows, node);
   const by = new Map(), get = at => { if (!by.has(at)) by.set(at, { at, el: at >= 0 && rows[at] ? rows[at].el : null, label: at >= 0 && rows[at] && typeof docXrayLabel === 'function' ? docXrayLabel(rows[at]) : _pdT('pd2_g_opening'), items: [], marks: [] }); return by.get(at); };
   /* ONE LIST, BOTH PAPERS (owner, 26 Nov 2026): a finding our redline meets says so here too, in green, as on Redline */
-  const answerOf = pd2PointRedlineOf(c);
-  pts.forEach(({ p, at }) => (answerOf(p, rows[at].el) ? get(at).items.push({ tone: 'fact', kind: 'done', clause: true, word: _pdT('pd2_rn_answered'), k: String(p.title || ''), quote: String(p.quote || '').trim() })
-    : get(at).items.push({ tone: 'owe', kind: pd2PointKind(p), clause: true, word: _pdT(p.missing ? 'pd2_g_missing' : p.status === 'need' ? 'pd2_g_need' : 'pd2_g_look'), k: String(p.title || ''), quote: String(p.quote || '').trim(), status: p.status })));
+  const answerOf = pd2PointRedlineOf(c), unsent = pd2UnsentOf(c);
+  pts.forEach(({ p, at }) => { const ch = answerOf(p, rows[at].el); return ch ? get(at).items.push({ tone: 'fact', kind: ch.status === 'accepted' ? 'done' : 'red', clause: true, met: pd2MetOf(ch, !!p.missing, unsent), k: String(p.title || ''), quote: String(p.quote || '').trim() })
+    : get(at).items.push({ tone: 'owe', kind: pd2PointKind(p), clause: true, word: _pdT(p.missing ? 'pd2_g_missing' : p.status === 'need' ? 'pd2_g_need' : 'pd2_g_look'), k: String(p.title || ''), quote: String(p.quote || '').trim(), status: p.status }); });
   notes.forEach(n => { if (n.own){ const key = 'own:' + n.own; if (!by.has(key)) by.set(key, { at: key, el: null, hit: n.hit, label: n.own, items: [] });
-      by.get(key).items.push({ tone: n.tone, word: n.word, std: n.std, k: n.k, w: n.w, acts: n.acts, note: n }); return; }
+      by.get(key).items.push({ tone: n.tone, word: n.word, std: n.std, met: n.met, kind: n.met ? (n.met.agreed ? 'done' : 'red') : undefined, k: n.k, w: n.w, acts: n.acts, note: n }); return; }
     const node = n.hit.el || (n.hit.range && n.hit.range.startContainer); const g = get(node ? rowOf(node) : -1);
     if (g.at < 0 && !g.el) g.el = n.hit.el || null, g.hit = g.hit || n.hit;
-    g.items.push({ tone: n.tone, word: n.word, std: n.std, k: n.k, w: n.w, acts: n.acts, note: n }); });
+    g.items.push({ tone: n.tone, word: n.word, std: n.std, met: n.met, kind: n.met ? (n.met.agreed ? 'done' : 'red') : undefined, k: n.k, w: n.w, acts: n.acts, note: n }); });
   /* NO "CHECKED · NOTHING FOUND" BESIDE THE PAPER (owner, 26 Nov 2026: "sometimes it appears on the pages and sometimes
      it does not. Just remove it overall"; reverses Round E's tick): a clause with nothing on it has nothing beside it */
   return [...by.values()].map(g => Object.assign(g, { cid: c.id, hit: g.el ? { el: g.el } : (g.hit || (g.items[0].note && g.items[0].note.hit)) })).filter(g => g.hit && g.items.length)
@@ -10130,6 +10189,8 @@ function pd2GroupHtml(g, i){
   const tone = g.items.some(x => x.tone === 'miss') ? 'miss' : g.items.some(x => x.tone === 'owe') ? 'owe' : g.items.some(x => x.tone === 'risk') ? 'risk' : g.items.some(x => x.tone === 'ask') ? 'ask' : 'fact';
   let quoted = false;
   const line = (x, k) => { const q = x.clause && x.quote && !quoted ? (quoted = true, `<div class="pd2-mg-q">“${E(x.quote)}”</div>`) : '';
+    if (x.met) return `<div class="pd2-mg-i is-met is-${x.met.tone}${k ? ' is-more' : ''}${x.std ? ' is-std' : ''}"><div class="pd2-mg-l">${pd2MetIcon(x.met)}${E(x.k)}</div>`
+      + `<div class="pd2-mn-w"><b class="pd2-rn-ans">${E(x.met.lead)}</b>${x.met.state ? ' · ' + E(x.met.state) : ''}</div>${q}</div>`;
     return `<div class="pd2-mg-i is-${x.tone}${k ? ' is-more' : ''}${x.std ? ' is-std' : ''}${x.kind ? ' k-' + x.kind : x.std ? ' k-pb' : ''}"><div class="pd2-mg-l"><i class="pd2-mn-dot" aria-hidden="true"></i>${x.word ? `<b>${E(x.word)}</b> · ` : ''}${E(x.k)}</div>${q}${!x.clause && x.w ? `<div class="pd2-mn-w">${E(x.w)}</div>` : ''}${pd2ActsFor(x.acts) ? `<div class="pd2-mn-a">${pd2ActsFor(x.acts)}</div>` : ''}</div>`; };
   /* on Clauses the clause is already shown there: the same door, said as what it does there (lands on its row) */
   const open = g.items.some(x => x.clause) && g.at >= 0 ? `<div class="pd2-mn-a"><button type="button" class="ui-link" data-pd2-go="clause" data-pd2-key="${g.at}">${E(_pdT(_pdTab === 'doc' ? 'pd2_g_shown' : 'pd2_g_open'))}</button></div>` : '';
@@ -10137,7 +10198,10 @@ function pd2GroupHtml(g, i){
   const less = g.items.length > 1 ? `<button type="button" class="ui-link pd2-mg-less" data-pd2-fold>${E(_pdT('pd2_g_less'))}</button>` : '';
   const kept = (_pd2Unfolded.has(String(g.cid) + '|' + g.at) ? ' data-pd2-open="1"' : '') + (_pd2Shut.has(String(g.cid) + '|' + g.at) ? ' data-pd2-shut="1"' : '');
   if (g.ok) return `<div class="pd2-mn pd2-mg is-ok" data-pd2-note="${i}" data-pd2-at="${E(String(g.at))}"><div class="pd2-mg-i k-ok"><div class="pd2-mg-l"><i class="pd2-mn-ok" aria-hidden="true">\u2713</i>${E(g.items[0].k)}</div></div></div>`;
-  return `<div class="pd2-mn pd2-mg is-${tone}" data-pd2-note="${i}" data-pd2-at="${E(String(g.at))}"${kept}><div class="pd2-mg-h">${E(g.label)}</div>${g.items.map((x, k) => line(x, k > 0)).join('')}${more}${less}${open}</div>`;
+  /* every note here met by our redline: the head says how far it got (Redlined, or Agreed once both sides agreed) */
+  const allMet = g.items.length && g.items.every(x => x.met), metTone = allMet ? (g.items.every(x => x.met.agreed) ? 'done' : 'red') : '';
+  const head = allMet ? `<div class="pd2-mg-h is-met"><span class="pd2-mg-ht">${E(g.label)}</span><span class="pd2-rn-bd is-${metTone}">${E(_pdT(metTone === 'done' ? 'pd2_rn_bd_agreed' : 'pd2_rn_bd_red'))}</span></div>` : `<div class="pd2-mg-h">${E(g.label)}</div>`;
+  return `<div class="pd2-mn pd2-mg is-${allMet ? metTone : tone}" data-pd2-note="${i}" data-pd2-at="${E(String(g.at))}"${kept}>${head}${g.items.map((x, k) => line(x, k > 0)).join('')}${more}${less}${open}</div>`;
 }
 /* each group at its clause's height, pushed down past the one above; one that would drift more than a few lines from its
    clause folds to its first line and "+ N more here" (opened in place, then laid out again) */
