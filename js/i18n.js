@@ -2277,6 +2277,7 @@ const STRINGS = {
     srv_po_open_points_named: 'Answer the open points first ({list}). Then you can sign.',
     srv_po_open_point: 'Answer the open point first. Then you can sign.',
     srv_po_open_points: 'Answer the open points first. Then you can sign.',
+    srv_form_owed: 'Fill in every required box on the form before anyone signs: {list}.',
     po_ro_executed: 'This contract has been executed and sealed — the wording is final.',
     po_ro_superseded_open: 'This copy has been superseded — a newer link was sent to you. Open that one to answer.',
     po_ro_answered: 'This link has already been answered. Ask the sender for a fresh one if you need to reply again.',
@@ -32040,6 +32041,7 @@ const STRINGS = {
     srv_po_open_points_named: 'Svara på de öppna punkterna först ({list}). Sedan kan du signera.',
     srv_po_open_point: 'Svara på den öppna punkten först. Sedan kan du signera.',
     srv_po_open_points: 'Svara på de öppna punkterna först. Sedan kan du signera.',
+    srv_form_owed: 'Fyll i varje obligatorisk ruta i formuläret innan någon signerar: {list}.',
     po_ro_executed: 'Det här avtalet har verkställts och förseglats — lydelsen är slutgiltig.',
     po_ro_superseded_open: 'Den här kopian har ersatts — en nyare länk har skickats till dig. Öppna den för att svara.',
     po_ro_answered: 'Den här länken har redan besvarats. Be avsändaren om en ny om du behöver svara igen.',
@@ -59180,6 +59182,8 @@ const SRV_MSG_PATTERN = [
   [/^Answer the open points first \((.+)\)\. Then you can sign\.$/, 'srv_po_open_points_named', ['list']],
   [/^Answer the open point first\. Then you can sign\.$/, 'srv_po_open_point', []],
   [/^Answer the open points first\. Then you can sign\.$/, 'srv_po_open_points', []],
+  /* a company standard's form still owed, asked on the server of both signatures (Deep Check round 26, fresh eyes) */
+  [/^Fill in every required box on the form before anyone signs: ([\s\S]+)\.$/, 'srv_form_owed', ['list']],
 ];
 function srvMsg(msg) {
   const raw = String(msg == null ? '' : msg);

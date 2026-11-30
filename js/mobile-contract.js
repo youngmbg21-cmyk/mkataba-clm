@@ -150,8 +150,15 @@ function mDetBoxHtml(c, x, bmap){
   if(x.kind==='nda') return `<div class="m-note">${mEsc(i18t('det_on_computer'))}</div>`;
   if(x.kind==='tplf'){
     const form=c.templateForm||{}; const idx=(form.fields||[]).findIndex(f=>f&&String(f.fieldKey)===x.key);
-    if(idx<0||typeof tplFormInputHtml!=='function') return '';
-    return tplFormInputHtml(form.fields[idx], (form.values||{})[x.key], idx).replace(/style="[^"]*"/,`style="${IN}"`);
+    if(idx<0) return '';
+    /* THE FORM AS THE PAPER ANSWERS IT, AND NO LIVE BOX ON A FORM THAT TAKES NO ANSWER (Deep Check round 26, fresh eyes):
+       on a negotiated, signed or sealed paper tplFormCommit keeps nothing, so the box is its answer in words — the one
+       Fill in kept on the paper (templateFormAnswered) — and filling in is the computer's Fill in on the paper */
+    const vals=(typeof templateFormAnswered==='function')?templateFormAnswered(form,c.fills).values:(form.values||{});
+    if(typeof tplFormLocked==='function'&&tplFormLocked(c)){ const v=String(vals[x.key]==null?'':vals[x.key]).trim();
+      return v?`<div style="font-size:16px">${mEsc(v)}</div>`:`<div class="m-note">${mEsc(i18t('det_on_computer'))}</div>`; }
+    if(typeof tplFormInputHtml!=='function') return '';
+    return tplFormInputHtml(form.fields[idx], vals[x.key], idx).replace(/style="[^"]*"/,`style="${IN}"`);
   }
   const b=bmap.get(x.key); if(!b) return '';
   const type=b.type==='date'?'date':(b.type==='number'?'number':'text');
@@ -180,7 +187,7 @@ function mDetHtml(c){
       ${g.items.slice().sort((a,b)=>(b.open?1:0)-(a.open?1:0)).map(x=>{ const box=mDetBoxHtml(c,x,bmap); return box?`<label style="display:block;margin-bottom:12px"><span style="display:block;font-size:14px;font-weight:var(--w-strong);margin-bottom:4px">${mEsc(x.label)}</span>${box}</label>`:''; }).join('')}
     </div>`).join('')}
     <div style="display:flex;flex-direction:column;gap:8px;margin:0 var(--s-3) var(--s-6)">
-      ${c.templateForm?`<button class="m-btn m-btn-primary" data-m-det="fill"${owesFill?'':' disabled'}>${mEsc(i18t('tl_fill_doc'))}</button>`:''}
+      ${c.templateForm&&!(typeof tplFormLocked==='function'&&tplFormLocked(c))?`<button class="m-btn m-btn-primary" data-m-det="fill"${owesFill?'':' disabled'}>${mEsc(i18t('tl_fill_doc'))}</button>`:''}
       <button class="m-btn" data-m-det="see">${mEsc(i18t('det_see_doc'))}</button>
     </div>
   </div>`;

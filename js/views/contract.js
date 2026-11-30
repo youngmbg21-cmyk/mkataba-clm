@@ -10367,9 +10367,16 @@ function cdBoxHtml(c, x, bmap){
   if(x.kind==='nda'){ const d=detailsOf(c); const rows=detNdaRows(c,d,(k,l,html)=>k===x.key?html:'',canEdit()&&!PORTAL_MODE); return rows.join(''); }
   if(x.kind==='tplf'){
     const form=c.templateForm||{}; const idx=(form.fields||[]).findIndex(f=>f&&String(f.fieldKey)===x.key);
-    if(idx<0||!window.tplFormInputHtml) return '';
+    if(idx<0) return '';
+    /* THE FORM AS THE PAPER ANSWERS IT, AND NO LIVE BOX ON A FORM THAT TAKES NO ANSWER (Deep Check round 26, fresh eyes):
+       a negotiated, signed or sealed paper's form keeps nothing (tplFormCommit), so the box is its answer in words — the
+       one Fill in kept on the paper (templateFormAnswered) — and filling in is Fill in on the paper */
+    const vals=(window.templateFormAnswered?templateFormAnswered(form,c.fills).values:form.values)||{};
+    if(window.tplFormLocked&&tplFormLocked(c)){ const v=String(vals[x.key]==null?'':vals[x.key]).trim();
+      return `<span class="cd-fld-v">${esc(v||'\u2014')}</span>`; }
+    if(!window.tplFormInputHtml) return '';
     /* the page's own box clothes (.cd-fld), so an empty box reads as one */
-    return tplFormInputHtml(form.fields[idx], (form.values||{})[x.key], idx).replace(/ style="[^"]*"/,` style="${IN}"`);
+    return tplFormInputHtml(form.fields[idx], vals[x.key], idx).replace(/ style="[^"]*"/,` style="${IN}"`);
   }
   const b=bmap.get(x.key);
   return b?blankFormInputHtml(b).replace(/ style="[^"]*"/,` style="${IN}"`):'';
