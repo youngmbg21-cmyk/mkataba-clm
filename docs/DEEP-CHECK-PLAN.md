@@ -132,7 +132,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 20 | Upload and reading the paper | Upload, clause splitting, numbering, Word and PDF in and out | THE UPLOAD; WHAT COUNTS AS A CLAUSE; THE WORD FILE WE WRITE | ☐ |
+| 20 | Upload and reading the paper | Upload, clause splitting, numbering, Word and PDF in and out | THE UPLOAD; WHAT COUNTS AS A CLAUSE; THE WORD FILE WE WRITE | ☑ 30 Nov 2026 (auto pilot, PR #1124) |
 | 21 | New agreement and templates | New agreement sheet, draft from a sentence, templates, the builder, fill forms | NEW AGREEMENT; THE TEMPLATES PAGE, THE BUILDER; THE DETAILS TAB | ☐ |
 | 22 | Import and requests | Import check, requests, mailroom | THE SAP BENCHMARK, BATCH 2 | ☐ |
 
@@ -659,7 +659,7 @@ Not proved / left for later: the sweeps count "today" from the server's own cloc
   · FE19-2 — a renewal nobody may be told about (no owner who may open it) is said on the trail, and nobody else (no admin) is mailed. Other option: tell the stream's admins (srvAdminsFor), as the renewal reminders do. Undo: in srvAutoRenewTell, drop the `!u` trail line.
 - Fresh eyes — waiting for the owner: nothing. CLAUDE.md's MAP not updated: it is over the owner's 97 KB stop (101.7 KB); the names live here, in MAP-TESTS and MAP-HISTORY.
 
-### Round 20 — Upload and reading the paper (found 30 Nov 2026, ◐)
+### Round 20 — Upload and reading the paper (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #1124)
 Found R20-1 … R20-6. Tests in test/f1323-deep-check-r20-upload-server.test.js and test/f1324-deep-check-r20-upload-page.test.js, each failing on today's code (origin/main 0e67c3da6). Details in BUGLOG.md, "Deep Check round 20 — found, not yet fixed".
 THE PROMISES: a file is read by ONE reader through two doors (the pop-up and the drop) and filed by one creator; a file that cannot be read is refused in words (an old .doc, too big, unreadable), never filed as an empty shell; a Viewer adds nothing (page and server); the name comes off the file (fileTitleOf, both hosts) and a stored name is never rewritten; the stream is one the person may see; what a person may not write a file may not smuggle in (sanitizeRich); Word markup is read as accepted and the trail says so; a scan is read by OCR, said, and its facts capped at medium confidence; the structure is stored only where the reader really found it, numbers are a walk of the file's own (never invented), a styled heading that is wording stays a paragraph; clauseSegment is the one splitter; a re-read never touches a signed or redlined paper and carries the clause ids; a cap is a fact, never a silent trim; the file's bytes are walled like the contract that holds them, and the storage ceiling holds; the Word file we write hangs its numbers and writes no empty paragraph.
 How it was hunted: the reader (uploadReadFile) and the creator (submitUpload) read through both doors (the pop-up's runUploadPipeline, the drop's uploadFromDrop); the re-read (rereadUploadText) against the server's frozen fields (EXECUTED_IMMUTABLE, SIGNED_WORDING_FROZEN); every reader's ceiling (EXTRACT_MAX_CHARS) against what is recorded; the file routes (POST/GET /api/files, fileInScope, the orphan sweep) and the contract delete against who may name a file.
