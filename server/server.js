@@ -6445,6 +6445,26 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     if (prev.execution && c.execution && typeof c.execution === 'object' && c.execution.html === undefined && prev.execution.html
         && String(prev.execution.at || '') === String(c.execution.at || '')) c.execution = { ...c.execution, html: prev.execution.html };
   }
+  /* ---- A SAVE NAMES ONLY A FILE THE SAVER MAY OPEN (Deep Check R20-3, 30 Nov 2026) ----
+     A file's bytes are walled like the contract that holds them (fileInScope) — so a file id newly named on this record
+     must be one the saver could already open: held by no other contract, or by one in their streams. Otherwise naming
+     another stream's file id on a draft of one's own opened it. */
+  {
+    const had = new Set(contractFileIds(prev));
+    const foreign = contractFileIds(c).filter(id => !had.has(id) && !fileInScope(scope, id, req.params.id));
+    if (foreign.length) return res.status(403).json({ error: 'This contract names a file you do not have access to. Upload the file again.', fileRefused: true });
+  }
+  /* ---- AND THE STORAGE CEILING HOLDS FOR BYTES INSIDE THE RECORD (Deep Check R20-4) ---- the page keeps a file's
+     bytes on the record only where the file store did not take them; new bytes there count against the same ceiling
+     POST /api/files keeps. */
+  {
+    const inl = x => (x && typeof x.dataUrl === 'string') ? x.dataUrl : '';
+    const nu = inl(c.upload), pu = inl(prev && prev.upload);
+    if (nu && nu !== pu && STORAGE_MAX_BYTES > 0 && storedBytes() + nu.length > STORAGE_MAX_BYTES) {
+      const mb = n => (n / (1024 * 1024)).toFixed(0);
+      return res.status(413).json({ error: `Document storage is full (${mb(storedBytes())} MB of ${mb(STORAGE_MAX_BYTES)} MB used). Ask an admin to clear out uploads nothing uses any more, or to raise the limit, before uploading more.`, storageFull: true });
+    }
+  }
   /* ---- WHO OWNS A CONTRACT IS CHANGED BY ITS OWNER OR AN ADMIN (R5-9, owner 29 Nov 2026: "yes") ----
      An owner reopens a closed deal (B14) and is mailed its work, so taking the field is taking those. A stored owner
      moves only by its owner or an admin; a save without one keeps it. A record that has none takes the person who
@@ -8064,13 +8084,9 @@ app.delete('/api/contracts/:id', auth, editor, (req, res) => {
       error: `${contractRef(c)} has been signed by at least one person, so it cannot be deleted — a signature is evidence. `
         + 'If the signing has to start again, an admin restarts it in Before you sign, which clears the signatures; it can be deleted after that.' });
   }
-  const fileIds = [];
-  if (c && c.upload && c.upload.fileId) fileIds.push(c.upload.fileId);
-  for (const d of (c && Array.isArray(c.documents) ? c.documents : []))
-    if (d && d.fileId) fileIds.push(d.fileId);
-  /* and the files the outside route keeps: the agreed Word file, any copy
-     that came back (26 Sep 2026) */
-  outsideFileIds(c).forEach(id => { if (!fileIds.includes(id)) fileIds.push(id); });
+  /* its files, and the files the outside route keeps (the agreed Word file, any copy that came back, 26 Sep 2026) —
+     never one another contract holds too (Deep Check R20-3) */
+  const fileIds = contractFileIds(c).filter(fid => !fileHeldElsewhere(fid, [req.params.id]));
 
   let revoked = 0;
   txn(() => {
@@ -8760,12 +8776,10 @@ app.post('/api/demo/clear', auth, admin, (req, res) => {
   const doomed = [];
   for (const r of rows) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
-    if (c && c.seeded === true) doomed.push({ id: r.id, fileIds: [
-      ...(c.upload && c.upload.fileId ? [c.upload.fileId] : []),
-      ...((Array.isArray(c.documents) ? c.documents : []).filter(d => d && d.fileId).map(d => d.fileId)),
-      ...outsideFileIds(c),
-    ] });
+    if (c && c.seeded === true) doomed.push({ id: r.id, fileIds: contractFileIds(c) });
   }
+  /* a file a kept contract holds too stays (Deep Check R20-3) */
+  { const ids = doomed.map(d => d.id); for (const d of doomed) d.fileIds = d.fileIds.filter(fid => !fileHeldElsewhere(fid, ids)); }
   txn(() => {
     for (const d of doomed) {
       /* The same list the delete route asks (27 Sep 2026): a sample cleared
@@ -18149,10 +18163,7 @@ app.post('/api/keeping/:fid/run', auth, admin, (req, res) => {
       txn(() => {
         for (const mid of members) {
           const c = b.parsed.get(mid) || {};
-          const fileIds = [];
-          if (c.upload && c.upload.fileId) fileIds.push(c.upload.fileId);
-          for (const x of (Array.isArray(c.documents) ? c.documents : [])) if (x && x.fileId) fileIds.push(x.fileId);
-          outsideFileIds(c).forEach(x => { if (!fileIds.includes(x)) fileIds.push(x); });
+          const fileIds = contractFileIds(c).filter(x => !fileHeldElsewhere(x, members));
           forgetContractRecords(mid);
           for (const x of fileIds) db.prepare('DELETE FROM files WHERE id=?').run(x);
           db.prepare('DELETE FROM contracts WHERE id=?').run(mid);
@@ -22076,7 +22087,32 @@ app.post('/api/files', auth, editor, (req, res) => {
    exception to the rule. A file nothing references (an orphan, or one uploaded
    moments ago and not yet attached) stays readable — the sweep at
    /api/files/orphans is where those are dealt with. */
-function fileInScope(scope, fileId) {
+/* Every file a contract holds: the upload, its documents, the outside route's files. ONE reading for the wall, the
+   save's guard and the deletes (Deep Check R20-3). */
+function contractFileIds(c) {
+  const ids = [];
+  const add = id => { if (id && !ids.includes(String(id))) ids.push(String(id)); };
+  if (!c || typeof c !== 'object') return ids;
+  if (c.upload && c.upload.fileId) add(c.upload.fileId);
+  for (const d of (Array.isArray(c.documents) ? c.documents : [])) if (d && d.fileId) add(d.fileId);
+  outsideFileIds(c).forEach(add);
+  return ids;
+}
+/* Is a file held by any contract other than `exceptIds`? A delete removes only the files nobody else holds. */
+function fileHeldElsewhere(fileId, exceptIds) {
+  const skip = new Set((exceptIds || []).map(String));
+  const narrow = /^[A-Za-z0-9_-]{3,64}$/.test(String(fileId || ''));
+  const rows = narrow
+    ? db.prepare('SELECT id, json FROM contracts WHERE json LIKE ?').all('%' + fileId + '%')
+    : db.prepare('SELECT id, json FROM contracts').all();
+  for (const r of rows) {
+    if (skip.has(String(r.id))) continue;
+    let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    if (contractFileIds(c).includes(String(fileId))) return true;
+  }
+  return false;
+}
+function fileInScope(scope, fileId, exceptId) {
   if (scopeIsAll(scope)) return true;
   let referenced = false, allowed = false;
   /* ASK ONLY THE CONTRACTS THAT CAN HOLD IT. This walked and parsed every
@@ -22088,15 +22124,12 @@ function fileInScope(scope, fileId) {
      to the whole walk. (26 Sep 2026, the overnight clean-up.) */
   const narrow = /^[A-Za-z0-9_-]{3,64}$/.test(String(fileId || ''));
   const rows = narrow
-    ? db.prepare('SELECT json, folder FROM contracts WHERE json LIKE ?').all('%' + fileId + '%')
-    : db.prepare('SELECT json, folder FROM contracts').all();
+    ? db.prepare('SELECT id, json, folder FROM contracts WHERE json LIKE ?').all('%' + fileId + '%')
+    : db.prepare('SELECT id, json, folder FROM contracts').all();
   for (const r of rows) {
+    if (exceptId != null && String(r.id) === String(exceptId)) continue;   // the record being saved does not vouch for itself
     let c; try { c = JSON.parse(r.json); } catch (_) { continue; }
-    const ids = [];
-    if (c.upload && c.upload.fileId) ids.push(c.upload.fileId);
-    for (const d of (Array.isArray(c.documents) ? c.documents : [])) if (d && d.fileId) ids.push(d.fileId);
-    ids.push(...outsideFileIds(c));
-    if (!ids.includes(fileId)) continue;
+    if (!contractFileIds(c).includes(String(fileId))) continue;
     referenced = true;
     if (inScope(scope, r.folder)) { allowed = true; break; }
   }

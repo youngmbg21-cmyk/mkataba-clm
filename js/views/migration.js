@@ -521,7 +521,7 @@ async function migBuildAndSave(ctx){
       text:`Migrated in batch ${batch} from “${file.name}” and filed under ${FOLDERS[folder].name}.${executedOutside?' Recorded as executed outside HaTi — the seal is the uploaded file’s own SHA-256.':''}`,ts:fmtDT(nowISO())}],
     fields:{}, scan:null,
     audit:[{at:nowISO(),user:u?.name||'System',action:'Migrated',
-      detail:`Imported “${file.name}” (${Math.round(file.size/1024)} KB) in batch ${batch}${readable?`, ${extractedText.length.toLocaleString()} chars ${isOcrText(textSource)?'machine-read from a scan':'extracted'}`:', no machine-readable text'}${executedOutside?' — executed outside HaTi':''}`}],
+      detail:`Imported “${file.name}” (${Math.round(file.size/1024)} KB) in batch ${batch}${readable?`, ${extractedText.length.toLocaleString()} chars ${isOcrText(textSource)?'machine-read from a scan':'extracted'}`:', no machine-readable text'}${executedOutside?' — executed outside HaTi':''}${typeof uploadCutLine==='function'?uploadCutLine(upload):''}`}],
     signatures:[], upload };
   // metadata is attached un-"confirmed" — cp/value/expiry were already baked
   // in above, and the audit trail must not claim a human reviewed it yet
@@ -701,7 +701,11 @@ async function migProcessFiles(fileList, opts={}){
       byHash.set(fileHash, null);   // reserve, id filled in once saved
       byHashRow.set(fileHash, i);
       step('extracting');
-      let extractedText=await extractDocText(dataUrl, mime);
+      /* read whole, cut once and the cut kept on the record (Deep Check R20-2: a cap is a fact, never a silent trim) */
+      let textCut=null;
+      let extractedText=await extractDocText(dataUrl, mime, Infinity);
+      if(typeof uploadCutText==='function'){ const k=uploadCutText(extractedText, EXTRACT_MAX_CHARS); extractedText=k.text; textCut=k.cut; }
+      else extractedText=String(extractedText||'').slice(0,EXTRACT_MAX_CHARS);
       // A scan gets OCR'd before anything decides it has "no readable text".
       // The batch stays cancellable between pages, and whatever pages were read
       // before a stop are kept.
@@ -713,7 +717,9 @@ async function migProcessFiles(fileList, opts={}){
           shouldContinue: ()=>M.running,
           onProgress:(done,total,tier)=>step('ocr',`page ${Math.min(done+1,total)} of ${total}${tier==='local'?' · offline recogniser':''}`),
         });
-        if(ocr.text){ extractedText=ocr.text.slice(0,EXTRACT_MAX_CHARS); textSource=ocr.textSource; }
+        if(ocr.text){ if(typeof uploadCutText==='function'){ const k=uploadCutText(ocr.text, EXTRACT_MAX_CHARS); extractedText=k.text; textCut=k.cut; }
+          else extractedText=ocr.text.slice(0,EXTRACT_MAX_CHARS);
+          textSource=ocr.textSource; }
         // Count a document as OCR'd only if a page actually came back, and keep
         // the reason it did not — "the renderer could not be loaded" and "this
         // scan is illegible" have completely different remedies, and throwing
@@ -749,6 +755,7 @@ async function migProcessFiles(fileList, opts={}){
         textSource, ocrPages: ocr?ocr.pages:0, ocrSkippedPages: ocr?ocr.skippedPages:0,
         ocrTotalPages: ocr?ocr.totalPages:0, ocrIllegible: ocr?ocr.illegible:0,
         ocrPartialPages: ocr?ocr.partialPages:0 };
+      if(textCut && extractedText) upload.textCut=textCut;
       // Near-duplicate signals, computed once and stored on the contract.
       if(readable) await attachDupSignals(upload, extractedText);
       // Then the three fuzzy checks. A flag does NOT silently skip the file —

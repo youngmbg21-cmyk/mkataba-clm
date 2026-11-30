@@ -1845,6 +1845,20 @@ function renderUploadSteps(active, note){
    ANSWERED ({ refused }) rather than drawn, so each host says it where its
    reader looks. `o.meta === false` skips the machine reading of the facts
    (the drop area's: nobody stands at a card to confirm them; Fill in asks). */
+/* ---- A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R20-2, 30 Nov 2026) ----
+   Every reader of a file read up to the ceiling and stopped there in silence: a long agreement's later clauses were
+   missing from what Jambo reads, the search, the duties scan — and, for a file with no structure, the paper — while
+   nothing said so. The readers now read the whole file; it is cut HERE, once, and the cut is kept on the record
+   (`textCut`: kept, of), said on the trail and on the file strip. */
+function uploadCutText(text, cap){
+  const t=String(text||''), n=Number(cap)>0?Number(cap):EXTRACT_MAX_CHARS;
+  return t.length>n ? { text:t.slice(0,n), cut:{ kept:n, of:t.length } } : { text:t, cut:null };
+}
+/* the trail's words for a cut (a record: English) */
+function uploadCutLine(u){
+  const k=u&&u.textCut; if(!k||!(k.of>k.kept)) return '';
+  return ` Only the first ${Number(k.kept).toLocaleString('en')} of ${Number(k.of).toLocaleString('en')} characters were kept — the rest of the file is not in the text Jambo reads.`;
+}
 async function uploadReadFile(file, opts){
   const o=opts||{}; const step=(typeof o.step==='function')?o.step:()=>{};
   /* THE CALLER'S CEILING (owner, 24 Nov 2026): the Notebook reads a whole law (o.max); a contract keeps EXTRACT_MAX_CHARS */
@@ -1865,7 +1879,7 @@ async function uploadReadFile(file, opts){
   if(word==='docx'){
     // read the wording out of the Word file itself; a failure here is a
     // refusal, not an empty shell — the person can re-save and try again
-    try{ const w=await extractWordText(dataUrl, cap); extractedText=w.text; wordTracked=w.tracked;
+    try{ const w=await extractWordText(dataUrl, Infinity); extractedText=w.text; wordTracked=w.tracked;
       wordHtml=w.html||''; wordReport=w.report||null; }
     catch(e){ return { refused:i18t('ct_up_word_fail',{why:e.message}) }; }
   } else if(/pdf/.test(mime) && window.readPdfStructured){
@@ -1878,12 +1892,14 @@ async function uploadReadFile(file, opts){
        would be a worse product than the one being fixed. */
     try{
       const r=await readPdfStructured(dataUrlBytes(dataUrl).buffer);
-      extractedText=String(r.text||'').slice(0,cap);
+      extractedText=String(r.text||'');
       wordHtml=r.html||''; wordReport=r.report||null;
-    }catch(e){ extractedText=await extractDocText(dataUrl, mime, cap); }
+    }catch(e){ extractedText=await extractDocText(dataUrl, mime, Infinity); }
   } else {
-    extractedText=await extractDocText(dataUrl, mime, cap);   // real text extraction
+    extractedText=await extractDocText(dataUrl, mime, Infinity);   // real text extraction
   }
+  let textCut=null;
+  { const k=uploadCutText(extractedText, cap); extractedText=k.text; textCut=k.cut; }
   /* NOTHING UNREADABLE IS STORED, whichever reader produced it. extractPdfText
      already applies this gate, and it is applied again here because this is the
      last point before the string becomes the contract's text — and because the
@@ -1900,7 +1916,7 @@ async function uploadReadFile(file, opts){
       onProgress:(done,total,tier)=>step(1,
         i18t(tier==='local'?'ct_up_page_local':'ct_up_page',{n:Math.min(done+1,total),total})),
     });
-    if(ocr.text){ extractedText=ocr.text.slice(0,cap); textSource=ocr.textSource; }
+    if(ocr.text){ const k=uploadCutText(ocr.text, cap); extractedText=k.text; textCut=k.cut; textSource=ocr.textSource; }
     else if(ocr.error) toast(i18t('ct_could_not_read_scan')+ocr.error,'err');
     /* THE OFFLINE RECOGNISER HOLDS TENS OF MEGABYTES and ocrRelease existed to
        hand them back, with NOT ONE CALLER anywhere in the product — the
@@ -1919,6 +1935,7 @@ async function uploadReadFile(file, opts){
        never a promise: `unnumbered` is how many paragraphs said they were
        numbered and whose number could not be resolved. */
     docStructure: wordReport||null };
+  if(textCut && extractedText) upload.textCut=textCut;
   const rd={ file, mime, word, wordTracked, wordHtml, extractedText, textSource, upload, meta:null };
   if(o.meta!==false) await uploadReadMeta(rd, step);
   step(3);   // Step 3 — Ready for your review
@@ -2006,7 +2023,7 @@ async function submitUpload(ans){
      nothing filed before this field existed reads differently. */
   const party=A?'':fval('up-party');
   const cpEmail=A?'':fval('up-cpemail');
-  if(cpEmail && !/.+@.+\..+/.test(cpEmail)){ toast(`"${cpEmail}" is not an email address`,'err'); return; }
+  if(cpEmail && !/.+@.+\..+/.test(cpEmail)){ toast(i18t('ct_up_not_email',{ addr:cpEmail }),'err'); return; }
   const name=(A?'':fval('up-name'))||_ctFileTitle(file.name);
   const folder=A?A.folder:document.getElementById('up-folder').value;
   const vtype=A?'estimated':document.getElementById('up-vtype').value;
@@ -2030,9 +2047,19 @@ async function submitUpload(ans){
   // API mode: store bytes on the server and keep only a reference in the
   // synced record. Done HERE, not in the pipeline — a person who read the
   // card and pressed Cancel must leave no orphaned bytes behind.
+  /* ---- THE FILE STORE'S NO IS SAID, AND NOTHING IS FILED (Deep Check R20-5, 30 Nov 2026) ----
+     This fell back to keeping the bytes inside the record, which swallowed "Document storage is full" (and took the
+     file past the ceiling the store keeps) while the reader was told it was filed. Now nothing is filed and the
+     server's own words are said; the person can try again. */
   if(API_MODE() && !upload.fileId){
     try{ const r=await api('files','POST',{ name:file.name, mime, dataUrl:upload.dataUrl });
-      upload.fileId=r.id; }catch(e){ /* fall back to inline bytes */ }
+      upload.fileId=r.id; }
+    catch(e){
+      const msg=i18t('ct_up_store_fail',{ why:String((e&&e.message)||e||'') });
+      toast(msg,'err');
+      if(btn&&!A){ btn.disabled=false; btn.innerHTML=`<span id="up-go-word">${i18t(outside?'ho_start_redlining':'ct_file_contract')}</span>`; }
+      return { refused:msg };
+    }
   }
   const u=currentUser();
   /* A WORKING FILE takes its working reference, RL-012, and no contract
@@ -2043,7 +2070,7 @@ async function submitUpload(ans){
     compliance:{},
     comments:[{author:'System',role:'Automation',side:'internal',text:`Uploaded “${file.name}”, received from ${cp||'a counterparty'} and filed under ${FOLDERS[folder].name}.${extractedText.length>200?` ${extractedText.length.toLocaleString()} characters of text extracted for Jambo review.`:''} Review and sign to record acceptance.`,ts:fmtDT(nowISO())}],
     fields:{}, scan:null,
-    audit:[{at:nowISO(),user:u?.name||'System',action:'Uploaded',detail:`Received “${file.name}” (${Math.round(file.size/1024)} KB)${extractedText.length>200?`, ${extractedText.length.toLocaleString()} chars extracted`:', no text extracted'}`}],
+    audit:[{at:nowISO(),user:u?.name||'System',action:'Uploaded',detail:`Received “${file.name}” (${Math.round(file.size/1024)} KB)${extractedText.length>200?`, ${extractedText.length.toLocaleString()} chars extracted`:', no text extracted'}${uploadCutLine(upload)}`}],
     signatures:[], upload };
   if(outside){
     c.signRoute='outside';
@@ -2170,7 +2197,8 @@ async function uploadFromDrop(file, hooks){
       return { handed:true };
     }
     _up=rd;
-    await submitUpload({ drop:true, folder:uploadDropFolder(h.folder), route:uploadRouteDefault(), read:true, counterparty:h.counterparty||'' });
+    const filed=await submitUpload({ drop:true, folder:uploadDropFolder(h.folder), route:uploadRouteDefault(), read:true, counterparty:h.counterparty||'' });
+    if(filed&&filed.refused) return filed;   // said where the file was dropped (R20-5)
     return { ok:true, id:state.activeId };
   }catch(e){
     return { refused:(e&&e.message)||String(e) };
@@ -2738,6 +2766,8 @@ function uploadDocBody(c){
       <span style="opacity:.5;flex:none">·</span>
       <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;color:${u.textChars>200&&!isOcrText(u.textSource)?'var(--color-neutral-600)':'var(--st-amber-fg)'}">${u.textChars>200
         ? esc((()=>{ const n=Number(u.textChars).toLocaleString(); /* in the reader's language (the owner's list, 27 Sep 2026) */
+            /* a cut is said where how well the file was read is said (R20-2) */
+            if(u.textCut&&u.textCut.of>u.textCut.kept) return i18t('ct_up_chars_cut',{n, of:Number(u.textCut.of).toLocaleString()});
             if(!isOcrText(u.textSource)) return i18t('ct_up_chars_read',{n});
             return u.ocrPages ? i18tn('ct_up_ocr',u.ocrPages,{n,p:u.ocrPages}) : i18t('ct_up_ocr_some',{n}); })())
         : esc(i18t('ct_up_not_readable'))}</span>
@@ -2801,8 +2831,8 @@ function uploadDocBody(c){
         /* GREY WITH ITS REASON ONCE THE WORDING IS SOMEBODY'S (9 Oct 2026
            review): a re-read never replaces redlined wording, so on a record
            with changes the press did nothing anyone could see. */
-        const kept=rereadKeepsWording(c);
-        return `<button type="button" data-reread class="ui-btn ui-btn-sm" style="display:inline-flex;align-items:center;flex:none"${kept?' disabled aria-disabled="true"':''} title="${esc(i18t(kept?'ct_reread_kept_title':'ct_read_original_again'))}">${icon('history','w-3.5 h-3.5')} Re-read document</button>`;
+        const shut=rereadShutWhy(c);   /* redlined, or signed (R20-1): grey with the one reason */
+        return `<button type="button" data-reread class="ui-btn ui-btn-sm" style="display:inline-flex;align-items:center;flex:none"${shut?' disabled aria-disabled="true"':''} title="${esc(shut||i18t('ct_read_original_again'))}">${icon('history','w-3.5 h-3.5')} Re-read document</button>`;
       })():''}
     </div>`}
     <!-- Everything above is the owner's own handling of the file: the Word
@@ -2870,8 +2900,24 @@ function uploadDocBody(c){
 function rereadKeepsWording(c){
   return !!(c && ((Array.isArray(c.changes) && c.changes.length) || (Array.isArray(c.versions) && c.versions.length)));
 }
+/* ---- A SIGNED PAPER IS NEVER READ AGAIN (Deep Check R20-1, 30 Nov 2026) ----
+   The file and its read text are frozen with the signed record (the server's EXECUTED_IMMUTABLE, and from the first
+   signature or the hand-over SIGNED_WORDING_FROZEN), so a re-read there was a save the server refuses — said in
+   green as done. The ONE reason the button is grey and the press refuses: null where a re-read may run. */
+function rereadFrozen(c){
+  return !!(c && (c.status==='Signed' || c.hash || (c.execution && c.execution.at)
+    || (typeof negoWordingFrozen==='function' && negoWordingFrozen(c))
+    || (Array.isArray(c.signatures) && c.signatures.length)));
+}
+function rereadShutWhy(c){
+  if(!c) return null;
+  if(rereadFrozen(c)) return i18t('ct_reread_signed_title');
+  if(rereadKeepsWording(c)) return i18t('ct_reread_kept_title');
+  return null;
+}
 async function rereadUploadText(c, btn){
   if(!canEdit()){ toast(i18t('ct_viewers_no_change'),'err'); return; }
+  if(rereadFrozen(c)){ toast(i18t('ct_reread_signed_title'),'err'); return; }
   const u=c.upload||{};
   const restore=btn?btn.innerHTML:'';
   if(btn){ btn.disabled=true; btn.innerHTML=`<span class="animate-pulse">${i18t('ct_reading')}</span>`; }
@@ -2899,7 +2945,7 @@ async function rereadUploadText(c, btn){
        did. */
     let text='', html='', rep=null;
     if(window.isWordDoc && isWordDoc(c)){
-      const w=await extractWordText(u.dataUrl);
+      const w=await extractWordText(u.dataUrl, Infinity);
       text=w.text; html=w.html||''; rep=w.report||null;
     } else if(/pdf/.test(u.mime||'') && window.readPdfStructured){
       /* ---- AND A PDF GOES THROUGH THE SAME READER TOO (J-3.4) ----
@@ -2917,17 +2963,21 @@ async function rereadUploadText(c, btn){
          would come to disagree about what a PDF says. */
       try{
         const r=await readPdfStructured(dataUrlBytes(u.dataUrl).buffer);
-        text=String(r.text||'').slice(0,EXTRACT_MAX_CHARS);
+        text=String(r.text||'');
         html=r.html||''; rep=r.report||null;
-      }catch(_){ text=await extractDocText(u.dataUrl, u.mime||''); }
+      }catch(_){ text=await extractDocText(u.dataUrl, u.mime||'', Infinity); }
     } else {
-      text=await extractDocText(u.dataUrl, u.mime||'');
+      text=await extractDocText(u.dataUrl, u.mime||'', Infinity);
     }
+    /* cut once, and the cut said (R20-2) */
+    let textCut=null;
+    { const k=uploadCutText(text, EXTRACT_MAX_CHARS); text=k.text; textCut=k.cut; }
     // …and the same gate on the repair path: a re-read that produced bytes must
     // not overwrite text that was readable
     if(!text || text.length<40 || !looksLikeText(text)) throw new Error('no machine-readable text in this file');
     const before=Number(u.textChars||0);
     u.extractedText=text; u.textChars=text.length;
+    if(textCut) u.textCut=textCut; else delete u.textCut;
     if(rep) u.docStructure=rep;
     /* ---- THE STORED BODY IS ONLY WRITTEN WHERE IT IS SAFE TO WRITE IT ----
        Three guards, and the FIRST one was missing and is the reason this note
@@ -2950,8 +3000,7 @@ async function rereadUploadText(c, btn){
           re-read of an unchanged document return the SAME document — without
           it every clause is stamped afresh and anything anchored to a clause
           (a signature spot, a note) points at an id that no longer exists. */
-    const sealed = !!(c.status==='Signed' || c.hash || (c.execution && c.execution.at)
-      || (window.negoExecuted && negoExecuted(c)));
+    const sealed = rereadFrozen(c);   /* the one reading (R20-1); refused above, kept here as the body's own guard */
     const keptWording=rereadKeepsWording(c);
     if(html && !sealed && window.docxHasStructure && docxHasStructure(rep) && window.sanitizeRich
        && !c.changes?.length && !c.versions?.length){
@@ -2965,7 +3014,7 @@ async function rereadUploadText(c, btn){
       if(body && body.replace(/<[^>]*>/g,'').trim()){ c.redlineText=body; c.format='rich'; }
     }
     c.lastAction=todayStr();
-    logAudit(c,'Document',`Re-read the original file — ${text.length.toLocaleString()} characters extracted (was ${before.toLocaleString()})`);
+    logAudit(c,'Document',`Re-read the original file — ${text.length.toLocaleString()} characters extracted (was ${before.toLocaleString()}).${uploadCutLine(u)}`);
     persist(c);
     /* SAID, AND SAID HONESTLY (9 Oct 2026 review): a bare toast(msg) prints
        nothing, and where the redlined wording was kept the reader is told so. */
@@ -12214,8 +12263,8 @@ function roomMoreMenuHtml(c,opts={}){
           ${''/* THE FILE'S OWN TWO ACTS, FROM THE DOCUMENT TAB'S STRIP (owner, 11 Oct
                  2026: the tab is gone): the same link and the same re-read. */}
           ${(isUpload(c)&&c.upload&&docFileUrl(c))?`<button type="button" id="ws-dl-original">${icon('download','w-3.5 h-3.5')}${esc(i18t('ct_menu_dl_original'))}</button>`:''}
-          ${(isUpload(c)&&c.upload&&canEdit())?(()=>{ const kept=rereadKeepsWording(c);
-            return `<button type="button" id="ws-reread"${kept?' disabled aria-disabled="true"':''} title="${esc(i18t(kept?'ct_reread_kept_title':'ct_read_original_again'))}">${icon('history','w-3.5 h-3.5')}${esc(i18t('ct_menu_reread'))}</button>`; })():''}
+          ${(isUpload(c)&&c.upload&&canEdit())?(()=>{ const shut=rereadShutWhy(c);   /* R20-1 */
+            return `<button type="button" id="ws-reread"${shut?' disabled aria-disabled="true"':''} title="${esc(shut||i18t('ct_read_original_again'))}">${icon('history','w-3.5 h-3.5')}${esc(i18t('ct_menu_reread'))}</button>`; })():''}
           <button type="button" id="ws-pdf" title="${i18t('ct_clean_copy')}">${icon('printer','w-3.5 h-3.5')}PDF<span class="mnote">clean copy</span></button>
           <button type="button" id="ws-word" title="${i18t('ct_redline_word')}">${icon('file','w-3.5 h-3.5')}Word<span class="mnote">tracked changes</span></button>
           ${(window.printIsHatiExecuted&&printIsHatiExecuted(c))?`<button type="button" id="ws-pdf-record" title="The full record for your own file — the document plus HaTi's seal and the audit trail">${icon('shield','w-3.5 h-3.5')}Record<span class="mnote">sealed + audit</span></button>`:''}
@@ -19809,7 +19858,7 @@ Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold
   docSealedCopy,docCopyOf,docSignBodyHtml,docSignPaperParts,docSheetHtml,docRepaintSheet,docPaginate,docPaperAnswersHtml,docAnswersWire,
   signCopySheetHtml,signCopyWatch,signCopyFit,signCopyTheirs,signCopyRunning,SC_ZOOMS,SC_ZOOM_KEY,scZoomPref,scZoomSet,scZoomFit,scZoomNow,
   scApplyZoom,scZoomStep,scPaintPage,scPageGo,scControlsHtml,scWireControls,
-  wordHistoryFile,wordTrackedFile,bytesToBase64,signCheckCardHtml,signLandOn,signCheckAccept,signCheckOpenClause,signCheckKeep,runSignCheck,signCheckStamp,ktTriageStripHtml,obTileOpensReview,paintKtTriage,ktTriageReread,triageRepaintSurfaces,triageAndPaint,roomChecksHtml,wireRoomChecks,applyDocZoom,exportWordTracked,renderDiscussSection,discussPointsSectionHtml,loadDiscussion,attachPaperSignature,openPaperSignatureModal,WORD_REFUSAL,WORD_REFUSAL_SHORT,detectWordBytes,detectWordFile,extractWordText,trackedNote,bytesToLatin,actionBarHtml,applyMetadata,captureSignature,dataUrlBytes,signSpots,signSpotsPaint,signSpotsCardHtml,signSpotHtml,signWalkHtml,signWalkGo,signWalkNext,SIGN_SPOT_CUE,signSpotClauses,signSpotProposals,signSpotSeat,signSpotsLive,signSpotsStale,signSpotsMine,signSpotsLeft,signSpotIsMine,signSpotAdd,signSpotRemove,signSpotFill,signSpotClear,signSpotBlocker,distributeExecuted,distributionPanelHtml,copiesNotOut,COPY_NOT_OUT,docBody,docBodyStructured,templateClauseTitles,docBodyHtml,docPaperFrontHtml,docPlainToRich,docFileUrl,docTermSpan,docTermLength,DOC_TERM_IN_CLAUSE,DOC_SHARED_CLAUSES,DOC_SHARED_SKIP,docSharedSkip,docLibWording,documentTextHtml,externalExecutionBlock,templateProvenanceHtml,extractDocText,extractPdfText,fillKeyTermsFromDocument,finalizeExecution,findingsFromText,focusKeyTerms,KT_FIELD_HOME,KT_FOCUS_TRIES,frozenDocBody,inflateBytes,docxHasStructure,keyTermsProgress,notifyNextSigner,signBlockers,signBlockMessage,READINESS_FIELD_KEYS,openDocReader,openEditDocModal,openUploadModal,uploadStepShow,uploadStepAt,_docReadHeadNum,DOC_READ_HEAD_NUM,docReadMark,DOC_DUTY_HEAD,DOC_DUTY_VERB,DOC_DUTY_STATE,DOC_DUTY_RE,DOC_DUTY_KEY,docDutyOn,docDutySet,docDutyMark,docDutyCount,DOC_DUTY_PAPER_MAX,DOC_DUTY_PAPER_CLASS,DOC_DUTY_PAPER_SKIP,docDutyPaperClear,docDutyPaperPaint,pdfRunsToText,pdfRunsToLines,pdfLinesToText,pdfLineGapMedian,pdfParaBreak,docPdfStructure,pdfReadPages,pdfPagesText,readPdfStructured,PDF_NUM_LINE,PDF_HEAD_MAX,pdfNumCapsHead,pdfStringsFrom,pdfTextRuns,pdfLatin,pdfStreamIsCompressed,looksLikeText,pdfIndexObjects,pdfExpandObjStreams,pdfPageObjects,pdfPageFonts,pdfStreamBytes,pdfRef,pdfDictVal,pdfFontWidths,base14Widths,pdfRunWidth,pdfArray,pdfNum,pdfKeyIndex,pdfFontStyle,redlineDocBody,renderActionBar,issueSigningAct,rereadUploadText,syncKeyTermsUI,wireActionBar,wireKeyTerms,ktFolderMove,sealPrepOf,sealPrepStamp,sealOnServer,distributionLine,
+  wordHistoryFile,wordTrackedFile,bytesToBase64,signCheckCardHtml,signLandOn,signCheckAccept,signCheckOpenClause,signCheckKeep,runSignCheck,signCheckStamp,ktTriageStripHtml,obTileOpensReview,paintKtTriage,ktTriageReread,triageRepaintSurfaces,triageAndPaint,roomChecksHtml,wireRoomChecks,applyDocZoom,exportWordTracked,renderDiscussSection,discussPointsSectionHtml,loadDiscussion,attachPaperSignature,openPaperSignatureModal,WORD_REFUSAL,WORD_REFUSAL_SHORT,detectWordBytes,detectWordFile,extractWordText,trackedNote,bytesToLatin,actionBarHtml,applyMetadata,captureSignature,dataUrlBytes,signSpots,signSpotsPaint,signSpotsCardHtml,signSpotHtml,signWalkHtml,signWalkGo,signWalkNext,SIGN_SPOT_CUE,signSpotClauses,signSpotProposals,signSpotSeat,signSpotsLive,signSpotsStale,signSpotsMine,signSpotsLeft,signSpotIsMine,signSpotAdd,signSpotRemove,signSpotFill,signSpotClear,signSpotBlocker,distributeExecuted,distributionPanelHtml,copiesNotOut,COPY_NOT_OUT,docBody,docBodyStructured,templateClauseTitles,docBodyHtml,docPaperFrontHtml,docPlainToRich,docFileUrl,docTermSpan,docTermLength,DOC_TERM_IN_CLAUSE,DOC_SHARED_CLAUSES,DOC_SHARED_SKIP,docSharedSkip,docLibWording,documentTextHtml,externalExecutionBlock,templateProvenanceHtml,extractDocText,extractPdfText,fillKeyTermsFromDocument,finalizeExecution,findingsFromText,focusKeyTerms,KT_FIELD_HOME,KT_FOCUS_TRIES,frozenDocBody,inflateBytes,docxHasStructure,keyTermsProgress,notifyNextSigner,signBlockers,signBlockMessage,READINESS_FIELD_KEYS,openDocReader,openEditDocModal,openUploadModal,uploadStepShow,uploadStepAt,_docReadHeadNum,DOC_READ_HEAD_NUM,docReadMark,DOC_DUTY_HEAD,DOC_DUTY_VERB,DOC_DUTY_STATE,DOC_DUTY_RE,DOC_DUTY_KEY,docDutyOn,docDutySet,docDutyMark,docDutyCount,DOC_DUTY_PAPER_MAX,DOC_DUTY_PAPER_CLASS,DOC_DUTY_PAPER_SKIP,docDutyPaperClear,docDutyPaperPaint,pdfRunsToText,pdfRunsToLines,pdfLinesToText,pdfLineGapMedian,pdfParaBreak,docPdfStructure,pdfReadPages,pdfPagesText,readPdfStructured,PDF_NUM_LINE,PDF_HEAD_MAX,pdfNumCapsHead,pdfStringsFrom,pdfTextRuns,pdfLatin,pdfStreamIsCompressed,looksLikeText,pdfIndexObjects,pdfExpandObjStreams,pdfPageObjects,pdfPageFonts,pdfStreamBytes,pdfRef,pdfDictVal,pdfFontWidths,base14Widths,pdfRunWidth,pdfArray,pdfNum,pdfKeyIndex,pdfFontStyle,redlineDocBody,renderActionBar,issueSigningAct,rereadUploadText,rereadShutWhy,rereadFrozen,uploadCutText,uploadCutLine,syncKeyTermsUI,wireActionBar,wireKeyTerms,ktFolderMove,sealPrepOf,sealPrepStamp,sealOnServer,distributionLine,
   /* ---- THE ROWS WERE NOT CLICKABLE IN A REAL BROWSER ----
      Key terms became read-first, edit-on-click, and the binder for that never
      reached the window. This file's globals are not automatic; the assign

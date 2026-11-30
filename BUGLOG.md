@@ -23751,3 +23751,16 @@ Upload and reading the paper. Each has a test in test/f1323-deep-check-r20-uploa
 - R20-4 (Small): a contract saved with the file's bytes inside its record was taken past the storage ceiling that POST /api/files refuses. Fix: the same ceiling on a save that brings new bytes inside the record.
 - R20-5 (Medium): "Document storage is full" from the file store was swallowed by the upload: the contract was filed anyway with the whole file inside its record, and nobody was told. Fix: the upload refuses to file and says the server's words.
 - R20-6 (Small): the upload dialog's "is not an email address" refusal was English only. Fix: one sentence in both books.
+
+## Deep Check round 20 — fixed (30 Nov 2026, "Deep Check: fix round 20", auto pilot)
+- Fixed R20-1: Re-read document is grey on a signed paper (and after the first signature, or once handed over), with the reason on it; a press there says why and changes nothing, in both places it is drawn (the file strip and the More list).
+- Fixed R20-2: a file longer than 200,000 characters is still cut there, but the record keeps how much was kept of how much, the trail says it, and the file strip says "First N of M characters read" — on upload, re-read and Import.
+- Fixed R20-3: a save may name only a file the saver may open; deleting a contract (or clearing the samples) never deletes a file another contract holds.
+- Fixed R20-4: a save that brings a file's bytes inside the record is held to the same storage ceiling as a file upload.
+- Fixed R20-5: when the server cannot store the file (storage full, or no answer) nothing is filed and the server's words are said, in the pop-up and on the drop area.
+- Fixed R20-6: "is not an email address" reads in English and Svenska.
+- Re-pointed tests that pinned the old code's shape: f388 (6b, the files a contract owns are asked through one reading, contractFileIds), f393 (7, the file read's query now names the id).
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 20)
+- R20-5: when the file cannot be stored on the server, the upload is refused (nothing filed) rather than filed with the file kept inside the record. Other option: file it with the bytes inline as before, and say storage is full. Undo: in submitUpload, put back the empty catch after api('files','POST').
+- R20-3: a contract delete leaves a file that another contract still names (it can be cleared later by the admin's orphan sweep once nothing names it). Other option: refuse the delete. Undo: drop the fileHeldElsewhere filter in the delete route and the demo clear.
+- R20-1: the re-read is shut from the FIRST signature (and the hand-over), not only once signed, because the server freezes the file from then. Other option: shut it only once signed. Undo: in rereadFrozen, drop the negoWordingFrozen and signatures halves.
