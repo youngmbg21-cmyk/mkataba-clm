@@ -10251,7 +10251,12 @@ function pd2Sentences(c){
 /* where a line rests: its own quote's clause, else the paper's sentence carrying one of its figures */
 function pd2RestsOn(S, line, quote){
   const norm = x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
-  if (quote){ const q = norm(quote).slice(0, 40); const hit = q && S.find(x => norm(x.t).indexOf(q) >= 0); return { sec: hit ? hit.sec : '', quote: String(quote) }; }
+  /* a quote is printed as the paper's only where it is found on the paper (Deep Check R23-3): a brief kept before the
+     server checked its quotes may hold Jambo's own sentence */
+  if (quote){ const fold = x => norm(x).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-');
+    const q = fold(quote), found = !!q && fold(S.map(x => x.t).join(' ')).indexOf(q) >= 0;
+    const hit = found && S.find(x => fold(x.t).indexOf(q.slice(0, 40)) >= 0);
+    return { sec: hit ? hit.sec : '', quote: found ? String(quote) : '' }; }
   const figs = (String(line || '').match(PD2_FIG_RE) || []).map(norm).filter(f => f.replace(/\D/g, '').length >= 2);
   for (const f of figs){ const hit = S.find(x => norm(x.t).indexOf(f) >= 0); if (hit) return { sec: hit.sec, quote: hit.t.length > PD2_QUOTE_MAX ? hit.t.slice(0, PD2_QUOTE_MAX - 1) + '…' : hit.t }; }
   return { sec: '', quote: '' };

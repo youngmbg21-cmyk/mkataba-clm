@@ -24,7 +24,9 @@ const KEPT = new Set(['ai_brain_browser_hint', 'cu_br_h', 'mig_cf_say_unsigned',
   /* "Prepare my call" (owner, 28 Nov 2026: "go with your recommendations on both"): a call WITH THE OTHER SIDE, a phone
      or a meeting, never a call to Jambo */
   'ca_cmd_s_prepare_short', 'ca_cmd_g_prepare', 'ca_cmd_t_prepare', 'ca_cmd_s_prepare', 'ca_cmd_q_prepare', 'ca_prep_asked',
-  'ca_prep_head', 'ca_prep_head_call', 'ca_prep_trades_q']);
+  'ca_prep_head', 'ca_prep_head_call', 'ca_prep_trades_q',
+  /* Import's "your call" (Deep Check round 22's words): the reader's decision on a possible duplicate, never a call to Jambo */
+  'mig_n_matches_one', 'mig_n_matches_other', 'mig_sum_wait_one', 'mig_sum_wait_other']);
 const kept = k => KEPT.has(k) || /^(brn_|set_lim_|set_spend|ag_stop_|st_acc_stopped)/.test(k);
 const val = (L, k) => { const d = Object.getOwnPropertyDescriptor(STRINGS[L], k); return d && typeof d.value === 'string' ? d.value : ''; };
 

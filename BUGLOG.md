@@ -23853,3 +23853,25 @@ Import and requests. Each has a test in test/f1329-deep-check-r22-import-request
 - FE22-2: words not taken from the file's stored text are refused (the page then reads the file itself). Other option: the server reads the stored text itself. Undo: drop the two new checks in POST /api/import/read.
 - FE22-3: an editor sees only their own import batches; an admin all. Other option: every batch in streams they may open. Undo: drop `editor` and the `by_id` filter in GET /api/import/queue.
 - FE22-4: the Requests list is not cut. Other option: cut after the wall and say so on the page. Undo: put `LIMIT 300` back in GET /api/intake.
+
+## Deep Check round 23 — found, not yet fixed (30 Nov 2026, Jambo's honesty, auto pilot)
+Tests: test/f1332-deep-check-r23-jambo-honesty.test.js, red on origin/main 41c825680.
+- R23-1 (Medium): when Jambo's answer in his own box (the streamed chat, the one people use) ran out of room, nothing noticed: he was not asked once more with more room, and the reader was not told the answer was cut short. Half an answer was served as a whole one. Fix: the streaming reader reads why the provider stopped, as the plain reader does.
+- R23-2 (Small): when the model chosen in Settings is turned down and the built-in one answers instead, a cut-short answer from that second try was not said. Fix: the second try carries the cut too.
+- R23-3 (Medium): words Jambo hands back as a quote from the paper were printed in quote marks without being found on the paper: the Contract Brief's watch-outs and unusual terms, the standards check's verdicts (shown on Approvals, the Playbook and the risks), the "found: …" lines under an upload's details and on Key terms, and the portfolio search's evidence. The brief's page also printed a quote it could not place. Fix: one server check keeps a quote only where it stands in the words Jambo read; the brief's page prints only a quote it found.
+- R23-4 (Small): a provider refusal on the turned question (Discover) and on the party brief was said as "could not be reached" (no provider mark); and a turned question cut short ("Does this contract") was used as if whole. Fix: the provider mark on both, and a cut question is not used and is said.
+- R23-5 (Small): doors that act on a person's own words carried no governance rule (Jambo explains the company's rules and never a way round them): the Fill in sentence, the template outline sentence, the read plan, the portfolio search, the turned question, and a note sent back to Jambo on a standards check or renewal advice. Fix: the one rule on each.
+
+## Deep Check round 23 — fixed (30 Nov 2026, "Deep Check: fix round 23", auto pilot)
+- Fixed R23-1: the streamed chat now reads why the provider stopped; a cut answer is asked once more with more room, and a second cut is said to the reader.
+- Fixed R23-2: when the default model answers in place of a turned-down one, a cut-short answer is said as well.
+- Fixed R23-3: one server check (`aiQuoteKeeper`) keeps a quote only where it stands in the words Jambo read — the Contract Brief, the standards check (every caller), an upload's details ("found: …", Key terms) and the portfolio search; the brief's page prints a quote only where it finds it on the paper (older briefs too). The search also says when it read less than it was sent, and drops a match naming a contract it was not given.
+- Fixed R23-4: the turned question and the party brief say a provider refusal as one (kind provider); a turned question cut short is not used, and the cut is said.
+- Fixed R23-5: the governance rule now rides the Fill in sentence, the template outline, the read plan, the portfolio search, the turned question, and a note sent back to Jambo on a standards check or renewal advice.
+- Fixed beyond the request: f975 ("no label speaks of calls") was red on main since round 22 — Import's "your call" (the reader's decision on a duplicate) read as a Jambo call; those four labels are now listed as look-alike words. Re-pointed: f962 (3) (its stand-in context carries the quote check).
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 23)
+- R23-3: a quote that cannot be found on the paper is emptied and the point itself stays (said without quote marks). Other option: drop the whole point. Undo: make `aiQuoteKeeper` return the quote as given.
+- R23-3: the portfolio search drops a match naming a contract it was not given. Other option: keep it without evidence. Undo: drop the `readOf.has` filter in POST /api/ai/search.
+- R23-5: the Fill in route carries the rule only when the person typed a sentence (a press with no words answers nobody's words). Other option: always. Undo/extend: drop the `said ?` test in POST /api/ai/fill.
+## Deep Check: waiting for the owner's decision (round 23)
+- An agent set to "Leave it to me" still prepares its work on the server (and spends on it); only the page hides it. Should "Leave it to me" also stop the preparing? Not changed: it would change what the agents do, not mend a fault.

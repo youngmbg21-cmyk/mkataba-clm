@@ -81,7 +81,8 @@ describe('f962 (2) Jambo is told what the send screen holds, and writes only the
 describe('f962 (3) a standards check names a range by its label', () => {
   test('a verdict that came back as the range\'s key reads as its label', async () => {
     const verdicts = [{ category: 'liabilityMonths', status: 'missing' }, { category: 'Payment terms', status: 'aligned' }, { category: 'LIABILITYMONTHS ', status: 'deviation' }];
-    const ctx = { orgJx: () => ({ adjective: 'Kenyan' }), AI_REDLINE_RULE: () => '', sendBackPrompt: () => '', aiDocText: (_, t) => t, pbReviewTokens: () => 100,
+    const ctx = { orgJx: () => ({ adjective: 'Kenyan' }), AI_REDLINE_RULE: () => '', sendBackPrompt: () => '', aiDocText: (_, t) => t, pbReviewTokens: () => 100, AI_GOVERNANCE_RULE: '',
+      /* the quote check (Deep Check R23-3) stands in as keep-all here: this test is about the label */ aiQuoteKeeper: () => q => q,
       anthropicMessages: async () => ({ ok: true, data: { content: [{ type: 'tool_use', input: { verdicts } }] } }), JSON };
     vm.createContext(ctx);
     const src = fnBody(SRV, 'aiPlaybookVerdicts');
