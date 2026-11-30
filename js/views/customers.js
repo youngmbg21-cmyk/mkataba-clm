@@ -1604,8 +1604,9 @@ if (typeof document !== 'undefined' && !document._cunPanelWired){ document._cunP
    nobody typed said where it was read (a contract's parties row). Reads only. */
 function cunMoney(v){
   if (typeof canViewValues === 'function' && !canViewValues()) return 0;
-  /* a private stream's money is added to no total (Deep Check R2-8): the one reading for a figure that adds */
-  return v.items.filter(c => !c.archived).reduce((s, c) => { try { const h = (typeof fxCounted === 'function') ? fxCounted(c) : { v: Number(c.value) || 0 }; return s + (h.missing ? 0 : (Number(h.v) || 0)); } catch (_){ return s; } }, 0);
+  /* a private stream's money is added to no total (Deep Check R2-8): the one reading for a figure that adds; a declined
+     deal and one through which no money passes add nothing, as every other money line says (regAggregate; FE27-2) */
+  return v.items.filter(c => !c.archived && c.status !== 'Declined' && (typeof isMonetary !== 'function' || isMonetary(c))).reduce((s, c) => { try { const h = (typeof fxCounted === 'function') ? fxCounted(c) : { v: Number(c.value) || 0 }; return s + (h.missing ? 0 : (Number(h.v) || 0)); } catch (_){ return s; } }, 0);
 }
 /* A CITY NOBODY TYPED, READ OFF A CONTRACT'S OWN PARTIES ROW (the address the contract holds for them) — never the
    wording's scan here (the list asks it of every row on every paint); said with the contract's number */

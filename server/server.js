@@ -5442,7 +5442,8 @@ app.get('/api/contracts/changed', auth, (req, res) => {
   const dbRows = db.prepare(`SELECT json, version FROM contracts ${w} ORDER BY updated_at DESC LIMIT ${LIMIT + 1}`).all(args);
   const more = dbRows.length > LIMIT;
   const rows = srvListDecorate(dbRows.slice(0, LIMIT), req.user);
-  const at = (db.prepare('SELECT MAX(updated_at) AS t FROM contracts').get() || {}).t || since;
+  /* the reader's own streams' newest save (FE27-1), never the whole table's */
+  const at = (db.prepare(`SELECT MAX(updated_at) AS t FROM contracts ${fs.sql ? 'WHERE ' + fs.sql : ''}`).get(fs.args) || {}).t || since;
   let reach = null;
   if (req.query.reach === '1') {
     reach = {};
@@ -18670,12 +18671,20 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
   const lines = [head.map(CSV_CELL).join(',')];
   /* a confidential deal is its code name and stage alone to a reader outside its list (piece 11) */
   const cnOut = cnOutsideFor(req.user);
-  for (const c0 of rows) {
+  /* AS THE DEAL STANDS TODAY (Deep Check round 27, fresh eyes FE27-4): each agreement's end and value as its signed
+     amendments set them (and an automatic renewal), as the list shows them — read over the rows this reader may open,
+     a code-named amendment outside their list setting nothing */
+  const famRows = rows.map(c => ({ id: c.id, parent_id: c.parentId || null, status: c.status || '', expiry: c.expiry || null }));
+  const { eff: effEnd, valueOf: effVal } = effExpiryReader(famRows, new Map(rows.map(c => [c.id, c])));
+  const seesKid = k => !cnOut.has(String(k.id));
+  for (let i = 0; i < rows.length; i++) {
+    const c0 = rows[i];
     const e = cnOut.get(String(c0.id));
     if (e) { lines.push([c0.id, e.code, '', c0.folder || '', ...(money ? ['', ''] : []), c0.status || '', '', ''].map(CSV_CELL).join(',')); continue; }
-    const c = c0;
+    const a = effVal(famRows[i], seesKid);
+    const c = a ? { ...c0, value: a.value, metadata: a.currency ? { ...(c0.metadata || {}), currency: a.currency } : c0.metadata } : c0;
     lines.push([c.id, c.name || '', c.counterparty || '', c.folder || '', ...moneyCells(c),
-      c.status || '', c.lastAction || '', c.expiry || ''].map(CSV_CELL).join(','));
+      c.status || '', c.lastAction || '', effEnd(famRows[i], seesKid) || c.expiry || ''].map(CSV_CELL).join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="hati-register-${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -30013,9 +30022,14 @@ app.get('/api/agents/status', auth, (req, res) => {
     out[k] = a;
   }
   const last = db.prepare('SELECT MAX(COALESCE(finished_at, started_at)) AS t FROM agent_runs').get();
-  const upd = db.prepare('SELECT MAX(updated_at) AS t, COUNT(*) AS n FROM contracts').get();
+  /* THE STAMP IS THE READER'S OWN (Deep Check round 27, fresh eyes FE27-1): read over the contracts this reader may open
+     and their links only — the company's whole count rode it in clear words, and a save in a stream they may not open
+     (a private one included) moved it */
+  const sf = scopeFragNamed(scope);
+  const upd = db.prepare(`SELECT MAX(updated_at) AS t, COUNT(*) AS n FROM contracts ${sf.sql ? 'WHERE ' + sf.sql : ''}`).get(sf.args);
   const sh = db.prepare(`SELECT COUNT(*) AS n, MAX(created_at) AS c, MAX(responded_at) AS r, MAX(revoked_at) AS v,
-    SUM(CASE WHEN response IS NOT NULL AND applied=0 THEN 1 ELSE 0 END) AS p FROM shares`).get();
+    SUM(CASE WHEN response IS NOT NULL AND applied=0 THEN 1 ELSE 0 END) AS p FROM shares
+    ${sf.sql ? `WHERE contract_id IN (SELECT id FROM contracts WHERE ${sf.sql})` : ''}`).get(sf.args);
   const stamp = [upd.t || '', upd.n, (last && last.t) || '', sh.n, sh.c || '', sh.r || '', sh.v || '', sh.p || 0, aiToday()].join('|');
   res.json({ agents: out, auto: agentsAuto(), stamp, at: upd.t || '', money });
 });

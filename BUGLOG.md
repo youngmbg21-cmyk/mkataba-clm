@@ -23984,3 +23984,14 @@ Tests: f1339 green (each red on origin/main 9b23982f7); the area's tests green (
 - R27-2: the party's facts count an amendment with its agreement (as the Parties row counts), while its duties and the asks on it still count. Other option: count the amendments as agreements, and change the row to match. Undo: in partyFactsFor use `fam` where `agreements` is read.
 ## Deep Check: waiting for the owner's decision (round 27)
 - None. The round 21 lead (template routes ask no stream other than a private one) is your ruling of 15 Aug 2026 ("filing a template is not access control") and does not let any list show more than its reader may see; not changed.
+## Deep Check round 27 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE27-1: the "has anything moved?" stamp the agents page and the self-updating list ask for carried the whole company's number of contracts, and changed when a contract in a stream you cannot open (a private one too) was saved. Both now read only the streams you may open.
+- Fixed FE27-2: a party's "On paper" figure on the Parties page added declined agreements and ones with no money; it now adds what every other money line adds.
+- Fixed FE27-3: the Contracts landing's "Need you" number opened a longer list (every contract with work for you, ended ones too); its press now opens exactly the contracts it counts.
+- Fixed FE27-4: every register export (the server's spreadsheet and the three made in the browser) wrote each contract's original end date and value; they now write the deal as it stands today (a signed amendment's end and value, an automatic renewal), as the list shows.
+Tests: f1340 green (each red on origin/main 40a0548ed); f1339, f998, f983, f1053, f1056, f1070, f1108, f1139, f1190, f1192, f281, f687, f1, f2, f704, f413, f560, f801, f1287 (agent runs, private money), f1289 (CSV), f1333, regression green. Lint 0 errors.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 27, fresh eyes)
+- FE27-2: a declined agreement is not "on paper". Other option: count it. Undo: in cunMoney drop the Declined and isMonetary test.
+- FE27-3: the "Need you" figure keeps its count; its press shows exactly those contracts. Other option: let the figure count the whole Needs you list. Undo: put back `R.view=k==='need'?'needs':null` in the figures' press.
+## Deep Check: waiting for the owner's decision (round 27, fresh eyes)
+- None. Noted, not changed: the landing's "Contracts" figure counts archived contracts on the shelf, while the All list it opens shows none archived (the P-31 drawing says the figure counts the shelf).
