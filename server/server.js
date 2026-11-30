@@ -3793,7 +3793,15 @@ const aiDailyLimit = () => intSetting('aiDailyLimit', 'AI_DAILY_LIMIT', 5000);
 // 03:00 local (UTC midnight). Override with AI_DAY_TZ (an IANA zone name) — set
 // it to "UTC" if you would rather the ledger key on UTC dates.
 const AI_DAY_TZ = process.env.AI_DAY_TZ || 'Africa/Nairobi';
-const aiToday = () => { try { return new Date().toLocaleDateString('en-CA', { timeZone: AI_DAY_TZ }); } catch (_) { return new Date().toISOString().slice(0, 10); } };
+const aiToday = () => srvDayOf(Date.now());
+/* THE WORKSPACE'S DAY OF AN INSTANT (fresh eyes on round 19, FE19-1, 30 Nov 2026): the overnight runs counted "today"
+   on the host's clock (UTC on the host) while the brief's once-a-day key, the agents' schedule and the AI budget keep
+   this day and the screens the reader's — so around midnight a duty "due today" was mailed a day late or as overdue,
+   the decision's "1 day left" came on the deadline itself, and an automatic renewal was recorded on the wrong day.
+   Every overnight count reads this day now: srvDayStart() is its midnight as a host-local Date, so
+   `new Date(iso + 'T00:00:00') - srvDayStart()` counts whole workspace days whatever the host's zone. */
+function srvDayOf(ms) { const d = new Date(ms); try { return d.toLocaleDateString('en-CA', { timeZone: AI_DAY_TZ }); } catch (_) { return d.toISOString().slice(0, 10); } }
+const srvDayStart = () => new Date(aiToday() + 'T00:00:00');
 
 /* ---------- the spend ledger (persisted) ----------
    One row per (day, feature). Written after every real Anthropic call from the
@@ -14680,7 +14688,7 @@ function renewalSignalsOf(id, full, kids0, parsed) {
   const notice = noticeOf(me);   /* the notice as amended (R18-4) */
   let decideBy = expiry;
   if (expiry && notice > 0) { const d = new Date(expiry + 'T00:00:00'); d.setDate(d.getDate() - notice); if (!isNaN(d.getTime())) decideBy = isoDay(d); }
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => (iso ? Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000) : null);
   const openObs = (full.obligations || []).filter(o => o && o.status !== 'done');
   const overdue = openObs.filter(o => { const d = dateOnly(o.due); return d && daysTo(d) < 0; });
@@ -21777,7 +21785,11 @@ async function runFindingAskReminders() {
     const f = db.prepare('SELECT * FROM map_findings WHERE id=? AND removed_at IS NULL').get(s.finding_id);
     /* "SENT" MEANS SENT (Deep Check R19-2): counted and stamped once the reminder went; refused, it is left for the
        next run (nobody to write to stamps it, as before) */
-    const p = f ? fdMailSend(db.prepare('SELECT * FROM users WHERE id=?').get(s.to_id), 'mail_fd_ask_again', { who: s.from_name || '', title: f.title, ask: s.ask }, null) : null;
+    /* …AND ONLY TO A COLLEAGUE WHO MAY STILL ANSWER IT (fresh eyes on round 19, FE19-3): one who has lost every stream
+       the finding is about is not mailed its title and question, nor one made a Viewer since (R1-4: a question is never
+       a Viewer's) — as nobody to write to, it is stamped and left in the sender's list as asked */
+    const toU = f ? db.prepare('SELECT * FROM users WHERE id=?').get(s.to_id) : null;
+    const p = f && toU && srvMayAct(toU) && fdServe(f, toU) ? fdMailSend(toU, 'mail_fd_ask_again', { who: s.from_name || '', title: f.title, ask: s.ask }, null) : null;
     const r = p ? await p : null;
     if (p && srvMailWent(r)) sent++;
     if (!p || srvMailWent(r)) db.prepare('UPDATE map_finding_sends SET reminded_at=? WHERE id=?').run(now(), s.id);
@@ -27115,7 +27127,7 @@ function srvAutoRenewFill(c, today) {
   const months = Number(((c && c.metadata) || {}).renewalTermMonths) || 0;
   const hist = Array.isArray(c && c.autoRenewed) ? c.autoRenewed : [];
   if (!(months > 0) || !hist.some(x => x && !x.to)) return null;
-  const day = today || new Date().toISOString().slice(0, 10);
+  const day = today || aiToday();
   let to = null;
   c.autoRenewed = hist.map(x => {
     if (!x || x.to) return x;
@@ -27129,8 +27141,51 @@ function srvAutoRenewFill(c, today) {
   c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([line]);
   return line;
 }
+/* THE OWNER IS TOLD, AND "SENT" MEANS SENT (fresh eyes on round 19, FE19-2, 30 Nov 2026): the renewal's email was sent
+   once, fire and forget — refused by the provider, the trail said "could not be sent" and it never went again. Each
+   renewal entry now carries `told` (false until the email left or waits in the outbox; entries from before carry none
+   and are never re-sent); the run takes a once-mark while it sends, gives it back where the provider refused, and the
+   next run sends it again. The trail says it went once it went; a refusal is said once. No owner who may open the
+   contract: the trail says nobody was emailed (nothing is widened to anyone else). */
+function srvAutoRenewTell(id, from) {
+  const rk = `autorenew:${id}:${from}`;
+  if (!srvOnceTake(rk)) return;
+  (async () => {
+    let done = false;
+    try {
+      const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(id);
+      if (!row) { done = true; return; }
+      const c0 = JSON.parse(row.json) || {};
+      const ent = (Array.isArray(c0.autoRenewed) ? c0.autoRenewed : []).find(x => x && String(x.from) === String(from));
+      if (!ent || ent.told !== false) { done = true; return; }
+      const u = contractOwnerRecipient(c0, row.folder);
+      let detail = null;
+      if (!u) { done = true; detail = 'Nobody was emailed about it — the contract has no owner who may open it.'; }
+      else {
+        const L = langForEmail(u.email, u.lang);
+        const to = ent.to || '';
+        const v = { name: c0.name || contractRef(c0), ref: contractRef(c0), end: from, to };
+        const body = `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, to ? 'mail_autorenew_line' : 'mail_autorenew_unknown_line', v)}\n\n${tFor(L, 'mail_at_open')}\n${contractUrl(null, id, 'terms')}\n\n${tFor(L, 'mail_automated_notice')}`;
+        const r = await sendEmail(u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${id} -> ${u.email}`).catch(() => null);
+        const rep = mailReport(r);
+        done = srvMailWent(r);
+        detail = rep.emailSent ? `${u.name || 'The owner'} was emailed about it.` : rep.outbox
+          ? `The email to ${u.name || 'the owner'} is waiting in the outbox — email is not set up on this server.`
+          : (ent.tries ? null : `The email to ${u.name || 'the owner'} could not be sent${rep.emailError ? ` — ${rep.emailError}` : ''}. HaTi tries again on its next run.`);
+      }
+      const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(id);
+      if (!fresh) return;
+      const cj = JSON.parse(fresh.json);
+      cj.autoRenewed = (Array.isArray(cj.autoRenewed) ? cj.autoRenewed : []).map(x => (x && String(x.from) === String(from))
+        ? (done ? (() => { const y = { ...x }; delete y.told; delete y.tries; return y; })() : { ...x, told: false, tries: (Number(x.tries) || 0) + 1 }) : x);
+      if (detail) cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Renewed', detail }]);
+      db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), id);
+    } catch (_) { /* the trail already says it renewed; the next run asks again */ }
+    finally { if (!done) srvOnceGiveBack(rk); }
+  })();
+}
 function runAutoRenewals(nowMs) {
-  const today = new Date(Number.isFinite(nowMs) ? nowMs : Date.now()).toISOString().slice(0, 10);
+  const today = srvDayOf(Number.isFinite(nowMs) ? nowMs : Date.now());   /* the workspace's day, as every overnight run (FE19-1) */
   const rows = db.prepare(`SELECT id, json, folder, parent_id FROM contracts WHERE status='Signed' AND parent_id IS NULL AND json LIKE '%auto-renew%'`).all();
   if (!rows.length) return { checked: 0, renewed: 0 };
   const all = db.prepare("SELECT id, name, counterparty, expiry, status, parent_id, folder, json FROM contracts WHERE status!='Declined'").all();
@@ -27142,6 +27197,8 @@ function runAutoRenewals(nowMs) {
     const c = parsed.get(row.id); if (!c || c.archived) continue;
     const m = c.metadata || {};
     if (m.renewalType !== 'auto-renew') continue;
+    /* a renewal whose email the provider refused is told again on this run (FE19-2) */
+    for (const x of (Array.isArray(c.autoRenewed) ? c.autoRenewed : [])) if (x && x.told === false) srvAutoRenewTell(row.id, x.from);
     const end = eff(all.find(r => r.id === row.id) || { id: row.id });
     if (!end || end >= today) continue;
     if (c.notice && c.notice.servedOn) continue;                       // a notice was served: it ends
@@ -27155,33 +27212,13 @@ function runAutoRenewals(nowMs) {
     }
     const months = Number(m.renewalTermMonths) || 0;
     const to = months > 0 ? srvAutoRenewTo(end, months, today) : null;
-    c.autoRenewed = hist.concat([{ from: end, to, at: now(), months: months || null }]);
+    c.autoRenewed = hist.concat([{ from: end, to, at: now(), months: months || null, told: false }]);
     c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Renewed',
       detail: to ? `Renewed itself on ${end} — no notice was served. The end date is now ${to} (a renewal term of ${months} month${months === 1 ? '' : 's'}).`
         : `The end date ${end} passed with no notice served, so it has probably renewed itself. The renewal term is not recorded, so the new end date is not known — record it on Details.` }]);
     db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(c), row.id);
     renewed++;
-    const own = contractOwnerRecipient(c, row.folder);
-    const to2 = own ? [own] : [];
-    if (!to2.length) continue;
-    (async () => {
-      for (const u of to2) {
-        const L = langForEmail(u.email, u.lang);
-        const v = { name: c.name || contractRef(c), ref: contractRef(c), end, to: to || '' };
-        const body = `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, to ? 'mail_autorenew_line' : 'mail_autorenew_unknown_line', v)}\n\n${tFor(L, 'mail_at_open')}\n${contractUrl(null, c.id, 'terms')}\n\n${tFor(L, 'mail_automated_notice')}`;
-        try {
-          const r = await sendEmail(u.email, tFor(L, to ? 'mail_autorenew_subject' : 'mail_autorenew_unknown_subject', v), body, `auto-renewed: ${c.id} -> ${u.email}`);
-          const rep = mailReport(r);
-          const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(row.id);
-          if (fresh) { const cj = JSON.parse(fresh.json);
-            cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Renewed',
-              detail: rep.emailSent ? `${u.name || 'The owner'} was emailed about it.` : rep.outbox
-                ? `The email to ${u.name || 'the owner'} is waiting in the outbox — email is not set up on this server.`
-                : `The email to ${u.name || 'the owner'} could not be sent${rep.emailError ? ` — ${rep.emailError}` : ''}.` }]);
-            db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), row.id); }
-        } catch (_) { /* the trail already says it renewed */ }
-      }
-    })();
+    srvAutoRenewTell(row.id, end);
   }
   return { checked: rows.length, renewed };
 }
@@ -27328,7 +27365,7 @@ async function runReminders() {
   const adminsFor = folder => srvAdminsFor(folder, adminsAll);
   const userByMailMemo = new Map();
   const userByMail = a => { const k = String(a || '').toLowerCase(); if (!userByMailMemo.has(k)) userByMailMemo.set(k, db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(k) || null); return userByMailMemo.get(k); };
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   /* fireTo is the general door: one dedupe row per rkey however many addresses,
      and the message is BUILT PER ADDRESS so each reader gets their own language
@@ -27831,7 +27868,7 @@ async function runDailyBriefs() {
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
   const { eff: effExpiry, ownExp, kidsOf, noticeOf } = effExpiryReader(rows, parsed);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   /* Whose signature is next, computed once per contract rather than once per
      member — the same reading notifyInternalSignerTurn makes, via the same
@@ -28015,7 +28052,7 @@ async function runRenewalPrep() {
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
   const { eff, noticeOf } = effExpiryReader(rows, parsed);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => (iso ? Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000) : null);
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
   for (const c of rows) {
@@ -28385,7 +28422,7 @@ async function runOurPromises() {
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
   const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
   let admins = adminsAll;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   const MILESTONE = { 7: 'soon', 0: 'today', [-1]: 'overdue' };
   const once = async (rkey, addrs, mk, tag, remind) => {
@@ -30120,7 +30157,7 @@ function buildMonthlyReport(month, reader) {
 
   // What needs attention now: the next 90 days of expiries, and obligations
   // already overdue. Same normalisation the reminder sweep settled on.
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   const expiring = [];
   for (const { r, c } of parsed) {
