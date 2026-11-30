@@ -79,6 +79,19 @@ test('R28-2 an account on its temporary password cannot give the second admin\'s
       assert.ok(line, 'route found: ' + a);
       assert.match(line.slice(0, 160), /passwordCurrent|, editor|, admin\b/, 'acts without asking for the person\'s own password: ' + a);
     }
+    /* THE ONLY WRITES OPEN BEFORE ONE'S OWN PASSWORD: the account's own security and sign-out, one's own private
+       things, reading aids and Jambo readings. A new route that acts on a shared record asks passwordCurrent (or
+       editor/admin, which ask it); one that truly belongs here is added to this list on purpose. */
+    const OPEN = ['/api/me/totp/start', '/api/me/totp/verify', '/api/me/totp/disable', '/api/me/totp/recovery', '/api/sessions/:id',
+      '/api/logout', '/api/ai/search', '/api/contracts/:id/here', '/api/me/lang', '/api/board/feedback', '/api/private-streams/:fid/seen',
+      '/api/ai/graph', '/api/board/analyst', '/api/ai/brief', '/api/columns/answers', '/api/ai/chat', '/api/ai/chat/stream', '/api/me/email',
+      '/api/sign-meta', '/api/jambo/unplaced', '/api/findings/sends/:id', '/api/users/:id', '/api/live/beat', '/api/me/prefs',
+      '/api/home/gifts/:id/seen', '/api/home/gifts/:id/dismiss', '/api/home/gifts/:id', '/api/home/kept', '/api/home/moved',
+      '/api/password/change', '/api/push/subscribe', '/api/push/unsubscribe', '/api/me/items', '/api/me/items/:id', '/api/me/watches',
+      '/api/me/watches/:id', '/api/ai/settings-why', '/api/ai/plan'];
+    const loose = lines.filter(l => /^app\.(put|post|patch|delete)\(/.test(l) && /, auth\b/.test(l) && !/passwordCurrent|, editor|, admin\b|templateManager/.test(l))
+      .map(l => (l.match(/^app\.\w+\('([^']+)'/) || [])[1]).filter(p => !OPEN.includes(p));
+    assert.deepEqual(loose, [], 'a write route acts before the person has their own password');
   } finally { await h.stop(); }
 });
 
@@ -108,7 +121,8 @@ test('R28-4 the company trail keeps an admin\'s people acts', async () => {
     const W = await seedWorkspace(h, { approvalRules: [] });
     const nv = W.users.novalues, un = W.users.unrestricted, re = W.users.restricted;
     await W.admin.json('/api/users/' + nv.id, { method: 'PATCH', body: { role: 'viewer' } });
-    await W.admin.json('/api/users/' + re.id + '/reset-password', { method: 'POST', body: {} });
+    const rs = await W.admin.json('/api/users/' + re.id + '/reset-password', { method: 'POST', body: {} });
+    assert.ok(rs.temp, 'control: a temporary password was made');
     await W.admin.json('/api/users/' + un.id, { method: 'DELETE' });
     const t = await W.admin.raw('/api/trail/export?from=' + day(-1) + '&to=' + day(1) + '&fmt=csv');
     assert.equal(t.status, 200, t.text.slice(0, 200));
@@ -116,6 +130,6 @@ test('R28-4 the company trail keeps an admin\'s people acts', async () => {
     assert.match(t.text, /No Values Legal[^\n]*now a Viewer|Made a Viewer/, 'the made-a-Viewer hand-on line is dropped');
     assert.match(t.text, /Password reset[^\n]*Restricted Legal/, 'an admin\'s password reset is not on the trail');
     assert.match(t.text, /Member removed[^\n]*Unrestricted Legal/, 'a removal is not on the trail');
-    assert.ok(!/known-to|temp/i.test(t.text.split('\n').filter(l => /Password reset/.test(l)).join('\n')), 'the trail never carries a password');
+    assert.ok(!t.text.includes(rs.temp), 'the trail never carries a password');
   } finally { await h.stop(); }
 });
