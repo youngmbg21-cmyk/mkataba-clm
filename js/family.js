@@ -212,12 +212,14 @@ const amendmentExecuted = k => !!(k && (k.status==='Signed' || k.hash || (k.exec
    longer in force, so there is nothing left to amend — a renewal or a new
    agreement is the way on (the renewal door, openCreateAmendmentModal with
    relation 'renewal', is not an amendment and does not ask this). */
-function amendmentShutWhy(c){
+/* `rel` (Deep Check R18-1): the kind being written — a renewal is the way on for an agreement that has ended, so only
+   the expired line stands aside for it; everything else asks all four. */
+function amendmentShutWhy(c, rel){
   if(!c) return '';
   if(typeof window.mayActOn==='function' && !window.mayActOn(c)) return i18t('viewer_reads_only');   // Round C
   if(c.parentId) return i18t('fa_child_cannot_amend');
   if(!amendmentExecuted(c)) return i18t('fa_draft_no_amend');
-  if(typeof contractExpired==='function' && contractExpired(c)) return i18t('fa_expired_no_amend');
+  if(rel!=='renewal' && typeof contractExpired==='function' && contractExpired(c)) return i18t('fa_expired_no_amend');
   return '';
 }
 const _termKids = c => familyChildren(c.id)
@@ -298,11 +300,21 @@ function effectiveTerm(c, key){
   const v = read(win);
   return (v != null && v !== read(c)) ? { v, from:win } : { v:read(c), from:null };
 }
+/* THE NOTICE PERIOD AS AMENDED, in days (0 = none known) — the ONE reading every decide-by day asks (Deep Check R18-4):
+   the renewal card's day, the notice letter, the Overview and the server's twin (effExpiryReader's noticeOf). */
+function effectiveNotice(c){
+  const e = effectiveTerm(c, 'notice');
+  return Number(e.v) > 0 ? Number(e.v) : 0;
+}
 /* The same contract wearing its effective value, for a printer that reads
    c.value (fmtMoneyOf, fmtMoneyShortOf): a copy, never the record. */
+/* IN THE AMENDMENT'S OWN CURRENCY (Deep Check R18-2): the figure is the amendment's, so it is printed in the currency
+   the amendment was written in; an amendment that records none (made before 30 Nov 2026) keeps the agreement's. */
 function effectiveValueView(c){
   const e = effectiveTerm(c, 'value');
-  return (e.from && e.v != null) ? { ...c, value:e.v } : c;
+  if(!(e.from && e.v != null)) return c;
+  const cur = String((e.from.metadata && e.from.metadata.currency) || '').trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(cur) ? { ...c, value:e.v, metadata:{ ...(c.metadata || {}), currency:cur } } : { ...c, value:e.v };
 }
 /* ---- READ THE AGREEMENT AS AMENDED (7 Oct 2026, O-17) ----
    The original's clauses with every SIGNED amendment's items applied, each
@@ -1109,6 +1121,10 @@ function createAmendment(parent, opts={}){
   if(!parent) return { error:'No parent agreement.' };
   if(parent.parentId) return { error:i18t('fa_child_cannot_amend') };
   const rel = isRelation(opts.relation) ? opts.relation : 'amendment';
+  /* THE ONE CREATOR ASKS THE ONE REASON (Deep Check R18-1): every Amend door asked amendmentShutWhy and this did not,
+     so "Draft an amendment to all N" (js/cohort.js) and the dialog's kind switch minted amendments of a draft and of
+     an agreement that had ended. Refused here, by its reason, for every caller. */
+  { const shut = amendmentShutWhy(parent, rel); if(shut) return { error:shut }; }
   const ord = amendmentOrdinal(parent, rel);
   const name = String(opts.name||'').trim() || amendmentDefaultName(parent, rel);
   const u = (typeof currentUser==='function' && currentUser()) || null;
@@ -1119,8 +1135,9 @@ function createAmendment(parent, opts={}){
        side and the address we have for them, our own legal entity on this
        paper (contractParty, not the workspace), the value stream it is filed
        under, and the letterhead. The MARKET is not copied because it is not on
-       the record: law, currency and the statute checks are the workspace's own
-       setting, so a new document is already in the right one. */
+       the record: law and the statute checks are the workspace's own setting,
+       so a new document is already in the right one. The CURRENCY is copied
+       where the agreement's record names one (R18-2, below). */
     counterparty: (parent.counterparty||''),
     party: parent.party || undefined,
     folder: parent.folder,
@@ -1139,6 +1156,11 @@ function createAmendment(parent, opts={}){
        Absent is the honest answer, so signing asks for it. A non-monetary
        family stays 0, which is what isMonetary reads for 'none'. */
     value: (parent.valueType === 'none') ? 0 : null, valueType: parent.valueType || 'estimated',
+    /* THE AGREEMENT'S CURRENCY COMES WITH IT (Deep Check R18-2): where the agreement's record names one, an amendment
+       to it is written in it — absent, a value set on the amendment read in the workspace's currency (its page, the
+       signing limit, the value rules) though the paper it amends is in another. */
+    ...((() => { const cur = String((parent.metadata && parent.metadata.currency) || '').trim().toUpperCase();
+      return /^[A-Z]{3}$/.test(cur) ? { metadata:{ currency:cur } } : {}; })()),
     status: 'Draft', template: null, source: 'amendment',
     lastAction: (typeof todayStr==='function'?todayStr():''), hash: null, signedAt: null,
     signatory: who, compliance: {},
@@ -1227,7 +1249,9 @@ function openCreateAmendmentModal(parent, onDone, opts){
   if(!canEdit()){ toast(i18t('fa_viewers_no_change'),'err'); return; }
   if(!parent) return;
   if(parent.parentId){ toast(i18t('fa_child_cannot_amend'),'err'); return; }
-  if(!(opts && opts.relation && opts.relation!=='amendment') && typeof contractExpired==='function' && contractExpired(parent)){ toast(i18t('fa_expired_no_amend'),'warn'); return; }
+  /* the one reason, as the creator asks it (R18-1): a draft or an ended agreement is refused here too; a renewal
+     stays open on an ended one */
+  { const shut=amendmentShutWhy(parent, opts && opts.relation); if(shut){ toast(shut,'warn'); return; } }
   /* ---- ONE QUESTION FIRST: WHAT DO YOU WANT TO CHANGE? (7 Oct 2026, O-10) ----
      The form used to ask for paperwork — which of seven kinds, a name, an end
      date, a note, a tick box — and never for the change itself, then opened
@@ -1562,7 +1586,7 @@ function famGo(id){
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&&!document._famTagWired){ document._famTagWired=true;
   document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-fam-go]'):null; if(!b) return;
     e.preventDefault(); famGo(b.getAttribute('data-fam-go')); }); }
-Object.assign(window,{amendOriginalClauses,amendPinpoint,amendBoxesAsWords,famStateOf,famChangesLine,famTagHtml,famGo,familyOrder,familyCheck,amendmentShutWhy,amendSetsValue,effectiveExpiryFrom,asAmendedItems,asAmendedHtml,effectiveTerm,effectiveValueView,EFFECTIVE_TERMS,amendSuggestions,amendChangesHtml,amendmentItemHtml,amendParentClauses,amendParentText,amendSayAsk,amendParentHtml,FAMILY_TERMS,familyAgreement,familyAgreeLine,
+Object.assign(window,{effectiveNotice,amendOriginalClauses,amendPinpoint,amendBoxesAsWords,famStateOf,famChangesLine,famTagHtml,famGo,familyOrder,familyCheck,amendmentShutWhy,amendSetsValue,effectiveExpiryFrom,asAmendedItems,asAmendedHtml,effectiveTerm,effectiveValueView,EFFECTIVE_TERMS,amendSuggestions,amendChangesHtml,amendmentItemHtml,amendParentClauses,amendParentText,amendSayAsk,amendParentHtml,FAMILY_TERMS,familyAgreement,familyAgreeLine,
   openLinkModal,unlinkContract,renderFamilySection,familyActs,familyActRun,familyDrawnRowsHtml,
   openCreateAmendmentModal,createAmendment,amendmentDefaultName,amendmentOrdinal,
   amendmentSkeletonBody,RELATION_DOC_WORD,FAMILY_BLANK_BODY,

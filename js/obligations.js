@@ -81,12 +81,19 @@ const isoDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')
 
 /* The date by which a renewal decision must be made: expiry minus the notice
    period (from E1 metadata). Null when we don't know both. */
+/* THE NOTICE PERIOD AS AMENDED (Deep Check R18-4): family.js's effectiveNotice — a signed amendment that states a notice
+   period governs it, as it governs the end date — read through `window` (family.js loads after this module); absent, the
+   agreement's own. Every decide-by day reads this, never metadata.noticePeriodDays beside an amended end date. */
+function renewalNoticeOf(c){
+  try{ if(typeof window!=='undefined' && typeof window.effectiveNotice==='function') return window.effectiveNotice(c) || 0; }catch(_){}
+  return Number(c && c.metadata && c.metadata.noticePeriodDays) || 0;
+}
 function renewalDecisionDate(c){
   // family-aware: if a later amendment moved the term, the decision deadline
   // moves with it (window.effectiveExpiry — family.js loads after this module)
   const raw = (window.effectiveExpiry?effectiveExpiry(c):null) || (c&&c.metadata&&c.metadata.expiryDate) || (c&&c.expiry);
   const expiry = dateOnly(raw);
-  const notice = c&&c.metadata&&Number(c.metadata.noticePeriodDays)||0;
+  const notice = renewalNoticeOf(c);
   if(!expiry) return null;                   // not a date we can count from
   if(!notice) return expiry;                 // no notice period known — decide by expiry
   const d = new Date(expiry+'T00:00:00');
@@ -439,7 +446,7 @@ function renewalWindow(c){
   const decideBy = renewalDecisionDate(c);
   const days = daysUntil(decideBy||expiry);
   if(days==null || isNaN(days)) return null;
-  const notice = Number(c.metadata&&c.metadata.noticePeriodDays)||0;
+  const notice = renewalNoticeOf(c);
   const auto = contractRenewsItself(c);
   /* ---- A DEADLINE OLDER THAN THE RECORD IS NOT ONE ANYBODY HERE MISSED ----
      The notice period is read out of the wording, and subtracting six months
@@ -734,7 +741,7 @@ function renderObligationsSection(c){
       </div>
       ${dd?`<div class="mb-3 rounded-lg border ${daysUntil(dd)<0?'border-rose-200 bg-rose-50':'border-gold-500/25 bg-gold-500/8'} px-3 py-2 text-[11px]">
         ${''/* In the reader's language, the days in words (the owner's list, 27 Sep 2026). */}
-        <span class="font-600 text-ink">${_obEsc(i18t('ob_rn_by',{date:obDay(dd)}))}</span> <span class="text-ink/60">· ${_obEsc(daysUntil(dd)<0?i18t('ob_rn_passed'):i18tn('ob_rn_days',daysUntil(dd),{n:daysUntil(dd)}))}${c.metadata&&c.metadata.noticePeriodDays?' '+_obEsc(i18t('ob_rn_notice',{expiry:obDay(c.metadata.expiryDate||c.expiry),n:c.metadata.noticePeriodDays})):''}</span></div>`:''}
+        <span class="font-600 text-ink">${_obEsc(i18t('ob_rn_by',{date:obDay(dd)}))}</span> <span class="text-ink/60">· ${_obEsc(daysUntil(dd)<0?i18t('ob_rn_passed'):i18tn('ob_rn_days',daysUntil(dd),{n:daysUntil(dd)}))}${renewalNoticeOf(c)?' '+_obEsc(i18t('ob_rn_notice',{expiry:obDay((window.effectiveExpiry&&effectiveExpiry(c))||(c.metadata&&c.metadata.expiryDate)||c.expiry),n:renewalNoticeOf(c)})):''}</span></div>`:''}
       ${''/* ---- THE LIST IS BOUNDED, AND THE ROWS ARE LEGIBLE ----
              Both reported together (Young, 10 Aug 2026): "make the obligations
              card be a set size which obligations are scrollable within", and
@@ -6522,7 +6529,7 @@ if(typeof document !== 'undefined' && !document._obnWired){ document._obnWired =
     obOpenContract(cid, go.getAttribute('data-key'));
   }, true);
 }
-Object.assign(window,{obChaseFirm,obChaseShutKey,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
+Object.assign(window,{renewalNoticeOf,obChaseFirm,obChaseShutKey,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
   OB_DOC_SOON_DAYS,contractDocuments,contractDocsLapsed,contractDocsMissing,
   obligationAfter,obligationPrev,obligationBlocked,obligationChain,obligationChains,obligationStepNo,obligationRoll,
   obligationAlreadyOn,obligationRequireDoc,obFindBusy,obFinding,OB_FIND_DOORS,obligationAmount,obligationHasAmount,obligationBandTotal,obligationMoneyVisible,obligationMoneyText,

@@ -23683,3 +23683,22 @@ Duties and reminders. Each has a test in test/f1316-deep-check-r17-duties.test.j
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 17 fresh eyes)
 - FE17-2: on hold, our own duties are not reminded either. Other option: keep reminding our own people. Undo: remove the hold skip in runOurPromises and the "if (onHold) return;" line in runReminders.
 - FE17-5: on hold, "/chase-all" offers nothing for that contract. Other option: hide only the duty rows. Undo: remove the obChaseShutKey line in caCmdChaseAll.
+
+## Deep Check round 18 — found, not yet fixed (30 Nov 2026, auto pilot)
+Amendments and renewals. Each has a test in test/f1318-deep-check-r18-amendments.test.js that fails on main.
+- R18-1 (Medium): "Draft an amendment to all N" on a narrowed Contracts list wrote amendments of drafts and of agreements that had already ended, and called them done; the dialog opened from the renewal card could be switched to an amendment of an ended agreement. Fix: the one place that makes an amendment asks the same "why not" every Amend button asks (a renewal stays open on an ended agreement).
+- R18-2 (Medium): an amendment of an agreement in euros was made with no currency, so a value typed on it read in shillings — on its page, against the signing limit and the approval rules — and the agreement "as amended" showed the amendment's figure in euros whatever the amendment said. Fix: the amendment carries the agreement's currency, and the deal as amended is shown in the amendment's own currency.
+- R18-3 (Medium): "Notice served" (which stops every renewal reminder and stops HaTi recording an automatic renewal) could be saved in a colleague's name, or dated in the future. Fix: the server writes who recorded it and refuses a day still to come.
+- R18-4 (Medium): the notice period after a signed amendment was read three different ways: the screens used the agreement's own notice, the reminder emails took the notice from any amendment with the same end date — even an unsigned draft — so the email and the screen gave different "decide by" days. Fix: one reading, the notice as signed amendments set it, on every screen and in every email.
+
+## Deep Check round 18 — fixed (30 Nov 2026, "Deep Check: fix round 18", auto pilot)
+- Fixed R18-1: the one place that makes an amendment now asks the same "why not" as every Amend button, so the bulk "Draft an amendment to all N", Jambo's "Amend many" and the dialog can no longer amend a draft or an agreement that has ended (a renewal stays open on an ended one). The bulk report names each refusal.
+- Fixed R18-2: an amendment carries its agreement's currency, and the agreement "as amended" shows the amendment's figure in the amendment's own currency.
+- Fixed R18-3: "Notice served" is saved in the name of whoever recorded it, and a day still to come is refused.
+- Fixed R18-4: one reading of the notice period after a signed amendment, used by every screen (the renewal card, the notice letter, the Overview, the obligations band) and every email (renewal reminders, the daily brief, renewal alerts, the renewal adviser, the overnight memo); an unsigned draft never sets it.
+- Fixed on the way: test f324 4c used "Executed" as a status (HaTi never writes it); its agreement is now signed.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 18)
+- R18-1: a renewal is allowed on an agreement that has ended, but not on a draft. Other option: let a renewal skip every check. Undo: skip the amendmentShutWhy line in createAmendment for a renewal.
+- R18-2: amendments made before today are not changed (they keep the agreement's currency on screen). Other option: write the currency onto every existing amendment. Undo: remove the currency lines in createAmendment and effectiveValueView.
+- R18-3: a notice dated in the future is refused rather than moved to today. Other option: move it to today. Undo: replace the refusal in srvStampNotice with today's date.
+- R18-4: the notice period "as amended" is the latest signed amendment that states one (as the Overview already showed it); a renewal decision already recorded is not re-asked. Other option: only the amendment that set the end date. Undo: narrow noticeOf / effectiveNotice to that amendment.

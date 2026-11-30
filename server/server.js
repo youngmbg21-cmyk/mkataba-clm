@@ -6536,6 +6536,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      win on every duty, so a copy opened before the chase cannot wipe one and a page cannot write one */
   srvKeepChaseMailed(prev, c);
   srvStampCompletions(prev, c, req.user);
+  /* A NOTICE IS SERVED IN THE NAME OF WHO SAYS SO, ON A DAY THAT HAS COME (Deep Check R18-3) */
+  const noticeRefusal = srvStampNotice(prev, c, req.user);
+  if (noticeRefusal) return res.status(400).json({ noticeWall: true, error: noticeRefusal });
   /* the asks for a new link are POST /api/shares/:token/ask-new's alone (round 8): the stored list wins */
   if (prev && Array.isArray(prev.linkAsks)) c.linkAsks = prev.linkAsks; else delete c.linkAsks;
   /* ---- AND WHICH POINTS A PERSON MARKED REVIEWED (21 Oct 2026) ----
@@ -14640,10 +14643,10 @@ function renewalSignalsOf(id, full, kids0, parsed) {
   const home = String((own && own.folder) || full.folder || '');
   const kids = kids0.filter(r => r.id === String(id) || String(r.folder || '') === home);
   const me = own || { id: String(id), expiry: full.expiry, parent_id: full.parentId || null };
-  const { eff } = effExpiryReader(kids, parsed);
+  const { eff, noticeOf } = effExpiryReader(kids, parsed);
   const expiry = dateOnly(eff(me));
   const meta = full.metadata || {};
-  const notice = Number(meta.noticePeriodDays) || 0;
+  const notice = noticeOf(me);   /* the notice as amended (R18-4) */
   let decideBy = expiry;
   if (expiry && notice > 0) { const d = new Date(expiry + 'T00:00:00'); d.setDate(d.getDate() - notice); if (!isNaN(d.getTime())) decideBy = isoDay(d); }
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -25686,6 +25689,27 @@ function srvStampCompletions(prev, c, user) {
     if (d && d > today) o.completedAt = today;
   }
 }
+/* "NOTICE SERVED" IS A PERSON'S RECORD, STAMPED HERE (Deep Check R18-3, 30 Nov 2026): it silences every renewal
+   reminder (srvRenewalDecision reads it as the answer "lapse") and stops runAutoRenewals recording a renewal, so it is
+   never taken on the page's word — a record new or changed against the stored one is in the saver's name, at the
+   server's hour, on a day that has come (the page's own rule, noticeMarkServed); one carried unchanged keeps who said
+   it. Withdrawing a record is not a claim (the reminders run again). Returns a refusal, or null. */
+const NOTICE_WAYS_SRV = ['post', 'email', 'courier', 'hand', 'portal'];
+function srvStampNotice(prev, c, user) {
+  const was = (prev && prev.notice && typeof prev.notice === 'object') ? prev.notice : null;
+  if (!c || stable(was) === stable(c.notice == null ? null : c.notice)) return null;
+  const n = c.notice;
+  if (n == null) { delete c.notice; return null; }
+  const d = (n && typeof n === 'object') ? dateOnly(n.servedOn) : null;
+  if (!d) return 'A served notice has to name the day it was served.';
+  const today = [aiToday(), now().slice(0, 10)].sort().pop();
+  if (d > today) return 'A notice cannot be recorded as served on a day still to come.';
+  const way = NOTICE_WAYS_SRV.includes(String(n.way)) ? String(n.way) : 'post';
+  const ref = String(n.ref || '').slice(0, 120);
+  const same = was && dateOnly(was.servedOn) === d && String(was.way || '') === way && String(was.ref || '') === ref;
+  c.notice = { servedOn: d, way, ref, at: same ? was.at : now(), by: same ? String(was.by || '') : String((user && user.name) || '') };
+  return null;
+}
 /* ONE LINE ON A CONTRACT'S HISTORY, written by the server; returns { action, detail } so the page can add the same */
 function srvTrailAdd(contractId, who, action, detail) {
   if (!contractId) return null;
@@ -27117,7 +27141,20 @@ function effExpiryReader(rows, parsed) {
     kids.sort((a, b) => String(amendDate(a)).localeCompare(String(amendDate(b))) || String(ownExp(a)).localeCompare(String(ownExp(b))));
     return rolled(r, ownExp(kids[kids.length - 1]));
   };
-  return { eff, ownExp, kidsOf };
+  /* THE NOTICE PERIOD AS AMENDED (Deep Check R18-4, 30 Nov 2026): the browser's effectiveTerm(c,'notice') — the latest
+     SIGNED amendment that states a notice period, else the agreement's own — read through the same walls (`sees`). The
+     sweeps took the notice of the first amendment ENDING ON the amended date, an unsigned draft included, and the
+     renewal adviser and the overnight memo the agreement's own, so the mail's "decide by" and the screen's disagreed. */
+  const noticeIn = (id) => { const n = Number(((parsed.get(id) || {}).metadata || {}).noticePeriodDays); return Number.isFinite(n) && n > 0 ? n : null; };
+  const noticeOf = (r, sees) => {
+    const own = noticeIn(r.id) || 0;
+    if (r.parent_id) return own;
+    const kids = (kidsOf.get(r.id) || []).filter(k => (!sees || sees(k)) && k.status !== 'Declined' && executedKid(k) && noticeIn(k.id) != null);
+    if (!kids.length) return own;
+    kids.sort((a, b) => String(amendDate(a)).localeCompare(String(amendDate(b))));
+    return noticeIn(kids[kids.length - 1].id);
+  };
+  return { eff, ownExp, kidsOf, noticeOf };
 }
 /* THE CONTRACT'S OWNER, AS SOMEBODY TO WRITE TO — lifted out of runReminders
    (27 Sep 2026) so the renewal mail and Our promises ask the same question the
@@ -27168,7 +27205,7 @@ function runReminders() {
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
-  const { eff: effExpiry, ownExp, kidsOf } = effExpiryReader(rows, parsed);
+  const { eff: effExpiry, noticeOf } = effExpiryReader(rows, parsed);
   const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
   if (!adminsAll.length) return { checked: 0, queued: nudged };
   /* THE ADMINS' MAIL KEEPS THE STREAM WALL (Deep Check round 2, fresh eyes on the fixes): every admin rung and
@@ -27284,10 +27321,8 @@ function runReminders() {
           if (fireTo(`${c.id}:${expiry}:${ms}`, renewTo(who, ms).filter(a => told.includes(a)), mk, `renewal ${ms}d: ${c.name}`)) queued++;
         }
         // 2) renewal DECISION deadline (expiry minus notice period) at 14/7/1 days.
-        // If an amendment set the term, its notice period governs too.
-        const termSetter = (kidsOf.get(c.id) || []).find(k => seenBy(k) && ownExp(k) === expiry);
-        const termMeta = termSetter ? ((parsed.get(termSetter.id) || {}).metadata || {}) : meta;
-        const notice = Number(termMeta.noticePeriodDays) || Number(meta.noticePeriodDays) || 0;
+        // The notice period as signed amendments set it (R18-4: one reading, effectiveTerm's).
+        const notice = noticeOf(c, seenBy);
         const dd = notice > 0 ? new Date(expiry + 'T00:00:00') : null;
         if (dd) dd.setDate(dd.getDate() - notice);
         // arithmetic can still land outside the range a Date can hold
@@ -27674,7 +27709,7 @@ function runDailyBriefs() {
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
-  const { eff: effExpiry, ownExp, kidsOf } = effExpiryReader(rows, parsed);
+  const { eff: effExpiry, ownExp, kidsOf, noticeOf } = effExpiryReader(rows, parsed);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   /* Whose signature is next, computed once per contract rather than once per
@@ -27760,9 +27795,7 @@ function runDailyBriefs() {
         if (expiry) {
           const d = daysTo(expiry);
           if (d >= 0 && d <= 30) S.exp.push({ line: `"${r.name}" — ${expiry} (${d}d)`, id: r.id });
-          const termSetter = (kidsOf.get(r.id) || []).find(k => seesKid(k) && ownExp(k) === expiry);
-          const termMeta = termSetter ? ((parsed.get(termSetter.id) || {}).metadata || {}) : ((full.metadata) || {});
-          const nn = Number(termMeta.noticePeriodDays) || Number(((full.metadata) || {}).noticePeriodDays) || 0;
+          const nn = noticeOf(r, seesKid);   /* the notice as amended (R18-4) */
           if (nn > 0) {
             const dd = new Date(expiry + 'T00:00:00'); dd.setDate(dd.getDate() - nn);
             if (!isNaN(dd.getTime())) {
@@ -27858,7 +27891,7 @@ async function runRenewalPrep() {
   const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
   for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
-  const { eff } = effExpiryReader(rows, parsed);
+  const { eff, noticeOf } = effExpiryReader(rows, parsed);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const daysTo = iso => (iso ? Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000) : null);
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
@@ -27882,7 +27915,7 @@ async function runRenewalPrep() {
        asking. THE OWNER PAYS for this call, so this condition is money as well
        as noise. */
     if (srvRenewalDecision(full, expiry)) { bump('decided'); continue; }
-    const notice = Number((full.metadata || {}).noticePeriodDays) || 0;
+    const notice = noticeOf(c);   /* the notice as amended (R18-4), as eff(c) reads the end */
     let decideBy = expiry;
     if (notice > 0) { const d = new Date(expiry + 'T00:00:00'); d.setDate(d.getDate() - notice); if (!isNaN(d.getTime())) decideBy = isoDay(d); }
     const days = daysTo(decideBy);
@@ -30752,8 +30785,8 @@ function runWatches(opts) {
     const cs = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
     const parsed = new Map();
     for (const r of cs) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) {} parsed.set(r.id, f); }
-    const { eff, ownExp, kidsOf } = effExpiryReader(cs, parsed);
-    return (book = { cs, parsed, eff, ownExp, kidsOf });
+    const { eff, ownExp, kidsOf, noticeOf } = effExpiryReader(cs, parsed);
+    return (book = { cs, parsed, eff, ownExp, kidsOf, noticeOf });
   };
   const users = new Map(db.prepare('SELECT * FROM users').all().map(u => [String(u.id), u]));
   let fired = 0, mailed = 0;
@@ -30803,9 +30836,7 @@ function runWatches(opts) {
           /* only the amendments this person may open set the term they are alerted to (R2-1) */
           const seesKid = k => inScope(scope, k.folder);
           const exp = B.eff(r, seesKid); if (!exp) continue;
-          const setter = (B.kidsOf.get(r.id) || []).find(k => seesKid(k) && B.ownExp(k) === exp);
-          const meta = (setter ? (B.parsed.get(setter.id) || {}).metadata : f.metadata) || {};
-          const notice = Number(meta.noticePeriodDays) || Number((f.metadata || {}).noticePeriodDays) || 0;
+          const notice = B.noticeOf(r, seesKid);   /* the notice as amended (R18-4) */
           let when = exp, said = 'ends';
           if (notice > 0) { const d = new Date(exp + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - notice); if (!isNaN(d.getTime())) { when = d.toISOString().slice(0, 10); said = 'notice'; } }
           const k = `${r.id}:${exp}`;

@@ -81,7 +81,8 @@ function noticeBlockers(c){
      exactly where the renewal card it sits on appears. */
   else if(!w.inWindow) out.push('not-yet');
   if(!String(c.counterparty || '').trim()) out.push('no-counterparty');
-  const notice = Number((c.metadata && c.metadata.noticePeriodDays) || 0);
+  /* the notice period as amended (R18-4): the one reading renewalWindow's day is counted from */
+  const notice = (typeof renewalNoticeOf === 'function') ? renewalNoticeOf(c) : Number((c.metadata && c.metadata.noticePeriodDays) || 0);
   if(!(notice > 0)) out.push('no-notice-period');
   if(w && !w.expiry) out.push('no-expiry');
   return out;
