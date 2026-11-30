@@ -1002,6 +1002,8 @@ function openTemplateEditor(tid){
      stands, and a refusal brings its own step back into view. The paper keeps its room: a template's wording is not
      read at the sheet's 480. */
   const E=_tplEsc, vNow=templateVersionNo(rec), vNext=vNow+1;
+  /* out of a private stream only by an admin (owner, 30 Nov 2026): grey, with the reason under it */
+  const teShut=(typeof tplStreamMoveShut==='function')?tplStreamMoveShut(rec.folder):'';
   const TE_STEPS=[i18t('te_step_name'), i18t('lib_document'), i18t('lib_blanks')];
   const teStepsHtml=at=>TE_STEPS.map((n,i)=>i+1===at?`<b>${E(n)}</b>`:E(n)).join(' · ');
   const line=(k, ctl)=>`<label class="lgp-row"><span class="lgp-k">${E(k)}</span><span class="lgp-v">${ctl}</span></label>`;
@@ -1013,7 +1015,8 @@ function openTemplateEditor(tid){
     <div class="lgp-bd">
     <div data-te-step="1">
       ${line(i18t('lib_template_name'), `<input id="te-name" class="lgp-in" autocomplete="off" value="${String(name).replace(/"/g,'&quot;')}"/>`)}
-      ${line(i18t('lib_value_stream'), `<select id="te-folder" class="lgp-in">${folderOptionsHtml(folder,false)}</select>`)}
+      ${line(i18t('lib_value_stream'), `<select id="te-folder" class="lgp-in"${teShut?' disabled':''}>${folderOptionsHtml(folder,false)}</select>`)}
+      ${teShut?`<p class="lgp-small" id="te-folder-shut">${E(teShut)}</p>`:''}
       ${line(i18t('lib_what_changed'), `<input id="te-note" class="lgp-in" autocomplete="off" placeholder="${esc(i18t('lib_ph_version_note'))}"/>`)}
       <p class="lgp-small">(recorded against v${vNext})</p>
       <p class="lgp-small"><b>${i18t('lib_existing_unaffected')}</b> A contract copies the wording when it is created; it does not follow the template afterwards. Changes here apply to the next draft you generate.</p>
@@ -1241,7 +1244,7 @@ function openTemplateEditor(tid){
 
     const note=document.getElementById('te-note').value.trim();
     const next=saveTemplateVersion(tid, {
-      name:nm, folder:document.getElementById('te-folder').value,
+      name:nm, folder:teShut?rec.folder:document.getElementById('te-folder').value,
       body, text:body, format:docFormat(format), fields, chars:text.length,
     }, note);
     closeModal();

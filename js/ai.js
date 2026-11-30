@@ -3565,7 +3565,27 @@ async function copilotAsk(messages, context, onEvent, opts){
   if(!(context&&context.today)&&typeof todayISO==='function') context=Object.assign({},context||{},{ today:todayISO() });
   const r=await copilotAskSend(messages, context, onEvent, opts); aiGotoNote(r); return r;
 }
+/* AN EARLIER TURN'S PRIVATE WORDS RIDE THE CONVERSATION (second reviewer, 30 Nov 2026; owner's item 8): an answer
+   that came back `privateRead` (it was handed the asker's own private note or Mine document) is remembered by a short
+   print of its words; a later ask whose history carries that answer says so (context.privateCarried), so the admin's
+   Jambo log keeps that turn's words from other admins too (server copilotPrivateCarried). It can only hide. */
+const _aiPrivatePrints=[];
+const aiPrintOf=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/gi,' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+function aiPrivateNote(r){
+  if(!(r&&r.privateRead)) return r;
+  const p=aiPrintOf(r.answer).slice(0,80);
+  if(p.length>=12&&!_aiPrivatePrints.includes(p)){ _aiPrivatePrints.push(p); if(_aiPrivatePrints.length>40) _aiPrivatePrints.shift(); }
+  return r;
+}
+function aiPrivateCarried(messages){
+  if(!_aiPrivatePrints.length||!Array.isArray(messages)) return false;
+  return messages.some(m=>m&&m.role==='assistant'&&(p=>_aiPrivatePrints.some(x=>p.includes(x)))(aiPrintOf(m.content)));
+}
 async function copilotAskSend(messages, context, onEvent, opts){
+  if(aiPrivateCarried(messages)) context=Object.assign({},context||{},{ privateCarried:true });
+  return aiPrivateNote(await copilotAskSend1(messages, context, onEvent, opts));
+}
+async function copilotAskSend1(messages, context, onEvent, opts){
   if(typeof API_MODE==='function' && API_MODE() && state.aiConfigured){
     /* Streamed when the caller can render it (onEvent) — progress + tokens as
        the answer is written, then the same verified final shape. ANY stream

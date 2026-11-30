@@ -1140,10 +1140,13 @@ function tplLibMetaModal(t, opts = {}) {
   /* THE ONE EDIT POP-UP, THE LEGORA WAY (f1118): four lines — name, category, value stream, description — the label
      beside the words, no boxes; the same ids, the same binders, the same save. Enter in the name presses Save. */
   const line = (k, ctl) => `<label class="lgp-row"><span class="lgp-k">${esc(k)}</span><span class="lgp-v">${ctl}</span></label>`;
+  /* out of a private stream only by an admin (owner, 30 Nov 2026): grey, with the reason under it */
+  const shut = (typeof tplStreamMoveShut === 'function') ? tplStreamMoveShut(t.folder) : '';
   lgpOpen({ id: 'tpllib-m', title: i18t('tl_template_details'),
     html: lgpRowHtml({ k: i18t('tl_name'), id: 'tpllib-m-name', value: t.name, max: 160 })
       + line(i18t('tl_category'), `<select id="tpllib-m-cat" class="lgp-in">${tplLibCategoryOptions(t.category)}</select>`)
-      + line(i18t('tl_stream'), `<select id="tpllib-m-stream" class="lgp-in"><option value="">${i18t('tl_stream_none')}</option>${tplStreamOpts(t.folder || '')}</select>`)
+      + line(i18t('tl_stream'), `<select id="tpllib-m-stream" class="lgp-in"${shut ? ' disabled' : ''}><option value="">${i18t('tl_stream_none')}</option>${tplStreamOpts(t.folder || '')}</select>`)
+      + (shut ? `<p class="lgp-small" id="tpllib-m-shut">${esc(shut)}</p>` : '')
       + lgpRowHtml({ k: i18t('tl_description'), id: 'tpllib-m-desc', type: 'area', value: t.description, max: 2000 }),
     primary: { label: i18t('act_save'), attr: 'id="tpllib-m-save"' }, cancelAttr: 'data-lgp-close data-dlg-cancel', focus: false });
   tplLibWireCatStream('tpllib-m-cat', 'tpllib-m-stream');
@@ -1166,7 +1169,7 @@ function tplLibMetaModal(t, opts = {}) {
            "+ New value stream" sentinel falls back to what the template had. An
            empty choice used to fall back too, so a filed template could never be
            un-filed — Saved said so, and the stream stayed. */
-        folder: tplLibStreamPick('tpllib-m-stream', t.folder || null),
+        folder: shut ? (t.folder || null) : tplLibStreamPick('tpllib-m-stream', t.folder || null),
         description: document.getElementById('tpllib-m-desc').value.trim(),
       });
       closeModal(); toast(i18t('tl_saved'));
