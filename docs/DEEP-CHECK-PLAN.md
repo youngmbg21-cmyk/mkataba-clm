@@ -108,7 +108,7 @@ A slip here can show one client's data to the wrong person.
 |---|---|---|---|---|
 | 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ☑ 29 Nov 2026 (auto pilot, PR #1101) |
 | 10 | Guest links and codes | The code check, link kinds, links landing on the right thing, staff mail never carries secrets | A NAMED GUEST'S LINK; A LINK LANDS ON WHAT YOU CAME TO DO | ☑ 30 Nov 2026 (auto pilot, PR #1104) |
-| 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☑ 30 Nov 2026 (auto pilot, PR #N) |
+| 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☑ 30 Nov 2026 (auto pilot, PR #1105) |
 
 ### Group 4 — Negotiation
 
