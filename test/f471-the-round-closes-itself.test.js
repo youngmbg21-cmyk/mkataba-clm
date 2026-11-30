@@ -153,7 +153,9 @@ describe('f471 (3) — a signing link closes the round, like the other two doors
 
   test('both signing doors ask it', () => {
     const CORE = bare(read('js/core.js'));
-    assert.match(CORE, /payloadObj\.purpose==='sign' && window\.negoRoundClosesForSigning/, 'the send screen');
+    /* RE-POINTED (Deep Check R9-11): the Send screen's hand-over is shareHandOver, the phone's too */
+    assert.match(CORE, /o\.purpose==='sign' && window\.negoRoundClosesForSigning/, 'the send screen');
+    assert.match(CORE, /shareHandOver\(c, \{ purpose:payloadObj\.purpose, who:rcptLabel \}\);/, 'through the one hand-over');
     const route = CORE.slice(CORE.indexOf('async function issueSigningRouteLinks'), CORE.indexOf('let _shareOpenSeq'));
     assert.match(route, /negoRoundClosesForSigning\(c/, 'and the links issued from the route');
   });

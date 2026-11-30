@@ -37,8 +37,9 @@ function startResendStub() {
   })));
 }
 
+/* a contract the server holds (MK-A2, seeded): a send about one it does not is refused (Deep Check R9-16) */
 const PAYLOAD = { kind: 'hati-share', org: 'Highland Corporate Ltd',
-  contract: { id: 'MK-900', name: 'Mkataba Logistics', counterparty: 'Mkataba LLC' } };
+  contract: { id: 'MK-A2', name: 'Mkataba Logistics', counterparty: 'Mkataba LLC' } };
 const share = (W, email) => W.admin.json('/api/shares', { method: 'POST', body: {
   payload: PAYLOAD, channel: 'email', recipient: { name: 'Guliz Cetin', email } } });
 

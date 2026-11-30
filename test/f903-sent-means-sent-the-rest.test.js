@@ -30,8 +30,9 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert');
 const { startHati, startHatiWithMail, seedWorkspace } = require('./helpers.js');
 
+/* MK-A2, a deal still under review: a reminder on a signed one now goes nowhere (Deep Check R9-14) */
 const PAYLOAD = { kind: 'hati-share', org: 'Highland Corporate Ltd',
-  contract: { id: 'MK-A1', name: 'Highland Supply Agreement', counterparty: 'Mkataba LLC' } };
+  contract: { id: 'MK-A2', name: 'Highland Supply Agreement', counterparty: 'Mkataba LLC' } };
 
 describe('f903 — the monthly report says what really went', () => {
   let h, W;
@@ -91,7 +92,7 @@ describe('f903 — a share row records what really happened', () => {
   const mint = () => W.admin.json('/api/shares', { method: 'POST', body: {
     payload: PAYLOAD, channel: 'email', durable: true, purpose: 'negotiate',
     recipient: { name: 'Guliz Cetin', email: 'guliz@mkataba.example' } } });
-  const row = async token => (await W.admin.json('/api/contracts/MK-A1/shares')).shares
+  const row = async token => (await W.admin.json('/api/contracts/MK-A2/shares')).shares
     .find(s => s.token === token);
 
   test('a delivered link is stamped sent, with no error left on it', async () => {

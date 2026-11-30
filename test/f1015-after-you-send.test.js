@@ -67,8 +67,10 @@ test('f1015 (4) the chain keeps what was folded', () => {
 test('f1015 (5) both send paths fold; the Send screen takes the fingerprint again and saves before the link', () => {
   const C = stripCom(CORE);
   assert.match(C, /let docHash=await sha256\(canonicalDoc\(c\)\);/);
-  assert.match(C, /negoFoldOwnFirstSend\(c\)\)\{\s*const pc=payloadObj\.purposeChosen;\s*docHash=await sha256\(canonicalDoc\(c\)\);\s*payloadObj=buildSharePayload\(c, docHash, null, \{ purpose:payloadObj\.purpose \}\);[\s\S]{0,120}persist\(c\); try\{ await flushSaves\(\); \}/);
-  assert.match(C, /if\(typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend\(c\)\) persist\(c\);\s*try\{ await flushSaves\(\); \}catch\(_\)\{\}\s*const docHash=await sha256\(canonicalDoc\(c\)\);/, 'the signing route\'s links too');
+  /* the fold is HELD (Deep Check R9-9): undone if the route refuses, said once the send reached them */
+  assert.match(C, /negoFoldOwnFirstSend\(c, \{ hold:foldHold \}\)\)\{\s*const pc=payloadObj\.purposeChosen;\s*docHash=await sha256\(canonicalDoc\(c\)\);\s*payloadObj=buildSharePayload\(c, docHash, null, \{ purpose:payloadObj\.purpose \}\);[\s\S]{0,120}persist\(c\); try\{ await flushSaves\(\); \}/);
+  assert.match(C, /if\(typeof negoFoldOwnFirstSend==='function' && negoFoldOwnFirstSend\(c, \{ hold:foldHold \}\)\) persist\(c\);\s*try\{ await flushSaves\(\); \}catch\(_\)\{\}\s*const docHash=await sha256\(canonicalDoc\(c\)\);/, 'the signing route\'s links too');
+  assert.match(C, /catch\(e\)\{ unfold\(\); toast\(e\.message,'err'\); return false; \}/, 'a refused send puts the fold back (R9-9)');
 });
 
 test('f1015 (6) the copy that travels carries no folded fixes', () => {

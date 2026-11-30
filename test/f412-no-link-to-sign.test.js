@@ -306,7 +306,7 @@ describe('f412 (2) — the browser reads it, and keeps no second copy of the rul
     assert.match(bodyOf(CORE, 'renderSharesSection'), /reachTake\(c, r\)/);
     assert.match(bodyOf(CORE, 'pollPendingResponses'), /reachTake\(c, ack\)/);
     assert.match(CORE, /reachTake\(c, rv\)/, 'the share panel\'s cancel');
-    assert.match(CORE, /catch\(e\)\{ toast\(e\.message,'err'\); return false; \}\s*reachTake\(c, r\);/, 'the send dialog');
+    assert.match(CORE, /catch\(e\)\{ unfold\(\); toast\(e\.message,'err'\); return false; \}\s*reachTake\(c, r\);/, 'the send dialog');   /* the fold put back first (R9-9) */
     assert.match(PHONE, /reachTake\(c, r\)/, 'the phone\'s send');
   });
   test('2f a fresh link for a round already sent is ONE published act: the round send, then the hand-over', () => {

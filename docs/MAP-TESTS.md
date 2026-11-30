@@ -55,6 +55,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - test/f1021-a-tag-reply-reaches-a-person.test.js: a tag of the other side's person carries the tagger as reply address.
 - A refused round send keeps no "Sent to you" copy (22 Oct 2026): f858 (red at the parent 1, 2).
 - f205, f206.
+- Deep Check round 9 (29 Nov 2026): test/f1299-deep-check-r9-*.test.js, fe-r9-*, fe2-r9-* — one History line a send (the route's, the page adds the same words), no round onto an expired link, no reminder for a held signing link or a deal that is over, a reminder stamped only once it went, a Word send needs an address, a send about no stored contract refused, extra people and links that never went never called sent, the first-send fold undone on a refusal, the phone hands the turn over, the reminder names only what their link carries, hand-over letters by code name, the firmer chase only after a first letter that left (chaseMailedAt, the route's, kept on save).
 
 ## ONE PROPOSAL ON THE TABLE
 - f207, f208, settled-ask-reopen-verify.

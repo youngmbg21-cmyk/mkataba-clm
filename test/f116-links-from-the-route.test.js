@@ -49,7 +49,9 @@ const contract = plan => ({ id: 'MK-1', name: 'Warehousing Agreement',
 describe('f116 — issueSigningRouteLinks asks for the route, in order, bound', () => {
   test('one bound link per unsigned counterparty signer, in route order', async () => {
     const { w, calls } = loadCore((path, m, body, n) =>
-      ({ ok: true, token: 't' + n, heldForTurn: n > 1, emailSent: n === 1 }));
+      /* the route answers with its own History line, which the page adds word for word (Deep Check R9-1) */
+      ({ ok: true, token: 't' + n, heldForTurn: n > 1, emailSent: n === 1,
+        trailLine: { action: 'Shared', detail: n === 1 ? 'Signing link sent to Their MD by email' : 'Signing link for Their FD made — held until their turn to sign' } }));
     const c = contract([
       // deliberately out of array order — the ROUTE order is the contract
       { id: 'S4', order: 4, party: 'counterparty', name: 'Their FD', email: 'fd@nordfrakt.se' },
@@ -69,8 +71,8 @@ describe('f116 — issueSigningRouteLinks asks for the route, in order, bound', 
     }
     assert.equal(out.links.length, 2);
     const audit = (c.audit || []).map(a => a.detail).join(' ');
-    assert.match(audit, /Their MD \(emailed their link\)/);
-    assert.match(audit, /Their FD \(link held until their turn\)/,
+    assert.match(audit, /Signing link sent to Their MD by email/);
+    assert.match(audit, /Their FD made — held until their turn/,
       'the audit names what went and what is held — "2 links created" hides the sequence');
   });
 
