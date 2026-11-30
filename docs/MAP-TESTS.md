@@ -60,6 +60,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 
 ## ONE PROPOSAL ON THE TABLE
 - f207, f208, settled-ask-reopen-verify.
+- DEEP CHECK ROUND 12 (30 Nov 2026): f1307-deep-check-r12-* (each red at the parent ce1edc279): Discard of an unsent draft puts back what it superseded, and what that had parked back under it (r12-1, negoRetractDraft); the first-signature freeze refuses a change added or one whose wording or decision moved (r12-2, srvChangesMovedSince); a refusal's reason is this attempt's, never one left over (r12-3, negoLastRefusal cleared at each filing and decision, applyNegoProposals keeps its batch's own); an ask set aside by a change that stays behind travels as it stood (r12-4, buildSharePayload `_shAsideHeld`, server twin in srvLinkStrip). With f207, f208, f733, f407, f610, f857.
 
 ## THE NEGOTIATION DESK (js/desk.js)
 - f165–f169.

@@ -1358,6 +1358,10 @@ const NEGO_FMT_ONLY_SUMMARY = 'Formatting changed — the wording is unchanged';
    is read immediately by the one caller that asks. */
 let negoLastRefusal = null;
 async function negoFileChange(c, draft, opts = {}){
+  /* ---- THE REASON IS THIS ATTEMPT'S (Deep Check R12-3, 30 Nov 2026) ---- negoLastRefusal was written by each
+     refusal and never cleared, so a caller reading it after a null was handed a reason left over from another
+     contract or an earlier attempt — and wrote it into the record. Cleared at the door of every filing and decision. */
+  negoLastRefusal = null;
   /* ---------- AN EXECUTED CONTRACT TAKES NO NEW CHANGES ----------
      The signed door in negoResolve refused to DECIDE on an executed contract
      and this refused nothing at all, so the product's real rule was: you may
@@ -1942,6 +1946,7 @@ async function negoFileChange(c, draft, opts = {}){
    so re-editing a clause twice in one turn produces one change measuring the
    whole distance travelled rather than two measuring halves of it. */
 async function negoEditClause(c, clauseId, newBodyHtml, opts = {}){
+  negoLastRefusal = null;                       // this attempt's reason only (Deep Check R12-3)
   negoInit(c);
   /* NOT the round baseline — the clause as it currently stands, which is what
      the editor was seeded from and therefore what this edit is an edit OF. See
@@ -3094,6 +3099,7 @@ function negoPartyCount(c, ch){
 }
 
 function negoResolve(c, id, status, opts = {}){
+  negoLastRefusal = null;                       // this attempt's reason only (Deep Check R12-3)
   negoInit(c);
   const ch = negoChangeById(c, id);
   if (!ch) return null;
@@ -3527,6 +3533,21 @@ function negoRetractDraft(c, id, opts = {}){
   if (i < 0) return null;
   c.changes.splice(i, 1);
   negoKeepDiscarded(c, ch.id, (Array.isArray(ch.revisions) ? ch.revisions : []).concat([{ ...ch, revisions: undefined }]));
+  /* ---- AND WHAT IT SET ASIDE COMES BACK ON THE TABLE (Deep Check R12-1, 30 Nov 2026) ----
+     Filing this draft superseded every rival on the clause at once (one proposal on the table) — their sent ask, or
+     our own of an earlier round. The other side never saw the draft, so nothing answered those asks: they are the
+     question on the table again, not history pointing at a change that no longer exists. A rival that had itself
+     parked asks (a counter of ours, or of theirs) takes them back under itself before the bundle below lets go of
+     the rest. Only asks this draft superseded while pending — an answered ask is superseded only by an ACCEPTED
+     counter, and a decided change is never discarded. */
+  for (const r of (Array.isArray(c.changes) ? c.changes : [])){
+    if (!r || r.status !== 'superseded' || String(r.supersededBy || '') !== String(ch.id)) continue;
+    r.status = 'pending'; delete r.supersededBy; delete r.supersededAt;
+    for (const b of (Array.isArray(r.bundle) ? r.bundle : [])){
+      const x = negoChangeById(c, b && b.id);
+      if (x && x.status === 'countered' && x.counteredBy === ch.id) x.counteredBy = r.id;
+    }
+  }
   /* A retracted counter lets go of what it parked — the asks under it come
      back as they stood, exactly as a refusal would bring them back. */
   negoBundleFollow(c, ch, 'rejected');
@@ -5982,7 +6003,9 @@ function cardName(name, org){
 if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'negoFillLastRefusal'))
   Object.defineProperty(window, 'negoFillLastRefusal', { get: () => negoFillLastRefusal, configurable: true });
 if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'negoLastRefusal'))
-  Object.defineProperty(window, 'negoLastRefusal', { get: () => negoLastRefusal, configurable: true });
+  Object.defineProperty(window, 'negoLastRefusal', { get: () => negoLastRefusal,
+    /* a caller about to file a batch clears it first (Deep Check R12-3): only THIS attempt's reason is read */
+    set: v => { negoLastRefusal = v == null ? null : String(v); }, configurable: true });
 if (typeof window !== 'undefined') Object.assign(window, {
   negoPartyDecisions, negoPartyVerdicts, negoPartyLine, negoPartyCount,
   cardName, negoTheirCopy, negoFoldOwnFirstSend, negoFoldWouldTake,

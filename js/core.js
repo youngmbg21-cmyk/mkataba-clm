@@ -7363,8 +7363,18 @@ function buildSharePayload(c, docHash, who, opts){
   /* What the owner has not sent is not sendable by a side effect. See the
      holdUnsent note at the quiet-refresh call site. */
   const heldBack = shareHeldBackIds(c, opts);
-  const shareChanges = (window.negoAllChanges ? negoAllChanges(c) : [])
-    .filter(x => x.status !== 'superseded' && !heldBack.has(x.id))
+  /* AN ASK SET ASIDE BY A CHANGE THAT STAYS BEHIND TRAVELS AS IT STOOD (Deep Check R12-4, 30 Nov 2026): our rival
+     superseded their ask on our record the moment it was filed; while the rival stays behind (held back, in review,
+     a colleague's suggestion) nothing they can see answers their ask, so it goes on the copy still waiting — the
+     superseded twin of the parked ask below. Rivals are only ever superseded while pending. */
+  const _shAsideHeld = x => x && x.status === 'superseded' && x.supersededBy != null && heldBack.has(x.supersededBy);
+  const _shLive = Array.isArray(c.changes) ? c.changes : [];
+  const _shEvery = window.negoAllChanges
+    ? negoAllChanges(c).filter(x => !_shLive.includes(x)).concat(_shLive.filter(x => x && (x.status !== 'superseded' || _shAsideHeld(x))))
+    : [];
+  const shareChanges = _shEvery
+    .filter(x => (x.status !== 'superseded' || _shAsideHeld(x)) && !heldBack.has(x.id))
+    .map(x => _shAsideHeld(x) ? { ...x, status: 'pending' } : x)
     .map(x => ({ id:x.id, clauseId:x.clauseId, clauseLabel:x.clauseLabel||null, type:x.type,
       changeType:x.changeType||null, afterClauseId:x.afterClauseId||null,
       headingText:x.headingText||null, bodyHtml:x.bodyHtml||null,
@@ -11350,6 +11360,11 @@ async function applyNegoProposals(c, r, who){
   if(!list.length || !window.negoFileChange) return [];
   const filed=[];
   const unplaced=[];
+  /* THIS BATCH'S REASON, AND ONLY IT (Deep Check R12-3, 30 Nov 2026): the funnel's remembered refusal is cleared at
+     each attempt, so the first reason the funnel gives for one of these is kept here — never one left over from
+     another contract — and handed back for the caller's toast below. */
+  let why=null;
+  try{ window.negoLastRefusal=null; }catch(_){}
   for(const p of list){
     if(!p || !p.clauseId){ if(p) unplaced.push(p); continue; }
     const type=p.changeType==='deleteClause'||p.changeType==='insertClause'?p.changeType:'modify';
@@ -11439,7 +11454,7 @@ async function applyNegoProposals(c, r, who){
         { side:'counterparty', author:who, why:p.why||null, note:p.note||null, quiet:true,
           via:`their link${p.id?` as ${p.id}`:''}` });
     }catch(e){ ch=null; }
-    if(!ch){ unplaced.push(p); continue; }
+    if(!ch){ unplaced.push(p); if(!why && window.negoLastRefusal) why=String(window.negoLastRefusal); continue; }
     filed.push(ch.id);
     logAudit(c,'Negotiation',`#${ch.id} proposed by ${who} through their link — “${ch.summary}”`
       +` on ${ch.clauseLabel||ch.clauseId} · fingerprint ${ch.hash}`
@@ -11456,9 +11471,10 @@ async function applyNegoProposals(c, r, who){
        the contract is frozen — a permanent record of the wrong reason, which is
        worse than a vague one. */
     logAudit(c,'Negotiation',`${unplaced.length} change${unplaced.length===1?'':'s'} proposed by ${who}`
-      +` through their link ${window.negoLastRefusal ? `could not be filed — ${window.negoLastRefusal} —` : 'could NOT be matched to a clause on this contract and'}`
+      +` through their link ${why ? `could not be filed — ${why} —` : 'could NOT be matched to a clause on this contract and'}`
       +` ${unplaced.length===1?'was':'were'} not filed`
       +` — ${unplaced.map(p=>`${p.clauseLabel||p.clauseId||'an unnamed clause'}: “${String(p.newText||'').slice(0,300)}”`).join(' | ')}`);
+  try{ window.negoLastRefusal=why; }catch(_){}
   return filed;
 }
 
