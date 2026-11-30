@@ -34,7 +34,7 @@ const fnOf = (src, head) => { const at = src.indexOf(head); if (at < 0) return '
   for (let i = open; i < src.length; i++){ if (src[i] === '{') d++; else if (src[i] === '}' && !--d) return src.slice(at, i + 1); } return ''; };
 const lineOf = (src, re) => { const m = src.match(re); return m ? m[0] : ''; };
 /* each part is read once and asked by each claim, so a missing piece reports where it is missed */
-const run = (code, out) => { try { const ctx = { todayISO: () => '2026-10-18' }; vm.createContext(ctx); vm.runInContext(code + '\n' + out, ctx); return ctx; } catch (_) { return {}; } };
+const run = (code, out) => { try { const ctx = { todayISO: () => '2026-10-18', aiToday: () => '2026-10-18' }; vm.createContext(ctx); vm.runInContext(code + '\n' + out, ctx); return ctx; } catch (_) { return {}; } };
 
 const srvParts = run([lineOf(SRV, /\nconst CHAT_WEEKDAYS = [^\n]*/), fnOf(SRV, 'function chatTodayLine('), lineOf(SRV, /\nconst AI_CALENDAR_RULE = [^\n]*/), fnOf(SRV, 'function openCardSays(')].join('\n'),
   'this.today = chatTodayLine; this.rule = AI_CALENDAR_RULE; this.card = openCardSays;');
@@ -52,7 +52,7 @@ describe('f735 (1) the chat is told today', () => {
     for (const d of ['2026-10-18', '2026-10-20', '2026-12-25']) assert.equal(srvParts.today(d), webParts.today(d), d);
     assert.match(srvParts.today('2026-10-18'), /^TODAY: Sunday 2026-10-18\. /);
     assert.match(srvParts.today('2026-12-25'), /^TODAY: Friday 2026-12-25\. /);
-    assert.match(srvParts.today('not a day'), /^TODAY: \w+day \d{4}-\d{2}-\d{2}\. /, 'a missing day is the host\'s own, never nothing');
+    assert.match(srvParts.today('not a day'), /^TODAY: Sunday 2026-10-18\. /, 'a missing day is the workspace\'s own (aiToday, Deep Check FE30-1), never the host\'s clock nor nothing');
   });
   test('the page sends the reader\'s own day, and every chat call carries it', () => {
     assert.match(fnOf(AIJS, 'function aiChatContext('), /today: \(typeof todayISO==='function'\)\?todayISO\(\)/, 'todayISO, not the UTC day');

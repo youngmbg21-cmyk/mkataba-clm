@@ -24103,3 +24103,9 @@ Tests: f1345-deep-check-fe-r29-phone (new, 11 of 11 red on origin/main 0ca858907
 ## Deep Check: waiting for the owner's decision (round 30)
 - None.
 Tests: f1346 (new, 5 of 5 red on origin/main 6fabcf26e, green now), f110, f119, f124, f148, f904, f934, f1198, f1230, f1271, f1273, f1288, f1292, f1341, f1345 (both), f641, f793, f866, f867, f905 green. Lint 0 errors. A separate fresh-eyes reviewer follows after the merge.
+## Deep Check round 30 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE30-1 (Small): Jambo was told the UTC day, not the workspace's: the Board's analyst, the graph's filter, "which contract to start from", the draft from a sentence, the metadata reading, and the chat when the page sent no day. Between midnight and 3am in Nairobi he was told yesterday, and the date he repeated counted as a number he had never been shown. All six now read the workspace's day. Test f1347.
+- Fixed FE30-2 (Small): the Notebook's, My notes' and the calendar planner's refusals (who may add to the Company shelf, a note needs words, an event ends after it starts, not found, …) showed in English on a Swedish screen. Twenty sentences now have their words in both books. Test f1347.
+## Deep Check: waiting for the owner's decision (round 30, fresh eyes)
+- The admin-only Jambo log keeps every person's question and answer word for word, so an answer that quoted someone's private note or Mine notebook document can be read by an admin. It is the auditor's trail, so it was left as it is. Options: leave it, or hide the words of such a turn from every admin but the person who asked.
+Tests: f1347 (new, 26 of 28 red on origin/main e14ea0906, green now); f735 re-pointed (stricter: a missing day is the workspace's); f148, f603, f641, f677, f694, f798, f904, f937, f938, f1198, f1237, f1293, f1332, f1333, f1346 green. Lint 0 errors.
