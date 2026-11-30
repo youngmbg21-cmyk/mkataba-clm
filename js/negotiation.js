@@ -1361,12 +1361,41 @@ let negoLastRefusal = null;
    reader in their language and written into the history in English (a RECORD keeps English): applyNegoProposals wrote
    the reader's own words into the trail, so one contract's history read Swedish on one line and English on the next. */
 let negoLastRefusalRecord = null;
+/* ---- WHICH REASON, AND WHETHER IT WAS ALREADY SAID (Deep Check R14-1, 30 Nov 2026) ---- a single filing door read a
+   null as "nothing changed" and said so after the freeze, the desk or the front-matter guard had already drawn the real
+   reason in a red box. The key tells a true "nothing changed" from a refusal; `spoken` says the funnel drew it itself. */
+let negoLastRefusalKey = null, negoLastRefusalSpoken = false;
+function negoRefusalClear(){ negoLastRefusal = null; negoLastRefusalRecord = null; negoLastRefusalKey = null; negoLastRefusalSpoken = false; }
 function negoRefuse(key, vars){
   const said = i18t(key, vars);
   let rec = said;
   try { if (typeof window !== 'undefined' && typeof window.i18tIn === 'function') rec = window.i18tIn('en', key, vars) || said; } catch (_){ rec = said; }
-  negoLastRefusal = said; negoLastRefusalRecord = rec;
+  negoLastRefusal = said; negoLastRefusalRecord = rec; negoLastRefusalKey = key; negoLastRefusalSpoken = false;
   return said;
+}
+/* the funnel drew this refusal's box itself */
+function negoRefusalSpoke(said, kind, extra){
+  negoLastRefusalSpoken = true;
+  if (typeof window !== 'undefined' && window.toast) toast(said, kind || 'err', extra);
+}
+/* ---- ONE REFUSAL, ONE MESSAGE: THE READING EVERY SINGLE FILING DOOR SAYS THROUGH (Deep Check R14-1) ----
+   Asked straight after the funnel (or a wrapper) answered null. The real reason wins — a door's own refusal on its
+   options bag (`opts.bag.refused`, the duplicate-clause wall), else the funnel's — and is drawn once: never again
+   where the funnel already drew it. Only where nothing was refused does the door's own sentence stand (`fallback`,
+   'warn' unless `opts.kind`; null says nothing). `opts.toast: false` says nothing at all — the door writes the
+   answer on its own line. Returns { said, refused }. */
+function negoRefusalSay(fallback, opts = {}){
+  const bag = opts && opts.bag;
+  const own = bag && bag.refused ? String(bag.refused.message || bag.refused) : '';
+  const funnel = (!own && negoLastRefusal && negoLastRefusalKey !== 'ce_nothing_changed') ? String(negoLastRefusal) : '';
+  const say = (t, k) => { if (t && opts.toast !== false && typeof window !== 'undefined' && window.toast) toast(t, k); };
+  if (own || funnel){
+    if (own || !negoLastRefusalSpoken) say(own || funnel, 'err');
+    return { said: own || funnel, refused: true };
+  }
+  const text = fallback == null ? '' : String(fallback);
+  say(text, (opts && opts.kind) || 'warn');
+  return { said: text, refused: false };
 }
 /* ---- THE CHANGE TAKES THE TABLE (moved out of the funnel, Deep Check R13-1, 30 Nov 2026) ----
    What a new change does to the live asks on its clause — supersede a rival, stack on their ask, replace the clause
@@ -1517,7 +1546,7 @@ async function negoFileChange(c, draft, opts = {}){
   /* ---- THE REASON IS THIS ATTEMPT'S (Deep Check R12-3, 30 Nov 2026) ---- negoLastRefusal was written by each
      refusal and never cleared, so a caller reading it after a null was handed a reason left over from another
      contract or an earlier attempt — and wrote it into the record. Cleared at the door of every filing and decision. */
-  negoLastRefusal = null; negoLastRefusalRecord = null;
+  negoRefusalClear();
   /* ---------- AN EXECUTED CONTRACT TAKES NO NEW CHANGES ----------
      The signed door in negoResolve refused to DECIDE on an executed contract
      and this refused nothing at all, so the product's real rule was: you may
@@ -1552,7 +1581,7 @@ async function negoFileChange(c, draft, opts = {}){
        clause reference) cannot work. The clause matched perfectly; the contract
        is locked because somebody has signed. */
     const why = negoRefuse(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
-    if (!opts.quiet && !opts.refusalQuiet && window.toast) toast(why, 'err');
+    if (!opts.quiet && !opts.refusalQuiet) negoRefusalSpoke(why, 'err');
     return null;
   }
   negoInit(c);
@@ -1634,7 +1663,7 @@ async function negoFileChange(c, draft, opts = {}){
         ? { action: { label: i18t('sc_rule_desk'), onClick: () => openSettingsAt('company', 'desk') } } : undefined;
       /* `refusalQuiet` (R13-2): a batch door hushes the refusal's box and says it once itself, while each filing it
          makes still writes its own line in the history — `quiet` would silence that line too. */
-      if (!opts.quiet && !opts.refusalQuiet && window.toast) toast(said || why, 'err', rule);
+      if (!opts.quiet && !opts.refusalQuiet) negoRefusalSpoke(said || why, 'err', rule);
       return null;
     }
   }
@@ -1731,8 +1760,22 @@ async function negoFileChange(c, draft, opts = {}){
      round baseline files as a real change, flagged `formattingOnly` so every
      renderer can say what kind of ask it is. Equal rich forms still refuse —
      that is the true no-op this guard has always existed for. */
-  const live = c.changes.find(x => x.clauseId === draft.clauseId
+  /* ---- THE FOLD BELONGS TO THE SEAT (Deep Check R14-2, R14-3, 30 Nov 2026) ---- with the desk rule on, a contributor
+     revised the LEAD's own unsent draft in place (no suggestion stamp, carried by the lead's next send as the lead's
+     own), and a colleague whose only seat is an open review filed brand-new changes the server then refused. The desk
+     says which live change this filing may revise (deskFoldOf); where it may revise none, a contributor's wording
+     files as a suggestion of its own, and the review seat is told why here, before anything is written. */
+  const slot = c.changes.filter(x => x.clauseId === draft.clauseId
     && x.status === 'pending' && x.authorSide === side && x.roundN === roundN);
+  let fold = { live: slot[0] || null };
+  try{ if (window.deskFoldOf) fold = deskFoldOf(c, side, slot) || fold; }catch(_){ fold = { live: slot[0] || null }; }
+  if (fold.refuse){
+    const lead = (window.deskLead && deskLead(c)) || { name: '' };
+    const why = negoRefuse(fold.refuse, { who: lead.name });
+    if (!opts.quiet && !opts.refusalQuiet) negoRefusalSpoke(why, 'err');
+    return null;
+  }
+  const live = fold.live || null;
   /* ---------- AND WHETHER THE HEADING MOVED (owner-asked 28 Aug 2026) ----------
      A rename is proposed through the SAME funnel and the same record: nothing
      new is minted, `headingText` is the field insertClause has always carried,
@@ -1983,7 +2026,7 @@ async function negoFileChange(c, draft, opts = {}){
    so re-editing a clause twice in one turn produces one change measuring the
    whole distance travelled rather than two measuring halves of it. */
 async function negoEditClause(c, clauseId, newBodyHtml, opts = {}){
-  negoLastRefusal = null; negoLastRefusalRecord = null;   // this attempt's reason only (Deep Check R12-3)
+  negoRefusalClear();   // this attempt's reason only (Deep Check R12-3)
   negoInit(c);
   /* NOT the round baseline — the clause as it currently stands, which is what
      the editor was seeded from and therefore what this edit is an edit OF. See
@@ -2005,7 +2048,7 @@ async function negoEditClause(c, clauseId, newBodyHtml, opts = {}){
     try{ ok = clauseReplaceFront(negoBaseBody(c), body); }catch(_){ ok = null; }
     if (ok == null){
       const why = negoRefuse('ne_front_restructures');
-      if (!opts.quiet && window.toast) toast(why, 'err');
+      if (!opts.quiet && !opts.refusalQuiet) negoRefusalSpoke(why, 'err');
       return null;
     }
   }
@@ -3135,7 +3178,7 @@ function negoPartyCount(c, ch){
 }
 
 function negoResolve(c, id, status, opts = {}){
-  negoLastRefusal = null; negoLastRefusalRecord = null;   // this attempt's reason only (Deep Check R12-3)
+  negoRefusalClear();   // this attempt's reason only (Deep Check R12-3)
   negoInit(c);
   const ch = negoChangeById(c, id);
   if (!ch) return null;
@@ -6038,7 +6081,7 @@ if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'ne
 if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'negoLastRefusal'))
   Object.defineProperty(window, 'negoLastRefusal', { get: () => negoLastRefusal,
     /* a caller about to file a batch clears it first (Deep Check R12-3): only THIS attempt's reason is read */
-    set: v => { negoLastRefusal = v == null ? null : String(v); negoLastRefusalRecord = negoLastRefusal; }, configurable: true });
+    set: v => { negoLastRefusal = v == null ? null : String(v); negoLastRefusalRecord = negoLastRefusal; negoLastRefusalKey = v == null ? null : 'set'; negoLastRefusalSpoken = false; }, configurable: true });
 if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'negoLastRefusalRecord'))
   Object.defineProperty(window, 'negoLastRefusalRecord', { get: () => negoLastRefusalRecord,
     set: v => { negoLastRefusalRecord = v == null ? null : String(v); }, configurable: true });
@@ -6056,7 +6099,7 @@ if (typeof window !== 'undefined') Object.assign(window, {
   negoNextId, negoHashInput, negoHash, negoIssue, negoIssuances, negoShortHash,
   verifyChangeChain, negoVerifyCached, negoRefreshVerification, negoInvalidateVerification,
   NEGO_HASH_V, NEGO_HASH_VERIFIES,
-  negoSummariseOps, negoFileChange, negoEditClause, negoFileFilledClause, negoFillSeq, negoFillsInto, negoWordingShared, negoFillsOn, negoFillsOf, negoIsFillChange, NEGO_FILL_NOTES, negoFillOpenCount, negoFillsPaint, negoFillsBody, negoFillsSet, negoFillsSave, negoInsertClause, negoReviseInsert, negoDeleteClause,
+  negoSummariseOps, negoFileChange, negoRefusalSay, negoEditClause, negoFileFilledClause, negoFillSeq, negoFillsInto, negoWordingShared, negoFillsOn, negoFillsOf, negoIsFillChange, NEGO_FILL_NOTES, negoFillOpenCount, negoFillsPaint, negoFillsBody, negoFillsSet, negoFillsSave, negoInsertClause, negoReviseInsert, negoDeleteClause,
   /* PUBLISHED, or the doors that ask read undefined through window and file in
      silence — this codebase's most repeated defect. */
   negoClauseNameKey, negoClauseNamed, negoDupClauseStop, negoAddNamedClause,

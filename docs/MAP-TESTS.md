@@ -1387,3 +1387,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE DOSSIER END TO END, L+S (four steps) — the bug sweep B-5 to B-20 (29 Nov 2026)
 - test/f1285-the-bug-sweep-b5-to-b20.test.js (B-5, B-9, B-10, B-12, B-16, B-18, B-19, B-20); also f869, f1271, f1031.
+
+## EDIT WITH COPILOT — THE CLAUSE EDITOR (js/views/clauseeditor.js) — Deep Check round 14 (30 Nov 2026)
+- f1311-deep-check-r14-1 (one refusal, one message: `negoRefusalSay` at every single filing door), f1311-deep-check-r14-2 (the review seat files only what was handed: `deskFoldOf`, `deskReviewSeatRefusal`), f1311-deep-check-r14-3 (a contributor's wording on the lead's draft is a suggestion; the server refuses a rewrite), f1311-deep-check-r14-4 (the notes beside the paper offer Counter · Reject only by `negoMayAnswer`). Each red on main 9d7dc841f.

@@ -1780,7 +1780,8 @@ function ceTypingRefusal(){
       { who: String((held.by && held.by.name) || '').trim() || _cet('cl_a_colleague') });
   }catch(_){}
   try{
-    const door = clauseEditorRefusal(_ceC, { side: ceSide(), readonly: !!(_ceOpts && _ceOpts.readonly) });
+    const door = clauseEditorRefusal(_ceC, { side: ceSide(), readonly: !!(_ceOpts && _ceOpts.readonly),
+      clauseId: ceIsNew() ? null : _ceClauseId, newClause: ceIsNew() });
     if (door) return door;
   }catch(_){}
   return null;
@@ -1811,6 +1812,10 @@ function clauseEditorRefusal(c, opts = {}){
      a name that is not there — which is silence, not a refusal (f232). */
   /* The desk is OUR seat's arrangement; their page never learns it exists. */
   try{ if (opts.side !== 'counterparty' && typeof window.deskMayRedline === 'function' && !deskMayRedline(c)) return _cet('ce_not_your_desk'); }catch(_){}
+  /* AN OPEN REVIEW IS A NARROW SEAT (Deep Check R14-2): where the clause is named (or a new one asked for), the named
+     reviewer opens only a clause whose change was handed to them — the funnel and the server refuse the rest */
+  try{ if (opts.side !== 'counterparty' && ('clauseId' in opts || opts.newClause) && typeof window.deskReviewSeatRefusal === 'function'){
+    const rw = deskReviewSeatRefusal(c, opts.newClause ? null : opts.clauseId); if (rw) return rw; } }catch(_){}
   if (!clauseEditorFits()) return _cet('ce_too_narrow');
   return null;
 }
@@ -2469,7 +2474,7 @@ function ceLockKeepNow(){
 }
 
 function rlOpenClauseEditor(c, clauseId, opts = {}){
-  const refusal = clauseEditorRefusal(c, opts);
+  const refusal = clauseEditorRefusal(c, { ...opts, clauseId: clauseId || null });
   if (refusal){ if (window.toast) toast(refusal, 'err'); return false; }
   const probeC = c, wantNew = !clauseId && !!(opts && opts.newClause);
   const probeId = wantNew ? CE_NEW_ID : String(clauseId || '');
@@ -7299,7 +7304,9 @@ async function ceFileNew(why){
   catch(e){ err = e; }
   _ceBusy = false;
   if (err){ if (window.toast) toast(_cet('ce_file_failed', { why: (err && err.message) || String(err) }), 'err'); return null; }
-  if (!ch){ ceSay(String((o.refused && (o.refused.message || o.refused)) || _cet('ce_nothing_changed'))); return null; }
+  /* the real reason on the page's line, never "nothing changed" over a refusal; the funnel draws its own box (R14-1) */
+  if (!ch){ const r = window.negoRefusalSay ? negoRefusalSay(null, { bag: o, toast: false }) : { refused: false };
+    ceSay(r.refused ? r.said : _cet('ce_nothing_changed')); return null; }
   _ceNew = null; _ceClauseId = String(ch.clauseId);
   if (_ceOpts && _ceOpts.newClause){ _ceOpts = { ..._ceOpts }; delete _ceOpts.newClause; }
   /* the clause exists now: the beat's own keep takes it at once */
@@ -7377,8 +7384,11 @@ async function ceFile(why){
   if (!ch){
     /* Said IN the page, beside the button that was pressed — a refusal
        delivered off-screen is how a live button reads as a dead one. */
-    ceSay(_cet('ce_nothing_changed'));
-    if (window.toast) toast(_cet('ng_nothing_changed_no_fp'), 'warn');
+    /* ONE REFUSAL, ONE MESSAGE (Deep Check R14-1): the freeze, the desk or the front-matter guard already drew the real
+       reason; the line beside the button says it too, and "nothing changed" only where nothing changed */
+    const r = window.negoRefusalSay ? negoRefusalSay(_cet('ng_nothing_changed_no_fp'))
+      : (window.toast && toast(_cet('ng_nothing_changed_no_fp'), 'warn'), { refused: false });
+    ceSay(r.refused ? r.said : _cet('ce_nothing_changed'));
     return null;
   }
   /* ---- THE RECORD HAS MOVED, SO THE PAGE IS RE-READ FROM IT ----

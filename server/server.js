@@ -7162,6 +7162,22 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
           return res.status(403).json({ desk: 'suggestion',
             error: `${ch.clauseLabel || ch.id} — what you file on this negotiation is a suggestion for ${deskLeadName(prev)} to adopt.` });
       }
+      /* ---- …AND REWRITES NOBODY ELSE'S WORDING (Deep Check R14-3, 30 Nov 2026) ---- a contributor's save could rewrite
+         the lead's own unsent draft in place (its wording and fingerprint moved, no stamp), and the lead's next send
+         carried it as the lead's own. A change of ours whose wording moves under a contributor must be their own open
+         suggestion, or one handed to them for review; their wording on anybody else's clause files as a suggestion. */
+      const handed = srvReviewSeatIds(prev, req.user);
+      const stored = new Map((Array.isArray(prev.changes) ? prev.changes : []).filter(x => x && x.id).map(x => [String(x.id), x]));
+      for (const ch of (Array.isArray(c.changes) ? c.changes : [])) {
+        if (!ch || !ch.id || ch.authorSide === 'counterparty') continue;
+        const was = stored.get(String(ch.id));
+        if (!was || String(was.hash || '') === String(ch.hash || '')) continue;
+        const g = dkSuggestion(was);
+        const own = !!(g && dkSuggestionOpen(was) && String(g.byId || '') === String(req.user.id));
+        if (!own && !handed.has(String(ch.id)))
+          return res.status(403).json({ desk: 'suggestion',
+            error: `${ch.clauseLabel || ch.id} — this wording is ${was.author || 'a colleague'}'s draft. File yours as a suggestion for ${deskLeadName(prev)} to adopt.` });
+      }
     }
   }
   /* ---- AND A SUGGESTION IS ADOPTED BY THE LEAD, NOT BY ITS AUTHOR ----
