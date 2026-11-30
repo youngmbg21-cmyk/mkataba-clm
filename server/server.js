@@ -1673,6 +1673,21 @@ function srvViewerHandOn(target, by) {
   try { acctRecord(by, target, 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
   return parts.length ? `${who} is now a Viewer: ${parts.join('; ')}.` : '';
 }
+/* Did this save ADD a change, or move one's wording or decision? Read over the live list and every closed round, so
+   a change archived into a round is the same change; a change no longer listed is not asked about (Deep Check R12-2:
+   the first-signature freeze asks it). */
+function srvChangesMovedSince(prev, next) {
+  const all = c => {
+    const m = new Map();
+    const take = list => { for (const x of (Array.isArray(list) ? list : [])) if (x && x.id != null) m.set(String(x.id), String(x.hash || '') + '|' + String(x.status || '')); };
+    take(c && c.changes);
+    for (const r of ((c && c.negotiation && Array.isArray(c.negotiation.rounds)) ? c.negotiation.rounds : [])) take(r && r.changes);
+    return m;
+  };
+  const a = all(prev), b = all(next);
+  for (const [id, stamp] of b) if (!a.has(id) || a.get(id) !== stamp) return true;
+  return false;
+}
 function ourChangesTouched(prev, next) {
   const ours = c => new Map((Array.isArray(c && c.changes) ? c.changes : [])
     .filter(x => x && x.authorSide !== 'counterparty')
@@ -6784,6 +6799,12 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
          are fixed from the first signature, as the wording is; a restart of the signing opens them again. A reader
          without money had them put back above, so their saves never trip this. */
       .concat(SIGNED_VALUE_FROZEN.filter(k => stable(signedValueTerm(prev, k)) !== stable(signedValueTerm(c, k))))
+      /* ---- AND THE NEGOTIATION'S RECORD OF THAT WORDING (Deep Check R12-2, 30 Nov 2026) ---- the funnel refuses
+         to file or decide a change once anybody has signed (negoWordingFrozen); this save did not, so a request sent
+         by hand could file a new ask on signed words, or turn an accepted change to refused. A change ADDED, or one
+         whose wording (hash) or decision (status) MOVED, is refused; a change moved into a closed round is the same
+         change, and nothing is asked of a save that leaves the changes alone. */
+      .concat(srvChangesMovedSince(prev, c) ? ['changes'] : [])
       .filter((k, i, a) => a.indexOf(k) === i);
     if (changed.length) {
       return res.status(409).json({
@@ -22739,7 +22760,7 @@ function srvLinkStrip(rvStored, payload, opts) {
   for (const id of dkSuggestedIds(rvStored)) withheld.add(id);
   if (opts && opts.unsent) for (const ch of rvUnsentOurs(rvStored)) withheld.add(String(ch.id));
   if (!withheld.size) return 0;
-  const before = payload.contract.changes.length;
+  let before = payload.contract.changes.length;
   payload.contract.changes = payload.contract.changes.filter(x => !(x && withheld.has(String(x.id))));
   /* A PARKED ASK DOES NOT TELL OF A HELD COUNTER (owner, 12 Nov 2026; the browser's twin is in buildSharePayload): an
      ask of theirs parked under a counter that stayed behind travels as it stood before — its status from that
@@ -22749,6 +22770,21 @@ function srvLinkStrip(rvStored, payload, opts) {
     const k = (rvStored.changes || []).find(y => y && String(y.id) === String(x.counteredBy));
     const b = k && Array.isArray(k.bundle) ? k.bundle.find(e => e && String(e.id) === String(x.id)) : null;
     x.status = (b && b.was && b.was !== 'countered') ? b.was : 'pending'; x.counteredBy = null;
+  }
+  /* AN ASK SET ASIDE BY A CHANGE THAT STAYED BEHIND TRAVELS AS IT STOOD (Deep Check R12-4; the browser's twin is in
+     buildSharePayload): a rival of ours supersedes the ask on our record the moment it is filed; where that rival is
+     taken out here, the ask it set aside — which the page left off the copy as history — goes back on it, pending,
+     built through the same allow-list, so nothing they can see is answered by a change they cannot. */
+  const onCopy = new Set(payload.contract.changes.map(x => x && String(x.id)));
+  for (const y of (Array.isArray(rvStored.changes) ? rvStored.changes : [])) {
+    if (!y || y.status !== 'superseded' || y.supersededBy == null || !withheld.has(String(y.supersededBy))) continue;
+    if (withheld.has(String(y.id)) || onCopy.has(String(y.id))) continue;
+    const g = y.suggested && typeof y.suggested === 'object' && !Array.isArray(y.suggested) ? y.suggested : null;
+    const o = shxChange({ ...y, status: 'pending', counteredBy: null,
+      author: (g && g.adoptedAt && y.authorSide !== 'counterparty') ? String(g.adoptedBy || y.author || '') : y.author });
+    if (!o) continue;
+    o.thread = [];
+    payload.contract.changes.push(o); onCopy.add(String(y.id)); before++;
   }
   /* WHAT THEY ALREADY HOLD STAYS WITH THEM (the bug log, 22 Oct 2026: "a sent
      change revised later and put under review is withheld whole, so the other

@@ -35,7 +35,7 @@ describe('R12-1 — discarding an unsent draft puts back what it set aside', () 
     assert.ok(gone, 'the unsent draft is discarded');
     assert.equal(theirs.status, 'pending', 'their ask is the question on the table again');
     assert.ok(!theirs.supersededBy, 'and it no longer points at a change that does not exist');
-    assert.deepEqual(win.negoPending(c).map(x => x.id), [theirs.id], 'one proposal on the table — theirs');
+    assert.equal(win.negoPending(c).map(x => x.id).join(','), theirs.id, 'one proposal on the table — theirs');
   });
 
   test('our own sent ask of an earlier round comes back when the next round\'s unsent draft is discarded', async () => {
