@@ -193,7 +193,8 @@ describe('f865 (6) every urgent moment rides its own email', () => {
     assert.match(t, /if \(kind === 'due'\) pushUrgent\(/);
   });
   test('6c a duty due today, on both sides, on the mail\'s own dedupe', () => {
-    assert.match(fnBody('runReminders'), /:ob:\$\{okey\}:today`[^\n]+\n\s+queued\+\+;\n\s+\/\*[^\n]+\*\/\n\s+pushUrgent\(pushUserByEmail\(who\.email\), 'due'/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R19-1): the phone rides fireTo's `went` — once the mail left, not before */
+    assert.match(fnBody('runReminders'), /:ob:\$\{okey\}:today`[^\n]+=> \{\n\s+\/\*[^\n]+\*\/\n\s+pushUrgent\(pushUserByEmail\(who\.email\), 'due'/);
     assert.match(fnBody('runOurPromises'), /stage === 'today'\) \{[\s\S]{0,400}pushUrgent\(pushUserByEmail\(who\.email\), 'due'/);
   });
 });

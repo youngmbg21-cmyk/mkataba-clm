@@ -282,8 +282,9 @@ describe('F275 (3) — the lift, the desk and the words', () => {
     const s = read('server/server.js');
     const at = s.indexOf('function reminderSweep()');
     const fn = s.slice(at, s.indexOf('setTimeout(reminderSweep', at));
-    assert.match(fn, /runReminders\(\)/);
-    assert.match(fn, /runDailyBriefs\(\)/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R19-1, R19-3): both are async now, run on their promise under their own catch */
+    assert.match(fn, /\.then\(runReminders\)/);
+    assert.match(fn, /\.then\(runDailyBriefs\)/);
     /* RE-POINTED 27 Sep 2026 (f413): the renewal preparation is the Renewals
        agent now, on the agents' own clock (agentScheduleTick → runAgent), and
        its failure is the agent run's own admin-visible note. */
