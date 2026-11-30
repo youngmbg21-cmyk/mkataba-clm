@@ -2334,7 +2334,12 @@ const csvValueCell = c => (!isMonetary(c) || !canViewValues() || (typeof fxIsPay
    beside it — never under the workspace currency's name — and none at all for a reader without money rights (the
    server's export, GET /api/export/contracts.csv, says the same). */
 const csvMoneyHead = () => canViewValues() ? ['Value', 'Currency'] : [];
-const csvMoneyCells = c => !canViewValues() ? [] : [csvValueCell(c), csvValueCell(c) === '' ? '' : ((typeof contractCurrency === 'function') ? contractCurrency(c) : jxCurrency())];
+/* AS THE DEAL STANDS TODAY (Deep Check round 27, fresh eyes FE27-4): the list shows a contract's value and end as amended
+   (effectiveValueView, effectiveExpiry: a signed amendment's figure and term, an automatic renewal), so every export
+   writes the same, never the paper's own */
+const csvMoneyCells = c => { if (!canViewValues()) return []; const v = (typeof effectiveValueView === 'function') ? (effectiveValueView(c) || c) : c; return [csvValueCell(v), csvValueCell(v) === '' ? '' : ((typeof contractCurrency === 'function') ? contractCurrency(v) : jxCurrency())]; };
+const csvEndCell = c => { let e = null; try { e = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : null; } catch (_) { e = null; }
+  return String(e || c.expiry || '').slice(0, 10); };
 /* WHEN YOU'RE AWAY (piece 9) — the browser's reading of the server's
    awayCovers, from what the bootstrap carried for the person signed in
    (state.away: their own rule and whom they answer for). A stand-in answers
@@ -2366,7 +2371,7 @@ function awayByLabel(by, forWho){
   const n=String(by||'');
   return forWho&&forWho.name ? i18t('aw_by_for',{by:n,who:forWho.name}) : n;
 }
-Object.assign(window,{csvMoneyHead,csvMoneyCells,orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
+Object.assign(window,{csvMoneyHead,csvMoneyCells,csvEndCell,orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
 
 const newSalt = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const hashPassword = (pw,salt) => sha256(`${salt}::${pw}`);

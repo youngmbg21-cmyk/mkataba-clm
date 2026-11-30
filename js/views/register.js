@@ -326,7 +326,7 @@ function folderExportSelectedCsv(){
   if(!rows.length){ toast(i18t('reg_nothing_selected'),'err'); return; }
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
   const head=['ID','Name','Counterparty','Type','Value stream',...csvMoneyHead(),'Status','Last action','Expiry'];
-  const body=rows.map(c=>[(window.contractRef?contractRef(c):c.id),c.name,c.counterparty||'',cKind(c),FOLDERS[c.folder]?.name||'',...csvMoneyCells(c),statusLabel(c.status),c.lastAction||'',c.expiry||''].map(esc).join(','));
+  const body=rows.map(c=>[(window.contractRef?contractRef(c):c.id),c.name,c.counterparty||'',cKind(c),FOLDERS[c.folder]?.name||'',...csvMoneyCells(c),statusLabel(c.status),c.lastAction||'',csvEndCell(c)].map(esc).join(','));
   const csv=[head.map(esc).join(','),...body].join('\n');
   const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob);
   const a=document.createElement('a'); a.href=url; a.download=`hati-${FOLDERS[state.folderId]?.id||'folder'}-selection.csv`; a.click(); URL.revokeObjectURL(url);
@@ -3826,7 +3826,7 @@ function regExportCsv(){
   if(!rows.length){ toast(i18t('reg_nothing_to_export'),'err'); return; }
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
   const head=['ID','Name','Counterparty','Type','Category','Folder',...csvMoneyHead(),'Status','Last action','Expiry'];
-  const body=rows.map(c=>[(window.contractRef?contractRef(c):c.id),c.name,c.counterparty||'',cKind(c),(c.metadata&&c.metadata.category)||'',FOLDERS[c.folder]?.name||'',...csvMoneyCells(c),statusLabel(c.status),c.lastAction||'',c.expiry||''].map(esc).join(','));
+  const body=rows.map(c=>[(window.contractRef?contractRef(c):c.id),c.name,c.counterparty||'',cKind(c),(c.metadata&&c.metadata.category)||'',FOLDERS[c.folder]?.name||'',...csvMoneyCells(c),statusLabel(c.status),c.lastAction||'',csvEndCell(c)].map(esc).join(','));
   const csv=[head.map(esc).join(','),...body].join('\n');
   const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob);
   const a=document.createElement('a'); a.href=url; a.download='hati-register.csv'; a.click(); URL.revokeObjectURL(url);
@@ -4094,8 +4094,9 @@ function regLsDayMonth(iso){
 if(typeof document!=='undefined'&&!document._ctfFigWired){ document._ctfFigWired=true;
   document.addEventListener('click',e=>{ const f=e.target&&e.target.closest?e.target.closest('[data-ctf-fig]'):null; if(!f||f.disabled) return; e.preventDefault();
     const k=f.getAttribute('data-ctf-fig'), R=regState(), live=regFolderLive();
-    if(k==='all'||k==='need'){ _ctFolders=false; R.type='all'; R.view=k==='need'?'needs':null; R.only=null; regRepaint(); ctfDockAgain(); return; }
-    const D=regFolderSummaryData(live,[]); const L=k==='review'?D.review:D.ends;
+    if(k==='all'){ _ctFolders=false; R.type='all'; R.view=null; R.only=null; regRepaint(); ctfDockAgain(); return; }
+    /* "Need you" opens the contracts it counts (live, in a folder, not ended), never the whole Needs you list (FE27-3) */
+    const D=regFolderSummaryData(live,[]); const L=k==='need'?D.live.filter(c=>D.needIds.has(c.id)):k==='review'?D.review:D.ends;
     if(L.length){ _ctFolders=false; regShowOnly(L.map(c=>c.id), f.querySelector('span').textContent); ctfDockAgain(); } }); }
 /* EVEN TILES' parts, one builder for Contracts' folders and Parties' folders */
 function regTileBig(n){

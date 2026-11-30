@@ -372,6 +372,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - DISCOVER, HOW A CELL IS READ (the live run's eight misses): f887 3f (a number of days with its unit run on), f888 1c (`COLUMN_READ_RULE` on every read); both red at the parent a701f17. Then the live measure with a key.
 
 ## CONTRACTS AND NEGOTIATIONS ARE ONE TABLE (renderRegister)
+- f1340 (test/f1340-deep-check-fe-r27-lists.test.js; Deep Check round 27 fresh eyes, 30 Nov 2026; each red on origin/main 40a0548ed): FE27-1 the agents' and what-moved stamps read the reader's own streams; FE27-2 Parties' On paper adds no declined or moneyless deal; FE27-3 the landing's Need you opens the ids it counts; FE27-4 every register export writes the end and value as amended.
 - f1192 a press on the Contracts place puts Home on its paper face first (23 Nov 2026; red at the parent).
 - f1190 the Contracts door lands on the Folders every time (23 Nov 2026; red at the parent).
 - f687 2a (test/f687-contracts-opens-home.test.js): no facts line beside the name; List | Wall inside the one `.ct-acts` group.
