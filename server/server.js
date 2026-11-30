@@ -21897,7 +21897,10 @@ function srvTheirLinkFor(contractId, email) {
   if (!contractId || !/.+@.+\..+/.test(em)) return null;
   const rows = db.prepare(`SELECT * FROM shares WHERE contract_id=? AND revoked_at IS NULL
       AND LOWER(COALESCE(recipient_email,''))=? ORDER BY durable DESC, created_at DESC LIMIT 20`).all(String(contractId), em);
-  return rows.find(s => !shareExpired(s) && !shareIsStatus(s)) || null;
+  /* …nor a signing link still held for its turn: that one goes out by itself when the turn comes (R9-3) */
+  const heldForTurn = s => sharePurposeOf(s) === 'sign' && s.signer_id && !s.response
+    && (() => { try { const t = signerTurn(s.contract_id, s.signer_id); return !t.ok && t.reason === 'awaiting'; } catch (_) { return false; } })();
+  return rows.find(s => !shareExpired(s) && !shareIsStatus(s) && !heldForTurn(s)) || null;
 }
 function shareState(s) {
   if (s.revoked_at) return 'revoked';
