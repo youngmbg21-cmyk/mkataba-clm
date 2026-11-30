@@ -2245,6 +2245,8 @@ function pdRoadRuleFramed(r, isCur){
   return (r.status === 'rejected' || r.status === 'stale') && ((typeof canEdit !== 'function') || canEdit());
 }
 let _pdRdId = false;        // the one #sa-card on the face, given while the stops are drawn
+/* MONEY IS NEVER SAID TO A READER WITHOUT MONEY RIGHTS (Deep Check R26-4): the approval stops' facts, as apWhatParts */
+function pdSeesMoney(){ return !(typeof canViewValues === 'function' && !canViewValues()); }
 function pdRoadRuleHtml(c, r){
   const st = r.status, step = r.step;
   const chip = (t, cls) => `<span class="pd-rd-st${cls ? ' ' + cls : ''}">${_pdE(t)}</span>`;
@@ -2259,7 +2261,8 @@ function pdRoadRuleHtml(c, r){
   let facts = '';
   if (st === 'pending'){
     let cur = ''; try { cur = (typeof contractCurrency === 'function') ? contractCurrency(c) : ''; } catch (_){ cur = ''; }
-    const money = Number(c.value) > 0 && typeof fmtMoneyShortIn === 'function' ? fmtMoneyShortIn(Number(c.value), cur) : '';
+    /* money only for who has money rights (Deep Check R26-4): the open stop is drawn for every reader */
+    const money = pdSeesMoney() && Number(c.value) > 0 && typeof fmtMoneyShortIn === 'function' ? fmtMoneyShortIn(Number(c.value), cur) : '';
     const what = money ? _pdT('pd_rd_y_now') + _pdT('pd_rd_y_and') + money : _pdT('pd_rd_y_now');
     facts = _pdT('pd_rd_rule_facts', { rule: step.name || '', who: r.who, what });
     /* the real reason where the step stands (Deep Check R2-10): its private stream names nobody who may approve it */
@@ -2307,7 +2310,7 @@ function pdRoadYesFacts(c, y){
   const req = y.req; if (!req) return '';
   const s = req.shows || {};
   const parts = [s.round ? _pdT('pd_rd_y_round', { n: s.round }) : _pdT('pd_rd_y_now')];
-  if (s.value != null){
+  if (s.value != null && pdSeesMoney()){
     let cur = ''; try { cur = (typeof contractCurrency === 'function') ? contractCurrency(c) : ''; } catch (_){ cur = ''; }
     parts.push((typeof fmtMoneyShortIn === 'function') ? fmtMoneyShortIn(Number(s.value) || 0, s.currency || cur) : String(s.value));
   }
@@ -11298,7 +11301,9 @@ async function pd2NegoFile(c, items){
   const form = c.templateForm;
   if (form && Array.isArray(form.fields) && typeof tplFormCommit === 'function'){
     let owed = false; try { owed = !!(typeof tplFormPending === 'function' && tplFormPending(c)); } catch (_){ owed = false; }
-    let n = 0; done.filter(x => x.b.fk).forEach(x => { const i = form.fields.findIndex(f => f && f.fieldKey === x.b.fk); if (i >= 0){ tplFormCommit(c, i, x.v); n++; } });
+    /* the paper's own write ({ onPaper }): the form's negotiation lock stands for "Fill the document", never for the
+       answer Fill in has just written into the wording (Deep Check R26-1) */
+    let n = 0; done.filter(x => x.b.fk).forEach(x => { const i = form.fields.findIndex(f => f && f.fieldKey === x.b.fk); if (i >= 0 && tplFormCommit(c, i, x.v, { onPaper: true }) !== false) n++; });
     if (n && !owed && typeof tplFormSig === 'function') form.filledSig = tplFormSig(form);
   }
   return { done: done.length, refused };
@@ -11445,14 +11450,32 @@ function pd2NegoPaperOk(c){
 function pd2FillHeldWhy(c){
   if (!c) return '';
   if (pd2RoadPaper(c) === 'theirs') return 'theirs';
+  /* SIGNED WORDING TAKES NO ANSWER (Deep Check R26-2): from the first signature (or the hand-over) every writer refuses
+     (negoFillsSet, the form, the server's freeze), so Fill in waits — said, with the way to change it — on every door */
+  if (pd2FillFrozen(c)) return 'signed';
   if (typeof negoFillOpenCount === 'function' && negoFillOpenCount(c) > 0) return 'open';
   return '';
+}
+/* the wording one party has signed, handed over, or sealed: the reading every writer of a fill-in refuses on */
+function pd2FillFrozen(c){
+  if (!c) return false;
+  if (pd2Sealed(c)) return true;
+  try { if (typeof negoWordingFrozen === 'function') return !!negoWordingFrozen(c); } catch (_){ /* read raw below */ }
+  if (typeof tplFormSigned === 'function') return !!tplFormSigned(c);
+  return (Array.isArray(c.signatures) && c.signatures.length > 0) || (Array.isArray(c.signerPlan) && c.signerPlan.some(s => s && s.signed));
+}
+/* the reason a frozen paper's Fill in waits, in the reader's words: sealed blanks are a fact (Amend), a signed one waits
+   on a restart of the signing */
+function pd2FillFrozenSay(c){
+  if (pd2Sealed(c)) return _pdT('pd2_n_blank_signed_w');
+  let over = false; try { over = typeof negoHandedOver === 'function' && !!negoHandedOver(c); } catch (_){ over = false; }
+  return _pdT(over ? 'ne_handed_over' : 'ne_signed_frozen');
 }
 /* said where the reader looks, with its way forward: an open table goes to Redlines */
 function pd2FillHeldSay(c, why){
   if (!c || !why) return false;
   const n = why === 'open' && typeof negoFillOpenCount === 'function' ? negoFillOpenCount(c) : 0;
-  if (typeof toast === 'function') toast(why === 'theirs' ? _pdT('pd2_fill_theirs') : _pdTn('ng_fill_finish_first', n, { n }), 'warn');
+  if (typeof toast === 'function') toast(why === 'theirs' ? _pdT('pd2_fill_theirs') : why === 'signed' ? pd2FillFrozenSay(c) : _pdTn('ng_fill_finish_first', n, { n }), 'warn');
   if (why === 'open') try { pdRedOpen(c.id); } catch (_){}
   return true;
 }
@@ -11876,8 +11899,9 @@ function pd2FillSave(opts){
   if (tplf){
     /* the standard's form: each answer through its one writer, then the wording filled once, as the in-paper box does */
     const fields = c.templateForm.fields || [];
+    /* only what the form kept is counted and said (Deep Check R26-2): a frozen form keeps nothing */
     moved.forEach(x => { const i = fields.findIndex(f => f && String(f.fieldKey) === String(x.b.key)); if (i < 0) return;
-      tplFormCommit(c, i, x.v); n++; _pd2Fill.was[x.b.key] = x.v; });
+      if (tplFormCommit(c, i, x.v) === false) return; n++; _pd2Fill.was[x.b.key] = x.v; });
     if (n) tplFormApply(c);
   } else moved.forEach((x, i) => { if (contractBlankSet(c, x.b.key, x.v, i === moved.length - 1 ? {} : { hold: true })) { n++; _pd2Fill.was[x.b.key] = x.v; } });
   /* THE TERM AND THE NOTICE FILL THE RECORD THEY STATE (the paper's own blanks' rule, docTermFill / docNoticeFill): the end
@@ -12390,7 +12414,7 @@ Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClos
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });
 Object.assign(window, { PD2_NB_ATTR, pd2BlOff, pd2NegoFillOn, pd2NegoArgued, pd2NegoSeq, pd2NegoMark, pd2NegoRead, pd2NegoFile, pd2FillSaveNego });
-Object.assign(window, { pdSignNamesPaint, pd2FillHere, pd2FillLeaveCheck, pd2FillLeaveSoon, pd2FillExit, pd2FillFromPress, pd2PressOnPlaceholder, pd2NegoPaperOk, pd2FillHeldWhy, pd2FillHeldSay, pd2TheirsDetailsOwed, pd2FillKeyIsRecord, pd2FillAdoptOld, pd2NegoFillRead, pd2NegoFillOf, pd2NegoAnswersPaint, pd2FillStart, pd2FillStop, pd2FillSave, pd2FillOn, pd2FillRouteSync, pd2FillSigDrop, pd2FillBlanks, pd2FillSuggest, pd2FillPaint, pd2FillWalk, pd2FillNext, pd2FillSigLines, pd2FillGoTo, pdFillGo, PD2_BL_SEL });
+Object.assign(window, { pd2FillFrozen, pd2FillFrozenSay, pdSignNamesPaint, pd2FillHere, pd2FillLeaveCheck, pd2FillLeaveSoon, pd2FillExit, pd2FillFromPress, pd2PressOnPlaceholder, pd2NegoPaperOk, pd2FillHeldWhy, pd2FillHeldSay, pd2TheirsDetailsOwed, pd2FillKeyIsRecord, pd2FillAdoptOld, pd2NegoFillRead, pd2NegoFillOf, pd2NegoAnswersPaint, pd2FillStart, pd2FillStop, pd2FillSave, pd2FillOn, pd2FillRouteSync, pd2FillSigDrop, pd2FillBlanks, pd2FillSuggest, pd2FillPaint, pd2FillWalk, pd2FillNext, pd2FillSigLines, pd2FillGoTo, pdFillGo, PD2_BL_SEL });
 /* THE ARRIVAL VEIL: a page in the middle that opens only once its paper stands (History, pay, Key terms; pdMidArriving)
    has the page's own ground stand over the paper meanwhile, so the paper is never seen on the way; bounded (CV_LAND_MS).
    (The Cover page these were first built for was deleted, owner, 20 Nov 2026: "Delete it, open the Dossier instead".) */

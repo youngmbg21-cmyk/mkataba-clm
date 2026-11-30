@@ -37,7 +37,8 @@ test('f1246 step 1: Fill in waits for the table to clear, and their paper is the
   assert.match(held, /pd2RoadPaper\(c\) === 'theirs'\) return 'theirs';/);
   assert.match(held, /negoFillOpenCount\(c\) > 0\) return 'open';/);
   const say = fnSrc(PD, 'pd2FillHeldSay');
-  assert.match(say, /toast\(why === 'theirs' \? _pdT\('pd2_fill_theirs'\) : _pdTn\('ng_fill_finish_first', n, \{ n \}\), 'warn'\)/);
+  /* RE-POINTED 30 Nov 2026 (Deep Check R26-2): signed wording is a third reason, said in its own words */
+  assert.match(say, /toast\(why === 'theirs' \? _pdT\('pd2_fill_theirs'\) : why === 'signed' \? pd2FillFrozenSay\(c\) : _pdTn\('ng_fill_finish_first', n, \{ n \}\), 'warn'\)/);
   assert.match(say, /if \(why === 'open'\) try \{ pdRedOpen\(c\.id\); \}/, 'its way forward: Redlines');
   for (const name of ['pdFillGo', 'pd2FillFromPress']) assert.match(fnSrc(PD, name), /pd2FillHeldSay\(/, name + ' says it, never the form in its place');
   assert.match(fnSrc(PD, 'pd2FillStart'), /if \(pd2FillHeldWhy\(c\) === 'theirs'\) return false;[\s\S]*if \(pd2FillHeldWhy\(c\)\) return false;/);

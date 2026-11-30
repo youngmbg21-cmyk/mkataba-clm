@@ -1209,12 +1209,15 @@ function renderTemplateFormSection(c) {
   const form = c.templateForm;
   if (!form) { host.innerHTML = ''; return; }
   const locked = c.status === 'Signed' || (c.execution && c.execution.at) || !!c.hash;
-  const editable = !locked && typeof canEdit === 'function' && canEdit();
+  /* A BOX THE FORM WOULD REFUSE IS NOT DRAWN TYPABLE (Deep Check R26-2): from the first signature, or once the paper has
+     been on the table, tplFormCommit keeps nothing — the answers are read, and the paper's Fill in is the door */
+  const shut = locked || tplFormLocked(c);
+  const editable = !shut && typeof canEdit === 'function' && canEdit();
   /* Repair on open. A contract created before delete-time marker cleanup can
      hold literal {{code}} in its stored wording; the form copy it carries
      makes a clean re-render deterministic. Executed records are never
      touched — their wording is sealed. */
-  if (!locked && /\{\{/.test(String(c.redlineText || '')) && window.templateFormDocHtml) {
+  if (!shut && /\{\{/.test(String(c.redlineText || '')) && window.templateFormDocHtml) {
     c.redlineText = templateFormDocHtml(form);
     const canvas = document.getElementById('doc-canvas');
     if (canvas && window.renderDocHtml) canvas.innerHTML = renderDocHtml(c.redlineText, window.RICH_FORMAT || 'rich');
@@ -1225,8 +1228,10 @@ function renderTemplateFormSection(c) {
      "Contract form" box is a band about an absence. Signatures are not
      questions — the signing flow captures them. */
   if (!fields.length) { host.innerHTML = ''; return; }
-  const values = form.values || {};
-  const problems = window.templateFormProblems ? templateFormProblems(form) : [];
+  /* the form as the paper answers it (Deep Check R26-1) */
+  const shown = window.templateFormAnswered ? templateFormAnswered(form, c.fills) : form;
+  const values = shown.values || {};
+  const problems = window.templateFormProblems ? templateFormProblems(shown) : [];
   const problemOf = k => { const p = problems.find(x => x.fieldKey === k); return p ? p.problem : null; };
   const required = fields.filter(f => f.required);
   const filled = required.filter(f => String(values[f.fieldKey] || '').trim() !== '');
@@ -1354,8 +1359,9 @@ function tplFormSigned(c) {
     || (Array.isArray(c.signerPlan) && c.signerPlan.some(s => s && s.signed))
     || !!(typeof window.handoverActive === 'function' && window.handoverActive(c));
 }
+function tplFormSealed(c) { return !!c && (c.status === 'Signed' || !!(c.execution && c.execution.at) || !!c.hash); }
 function tplFormLocked(c) {
-  return c.status === 'Signed' || !!(c.execution && c.execution.at) || !!c.hash || tplFormSigned(c) || tplFormNegotiated(c);
+  return tplFormSealed(c) || tplFormSigned(c) || tplFormNegotiated(c);
 }
 /* A NEGOTIATED PAPER IS NEVER REBUILT FROM ITS FORM (22 Nov 2026, bug log): "Fill the document" writes the whole
    wording from the template, which would quietly undo every change on the table and every one agreed. Once a change
@@ -1434,12 +1440,15 @@ function tplFormPaintRow(c, idx) {
   /* the Details tab's count and head read the same answers (12 Oct 2026) */
   if (window.detailsChanged) try { detailsChanged(c); } catch (_) {}
 }
-function tplFormCommit(c, idx, value) {
+function tplFormCommit(c, idx, value, opts) {
   const form = c && c.templateForm;
   const f = form && form.fields[idx];
-  if (!f) return;
-  /* a locked form takes no answer: nothing kept, nothing saved (Deep Check R21-2) — every box is drawn read-only then */
-  if (tplFormLocked(c)) return;
+  if (!f) return false;
+  /* a locked form takes no answer: nothing kept, nothing saved (Deep Check R21-2) — every box is drawn read-only then.
+     THE PAPER'S OWN ANSWER IS ITS FORM'S TOO (Deep Check R26-1): Fill in on a negotiated paper ({ onPaper: true },
+     pd2NegoFile) keeps the answer it wrote into the wording — never once anybody has signed, and "Fill the document"
+     still never rebuilds a negotiated paper (tplFormApply asks tplFormLocked). Answers whether it was kept. */
+  if ((opts && opts.onPaper) ? (tplFormSealed(c) || tplFormSigned(c)) : tplFormLocked(c)) return false;
   const s = value == null ? '' : String(value).trim();
   form.values = form.values || {};
   /* The first answer on a record made before this marker: the wording carries
@@ -1453,6 +1462,7 @@ function tplFormCommit(c, idx, value) {
   const lib = (window.FIELD_LIB || {})[f.fieldType] || {};
   if (lib.input === 'file' || lib.input === 'image') renderTemplateFormSection(c);
   if (window.docThreadPaint && (!window.contractOnScreen || contractOnScreen(c))) docThreadPaint(c);
+  return true;
 }
 function tplFormApply(c) {
   const form = c && c.templateForm;
