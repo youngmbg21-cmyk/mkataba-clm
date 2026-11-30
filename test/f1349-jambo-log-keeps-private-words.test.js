@@ -79,6 +79,40 @@ test('control: a turn that read nothing private keeps its words for every admin'
   assert.ok(e); assert.equal(e.answer, 'Nandi Dairy, on the Raw Milk Collection.'); assert.equal(e.privateRead, undefined);
 });
 
+test('a follow-up that carries the private answer in its history is kept too, though it searched nothing (second reviewer)', async () => {
+  /* the first answer came back marked, so the page can say so on the next ask */
+  const first = await ask(W.unrestricted, 'f1349: remind me of my Naivas note', 'Naivas offsite', ['note'], 'Your note says the board wants out by March.');
+  assert.equal(first.status, 200, first.text);
+  assert.equal(JSON.parse(first.text).privateRead, true, 'the answer says it read private words');
+  const follow = async (privateCarried, q) => {
+    ai.reset();
+    ai.script([{ type: 'tool_use', id: 'tu_d', name: 'deliver_answer', input: { answer: 'Shorter: board out by March, keep quiet.', citations: [] } }]);
+    return W.unrestricted.raw('/api/ai/chat', { method: 'POST', body: { context: privateCarried ? { privateCarried: true } : {}, messages: [
+      { role: 'user', content: 'f1349: remind me of my Naivas note' }, { role: 'assistant', content: 'Your note says the board wants out by March.' },
+      { role: 'user', content: q }] } });
+  };
+  const r = await follow(true, 'f1349: make it shorter');
+  assert.equal(r.status, 200, r.text);
+  const text = JSON.stringify(await W.admin.json('/api/ai/log?limit=500'));
+  assert.doesNotMatch(text, /make it shorter|board out by March, keep quiet/, 'the follow-up repeats the note: another admin must not read it');
+  /* control: the same follow-up without the mark is an ordinary turn (the mark is what carries it) */
+  const r2 = await follow(false, 'f1349: make it shorter, unmarked');
+  assert.equal(r2.status, 200, r2.text);
+  assert.ok((await W.admin.json('/api/ai/log?limit=500')).entries.find(x => x.question === 'f1349: make it shorter, unmarked'));
+});
+
+test('the page marks a conversation whose history carries a private answer (copilotAskSend)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'ai.js'), 'utf8');
+  const a = src.indexOf('const _aiPrivatePrints'), b = src.indexOf('async function copilotAskSend1');
+  assert.ok(a > 0 && b > a, 'the page keeps a print of a private answer');
+  const env = new Function(src.slice(a, b).replace(/async function copilotAskSend\([\s\S]*$/, '') + '; return { aiPrivateNote, aiPrivateCarried };')();
+  assert.equal(env.aiPrivateCarried([{ role: 'assistant', content: 'Your note says the board wants out by March.' }]), false, 'nothing marked yet');
+  env.aiPrivateNote({ privateRead: true, answer: 'Your **note** says the board wants out by March.' });
+  assert.equal(env.aiPrivateCarried([{ role: 'user', content: 'hi' }, { role: 'assistant', content: '<p>Your <b>note</b> says the board wants out by March.</p>' }, { role: 'user', content: 'shorter' }]), true);
+  assert.equal(env.aiPrivateCarried([{ role: 'assistant', content: 'Nandi Dairy, on the Raw Milk Collection.' }]), false, 'another answer is not marked');
+  assert.match(src.slice(b - 400, b), /privateCarried:true/, 'copilotAskSend sends the mark');
+});
+
 test('control: a non-admin and a Viewer read no log at all', async () => {
   assert.equal((await W.restricted.raw('/api/ai/log')).status, 403);
   assert.equal((await viewer.raw('/api/ai/log')).status, 403);
