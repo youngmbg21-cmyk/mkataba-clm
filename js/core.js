@@ -10997,7 +10997,7 @@ async function applyResponse(c, r, opts={}){
        A decision only ever lands on a change WE proposed. Their own asks are
        not theirs to rule on: that would let one side mark its own wording
        adopted and tell the other it was agreed. */
-    const done=applyNegoDecisions(c, r, who, { partyId: respPartyId(c, r, opts) });
+    const done=applyNegoDecisions(c, r, who, { partyId: respPartyId(c, r, opts), quiet: !!opts.background });
     /* AND WORDING OF THEIR OWN. A response on a negotiation link carries both:
        answers to our asks, and asks of theirs. Only decisions used to arrive,
        so the room's Change button on their side filed a change that could never
@@ -11073,7 +11073,7 @@ async function applyResponse(c, r, opts={}){
        Order matters: the decisions are applied FIRST, so the alignment the
        signal is checked against is the one their decisions produce, not the one
        the contract had before they answered. */
-    const done=applyNegoDecisions(c, r, who, { partyId: respPartyId(c, r, opts) });
+    const done=applyNegoDecisions(c, r, who, { partyId: respPartyId(c, r, opts), quiet: !!opts.background });
     /* Wording of their own, arriving with the readiness signal. Filed BEFORE
        the signal is checked, for the same reason the decisions are: the
        alignment the claim is tested against has to be the one their whole
@@ -11317,8 +11317,10 @@ function applyNegoDecisions(c, r, who, opts={}){
     const ch=window.negoChangeById?negoChangeById(c,String(d.id||'')):null;
     if(!ch || ch.authorSide!=='owner') continue;
     if(d.status!=='accepted' && d.status!=='rejected') continue;
+    /* QUIET FROM THE POLLER (Deep Check R12, fresh eyes): a refused answer arriving in the background drew a red box
+       on whatever page the reader stood on, every beat — the reason is kept (negoLastRefusal) and said by hand only */
     if(negoResolve(c, ch.id, d.status, { side:'counterparty', by:actor,
-      partyId, reply:d.reply||null })) done.push({ id:ch.id, status:d.status, reply:d.reply||null });
+      partyId, reply:d.reply||null, quiet:!!opts.quiet })) done.push({ id:ch.id, status:d.status, reply:d.reply||null });
   }
   return done;
 }
@@ -11363,7 +11365,7 @@ async function applyNegoProposals(c, r, who){
   /* THIS BATCH'S REASON, AND ONLY IT (Deep Check R12-3, 30 Nov 2026): the funnel's remembered refusal is cleared at
      each attempt, so the first reason the funnel gives for one of these is kept here — never one left over from
      another contract — and handed back for the caller's toast below. */
-  let why=null;
+  let why=null, whyRec=null;     // said in the reader's language; written into the history in English (Deep Check R12, fresh eyes)
   try{ window.negoLastRefusal=null; }catch(_){}
   for(const p of list){
     if(!p || !p.clauseId){ if(p) unplaced.push(p); continue; }
@@ -11454,7 +11456,7 @@ async function applyNegoProposals(c, r, who){
         { side:'counterparty', author:who, why:p.why||null, note:p.note||null, quiet:true,
           via:`their link${p.id?` as ${p.id}`:''}` });
     }catch(e){ ch=null; }
-    if(!ch){ unplaced.push(p); if(!why && window.negoLastRefusal) why=String(window.negoLastRefusal); continue; }
+    if(!ch){ unplaced.push(p); if(!why && window.negoLastRefusal){ why=String(window.negoLastRefusal); whyRec=String(window.negoLastRefusalRecord||why); } continue; }
     filed.push(ch.id);
     logAudit(c,'Negotiation',`#${ch.id} proposed by ${who} through their link — “${ch.summary}”`
       +` on ${ch.clauseLabel||ch.clauseId} · fingerprint ${ch.hash}`
@@ -11471,10 +11473,10 @@ async function applyNegoProposals(c, r, who){
        the contract is frozen — a permanent record of the wrong reason, which is
        worse than a vague one. */
     logAudit(c,'Negotiation',`${unplaced.length} change${unplaced.length===1?'':'s'} proposed by ${who}`
-      +` through their link ${why ? `could not be filed — ${why} —` : 'could NOT be matched to a clause on this contract and'}`
+      +` through their link ${whyRec ? `could not be filed — ${whyRec} —` : 'could NOT be matched to a clause on this contract and'}`
       +` ${unplaced.length===1?'was':'were'} not filed`
       +` — ${unplaced.map(p=>`${p.clauseLabel||p.clauseId||'an unnamed clause'}: “${String(p.newText||'').slice(0,300)}”`).join(' | ')}`);
-  try{ window.negoLastRefusal=why; }catch(_){}
+  try{ window.negoLastRefusal=why; window.negoLastRefusalRecord=whyRec; }catch(_){}
   return filed;
 }
 

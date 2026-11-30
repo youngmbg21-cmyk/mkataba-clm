@@ -25639,6 +25639,20 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      its own date would otherwise answer on a deal it was never sent, as a party it is not, on a day it chose. */
   { let pc = null; try { pc = (JSON.parse(s.payload) || {}).contract || null; } catch (_) { pc = null; }
     r.id = String(s.contract_id || (pc && pc.id) || ''); r.token = s.token; r.at = now(); }
+  /* ---- ONCE ANYBODY HAS SIGNED, THE LINK TAKES NO NEW WORDING AND NO DECISION (Deep Check R12, fresh eyes,
+     30 Nov 2026) ---- the funnel refuses to file or decide a change once a signature stands (negoWordingFrozen) and
+     the contract save refuses it too (srvChangesMovedSince); this route refused only an executed contract, so between
+     the first signature and the last a negotiation link took their wording or answers, said "ok", and our browser then
+     turned every one away in silence. Asked of the STORED contract; a restart of the signing lifts it. A signature, an
+     acceptance, a decline and a withdrawal are not changes to the wording and stay open. */
+  { const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
+    let st = null; try { st = row ? JSON.parse(row.json) : null; } catch (_) { st = null; }
+    const many = x => Array.isArray(x) && x.length > 0;
+    const moves = r.action === 'changes' || many(r.negoProposed) || many(r.negoDecisions)
+      || (typeof r.proposedText === 'string' && r.proposedText.trim() !== '');
+    if (st && moves && anySignatureRow(st)) return res.status(409).json({ signedFreeze: true,
+      error: 'This contract has already been signed by one party, so its wording can no longer be changed or answered '
+        + 'from this link. If something has to change, ask the sender to restart the signing.' }); }
   if (!sigImageOk(r.signatureImage))
     return res.status(400).json({ error: 'The signature image could not be read — draw or type your signature again.' });
   if (r.signatureForm != null && !SIG_FORMS.includes(r.signatureForm)) r.signatureForm = null;

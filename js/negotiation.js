@@ -1357,11 +1357,22 @@ const NEGO_FMT_ONLY_SUMMARY = 'Formatting changed — the wording is unchanged';
    reader cannot act on. Per sitting, in memory, overwritten by each refusal: it
    is read immediately by the one caller that asks. */
 let negoLastRefusal = null;
+/* ---- AND ITS ENGLISH TWIN, FOR THE RECORD (Deep Check R12, fresh eyes, 30 Nov 2026) ---- the reason is said to the
+   reader in their language and written into the history in English (a RECORD keeps English): applyNegoProposals wrote
+   the reader's own words into the trail, so one contract's history read Swedish on one line and English on the next. */
+let negoLastRefusalRecord = null;
+function negoRefuse(key, vars){
+  const said = i18t(key, vars);
+  let rec = said;
+  try { if (typeof window !== 'undefined' && typeof window.i18tIn === 'function') rec = window.i18tIn('en', key, vars) || said; } catch (_){ rec = said; }
+  negoLastRefusal = said; negoLastRefusalRecord = rec;
+  return said;
+}
 async function negoFileChange(c, draft, opts = {}){
   /* ---- THE REASON IS THIS ATTEMPT'S (Deep Check R12-3, 30 Nov 2026) ---- negoLastRefusal was written by each
      refusal and never cleared, so a caller reading it after a null was handed a reason left over from another
      contract or an earlier attempt — and wrote it into the record. Cleared at the door of every filing and decision. */
-  negoLastRefusal = null;
+  negoLastRefusal = null; negoLastRefusalRecord = null;
   /* ---------- AN EXECUTED CONTRACT TAKES NO NEW CHANGES ----------
      The signed door in negoResolve refused to DECIDE on an executed contract
      and this refused nothing at all, so the product's real rule was: you may
@@ -1395,8 +1406,7 @@ async function negoFileChange(c, draft, opts = {}){
        clause" — a different and untrue diagnosis, whose stated remedy (fix the
        clause reference) cannot work. The clause matched perfectly; the contract
        is locked because somebody has signed. */
-    const why = i18t(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
-    negoLastRefusal = why;
+    const why = negoRefuse(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
     if (!opts.quiet && window.toast) toast(why, 'err');
     return null;
   }
@@ -1552,7 +1562,9 @@ async function negoFileChange(c, draft, opts = {}){
 
      THE HEADING IS NOT ENOUGH ON ITS OWN, and that is the whole of the report:
      all three rows carried a heading ("Governing law") and no body. */
-  if (draft.changeType === 'insertClause' && !String(newText || '').trim()) return null;
+  /* …and SAYS SO (Deep Check R12, fresh eyes): with no reason left behind, their link's empty clause was recorded
+     as "could NOT be matched to a clause". */
+  if (draft.changeType === 'insertClause' && !String(newText || '').trim()){ negoRefuse('ne_insert_empty'); return null; }
 
   /* A no-op produces NO record. Saving a clause you looked at and did not
      change must not file a fingerprint against it — an index full of empty
@@ -1615,7 +1627,7 @@ async function negoFileChange(c, draft, opts = {}){
        column that proposes nothing at all. Taking a rename back is Withdraw,
        which is the verb for it and is on the card. */
     const proposesHeading = headAsk != null ? !!headAsk : !!(live && live.headingText);
-    if (!formattingOnly && !(headingMoved && proposesHeading)) return null;
+    if (!formattingOnly && !(headingMoved && proposesHeading)){ negoRefuse('ce_nothing_changed'); return null; }
   }
   /* ---- WHAT THE RECORD SAYS ABOUT ITSELF WHERE NOBODY WROTE A SUMMARY ----
      A rename with no wording change must not read "Wording changed — …": that
@@ -1643,7 +1655,7 @@ async function negoFileChange(c, draft, opts = {}){
      any was supplied, and a heading that does not move: nothing changed. */
   if (live && String(live.newText || '') === String(newText || '')
     && (draft.bodyHtml == null || String(live.bodyHtml || '') === String(draft.bodyHtml))
-    && (headingText == null || String(live.headingText || '') === String(headingText))) return null;
+    && (headingText == null || String(live.headingText || '') === String(headingText))){ negoRefuse('ce_nothing_changed'); return null; }
   if (live){
     /* A revision: same slot, new content, new link in the chain. The previous
        wording is pushed onto revisions[] with its hash intact, which is what
@@ -1946,7 +1958,7 @@ async function negoFileChange(c, draft, opts = {}){
    so re-editing a clause twice in one turn produces one change measuring the
    whole distance travelled rather than two measuring halves of it. */
 async function negoEditClause(c, clauseId, newBodyHtml, opts = {}){
-  negoLastRefusal = null;                       // this attempt's reason only (Deep Check R12-3)
+  negoLastRefusal = null; negoLastRefusalRecord = null;   // this attempt's reason only (Deep Check R12-3)
   negoInit(c);
   /* NOT the round baseline — the clause as it currently stands, which is what
      the editor was seeded from and therefore what this edit is an edit OF. See
@@ -1967,8 +1979,7 @@ async function negoEditClause(c, clauseId, newBodyHtml, opts = {}){
     let ok = null;
     try{ ok = clauseReplaceFront(negoBaseBody(c), body); }catch(_){ ok = null; }
     if (ok == null){
-      const why = i18t('ne_front_restructures');
-      negoLastRefusal = why;
+      const why = negoRefuse('ne_front_restructures');
       if (!opts.quiet && window.toast) toast(why, 'err');
       return null;
     }
@@ -3099,7 +3110,7 @@ function negoPartyCount(c, ch){
 }
 
 function negoResolve(c, id, status, opts = {}){
-  negoLastRefusal = null;                       // this attempt's reason only (Deep Check R12-3)
+  negoLastRefusal = null; negoLastRefusalRecord = null;   // this attempt's reason only (Deep Check R12-3)
   negoInit(c);
   const ch = negoChangeById(c, id);
   if (!ch) return null;
@@ -3172,8 +3183,7 @@ function negoResolve(c, id, status, opts = {}){
        clause" — a different and untrue diagnosis, whose stated remedy (fix the
        clause reference) cannot work. The clause matched perfectly; the contract
        is locked because somebody has signed. */
-    const why = i18t(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
-    negoLastRefusal = why;
+    const why = negoRefuse(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
     if (!opts.quiet && window.toast) toast(why, 'err');
     return null;
   }
@@ -3223,9 +3233,8 @@ function negoResolve(c, id, status, opts = {}){
          like every other screen, and points at the LADDER, which is the one
          place every move on a clause is listed and the settled one can be
          reopened. The way forward is on the same screen as the refusal. */
-      const why = i18t('ng_accept_blocked_adopted', { clause: negoRefusalClause(adopted, ch) });
-      negoLastRefusal = why;
-      if (window.toast) toast(why, 'err');
+      const why = negoRefuse('ng_accept_blocked_adopted', { clause: negoRefusalClause(adopted, ch) });
+      if (!opts.quiet && window.toast) toast(why, 'err');
       return null;
     }
   }
@@ -3251,9 +3260,8 @@ function negoResolve(c, id, status, opts = {}){
       /* THE MIRROR OF THE REFUSAL ABOVE, AND IT NAMED AN ID TOO. Same fault,
          same fix: the clause by the name every screen prints, and the ladder
          as the place the later move is reached. */
-      const why = i18t('ng_reopen_blocked_downstream', { clause: negoRefusalClause(built, ch) });
-      negoLastRefusal = why;
-      if (window.toast) toast(why, 'err');
+      const why = negoRefuse('ng_reopen_blocked_downstream', { clause: negoRefusalClause(built, ch) });
+      if (!opts.quiet && window.toast) toast(why, 'err');
       return null;
     }
   }
@@ -6005,7 +6013,10 @@ if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'ne
 if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'negoLastRefusal'))
   Object.defineProperty(window, 'negoLastRefusal', { get: () => negoLastRefusal,
     /* a caller about to file a batch clears it first (Deep Check R12-3): only THIS attempt's reason is read */
-    set: v => { negoLastRefusal = v == null ? null : String(v); }, configurable: true });
+    set: v => { negoLastRefusal = v == null ? null : String(v); negoLastRefusalRecord = negoLastRefusal; }, configurable: true });
+if (typeof window !== 'undefined' && !Object.getOwnPropertyDescriptor(window,'negoLastRefusalRecord'))
+  Object.defineProperty(window, 'negoLastRefusalRecord', { get: () => negoLastRefusalRecord,
+    set: v => { negoLastRefusalRecord = v == null ? null : String(v); }, configurable: true });
 if (typeof window !== 'undefined') Object.assign(window, {
   negoPartyDecisions, negoPartyVerdicts, negoPartyLine, negoPartyCount,
   cardName, negoTheirCopy, negoFoldOwnFirstSend, negoFoldWouldTake,

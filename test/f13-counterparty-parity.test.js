@@ -150,7 +150,15 @@ describe('F13 — an old copy cannot be answered', () => {
 describe('F13 — reviewed changes leave the attention list', () => {
   // one full cycle: they send changes back, the owner decides the round,
   // and the share stops reading as work that still needs a decision
-  const respondAt = '2026-07-26T10:00:00.000Z';
+  /* THE TIME ON AN ANSWER IS THE SERVER'S (Deep Check round 11, fresh eyes: r.at is stamped when the server takes it),
+     so the round an answer creates is opened at the time the server gave it — read back off the pending list — never
+     at a time this test chose (that made all three red once the server stamped its own clock). */
+  let respondAt = '2026-07-26T10:00:00.000Z';
+  const answeredAt = async (token) => {
+    const item = (await W.admin.json('/api/shares/pending')).find(i => i.token === token);
+    respondAt = (item && item.response && item.response.at) || respondAt;
+    return respondAt;
+  };
   const closeRound = async (decision) => {
     const got = await W.admin.json('/api/contracts/MK-A2');
     const c = got.contract || got;
@@ -178,6 +186,7 @@ describe('F13 — reviewed changes leave the attention list', () => {
     await h.client('rv').json('/api/shares/' + s.token + '/respond', { method: 'POST', body: {
       kind: 'hati-response', action: 'changes', name: 'Review Case', comment: 'lower it',
       proposedText: 'NEW WORDS', baseText: V2, at: respondAt } });
+    await answeredAt(s.token);
     await openRound();                                   // the response has landed on the contract
     assert.equal(await stateOf(s.token), 'changes', 'still waiting on the owner — it must stay');
 
@@ -190,6 +199,8 @@ describe('F13 — reviewed changes leave the attention list', () => {
     await h.client('rv2').json('/api/shares/' + s.token + '/respond', { method: 'POST', body: {
       kind: 'hati-response', action: 'changes', name: 'Review Case', comment: 'again',
       proposedText: 'MORE WORDS', baseText: V2, at: respondAt } });
+    await answeredAt(s.token);
+    await openRound();                                   // its own round, at the time the server gave its answer
     await closeRound('rejected');
     assert.equal(await stateOf(s.token), 'reviewed');
   });
