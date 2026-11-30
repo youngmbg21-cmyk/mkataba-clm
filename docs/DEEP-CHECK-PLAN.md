@@ -126,7 +126,7 @@ A slip here can show one client's data to the wrong person.
 |---|---|---|---|---|
 | 17 | Duties and reminders | Duties page, whose duty, chasing, their reminders, weekly walk | OBLIGATIONS | ☑ 30 Nov 2026 (auto pilot, PR #1117) |
 | 18 | Amendments and renewals | Amend doors, the amended deal read everywhere, renewals | AN AMENDMENT IS WRITTEN HERE | ☑ 30 Nov 2026 (auto pilot, PR #1119) |
-| 19 | Dates and overnight services | Calendar, nudges, daily brief, overnight jobs, dates that depend on the day | CALENDAR; GAP MAP; THE OVERNIGHT RUN; THE OVERNIGHT CLEAN-UP RULES; THE PROCESS REVIEW'S FIXES | ☑ 30 Nov 2026 (auto pilot, PR #N) |
+| 19 | Dates and overnight services | Calendar, nudges, daily brief, overnight jobs, dates that depend on the day | CALENDAR; GAP MAP; THE OVERNIGHT RUN; THE OVERNIGHT CLEAN-UP RULES; THE PROCESS REVIEW'S FIXES | ☑ 30 Nov 2026 (auto pilot, PR #1122) |
 
 ### Group 6 — Getting contracts in
 
@@ -625,7 +625,7 @@ Not proved / left for later: the server cannot tell an amendment written here fr
 
 
 
-### Round 19 — Dates and overnight services (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #N)
+### Round 19 — Dates and overnight services (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #1122)
 Found R19-1 … R19-5. Tests in test/f1321-deep-check-r19-overnight.test.js, each failing on today's code (origin/main 35b48ee7f). Details in BUGLOG.md, "Deep Check round 19 — found, not yet fixed".
 THE PROMISES: every reminder, note and brief the overnight services send is "sent" only once the email left (or waits in the outbox of a server with no provider): only then is it marked done, counted, or written on a timeline — and one the provider refused is tried again on the next run, never silently dropped; each goes once, however many runs; nobody is mailed about a contract in a stream they cannot open, a Viewer is given no work, the admins' notes keep the stream wall; a deal that is over, archived or on hold nags nobody; renewal reminders count to the end date and decide-by day as amended, and stop when a person has answered; an agreement that renews itself is recorded so once per end date, with the owner told and the trail saying whether the email went; the daily brief is one per person per day, only what needs them, quiet days say nothing, off when they say off; the monthly letter goes once a month to each reader, built off their own streams; the server seals what is signed overnight; the calendar's dates are the record's (one builder), and sharing it writes only to a colleague by id, never to an address from the page.
 How it was hunted: every sweep on the 12-hour timer and its admin "run now" (runReminders and its fireTo, runShareNudges, runAutoRenewals, runSealCatchUp, runSignApprovalReminders with the named yes, the approval rule steps, Ask to look, Ask an admin and the findings' questions, runHandoverReminders, runDailyBriefs, runOurPromises, runLateChases, runMonthlyReport, runQuestionAlerts) read for when it marks its once-only row against when the email's answer comes back; every "today" the sweeps count from read against the others; the calendar's share route read against the memo route's wall.
