@@ -3412,7 +3412,11 @@ app.use((req, res, next) => {
   };
   next();
 });
-app.use(express.json({ limit: '15mb' }));
+/* THE MAILROOM READS ITS OWN BODY (Deep Check R22 fresh eyes, FE22-1): ten attachments of up to 12 MB each arrive in
+   base64, so its route carries its own 32 MB reader — the app-wide 15 MB one refused such an email first, whole, before a
+   single file could be filed or named in `skipped`. Every other route keeps the 15 MB ceiling. */
+const appJson = express.json({ limit: '15mb' });
+app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/mailroom') ? next() : appJson(req, res, next));
 /* C-1: use req.ip, which Express derives from the TRUSTED hop count above — the
    client cannot forge it. We no longer read the left-most X-Forwarded-For value
    by hand (that WAS the spoofable path). Behind zero trusted hops (local/direct)
@@ -13895,7 +13899,10 @@ app.post('/api/intake', auth, rlIntake, (req, res) => {   // a trigger path, so 
 });
 app.get('/api/intake', auth, (req, res) => {
   const mine = String(req.query.mine || '') === '1';
-  const rows = db.prepare('SELECT * FROM intake_requests ORDER BY created_at DESC LIMIT 300').all();
+  /* WHO MAY SEE IT IS ASKED OF EVERY REQUEST (Deep Check R22 fresh eyes, FE22-4): the newest 300 across the whole
+     workspace were cut BEFORE this, so a person's own request — or a stream's whole queue — dropped off their list,
+     unsaid, once 300 newer ones stood anywhere. Requests are small rows; the list is the whole of what they may see. */
+  const rows = db.prepare('SELECT * FROM intake_requests ORDER BY created_at DESC').all();
   const scope = folderScopeFor(req.user);
   const isEditor = req.user.role !== 'viewer';
   /* Their own always; the queue only for somebody who could act on it, and
@@ -14079,6 +14086,14 @@ function intakeRaisedRecipients(row) {
     && userPrefs(u).notifyIntake !== false
     && (!row.folder || inScope(folderScopeFor(u), row.folder)));
 }
+/* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-10; fresh eyes FE22-5 found the lane's mail still cutting
+   unmarked): ONE reading of how a request's words are quoted in a mail — to a word, with "…" where it stops; the whole
+   ask is behind the link. */
+const MAIL_QUOTE_MAX = 1200;
+function mailQuoteCut(text) {
+  const n = String(text || '');
+  return n.length > MAIL_QUOTE_MAX ? n.slice(0, MAIL_QUOTE_MAX).replace(/\s+\S*$/, '') + ' \u2026' : n;
+}
 function notifyIntakeRaised(row, req) {
   const to = intakeRaisedRecipients(row);
   const link = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/';
@@ -14087,7 +14102,7 @@ function notifyIntakeRaised(row, req) {
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
       + tFor(L, 'mail_ik_new_lead', { who: row.by_name || '', title: row.title }) + '\n\n'
       /* a cap is a fact, never a silent trim (Deep Check R22-10): the cut is marked; the whole ask is behind the link */
-      + `${tFor(L, 'mail_ik_new_need')}\n${(n => n.length > 1200 ? n.slice(0, 1200).replace(/\s+\S*$/, '') + ' \u2026' : n)(String(row.need || ''))}\n\n`
+      + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
       + `${tFor(L, 'mail_ik_new_where')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`;
     sendEmail(u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised');
   }
@@ -14111,7 +14126,7 @@ function notifyLaneDrafted(row, c, laneName, req) {
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
   const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
     + tFor(L, 'mail_ik_lane_lead', { lane: laneName, id: c.id, who: row.by_name || tFor(L, 'cl_a_colleague'), title: row.title }) + '\n\n'
-    + `${tFor(L, 'mail_ik_new_need')}\n${String(row.need || '').slice(0, 1200)}\n\n`
+    + `${tFor(L, 'mail_ik_new_need')}\n${mailQuoteCut(row.need)}\n\n`
     + `${tFor(L, 'mail_ik_lane_where')}\n${contractUrl(req || null, c.id)}\n\n${tFor(L, 'mail_automated_notice')}`;
   sendEmail(u.email, tFor(L, 'mail_ik_lane_subject', { title: row.title }), body, 'intake lane draft');
   return true;
@@ -28846,12 +28861,45 @@ function srvCapForOcr(meta) {
   meta._ocrCapped = true;
   return meta;
 }
+/* A SEED IS THE MANIFEST'S OWN SIX FACTS, CLEANED (Deep Check R22 fresh eyes, FE22-2): the browser builds it from the
+   checklist row (counterparty, value, expiry, start day, type, currency) and nothing else — any other key, or a value
+   of any length, was written onto the record's details as "certain". */
+const SRV_SEED_KEYS = ['counterparty', 'value', 'expiryDate', 'effectiveDate', 'contractType', 'currency'];
+function srvSeedClean(seed) {
+  if (!seed || typeof seed !== 'object' || Array.isArray(seed)) return null;
+  const out = {};
+  for (const k of SRV_SEED_KEYS) {
+    const v = seed[k];
+    if (v == null || v === '') continue;
+    if (k === 'value') { const n = Number(v); if (Number.isFinite(n) && n > 0) out.value = n; continue; }
+    if (k === 'expiryDate' || k === 'effectiveDate') { const d = clean(v).slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out[k] = d; continue; }
+    const t = clean(v).slice(0, k === 'currency' ? 8 : 200); if (t) out[k] = t;
+  }
+  return Object.keys(out).length ? out : null;
+}
 /* The seed wins, and is marked as certain — migExtract's own rule. */
 function srvSeedMeta(meta, seed) {
-  if (!seed || typeof seed !== 'object') return meta;
+  seed = srvSeedClean(seed);
+  if (!seed) return meta;
   meta.confidence = meta.confidence || {};
-  for (const [k, v] of Object.entries(seed)) if (v != null && v !== '') { meta[k] = v; meta.confidence[k] = 'high'; }
+  for (const [k, v] of Object.entries(seed)) { meta[k] = v; meta.confidence[k] = 'high'; }
   return meta;
+}
+/* THE WORDS READ ARE THE FILE'S OWN (Deep Check R22 fresh eyes, FE22-2): the page sends buildExtractionPayload's cut of
+   the text it stored on the record — the file's words in order, each gap named "[... N characters omitted ...]". Every
+   piece between the gaps must be found, in order, in the stored upload.extractedText; anything else is not this file. */
+const SRV_OMIT_RE = /\n*\[\.\.\. [^\]\n]{1,32} characters omitted \.\.\.\]\n*/;
+function srvImportTextIsFiles(text, stored) {
+  const S = String(stored || ''), T = String(text || '');
+  if (!S || !T) return false;
+  let at = 0;
+  for (const piece of T.split(SRV_OMIT_RE)) {
+    if (!piece) continue;
+    const i = S.indexOf(piece, at);
+    if (i < 0) return false;
+    at = i + piece.length;
+  }
+  return true;
 }
 app.post('/api/import/read', auth, editor, (req, res) => {
   const items = Array.isArray((req.body || {}).items) ? req.body.items.slice(0, 100) : [];
@@ -28866,13 +28914,21 @@ app.post('/api/import/read', auth, editor, (req, res) => {
     if (!id || text.length < 200 || !idInScope(scope, id)) continue;
     /* ONLY AN IMPORT IS READ HERE (Deep Check R2-2): the reading overwrites the record's details and may choose its
        stream, which is an import's first filing — never a way to rewrite or re-file a contract that is not one. */
-    let isImport = false;
-    try { const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(id); isImport = !!(cr && (JSON.parse(cr.json) || {}).migration); } catch (_) { isImport = false; }
-    if (!isImport) continue;
+    let stored = null;
+    try { const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(id); stored = cr ? JSON.parse(cr.json) : null; } catch (_) { stored = null; }
+    if (!stored || !stored.migration) continue;
+    /* ONCE, ITS OWN WORDS (Deep Check R22 fresh eyes, FE22-2): only an import the page filed for the server to read
+       (`migration.reading` 'queued', written by migBuildAndSave and cleared by the reading), not one already waiting in
+       the queue, and only with words drawn from the file it stored. An import read before — a sealed record among them —
+       was read again on any editor's say, with any words, over the details it holds. */
+    if (stored.migration.reading !== 'queued') continue;
+    if (db.prepare("SELECT 1 FROM import_queue WHERE contract_id=? AND status IN ('queued','reading') LIMIT 1").get(id)) continue;
+    if (!srvImportTextIsFiles(text, stored.upload && stored.upload.extractedText)) continue;
+    const seed = srvSeedClean(it.seed);
     const qid = 'iq_' + rid(8);
     db.prepare(`INSERT INTO import_queue (id,contract_id,batch,text,seed,ocr,folder_auto,allowance,by_id,by_name,created_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(qid, id, String(it.batch || '').slice(0, 40), text,
-      it.seed && typeof it.seed === 'object' ? JSON.stringify(it.seed) : null, it.ocr ? 1 : 0, it.folderAuto ? 1 : 0,
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(qid, id, String(stored.migration.batch || it.batch || '').slice(0, 40), text,
+      seed ? JSON.stringify(seed) : null, it.ocr ? 1 : 0, it.folderAuto ? 1 : 0,
       it.allowance ? 1 : 0, String(req.user.id), req.user.name || req.user.email || '', now());
     queued.push(id);
   }
@@ -28883,9 +28939,14 @@ app.post('/api/import/read', auth, editor, (req, res) => {
   res.json({ ok: true, queued });
 });
 /* What is still to read, for the import page and the agent — per batch. */
-app.get('/api/import/queue', auth, (req, res) => {
+/* THE IMPORTER'S OWN (Deep Check R22 fresh eyes, FE22-3): every batch's id and counts went to anybody signed in, a
+   Viewer included, across every stream. A Viewer imports nothing and is told nothing; an editor sees the batches they
+   started; an admin, every batch. */
+app.get('/api/import/queue', auth, editor, (req, res) => {
+  const all = req.user.role === 'admin';
   const rows = db.prepare(`SELECT batch, status, COUNT(*) AS n FROM import_queue
-    WHERE status IN ('queued','reading') OR done_at > ? GROUP BY batch, status`).all(new Date(Date.now() - 86400000).toISOString());
+    WHERE (status IN ('queued','reading') OR done_at > ?)${all ? '' : ' AND by_id = ?'} GROUP BY batch, status`)
+    .all(...[new Date(Date.now() - 86400000).toISOString()].concat(all ? [] : [String(req.user.id)]));
   res.json({ rows });
 });
 async function runImportQueue() {

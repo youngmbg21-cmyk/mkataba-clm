@@ -130,7 +130,7 @@ function migParseDate(v, order='dmy'){
   if(!t) return { value:null };
   let m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if(m){ const iso=migValidDate(+m[1],+m[2],+m[3]);
-    return iso?{ value:iso }:{ value:null, problem:`"${t}" is not a real date` }; }
+    return iso?{ value:iso }:{ value:null, problem:i18t('mig_mp_not_real_date',{ t }) }; }
   m=t.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/);
   if(m){
     const a=+m[1], b=+m[2], y=+m[3];
@@ -138,18 +138,18 @@ function migParseDate(v, order='dmy'){
     if(first) return { value:first };
     // the chosen order does not yield a date but the other one does — say so
     const other=order==='mdy'?migValidDate(y,b,a):migValidDate(y,a,b);
-    if(other) return { value:other, problem:`"${t}" only makes sense as ${order==='mdy'?'day/month':'month/day'} — read as ${other}` };
-    return { value:null, problem:`"${t}" is not a real date` };
+    if(other) return { value:other, problem:i18t('mig_mp_only_as',{ t, order:i18t(order==='mdy'?'mig_mp_dm':'mig_mp_md'), other }) };
+    return { value:null, problem:i18t('mig_mp_not_real_date',{ t }) };
   }
   m=t.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})/);
   if(m){ const mo=MON[m[2].slice(0,3).toLowerCase()];
     if(mo){ const iso=migValidDate(+m[3],mo,+m[1]);
-      return iso?{ value:iso }:{ value:null, problem:`"${t}" is not a real date` }; } }
+      return iso?{ value:iso }:{ value:null, problem:i18t('mig_mp_not_real_date',{ t }) }; } }
   m=t.match(/^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})/);            // "March 1, 2024"
   if(m){ const mo=MON[m[1].slice(0,3).toLowerCase()];
     if(mo){ const iso=migValidDate(+m[3],mo,+m[2]);
-      return iso?{ value:iso }:{ value:null, problem:`"${t}" is not a real date` }; } }
-  return { value:null, problem:`"${t}" is not a date HaTi can read` };
+      return iso?{ value:iso }:{ value:null, problem:i18t('mig_mp_not_real_date',{ t }) }; } }
+  return { value:null, problem:i18t('mig_mp_not_a_date',{ t }) };
 }
 
 /* ---------- money ----------
@@ -176,13 +176,13 @@ function migParseValue(v){
              .trim()
              .toLowerCase();
   const m=/^(-?\d+(?:\.\d+)?)([a-z]*)$/.exec(t);
-  if(!m) return { value:0, problem:`"${raw}" is not a number HaTi can read` };
+  if(!m) return { value:0, problem:i18t('mig_mp_not_a_number',{ t:raw }) };
   const suffix=m[2];
   if(suffix && !(suffix in VALUE_MULT))
-    return { value:0, problem:`"${raw}" — HaTi does not recognise "${suffix}" as a multiplier` };
+    return { value:0, problem:i18t('mig_mp_bad_mult',{ t:raw, suffix }) };
   const n=Number(m[1])*(suffix?VALUE_MULT[suffix]:1);
-  if(!Number.isFinite(n)) return { value:0, problem:`"${raw}" is not a number HaTi can read` };
-  if(n<0) return { value:0, problem:`"${raw}" is negative` };
+  if(!Number.isFinite(n)) return { value:0, problem:i18t('mig_mp_not_a_number',{ t:raw }) };
+  if(n<0) return { value:0, problem:i18t('mig_mp_negative',{ t:raw }) };
   return { value:n };
 }
 function migParseStatus(v){
@@ -221,12 +221,12 @@ async function migLoadManifest(file){
   const problems=[];
   M.manifest=body.map((r,i)=>{
     const g=k=>map[k]!=null?String(r[map[k]]||'').trim():'';
-    const label=g('file')||g('name')||`row ${i+2}`;
+    const label=g('file')||g('name')||i18t('mig_mp_row',{ n:i+2 });
     const note=(field,p)=>{ if(p) problems.push({ row:i+2, label, field, message:p }); };
-    const eff=migParseDate(g('effective'),order.order);   note('effective date',eff.problem);
-    const exp=migParseDate(g('expiry'),order.order);      note('expiry date',exp.problem);
-    const sgn=migParseDate(g('signed'),order.order);      note('signed date',sgn.problem);
-    const val=migParseValue(g('value'));                  note('value',val.problem);
+    const eff=migParseDate(g('effective'),order.order);   note(i18t('mig_mp_f_effective'),eff.problem);
+    const exp=migParseDate(g('expiry'),order.order);      note(i18t('mig_mp_f_expiry'),exp.problem);
+    const sgn=migParseDate(g('signed'),order.order);      note(i18t('mig_mp_f_signed'),sgn.problem);
+    const val=migParseValue(g('value'));                  note(i18t('mig_mp_f_value'),val.problem);
     return { file:g('file'), name:g('name'), counterparty:g('counterparty'),
       folder:migParseFolder(g('folder'))||folderFromType(g('type')), type:g('type'),
       status:migParseStatus(g('status')), value:val.value, currency:g('currency'),
@@ -1014,8 +1014,9 @@ async function migImportSheet(file){
     m.confidence=Object.assign({}, m.confidence||{});
     const set=(k,v)=>{ if(v!==''){ m[k]=v; m.confidence[k]='high'; } };
     set('counterparty', g(r,idx.cp)); set('contractType', g(r,idx.type));
-    set('effectiveDate', migParseDate(g(r,idx.eff))||''); set('expiryDate', migParseDate(g(r,idx.exp))||'');
-    const val=migParseValue(g(r,idx.value)); if(val>0){ m.value=val; m.confidence.value='high'; }
+    /* the readers answer { value, problem } (FE22-7): their value is what is kept — a cell they cannot read keeps what stood */
+    set('effectiveDate', migParseDate(g(r,idx.eff)).value||''); set('expiryDate', migParseDate(g(r,idx.exp)).value||'');
+    const val=Number(migParseValue(g(r,idx.value)).value)||0; if(val>0){ m.value=val; m.confidence.value='high'; }
     set('currency', g(r,idx.currency));
     const ren=g(r,idx.renewal).toLowerCase(); if(['auto-renew','fixed','evergreen','unknown'].includes(ren)){ m.renewalType=ren; m.confidence.renewalType='high'; }
     const not=Number(g(r,idx.notice)); if(Number.isFinite(not)&&not>0){ m.noticePeriodDays=not; m.confidence.noticePeriodDays='high'; }
@@ -1420,9 +1421,9 @@ function migNlDropHtml(){
     ${''/* A VALUE THE LIST COULD NOT READ IS SAID, by file and field, and left empty rather than guessed (an absence is
            stated, never guessed) — the old page's warning, kept on P-33's drop page */}
     ${(M.manifestProblems && M.manifestProblems.length) ? `<div class="mig-warn is-amber">
-      <div style="font-weight:var(--w-strong);margin-bottom:var(--s-1)">${M.manifestProblems.length} value${M.manifestProblems.length === 1 ? '' : 's'} in the manifest could not be read — those cells were left empty rather than guessed:</div>
+      <div style="font-weight:var(--w-strong);margin-bottom:var(--s-1)">${i18tn('mig_mp_head', M.manifestProblems.length, { n:M.manifestProblems.length })}</div>
       <ul style="margin:0;padding-left:var(--s-4);line-height:1.6">${M.manifestProblems.slice(0, 12).map(p => `<li><strong>${migEsc(p.label)}</strong> · ${migEsc(p.field)}: ${migEsc(p.message)}</li>`).join('')}</ul>
-      ${M.manifestProblems.length > 12 ? `<div style="margin-top:var(--s-1)">…and ${M.manifestProblems.length - 12} more.</div>` : ''}
+      ${M.manifestProblems.length > 12 ? `<div style="margin-top:var(--s-1)">${i18t('mig_mp_more', { n:M.manifestProblems.length - 12 })}</div>` : ''}
     </div>` : ''}
   </section>`;
 }
@@ -1455,9 +1456,9 @@ function migDropCardHtml(){
     ${M.manifestError ? `<div class="mig-warn is-ruby"><strong>${migEsc(M.manifestError.name)}</strong> was not loaded — ${migEsc(M.manifestError.reason)}.${M.manifest ? ` Still using <strong>${migEsc(M.manifestName)}</strong>.` : ''}</div>` : ''}
     ${M.manifest ? `<div class="mig-warn is-steel">${i18t('mig_manifest')} <strong>${migEsc(M.manifestName)}</strong> loaded — ${M.manifest.length} rows. Files are matched by filename; manifest details (counterparty, dates, value, stream, status) take precedence over extraction.${M.manifestDateOrder && !M.manifestDateOrder.proven ? ` Slashed dates are being read as <strong>${M.manifestDateOrder.order === 'mdy' ? 'month/day/year' : 'day/month/year'}</strong>${M.manifestDateOrder.conflict ? ' — this file contains both orders, so check them' : ' (nothing in the file settles it either way)'}.` : ''} The manifest lives in this session only — re-load it after a refresh to re-run reconciliation.</div>` : ''}
     ${(M.manifestProblems && M.manifestProblems.length) ? `<div class="mig-warn is-amber">
-      <div style="font-weight:var(--w-strong);margin-bottom:var(--s-1)">${M.manifestProblems.length} value${M.manifestProblems.length === 1 ? '' : 's'} in the manifest could not be read — those cells were left empty rather than guessed:</div>
+      <div style="font-weight:var(--w-strong);margin-bottom:var(--s-1)">${i18tn('mig_mp_head', M.manifestProblems.length, { n:M.manifestProblems.length })}</div>
       <ul style="margin:0;padding-left:var(--s-4);line-height:1.6">${M.manifestProblems.slice(0, 12).map(p => `<li><strong>${migEsc(p.label)}</strong> · ${migEsc(p.field)}: ${migEsc(p.message)}</li>`).join('')}</ul>
-      ${M.manifestProblems.length > 12 ? `<div style="margin-top:var(--s-1)">…and ${M.manifestProblems.length - 12} more.</div>` : ''}
+      ${M.manifestProblems.length > 12 ? `<div style="margin-top:var(--s-1)">${i18t('mig_mp_more', { n:M.manifestProblems.length - 12 })}</div>` : ''}
     </div>` : ''}
   </section>`;
 }
