@@ -27,6 +27,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - f170, f176, f901, f544, amendment-journey, amendment-blanks-and-clauses, menu-and-amend verify.
 - Amend L+S and Dossier L+S (22 Nov 2026): f1153 (6 = start from today's deal, 23 Nov), dossier-and-amend-ls-verify (7); re-pointed in place f1065 (2), f1088 (1), f731 (8).
 - An amendment is approved on its value (23 Nov 2026): f1192 (page + server readers).
+- Deep Check round 18 (30 Nov 2026): f1318-deep-check-r18-amendments (red at the parent 5 of 5) — the creator asks amendmentShutWhy, the currency carried and the amended value in it, a served notice server-stamped, one notice-as-amended reading (page and the five server sweeps); with f324, f901, f544, f320, f219, f587, f943.
 - Tell Jambo the change (23 Nov 2026): f1187 (1–7); dossier-and-amend-ls-verify 2 (the pop-up first), 2b (steps in order), 8a–8f (the Jambo way, a stand-in answer); re-pointed in place menu-and-amend 5b (the manual link), round5-new-look 7 (`pdAmendOpen(id,{manual:true})`).
 
 ## THE UPLOAD

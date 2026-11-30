@@ -81,7 +81,7 @@ function ov2Model(c, opts){
   const end = _ov2D((typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : c.expiry);
   let rw = null; try { rw = (typeof renewalWindow === 'function') ? renewalWindow(c) : null; } catch (_){ rw = null; }
   const auto = ((c.metadata || {}).renewalType) === 'auto-renew';
-  const notice = Number((c.metadata || {}).noticePeriodDays) || 0;
+  const notice = (typeof renewalNoticeOf === 'function') ? renewalNoticeOf(c) : (Number((c.metadata || {}).noticePeriodDays) || 0);   /* as amended (R18-4) */
   const noticeBy = end && notice ? _ov2Add(end, -notice) : (rw && _ov2D(rw.decideBy)) || null;
   const first = [signed, start, today].filter(Boolean).reduce((a, b) => (b < a ? b : a));
   const t0 = _ov2Add(first, -14);

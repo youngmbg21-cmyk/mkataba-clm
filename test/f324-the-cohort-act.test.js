@@ -179,6 +179,8 @@ describe('f324 (4) "SENT" MUST MEAN SENT — the amendment row is worded to the 
   test('4c the typed wording lands in the draft, as ONE paragraph, escaped', () => {
     const w = world({ family:true });
     const parent = w.getContract('MK-1');
+    /* a SIGNED agreement: the one creator refuses a draft (Deep Check R18-1); this book's 'Executed' is no status HaTi writes */
+    parent.status = 'Signed'; parent.hash = 'h';
     const r = w.createAmendment(parent, { relation:'amendment', says:'Price <b>up</b> & away' });
     assert.ok(r.contract, r.error || 'should have minted');
     const body = r.contract.redlineText;

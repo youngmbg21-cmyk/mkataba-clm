@@ -5880,7 +5880,7 @@ function ktReadValue(c,key){
      not touched; editing still writes this agreement's own figure. */
   const _amFrom=(k)=>{ const e=window.effectiveTerm?effectiveTerm(c,k):null; return (e&&e.from)?e:null; };
   const _amTag=e=>` <span class="kt-from" style="font-family:var(--font-body);font-size:var(--t-label);color:var(--accent-ink)">${esc(i18t('ct_from_doc',{ref:window.contractRef?contractRef(e.from):e.from.id}))}</span>`;
-  if(key==='value'){ const e=_amFrom('value'); if(e&&isMonetary(c)) return `<span style="font-family:var(--font-mono)">${esc(window.fmtMoneyOf?fmtMoneyOf({...c,value:e.v}):fmtMoney(e.v))}</span>${_amTag(e)}`; }
+  if(key==='value'){ const e=_amFrom('value'); if(e&&isMonetary(c)) return `<span style="font-family:var(--font-mono)">${esc(window.fmtMoneyOf?fmtMoneyOf(window.effectiveValueView?effectiveValueView(c):{...c,value:e.v}):fmtMoney(e.v))}</span>${_amTag(e)}`; }
   if(key==='notice'){ const e=_amFrom('notice'); if(e) return `<span style="font-family:var(--font-mono)">${i18tn('ct_notice_n_days',e.v,{n:e.v})}</span>${_amTag(e)}`; }
   if(key==='value') return `<span style="font-family:var(--font-mono)">${isMonetary(c)?(c.value?(window.fmtMoneyOf?fmtMoneyOf(c):fmtMoney(c.value)):dash):`<span class="kt-none">${i18t('ct_non_monetary')}</span>`}</span>`;
   if(key==='effDate') return day(c.fields&&c.fields.effDate);
@@ -6890,7 +6890,7 @@ function ovMapWorst(list){ return list.some(x=>x.st==='r')?'r':list.some(x=>x.st
 function ovMapRenewal(c){
   const m=(c&&c.metadata)||{};
   const end=String((typeof effectiveExpiry==='function'?effectiveExpiry(c):null)||m.expiryDate||c.expiry||'').slice(0,10);
-  const notice=Number(m.noticePeriodDays)||0;
+  const notice=(typeof renewalNoticeOf==='function')?renewalNoticeOf(c):(Number(m.noticePeriodDays)||0);   /* as amended, beside the amended end (R18-4) */
   const type=String(m.renewalType||'').trim();
   let by='', rw=null;
   try{ rw=(typeof renewalWindow==='function')?renewalWindow(c):null; if(rw&&rw.decideBy) by=String(rw.decideBy).slice(0,10); }catch(_){}
