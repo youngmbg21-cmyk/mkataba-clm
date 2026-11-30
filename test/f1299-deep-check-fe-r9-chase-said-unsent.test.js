@@ -51,7 +51,7 @@ test('FE-R9 a firmer chase never claims an earlier letter the record does not ho
 });
 
 /* DECIDED (owner, 30 Nov 2026, "use your recommendations"): a duty is marked Chased only when the email left — the
-   page takes the route's stamp, never its own, on a server (f1300 drives the route). */
+   page takes the route's stamp, never its own, on a server (f1301 drives the route). */
 test('FE-R9 the page stamps "Chased" only once the route says the mail went', () => {
   const OB = fs.readFileSync(path.join(__dirname, '..', 'js', 'obligations.js'), 'utf8');
   const at = OB.indexOf('async function obligationChase(');

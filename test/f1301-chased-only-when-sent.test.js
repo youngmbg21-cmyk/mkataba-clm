@@ -1,4 +1,4 @@
-/* f1300 — A DUTY IS "CHASED" ONLY WHEN THE CHASE EMAIL REALLY LEAVES (owner's ruling, 30 Nov 2026, Deep Check round 9's
+/* f1301 — A DUTY IS "CHASED" ONLY WHEN THE CHASE EMAIL REALLY LEAVES (owner's ruling, 30 Nov 2026, Deep Check round 9's
    open question, "use your recommendations"; replaces 29 Aug 2026's "the record is written whatever the mail does").
    The chase route stamps chasedAt/chasedBy (and chaseMailedAt) once the provider took the mail and writes "Chased" in
    History; a refused chase, or one with no address, is said in History as NOT sent and leaves the duty unchased.
@@ -14,7 +14,7 @@ const chase = id => W.unrestricted.raw('/api/contracts/' + id + '/chase', { meth
 const dutyOf = async id => (await S.get(W.admin, id))[0].obligations.find(o => o.id === 'ob-cert');
 const lines = async id => (await S.trail(W, id)).filter(a => a && a.action === 'Obligation').map(a => a.detail);
 
-test('f1300 (1) a chase the provider took marks the duty Chased, by the person who pressed, and says it in History', async () => {
+test('f1301 (1) a chase the provider took marks the duty Chased, by the person who pressed, and says it in History', async () => {
   const id = 'MK-F1300A';
   await S.make(W, id, [], { counterpartyEmail: 'grace@client.co.ke', obligations: [duty] });
   h.mail.setMode('ok');
@@ -26,7 +26,7 @@ test('f1300 (1) a chase the provider took marks the duty Chased, by the person w
   assert.ok((await lines(id)).some(l => /^Chased: Deliver the insurance certificate — emailed to grace@client\.co\.ke/.test(l)));
 });
 
-test('f1300 (2) a refused chase leaves the duty unchased and says in History that it did not go', async () => {
+test('f1301 (2) a refused chase leaves the duty unchased and says in History that it did not go', async () => {
   const id = 'MK-F1300B';
   await S.make(W, id, [], { counterpartyEmail: 'grace@client.co.ke', obligations: [duty] });
   h.mail.setMode('refuse');
@@ -39,7 +39,7 @@ test('f1300 (2) a refused chase leaves the duty unchased and says in History tha
   assert.ok(r.json.trailLine, 'the page is handed the same line');
 });
 
-test('f1300 (3) a chase with no address on file is said in History, the duty unchased', async () => {
+test('f1301 (3) a chase with no address on file is said in History, the duty unchased', async () => {
   const id = 'MK-F1300C';
   await S.make(W, id, [], { obligations: [duty] });
   const r = await chase(id);
