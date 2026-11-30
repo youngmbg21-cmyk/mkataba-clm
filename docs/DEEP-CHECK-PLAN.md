@@ -114,7 +114,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 12 | Filing a change | The one funnel; guards; one proposal on the table; counters on top | THE MAP — HOW CHANGES GET FILED; ONE PROPOSAL; THE LAYERED REDLINE | ☑ 30 Nov 2026 (auto pilot, PR #N) |
+| 12 | Filing a change | The one funnel; guards; one proposal on the table; counters on top | THE MAP — HOW CHANGES GET FILED; ONE PROPOSAL; THE LAYERED REDLINE | ☑ 30 Nov 2026 (auto pilot, PR #1107) |
 | 13 | The desk, seats and locks | Lead, contributor, reader; taking turns; follow me; who is in the room | THE NEGOTIATION DESK; THE SEAT DECIDES; TAKE IT IN TURNS; FOLLOW ME; WHO IS IN THE ROOM | ☐ |
 | 14 | Redlines and the clause editor | The changes column, the ladder, the editor, accept / reject / counter | NEGOTIATE; THE TRACKED-CHANGES COLUMN; THE CLAUSE PANEL AND THE LADDER; EDIT WITH COPILOT | ☐ |
 | 15 | Notes and live conversations | Notes, rooms, mentions, likes, live pings, edit/delete rules | NOTES AND COMMENTS | ☐ |
