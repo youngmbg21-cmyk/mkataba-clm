@@ -1426,6 +1426,54 @@ function deskFilingIsSuggestion(c, side){
   if (deskIsLead(c, me)) return false;
   return deskHasSeat(c, me);
 }
+/* ---- WHICH LIVE CHANGE A FILING MAY REVISE IN PLACE (Deep Check R14-2, R14-3, 30 Nov 2026) ----
+   The funnel folds a filing into our live change on the same clause in the same round. With the desk rule on, that
+   fold belongs to the seat:
+     - the LEAD revises their own draft (an open suggestion only where nothing else stands - then it stays the
+       contributor's, waiting to be adopted);
+     - a CONTRIBUTOR revises only their own open suggestion, or a change handed to them for review - never the lead's
+       draft nor a colleague's suggestion: their wording files as a suggestion of its own beside it (R14-3). A proposed
+       new clause has one slot, so another's is refused with the reason (`dk_sg_not_yours`);
+     - a colleague whose only seat is an OPEN REVIEW corrects only the changes handed to them (R13-3's narrow reading,
+       which the server keeps): anything else is refused with the reason (`dk_review_seat_only`) - never filed for the
+       server to turn away (R14-2).
+   `cands` are the funnel's live changes on the slot, oldest first. Answers { live } or { refuse: key }. The rule off,
+   no desk, nobody signed in, their own page: the first, exactly as before. */
+function deskFoldOf(c, side, cands){
+  const L = Array.isArray(cands) ? cands : [];
+  const first = L[0] || null;
+  if (side !== 'owner' || !deskEnforced() || !deskIsOpen(c)) return { live: first };
+  if (typeof window !== 'undefined' && window.PORTAL_MODE) return { live: first };
+  const me = _dkMe();
+  if (!me || !me.id) return { live: first };
+  let handed = null;
+  try{ handed = (typeof window.reviewMyChangeIds === 'function') ? reviewMyChangeIds(c, me) : null; }catch(_){ handed = null; }
+  const isHanded = x => !!(handed && handed.has(String(x.id)));
+  if (deskIsLead(c, me)) return { live: L.find(x => !deskSuggestionOpen(x)) || first };
+  if (!deskIsMember(c, me)){
+    if (!deskReviewSeat(c, me)) return { live: first };     // a reader: the desk's own refusal stands before this
+    const live = L.find(isHanded);
+    return live ? { live } : { refuse: 'dk_review_seat_only' };
+  }
+  const mine = x => { const g = deskSuggestionOpen(x) ? deskSuggestion(x) : null; return !!(g && String(g.byId || '') === String(me.id)); };
+  const live = L.find(x => mine(x) || isHanded(x)) || null;
+  if (!live && L.some(x => x && x.changeType === 'insertClause')) return { refuse: 'dk_sg_not_yours' };
+  return { live };
+}
+/* the review seat's refusal for a clause, or null - the clause editor's door asks it before it opens (R14-2) */
+function deskReviewSeatRefusal(c, clauseId, u){
+  if (!deskEnforced() || !deskIsOpen(c)) return null;
+  if (typeof window !== 'undefined' && window.PORTAL_MODE) return null;
+  const me = u || _dkMe();
+  if (!me || deskIsMember(c, me) || !deskReviewSeat(c, me)) return null;
+  let handed = null;
+  try{ handed = (typeof window.reviewMyChangeIds === 'function') ? reviewMyChangeIds(c, me) : null; }catch(_){ handed = null; }
+  const ok = clauseId != null && (Array.isArray(c && c.changes) ? c.changes : []).some(x => x && handed && handed.has(String(x.id))
+    && x.status === 'pending' && !x.withdrawn && String(x.clauseId) === String(clauseId));
+  if (ok) return null;
+  const lead = deskLead(c) || { name: '' };
+  return i18t('dk_review_seat_only', { who: lead.name });
+}
 function deskStampOnFile(c, side, ch){
   if (!ch) return null;
   if (!deskFilingIsSuggestion(c, side)) return null;
@@ -1584,7 +1632,7 @@ Object.assign(window, {
      about a bank holiday the day one of them is changed. */
   deskWorkingDaysBetween: _dkWorkingDaysBetween,
   /* THE SEAT DECIDES (4 Oct 2026). */
-  deskSuggestion, deskSuggestionOpen, deskSuggestedIds, deskStampOnFile, deskFilingIsSuggestion,
+  deskSuggestion, deskSuggestionOpen, deskSuggestedIds, deskStampOnFile, deskFilingIsSuggestion, deskFoldOf, deskReviewSeatRefusal,
   deskMayRuleSuggestion, deskAdoptSuggestion, deskReturnSuggestion,
   deskSuggestionsFor, deskSuggestionsBackTo, deskSuggestionSay,
   deskCardSuggestHtml, deskSuggestionCountSay,

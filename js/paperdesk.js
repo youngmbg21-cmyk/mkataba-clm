@@ -9313,6 +9313,10 @@ function pd2RedNotes(c, cv){
   /* the other side by its first word, as the drawing names them ("Parcelway") */
   const E = _pdE, out = [], cp = String(c.counterparty || '').trim().split(/\s+/)[0] || '';
   const L = (Array.isArray(c.changes) ? c.changes : []).filter(ch => ch && ch.authorSide === 'counterparty' && ch.status === 'pending' && !ch.withdrawn && !ch.superseded);
+  /* ANSWERING THEM IS THE LEAD'S ACT (Deep Check R14-4, 30 Nov 2026): Counter and Reject are offered only to who may
+     answer their round (negoMayAnswer) — the row's own verbs are held from a desk reader and a contributor, so these
+     pressed a button that was not drawn, or filed what the funnel refuses. Their reason stays: it is reading. */
+  let mayAnswer = true; try { mayAnswer = (typeof window.negoMayAnswer === 'function') ? !!window.negoMayAnswer(c) : true; } catch (_){ mayAnswer = true; }
   L.forEach(ch => {
     const dot = cv.querySelector(`[data-rl-pt="${CSS.escape(String(ch.id))}"]`) || null;
     const n = dot ? String(dot.firstChild && dot.firstChild.nodeValue || '').trim() : '';
@@ -9329,9 +9333,9 @@ function pd2RedNotes(c, cv){
         : _pdT(O.op === '<=' ? 'pd2_rn_std_most' : 'pd2_rn_std_least', { ours: `${fig(O.ours)} ${O.unit}`.trim(), lim: fig(O.lim) })) : '';
     const w = [std || (R && R.why), M && M.line ? String(M.line).replace(/<[^>]*>/g, '') : ''].filter(Boolean).join(' ');
     const why = (typeof negoReasonOf === 'function') ? String(negoReasonOf(ch) || '').trim() : String(ch.why || '').trim();
-    const acts = [O && O.at != null ? `<button type="button" class="ui-link" data-rl-1p-counter="${E(ch.id)}" data-rl-1p-at="${O.at}">${E(_pdT('rl_1p_counter', { v: fig(O.at) }))}</button>` : '',
+    const acts = [mayAnswer && O && O.at != null ? `<button type="button" class="ui-link" data-rl-1p-counter="${E(ch.id)}" data-rl-1p-at="${O.at}">${E(_pdT('rl_1p_counter', { v: fig(O.at) }))}</button>` : '',
       why ? `<button type="button" class="ui-link" data-pd2-why aria-expanded="false">${E(_pdT('pd2_rn_reason'))}</button>`
-        : `<button type="button" class="ui-link" data-pd2-go="press" data-pd2-key="${E('[data-nego-reject="' + ch.id + '"]')}">${E(_pdT('pd2_rn_reject'))}</button>`].filter(Boolean).join(' · ')
+        : mayAnswer ? `<button type="button" class="ui-link" data-pd2-go="press" data-pd2-key="${E('[data-nego-reject="' + ch.id + '"]')}">${E(_pdT('pd2_rn_reject'))}</button>` : ''].filter(Boolean).join(' · ')
       + (why ? `<span class="pd2-mn-why" hidden>“${E(why)}”</span>` : '');
     const at = dot ? { el: dot } : null;
     out.push({ tone: 'ask', n, k, w, acts, hit: at, at: { sel: `[data-nego-card-anchor~="${CSS.escape(String(ch.id))}"]` } });

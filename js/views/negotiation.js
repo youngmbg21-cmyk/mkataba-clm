@@ -3687,8 +3687,9 @@ async function negoAiPropose(c, ctx){
          nothing, so a suggestion the funnel turned away left the reader with
          a button that simply came back. The funnel's other guards say their
          own sentence; the one that is silent is "nothing changed". */
+      /* …and ONCE (Deep Check R14-1): the funnel's real reason where it refused, said only if it did not draw it */
       if (!ch){ btn.disabled = false; btn.textContent = i18t('ng_apply_redline');
-        if (window.toast) toast(i18t('ng_wording_matches'), 'warn'); return; }
+        if (window.negoRefusalSay) negoRefusalSay(i18t('ng_wording_matches')); else if (window.toast) toast(i18t('ng_wording_matches'), 'warn'); return; }
       if (opts.persist !== false && window.persist) persist(c);
       if (window.toast) toast(i18t('ng_ai_filed', { id: ch.id }), 'ok');
       pop.remove();
@@ -4035,9 +4036,11 @@ function wireNegotiationTab(c, opts = {}){
        the fallback, but a caller with a bar to write on says it there —
        "nothing filed" delivered off-screen is how a live button reads as a
        dead one (the fault that opened the formatting-only work order). */
+    /* ONE REFUSAL, ONE MESSAGE (Deep Check R14-1): the funnel's real reason (said once), else the door's "nothing changed" */
     if (!ch){
-      if (typeof onNothing === 'function') onNothing();
-      else if (window.toast) toast(i18t('ng_nothing_changed_no_fp'), 'warn');
+      const said = window.negoRefusalSay ? negoRefusalSay(typeof onNothing === 'function' ? null : i18t('ng_nothing_changed_no_fp'))
+        : { said: '', refused: false };
+      if (typeof onNothing === 'function') onNothing(said);
       return;
     }
     _negoActive = ch.id;
@@ -4138,7 +4141,8 @@ function wireNegotiationTab(c, opts = {}){
         ? await add(c, { headingText: heading, bodyHtml: body, afterClauseId: after || null }, bag)
         : await negoInsertClause(c, after || null, { headingText: heading, bodyHtml: body }, bag);
       if (!ch){
-        if (window.toast) toast(bag.refused ? bag.refused.message : i18t('ng_clause_not_inserted'), 'err');
+        if (window.negoRefusalSay) negoRefusalSay(i18t('ng_clause_not_inserted'), { bag, kind: 'err' });
+        else if (window.toast) toast(bag.refused ? bag.refused.message : i18t('ng_clause_not_inserted'), 'err');
         return;
       }
       _negoActive = ch.id;
@@ -4646,11 +4650,12 @@ function wireNegotiationTab(c, opts = {}){
         /* Nothing changed — neither words nor formatting. Said IN the bar,
            beside the button that was pressed: the toast alone made File
            change read as broken (formatting-only work order, FO-5). */
-        () => {
+        r => {
           let n = bar.querySelector('.nego-nofile');
           if (!n){ n = document.createElement('span'); n.className = 'nego-nofile'; bar.appendChild(n); }
-          n.textContent = i18t('ng_nothing_changed_inline');
-          if (window.toast) toast(i18t('ng_nothing_changed_no_fp'), 'warn');
+          /* a refusal is said in the bar as itself, never as "nothing changed" (Deep Check R14-1) */
+          n.textContent = (r && r.refused) ? r.said : i18t('ng_nothing_changed_inline');
+          if (!(r && r.refused) && window.toast) toast(i18t('ng_nothing_changed_no_fp'), 'warn');
         });
     };
     /* ---- THE SPELL CHECK STANDS AT THIS SAVE TOO (28 Sep 2026) ----
@@ -15746,7 +15751,7 @@ async function rlOpenPlaybookReview(c, again){
     let ch = null;
     try{ ch = await rlFilePlaybookProposal(c, it, wordingOf(it), bag); }
     catch(e){ if (window.toast) toast(i18t('ng_could_not_file') + ((e && e.message) || e), 'err'); b.disabled = false; return; }
-    if (!ch){ if (window.toast) toast(i18t('ng_proposal_not_filed'), 'err'); b.disabled = false; return; }
+    if (!ch){ if (window.negoRefusalSay) negoRefusalSay(i18t('ng_proposal_not_filed'), { bag, kind: 'err' }); else if (window.toast) toast(i18t('ng_proposal_not_filed'), 'err'); b.disabled = false; return; }
     if (window.persist) persist(c);
     settle(i, `Filed as #${_ne(ch.id)} &#10003;`, 'var(--st-green-fg,#047857)');
     /* Every row still open is asked again: a clause just filed may be the one
@@ -19560,8 +19565,8 @@ async function rlInlineSave(){
   _rlInlineBusy = false;
   if (err){ if (window.toast) toast(i18t('ce_file_failed', { why: (err && err.message) || String(err) }), 'err'); return null; }
   if (!ch){
-    const why = fo.refused ? String(fo.refused.message || fo.refused) : i18t('ng_nothing_changed_no_fp');
-    if (window.toast) toast(why, 'warn');
+    if (window.negoRefusalSay) negoRefusalSay(i18t('ng_nothing_changed_no_fp'), { bag: fo });
+    else if (window.toast) toast(i18t('ng_nothing_changed_no_fp'), 'warn');
     return null;
   }
   rlInlineEnd(false);
@@ -22899,7 +22904,7 @@ async function rlOnePressCounter(cid, chId, at){
   let out = null;
   try { out = await negoEditClause(c, ch.clauseId, html, { side: 'owner', onTop: ch.id }); }
   catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return false; }
-  if (!out){ if (typeof toast === 'function') toast(i18t('ng_nothing_changed_no_fp'), 'warn'); return false; }
+  if (!out){ if (typeof window.negoRefusalSay === 'function') negoRefusalSay(i18t('ng_nothing_changed_no_fp')); else if (typeof toast === 'function') toast(i18t('ng_nothing_changed_no_fp'), 'warn'); return false; }
   if (typeof persist === 'function') persist(c);
   if (typeof toast === 'function') toast(i18t('rl_1p_filed', { v: `${O.at} ${O.unit}`.trim() }), 'ok');
   if (typeof window.pdRedRepaint === 'function') try { window.pdRedRepaint(); } catch (_) {}

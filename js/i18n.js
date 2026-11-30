@@ -22500,6 +22500,8 @@ const STRINGS = {
     dk_set_detail: 'Whoever first works a contract becomes its lead and can add contributors. Contributors write and correct redlines; only the lead sends anything to the counterparty. Everyone else keeps full read access to the document, the redlines and the history, and can ask the lead to add them. Contracts nobody has started negotiating are unaffected.',
     dk_set_saved: 'Saved.',
     dk_block_redline: 'You are not on this negotiation. {who} leads it — ask them to add you.',
+    dk_review_seat_only: 'You were asked to review only the changes handed to you. To redline anything else, ask {who} to add you to this negotiation.',
+    dk_sg_not_yours: 'This new clause is a colleague\'s unsent draft — only they or {who} can change it. Leave them a note instead.',
     /* ---- THE SEAT DECIDES (4 Oct 2026) ---- */
     /* ---- WHO IS IN THE ROOM (idea 5, 4 Oct 2026) ---- */
     pz_here_one: '1 colleague has this open',
@@ -51336,6 +51338,8 @@ const STRINGS = {
     dk_set_detail: 'Den som först arbetar med ett avtal blir dess ledare och kan lägga till bidragsgivare. Bidragsgivare skriver och rättar ändringar; bara ledaren skickar något till motparten. Alla andra behåller full läsbehörighet till dokumentet, ändringarna och historiken, och kan be ledaren om att bli tillagda. Avtal där ingen har påbörjat en förhandling påverkas inte.',
     dk_set_saved: 'Sparat.',
     dk_block_redline: 'Du sitter inte vid den här förhandlingen. {who} leder den — be dem lägga till dig.',
+    dk_review_seat_only: 'Du ombads granska bara de ändringar du fick. För att redigera något annat, be {who} lägga till dig i förhandlingen.',
+    dk_sg_not_yours: 'Den nya klausulen är en kollegas osända utkast — bara de eller {who} kan ändra den. Lämna en anteckning i stället.',
     pz_here_one: '1 kollega har det här öppet',
     pz_follow: '{who} läser {where} nu. Tryck för att be {first} följa dig: när de tillåter det går deras sida dit du läser och öppnar de ändringskort du öppnar.',
     pz_follow_open: '{who} har det här avtalet öppet nu. Tryck för att be {first} följa dig: när de tillåter det går deras sida dit du läser och öppnar de ändringskort du öppnar.',
