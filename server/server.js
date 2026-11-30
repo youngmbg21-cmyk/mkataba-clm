@@ -19083,11 +19083,9 @@ async function srvDistributeTo(c, recipients, appUrl) {
     const external = r.party === 'counterparty' || r.party === 'external';
     let door = external ? '' : appUrl;
     if (external) {
-      const own = db.prepare(`SELECT token FROM shares
-        WHERE contract_id=? AND revoked_at IS NULL AND LOWER(COALESCE(recipient_email,''))=?
-        ORDER BY created_at DESC LIMIT 1`).get(c.id, email.toLowerCase());
-      if (own && !shareExpired(db.prepare('SELECT * FROM shares WHERE token=?').get(own.token)))
-        door = `${appUrl}#share=${own.token}`;
+      /* their own link (R10-5), written the one way their page reads a server link (#share=t:…, R10-6) */
+      const own = srvTheirLinkFor(c.id, email);
+      if (own) door = `${String(appUrl || '').replace(/\/+$/, '')}/#share=t:${own.token}`;
     }
     const doorLine = door
       ? (external ? `Your copy of the signed contract:\n${door}\n\n` : `Open it in HaTi:\n${door}\n\n`)
@@ -20058,10 +20056,8 @@ function srvChaseMail(req, c, o, to, { firm = false } = {}) {
      the standing one where there is one — and where there is none it says
      nothing, because a button that leads nowhere is worse than no button. The
      launch audit closed this exact class once already. */
-  const st = db.prepare(
-    `SELECT token FROM shares WHERE contract_id=? AND revoked_at IS NULL AND durable=1
-       AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 1`
-  ).get(c.id, new Date().toISOString());
+  /* THEIR OWN link, by the address this letter goes to (Deep Check R10-5) */
+  const st = srvTheirLinkFor(c.id, to);
   const link = st && st.token ? shareUrl(req, st.token) : '';
   /* THE WORDS ARE js/sharemail.js's (round 23's gaps, 18 Oct 2026): the
      Counter's Look draws this letter from the same builder. It is signed by
@@ -20209,11 +20205,6 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
   const note = clean(b.note).slice(0, 600);
   const chId = clean(b.changeId).slice(0, 40);
   const appUrl = contractUrl(req, req.params.id, 'redline');
-  const st = db.prepare(
-    `SELECT token FROM shares WHERE contract_id=? AND revoked_at IS NULL AND durable=1
-       AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 1`
-  ).get(req.params.id, new Date().toISOString());
-  const shareLink = st && st.token ? shareUrl(req, st.token) : '';
   /* The other side, off the STORED record: the signing route names them with
      their own row ids, and the contact on the contract is the fallback the
      picker itself falls back to. */
@@ -20238,7 +20229,9 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
       to = String((r2 && r2.email) || '').trim();
       if (!to && key && key === cpName) to = String(c.counterpartyEmail || '').trim();
       name = (r2 && r2.name) || p.name;
-      link = shareLink; inside = false;
+      /* THEIR OWN link, by their address — never the contract's newest, whoever it was made for (R10-5) */
+      const own = srvTheirLinkFor(req.params.id, to);
+      link = own ? shareUrl(req, own.token) : ''; inside = false;
       if (!r2 && key !== cpName){ skipped.push({ id: p.id, name: p.name, why: 'unknown' }); continue; }
     }
     if (!/.+@.+\..+/.test(to)){ skipped.push({ id: p.id, name, why: 'no-address' }); continue; }
@@ -21894,6 +21887,23 @@ const appUrlWarn = () => {
 const shareUrl = (req, token) =>
   (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/#share=t:' + token;
 const shareExpired = s => !!(s.expires_at && Date.parse(s.expires_at) < Date.now());
+/* ---- THEIR OWN LINK, OR NONE (Deep Check R10-5, 30 Nov 2026) ----
+   A mail to somebody on the other side carries the link THEY hold: the newest live link made for their address on
+   this contract (a standing one first), never the contract's newest link whoever it was made for — that was another
+   guest's (whose code they cannot answer), another party's room, or an adviser's. No link of theirs = no link. A
+   status page never stands in for it. One reading for every mail that hands the other side their door. */
+function srvTheirLinkFor(contractId, email) {
+  const em = String(email || '').trim().toLowerCase();
+  if (!contractId || !/.+@.+\..+/.test(em)) return null;
+  const rows = db.prepare(`SELECT * FROM shares WHERE contract_id=? AND revoked_at IS NULL
+      AND LOWER(COALESCE(recipient_email,''))=? ORDER BY durable DESC, created_at DESC LIMIT 20`).all(String(contractId), em);
+  /* …nor a signing link still held for its turn: that one goes out by itself when the turn comes (R9-3) */
+  const heldForTurn = s => sharePurposeOf(s) === 'sign' && s.signer_id && !s.response
+    && (() => { try { const t = signerTurn(s.contract_id, s.signer_id); return !t.ok && t.reason === 'awaiting'; } catch (_) { return false; } })();
+  const live = rows.filter(s => !shareExpired(s) && !shareIsStatus(s) && !heldForTurn(s));
+  /* one they can answer through first (negotiate, sign, advise); a read-only copy only where it is all they hold */
+  return live.find(s => !shareIsReadOnly(s)) || live[0] || null;
+}
 function shareState(s) {
   if (s.revoked_at) return 'revoked';
   // A durable link's answers do not close it — it is still the live channel to
@@ -23718,6 +23728,26 @@ function shareDoorOtpOk(token, t) {
   return !!want && want.length === got.length
     && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(got));
 }
+/* ---- THE CODE IS ASKED ON EVERY DOOR A LINK OPENS, NOT ONLY THE FIRST (Deep Check R10-1 … R10-4, 30 Nov 2026) ----
+   The contract's own route asked it, and the note routes, the answer route, the form and "make a reading copy" did
+   not: a forwarded holder, refused the contract, wrote notes and answers in the guest's name, read the room back,
+   and minted a codeless reading copy. ONE QUESTION, asked by every public route on a link, after "is it dead".
+   The proof rides as the X-Hati-Ticket header (the page's one api() sends it on every call to its link), ?t= on a
+   plain link or a stream, or `t` in a body. `also` is a proof the route's own body carries (the signature's verify). */
+const shareTicketOf = req => {
+  const h = req && typeof req.get === 'function' ? req.get('x-hati-ticket') : '';
+  const q = req && req.query && typeof req.query.t === 'string' ? req.query.t : '';
+  const b = req && req.body && typeof req.body.t === 'string' ? req.body.t : '';
+  return String(h || q || b || '');
+};
+function refuseIfCodeOwed(s, req, res, opts) {
+  if (!shareNeedsCode(s)) return false;
+  if (shareDoorOtpOk(s.token, shareTicketOf(req))) return false;
+  if (opts && opts.also && shareDoorOtpOk(s.token, String(opts.also))) return false;
+  res.status(401).json({ error: opts && opts.answer ? 'Check it is you before answering.' : 'Check it is you before this opens.',
+    needsCode: true, to: shareCodeMask(s.recipient_email) });
+  return true;
+}
 
 /* ---- A DEAD LINK STILL SAYS WHOSE IT WAS (8 Oct 2026) ----
    The withdrawn / expired page named nobody: "Ask the sender to reshare". The
@@ -23793,7 +23823,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      link is dead for everybody, so saying "prove who you are" first would send
      its holder to ask for a code the code route itself refuses — a door that
      asks for a key to a room that is not there. Dead first, then who. */
-  if (shareNeedsCode(s) && !shareDoorOtpOk(s.token, req.query && req.query.t))
+  if (shareNeedsCode(s) && !shareDoorOtpOk(s.token, shareTicketOf(req)))
     return res.status(401).json({ error: 'Check it is you before this opens.', needsCode: true,
       to: shareCodeMask(s.recipient_email),
       /* With email off the code waits in the sender's outbox, so the page
@@ -24667,6 +24697,7 @@ app.post('/api/shares/:token/messages', rlShare, (req, res) => {
   if (!s) return res.status(404).json({ error: 'Share link not found or expired' });
   if (refuseIfViewOnly(s, res)) return;
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
+  if (refuseIfCodeOwed(s, req, res, { answer: true })) return;   /* R10-1 */
   if (!s.contract_id) return res.status(409).json({ error: 'This link cannot carry a discussion' });
   if (!db.prepare('SELECT 1 FROM contracts WHERE id=?').get(s.contract_id))
     return res.status(410).json({ error: 'This contract is no longer available' });
@@ -24712,8 +24743,7 @@ app.post('/api/shares/:token/duties', rlShare, (req, res) => {
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
   if (shareIsAdvice(s)) return res.status(403).json({ error: 'An adviser\'s link cannot answer for a party.' });
   const b = req.body || {};
-  if (shareNeedsCode(s) && !shareDoorOtpOk(s.token, b.t || (req.query && req.query.t)))
-    return res.status(401).json({ error: 'Check it is you before answering.', needsCode: true });
+  if (refuseIfCodeOwed(s, req, res, { answer: true })) return;
   if (!s.contract_id) return res.status(409).json({ error: 'This link carries no contract to answer on' });
   const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id);
   if (!row) return res.status(410).json({ error: 'This contract is no longer available' });
@@ -24866,8 +24896,7 @@ function liveShareOf(req, res, opts) {
   if (shareIsStatus(s) || (opts && opts.write && refuseIfViewOnly(s, res))) { if (!res.headersSent) res.status(403).json({ error: 'This link cannot carry a discussion' }); return null; }
   if (s.revoked_at || shareExpired(s)) { res.status(410).json({ error: 'This share link is no longer active' }); return null; }
   if (shareIsAdvice(s)) { res.status(403).json({ error: 'An adviser\'s link has no room of its own here.' }); return null; }
-  const t = (req.query && req.query.t) || (req.body && req.body.t);
-  if (shareNeedsCode(s) && !shareDoorOtpOk(s.token, t)) { res.status(401).json({ error: 'Check it is you before this opens.', needsCode: true }); return null; }
+  if (refuseIfCodeOwed(s, req, res)) return null;
   if (!s.contract_id || !db.prepare('SELECT 1 FROM contracts WHERE id=?').get(s.contract_id)) { res.status(410).json({ error: 'This contract is no longer available' }); return null; }
   return s;
 }
@@ -24944,6 +24973,7 @@ app.patch('/api/shares/:token/messages/:mid', rlShare, (req, res) => {
   if (!s) return res.status(404).json({ error: 'Share link not found or expired' });
   if (refuseIfViewOnly(s, res)) return;
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
+  if (refuseIfCodeOwed(s, req, res, { answer: true })) return;   /* R10-1 */
   if (!s.contract_id) return res.status(409).json({ error: 'This link cannot carry a discussion' });
   const b = req.body || {};
   const by = String(b.author || s.recipient_name || 'Counterparty').trim();
@@ -25196,6 +25226,8 @@ app.post('/api/shares/:token/derive-view', rlShare, (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s) return res.status(404).json({ error: 'Share link not found or expired' });
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
+  /* R10-3: a reading copy has no address, so it asks no code of its own — minted only by whoever proved this one */
+  if (refuseIfCodeOwed(s, req, res)) return;
   if ((s.purpose || 'negotiate') !== 'negotiate')
     return res.status(403).json({ error: 'Only a negotiation link can mint a view link — a view link cannot delegate, and a signing link\'s holder was asked to sign, not to distribute' });
   const b = req.body || {};
@@ -25464,8 +25496,7 @@ app.get('/api/shares/:token/handover-file', rlShare, (req, res) => {
      a history link the record — none of them is handed the whole agreed paper. */
   if (!['negotiate', 'sign'].includes(sharePurposeOf(s))) return res.status(404).json({ error: 'Nothing to download on this link' });
   /* AND BEHIND THE SAME CODE THE CONTRACT ITSELF ASKS (GET /api/shares/:token): the file is every word of it */
-  if (shareNeedsCode(s) && !shareDoorOtpOk(s.token, req.query && req.query.t))
-    return res.status(401).json({ error: 'Check it is you before this opens.', needsCode: true, to: shareCodeMask(s.recipient_email) });
+  if (refuseIfCodeOwed(s, req, res)) return;
   const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
   let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
   const ho = c ? handoverOf(c) : null;
@@ -25499,6 +25530,8 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
   if (s.contract_id && !db.prepare('SELECT 1 FROM contracts WHERE id=?').get(s.contract_id))
     return res.status(410).json({ error: 'This contract is no longer available — your response could not be recorded. Contact the sender.' });
+  /* R10-2: every answer, not only a signature, from whoever proved the guest's inbox (the signature's own verify counts) */
+  if (refuseIfCodeOwed(s, req, res, { answer: true, also: (req.body || {}).verify })) return;
   // A one-shot link answers once. A durable link is the standing channel to
   // this counterparty and takes the next round's answer through the same URL.
   if (s.response && !s.durable) return res.status(409).json({ error: 'A response was already submitted for this link' });
@@ -25750,7 +25783,8 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      verified control of that mailbox and nothing about who they are. */
   if (r.action !== 'sign') {
     const otp = db.prepare('SELECT * FROM share_otp WHERE token=?').get(req.params.token);
-    const ok = !!(otp && otp.verified && r.verify && otp.verify === r.verify);
+    /* the page's proof (its ticket) is the same verify the code earned, so an answer from a proved guest is verified */
+    const ok = !!(otp && otp.verified && (shareDoorOtpOk(s.token, r.verify) || shareDoorOtpOk(s.token, shareTicketOf(req))));
     r.verified = ok;
     r.verifiedEmail = ok ? (otp.email || null) : null;
     r.invitedEmail = s.recipient_email || null;
@@ -32155,6 +32189,7 @@ app.post('/api/shares/:token/template-values', rlShare, (req, res) => {
   if (refuseIfViewOnly(s, res)) return;
   if (refuseIfAdvice(s, res)) return;
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
+  if (refuseIfCodeOwed(s, req, res, { answer: true })) return;   /* R10-4 */
   let payload; try { payload = JSON.parse(s.payload); } catch (_) { return res.status(500).json({ error: 'This link’s copy could not be read' }); }
   const c = payload && payload.contract;
   const form = c && c.templateForm;

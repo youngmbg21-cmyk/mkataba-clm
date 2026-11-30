@@ -107,7 +107,7 @@ A slip here can show one client's data to the wrong person.
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
 | 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ☑ 29 Nov 2026 (auto pilot, PR #1101) |
-| 10 | Guest links and codes | The code check, link kinds, links landing on the right thing, staff mail never carries secrets | A NAMED GUEST'S LINK; A LINK LANDS ON WHAT YOU CAME TO DO | ☐ |
+| 10 | Guest links and codes | The code check, link kinds, links landing on the right thing, staff mail never carries secrets | A NAMED GUEST'S LINK; A LINK LANDS ON WHAT YOU CAME TO DO | ☑ 30 Nov 2026 (auto pilot, PR #1104) |
 | 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☐ |
 
 ### Group 4 — Negotiation
@@ -350,3 +350,24 @@ Not proved / for the owner: an agreed file handed over by email still locks the 
   · Deep Check: decided by Claude's recommendation, for the owner to check — the other option was the 29 Aug rule (record the chase whatever the email does); undo: revert this pull request.
 Left as is, said to the owner: the "awaiting" counts on the Contracts list and Home leave out links that never went (unsent, held) — read as right, not decided by anyone; CLAUDE.md is past its 97 KB stop, so the round's lines went to MAP-HISTORY and MAP-TESTS only.
 
+
+### Round 10 — Guest links and codes (found 30 Nov 2026, ◐)
+Found R10-1 … R10-8. Tests in test/ as f1302-deep-check-r10-*, each failing on today's code. Details in BUGLOG.md, "Deep Check round 10 — found, not yet fixed".
+THE PROMISES: where the link code is on, a named guest's link does nothing — no reading, no writing, no file, no note, no answer — for anybody who has not proved the guest's inbox; one code, one proof, two gates (open, sign): proved once, not asked again to sign; a read-only, status or adviser link does only what its kind allows; each guest has their own link and code, and nothing made for one person is handed to another; staff mail carries only the plain app link, and the other side's mail their own link, which their page opens; a refusal says why and what to do, in both languages.
+How it was hunted: every public route a link's token opens (the contract, notes, Done, likes, read, live, duties, answers, the form, the reading copy, the agreed file, the code routes, the status page) tried with the code on and no proof; every mail that carries a link read for whose link it carries and whether their page can open it; the sign path walked with a proof already in hand.
+- R10-1 Serious — the note routes ask no code: a forwarded holder, refused the contract, posts a note in the guest's name, marks a note Done, and is handed every note in the room.
+- R10-2 Serious — the answer route asks the code only to sign: a forwarded holder declines, accepts or answers every change in the guest's name.
+- R10-3 Serious — "make a reading copy" asks no code: a forwarded holder mints a view link with no address, which asks no code, and opens the contract on it.
+- R10-4 Medium — the fill-in form route asks no code: a forwarded holder fills the guest's form and is handed every value they typed.
+- R10-5 Serious — a note mailed to the other side (mention) and the duty chase carry the NEWEST standing link on the contract, whoever it was made for: Grace is mailed Peter's link (with the code on it never opens for her; with it off she reads and writes as Peter; it may be an adviser's or another party's).
+- R10-6 Medium — the executed-copy mail's "Your copy of the signed contract" link is `#share=<token>`, without the `t:` mark their page reads a server link by: it opens on nothing.
+- R10-7 Medium — a guest who proved the code to open is mailed a second code to sign; asking for it clears the proof they opened with, so after signing the page asks for a code again.
+- R10-8 Small — three of the code's refusals ("check it is you" on opening and on answering; only a negotiation link mints a reading copy) have no Swedish.
+- R10-9 Small (fresh eyes) — four more of the code's answers had no Swedish (wrong code with tries left, the last try, too many tries, no address to send a code to), and the code screen printed the server's answers without srvMsg.
+Fresh eyes found R10-1 … R10-5 again on their own (the chase too) and added R10-9; they found holding: the status page, the dead-before-who order, the constant-time ticket, staff mail with no token. Not proved / for the owner: anyone holding a link can ask for a fresh code, which shuts the guest's earlier proof out (written as intended, 4 Oct 2026); an expired link's "ask for a new link" needs no code (it is dead; it mails the sender only).
+- FIXED 30 Nov 2026 ("Deep Check: fix round 10", auto pilot): R10-1 … R10-9. Tests in the passing set as f1302-deep-check-*. Re-pointed: f72 (the executed copy's link is #share=t:), f452 (7) (the page notes a link that asked a code).
+- Fresh eyes on the fixes found three, all fixed: a 403 at signing answered by mailing a fresh code; a stale proof on a write with no way forward (the code screen now comes up); a mention carrying a read-only copy over the link they can answer through.
+- Deep Check: decided by Claude's recommendation, for the owner to check:
+  · R10-2 — where the link code is on, every answer on a guest's link (decline, accept, changes, decisions, ready), not only a signature, needs the code. Other option: keep "recorded, not required" for answers and only label them unverified. Undo: remove the `refuseIfCodeOwed` line from POST /api/shares/:token/respond.
+  · R10-1 — an adviser's link that asks a code asks it for its notes too (it already asked it to open). Other option: let advisers' notes through uncoded. Undo: none needed short of removing the note routes' line.
+  · R10-7 — a guest who proved the code to open signs with that proof (no second code); where the server no longer knows it, a fresh code is asked as before. Other option: always a fresh code to sign (stricter, but clears the opening proof). Undo: drop the `held` branch in portalSubmit's sign path.

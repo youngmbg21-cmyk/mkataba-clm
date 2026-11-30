@@ -553,6 +553,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 
 ## A NAMED GUEST'S LINK ASKS WHO IS OPENING IT
 - f452, named-guest-verify.
+- DEEP CHECK ROUND 10 (30 Nov 2026): f1302-deep-check-r10-* and f1302-deep-check-fe-r10-* (each red at the parent): the code on every link route (refuseIfCodeOwed), the proved guest still gets in (the-proved-guest-gets-in), their own link in a mention or chase (srvTheirLinkFor), the executed copy's #share=t:, one proof to open and sign, the code's refusals in Svenska. Re-pointed: f72 (#share=t:), f452 (7) (PT_DOOR_CODED).
 
 ## THE SEND SCREEN
 - f1083 his question back is not the note: `node --test test/f1083-his-question-back-is-not-the-note.test.js` (with f1043, f1035)

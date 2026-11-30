@@ -83,7 +83,8 @@ describe('F72 — an executed copy sends each party to the door that is theirs',
       recipient: { name: 'Erik Lindqvist', email: 'erik@nordfrakt.se' } } });
     await distribute(c.id, bothParties);
     const mail = await mailTo('erik@nordfrakt.se');
-    assert.ok(mail.body.includes('#share=' + s.token),
+    /* re-pointed (Deep Check R10-6, 30 Nov 2026): the link their page can open carries the server link's t: mark */
+    assert.ok(mail.body.includes('#share=t:' + s.token),
       'the link in a message about a signed contract should open the signed contract');
   });
 

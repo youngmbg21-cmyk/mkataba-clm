@@ -23461,3 +23461,29 @@ Each has a test that fails on today's code (test/f1299-deep-check-r9-*, fe-r9-*)
 - Fixed (found on the way, browser check what-moved-link 3): the check asked for view 'contracts' 500ms after setView('contracts'), but the Contracts door hands over to Home's place in its own time — a race read as "the unknown word was acted on". It now waits, bounded, for the view the door settles on and asks that the unknown word moves nothing (openFromHash returns without navigating, as before).
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 9, 30 Nov 2026)
 - Fixed R9-15 (page half): a duty is marked "Chased" only when the chase email really leaves — the chase route stamps it (chasedAt, chasedBy, chaseMailedAt) and writes "Chased: … — emailed to …"; a refused, queued or address-less chase leaves the duty unchased and writes "Chase NOT sent: … — why"; the page (and the phone, Jambo's chase command, the bell's readings) takes the route's stamp and line. With no server there is no mail, and the stamp stays the person's own record. The other option was 29 Aug 2026's rule (record the chase whatever the email does); undo: revert this pull request. Test f1301 (red at the parent); f255 (4) and the fe-r9 chase test re-pointed.
+
+## Deep Check round 10 — found, not yet fixed (30 Nov 2026, auto pilot)
+Guest links and codes. Each finding has a test in test/ (f1302-deep-check-r10-*) that fails on today's code.
+- R10-1 (Serious): with the link code on, POST and PATCH /api/shares/:token/messages ask no code — a forwarded holder posts and closes notes in the guest's name and reads the room. Fix: the one code question on every link route. (r10-1-notes-without-the-code)
+- R10-2 (Serious): /respond asks the code only to sign — decline, accept, answers filed by a forwarded holder. Fix: the same question. (r10-2-answers-without-the-code)
+- R10-3 (Serious): /derive-view asks no code — a codeless reading copy opens the contract. Fix: the same question. (r10-3-view-link-launders-the-code)
+- R10-4 (Medium): /template-values asks no code — fills and reads the guest's form. Fix: the same question. (r10-4-form-without-the-code)
+- R10-5 (Serious): the mention mail and the duty chase carry the newest standing link on the contract, not the recipient's own. Fix: the recipient's own live link by address, or none. (r10-5-someone-elses-link)
+- R10-6 (Medium): the executed-copy mail's link lacks the `t:` mark and opens on nothing. Fix: shareUrl, the one link builder. (r10-6-executed-copy-link-opens)
+- R10-7 (Medium): a guest who proved the code to open is mailed a second code to sign, which clears their proof. Fix: sign with the proof in hand; keep a new proof. (r10-7-second-code-to-sign)
+- R10-8 (Small): three code refusals have no Swedish. Fix: srvMsg lines. (r10-8-code-refusals-svenska)
+- R10-9 (Small, fresh eyes): four code answers (wrong code with tries left, last try, too many, no address) had no Swedish, and the code screen printed answers without srvMsg. (fe-r10-code-words-svenska)
+## Deep Check round 10 — fixed (30 Nov 2026, "Deep Check: fix round 10", auto pilot)
+- Fixed R10-1 … R10-4: one question on every public link route, refuseIfCodeOwed — notes, Done, likes, read, live, duties, answers, the form, a reading copy, the agreed file, the contract. The proof rides on every call the page makes to its link (X-Hati-Ticket, js/api.js). A proved guest still gets through each, and their answers are recorded as verified.
+- Fixed R10-5: the mention mail and the duty chase carry the recipient's own link (srvTheirLinkFor), or none.
+- Fixed R10-6: the executed copy's mail carries #share=t:<token> (their page opens it); it reads the same own-link reading.
+- Fixed R10-7: a guest who proved the code to open signs with that proof; a newly earned proof is kept.
+- Fixed R10-8, R10-9: the code's refusals in Svenska; the code screen passes the server's answers through srvMsg.
+- Re-pointed: f72 (asserted the broken #share=<token>), f452 (7).
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 10)
+- R10-2: every answer on a guest's link needs the code where the link asks one (other: answers stay "recorded, not required", labelled unverified; undo: the refuseIfCodeOwed line in POST /api/shares/:token/respond).
+- R10-1: an adviser's link that asks a code asks it for notes too (other: advisers' notes uncoded; undo: the note routes' refuseIfCodeOwed line).
+- R10-7: one proof to open and to sign; a fresh code only if the server refuses the held proof (other: always a fresh code; undo: the `held` branch in the portal's sign path).
+## Deep Check: waiting for the owner's decision (round 10)
+- Anyone holding a link can ask for a fresh code, which shuts the guest's earlier proof out (by design since 4 Oct 2026). Changing it would weaken "a new proof shuts the old opener out", so it was left.
+- Fresh eyes on the round 10 fixes found three, all fixed: a "not ready to sign" (403) answered by mailing a fresh code (now only the code's own 401 does); a stale proof on a note or answer gave no way forward (the code screen now comes up, from api()); a mention could carry a read-only copy made for that person later (their own link now prefers one they can answer through).
