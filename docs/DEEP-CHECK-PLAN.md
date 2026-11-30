@@ -140,7 +140,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 23 | Jambo's honesty | Never writes without a press; cut-short said; no money figure for AI work; quotes real; follows the rules, never around them | THE AI'S READING RULES; COPILOT READS A CONTRACT ON ARRIVAL; JAMBO'S AGENTS; the Nine Flow Rules 7 and 7b | ☑ 30 Nov 2026 (auto pilot, PR #N) |
+| 23 | Jambo's honesty | Never writes without a press; cut-short said; no money figure for AI work; quotes real; follows the rules, never around them | THE AI'S READING RULES; COPILOT READS A CONTRACT ON ARRIVAL; JAMBO'S AGENTS; the Nine Flow Rules 7 and 7b | ☑ 30 Nov 2026 (auto pilot, PR #1130) |
 | 24 | Jambo's ways around HaTi | Typing to move, "/" commands, Discover, the instructor, lessons | NAVIGABLE BY TYPING; JAMBO'S MAP; JAMBO THE INSTRUCTOR; ASK A COLUMN; WHAT JAMBO COULD NOT PLACE | ☐ |
 
 ### Group 8 — Pages and everyday use
@@ -774,7 +774,7 @@ Not proved / left for later: GET /api/import/queue answers every signed-in perso
   · FE22-4 — the Requests list is not cut at all (requests are small rows). Other option: a cut after the wall, said on the page. Undo: put `LIMIT 300` back in GET /api/intake.
 - Deep Check: waiting for the owner's decision (fresh eyes): nothing.
 
-### Round 23 — Jambo's honesty (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #N)
+### Round 23 — Jambo's honesty (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #1130)
 Found R23-1 … R23-5. Tests in test/f1332-deep-check-r23-jambo-honesty.test.js, each failing on today's code (origin/main 41c825680). Details in BUGLOG.md, "Deep Check round 23 — found, not yet fixed".
 THE PROMISES: (1) Jambo writes nothing to a contract without a person's press — reading never writes; an agent acts alone only inside HaTi and undoably (keeping a link open), sends nothing to the other side, and starts at Ask me first; a person may only step their own level down. (2) A cut is said, never hidden: what was cut before Jambo read it (the document ceiling, a list cut), what Jambo could not finish (cut short), the model replaced, a refusal by the provider, no key, the day's ceiling — each said where the reader looks, and a cut-short answer is never served as a whole one nor as "nothing found"; a cut-short draft is never wording. (3) No money figure and no count of calls for AI work anywhere but the admin's spending pages. (4) A quote is the paper's own words: anything shown in quote marks as read from the paper stands on the paper, else it is not shown as a quote. (5) Jambo goes through the company's rules, never around them: one governance text on every instruction that answers a person's own words or acts for them, both hosts; he names the rule, who lifts it and the proper door, and presses nothing. (6) Spending only on a person's press (or an agent an admin switched on), under the daily ceilings.
 How it was hunted: every AI route in the server (38) read for the governance rule where a person's words go in, the provider-refusal mark, the cut-short fact (aiNotice / `truncated`), and quote checks on what comes back; the two provider readers (anthropicMessages, anthropicMessagesStream) for stop_reason and the model fall-back; the agents' level ladder (AGENT_AUTO_OK, agentLevelFor) and the send-back route; the brief's and Key terms' pages for how a quote is printed; f975 for call/cost words.
