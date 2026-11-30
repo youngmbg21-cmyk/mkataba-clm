@@ -23608,3 +23608,14 @@ Notes and live conversations. Each has a test in test/ (f1312-deep-check-r15-*) 
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 15 fresh eyes)
 - FE15-1: the other side is emailed about a note only once it has crossed; colleagues are still emailed straight away. Other option: email the page's words as before. Undo: drop the `crossed` checks in the mention route and call negoNotifyMentions before the channel post again.
 - FE15-2: a History line only for emails to the other side, not for a colleague's tag. Other option: a line for every tag. Undo: remove the srvTrailAdd call in the mention route.
+
+## Deep Check round 16 — found, not yet fixed (30 Nov 2026, auto pilot)
+Playbook, standards and risks. Each has a test in test/ (f1314-deep-check-r16-*) that fails on main.
+- R16-1 (Medium): the overnight standards check on new paper wrote its own result over a check a person kept while the model was thinking, losing their Allow once and escalations. Fix: after it re-reads the record, a check already kept is left alone (as the book reader does).
+- R16-2 (Medium): a departure's "Refuse" was saved as the page wrote it: any colleague who may edit could refuse an escalated departure (taking it off the deciders' list), and in anyone's name. Fix: the server stamps a refusal with who made it, and keeps a refusal of an escalated departure only from an admin, a ticked decider or the colleague it was escalated to.
+- R16-3 (Medium): after "Approve for the whole template", the departures it settled stayed on the Approvals list and in the Playbook page's count, although signing treats them as settled. Fix: the Playbook page's reading counts them as allowed.
+- R16-4 (Medium): an approval for the whole template also settled a contract from that template whose clause had been redlined into something different. Fix: the approval is for the template's own words; a different paper asks again.
+- R16-5 (Small): a refusal of a change to a standard was taken by the server with no reason. Fix: the server asks for the reason too.
+- R16-6 (Small): two new standards for the same topic could both wait and both be approved. Fix: a second one is refused while one waits, and approving one for a topic the library already holds is refused.
+- R16-7 (Small): the Board said "Meets our playbook" of a check that did not ask every standard. Fix: "meets" only for a check that asked every standard.
+- R16-8 (Medium): "approved by" stamps could be written by a proposal's starting list of standards or an admin's settings save, naming someone who never approved. Fix: only the decide route writes those stamps.
