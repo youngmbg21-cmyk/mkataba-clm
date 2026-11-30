@@ -10,7 +10,7 @@ const express = require('express');
    here: a second copy would drift from the browser's the first time either
    moved, and the two would then describe different markets to the same model. */
 const { jxPack, JX_DEFAULT, JURISDICTIONS,
-  fxSetRatesReader, fxSetHomeReader, fxSetPrivateReader, fxHome, fxCounted, fxPrivate, fxMissing, contractCurrency,
+  fxSetRatesReader, fxSetHomeReader, fxSetPrivateReader, fxHome, fxCounted, fxAmendSetsValue, fxPrivate, fxMissing, contractCurrency,
   fxIsPay, payClean } = require('../js/jurisdiction.js');
 /* An NDA's two facts — who keeps it secret, and until when — one shape on
    both hosts (owner picked "The tail on the life line", 17 Oct 2026) */
@@ -5126,10 +5126,13 @@ app.get('/api/stats', auth, (req, res) => {
      loop below already is: the fact lives in the record, not a column. */
   const valued = db.prepare(`SELECT id, folder, status, expiry, value, parent_id, json FROM contracts ${w}`).all(...f.args)
     .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+  /* counted once, at its value as amended (Deep Check R18): the record as the lists read it */
+  const dashViews = srvValueViews(valued.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
+  const dashOf = r => dashViews.get(r.id);
   let totalHome = 0; const folderHome = {};
-  for (const { r, c } of valued) {
+  for (const { r } of valued) {
     if (r.status === 'Declined') continue;
-    const h = fxCounted({ value: r.value, metadata: c.metadata, folder: r.folder });   // a private stream adds nothing
+    const h = fxCounted(dashOf(r));   // a private stream adds nothing; an amendment its agreement carries adds nothing
     totalHome += h.v;
     folderHome[r.folder || ''] = (folderHome[r.folder || ''] || 0) + h.v;
   }
@@ -5149,11 +5152,11 @@ app.get('/api/stats', auth, (req, res) => {
   for (const { r, c } of valued) {
     if (r.status !== 'Signed') continue;
     const day = effExpiry(r);
-    if (day && day < today) { expired++; expiredValue += fxCounted({ value: r.value, metadata: c.metadata, folder: r.folder }).v; }
+    if (day && day < today) { expired++; expiredValue += fxCounted(dashOf(r)).v; }
   }
   g.expired = expired;
   g.expiredValue = expiredValue;
-  g.fxMissing = fxMissing(valued.map(({ r, c }) => ({ ...c, value: r.value, status: r.status })));
+  g.fxMissing = fxMissing(valued.map(({ r }) => dashOf(r)));
   g.totalValue = Math.max(0, (Number(g.totalValue) || 0) - expiredValue);
   if (!canViewValues(req.user)) {
     delete g.totalValue; delete g.expiredValue; delete g.fxMissing;
@@ -5174,8 +5177,11 @@ app.get('/api/analytics', auth, (req, res) => {
      converts with the admin's dated rate — the same fxHome the dashboard and
      the monthly letter use. A currency with no rate is left out and named in
      `fxMissing`, never silently dropped. */
-  const recs = db.prepare(`SELECT id, folder, status, counterparty, expiry, value, json FROM contracts ${w}`).all(...f.args)
-    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c, home: fxCounted({ value: r.value, metadata: c.metadata, folder: r.folder }).v }; });
+  const recs0 = db.prepare(`SELECT id, folder, status, counterparty, expiry, value, parent_id, json FROM contracts ${w}`).all(...f.args)
+    .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+  /* counted once, at its value as amended (Deep Check R18) */
+  const anViews = srvValueViews(recs0.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
+  const recs = recs0.map(({ r, c }) => ({ r, c, home: fxCounted(anViews.get(r.id)).v }));
   const roll = (keyOf, liveOnly) => {
     const m = new Map();
     for (const x of recs) {
@@ -5211,7 +5217,7 @@ app.get('/api/analytics', auth, (req, res) => {
     byParty: byParty.map(({ val, ...rest }) => rest),
     pipelineCount, valuesHidden: true });
   res.json({ byStatus, byFolder, byParty, pipeline, pipelineCount,
-    fxMissing: fxMissing(recs.map(x => ({ ...x.c, value: x.r.value, status: x.r.status }))) });
+    fxMissing: fxMissing(recs.map(x => anViews.get(x.r.id))) });
 });
 
 // Paginated, filterable, searchable list of SUMMARY rows (heavy fields stripped).
@@ -9447,8 +9453,10 @@ function portfolioFigures(ctx) {
   const out = { total: rows.length, live: live.length, byStatus };
   if (ctx.money) {
     out.homeCurrency = orgJx().currency;
-    out.valueTotalInHomeCurrency = live.reduce((s, c) => s + fxCounted({ value: Number(c.value) || 0, metadata: c.metadata || {}, folder: c.folder }).v, 0);
-    out.valueLeftOut = fxMissing(live.map(c => ({ ...c, status: c.status })));
+    /* counted once, at its value as amended (Deep Check R18), the family read over the readable book */
+    const pv = srvValueViews(rows);
+    out.valueTotalInHomeCurrency = live.reduce((s, c) => s + fxCounted(pv.get(c.id) || c).v, 0);
+    out.valueLeftOut = fxMissing(live.map(c => pv.get(c.id) || c));
   }
   return out;
 }
@@ -12552,7 +12560,9 @@ function partyFactsFor(req, name) {
   const value = {};
   /* a salary is not deal value and a private stream's money adds to no shared total (Deep Check R4-13): the one
      reading for a figure that adds (fxCounted) decides what counts, each currency kept apart as before */
-  if (money) for (const f of live) { const hc = fxCounted({ value: Number(f.value) || 0, metadata: f.metadata || {}, folder: f.folder }); if (hc.pay || hc.private) continue;
+  /* counted once, at its value as amended (Deep Check R18): an amendment its agreement carries adds nothing */
+  const pbViews = money ? srvValueViews(items) : new Map();
+  if (money) for (const f0 of live) { const f = pbViews.get(f0.id) || f0; const hc = fxCounted(f); if (hc.pay || hc.private || hc.amendment) continue;
     const v = Number(f.value) || 0; if (v > 0) { const cur = String((f.metadata && f.metadata.currency) || f.currency || 'KES'); value[cur] = (value[cur] || 0) + v; } }
   let dutiesOurs = 0, dutiesTheirs = 0;
   for (const f of items) for (const ob of (Array.isArray(f.obligations) ? f.obligations : [])) {
@@ -15219,8 +15229,10 @@ function copilotList(ctx, filter = {}) {
      reader without can_view_values. */
   if (ctx.money) {
     out.homeCurrency = orgJx().currency;
-    out.valueTotalInHomeCurrency = cs.reduce((s, c) => s + fxCounted({ value: Number(c.value) || 0, metadata: c.metadata || {}, folder: c.folder }).v, 0);
-    out.valueLeftOut = fxMissing(cs.map(c => ({ ...c, status: c.status })));
+    /* counted once, at its value as amended (Deep Check R18), the family read over the whole readable book */
+    const lv = srvValueViews(rows);
+    out.valueTotalInHomeCurrency = cs.reduce((s, c) => s + fxCounted(lv.get(c.id) || c).v, 0);
+    out.valueLeftOut = fxMissing(cs.map(c => lv.get(c.id) || c));
   }
   return out;
 }
@@ -26691,14 +26703,16 @@ const BOOK_SNAPSHOTS_SHOWN = 36;
 function bookSnapshotTake(now) {
   const month = isoDay(now || new Date()).slice(0, 7);
   if (db.prepare('SELECT 1 FROM book_snapshots WHERE month=?').get(month)) return false;
-  const rows = db.prepare('SELECT folder, status, value, json FROM contracts').all();
+  const rows = db.prepare('SELECT id, folder, status, value, parent_id, json FROM contracts').all();
   /* an empty book is not a picture: a new workspace waits for its contracts */
   if (!rows.length) return false;
   const byFolder = {};
-  for (const r of rows) {
-    let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {}
+  const recs = rows.map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
+  /* counted once, at its value as amended (Deep Check R18) */
+  const views = srvValueViews(recs.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
+  for (const { r, c } of recs) {
     if (c.archived || r.status === 'Declined') continue;
-    const f = String(r.folder || ''); const h = fxCounted({ value: r.value, metadata: c.metadata, folder: f });
+    const f = String(r.folder || ''); const h = fxCounted(views.get(r.id));
     const row = byFolder[f] || (byFolder[f] = { live: 0, value: 0 });
     row.live++; row.value += h.missing ? 0 : (Number(h.v) || 0);
   }
@@ -27160,7 +27174,35 @@ function effExpiryReader(rows, parsed) {
     kids.sort((a, b) => String(amendDate(a)).localeCompare(String(amendDate(b))));
     return noticeIn(kids[kids.length - 1].id);
   };
-  return { eff, ownExp, kidsOf, noticeOf };
+  /* THE VALUE AS AMENDED (Deep Check R18, fresh eyes lead (e), 30 Nov 2026): the browser's effectiveValueView — the
+     latest SIGNED amendment that sets a value (fxAmendSetsValue, B12) gives the agreement's figure, in the amendment's
+     own currency where it records one; null where the agreement's own figure stands. Read through the same walls. */
+  const valueIn = (id) => { const f = parsed.get(id) || {}; return fxAmendSetsValue({ ...f, parentId: f.parentId || 'parent' }) ? Number(f.value) : null; };
+  const valueOf = (r, sees) => {
+    if (r.parent_id) return null;
+    const kids = (kidsOf.get(r.id) || []).filter(k => (!sees || sees(k)) && k.status !== 'Declined' && executedKid(k) && valueIn(k.id) != null);
+    if (!kids.length) return null;
+    kids.sort((a, b) => String(amendDate(a)).localeCompare(String(amendDate(b))));
+    const win = kids[kids.length - 1], v = valueIn(win.id);
+    if (v === Number((parsed.get(r.id) || {}).value)) return null;
+    const cur = String((((parsed.get(win.id) || {}).metadata) || {}).currency || '').trim().toUpperCase();
+    return { value: v, currency: /^[A-Z]{3}$/.test(cur) ? cur : '' };
+  };
+  return { eff, ownExp, kidsOf, noticeOf, valueOf };
+}
+/* EVERY RECORD WEARING ITS VALUE AS AMENDED, for a figure that ADDS (Deep Check R18): `list` is full records (each its
+   json, with id, parentId, status, value, metadata, folder); returns Map id -> the record to hand fxCounted / fxMissing —
+   an agreement with the value its signed amendments set, everything else as it is (fxCounted then adds nothing for an
+   amendment whose value its agreement carries). Only the records in `list` are read, so a reader's walls hold. */
+function srvValueViews(list) {
+  const cs = (list || []).filter(c => c && c.id != null);
+  const rows = cs.map(c => ({ id: c.id, parent_id: c.parentId || null, status: c.status || '' }));
+  const parsed = new Map(cs.map(c => [c.id, c]));
+  const { valueOf } = effExpiryReader(rows, parsed);
+  const views = new Map();
+  rows.forEach((r, i) => { const c = cs[i], a = valueOf(r);
+    views.set(c.id, a ? { ...c, value: a.value, metadata: a.currency ? { ...(c.metadata || {}), currency: a.currency } : c.metadata } : c); });
+  return views;
 }
 /* THE CONTRACT'S OWNER, AS SOMEBODY TO WRITE TO — lifted out of runReminders
    (27 Sep 2026) so the renewal mail and Our promises ask the same question the
@@ -29983,9 +30025,11 @@ function buildMonthlyReport(month, reader) {
      contract's metadata and the row only has the number. */
   const byId = new Map(parsed.map(x => [x.r.id, x.c]));
   /* a salary is pay, never deal value: it adds nothing here (fxCounted, fxIsPay) */
-  const homeOf = r => fxCounted({ value: r.value, metadata: (byId.get(r.id) || {}).metadata });
+  /* counted once, at its value as amended (Deep Check R18) */
+  const letterViews = srvValueViews(parsed.map(x => ({ ...x.c, id: x.r.id, parentId: x.c.parentId || null, status: x.r.status, value: x.r.value, folder: x.r.folder })));
+  const homeOf = r => fxCounted(letterViews.get(r.id));
   const totalValue = active.reduce((s, r) => s + homeOf(r).v, 0);
-  const fxLeftOut = fxMissing(active.map(r => ({ ...byId.get(r.id), value: r.value, status: r.status })));
+  const fxLeftOut = fxMissing(active.map(r => letterViews.get(r.id)));
   const byStatus = {};
   for (const r of active) byStatus[r.status] = (byStatus[r.status] || 0) + 1;
 
