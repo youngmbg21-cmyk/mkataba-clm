@@ -197,6 +197,11 @@ describe('f166 · a reader has one button, and it reaches the lead', () => {
     const c = await claimed(win);
 
     const { win: asDan } = world({ user: DAN });
+    /* RE-POINTED 30 Nov 2026 (owner's decision, Deep Check R13: the Reading band shows ONLY while the admin's desk rule
+       is on — with it off a reader may redline like anybody, so the band would tell them less than they may do). With
+       the rule off there is no band; switched on, the reader is offered the ask exactly as before. */
+    assert.equal(asDan.deskNoticeHtml(c, {}), '', 'the rule off: no Reading band');
+    asDan.state.settings.deskRule = { on: true };
     const band = asDan.deskNoticeHtml(c, {});
     assert.match(band, /data-dk-join/, 'a reader is offered the ask');
     assert.match(band, /Wanjiru Kamau leads/);
@@ -283,9 +288,16 @@ describe('f166 · stage 2 still enforces nothing', () => {
     const { win } = world();
     const c = await claimed(win);
     win.deskAddContributor(c, GRACE);
+    /* RE-POINTED 30 Nov 2026: asked with the rule ON (the band's only state since the owner's decision), so the seat is
+       what keeps it away, and a reader beside them is shown it */
+    win.state.settings.deskRule = { on: true };
     assert.equal(win.deskNoticeHtml(c, {}), '', 'the lead');
     const { win: asGrace } = world({ user: GRACE });
+    asGrace.state.settings.deskRule = { on: true };
     assert.equal(asGrace.deskNoticeHtml(c, {}), '', 'the contributor');
+    const { win: asDan } = world({ user: DAN });
+    asDan.state.settings.deskRule = { on: true };
+    assert.match(asDan.deskNoticeHtml(c, {}), /data-dk-notice="reader"/, 'and the reader beside them is told');
   });
 
   test('the counterparty is told nothing about any of it', async () => {
@@ -294,6 +306,8 @@ describe('f166 · stage 2 still enforces nothing', () => {
     win.deskAddContributor(c, GRACE);
     const { win: asDan } = world({ user: DAN });
     asDan.deskRequestJoin(c, { why: 'let me in' });
+    /* RE-POINTED 30 Nov 2026: with the rule ON, where the band would otherwise speak */
+    win.state.settings.deskRule = { on: true };
 
     assert.equal(win.deskNoticeHtml(c, { side: 'counterparty' }), '');
     assert.equal(win.deskNoticeHtml(c, { previewing: true }), '');

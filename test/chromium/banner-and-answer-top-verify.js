@@ -64,6 +64,9 @@ const LONG = [FIRST].concat(Array.from({ length: 30 }, (_, i) => `Point ${i + 1}
     await page.waitForLoadState('networkidle');
 
     console.log('\n1 · the Reading banner: Ask to join on the top line');
+    /* RE-POINTED 30 Nov 2026 (owner's decision: the Reading banner shows only while the admin's desk rule is on) —
+       switched on in the page only, so the banner this measures is drawn */
+    await page.evaluate(() => { state.settings = state.settings || {}; state.settings.deskRule = { on: true }; });
     await page.evaluate(id => openRedlineWorkbench(id), ID);
     const b = await until(() => { const n = document.querySelector('.rl-notices .dk-notice'); if (!n) return null;
       const r = e => e && e.getBoundingClientRect();

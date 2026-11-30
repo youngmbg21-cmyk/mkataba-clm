@@ -164,7 +164,8 @@ function mKpiHtml(D){
    The computer's new Home, phone-shaped: the greeting, its one sentence, and THE ONE DESK (ndRead, ordered by cn2Rows)
    — each row the agreement, then how late or when, the other side, and the paper's own words where they are known
    (cn2QuoteHtml), one word at the right for the act. NOTHING IS COUNTED HERE: the sentence reads the rows drawn. A row
-   opens its contract (the phone's one door, data-m-open); a row about no one contract is left to the computer. The ask
+   opens its contract (the phone's one door, data-m-open); a row about no one contract is drawn read-only, "Open on the
+   computer" (mNlLooseRowOf; owner, 30 Nov 2026). The ask
    box is Jambo's, under the list as drawn; Portfolio and More stay below it. */
 function mNlOn(){ return typeof window.newLookOn==='function' && !!window.newLookOn(); }
 function mNlRowOf(x){
@@ -175,9 +176,10 @@ function mNlRowOf(x){
   const byId = id => (id != null && id !== '' && typeof getContract==='function') ? (getContract(String(id)) || null) : null;
   const c = (r.y && r.y.x && r.y.x.c) || (r.it && (r.it.c || byId(r.it.cid))) || (r.bundle && r.bundle[0] && r.bundle[0].x && r.bundle[0].x.c)
     || (r.al && byId(r.al.id)) || (r.y && r.y.hit && byId(r.y.hit.cid)) || null;
-  if(!c || typeof ndParts!=='function') return null;
+  if(typeof ndParts!=='function') return null;
   let P = null; try{ P = ndParts(r); }catch(_){ P = null; }
   if(!P) return null;
+  if(!c) return mNlLooseRowOf(x, P);
   const jb = r.g==='jambo';
   const head = r.bundle ? P.title : (P.name || c.name || (window.contractRef?contractRef(c):c.id));
   const party = r.bundle ? P.deal : (P.party || ((typeof cParty==='function'?cParty(c):c.counterparty)||''));
@@ -189,6 +191,25 @@ function mNlRowOf(x){
       <span class="m-nl-main"><span class="m-nl-nm">${mEsc(head)}</span>
         <span class="m-nl-ln">${when}${mEsc(party)}${what&&!r.bundle?' · '+mEsc(what):''}${q}</span></span>
       <span class="m-nl-act">${mEsc(word)}</span></button>` };
+}
+/* ---- A ROW ABOUT NO ONE CONTRACT IS DRAWN TOO, READ-ONLY (owner's decision, 30 Nov 2026; reverses round 8's "a row
+   about no one contract is left to the computer", Deep Check R29 fresh eyes) ----
+   Your own note falling due, a request, the company's admin row, a look change to approve, the week ahead Jambo
+   prepared, a watch of yours that fired: the computer's Needs you lists them (ndRead, the same walls — a Viewer gets
+   only their own note and watch), so the phone's Home says them too, in the same words (ndParts). The phone has no
+   page for any of them and files nothing, so the row is no button: it says "Open on the computer" where its act
+   word would stand. No new phone pages. */
+function mNlLooseRowOf(x, P){
+  const r = x.r, jb = r.g==='jambo';
+  const head = P.name || P.title || '';
+  const what = jb ? String(P.deal||P.line||P.read||'').replace(/<[^>]*>/g,'') : (P.name ? P.title : P.deal);
+  /* the wait said once: where the row's own words already carry it ("first 4 Dec", "due today"), not said again */
+  const when = P.when && ![what, head].some(t => String(t||'').toLowerCase().includes(String(P.when).toLowerCase())) ? `<span class="${P.late?'m-nl-late':'m-nl-when'}">${mEsc(P.when)}</span>` : '';
+  const ln = [when, what ? mEsc(what) : ''].filter(Boolean).join(' · ');
+  if(!head && !ln) return null;
+  return { k:x.k, html: `<div class="m-nl-row is-ro" data-m-nl-ro="${mEsc(r.key||'')}">
+      <span class="m-nl-main"><span class="m-nl-nm">${mEsc(head)}</span>${ln?`<span class="m-nl-ln">${ln}</span>`:''}</span>
+      <span class="m-nl-act is-ro">${mEsc(i18t('m_nl_on_computer'))}</span></div>` };
 }
 function mHomeNlHtml(){
   let L = [];
@@ -904,5 +925,5 @@ function mWireScreen(root){
   if(typeof mWireContract==='function') mWireContract(root);
 }
 
-Object.assign(window,{ mNlOn, mNlRowOf, mHomeNlHtml, mHomeHtml, mContractsHtml, mBookLine, mNegotiationsHtml, mApprovalsHtml, mPortfolioHtml,
+Object.assign(window,{ mNlOn, mNlRowOf, mNlLooseRowOf, mHomeNlHtml, mHomeHtml, mContractsHtml, mBookLine, mNegotiationsHtml, mApprovalsHtml, mPortfolioHtml,
   mKpiSheetHtml, mNewSheetHtml, mNeedsYou, mApprovalItems, mSlices, mScreenAct, mWireScreen });
