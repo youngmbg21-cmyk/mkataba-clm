@@ -973,6 +973,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - test/f651-their-link-renewal-term-and-the-copy-the-server-draws.test.js — C3–C5: the reminder round seals "Seal waiting" AND a finished route with no note; the executed email says the day signed (and sealed).
 - test/f1002-the-seals-only-a-page-can-draw.test.js — the first page an editor opens draws the copies the server cannot (`sealCatchUpPage`).
 - DEEP CHECK ROUND 8 (29 Nov 2026): f1294-deep-check-* (R8-1 … R8-15, fresh eyes fe-r8 and fe2-r8), each red at the parent; f580 (1), f72, f55, f1288 fe2 re-pointed; f133 mended (plants the review).
+- DEEP CHECK ROUND 19, FRESH EYES (30 Nov 2026): f1322-deep-check-fe-r19-overnight (new; red at the parent 5 of 5) — every overnight count reads the workspace's day (`srvDayOf`/`srvDayStart`; fixed clock: host TZ=UTC, AI_DAY_TZ a zone whose date is not UTC's) — duty "due today" ours and theirs, the decide-by 1-day rung, an automatic renewal recorded only after the workspace day passed its end; a refused automatic-renewal email retried until it goes (`srvAutoRenewTell`, `told`); a finding's question not reminded to a colleague who lost its stream or was made a Viewer.
 
 ## THE LIGHT LIST — A TYPED ANSWER IS NEVER TAKEN BACK (11 Nov 2026)
 - node --test test/f1005-a-typed-answer-is-never-taken-back.test.js test/f327-copilot-reads-and-fills-on-arrival.test.js
