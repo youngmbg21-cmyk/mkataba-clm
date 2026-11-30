@@ -102,7 +102,8 @@ async function run(mode) {
         check(tag(`${ch}: the button says Sent`), /Sent/.test(lbl || '') && !/Queued|Not sent/.test(lbl || ''), lbl);
         check(tag(`${ch}: the contract left Drafting`), f.status === 'Under Review', f.status);
         check(tag(`${ch}: the move is theirs`), f.turn === 'counterparty', f.turn);
-        check(tag(`${ch}: the trail says sent`), /^Sent to/.test(f.last), f.last);
+        /* RE-POINTED 30 Nov 2026 (Deep Check R9-1/R9-7: every send's trail line is the server's, and names the link's kind) */
+        check(tag(`${ch}: the trail says sent`), /^(Negotiation|Signing|Read-only) (link|Word file) sent to .+ by email/.test(f.last) && !/NOT sent/.test(f.last), f.last);
         /* C4: after the first send nothing is pending — the room still says
            whose move it is, and it is theirs (their first look). */
         if (ch === 'email') {
@@ -114,12 +115,12 @@ async function run(mode) {
       } else if (ch === 'email') {
         check(tag('email: the letter opens on the link, "Send by email" greyed with its reason'), !!(linkFirst && linkFirst.link && linkFirst.emailShut), JSON.stringify(linkFirst));
         check(tag('email: the press on the link is their own hand-over'), f.status === 'Under Review' && f.turn === 'counterparty', `${f.status} / ${f.turn}`);
-        check(tag('email: the trail says it went as a link, not by email'), /via link/.test(f.last) && !/via email/.test(f.last), f.last);
+        check(tag('email: the trail says it went as a link, not by email'), / made for .+ to send by link/.test(f.last) && !/by email/.test(f.last), f.last); /* RE-POINTED 30 Nov 2026 (R9-1/R9-7) */
       } else {
         check(tag(`${ch}: the button says Queued — email isn't set up`), /Queued/.test(lbl || ''), lbl);
         check(tag(`${ch}: the contract is still a draft`), f.status === 'Draft', f.status);
         check(tag(`${ch}: the move is still ours`), f.turn !== 'counterparty', String(f.turn));
-        check(tag(`${ch}: the trail says NOT sent`), /NOT sent/.test(f.last) && !/^Sent to/.test(f.last), f.last);
+        check(tag(`${ch}: the trail says NOT sent`), /NOT sent/.test(f.last) && !/ sent to .+ by email/.test(f.last), f.last);
         /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): "not sent" is said in Before you send, as drawn;
            the result box folds and its by-hand button's door is that panel's own pill ([data-sh-ns="hand"]) */
         const HAND = (await page.$('[data-sh-ns="hand"]')) ? '[data-sh-ns="hand"]' : '#share-by-hand';
@@ -215,7 +216,9 @@ async function run(mode) {
         /* RE-POINTED 24 Oct 2026 (Round 3 / owner's yes): OFF the letter opens on "Copy the link"; that press is
            the person's own hand-over, the trail naming the link — the queued-email answer cannot arise here */
         check(tag('Send all: the press on the link is their own hand-over'), f.turn === 'counterparty' && f.status === 'Under Review', `${f.status} / ${f.turn}`);
-        check(tag('Send all: the trail says it went as a link, not by email'), /via link/.test(f.last) && !/via email/.test(f.last), f.last);
+        /* RE-POINTED 30 Nov 2026 (R9-1/R9-7): a NEW link's line is the route's ("… made for X to send by link"); Send all here
+           publishes onto the link Erik already holds (PUT …/payload writes no line), so the page's own one line says so */
+        check(tag('Send all: the trail says it went as a link, not by email'), /( made for .+ to send by link|'s existing link via link)/.test(f.last) && !/by email|via email/.test(f.last), f.last);
       }
     }
     check(tag('no page errors'), errors.length === 0, errors.slice(0, 3).join(' | '));

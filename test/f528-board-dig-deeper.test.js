@@ -108,7 +108,8 @@ describe('f528 (1) the route: stateless, cleaned, bounded', () => {
   });
   test('the route is guarded like every Copilot route', () => {
     const src = read('server/server.js');
-    assert.match(src, /app\.post\('\/api\/board\/analyst', auth, rlAiLight, aiFeature\('graph'\), aiBudgetGuard, capAiInput, boardAnalystHandler\)/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R28-FE1): Jambo's paid answers wait for one's own password (passwordCurrent) */
+    assert.match(src, /app\.post\('\/api\/board\/analyst', auth, passwordCurrent, rlAiLight, aiFeature\('graph'\), aiBudgetGuard, capAiInput, boardAnalystHandler\)/);
     assert.match(src, /anthropicMessages\(key, 'deep', \{[^\n]*tools, tool_choice: must/);
   });
 });

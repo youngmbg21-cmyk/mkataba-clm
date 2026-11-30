@@ -177,6 +177,7 @@ describe('F457 (5) — a file\'s name read as a title, never "%20" (item 9)', ()
     assert.match(read('js/views/contract.js'), /\(A\?'':fval\('up-name'\)\)\|\|_ctFileTitle\(file\.name\)/);
     assert.match(read('js/views/contract.js'), /function _ctFileTitle\(n\)\{ return \(typeof fileTitleOf==='function'\)\?fileTitleOf\(n\)/);
     assert.match(read('js/views/migration.js'), /fileTitleOf\(file\.name\)/);
-    assert.match(read('server/server.js'), /const f = srvFileTitleOf\(filename\)/);
+    /* a file named only by its extension says nothing and falls to the subject (Deep Check R22-8); every other one reads by the one reader */
+    assert.match(read('server/server.js'), /const f = bare \? '' : srvFileTitleOf\(filename\)/);
   });
 });

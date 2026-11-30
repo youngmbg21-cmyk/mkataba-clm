@@ -2487,7 +2487,7 @@ function tbChipsRowHtml() {
              options. Also they should not disappear past the edge of the screen"): the new look says Use ours · Shorter ·
              Firmer · Mutual · Plainer, the standard's own name on the hover; the row wraps instead of scrolling away */
           (typeof window.newLookOn === 'function' && window.newLookOn()) ? i18t('tb_pb_use_ours_short') : i18t('tb_pb_use_ours', { name: esc(lib.name) })]);
-      if (txt) ['shorter', 'firmer', 'mutual', 'plain'].forEach(c => chips.push([`data-tb-chip="${c}" title="${i18t('tb_pb_one_read')}"`, i18t((c === 'mutual' || c === 'plain') && (typeof window.newLookOn === 'function' && window.newLookOn()) ? 'tb_chip_s_' + c : 'tb_chip_' + c)]));
+      if (txt) ['shorter', 'firmer', 'mutual', 'plain'].forEach(c => chips.push([`data-tb-chip="${c}"`, i18t((c === 'mutual' || c === 'plain') && (typeof window.newLookOn === 'function' && window.newLookOn()) ? 'tb_chip_s_' + c : 'tb_chip_' + c)]));
       /* Skip this section stands in the foot with ‹ k of n › and Next section (tbFootHtml, as drawn 23 Nov 2026) */
     }
   }
@@ -2516,7 +2516,7 @@ function tbAskHtml() {
   /* THE TWO-ROW CARD (owner picked it, 20 Oct 2026): the one builder */
   return `<div class="tb-foot">${_tbJbCard({ id: 'tb-askrow', field: `<textarea id="tb-ask" rows="1" maxlength="${TB_ASK_MAX}" data-ca-slash placeholder="${esc(ph2)}" title="${esc(ph)}" aria-label="${i18t('tb_ask_label')}" ${on ? '' : 'disabled'}>${esc(draft)}</textarea>`,
     ctx: tag,
-    send: _tbJbSend(`data-tb-send ${on ? '' : 'disabled'}`, i18t('int_ask'), { title: on ? i18t('tb_pb_one_read') : i18t('tb_pb_nokey') }),
+    send: _tbJbSend(`data-tb-send ${on ? '' : 'disabled'}`, i18t('int_ask'), { title: on ? i18t('int_ask') : i18t('tb_pb_nokey') }),
     tail: `<div class="tb-pick" id="tb-pick" hidden></div>` })}</div>`;
 }
 function tbFootHtml() {

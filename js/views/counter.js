@@ -242,6 +242,17 @@ function dkHistPop(e){
   if (_dkHistQuiet){ _dkHistQuiet = false; return; }
   if (!deskShellOn()) return;
   const st = e && e.state;
+  /* A NEW ADDRESS IS NOT A BACK PRESS (green-up, 30 Nov 2026): a link's fragment arriving in an open tab (#home&go=…,
+     #contract=…) is a new history entry with no state of ours, and was read as "Back" — the page walked to the one
+     before. It is the link's own door instead (openFromHash), which acts only on the words it knows. */
+  if (!(st && st.hati) && typeof location !== 'undefined' && String(location.hash || '').length > 1){
+    /* After the current task (green-up, 30 Nov 2026): a caller that set the hash and opens it itself (the page's
+       own links, the checks) acts first and clears it; only a fragment still standing is opened here — one door, once. */
+    setTimeout(() => {
+      try { if (String(location.hash || '').length > 1 && typeof window.openFromHash === 'function') window.openFromHash(); } catch (_){}
+    }, 0);
+    return;
+  }
   const n = (st && st.hati) ? Number(st.n) || 0 : 0;
   if (n >= _dkTrail.length) return;
   const before = _dkTrail.length, last = _dkTrail[_dkTrail.length - 1];

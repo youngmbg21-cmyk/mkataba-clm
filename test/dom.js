@@ -32,6 +32,8 @@ function fakeDocument() {
     querySelector() { return null; },
     querySelectorAll() { return []; },
     createElement(tag) { return fakeElement(tag); },
+    /* the inert reader's fallback (htmlHost's, Deep Check FE20-3) builds a detached document, as a browser can */
+    implementation: { createHTMLDocument() { return fakeDocument(); } },
     addEventListener() {}, removeEventListener() {},
     body: { appendChild() {} },
   };

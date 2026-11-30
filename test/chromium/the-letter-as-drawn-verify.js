@@ -88,8 +88,7 @@ async function mkUser(h, admin, name, email){
     /* RE-POINTED 20 Oct 2026 (the owner picked "Chambers"): the bar's language
        switch and the brand picker are gone — langSet is the one language
        writer, and there is one look, so no brand is chosen */
-    await page.evaluate(() => { if (typeof langId === 'function' && langId() !== 'en') langSet('en'); try { saveLinkCodeCfg({ on: true }); } catch (_) {} });
-    if (await page.evaluate(() => typeof flushSaves === 'function')) await page.evaluate(async () => { await flushSaves(); });
+    await page.evaluate(() => { if (typeof langId === 'function' && langId() !== 'en') langSet('en'); });
     const cls = await page.evaluate(async () => { const c = getContract('MK-0382'); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
       return negoClauseList(c).map(k => ({ id: k.clauseId, label: clauseLabel(k), text: String(k.text || k.body || '').trim() })); });
     const ask = (re, a, bb, why) => { const k = cls.find(x => re.test(x.text)); return { clauseId: k.id, clauseLabel: k.label, oldText: k.text, newText: k.text.replace(a, bb), why }; };
@@ -97,6 +96,10 @@ async function mkUser(h, admin, name, email){
       negoProposed: [ask(/capped at 50%/, '50%', '100%', 'Standard in our contracts.'), ask(/within 30 days/, '30 days', '60 days', 'Our own customers pay us at 60 days.')] } });
     await page.evaluate(async () => { await pollPendingResponses(); });
     await waitFor(page, () => (getContract('MK-0382').changes || []).filter(x => x.authorSide === 'counterparty').length >= 2, 10000);
+    /* the code switched on only now: with it on, every answer on a named guest's link needs it (Deep Check R10-2),
+       and Anna's asks above came in without one */
+    await page.evaluate(() => { try { saveLinkCodeCfg({ on: true }); } catch (_) {} });
+    if (await page.evaluate(() => typeof flushSaves === 'function')) await page.evaluate(async () => { await flushSaves(); });
     /* our counters: clause 11 at 45 days (cleared), clause 7 at 75% (out with Sara) */
     await page.evaluate(async (saraU) => { const c = getContract('MK-0382');
       const t11 = c.changes.find(x => x.authorSide === 'counterparty' && /60 days/.test(x.newText || ''));

@@ -1,4 +1,7 @@
-/* RE-POINTED 25 Nov 2026: the notes' row and Hide stand in the paper's dock (#pd2-dock), beside the zoom.
+/* RE-POINTED 30 Nov 2026 (REDLINED IS NOT AGREED, owner 30 Nov 2026, f1341, merged with PR #1140): a note our redline meets
+   but the other side has not agreed is "Redlined" — steel (.is-red), a hollow ring (.pd2-rn-ring), "Your redline changes it ·
+   not yet sent" — and only an agreed one wears the green tick (.is-done); the chips read All · Outstanding · Redlined.
+   RE-POINTED 25 Nov 2026: the notes' row and Hide stand in the paper's dock (#pd2-dock), beside the zoom.
    THE NOTES BESIDE THE REDLINED PAPER SAY HOW THEY ENDED (owner picked "The Legora Way", 13 Nov 2026; f1037).
    A services contract with three risks from the scan and one redline of ours (unsent) on the pricing clause; the
    Redlines face, new look.
@@ -56,40 +59,40 @@ const SCAN = { at: 'today', on: new Date().toISOString().slice(0, 10), lang: 'en
   await p.evaluate(() => { setView('dashboard'); pdRedOpen('MK-382'); });
   let fails = 0; const check = (n, ok, m) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${m ? ' — ' + JSON.stringify(m) : ''}`); if (!ok) fails++; };
   const red = await until(p, () => !!document.querySelector('#ig-paper .ig-redpaper:not(.is-clean)'), null, 15000);
-  const shown = await until(p, () => !!document.querySelector('#pd2-notes .pd2-rn.is-done') && !!document.querySelector('#pd2-notes .pd2-rn.is-owe'), null, 15000);
+  const shown = await until(p, () => !!document.querySelector('#pd2-notes .pd2-rn.is-red') && !!document.querySelector('#pd2-notes .pd2-rn.is-owe'), null, 15000);
   const r1 = await p.evaluate(() => {
     const a = document.querySelector('#ig-canvas').getBoundingClientRect();
     const gs = [...document.querySelectorAll('#pd2-notes .pd2-rn')]; const rs = gs.map(g => g.getBoundingClientRect());
     const overlap = rs.some((r, i) => rs.some((q, j) => j > i && r.bottom > q.top + 1 && q.bottom > r.top + 1));
-    const done = document.querySelector('#pd2-notes .pd2-mg-i.is-done'), open = document.querySelector('#pd2-notes .pd2-mg-i.is-owe');
-    const tick = done && done.querySelector('.pd2-rn-tick'); const tr = tick ? tick.getBoundingClientRect() : null;
+    const done = document.querySelector('#pd2-notes .pd2-mg-i.is-red'), open = document.querySelector('#pd2-notes .pd2-mg-i.is-owe');
+    const tick = done && done.querySelector('.pd2-rn-ring'); const tr = tick ? tick.getBoundingClientRect() : null;
     const hitTick = tr ? document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2) : null;
     return { groups: gs.length, clear: rs.every(r => r.left > a.right), overlap,
       done: done ? done.textContent.replace(/\s+/g, ' ').trim() : '', open: open ? open.textContent.replace(/\s+/g, ' ').trim() : '',
       tickPainted: !!(hitTick && tick && (hitTick === tick || tick.contains(hitTick))),
-      tickBg: tick ? getComputedStyle(tick).backgroundColor : '' };
+      greenTick: !!(done && done.querySelector('.pd2-rn-tick')) };
   });
   check('1 · Redline: answered and open notes beside the paper, clear of it, none overlapping', red && filed === 1 && shown && r1.clear && !r1.overlap
-    && /Resolved by your redline/.test(r1.done) && /not yet sent/.test(r1.done) && /verified increase/.test(r1.done) && r1.tickPainted
+    && /Your redline changes it/.test(r1.done) && /not yet sent/.test(r1.done) && /verified increase/.test(r1.done) && r1.tickPainted && !r1.greenTick
     && /not yet addressed/.test(r1.open) && /Draft a redline/.test(r1.open), r1);
   /* 2 · the chips */
   const chips = await p.evaluate(() => [...document.querySelectorAll('#pd2-dock [data-pd2-rn-chip]')].map(x => x.textContent.replace(/\s+/g, ' ').trim()));
   const pick = async k => { await p.click(`#pd2-dock [data-pd2-rn-chip="${k}"]`);
     await until(p, kk => { const x = document.querySelector(`#pd2-dock [data-pd2-rn-chip="${kk}"]`); return !!(x && x.getAttribute('aria-pressed') === 'true'); }, k, 5000);
-    return p.evaluate(() => ({ done: document.querySelectorAll('#pd2-notes .pd2-mg-i.is-done').length, open: document.querySelectorAll('#pd2-notes .pd2-mg-i.is-owe').length })); };
+    return p.evaluate(() => ({ done: document.querySelectorAll('#pd2-notes .pd2-mg-i.is-red, #pd2-notes .pd2-mg-i.is-done').length, open: document.querySelectorAll('#pd2-notes .pd2-mg-i.is-owe').length })); };
   const hasChips = chips.length === 3;
   const o = hasChips ? await pick('open') : null, d = hasChips ? await pick('done') : null, all = hasChips ? await pick('all') : null;
-  check('2 · chips: Still open hides the answered, Answered hides the open, All shows both', hasChips && (() => { const n = t => Number((String(t).match(/(\d+)$/) || [])[1] || 0); return n(chips[0]) === n(chips[1]) + n(chips[2]) && n(chips[1]) >= 1 && n(chips[2]) >= 1; })()
+  check('2 · chips: Outstanding hides the redlined, Redlined hides the open, All shows both', hasChips && (() => { const n = t => Number((String(t).match(/(\d+)$/) || [])[1] || 0); return n(chips[0]) === n(chips[1]) + n(chips[2]) && n(chips[1]) >= 1 && n(chips[2]) >= 1; })()
     && o.done === 0 && o.open >= 1 && d.open === 0 && d.done >= 1 && all.done >= 1 && all.open >= 1, { chips, o, d, all });
   /* 3 · our standards */
   const r3 = await p.evaluate(() => {
-    const items = [...document.querySelectorAll('#pd2-notes .pd2-rn .pd2-mg-i')].map(x => ({ t: x.textContent.replace(/\s+/g, ' ').trim(), done: x.classList.contains('is-done') }));
+    const items = [...document.querySelectorAll('#pd2-notes .pd2-rn .pd2-mg-i')].map(x => ({ t: x.textContent.replace(/\s+/g, ' ').trim(), done: x.classList.contains('is-red') || x.classList.contains('is-done'), agreed: x.classList.contains('is-done') }));
     const f = re => items.find(x => re.test(x.t)) || null;
     return { price: f(/Price changes/), law: f(/Governing law/), data: f(/Data protection/), see: !!document.querySelector('#pd2-notes [data-pd2-go="see"]'),
       drafts: document.querySelectorAll('#pd2-notes [data-pd2-go="std-draft"]').length };
   });
-  check('3 · standards beside the paper: answered green, open amber with its door, missing listed; no link on answered notes',
-    !!(r3.price && r3.price.done && r3.law && !r3.law.done && /not yet addressed/.test(r3.law.t) && r3.data && !r3.data.done && r3.drafts >= 2 && !r3.see), r3);
+  check('3 · standards beside the paper: redlined (not agreed) steel, open amber with its door, missing listed; no link on redlined notes',
+    !!(r3.price && r3.price.done && !r3.price.agreed && /Your redline changes it/.test(r3.price.t) && r3.law && !r3.law.done && /not yet addressed/.test(r3.law.t) && r3.data && !r3.data.done && r3.drafts >= 2 && !r3.see), r3);
   /* 4 · Draft a redline */
   const draft = await p.$('#pd2-notes [data-pd2-go="redline"]');
   if (draft) await draft.click();

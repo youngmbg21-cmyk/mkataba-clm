@@ -94,10 +94,12 @@ async function login(b, base, email, pass, errs){
   try {
     const page = await login(b, h.base, 'admin@example.co.ke', 'adminpassword1', errs);
     /* the desk: Maria leads, Lina on it */
-    await page.evaluate(async (linaU) => { saveDeskCfg({ on: true }); if (window.flushSaves) await flushSaves();
+    /* Erik on the desk too: a clause lock is a desk seat's (Deep Check R13-4), and he holds clause 11 below */
+    await page.evaluate(async ([linaU, erikU]) => { saveDeskCfg({ on: true }); if (window.flushSaves) await flushSaves();
       const c = getContract('MK-0382'); if (c._light) await ensureFull(c);
       deskOpen(c, { lead: currentUser(), by: currentUser() }); deskAddContributor(c, { id: linaU.id, name: linaU.name, email: linaU.email });
-      if (window.persist) persist(c); if (window.flushSaves) await flushSaves(); }, lina.user);
+      deskAddContributor(c, { id: erikU.id, name: erikU.name, email: erikU.email });
+      if (window.persist) persist(c); if (window.flushSaves) await flushSaves(); }, [lina.user, erik.user]);
     /* six of ours, settled in round 1 */
     const days = n => new Date(Date.now() - n * 86400000).toISOString();
     await page.evaluate(async (d) => { const c = getContract('MK-0382');

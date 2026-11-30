@@ -14564,7 +14564,7 @@ const STRINGS = {
     tb_pb_ask_ph: 'Tell Jambo what this section should say\u2026',
     tb_pb_draft: 'Draft this section',
     tb_pb_use_ours: 'Use our {name}',
-    tb_pb_one_read: 'one read',
+    tb_pb_one_read: '',   /* RETIRED (f975; the Builder's chips and send said what Jambo costs — green-up after round 23's FE23-3) */
     tb_pb_no_read: 'This one is in your library',
     /* ---- THE PAPER BESIDE THE QUESTIONS (upgrade 2, 18 Sep 2026) ----
        A caption, not a band: it names what the right-hand half IS, which the
@@ -43708,7 +43708,7 @@ const STRINGS = {
     tb_pb_ask_ph: 'Berätta för Jambo vad avsnittet ska säga\u2026',
     tb_pb_draft: 'Skriv avsnittet',
     tb_pb_use_ours: 'Använd vår {name}',
-    tb_pb_one_read: 'en förfrågan',
+    tb_pb_one_read: '',
     tb_pb_no_read: 'Den här finns i ert bibliotek',
     tf_preview_cap: 'Avtalet du håller på att skapa',
     tf_preview_reading: 'läser mallen\u2026',
