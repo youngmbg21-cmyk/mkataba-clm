@@ -22,7 +22,9 @@ after(async () => { await h.stop(); });
 
 test('R10-5 a note mailed to Grace carries Grace\'s own link, never Peter\'s', async () => {
   h.mail.sent.length = 0;
-  const r = await W.unrestricted.raw('/api/contracts/' + id + '/mention', { method: 'POST', body: { people: [{ id: 'cp1', name: 'Grace Njeri' }], note: 'See clause 2.' } });
+  /* RE-POINTED 30 Nov 2026 (Deep Check round 15, fresh eyes FE15-1): the other side is mailed only a shared note that crossed */
+  await W.unrestricted.raw('/api/contracts/' + id + '/messages', { method: 'POST', body: { topic: 'contract', body: 'See clause 2.', meta: { id: 'r10-n1' } } });
+  const r = await W.unrestricted.raw('/api/contracts/' + id + '/mention', { method: 'POST', body: { people: [{ id: 'cp1', name: 'Grace Njeri' }], noteId: 'r10-n1', note: 'See clause 2.' } });
   assert.equal(r.status, 200, r.text);
   const m = h.mail.sent.find(x => /grace@client/.test(JSON.stringify(x.to || x)));
   assert.ok(m, 'Grace was mailed: ' + JSON.stringify(r.json).slice(0, 300));
@@ -35,7 +37,8 @@ test('R10-5 a read-only copy made for Grace later does not stand in for her nego
   const v = await S.sendTo(W, id, { name: 'Grace Njeri', email: 'grace@client.co.ke' }, { purpose: 'view', durable: true, channel: 'link' });
   assert.equal(v.status, 200, v.text);
   h.mail.sent.length = 0;
-  const r = await W.unrestricted.raw('/api/contracts/' + id + '/mention', { method: 'POST', body: { people: [{ id: 'cp1', name: 'Grace Njeri' }], note: 'Again.' } });
+  await W.unrestricted.raw('/api/contracts/' + id + '/messages', { method: 'POST', body: { topic: 'contract', body: 'Again.', meta: { id: 'r10-n2' } } });
+  const r = await W.unrestricted.raw('/api/contracts/' + id + '/mention', { method: 'POST', body: { people: [{ id: 'cp1', name: 'Grace Njeri' }], noteId: 'r10-n2', note: 'Again.' } });
   assert.equal(r.status, 200, r.text);
   const m = h.mail.sent.find(x => /grace@client/.test(JSON.stringify(x.to || x)));
   assert.ok(JSON.stringify(m).includes(graceTok), 'her negotiation link');

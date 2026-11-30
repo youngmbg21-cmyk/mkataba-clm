@@ -25,8 +25,10 @@ describe('f1021 — a reply to a tag reaches the colleague who tagged them', () 
 
   test('1 the tag email to the other side carries the tagger as its reply address', async () => {
     h.mail.sent.length = 0;
+    /* RE-POINTED 30 Nov 2026 (Deep Check round 15, fresh eyes FE15-1): the other side is mailed only a shared note that crossed */
+    await W.admin.raw('/api/contracts/' + 'MK-TG1' + '/messages', { method: 'POST', body: { topic: 'contract', body: 'Could you look at Article 1?', meta: { id: 'tg-n1' } } });
     const r = await W.admin.json('/api/contracts/MK-TG1/mention', { method: 'POST', body: {
-      people: [{ name: 'Guliz Cetin' }], note: 'Could you look at Article 1?', replyTo: 'someone@elsewhere.example' } });
+      people: [{ name: 'Guliz Cetin' }], noteId: 'tg-n1', note: 'Could you look at Article 1?', replyTo: 'someone@elsewhere.example' } });
     assert.equal((r.told || []).length, 1, JSON.stringify(r).slice(0, 300));
     const m = h.mail.sent.find(x => /guliz@brutafrica/.test(String(x.to)));
     assert.ok(m, 'the email went');

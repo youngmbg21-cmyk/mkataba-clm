@@ -23597,3 +23597,14 @@ Notes and live conversations. Each has a test in test/ (f1312-deep-check-r15-*) 
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 15)
 - R15-2: with the desk rule on, notes to the other side (and naming someone on the other side in a note) are the lead's or an admin's; Internal notes stay open to all editors. Other option: anyone who may edit may write to them, as before. Undo: remove the desk check in negoPostComment, the room check in notesMayWrite, and srvDeskShareNoteRefusal in the two server routes.
 - R15-1: no admin exception for changing someone else's note, matching the page's own rule. Other option: let an admin change or remove any note. Undo: remove the srvNoteWordsRefusal call in the contract save.
+
+## Deep Check round 15 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE15-1 (Medium): tagging someone on the other side in a note could email them words that were never on a shared note — an internal note's words, or any words sent straight to the server — and could email a person of a different outside party than the note's room. Now they are emailed only about a shared note that actually reached them, in their own party's room, with the words that crossed. The page tells them once the note has gone.
+- Fixed FE15-2 (Medium): an email to the other side about a note left no line in History. It now says it was emailed, or that it was not sent and why.
+- Fixed FE15-3 (Small): a Viewer named in a note was emailed about it, though the page never offers a Viewer; now skipped.
+- Fixed FE15-4 (Small): a person whose role or access was cut while their tab stayed open kept getting live "notes moved" signals for contracts they could no longer open; now checked at every signal.
+- Fixed FE15-5 (Small): a withdrawn or expired link's open page kept getting live "notes moved" signals; now it gets none.
+- Fixed FE15-6 (Small): a Viewer could show "is typing" in a notes room; now refused.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 15 fresh eyes)
+- FE15-1: the other side is emailed about a note only once it has crossed; colleagues are still emailed straight away. Other option: email the page's words as before. Undo: drop the `crossed` checks in the mention route and call negoNotifyMentions before the channel post again.
+- FE15-2: a History line only for emails to the other side, not for a colleague's tag. Other option: a line for every tag. Undo: remove the srvTrailAdd call in the mention route.
