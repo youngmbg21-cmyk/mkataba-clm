@@ -17,7 +17,9 @@ const isoIn = d => { const t = new Date(); t.setUTCHours(12, 0, 0, 0); t.setUTCD
 function book(theirsOn){
   const win = buildWorld({ intelView: true, contractView: true }).win;
   const roster = [{ id: 'u1', name: 'Wanjiku Kamau', email: 'wanjiku@hati.test', role: 'admin' }];
-  const c = { id: 'MK-2', name: 'Agreement', counterparty: 'Nordkust', status: 'Signed', folder: 'proc', fields: {}, metadata: {},
+  /* RE-POINTED 30 Nov 2026 (fresh eyes on Deep Check round 17, FE17-4): their side is said as reminded only where the
+     run has somebody to write to — the contract's address here, as srvChaseTo reads it */
+  const c = { id: 'MK-2', name: 'Agreement', counterparty: 'Nordkust', counterpartyEmail: 'ops@nordkust.example', status: 'Signed', folder: 'proc', fields: {}, metadata: {},
     audit: [], rounds: [], versions: [], signatures: [], comments: [], obligations: [
       { id: 't1', desc: 'Deliver the accounts', due: isoIn(30), status: 'open', party: 'theirs', assignee: 'Wanjiku Kamau', remindTheirs: true },
       { id: 't2', desc: 'Send the report', due: isoIn(30), status: 'open', party: 'theirs' },

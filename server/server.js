@@ -27144,6 +27144,16 @@ function contractOwnerRecipient(full, folder) {
   if (!srvMayAct(fallback.row)) return null;
   return inScope(folderScopeFor(fallback.row), folder) ? fallback : null;
 }
+/* THE ADMINS WHO MAY BE TOLD ABOUT A CONTRACT IN `folder` (Deep Check round 2's wall, lifted out of runReminders on
+   30 Nov 2026 so Our promises asks it too — fresh eyes on round 17, FE17-1): the admins who may open the stream; on a
+   private stream that names none of them, the people it names who may act, so nothing goes quieter and nobody outside
+   is told. `adminsAll` is every admin's address. */
+function srvAdminsFor(folder, adminsAll) {
+  const may = (adminsAll || []).filter(a => { const u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(a).toLowerCase()); return !!u && inScope(folderScopeFor(u), folder); });
+  if (may.length || !psFolderPrivate(folder)) return may;
+  const p = privateStreamsAll()[String(folder || '')];
+  return psIds(p).map(id => db.prepare('SELECT * FROM users WHERE id=?').get(id)).filter(u => u && srvMayAct(u) && /.+@.+\..+/.test(String(u.email || ''))).map(u => u.email);
+}
 function runReminders() {
   // Share nudges go to counterparties, so they run regardless of admin setup.
   const nudged = runShareNudges();
@@ -27165,12 +27175,7 @@ function runReminders() {
      fallback below reads `admins`, set per contract to the admins who may open it — and on a private stream that
      names none, to the people it names who may act, so nothing goes quieter, and nobody outside is told. */
   let admins = adminsAll;
-  const adminsFor = folder => {
-    const may = adminsAll.filter(a => { const u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(a).toLowerCase()); return !!u && inScope(folderScopeFor(u), folder); });
-    if (may.length || !psFolderPrivate(folder)) return may;
-    const p = privateStreamsAll()[String(folder || '')];
-    return psIds(p).map(id => db.prepare('SELECT * FROM users WHERE id=?').get(id)).filter(u => u && srvMayAct(u) && /.+@.+\..+/.test(String(u.email || ''))).map(u => u.email);
-  };
+  const adminsFor = folder => srvAdminsFor(folder, adminsAll);
   const userByMailMemo = new Map();
   const userByMail = a => { const k = String(a || '').toLowerCase(); if (!userByMailMemo.has(k)) userByMailMemo.set(k, db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(k) || null); return userByMailMemo.get(k); };
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -27316,8 +27321,12 @@ function runReminders() {
        it), so nothing is quieter than it was. Milestones match an exact day,
        like the renewal blocks above; the overdue rkey keeps its historic shape
        so an already-reminded obligation is not re-fired by the upgrade. */
+    /* A DEAL ON HOLD (in dispute) REMINDS NOBODY about its duties — the colleague watching theirs included (fresh eyes
+       on round 17, FE17-2; srvChaseShutWhy already stopped the letters to them) */
+    const onHold = !!(full.hold && full.hold.at);
     (full.obligations || []).forEach(o => {
       if (o.status === 'done') return;
+      if (onHold) return;
       /* OUR PROMISES ARE AN AGENT'S NOW (27 Sep 2026, owner-ruled: "a
          reminder of our obligations to the counterparty"): runOurPromises
          keeps them, with the same keys, on its own clock and log. What stays
@@ -28173,7 +28182,7 @@ async function runLateChases() {
       const person = obligationRecipient(o.assignee, r.folder) || ownerOf(c, r.folder);
       if (!person) { bump('nobodyToTell'); continue; }
       const L = (person.lang && I18N_STRINGS[person.lang]) ? person.lang : I18N_DEFAULT;
-      const facts = { name: c.name || contractRef(c), desc: o.desc || '', days: late, first: String(o.chaseMailedAt || o.chasedAt || '').slice(0, 10) };
+      const facts = { name: c.name || contractRef(c), desc: o.desc || '', days: late, first: chaseDayWords(String(o.chaseMailedAt || o.chasedAt || '').slice(0, 10), L, today) };   /* the day in words, as the letter says it (FE17-3) */
       const k = String(person.email).toLowerCase();
       if (!tell.has(k)) tell.set(k, { who: person, rows: [] });
       tell.get(k).rows.push({ rkey, cid: c.id, ob: o.id, line: tFor(L, !hasTo ? 'mail_lc_noaddr' : stage === 'firm' ? 'mail_lc_firm' : 'mail_lc_first', facts) });
@@ -28218,7 +28227,8 @@ async function runOurPromises() {
   const out = { looked: 0, reminded: 0, skipped: {} };
   if (!cfg.on) return { ...out, off: true };
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
-  const admins = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
+  const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
+  let admins = adminsAll;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   const MILESTONE = { 7: 'soon', 0: 'today', [-1]: 'overdue' };
@@ -28243,8 +28253,12 @@ async function runOurPromises() {
   };
   for (const r of db.prepare("SELECT id,name,folder,json FROM contracts WHERE status!='Declined'").all()) {
     let full = null; try { full = JSON.parse(r.json); } catch (_) { continue; }
-    if (!full || full.archived) continue;
+    /* …nor a deal on hold, in dispute (FE17-2: the chase, the late promises and their reminders already stop) */
+    if (!full || full.archived || (full.hold && full.hold.at)) continue;
     const c = { id: r.id, name: r.name || full.name || '', folder: r.folder || null };
+    /* THE ADMINS' NOTES KEEP THE STREAM WALL (FE17-1): the held step's note and the nobody-owns-it note go to the admins
+       who may open this stream (on a private stream naming none, its named people) — runReminders' own question */
+    admins = srvAdminsFor(r.folder, adminsAll);
     const ref = contractRef(full.id ? full : c);
     const link = contractUrl(null, c.id);
     for (const o of (Array.isArray(full.obligations) ? full.obligations : [])) {

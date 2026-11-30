@@ -3633,9 +3633,24 @@ function obligationReminderSay(o, c){
 }
 /* WHO IS WRITTEN TO ABOUT A DUTY OWED TO US, AND WHEN — the server's runReminders, read once for the sentence and the
    one line: [days from the due day, who] in order */
+/* WHERE THE MORNING RUN WRITES THEIR REMINDER — the server's srvChaseTo, read on the page (fresh eyes on round 17, FE17-4):
+   the person chosen on the duty (o.remindTo), one of THEIR contacts on the contract with an address; none chosen, the
+   contract's own address. A chosen person who is gone, ours or has no address is nobody (null), as the server reads it. */
+const OB_THEIR_ROLES = ['cpsign', 'negotiate', 'advise', 'cpread'];
+function obTheirRemindTo(o, c){
+  const id = String((o && o.remindTo) || '').trim();
+  if(id){
+    const p = (Array.isArray(c && c.participants) ? c.participants : []).find(x => x && String(x.id) === id && OB_THEIR_ROLES.includes(String(x.role || '')));
+    const em = p ? String(p.email || '').trim() : '';
+    return /.+@.+\..+/.test(em) ? em : null;
+  }
+  const em = String((c && c.counterpartyEmail) || '').trim();
+  return /.+@.+\..+/.test(em) ? em : null;
+}
 function obTheirsPlan(o, c){
   const cp = o.counterparty || (c && c.counterparty) || i18t('ob_side_theirs');
-  let theirOn = false; try { theirOn = !!(remindTheirsCfg().on && o.remindTheirs === true); } catch (_){ theirOn = false; }
+  /* said only where the run really writes: switched on, someone to write to, and a deal not over or in dispute (FE17-4) */
+  let theirOn = false; try { theirOn = !!(remindTheirsCfg().on && o.remindTheirs === true && obTheirRemindTo(o, c) && !obChaseShutKey(c)); } catch (_){ theirOn = false; }
   const m = obligationReachable(obligationReminderTo(o), c);
   const first = m ? (String(m.name || '').trim().split(/\s+/)[0] || m.name || '') : '';
   const admins = i18t('ob_rem_admins');
@@ -5779,8 +5794,9 @@ function obnRemWord(r, c){
   if(r.st === 'done') return r.completedAt ? i18t('obn_ch_done_on', { d: obDay(r.completedAt) }) : i18t('obn_done');
   if(obligationIsTheirs(r)){
     if(r.chasedAt) return i18t('obt_rem_chased', { d: obDay(r.chasedAt) });
-    if(!obnTheirAddress(c)) return i18t('obt_rem_theirs_none');
-    return remindTheirsCfg().on && r.remindTheirs === true ? i18t('obt_rem_theirs_auto') : i18t('obt_rem_theirs_can');
+    /* "reminded automatically" only where the run writes (obTheirsPlan, FE17-4) */
+    if(obTheirsPlan(r, c).theirOn) return i18t('obt_rem_theirs_auto');
+    return obnTheirAddress(c) || obTheirRemindTo(r, c) ? i18t('obt_rem_theirs_can') : i18t('obt_rem_theirs_none');
   }
   const m = obligationReachable(obligationReminderTo(r), c) || obligationOwnerTo(c);
   if(!m) return i18t('obt_rem_ours_none');
@@ -5788,7 +5804,7 @@ function obnRemWord(r, c){
 }
 function obnNobody(r, c){
   if(r._dec || r.st === 'done') return false;
-  if(obligationIsTheirs(r)) return !obnTheirAddress(c);
+  if(obligationIsTheirs(r)) return !(obnTheirAddress(c) || obTheirRemindTo(r, c));
   return !(obligationReachable(obligationReminderTo(r), c) || obligationOwnerTo(c));
 }
 function obnWhenWord(r){
@@ -6512,7 +6528,7 @@ Object.assign(window,{obChaseFirm,obChaseShutKey,dutyDateHint,dutyReadOf,dutyPas
   obligationAlreadyOn,obligationRequireDoc,obFindBusy,obFinding,OB_FIND_DOORS,obligationAmount,obligationHasAmount,obligationBandTotal,obligationMoneyVisible,obligationMoneyText,
   OB_WEEKS_SHOWN,obWeekKeyOf,obWeekGroups,obWeekRange,obWeekSaid,obWeekDay,obThisMonday,obwWeekOpen,obwWeekToggle,obwWeeksAll,
   obwWeekShut,obWeekFolds,OBW_DEC_KEY,obwDecisions,obwFinds,obwFindRows,obPossessive,obwFindsRowHtml,obwRowPrivate,obWeekSub,obWeekOneWho,obWeekMoneyHtml,obwRowAvHtml,obwLine2,obwRowActHtml,obwWeekRowHtml,obwRowAct,
-  obYourWeek,obYourWeekSentence,obYourWeekOffer,obYourWeekSay,obYourWeekFacts,obwAddOpen,obPaintDecision,obPanelJl,obnRender,obAddFound,obnRepaint,obnProjects,obnProjRowHtml,obnProjPanel,obWhoseBtn,obnTwoRender,obnTimelineFive,obnOnePanel,obnLineHtml,obnColHtml,obnTwoTabOf,obnTwoSay,obnRemWord,obnNobody,obnTheirAddress,obnWhenWord,obnIsLate,obnIsHeld,OBN_COL_SHOWN,obnFiveOf,obnLgHtml,obnQuoteHtml,OBN_LIMIT_RE,obnPagerHtml,obnPageCount,obnWhenChip,obnStreamHtml,obnStreamTone,obnStatus,obnRingHtml,obnBarHtml,obnSidesOf,obnSideParts,obnSideSay,OBN_SIDE_TONE,obnWhoseNow,obnReadyOf,remindTheirsCfg,saveRemindTheirsCfg,REMIND_THEIRS_DEFAULT,obRemindPageOn,obRemindOpen,obRemindHtml,obRemindPaint,obRemindSend,obRemindSeed,obRemindPeople,obRemindLetter,obnRowHtml,obnTabOf,obnRows,
+  obYourWeek,obYourWeekSentence,obYourWeekOffer,obYourWeekSay,obYourWeekFacts,obwAddOpen,obPaintDecision,obPanelJl,obnRender,obAddFound,obnRepaint,obnProjects,obnProjRowHtml,obnProjPanel,obWhoseBtn,obnTwoRender,obnTimelineFive,obnOnePanel,obnLineHtml,obnColHtml,obnTwoTabOf,obnTwoSay,obnRemWord,obnNobody,obnTheirAddress,obTheirRemindTo,obnWhenWord,obnIsLate,obnIsHeld,OBN_COL_SHOWN,obnFiveOf,obnLgHtml,obnQuoteHtml,OBN_LIMIT_RE,obnPagerHtml,obnPageCount,obnWhenChip,obnStreamHtml,obnStreamTone,obnStatus,obnRingHtml,obnBarHtml,obnSidesOf,obnSideParts,obnSideSay,OBN_SIDE_TONE,obnWhoseNow,obnReadyOf,remindTheirsCfg,saveRemindTheirsCfg,REMIND_THEIRS_DEFAULT,obRemindPageOn,obRemindOpen,obRemindHtml,obRemindPaint,obRemindSend,obRemindSeed,obRemindPeople,obRemindLetter,obnRowHtml,obnTabOf,obnRows,
   OB_WINDOWS,OB_WIN_ORDER,obligationWindow,obWinTone,obDay,obligationRelWords,obInitials,obShortName,obRepeatsWord,obDocSay,
   obligationDueSay,obWhoCellHtml,obAmountCellHtml,obligationReminderLine,obAvHtml,obwHomeSum,obMoneyWords,obPageLine2,obligationFactsLine,obligationStatusSay,
   obligationReminderSay,obligationHistory,obligationStampHistory,obHistoryHtml,obChainSectionHtml,obDocSectionHtml,obWordingSectionHtml,

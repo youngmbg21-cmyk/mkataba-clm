@@ -23672,3 +23672,14 @@ Duties and reminders. Each has a test in test/f1316-deep-check-r17-duties.test.j
 - R17-6: a person's Chase press is refused too on a held, archived or declined contract (as a link's Remind already is). Other option: stop only the automatic reminders. Undo: remove the srvChaseShutWhy lines in the chase and chase-preview routes and the obChaseShutKey line in obligationChase.
 - R17-7: a completed duty is stamped with whoever saved it (on an import, the importer). Other option: only refuse a future day and keep the name as written. Undo: drop the "o.completedBy = by" line in srvStampCompletions.
 - Fixed on the way (round 17): test f904 had been red on main — one link refusal ("This contract has already been signed by one party, so its wording can no longer be changed…") was written as two joined pieces, so the Swedish lookup never matched it and a Swedish reader saw it in English. Now one whole sentence.
+
+## Deep Check round 17 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE17-1 (Medium): the reminders about our own duties sent their two admin notes (a step held back; a late duty nobody owns) to every admin, even one a private stream does not name — so they learned the contract's name. Now only admins who may open the stream, or the stream's named people.
+- Fixed FE17-2 (Medium, decided): a contract on hold still reminded our own people about duties. Now a contract on hold reminds nobody, as an archived one.
+- Fixed FE17-3 (Small): the "Late promises" email wrote the first chase's date as "2026-11-20". Now in words.
+- Fixed FE17-4 (Small): the Obligations list said "reminded 7 days before and on the day" from the contract's main address, while the reminder goes to the person chosen on the duty — a removed person read as reminded, and a held contract too. Now it says what the reminder run will really do.
+- Fixed FE17-5 (Small, decided): Jambo's "/chase-all" listed duties on declined or on-hold contracts, each refused when sent. Now they are not offered; the firmer-chase list skips a declined contract too.
+- Fixed FE17-6 (Small): the browser check chase-many-verify could never pass since the 30 Nov "Chased only when the email left" ruling (its test server had no email). Now it runs with a stand-in email provider and checks both letters left.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 17 fresh eyes)
+- FE17-2: on hold, our own duties are not reminded either. Other option: keep reminding our own people. Undo: remove the hold skip in runOurPromises and the "if (onHold) return;" line in runReminders.
+- FE17-5: on hold, "/chase-all" offers nothing for that contract. Other option: hide only the duty rows. Undo: remove the obChaseShutKey line in caCmdChaseAll.

@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, putFixture, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
+const { startHatiWithMail, putFixture, seedWorkspace, fixtureContract, FOLDER_A } = require('../helpers');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'chase-many');
 const EXEC = process.env.CHROMIUM_BIN
@@ -29,7 +29,10 @@ const DOC = 'SUPPLY AGREEMENT\n\nArticle 1 Term\n\nThis Agreement runs for twelv
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const h = await startHati();
+  /* RE-POINTED 30 Nov 2026 (the owner's "Chased only when the email left"; fresh eyes on Deep Check round 17, FE17-6):
+     a duty is stamped Chased only by a letter that left, so this stage's server has a mail provider (a stand-in) —
+     on a server with none, 2b could never pass. */
+  const h = await startHatiWithMail();
   const W = await seedWorkspace(h, { contracts: [], approvalRules: [] });
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errs = [];
@@ -79,6 +82,8 @@ const DOC = 'SUPPLY AGREEMENT\n\nArticle 1 Term\n\nThis Agreement runs for twelv
     if (conf) await conf.click();
     const stamped = await page.waitForFunction(() => ['MK-CM1', 'MK-CM2'].every(id => { const c = getContract(id); return c && c.obligations[0] && c.obligations[0].chasedAt; }), null, { timeout: 10000 }).then(() => true, () => false);
     ok('2b both obligations are stamped chased by their own act', stamped);
+    const went = h.mail.toAddresses();
+    ok('2b+ both letters really left, one to each side', went.includes('ops@savanna.example') && went.includes('ops@ndovu.example'), JSON.stringify(went));
     const said = await page.waitForFunction(() => /Chases: \d+ sent · \d+ in the outbox · \d+ could not go/.test(document.body.innerText), null, { timeout: 5000 }).then(() => true, () => false);
     ok('2c the toast says what went', said);
 
