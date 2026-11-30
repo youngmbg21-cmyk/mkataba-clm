@@ -39,7 +39,7 @@ function mLocked(c){ return !!(c && c.status==='Signed'); }
 function mContractHeadHtml(c){
   const s = mS();
   const tab = k => `<button class="m-ctab${s.tab===k?' on':''}" data-m-ctab="${k}">`;
-  const party = (typeof cParty==='function' ? cParty(c) : c.counterparty) || 'No counterparty yet';
+  const party = (typeof cParty==='function' ? cParty(c) : c.counterparty) || i18t('home_no_counterparty_yet');
   /* THE NEW LOOK (round 8, the admin's own switch): the black bar — back, the agreement, its state in amber words;
      the tabs stay under it, underlined, and More keeps its place at the bar's end */
   if(typeof window.newLookOn==='function' && window.newLookOn()){
@@ -139,6 +139,16 @@ function mDetCountHtml(c){
 function mDetBoxHtml(c, x, bmap){
   const IN='width:100%;height:44px;padding:0 12px;font:inherit;font-size:16px;border:var(--fld-edge);border-bottom:'+(x.open?'1px solid var(--st-amber-line)':'var(--fld-under)')+';border-radius:var(--fld-r);background:var(--fld-bg);color:var(--color-text)';
   if(x.kind==='kt'){
+    /* A TERM FIXED BY THE FIRST SIGNATURE IS ITS ANSWER, NEVER A BOX (Deep Check R29-1): the computer's own reading
+       (paperTermFrozen — the printed terms of a paper drawn from the record, and the value on every paper); the server
+       refuses the change, so a box here took an answer the save threw away. The reason is said under it (no hover). */
+    if(typeof paperTermFrozen==='function'&&paperTermFrozen(c,x.key)){
+      const v=x.key==='party'?((typeof contractParty==='function'?contractParty(c):'')||c.party||'')
+        :x.key==='counterparty'?(c.counterparty||'')
+        :x.key==='value'?(Number(c.value)>0?(typeof mMoney==='function'?mMoney(c):String(c.value)):'')
+        :((c.fields&&c.fields.effDate)||'');
+      return `<div style="font-size:16px">${mEsc(String(v||'').trim()||'\u2014')}</div><div class="m-note" style="margin-top:2px">${mEsc(i18t('ov_paper_frozen'))}</div>`;
+    }
     if(x.key==='party') return `<input type="text" data-kt="party" value="${mEsc(c.party||'')}" placeholder="${mEsc((typeof contractParty==='function'?contractParty(c):'')||'')}" style="${IN}">`;
     if(x.key==='counterparty') return `<input type="text" data-kt="counterparty" value="${mEsc(c.counterparty||'')}" style="${IN}">`;
     /* base pay and an NDA's facts are confirmed through their own doors on a computer (round 8) */
@@ -514,7 +524,7 @@ function mTermsHtml(c){
     { get label(){ return i18t('m_counterparty'); }, value:(typeof cParty==='function'?cParty(c):c.counterparty)||'', miss:true },
     /* an employment contract's money is its pay, the desktop's own line (payBaseLine) */
     money && typeof fxIsPay==='function' && fxIsPay(c) ? { get label(){ return i18t('ov_f_pay'); }, value:(typeof payBaseLine==='function'?payBaseLine(c):''), miss:true }
-    : money ? { get label(){ return i18t('mc_contract_value'); }, value:(typeof isMonetary==='function'&&!isMonetary(c))?i18t('ct_non_monetary'):(c.value?mMoney(c):''), miss:true } : null,
+    : money ? { get label(){ return i18t('mc_contract_value'); }, value:(typeof isMonetary==='function'&&!isMonetary(c))?i18t('ct_non_monetary'):(Number(((typeof effectiveValueView==='function'?effectiveValueView(c):c)||c).value)>0?mMoney(c):''), miss:true } : null,
     { get label(){ return i18t('mc_start_date'); }, value:dateOf(md.effectiveDate||(c.fields&&c.fields.effDate)) },
     { get label(){ return i18t('mc_expiry'); }, value:dateOf((typeof effectiveExpiry==='function'?effectiveExpiry(c):null)||c.expiry) },
     /* AN NDA: who keeps it secret and until when — the desktop's one reading
@@ -662,7 +672,7 @@ function mHistHtml(c){
         background:${v.ok?'var(--st-green-bg)':'var(--st-ruby-bg)'};border:1px solid ${v.ok?'var(--st-green-line)':'var(--st-ruby-line)'}">
         <span style="min-width:0">
           <span style="display:block;font-size:16px;font-weight:var(--w-strong);color:${v.ok?'var(--st-green-fg)':'var(--st-ruby-fg)'}">
-            ${v.ok?'Record verified — no entries altered since creation':'Integrity check failed'}</span>
+            ${mEsc(i18t(v.ok?'mc_record_verified':'ng_integrity_failed'))}</span>
           <span class="m-note" style="display:block;margin-top:2px">${mEsc(v.ok?v.detail:(v.firstBroken||v.detail))} · ${mEsc(String(v.at).slice(0,19).replace('T',' '))} UTC</span>
         </span>
       </div>`:''}
@@ -756,6 +766,8 @@ function mOverflowSheetHtml(){
   const c = mContract();
   if(!c) return '';
   const locked = mLocked(c);
+  /* SIGNED WORDING IS NOT RENUMBERED (Deep Check R29-2): the one reading, negoRenumberBlocked — grey with its reason */
+  const renumShut = locked || ((typeof negoRenumberBlocked==='function') && negoRenumberBlocked(c)==='signed');
   /* A colleague's "look at this" is answered here, by the desktop's own
      lookDone — the one ask writer; whoever sent it is told. Drawn only while
      one waits on this reader. */
@@ -770,7 +782,7 @@ function mOverflowSheetHtml(){
     { k:'history', get label(){ return i18t('mc_history'); } },
     { k:'verify', get label(){ return i18t('mc_verify_integrity'); } },
     { k:'export-history', get label(){ return i18t('mc_export_history'); } },
-    locked ? { k:'renumber-locked', get label(){ return i18t('mc_renumber'); }, muted:true }
+    renumShut ? { k:'renumber-locked', get label(){ return i18t('mc_renumber'); }, muted:true }
            : { k:'renumber', get label(){ return i18t('mc_renumber'); } },
     { k:'copilot', get label(){ return i18t('mc_ask_copilot'); } },
     { k:'compare', get label(){ return i18t('mc_compare_versions'); }, desk:true },
@@ -1025,8 +1037,8 @@ function mRenumberSheetHtml(){
           <span style="flex:none;font-size:16px;font-weight:var(--w-strong)">${mEsc(mv.to)}</span>
         </div>`).join('')}
     </div>
-    ${refs.length?`<div class="m-note" style="margin-top:10px">${refs.length} cross-reference${refs.length===1?'':'s'} ${refs.length===1?'is':'are'} repointed in the same plan.</div>`:''}
-    <button class="m-btn m-btn-primary" style="margin-top:var(--s-3)" data-m-act="renumber-apply">Renumber ${moves.length} heading${moves.length===1?'':'s'}</button>
+    ${refs.length?`<div class="m-note" style="margin-top:10px">${mEsc(i18t('ng_refs_repointed',{n:refs.length}))}</div>`:''}
+    <button class="m-btn m-btn-primary" style="margin-top:var(--s-3)" data-m-act="renumber-apply">${mEsc(i18tn('ng_renumber',moves.length,{n:moves.length}))}</button>
     <button data-dlg-cancel class="m-btn m-btn-quiet" style="margin-top:var(--s-2)" data-m-act="close-sheet">${i18t('act_cancel')}</button>`;
 }
 
@@ -1073,15 +1085,17 @@ function mContractAct(k, btn){
      failed and nothing was refused unexpectedly — this is a rule, stated. */
   if(k==='edit'||k==='compare'||k==='template'){ mCloseSheet(); if(window.toast) toast(i18t('mc_desk_msg'),'warn'); return; }
   if(k==='edit-locked'){ mCloseSheet(); if(window.toast) toast(i18t('mc_sealed_no_edit'),'warn'); return; }
-  if(k==='renumber-locked'){ mCloseSheet(); if(window.toast) toast(i18t('mc_never_renumber'),'warn'); return; }
+  /* the true reason: executed (never renumbers), or signed by one party / handed over (fixed until signing restarts) */
+  if(k==='renumber-locked'){ mCloseSheet();
+    const why = (c && !mLocked(c) && typeof negoRenumberBlocked==='function' && negoRenumberBlocked(c)==='signed')
+      ? ((typeof negoHandedOver==='function' && negoHandedOver(c)) ? 'ne_handed_over' : 'ne_signed_frozen') : 'mc_never_renumber';
+    if(window.toast) toast(i18t(why),'warn'); return; }
 
   if(k==='verify'){
     mCloseSheet(); s.tab='hist'; mRender();
     if(typeof negoIntegrityReport==='function' && c){
       negoIntegrityReport(c).then(r=>{ s.verify=r; mRender();
-        if(window.toast) toast(r.ok
-          ? 'Every fingerprint recomputed — the chain and the seal hold'
-          : 'Integrity check FAILED — the first broken link is named on the record', r.ok?'ok':'err');
+        if(window.toast) toast(i18t(r.ok ? 'mc_verify_ok_toast' : 'mc_verify_bad_toast'), r.ok?'ok':'err');
       }).catch(()=>{ if(window.toast) toast(i18t('mc_verify_failed'),'err'); });
     }
     return;
@@ -1114,10 +1128,8 @@ function mContractAct(k, btn){
          reads .length and this printed "[object Object],[object Object]",
          which is the clearest evidence this path had never been run. */
       const n = applied ? (Array.isArray(applied.headings) ? applied.headings.length : Number(applied.headings)||0) : 0;
-      if(window.toast) toast(applied
-        ? `${n} heading${n===1?'':'s'} renumbered — recorded in History`
-        : 'Renumbering was refused — the record says why', applied?'ok':'warn');
-    }catch(e){ if(window.toast) toast(e.message||'Renumbering was refused','err'); }
+      if(window.toast) toast(applied ? i18tn('mc_renumbered',n,{n}) : i18t('mc_renumber_refused'), applied?'ok':'warn');
+    }catch(e){ if(window.toast) toast(e.message||i18t('mc_renumber_refused'),'err'); }
     mRender();
     return;
   }

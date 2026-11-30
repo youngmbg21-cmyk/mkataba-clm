@@ -220,7 +220,7 @@ function mHomeHtml(){
         <button class="m-row" data-m-open="${mEsc(n.c.id)}" data-m-need="${mEsc(n.kind||'')}">
           <span style="flex:1;min-width:0">
             <span class="m-row-name">${mEsc(n.c.name||(window.contractRef?contractRef(n.c):n.c.id))}</span>
-            <span class="m-row-sub">${window.refHtml?refHtml(n.c)+' · ':''}${mEsc((typeof cParty==='function'?cParty(n.c):n.c.counterparty)||'No counterparty yet')} · ${mEsc(n.reason)}</span>
+            <span class="m-row-sub">${window.refHtml?refHtml(n.c)+' · ':''}${mEsc((typeof cParty==='function'?cParty(n.c):n.c.counterparty)||i18t('home_no_counterparty_yet'))} · ${mEsc(n.reason)}</span>
           </span>
           <span class="m-act-word">${mEsc(i18t(M_ACT_WORD[n.kind]||'nd_btn_open'))}</span>
         </button>`).join('')}
@@ -239,7 +239,7 @@ function mHomeHtml(){
             <span class="m-row-name" style="font-weight:var(--w-body)">${mEsc(x.c.name||(window.contractRef?contractRef(x.c):x.c.id))}</span>
             <span class="m-row-sub">${mEsc((typeof cParty==='function'?cParty(x.c):x.c.counterparty)||'—')}</span>
           </span>
-          <span style="flex:none;font-size:var(--t-card);color:var(--color-neutral-600);white-space:nowrap">${mEsc(x.d===0?'today':'in '+x.d+'d')}</span>
+          <span style="flex:none;font-size:var(--t-card);color:var(--color-neutral-600);white-space:nowrap">${mEsc(x.d===0?i18t('home_today'):i18t('cal_in_days',{n:x.d}))}</span>
         </button>`).join('')}
     </div>` : '';
 
@@ -373,7 +373,7 @@ function mContractsHtml(){
             <span style="flex:1;min-width:0;font-size:16px;font-weight:var(--w-strong);line-height:1.3">${mEsc(c.name||(window.contractRef?contractRef(c):c.id))}</span>
             ${mPill(c)}
           </span>
-          <span class="m-row-sub">${mEsc((typeof cParty==='function'?cParty(c):c.counterparty)||'No counterparty yet')}${window.refHtml?' · '+refHtml(c):''}</span>
+          <span class="m-row-sub">${mEsc((typeof cParty==='function'?cParty(c):c.counterparty)||i18t('home_no_counterparty_yet'))}${window.refHtml?' · '+refHtml(c):''}</span>
           <span style="display:flex;gap:10px;margin-top:5px;font-size:var(--t-card)">
             <span style="font-weight:var(--w-strong)">${mEsc(mMoney(c))}</span>
             ${''/* ROUND 6: no date, no dash */}${(e=>e&&e!=='\u2014'?`<span style="color:var(--color-neutral-600)">${mEsc(e)}</span>`:'')(mExpiry(c))}
@@ -390,8 +390,8 @@ function mContractsHtml(){
     </div>`
   : `
     <div class="m-card" style="margin:var(--s-4);padding:34px 20px;text-align:center">
-      <div style="font-size:16px;font-weight:var(--w-strong)">${total?'No contracts match these filters':'No contracts yet'}</div>
-      <div class="m-note" style="margin-top:var(--s-1)">${total?'Widen the filters, or clear them to see everything.':'Start one from a company standard template with the + button.'}</div>
+      <div style="font-size:16px;font-weight:var(--w-strong)">${mEsc(i18t(total?'reg_none_match':'pf_empty_title'))}</div>
+      ${''/* the way in is said only to who has the + button (a Viewer has none) */}${(total||typeof canEdit!=='function'||canEdit())?`<div class="m-note" style="margin-top:var(--s-1)">${mEsc(i18t(total?'reg_widen':'m_start_from_template'))}</div>`:''}
       ${total?`<button class="m-btn m-btn-quiet" style="margin-top:14px" data-m-act="clear-filters">${i18t('m_clear_all_filters')}</button>`:''}
     </div>`;
 

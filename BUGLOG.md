@@ -24062,3 +24062,16 @@ Tests: f1037, f1341 green; lint 0 errors. Browser checks for GitHub.
 - R29-2 (Medium): "Renumber" was offered on the phone (and on the computer's numbering notice) after one party had signed or while the agreed words were with them to sign; pressing it changed the signed wording, which the server then refused while the phone said "recorded in History". Test f1345.
 - R29-3 (Medium): the phone showed a contract's original value on its Contracts list, Approvals card and Terms tab, while the computer shows the value as changed by a signed amendment. Test f1345.
 - R29-4 (Small): several things on the phone were in English only (the integrity check's verdict, the renumber sheet, "No counterparty yet", the empty Contracts list, "Non-monetary", "today"/"in 5d"). Test f1345.
+
+## Deep Check round 29 — fixed (30 Nov 2026, "Deep Check: fix round 29", auto pilot)
+- Fixed R29-1 (Medium): once someone has signed, the phone's Details page and the old "complete the details" page show who we are, the other party, the start day and the value as fixed facts with the reason, and the one place that saves those boxes refuses a fixed term and says why. Test f1345.
+- Fixed R29-2 (Medium): Renumber is greyed with its true reason ("somebody has already signed" / "the agreed words are out with them") on the phone and on the computer's numbering notice from the first signature, and the renumbering itself refuses. Test f1345; f242 re-pointed.
+- Fixed R29-3 (Medium): the phone shows the value as changed by a signed amendment, as the computer does. Test f1345.
+- Fixed R29-4 (Small): the phone's English-only words are now in both languages. Test f1345.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 29)
+- R29-1: the saving step itself refuses a fixed term, not only the boxes hidden. Other option: hide the boxes only. Undo: drop the paperTermFrozen block at the top of wireKeyTerms' handler.
+- R29-2: no renumbering from the first signature or while the agreed words are handed over. Other option: allowed until executed (as before; the server refused the save anyway). Undo: drop the negoWordingFrozen line in negoRenumberBlocked and negoRenumberPlan.
+- R29-4: the empty Contracts list's "start one with the + button" is not said to a Viewer (who has no + button). Other option: say it to everyone. Undo: drop the canEdit test around it in mContractsHtml.
+## Deep Check: waiting for the owner's decision (round 29)
+- None.
+Tests: f1345 (new, 6 of 6 red on origin/main 51e593802, green now), f242 (re-pointed), f148, f416, f1206, f496 and every test naming the phone files, renumbering or the Key terms boxes green. Lint 0 errors.

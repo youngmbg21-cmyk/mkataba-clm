@@ -10356,6 +10356,15 @@ let _cd=null;   /* the page's contract id while it is up */
 function cdBoxHtml(c, x, bmap){
   const IN='width:100%;height:var(--field-h);padding:0 var(--field-pad-x);font:inherit;font-size:var(--field-size)';
   if(x.kind==='kt'){
+    /* A TERM FIXED BY THE FIRST SIGNATURE IS A READ-OUT, as the Details tab draws it (Deep Check R29-1): paperTermFrozen,
+       its reason on the hover (paperTermFrozenRead) — never a box whose answer the server refuses */
+    if(paperTermFrozen(c,x.key)){
+      const v=x.key==='party'?((typeof contractParty==='function'?contractParty(c):'')||c.party||'')
+        :x.key==='counterparty'?(c.counterparty||'')
+        :x.key==='value'?(Number(c.value)>0?(window.fmtMoneyOf?fmtMoneyOf(c):String(c.value)):'')
+        :((c.fields&&c.fields.effDate)||'');
+      return `<span class="cd-fld-v">${paperTermFrozenRead(c,x.key,esc(String(v||'').trim()||'\u2014'))}</span>`;
+    }
     if(x.key==='party') return `<input type="text" data-kt="party" value="${esc(c.party||'')}" placeholder="${esc((typeof contractParty==='function'?contractParty(c):'')||'')}" style="${IN}">`;
     if(x.key==='counterparty') return `<input type="text" data-kt="counterparty" value="${esc(c.counterparty||'')}" placeholder="${esc(i18t('det_ph_counterparty'))}" style="${IN}">`;
     /* base pay is the Pay cell's, its one door Edit pay (round 8) */
@@ -17106,6 +17115,16 @@ function wireKeyTerms(c){
        whose audit line should be one line, not one per keystroke. */
     const evt=(inp.type==='checkbox'||inp.type==='date'||inp.type==='number'||key==='name')?'change':'input';
     inp.addEventListener(evt,()=>{
+      /* A TERM FIXED BY THE FIRST SIGNATURE IS NOT WRITTEN BY ANY BOX (Deep Check R29-1): the one writer asks the
+         one reading (paperTermFrozen), puts the stored answer back and says why — the server refuses it anyway
+         (PAPER_TERMS_FROZEN, SIGNED_VALUE_FROZEN), and the phone's and the details page's boxes reached here */
+      if(paperTermFrozen(c,key)){
+        inp.value = key==='party' ? (c.party||'') : key==='counterparty' ? (c.counterparty||'')
+          : key==='value' ? ((Number(c.value)>0)?Number(c.value).toLocaleString(typeof jxLocale==='function'?jxLocale():undefined):'')
+          : key==='effDate' ? ((c.fields&&c.fields.effDate)||'') : key==='expiry' ? (c.expiry||'') : inp.value;
+        toast(i18t('ov_paper_frozen'),'warn');
+        return;
+      }
       /* Our entity on this agreement. Cleared back to empty means "the
          workspace", which is the fallback contractParty already makes, so
          nothing is stored to say it. */

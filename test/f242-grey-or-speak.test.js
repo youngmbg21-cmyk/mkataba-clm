@@ -297,7 +297,9 @@ describe('f242 · the phone talks, because touch has no hover', () => {
        (mc_desk_msg), no longer an English constant. */
     assert.match(src, /toast\(i18t\('mc_desk_msg'\),'warn'\)/);
     assert.match(src, /toast\(i18t\('mc_sealed_no_edit'\),'warn'\)/);
-    assert.match(src, /toast\(i18t\('mc_never_renumber'\),'warn'\)/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R29-2): the grey Renumber row says its true reason — executed
+       (mc_never_renumber) or signed by one party / handed over — through one 'warn' toast */
+    assert.match(src, /'mc_never_renumber';\s*if\(window\.toast\) toast\(i18t\(why\),'warn'\)/);
     /* 'warn' rather than 'err': nothing failed and nothing was refused
        unexpectedly — this is a rule, stated. */
     assert.ok(!/toast\(i18t\('mc_desk_msg'\)\)/.test(src));

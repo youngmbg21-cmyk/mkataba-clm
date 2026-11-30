@@ -270,7 +270,10 @@ function negoNumberingNoticeHtml(c, opts = {}){
      two can disagree (a gap at the very end moves nothing above it). One
      reading now decides whether the door draws live and what pressing it does. */
   let renumWhy = '';
-  if (!locked && opts.offer){
+  /* signed or handed-over wording takes no renumbering (Deep Check R29-2): the door is grey and says why */
+  if (!locked && opts.offer && window.negoRenumberBlocked && negoRenumberBlocked(c) === 'signed')
+    renumWhy = i18t(window.negoHandedOver && negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
+  if (!locked && opts.offer && !renumWhy){
     try {
       const plan = window.negoRenumberPlan ? negoRenumberPlan(c) : null;
       if (plan && !plan.changed) renumWhy = i18t('ng_renumber_no_gaps');
@@ -743,6 +746,10 @@ function negoRenumberOpen(cId){
   if (blocked === 'locked'){
     // The button never renders here — this answers a crafted call, not a click.
     if (window.toast) toast(i18t('ng_executed_numbering_final'), 'err');
+    return;
+  }
+  if (blocked === 'signed'){
+    if (window.toast) toast(i18t(window.negoHandedOver && negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen'), 'warn');
     return;
   }
   if (blocked === 'table'){
