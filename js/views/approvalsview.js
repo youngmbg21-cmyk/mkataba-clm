@@ -121,7 +121,10 @@ function apSignatureRows(){
    matches the list behind it — the standing rule. Signatures the other side
    is ready for are counted too: they wait on somebody here to issue the link. */
 function approvalsDoorCount(){
-  try{ return apApprovalRows().filter(r=>r.mine).length + apSignatureRows().length; }catch(_){ return 0; }
+  /* THE NUMBER ON THE DOOR IS THE LIST BEHIND IT (Deep Check FE16-8): Mine lists and counts the departures and the
+     changes to our standards waiting on you (apnPiles), so the door counts them too */
+  let piles=0; try{ piles=(typeof apnDepRows==='function'?apnDepRows().length:0)+(typeof apnStdRows==='function'?apnStdRows().length:0); }catch(_){ piles=0; }
+  try{ return apApprovalRows().filter(r=>r.mine).length + apSignatureRows().length + piles; }catch(_){ return 0; }
 }
 
 function apValueCell(c){

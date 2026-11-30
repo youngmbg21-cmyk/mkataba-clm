@@ -2631,11 +2631,32 @@ function srvCheckFactsGuard(prev, c, user) {
        R16-2; the page's ldDepRun asks signCheckMayAccept): an admin, somebody an admin named to decide on our
        standards (stdDecides), or the colleague it was escalated to. A refusal by anyone else keeps what stood. Taking
        a refusal back puts the departure on the deciders' pile again, so it stays open to every editor. */
+    const mayDecideIt = v => {
+      const to = v && v.escalation && v.escalation.to && v.escalation.to.id != null ? String(v.escalation.to.id) : '';
+      return !(v && v.escalate) || stdDecides(user) || !!(to && to === String((user && user.id) || ''));
+    };
     const refOf = (next, was, v) => {
       if (same(next, was)) return was;
       if (!(next && next.at)) return undefined;
-      const to = v && v.escalation && v.escalation.to && v.escalation.to.id != null ? String(v.escalation.to.id) : '';
-      if (v && v.escalate && !stdDecides(user) && !(to && to === String((user && user.id) || ''))) return was;
+      if (!mayDecideIt(v)) return was;
+      /* A NO CARRIES ITS REASON (Deep Check FE16-5; the page asks it, the owner reads it on the bell) */
+      if (!String(next.why || '').replace(/\s+/g, ' ').trim()) return was;
+      return stampOf(next);
+    };
+    /* AN ACCEPTANCE THE SAME WAY (Deep Check FE16-3, FE16-4): an escalated departure is accepted only by who may decide
+       it; one this save only CARRIES (the same giver and moment as stored — a new check's pbCarryDecisions) keeps its
+       giver's stamp, never the name of whoever ran the check, and the server itself marks it stale where the words it
+       answered are not the words found now (sgDepartureSettled then holds it, as signing does). */
+    const normQ = q => String(q == null ? '' : q).replace(/\s+/g, ' ').trim().toLowerCase();
+    const accOf = (next, was, v) => {
+      if (!(next && next.at)) return undefined;
+      const kept = () => {
+        if (!(was && was.at)) return undefined;
+        const moved = !!normQ(was.quote) && normQ(was.quote) !== normQ(v && v.quote);
+        return (moved && !was.staleQuote) ? { ...was, staleQuote: true } : was;
+      };
+      if (was && was.at && String(next.at) === String(was.at) && String(next.byId || '') === String(was.byId || '')) return kept();
+      if (!mayDecideIt(v)) return kept();
       return stampOf(next);
     };
     const sameRun = !!pp && !!runOf(cp) && runOf(cp) === runOf(pp) && String(cp.key || '') === String(pp.key || '');
@@ -2646,7 +2667,8 @@ function srvCheckFactsGuard(prev, c, user) {
         for (const k of ['status', 'category', 'position', 'quote', 'escalate']) { if (k in was) out[k] = was[k]; else delete out[k]; }
         const esc = escOf(out.escalation, was.escalation);
         if (esc) out.escalation = esc; else delete out.escalation;
-        if (!same(out.accepted, was.accepted)) { if (out.accepted && out.accepted.at) out.accepted = stampOf(out.accepted); else delete out.accepted; }
+        const acc = accOf(out.accepted, was.accepted, out);
+        if (acc) out.accepted = acc; else delete out.accepted;
         const ref = refOf(out.refused, was.refused, out);
         if (ref) out.refused = ref; else delete out.refused;
         return out;
@@ -2667,7 +2689,8 @@ function srvCheckFactsGuard(prev, c, user) {
         if (was && isDep(was) && isDep(out) && was.escalate) out.escalate = true;
         const esc = escOf(out.escalation || wasEsc, wasEsc);
         if (esc) out.escalation = esc; else delete out.escalation;
-        if (out.accepted && !same(out.accepted, was && isDep(was) ? was.accepted : undefined)) out.accepted = stampOf(out.accepted);
+        const acc = accOf(out.accepted, was && isDep(was) ? was.accepted : undefined, out);
+        if (acc) out.accepted = acc; else delete out.accepted;
         const ref = refOf(out.refused, was && isDep(was) ? was.refused : undefined, out);
         if (ref) out.refused = ref; else delete out.refused;
         return out;
@@ -8151,6 +8174,11 @@ app.put('/api/settings', auth, admin, (req, res) => {
    proposal carries the starting book it was made on (`base`), used only if nothing is stored yet. One change
    waits per standard: your own is replaced, a colleague's is said. */
 function stdChangesOf(st){ return Array.isArray(st && st.standardChanges) ? st.standardChanges : []; }
+/* is this topic held by a standard other than `clauseId` (null: any standard)? one reading for propose and decide */
+function stdTopicTaken(lib, category, clauseId){
+  const cat = String(category || '').toLowerCase();
+  return !!cat && (Array.isArray(lib) ? lib : []).some(c => c && String(c.category || '').toLowerCase() === cat && (!clauseId || String(c.id) !== String(clauseId)));
+}
 app.post('/api/standards/changes', auth, (req, res) => {
   if (!['admin', 'legal'].includes(req.user.role)) return res.status(403).json({ error: 'Only an admin or Legal may change a position.' });
   const b = req.body || {};
@@ -8162,9 +8190,12 @@ app.post('/api/standards/changes', auth, (req, res) => {
   const lib = Array.isArray(stored.clauseLibrary) ? stored.clauseLibrary : (base || []);
   const draft = stdDraftClean(b.draft, stdBookKeys(pb));
   if (!draft) return res.status(400).json({ error: 'A position needs a name and the words we ask for.' });
+  /* A CHANGE WAITS WITH ITS REASON (Deep Check FE16-1; the page asks it, the deciders read it) */
+  if (!String(b.why || '').replace(/\s+/g, ' ').trim()) return res.status(400).json({ error: 'Say why this position should change. Whoever decides it reads your reason.' });
   const clauseId = b.clauseId ? String(b.clauseId) : null;
   if (clauseId && !lib.some(c => c && String(c.id) === clauseId)) return res.status(404).json({ error: 'That position is no longer there.' });
-  if (!clauseId && lib.some(c => c && String(c.category || '').toLowerCase() === draft.category.toLowerCase()))
+  /* ONE STANDARD PER TOPIC (R16-6, and FE16-2: a change to one standard may not move it onto another's topic) */
+  if (stdTopicTaken(lib, draft.category, clauseId))
     return res.status(409).json({ error: 'A position for this topic is already here. Change that one instead.', already: true });
   const all = stdChangesOf(stored);
   /* ONE STANDARD PER TOPIC (Deep Check R16-6): a colleague's NEW standard for the same topic waiting is said, as one on
@@ -8193,7 +8224,7 @@ app.post('/api/standards/changes/:id/decide', auth, (req, res) => {
   if (!yes && !String((req.body || {}).why || '').replace(/\s+/g, ' ').trim()) return res.status(400).json({ error: 'Say why you are refusing this change. The person who proposed it reads your reason.' });
   /* ONE STANDARD PER TOPIC (Deep Check R16-6): a new standard for a topic the library holds by now is not added twice */
   const libNow = Array.isArray(stored.clauseLibrary) ? stored.clauseLibrary : (ch.baseLibrary || []);
-  if (yes && !ch.clauseId && ch.draft && libNow.some(c => c && String(c.category || '').toLowerCase() === String(ch.draft.category || '').toLowerCase()))
+  if (yes && ch.draft && stdTopicTaken(libNow, ch.draft.category, ch.clauseId))
     return res.status(409).json({ error: 'A position for this topic is already here. Refuse this one and change that one instead.', already: true });
   const at = new Date().toISOString();
   const done = { ...ch, state: yes ? 'approved' : 'refused', decidedById: String(req.user.id), decidedBy: req.user.name || req.user.email || '', decidedAt: at,

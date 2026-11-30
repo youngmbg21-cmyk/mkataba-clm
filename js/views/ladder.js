@@ -87,6 +87,20 @@ function ldBookOnly(lib, pb){
 function ldTplApproved(c, v){
   try { return typeof window.sgTplApproval === 'function' && !!window.sgTplApproval(c, v, (state && state.tplApprovals) || []); } catch (_){ return false; }
 }
+/* SETTLED THE WAY SIGNING READS IT (Deep Check FE16-6): an acceptance given by somebody who may accept it, against the
+   words found now (sgDepartureSettled, both hosts' one reading), or a template approval. A stale acceptance (the words
+   moved under it) or one by somebody not asked still holds signing, so it stays open on this list, its count and
+   Approvals' pile (apnDepRows reads this list). */
+function ldIsAdminId(id){
+  if (typeof window.signCheckIsAdminId === 'function') return window.signCheckIsAdminId(id);
+  const u = ((typeof getUsers === 'function' && getUsers()) || []).find(x => x && String(x.id) === String(id));
+  return !!(u && (String(u.role || '') === 'admin' || (u.role !== 'viewer' && u.decideStandards === true)));
+}
+function ldSettled(c, v){
+  if (ldTplApproved(c, v)) return true;
+  if (typeof window.sgDepartureSettled === 'function') return !!window.sgDepartureSettled(v, ldIsAdminId);
+  return !!(v && v.accepted);
+}
 function ldStandards(){
   const pb = playbook() || {};
   const lib = clauseLibrary() || [];
@@ -96,8 +110,8 @@ function ldStandards(){
     const holds = vs.filter(x => ['aligned', 'ok'].includes(x.v.status)).length;
     /* APPROVED FOR THE WHOLE TEMPLATE IS ALLOWED (Deep Check R16-3): the signing check's own reading (sgTplApproval), so
        a departure it settles leaves the deciders' pile and the count, as the card and signing read it */
-    const allowed = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && (x.v.accepted || ldTplApproved(x.c, x.v))).length;
-    const open = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && !x.v.accepted && !x.v.refused && !ldTplApproved(x.c, x.v) && !LD_SIGNED.includes(x.c.status));
+    const allowed = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && ldSettled(x.c, x.v)).length;
+    const open = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && !ldSettled(x.c, x.v) && !x.v.refused && !LD_SIGNED.includes(x.c.status));
     const gov = stdGovOf(cl);
     const soon = gov.reviewNext && gov.reviewNext <= ldAddDays(ldToday(), LD_REVIEW_SOON_DAYS);
     return { cl, id: String(cl.id), bookOnly: !!cl._bookOnly, name: cl.name || cl.category || '', topic: cl.category || cl.name || '', ladder: stdLadderOf(cl), gov, place,
@@ -215,7 +229,7 @@ function ld6DepRows(rows){
   const out = [];
   rows.forEach(r => ldVerdictsOf(r.cl).forEach(x => {
     const off = x.v.status === 'deviation' || x.v.status === 'missing'; if (!off || x.v.refused) return;
-    const allowed = !!x.v.accepted || ldTplApproved(x.c, x.v), open = !allowed && !LD_SIGNED.includes(x.c.status);
+    const allowed = ldSettled(x.c, x.v), open = !allowed && !LD_SIGNED.includes(x.c.status);
     if (!allowed && !open) return;
     out.push({ key:'dep:' + x.c.id + ':' + x.i, r, x, allowed });
   }));

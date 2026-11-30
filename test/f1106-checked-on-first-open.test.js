@@ -131,7 +131,8 @@ describe('f1106 (5) Open never says every position is met when the check says ot
     assert.match(F, /if \(off && pd2NotesHiddenGet\(\)\) pd2NotesHiddenSet\(false\);\s*try \{ pd2NotesPaint\(live\)/);
   });
   test('the green line only when nothing is off; otherwise a warning that counts them', () => {
-    assert.match(F, /if \(!off\) toast\(_pdT\('pd2_std_all_met'\), 'ok'\);/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check FE16-7): the green line only of a check that asked every standard (sm.complete) */
+    assert.match(F, /if \(!off\) toast\(sm && sm\.complete === true \? _pdT\('pd2_std_all_met'\) : _pdT\('ca_ap_why_part'\), sm && sm\.complete === true \? 'ok' : 'warn'\);/);
     assert.match(F, /else toast\(_pdTn\('pd2_std_not_shown', off, \{ n: off \}\), 'warn'\);/);
     assert.doesNotMatch(F, /if \(has\(live\) && typeof toast === 'function'\) toast\(_pdT\('pd2_std_all_met'\)/);
     const I = R('js/i18n.js');
