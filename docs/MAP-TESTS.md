@@ -30,6 +30,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - Tell Jambo the change (23 Nov 2026): f1187 (1–7); dossier-and-amend-ls-verify 2 (the pop-up first), 2b (steps in order), 8a–8f (the Jambo way, a stand-in answer); re-pointed in place menu-and-amend 5b (the manual link), round5-new-look 7 (`pdAmendOpen(id,{manual:true})`).
 
 ## THE UPLOAD
+- (29 Nov 2026) f1300-email-names-as-words (red at the parent): a real reminder email says "Fuel Supply Agreement", not "Fuel%20Supply…"; the stored name is untouched.
 - (29 Nov 2026) f1298-a-link-spelled-name-shows-as-words (red at the parent, 3 of 3): a list page and one record arrive with "%20" names shown as words, a lone % kept; the save puts the stored spelling back unless renamed; other routes untouched.
 - f257, f286, f233, f366, f370, f679, f707, upload-party, upload-structure, pdf-structure, draft-upload-glance verify.
 

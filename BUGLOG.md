@@ -23454,4 +23454,8 @@ Each has a test that fails on today's code (test/f1299-deep-check-r9-*, fe-r9-*)
   web-link spelling ("Supply%20Agreement") on every screen. They are now shown as words wherever a contract arrives in
   the app, and the stored name is never rewritten — the save puts its original spelling back unless someone renamed
   it. Emails and Jambo's own answers, which the server writes, still use the stored spelling (told to the owner).
+
+- Fixed (29 Nov 2026, owner: "Yes, clean them in emails too"): emails said a contract's name in web-link spelling
+  ("Fuel%20Supply Agreement"). Every email now writes it as words, at the one door all emails leave by; links in the
+  same email and the stored name are untouched. Test f1300. Jambo's answers and search results are not changed (not asked).
 - Fixed (found on the way, browser check what-moved-link 3): the check asked for view 'contracts' 500ms after setView('contracts'), but the Contracts door hands over to Home's place in its own time — a race read as "the unknown word was acted on". It now waits, bounded, for the view the door settles on and asks that the unknown word moves nothing (openFromHash returns without navigating, as before).
