@@ -23411,3 +23411,4 @@ Not proved: typed "fill in" on a signed contract (pdFillGo asks no pd2Sealed); a
   web-link spelling ("Supply%20Agreement") on every screen. They are now shown as words wherever a contract arrives in
   the app, and the stored name is never rewritten — the save puts its original spelling back unless someone renamed
   it. Emails and Jambo's own answers, which the server writes, still use the stored spelling (told to the owner).
+- Fixed (found on the way, browser check what-moved-link 3): the check asked for view 'contracts' 500ms after setView('contracts'), but the Contracts door hands over to Home's place in its own time — a race read as "the unknown word was acted on". It now waits, bounded, for the view the door settles on and asks that the unknown word moves nothing (openFromHash returns without navigating, as before).
