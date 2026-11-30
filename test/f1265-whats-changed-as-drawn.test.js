@@ -146,7 +146,8 @@ describe('f1265 (4) how far back: chips with counts, a period typed, the mark ne
     const at = n => { const i = CA.indexOf(n); assert.ok(i >= 0, n); return i; };
     const grab = n => CA.slice(at(n), CA.indexOf('\n}\n', at(n)) + 3);
     vm.runInContext(CA.slice(at('const CA_CHG_PERIODS'), CA.indexOf('\n', at('const CA_CHG_PERIODS')) + 1)
-      + ['function caCmdChgStart', 'function caCmdChgDay', 'function caCmdChgRead', 'function caCmdChgCount', 'function caCmdChgCtx', 'function caCmdChgChipsHtml', 'function caCmdChgHtml', 'function caCmdChgPeriodOf'].map(grab).join('\n')
+      /* RE-POINTED 30 Nov 2026 (Deep Check R24-3): a day said from a moment is the reader's local day (caCmdLocalDay) */
+      + ['function caCmdLocalDay', 'function caCmdChgStart', 'function caCmdChgDay', 'function caCmdChgRead', 'function caCmdChgCount', 'function caCmdChgCtx', 'function caCmdChgChipsHtml', 'function caCmdChgHtml', 'function caCmdChgPeriodOf'].map(grab).join('\n')
       + '\nObject.assign(this, { caCmdChgRead, caCmdChgChipsHtml, caCmdChgHtml, caCmdChgPeriodOf, caCmdChgCtx });', ctx);
     ctx.window.actSayOf = sayer; ctx.state = { contracts: [{ id: 'MK-377', status: 'Active', expiry: '2027-03-01' }] };
     return { ctx, store };
