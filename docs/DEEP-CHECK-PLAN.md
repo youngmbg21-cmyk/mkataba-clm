@@ -411,3 +411,11 @@ Not proved / left for round 13 (the desk): with the desk rule on, a contributor'
 - Deep Check: decided by Claude's recommendation, for the owner to check:
   · R12-2 — between signatures a save may not add a change nor move one's wording or decision; a change no longer listed is not asked about. Other option: freeze the whole list as on the executed record. Undo: drop the `srvChangesMovedSince` line from the first-signature freeze.
   · R12-1 — what a discarded draft set aside comes back as pending. Other option: leave it history and say so. Undo: remove the loop in negoRetractDraft.
+- Fresh eyes (separate reviewer, 30 Nov 2026): reviewed without the round's findings; all four stand (none a false alarm) and none overlap what it found. NEW, each proved red on main and FIXED (tests f1308-deep-check-fe-r12-*):
+  · R12-5 Medium — between signatures their negotiation link still took wording and decisions, said "ok", and our browser dropped them in silence: the link refuses them now (both languages).
+  · R12-6 Medium — a refused answer applied by the background poller drew a red box on whatever page was open, every poll beat: quiet from the poller, said by hand.
+  · R12-7 Small — a no-op filing and an empty new clause gave no reason, so their link's wording that already stood was recorded as "could NOT be matched to a clause": the funnel says why.
+  · R12-8 Small — the reason written into the history was in the applying reader's language: the history keeps English, the reader is told in theirs.
+  · On the way: f13 (attention list) red on main since round 11's server-stamped time; the test now uses the server's time.
+  · Deep Check: decided by Claude's recommendation, for the owner to check: R12-5 — after the first signature the link refuses new wording, decisions and a returned redline, but still takes a signature, an acceptance, a decline and a withdrawal (none moves the wording). Other option: refuse every answer but a signature. Undo: remove the "ONCE ANYBODY HAS SIGNED" block in POST /api/shares/:token/respond.
+  · Not proved (noted, not fixed): the desk rule's refusal in the funnel leaves no remembered reason and ignores `quiet`, so a batch (Prepare redlines) on a desk-blocked contract may say it once per proposal — not driven here; left for round 13 (the desk).
