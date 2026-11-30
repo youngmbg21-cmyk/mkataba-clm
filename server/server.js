@@ -5396,8 +5396,22 @@ app.get('/api/contracts', auth, (req, res) => {
   if (fs.sql) { where.push(fs.sql); Object.assign(args, fs.args); }
   if (status) { where.push('status=@status'); args.status = status; }
   if (q) {
-    where.push("(lower(name) LIKE @q ESCAPE '\\' OR lower(counterparty) LIKE @q ESCAPE '\\' OR lower(id) LIKE @q ESCAPE '\\')");
-    args.q = '%' + likeEscape(String(q).toLowerCase()) + '%';
+    const ql = String(q).toLowerCase();
+    const hit = "(lower(name) LIKE @q ESCAPE '\\' OR lower(counterparty) LIKE @q ESCAPE '\\' OR lower(id) LIKE @q ESCAPE '\\')";
+    args.q = '%' + likeEscape(ql) + '%';
+    /* A CODE-NAMED DEAL IS SEARCHED BY ITS CODE (Deep Check R27-3, 30 Nov 2026): for a reader outside its list the
+       real name and counterparty are not search words — a stand-in answering "Nandi" said whom the deal is with. Its
+       code, number and id still find it (the one search's rule, hatiSearch's cnOut). */
+    const out = req.cnOut || cnOutsideFor(req.user);
+    if (out && out.size) {
+      const outIds = [...out.keys()];
+      const codeHits = outIds.filter(id => { const e = out.get(id);
+        return [e.code, e.ref, id].some(x => String(x || '').toLowerCase().includes(ql)); });
+      outIds.forEach((id, i) => { args['cnO' + i] = id; });
+      codeHits.forEach((id, i) => { args['cnH' + i] = id; });
+      const notOut = `id NOT IN (${outIds.map((_, i) => '@cnO' + i).join(',')})`;
+      where.push(`((${notOut} AND ${hit})${codeHits.length ? ` OR id IN (${codeHits.map((_, i) => '@cnH' + i).join(',')})` : ''})`);
+    } else where.push(hit);
   }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const total = db.prepare(`SELECT COUNT(*) n FROM contracts ${w}`).get(args).n;
@@ -12668,19 +12682,30 @@ function partyFactsFor(req, name) {
   const scope = folderScopeFor(req.user);
   let outside = new Set(); try { outside = cnOutsideFor(req.user); } catch (_) { outside = new Set(); }
   const money = canViewValues(req.user), today = aiToday();
-  const items = [];
-  for (const r of db.prepare('SELECT id, folder, json FROM contracts').all()) {
+  /* AN AGREEMENT IS COUNTED AS THE PARTIES PAGE COUNTS IT, AND READ AS AMENDED (Deep Check R27-2, 30 Nov 2026): the
+     agreements with this party (an amendment folds into its agreement, cuBook's rule), their family read through the
+     reader's walls (effExpiryReader's `sees`) — so "live" and "what ends next" are the deal as it stands today, never
+     the agreement's own stored end date, and "N agreements" is the row's N. Duties, asks and answers still count every
+     document of the family the reader may open. */
+  const seen = [], parsed = new Map();
+  for (const r of db.prepare('SELECT id, parent_id, folder, status, expiry, json FROM contracts').all()) {
     if (!inScope(scope, r.folder) || outside.has(r.id)) continue;
     let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { f = {}; }
-    if (f.archived || ptyKey(f.counterparty) !== key) continue;
-    items.push(f);
-    if (items.length >= PARTY_BRIEF_MAX_CONTRACTS) break;
+    if (f.archived) continue;
+    seen.push(r); parsed.set(r.id, f);
   }
-  if (!items.length) return null;
+  const agreements = seen.filter(r => !r.parent_id && ptyKey(parsed.get(r.id).counterparty) === key).slice(0, PARTY_BRIEF_MAX_CONTRACTS);
+  if (!agreements.length) return null;
+  const mine = new Set(agreements.map(r => r.id));
+  const fam = seen.filter(r => mine.has(r.id) || (r.parent_id && mine.has(r.parent_id)));
+  const { eff } = effExpiryReader(fam, parsed);
+  const items = fam.map(r => parsed.get(r.id));
+  const endOf = new Map(agreements.map(r => [r.id, eff(r) || null]));
+  const ags = agreements.map(r => parsed.get(r.id));
   const ref = f => contractRef(f);
-  const live = items.filter(f => f.status !== 'Declined' && !(f.expiry && String(f.expiry).slice(0, 10) < today));
-  const ends = items.filter(f => /^\d{4}-\d{2}-\d{2}/.test(String(f.expiry || '')) && String(f.expiry).slice(0, 10) >= today)
-    .sort((a, b) => String(a.expiry).localeCompare(String(b.expiry))).slice(0, 3).map(f => ({ ref: ref(f), name: f.name || '', day: String(f.expiry).slice(0, 10) }));
+  const live = ags.filter(f => f.status !== 'Declined' && !(endOf.get(f.id) && endOf.get(f.id) < today));
+  const ends = ags.filter(f => /^\d{4}-\d{2}-\d{2}/.test(String(endOf.get(f.id) || '')) && endOf.get(f.id) >= today)
+    .sort((a, b) => String(endOf.get(a.id)).localeCompare(String(endOf.get(b.id)))).slice(0, 3).map(f => ({ ref: ref(f), name: f.name || '', day: endOf.get(f.id) }));
   const value = {};
   /* a salary is not deal value and a private stream's money adds to no shared total (Deep Check R4-13): the one
      reading for a figure that adds (fxCounted) decides what counts, each currency kept apart as before */
@@ -12707,8 +12732,8 @@ function partyFactsFor(req, name) {
     fact: a.name, answers: items.map(f => { const r = db.prepare('SELECT json FROM column_answers WHERE ask_id=? AND contract_id=?').get(a.id, f.id);
       const x = r ? watchJson(r.json) : null; return x && !x.noWording ? { ref: ref(f), answer: x.found ? x.answer : 'not found', risk: !!(x.found && (x.verdict === 'out' || ((!x.verdict || x.verdict === 'norule') && x.tone === 'concern'))) } : null; }).filter(Boolean) }))
     .filter(x => x.answers.length);
-  return { name: items[0].counterparty || name, key, agreements: items.length, live: live.length, ends, value: money ? value : null,
-    duties: { ours: dutiesOurs, theirs: dutiesTheirs }, negotiated, facts, capped: items.length >= PARTY_BRIEF_MAX_CONTRACTS };
+  return { name: ags[0].counterparty || name, key, agreements: ags.length, live: live.length, ends, value: money ? value : null,
+    duties: { ours: dutiesOurs, theirs: dutiesTheirs }, negotiated, facts, capped: ags.length >= PARTY_BRIEF_MAX_CONTRACTS };
 }
 function partyBriefKept(key, hash) {
   const r = db.prepare('SELECT * FROM party_briefs WHERE key=?').get(key);

@@ -3940,7 +3940,7 @@ function regFolderNeedWords(r){
 function regFoldersHtml(){
   const live = (state.contracts || []).filter(c => c && !c._codeNamed);
   const fids = Object.keys(FOLDERS || {}).filter(f => (typeof canAccessFolder !== 'function' || canAccessFolder(f)));
-  const ended = live.filter(c => c.archived || c.status === 'Declined' || (c.status === 'Signed' && c.expiry && typeof todayISO === 'function' && String(c.expiry).slice(0, 10) < todayISO()));
+  const ended = live.filter(regLsEnded);   // the shelf's one rule, the deal as amended (Deep Check R27-1)
   const endIds = new Set(ended.map(c => c.id));
   const money = v => v == null ? '' : (typeof fmtMoneyShort === 'function' ? fmtMoneyShort(v) : String(v));
   const cards = fids.map(fid => {
@@ -4010,8 +4010,7 @@ function regFolderViewsHtml(cs){
 /* the contracts the folders page counts: live, in a folder the reader may open, not on the Ended shelf */
 function regFolderLive(){
   const live = (state.contracts || []).filter(c => c && !c._codeNamed);
-  const T = typeof todayISO === 'function' ? todayISO() : '';
-  const gone = c => c.archived || c.status === 'Declined' || (c.status === 'Signed' && c.expiry && T && String(c.expiry).slice(0, 10) < T);
+  const gone = regLsEnded;   // the shelf's one rule, the deal as amended (Deep Check R27-1)
   return live.filter(c => !gone(c) && FOLDERS && FOLDERS[c.folder] && (typeof canAccessFolder !== 'function' || canAccessFolder(c.folder)));
 }
 /* THE FOLDERS LANDING, THE LEGORA + STRIPE WAY (P-31, owner's pick 20 Nov 2026: "a high-level summary of all the
@@ -4137,8 +4136,7 @@ if (typeof document !== 'undefined' && !document._ctfWired){ document._ctfWired 
 }
 /* the folders the grid draws, counted cheaply for the tab ("Folders 11"): a stream with a live contract, and the shelf */
 function regFolderCount(){
-  const T = typeof todayISO === 'function' ? todayISO() : '';
-  const gone = c => c.archived || c.status === 'Declined' || (c.status === 'Signed' && c.expiry && T && String(c.expiry).slice(0, 10) < T);
+  const gone = regLsEnded;   // the shelf's one rule, the deal as amended (Deep Check R27-1)
   const all = (state.contracts || []).filter(c => c && !c._codeNamed);
   const f = new Set(all.filter(c => !gone(c) && (typeof canAccessFolder !== 'function' || canAccessFolder(c.folder)) && FOLDERS && FOLDERS[c.folder]).map(c => c.folder));
   return f.size + (all.some(gone) ? 1 : 0);
@@ -4239,10 +4237,14 @@ let _ctfPick='';
    two places can say a contract differently. Read only; nothing is asked, spent or written. NO MONEY in any of it. */
 function regLsSigned(c){ try{ return typeof negoExecuted==='function'?!!negoExecuted(c):c.status==='Signed'; }catch(_){ return !!c&&c.status==='Signed'; } }
 /* the Ended & archived shelf's ONE rule (the landing's row and the list it opens): put away, declined, or signed and past its end */
+/* ENDED IS THE DEAL AS IT STANDS TODAY (Deep Check R27-1, 30 Nov 2026): put away, declined, or EXECUTED AND PAST ITS
+   END AS AMENDED — contractExpired's one reading (effectiveExpiry: a signed amendment's term, an automatic renewal),
+   the one the Parties page, the Dossier and every Amend door ask. It read the agreement's own stored end date, so a deal
+   its signed amendment carries on sat on the Ended shelf and out of its folder. */
 function regLsEnded(c){
   if(!c) return false;
-  const T=typeof todayISO==='function'?String(todayISO()||''):'';
-  return !!(c.archived||c.status==='Declined'||(c.status==='Signed'&&c.expiry&&T&&String(c.expiry).slice(0,10)<T));
+  if(c.archived||c.status==='Declined') return true;
+  return typeof contractExpired==='function' && !!contractExpired(c);
 }
 function regLsStandOf(c){ return regLsEnded(c)?'ended':regLsSigned(c)?'signed':'review'; }
 /* THE ONE COLOUR A STAGE WEARS (ONE FACT, ONE HOME): the three words' tones — In review amber, Signed green, Ended grey —
