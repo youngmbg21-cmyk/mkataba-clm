@@ -216,7 +216,9 @@ async function run(mode) {
         /* RE-POINTED 24 Oct 2026 (Round 3 / owner's yes): OFF the letter opens on "Copy the link"; that press is
            the person's own hand-over, the trail naming the link — the queued-email answer cannot arise here */
         check(tag('Send all: the press on the link is their own hand-over'), f.turn === 'counterparty' && f.status === 'Under Review', `${f.status} / ${f.turn}`);
-        check(tag('Send all: the trail says it went as a link, not by email'), / made for .+ to send by link/.test(f.last) && !/by email/.test(f.last), f.last); /* RE-POINTED 30 Nov 2026 (R9-1/R9-7) */
+        /* RE-POINTED 30 Nov 2026 (R9-1/R9-7): a NEW link's line is the route's ("… made for X to send by link"); Send all here
+           publishes onto the link Erik already holds (PUT …/payload writes no line), so the page's own one line says so */
+        check(tag('Send all: the trail says it went as a link, not by email'), /( made for .+ to send by link|'s existing link via link)/.test(f.last) && !/by email|via email/.test(f.last), f.last);
       }
     }
     check(tag('no page errors'), errors.length === 0, errors.slice(0, 3).join(' | '));
