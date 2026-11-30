@@ -364,9 +364,11 @@ describe('f262 (8) — the worklist bands, filters and names the step', () => {
 
   test('the three head counts do not overlap', () => {
     const fn = OB_CODE.slice(OB_CODE.indexOf('function renderObligationsList'));
-    assert.match(fn, /const late = rows\.filter\(r => r\.st === 'overdue' && r\.band !== 'waiting'\)/);
+    /* RE-POINTED 30 Nov 2026 (owner's decision 9: a deal on hold reads "On hold", band 'held'): late and open leave out
+       both the held-back step and the held deal's duty; "N waiting on a step" stays the chain's own */
+    assert.match(fn, /const late = rows\.filter\(r => r\.st === 'overdue' && !\(r\.band === 'waiting' \|\| r\.band === 'held'\)\)/);
     assert.match(fn, /const held = rows\.filter\(r => r\.band === 'waiting'\)/);
-    assert.match(fn, /const open = rows\.filter\(r => r\.st !== 'done' && r\.band !== 'waiting'\)/);
+    assert.match(fn, /const open = rows\.filter\(r => r\.st !== 'done' && !\(r\.band === 'waiting' \|\| r\.band === 'held'\)\)/);
     assert.match(fn, /ob_head_waiting/, 'and a page narrowed to waiting is headed as such');
   });
 });

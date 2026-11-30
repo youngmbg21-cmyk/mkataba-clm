@@ -14889,7 +14889,8 @@ function renewalSignalsOf(id, full, kids0, parsed) {
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => (iso ? Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000) : null);
   const openObs = (full.obligations || []).filter(o => o && o.status !== 'done');
-  const overdue = openObs.filter(o => { const d = dateOnly(o.due); return d && daysTo(d) < 0; });
+  /* late is late work: a step held back by an earlier one, or a duty of a deal on hold, is not (owner, 30 Nov 2026) */
+  const overdue = openObs.filter(o => { const d = dateOnly(o.due); return d && daysTo(d) < 0 && !srvObligationWaits(full, o); });
   const pb = full.playbook && Array.isArray(full.playbook.verdicts) ? full.playbook.verdicts : [];
   const money = fxHome({ value: full.value, metadata: meta });
   return {
@@ -15490,7 +15491,9 @@ function copilotEffExpiryOf(list) {
 }
 function copilotCardOf(c, briefIds, effOf) {
   const obs = Array.isArray(c.obligations) ? c.obligations : [];
-  const overdue = obs.filter(o => copilotObState(o) === 'overdue').length;
+  /* late is late work: a step held back by an earlier one, or a duty of a deal on hold, is not (the browser's
+     graphNodeFacts, both hosts alike — owner, 30 Nov 2026) */
+  const overdue = obs.filter(o => copilotObState(o) === 'overdue' && !srvObligationWaits(c, o)).length;
   const rv = c.playbook && Array.isArray(c.playbook.verdicts) ? c.playbook.verdicts : null;
   const offStandard = rv ? rv.filter(v => v && (v.status === 'deviation' || v.status === 'missing')).length : null;
   const read = !!((briefIds && briefIds.has(String(c.id))) || rv || (c.scan && Array.isArray(c.scan.findings)));
@@ -15516,7 +15519,9 @@ function copilotObligationRow(c, o, ctx) {
   const st = copilotObState(o);
   const due = dateOnly(o.due);
   const blocked = st !== 'done' && !!srvObligationBlocked(c, o);
-  let band = st === 'done' ? 'done' : blocked ? 'waiting' : st === 'overdue' ? 'overdue' : 'later';
+  /* its deal on hold: band onHold, never overdue (the browser's obligationBand 'held'; owner, 30 Nov 2026) */
+  const held = st !== 'done' && srvObligationOnHold(c, o);
+  let band = st === 'done' ? 'done' : held ? 'onHold' : blocked ? 'waiting' : st === 'overdue' ? 'overdue' : 'later';
   if (band === 'later' && due) { const now = new Date(); const m = now.toISOString().slice(0, 7); if (due.slice(0, 7) === m) band = 'thisMonth'; }
   const theirs = (o && o.party) === 'theirs';
   const row = { contractId: c.id, contractName: c.name || c.id, id: o.id || null, description: String(o.desc || o.description || '').slice(0, 300),
@@ -15535,14 +15540,15 @@ function copilotObligations(ctx, filter = {}) {
     .map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(c => c && !c.archived && c.status !== 'Declined');
   let rows = [];
   for (const c of cs) for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) rows.push(copilotObligationRow(c, o, ctx));
-  if (filter.state) rows = rows.filter(r => r.state === filter.state || r.band === filter.state);
+  /* a duty on hold answers "overdue" by its band only: it is not late (both hosts alike) */
+  if (filter.state) rows = rows.filter(r => r.band === filter.state || (r.state === filter.state && r.band !== 'onHold'));
   if (filter.whose) rows = rows.filter(r => r.whose === filter.whose);
-  const order = { overdue: 0, waiting: 1, thisMonth: 2, later: 3, done: 4 };
+  const order = { overdue: 0, waiting: 1, onHold: 2, thisMonth: 3, later: 4, done: 5 };
   rows.sort((a, b) => (order[a.band] - order[b.band]) || String(a.due || '9999').localeCompare(String(b.due || '9999')));
   const counts = rows.reduce((m, r) => { m[r.band] = (m[r.band] || 0) + 1; return m; }, {});
   const shown = rows.slice(0, COPILOT_OB_CAP);
   return { found: true, total: rows.length, shown: shown.length, truncated: rows.length > shown.length, byBand: counts, obligations: shown,
-    note: 'Read off the record: the state is by the due date, "waiting" is a step held behind another in a payment chain, "thisMonth"/"later" are by due date. Archived and declined contracts are left out. Nothing here was written.' };
+    note: 'Read off the record: the state is by the due date, "waiting" is a step held behind another in a payment chain, "onHold" is a duty of a contract on hold for a dispute (not late, nobody is reminded), "thisMonth"/"later" are by due date. Archived and declined contracts are left out. Nothing here was written.' };
 }
 function copilotHistory(ctx, id) {
   const c = copilotGetJson(ctx, id);
@@ -15863,7 +15869,7 @@ function copilotInsightsPanel(clientCtx, name) {
 const COPILOT_MONEY_NOTE = 'MONEY: each row\'s "value" is in that contract\'s OWN currency ("currency"); never add values in different currencies. Use "valueInHomeCurrency" (converted with the workspace\'s rate into "homeCurrency") for any total, and the list\'s "valueTotalInHomeCurrency" for the total of a filtered set — it is already added up. A contract with "valueRateMissing" has no rate on file: it is left out of every converted figure and must be SAID ("valueLeftOut" counts them per currency), never estimated. A row with "isPay" is an employment contract: its "value" is that person\'s pay, never deal value — never add it to a total, compare it with deals or rank it among them.';
 /* Phase 8: the two things a contracts team works on daily, and the two things
    Copilot could not see. Both are READS of the stored record; both hosts. */
-const COPILOT_OBLIGATIONS_DESC = 'The obligations (promises, deliverables, payments) on one contract or across the whole book, read off the record: description, due date, state (open / overdue / done), band (overdue / waiting = held behind another step in a payment chain / thisMonth / later / done), whose (ours / theirs), the owner to chase, when it was completed or chased, and the amount where the reader may see values. Use for "what is overdue", "what do we owe", "what does X still have to deliver", "which payments are waiting", "what is due this month". Counts by band come back as "byBand"; the list is capped at 60 with "total" stated.';
+const COPILOT_OBLIGATIONS_DESC = 'The obligations (promises, deliverables, payments) on one contract or across the whole book, read off the record: description, due date, state (open / overdue / done), band (overdue / waiting = held behind another step in a payment chain / onHold = its contract is on hold for a dispute, not late / thisMonth / later / done), whose (ours / theirs), the owner to chase, when it was completed or chased, and the amount where the reader may see values. Use for "what is overdue", "what do we owe", "what does X still have to deliver", "which payments are waiting", "what is due this month". Counts by band come back as "byBand"; the list is capped at 60 with "total" stated.';
 const COPILOT_HISTORY_DESC = 'The audit trail of one contract, newest first: who did what and when — filed, edited, shared, decided, signed, reviewed, re-filed. Use for "who changed this", "when was it sent", "what happened to X last week". Capped at 60 events with the total stated; lines about money are withheld from a reader who may not see values and counted as "redacted".';
 /* THE DOOR THROUGH A RULE (17 Oct 2026, the governance rule): the only doors
    Jambo's answer may carry when a rule is in the way. Each lands on HaTi's
@@ -16073,7 +16079,7 @@ const COPILOT_TOOLS = [
     input_schema: { type: 'object', properties: { name: { type: 'string', description: 'The counterparty\'s name as it appears on the contracts.' } }, required: ['name'] } },
   { name: 'get_obligations', description: COPILOT_OBLIGATIONS_DESC,
     input_schema: { type: 'object', properties: { id: { type: 'string', description: 'Optional contract id — one contract\'s obligations; omit for the whole book.' },
-      state: { type: 'string', enum: ['overdue', 'waiting', 'thisMonth', 'later', 'open', 'done'], description: 'Optional: only this state/band.' },
+      state: { type: 'string', enum: ['overdue', 'waiting', 'onHold', 'thisMonth', 'later', 'open', 'done'], description: 'Optional: only this state/band.' },
       whose: { type: 'string', enum: ['ours', 'theirs'], description: 'Optional: our duties or the counterparty\'s.' } } } },
   { name: 'get_contract_history', description: COPILOT_HISTORY_DESC,
     input_schema: { type: 'object', properties: { id: { type: 'string', description: 'Contract id, e.g. MK-103.' } }, required: ['id'] } },
@@ -27391,6 +27397,11 @@ function srvObligationBlocked(full, o) {
   const p = (full.obligations || []).find(x => x && String(x.id) === id);
   return !!p && p.status !== 'done';
 }
+/* A DEAL ON HOLD READS "ON HOLD", NOT LATE (owner, 30 Nov 2026): the browser's obligationOnHold — the same question the
+   bell, the morning brief and every reminder already ask (full.hold.at; R25-3/R25-4, FE17-2) */
+function srvObligationOnHold(full, o) { return !!(o && o.status !== 'done' && full && full.hold && full.hold.at); }
+/* nobody may act on it now (the browser's obligationWaits): held back by an earlier step, or its deal on hold */
+function srvObligationWaits(full, o) { return srvObligationBlocked(full, o) || srvObligationOnHold(full, o); }
 /* folder, when given: A REMINDER NEVER REACHES SOMEONE WHO CANNOT OPEN THE
    CONTRACT'S VALUE STREAM (the owner's list, 27 Sep 2026). The mail names the
    contract and the promise; a member out of scope answers null, exactly as a

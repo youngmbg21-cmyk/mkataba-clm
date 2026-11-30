@@ -455,7 +455,8 @@ function agOursItems(cs){
       if (!due || typeof daysUntil !== 'function') continue;
       const days = daysUntil(due);
       if (days == null || days > AG_OURS_AHEAD || days < AG_OURS_FLOOR) continue;
-      if (typeof obligationBlocked === 'function' && obligationBlocked(o, c)) continue;
+      /* held back by an earlier step, or its deal on hold for a dispute: nobody's work yet (obligationWaits) */
+      if (typeof obligationWaits === 'function' ? obligationWaits(o, c) : (typeof obligationBlocked === 'function' && obligationBlocked(o, c))) continue;
       out.push({ agent: 'ours', kind: 'ours', key: 'ours:' + c.id + ':' + (o.id || due), cid: c.id, c, ob: o, due, days,
         tone: days < 0 ? 'ruby' : days === 0 ? 'amber' : '' });
     }
@@ -1887,7 +1888,8 @@ function agHowWentHtml(c){
     let r = null; try { r = (typeof obligationOnTime === 'function') ? obligationOnTime(o) : null; } catch (_){ r = null; }
     if (r === true) met++; else if (r === false) late++;
     let st = ''; try { st = (typeof obState === 'function') ? obState(o) : ''; } catch (_){ st = ''; }
-    let held = false; try { held = (typeof obligationBlocked === 'function') && !!obligationBlocked(o, c); } catch (_){ held = false; }
+    /* held back by an earlier step, or its deal on hold (owner, 30 Nov 2026): not late now */
+    let held = false; try { held = (typeof obligationWaits === 'function') ? !!obligationWaits(o, c) : (typeof obligationBlocked === 'function') && !!obligationBlocked(o, c); } catch (_){ held = false; }
     if (st === 'overdue' && !held) overdue++;
   }
   const rows = [];

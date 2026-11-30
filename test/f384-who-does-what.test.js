@@ -336,7 +336,8 @@ describe('f384 (4) the section the builder draws', () => {
   test('the thread draws the rule only when the box or the unread line has something', () => {
     const at = ROOM.indexOf('function docThreadBodyHtml(');
     const body = ROOM.slice(at, ROOM.indexOf('\nfunction ', at + 10));
-    assert.match(body, /const whoHtml=docXrayWhoHtml\(who\)\+docThreadUnrunHtml\(c,\['oblig'\]\)/);
+    /* RE-POINTED 30 Nov 2026 (owner's decision 9): the box is handed its contract, so a tracked duty of a deal on hold says "on hold" */
+    assert.match(body, /const whoHtml=docXrayWhoHtml\(who, c\)\+docThreadUnrunHtml\(c,\['oblig'\]\)/);
     assert.match(body, /if\(whoHtml\) parts\.push\(`<div class="doc-th-rule"><\/div>\$\{whoHtml\}`\)/);
   });
   test('a cap is a fact: past XR_WD_MAX the rest are counted and said', () => {

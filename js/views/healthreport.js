@@ -43,7 +43,7 @@ function hatiRecordMonthlySnapshot(){
     drafts:cs.filter(c=>c.status==='Draft').length,
     totalValue:live.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0),
     openOb:obs.length,
-    overdueOb:obs.filter(o=>_obState(o)==='overdue').length,
+    overdueOb:obs.filter(o=>_obState(o)==='overdue'&&!(typeof obligationWaits==='function'&&typeof getContract==='function'&&obligationWaits(o,getContract(o.cid)))).length,
     highRisk:(typeof contractRisk==='function')?cs.filter(c=>contractRisk(c)>=70).length:0 };
   snaps.push(snap);
   _hrLsSet(HR_SNAPS_KEY, snaps.slice(-24));   // two years is plenty
@@ -100,7 +100,8 @@ function healthReportData(){
 
   const _obState=(typeof obState==='function')?obState:(o=>(o&&o.status==='done')?'done':'open');
   const obs=(typeof allObligations==='function')?allObligations().filter(o=>_obState(o)!=='done'):[];
-  const overdueOb=obs.filter(o=>_obState(o)==='overdue');
+  /* late now: held back, or its deal on hold, is not (owner, 30 Nov 2026) */
+  const overdueOb=obs.filter(o=>_obState(o)==='overdue'&&!(typeof obligationWaits==='function'&&typeof getContract==='function'&&obligationWaits(o,getContract(o.cid))));
 
   const rdd=(typeof renewalDecisionDate==='function')?renewalDecisionDate:(()=>null);
   /* THE STRUCTURAL TWIN OF js/views/home.js's decisions slice, and it has to

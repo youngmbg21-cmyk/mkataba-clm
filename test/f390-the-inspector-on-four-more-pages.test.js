@@ -94,8 +94,9 @@ describe('f390 (1) — the Obligations page: seven windows, one population, one 
   test('1a the windows are the drawing\'s seven, in the order a reader works them', () => {
     const { win } = obBook();
     assert.ok(Array.isArray(win.OB_WINDOWS), 'OB_WINDOWS is published');
+    /* RE-POINTED 30 Nov 2026 (owner's decision 9): a duty of a deal on hold has its own window, "On hold", after Waiting */
     assert.equal(Array.from(win.OB_WINDOWS).map(x => x[0]).join(','),
-      'overdue,week,month,later,nodate,waiting,done');
+      'overdue,week,month,later,nodate,waiting,held,done');
   });
   test('1b every obligation lands in exactly one window, and a held step is WAITING, not overdue', () => {
     const { win, c1, c2 } = obBook();
