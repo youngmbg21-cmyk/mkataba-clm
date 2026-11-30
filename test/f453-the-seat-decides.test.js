@@ -101,13 +101,16 @@ describe('f453 (1) — the stamp is written in the FUNNEL', () => {
   });
 
   test('only a contributor is stamped — never the lead, never a stranger', () => {
-    const fn = MODEL.slice(MODEL.indexOf('function deskStampOnFile'),
+    /* RE-POINTED (Deep Check R13-1, 30 Nov 2026): the stamp's four questions moved into deskFilingIsSuggestion, so
+       the funnel can ask them before the change exists (a suggestion sets nothing aside); the stamp asks it. */
+    const fn = MODEL.slice(MODEL.indexOf('function deskFilingIsSuggestion'),
       MODEL.indexOf('function deskMayRuleSuggestion'));
-    assert.match(fn, /side !== 'owner'\) return null/, 'their wording is not our colleague\'s suggestion');
-    assert.match(fn, /!deskEnforced\(\) \|\| !deskIsOpen\(c\)\) return null/,
+    assert.match(fn, /function deskStampOnFile[\s\S]*!deskFilingIsSuggestion\(c, side\)\) return null/, 'the stamp asks the one reading');
+    assert.match(fn, /side !== 'owner'\) return false/, 'their wording is not our colleague\'s suggestion');
+    assert.match(fn, /!deskEnforced\(\) \|\| !deskIsOpen\(c\)\) return false/,
       'off by default, and the back catalogue has no desk');
-    assert.match(fn, /deskIsLead\(c, me\)\) return null/, 'the lead proposes nothing to themselves');
-    assert.match(fn, /!deskHasSeat\(c, me\)\) return null/,
+    assert.match(fn, /deskIsLead\(c, me\)\) return false/, 'the lead proposes nothing to themselves');
+    assert.match(fn, /return deskHasSeat\(c, me\)/,
       'and a reader with no seat could not have filed at all');
   });
 });

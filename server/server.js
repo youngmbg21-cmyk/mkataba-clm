@@ -1454,8 +1454,11 @@ function deskSeatOf(c, user) {
    field by field, so a reordering is not a change and an added field is. */
 const deskRosterStamp = c => {
   const d = deskOfRow(c) || {};
+  /* …and WHETHER IT STANDS (Deep Check R13-5, 30 Nov 2026): every desk question reads `closedAt`, so a save that
+     closed the desk stood the whole wall down for its next one. Nothing in HaTi closes a desk; only the lead or an
+     admin may move the mark. */
   return JSON.stringify([String(d.leadId || ''),
-    (d.contributors || []).map(p => String((p && p.id) || '')).sort()]);
+    (d.contributors || []).map(p => String((p && p.id) || '')).sort(), String(d.closedAt || '')]);
 };
 const rosterMoved = (prev, next) => deskRosterStamp(prev) !== deskRosterStamp(next);
 /* ---- THE SEAT DECIDES — THE SERVER'S OWN READING (4 Oct 2026) ----
@@ -1696,6 +1699,26 @@ function ourChangesTouched(prev, next) {
   if (a.size !== b.size) return true;
   for (const [id, stamp] of b) if (a.get(id) !== stamp) return true;
   return false;
+}
+/* WHICH of our changes this save added, removed or moved (ids), for the seats that may touch some and not others. */
+function ourChangesMovedIds(prev, next) {
+  const ours = c => new Map((Array.isArray(c && c.changes) ? c.changes : [])
+    .filter(x => x && x.authorSide !== 'counterparty')
+    .map(x => [String(x.id), String(x.hash || '') + '|' + String(x.status || '')]));
+  const a = ours(prev), b = ours(next), out = new Set();
+  for (const [id, stamp] of b) if (a.get(id) !== stamp) out.add(id);
+  for (const id of a.keys()) if (!b.has(id)) out.add(id);
+  return out;
+}
+/* ---- AN OPEN REVIEW IS A SEAT, AND A NARROW ONE (Deep Check R13-3, 30 Nov 2026) ----
+   js/desk.js's deskHasSeat: the colleague named to review may correct the changes they were handed, desk or no desk
+   — the server read them as a reader and refused the correction. The changes of the open reviews this person is the
+   named reviewer of (or stands in for), off the STORED record; never theirs, never another. */
+function srvReviewSeatIds(c, user) {
+  const out = new Set();
+  for (const rv of rvOpenList(c)) if (rvIsReviewer(rv, user))
+    for (const id of (Array.isArray(rv.changeIds) ? rv.changeIds : [])) if (id != null) out.add(String(id));
+  return out;
 }
 
 /* ============================================================
@@ -5612,6 +5635,16 @@ app.post('/api/contracts/:id/lock', auth, editor, (req, res) => {
      way of locking a colleague out of a clause from across the office. */
   const ASK_CAP = 8;
   const askLive = r => !!(r && r.id && r.at && (Date.now() - Date.parse(r.at)) < SRV_CLAUSE_LOCK_MS);
+  /* ---- THE HANDS ARE THE DESK'S (Deep Check R13-4, 30 Nov 2026) ----
+     With the desk rule on, somebody the desk reads as a reader (not lead, not contributor, not named to review) only
+     reads the negotiation: they take no clause, ask for none, and are handed none — a clause they held turned the
+     lead's own filing on it away. Letting go stays open to anybody (it is only ever your own). */
+  const deskReader = u => deskRuleOn() && deskIsClaimed(c) && deskSeatOf(c, u) === 'reader' && !srvReviewSeatIds(c, u).size;
+  if (!b.release && deskReader(req.user))
+    return res.status(403).json({ desk: 'not-a-member', locks,
+      error: `You are not on this negotiation. ${deskLeadName(c)} leads it — ask them to add you.` });
+  if (b.handTo && deskReader({ id: String(b.handTo) }))
+    return res.status(409).json({ error: 'That colleague is not on this negotiation.', locks });
   if (b.ask) {
     /* Nothing to ask for: either it is free (press the pencil) or it is yours
        already. Refused rather than recorded, because an ask nobody can answer
@@ -7089,7 +7122,11 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       return res.status(403).json({
         error: `Only ${deskLeadName(prev)} — or an admin — can change who is on this negotiation.` });
     if (seat === 'reader') {
-      const touched = ourChangesTouched(prev, c) || theirAnswersTouched(prev, c);
+      /* the named reviewer's seat moves only the changes handed to them (R13-3) */
+      const handed = srvReviewSeatIds(prev, req.user);
+      const ourMoved = ourChangesTouched(prev, c)
+        && !(handed.size && [...ourChangesMovedIds(prev, c)].every(id => handed.has(id)));
+      const touched = ourMoved || theirAnswersTouched(prev, c);
       if (touched)
         return res.status(403).json({
           error: `You are not on this negotiation. ${deskLeadName(prev)} leads it — ask them to add you.`,
@@ -7102,6 +7139,20 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       return res.status(403).json({
         error: `Only ${deskLeadName(prev)} answers the other side's changes on this negotiation.`,
         desk: 'lead-answers' });
+    /* ---- A CONTRIBUTOR'S NEW CHANGE ARRIVES AS THEIR SUGGESTION (Deep Check R13-6, 30 Nov 2026) ----
+       The stamp was guarded only where it MOVED on a change already stored, so a new change of ours arriving with
+       no stamp — or one already marked adopted — passed, and the lead's next send carried it as the lead's own. The
+       browser stamps every contributor filing in the funnel (deskStampOnFile); the server now asks it of each new one. */
+    if (seat === 'contributor') {
+      const had = new Set((Array.isArray(prev.changes) ? prev.changes : []).filter(x => x && x.id).map(x => String(x.id)));
+      for (const ch of (Array.isArray(c.changes) ? c.changes : [])) {
+        if (!ch || !ch.id || ch.authorSide === 'counterparty' || had.has(String(ch.id))) continue;
+        const g = dkSuggestion(ch);
+        if (!g || g.adoptedAt || String(g.byId || '') !== String(req.user.id))
+          return res.status(403).json({ desk: 'suggestion',
+            error: `${ch.clauseLabel || ch.id} — what you file on this negotiation is a suggestion for ${deskLeadName(prev)} to adopt.` });
+      }
+    }
   }
   /* ---- AND A SUGGESTION IS ADOPTED BY THE LEAD, NOT BY ITS AUTHOR ----
      (4 Oct 2026.) Asked as a DIFFERENCE against the stored record, like the

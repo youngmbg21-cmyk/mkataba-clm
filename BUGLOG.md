@@ -23543,3 +23543,15 @@ The desk, seats and locks. Each has a test in test/ (f1309-deep-check-r13-*) tha
 - R13-4 (Small): a desk reader can take a clause lock by a direct request (the route asks only "editor"), and a held clause turns the lead's own filing on it away. Fix: the lock route refuses a take, an ask and a hand-over to anyone the desk reads as a reader.
 - R13-5 (Medium): the server's roster check leaves the desk's "closed" mark out, so a reader's save may close the desk, and from then on the desk wall stands down for them. Nothing in HaTi closes a desk. Fix: the mark is part of the roster.
 - R13-6 (Medium): the server guards a suggestion stamp that MOVES, but a contributor's NEW change arriving with no stamp (or already marked adopted) passes, and the lead's next send carries it as the lead's own. Fix: a contributor's new change of ours must carry their own open stamp.
+
+## Deep Check round 13 — fixed (30 Nov 2026, "Deep Check: fix round 13", auto pilot)
+- Fixed R13-1: a contributor's suggestion leaves the other side's ask (and our own sent ask) on the table while it waits; the lead's adoption is where it answers them, the same way any counter does. The contributor's save is no longer refused.
+- Fixed R13-2: the desk's refusal is remembered and stays quiet when asked; Prepare redlines, Check against's File all and Jambo's apply-all hush each refusal and say the reason once on their own line (each filing they make still writes its history line).
+- Fixed R13-3: the named reviewer of an open review may correct the changes handed to them, on the server too; nothing else, and never the other side's.
+- Fixed R13-4: with the desk rule on, a colleague who is not on the desk cannot take, ask for, or be handed a clause lock.
+- Fixed R13-5: closing a desk counts as moving who is on it — only the lead or an admin may.
+- Fixed R13-6: a contributor's new change must arrive as their own open suggestion, or the save is refused.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 13)
+- R13-1: a suggestion sets NOTHING aside until adopted — neither their ask nor our own earlier sent ask; adopting it does what filing it as the lead would have. Other option: let the server accept a contributor's suggestion setting their ask aside (smaller, but their ask stays off the table if the lead hands the suggestion back). Undo: in negoFileChange call negoTakeTable unconditionally, and drop the negoTakeTable call in deskAdoptSuggestion.
+- R13-3: the reviewer's seat on the server is NARROW — only the changes in the review they were named to. Other option: let a reviewer file anything a contributor could. Undo: remove the `handed` exception in the PUT's reader branch.
+- R13-2: a new `refusalQuiet` option hushes only a refusal's red box (the batch says it once); `quiet` keeps its meaning (also silences the history line). Other option: pass `quiet` and lose each filing's history line. Undo: replace `refusalQuiet` by nothing in the batch doors.

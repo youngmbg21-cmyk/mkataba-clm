@@ -94,7 +94,8 @@ describe('f1273 (2) the card, kept, and its presses', () => {
     assert.match(CA, /if \(r\.kind === 'doc'\)\{ put\(''\); caCmdAct\('check', caCmdHostOf\(inp\), r\.d, r\.c\); return true; \}/);
     assert.match(CA, /window\.rlWithEditorDoor\(c, door => door\.open\(cl\.clauseId, \{ carry: \{ ref: r\.clause, words: r\.fix/);
     const f = CA.slice(CA.indexOf('async function caCmdCheckFile'), CA.indexOf('\n}\n', CA.indexOf('async function caCmdCheckFile')));
-    assert.match(f, /window\.negoEditClause\(c, cl\.clauseId, f\.html, \{ side: 'owner', author, note \}\)/);
+    /* RE-POINTED (Deep Check R13-2, 30 Nov 2026): each gap's refusal is hushed and File all says the reason once */
+    assert.match(f, /window\.negoEditClause\(c, cl\.clauseId, f\.html, \{ side: 'owner', author, note, refusalQuiet: true \}\)/);
     assert.match(f, /window\.negoAddNamedClause\(c, /);
     assert.doesNotMatch(f, /reshare|openShareModal|nego-send/, 'nothing sent');
     assert.match(SRV, /app\.post\('\/api\/ai\/check', auth, editor, rlAiDeep/);

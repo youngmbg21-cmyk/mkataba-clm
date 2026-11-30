@@ -11614,15 +11614,19 @@ async function rlAiPropose(ctx){
      known until Apply is pressed — the reader may have corrected it since the
      model guessed. */
   const fileAll = (jobs, note, why) => {
-    Promise.all(jobs.map(j => j.kind === 'delete'
-      ? negoDeleteClause(c, j.clauseId, { side, author: opts && opts.by, note, why })
+    /* QUIET, AND THE REASON SAID ONCE (Deep Check R13-2, 30 Nov 2026): each job's refusal drew its own red box and
+       then "the wording already matches" was said over them — untrue where a rule refused (the desk, a signature). */
+    let whyNot = '';
+    const keep = p => Promise.resolve(p).then(ch => { if (!ch && !whyNot) whyNot = negoLastRefusalNow(); return ch; });
+    Promise.all(jobs.map(j => keep(j.kind === 'delete'
+      ? negoDeleteClause(c, j.clauseId, { side, author: opts && opts.by, note, why, refusalQuiet: true })
       : j.kind === 'insert'
         ? negoInsertClause(c, j.clauseId, { bodyHtml: j.bodyHtml, headingText: j.headingText || '' },
-          { side, author: opts && opts.by, note, why })
-        : negoEditClause(c, j.clauseId, j.html, { side, author: opts && opts.by, note, why })))
+          { side, author: opts && opts.by, note, why, refusalQuiet: true })
+        : negoEditClause(c, j.clauseId, j.html, { side, author: opts && opts.by, note, why, refusalQuiet: true }))))
       .then(chs => {
         const filed = chs.filter(Boolean);
-        if (!filed.length){ if (window.toast) toast(i18t('ng_wording_matches'), 'warn'); return; }
+        if (!filed.length){ if (window.toast) toast(whyNot || i18t('ng_wording_matches'), whyNot ? 'err' : 'warn'); return; }
         if (window.negoInvalidateVerification) negoInvalidateVerification(c);
         if (opts && opts.persist !== false && window.persist) persist(c);
         if (window.toast) toast(filed.length === 1
@@ -15324,6 +15328,9 @@ async function rlPrepareRedlinesRun(c, again, onYes){
   }
   const items = rlPlaybookProposals(c, rev);
   const n = { filed: 0, here: 0, unplaced: 0, refused: 0, fallback: 0, broad: 0 };
+  /* WHY THE REFUSED WERE REFUSED, said once on the line below (Deep Check R13-2): the first reason the funnel
+     remembered — the desk's, a signed paper's — never one red box per proposal. */
+  let refusedWhy = '';
   if (!items.length){
     const said = rlPbOutcomeSay(rev);
     if (window.toast) toast(said.text, said.kind);
@@ -15383,7 +15390,7 @@ async function rlPrepareRedlinesRun(c, again, onYes){
       || (c.changes || []).some(x => x && x.clauseId === it.clauseId && x.status === 'pending'
         && x.authorSide === 'owner' && !x.withdrawn && _rlSameWords(x.newText, words)));
     if (bag.refused || already) n.here++;
-    else n.refused++;
+    else { n.refused++; if (!refusedWhy && negoLastRefusalNow()) refusedWhy = negoLastRefusalNow(); }
   }
   /* ---- "FILE IT TOO" (owner's pick, 11 Nov 2026) ----
      Jambo's advice on one clause that also asks for a change to another
@@ -15422,7 +15429,7 @@ async function rlPrepareRedlinesRun(c, again, onYes){
       let ch = null;
       try{ ch = await rlFilePlaybookProposal(c, alsoItem, placed.text, bag); }catch(_){ ch = null; }
       if (ch){ n.filed++; n.also++; alsoRefs.add(String(a.ref)); if (from) alsoFrom.add(from); }
-      else n.refused++;
+      else { n.refused++; if (!refusedWhy && negoLastRefusalNow()) refusedWhy = negoLastRefusalNow(); }
     }
   }
   if (window.aiTraceSave) aiTraceSave(c);
@@ -15439,7 +15446,7 @@ async function rlPrepareRedlinesRun(c, again, onYes){
   if (n.alsoLost) parts.push(i18tn('ng_prepare_also_lost', n.alsoLost, { n: n.alsoLost }));
   if (n.here) parts.push(i18t('ng_prepare_here', { n: n.here }));
   if (n.unplaced) parts.push(i18t('ng_prepare_unplaced', { n: n.unplaced }));
-  if (n.refused) parts.push(i18t('ng_prepare_refused', { n: n.refused }));
+  if (n.refused) parts.push(i18t('ng_prepare_refused', { n: n.refused }) + (refusedWhy ? ' — ' + refusedWhy : ''));
   if (n.fallback) parts.push(i18t('ng_prepare_fallback', { n: n.fallback }));
   if (n.broad) parts.push(i18t('ng_prepare_broad', { n: n.broad }));
   /* AND HOW MUCH WAS CHECKED, every time (fix 3): a count of drafts says
@@ -15457,6 +15464,11 @@ async function rlPrepareRedlinesRun(c, again, onYes){
    merged into the clause's own markup — and a missing position is an insert
    at the end, both wearing a note that names the playbook position they
    enforce. The same verbs a person's own edit uses; nothing new to audit. */
+/* The funnel's remembered reason for its last refusal, or '' (Deep Check R13-2). */
+function negoLastRefusalNow(){
+  try { return (typeof window !== 'undefined' && window.negoLastRefusal) ? String(window.negoLastRefusal) : ''; }
+  catch (_){ return ''; }
+}
 async function rlFilePlaybookProposal(c, item, wording, opts){
   /* `opts` is ADDITIVE (A12, 11 Sep 2026): a batch caller passes `quiet` so
      one press does not raise one red box per refused proposal, and reads the
@@ -15529,7 +15541,10 @@ async function rlFilePlaybookProposal(c, item, wording, opts){
        line above (11 Oct 2026): docLineWraps would join "…;" to "(b) …" */
     const body = (fitted && fitOf) ? fitOf.html
       : negoRichFromLines(words.replace(/\n(?=[ \t]*\((?:[a-z]{1,5}|\d{1,2})\)\s)/gi, '\n\n'));
-    return await negoEditClause(c, item.clauseId, body, { side: 'owner', author, note });
+    /* QUIET PASSES ON (Deep Check R13-2, 30 Nov 2026): the batch asks for quiet and this dropped it, so every
+       proposal the funnel refused (the desk, a signed paper) raised its own red box; the batch says it once. The
+       refusal is hushed, never the history line a filing writes (`refusalQuiet`, not `quiet`). */
+    return await negoEditClause(c, item.clauseId, body, { side: 'owner', author, note, refusalQuiet: !!(opts && opts.quiet) });
   }
   if (window.negoInsertClause){
     /* ---- BEFORE THE SIGNATURES, NEVER AFTER ----
@@ -15571,7 +15586,7 @@ async function rlFilePlaybookProposal(c, item, wording, opts){
        loaded there is nothing to compare against and the add proceeds exactly
        as it did — what must never happen is a fallback that answers "no
        duplicate" while a reading exists. */
-    const bag = { side: 'owner', author, note,
+    const bag = { side: 'owner', author, note, refusalQuiet: !!(opts && opts.quiet),
       summary: `Playbook position inserted — ${item.v.category}` };
     const add = window.negoAddNamedClause;
     const ch = add
