@@ -649,6 +649,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - Risks to look at › Open lands on the face's list (23 Oct 2026): deal-in-the-middle-verify 9; draft-upload-glance-verify 6g and every-door-lands-on-home-verify (the glance's redline door) re-pointed from the clause editor's Risks tab.
 
 ## THE AI'S READING RULES
+- JAMBO'S HONESTY (Deep Check round 23, 30 Nov 2026): f1332-deep-check-r23-jambo-honesty (red at the parent on all 21): the streamed chat's cut asked again and said; the fall-back's cut said; quotes kept only where on the paper (brief, standards check, upload spans, search, the brief's page); provider refusals marked on the turned question and the party brief; the governance rule on fill, outline, read plan, search, turned question and a send-back note.
 - f1177 every "Jambo provider error" reply carries kind: 'provider' (22 Nov 2026; red at the parent).
 - HIS WORDS ARE THE NOTE WHEN THE SLOT IS EMPTY (owner, 13 Nov 2026): f1043 (new; 4 of 4 red at the parent) — after a press, an empty note slot takes the written answer (lead-in and markup off), never on an unpressed ask, a failed answer or a few words; both hosts through aiSendNoteFrom; f1035 re-pointed.
 - A NOTE ASKED FOR IS A NOTE SENT (owner's screenshot, 13 Nov 2026): f1042 (new; 3 of 3 red at the parent) — a send-screen press is marked `noteAsk`, an answer with no note asked once more on both server chat loops (all three answer shapes) and the browser-only path, the nudge word for word on both hosts; f1041 and f1038 re-pointed at `{ note:true }`.

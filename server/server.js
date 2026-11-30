@@ -3608,6 +3608,15 @@ const AI_TRUNC_MARK = '\n\n[…truncated by HaTi before sending to Jambo…]';
    which is exactly where splicing is tempting. One sentence, on every tool
    that returns a quote, so the four cannot drift apart. */
 const AI_QUOTE_RULE = ' Quote ONE continuous run of text, copied character for character — never join two separate passages with "..." or an ellipsis. If no single passage carries the whole answer, quote the one that carries most of it. If the document says nothing on the point, return nothing at all — never a sentence describing what is absent.';
+/* A QUOTE IS THE PAPER'S OWN WORDS (Deep Check R23-3, 30 Nov 2026). Anything handed back as a quote from the paper is
+   kept only where it stands in the words that were read (typography and spacing aside, quoteNorm); one that does not is
+   emptied, so no screen prints Jambo's own sentence in quote marks as the contract's. ONE check, used by every reader
+   that keeps or returns a quote without one of its own (the brief, the standards check, an upload's details, the
+   portfolio search). `aiQuoteKeeper(text)` normalises the words once and answers each quote. */
+function aiQuoteKeeper(text) {
+  const hay = quoteNorm(text);
+  return q => { const s = typeof q === 'string' ? q : ''; const n = quoteNorm(s); return n && hay.includes(n) ? s : ''; };
+}
 /* THE COMPANY'S RULES ARE GONE THROUGH, NEVER AROUND (owner, 17 Oct 2026:
    "Jambo has to be able to support user on how to navigate to execute the
    governance but not how to get around it"). ONE sentence block, on every
@@ -5536,15 +5545,22 @@ app.post('/api/ai/search', auth, rlAiLight, aiFeature('search'), aiBudgetGuard, 
         id: { type: 'string' }, evidence: { type: 'string', description: 'Short verbatim quote that supports the match.' } }, required: ['id'] } },
     }, required: ['answer'] },
   };
+  /* A CUT IS SAID (Deep Check R23-3): past 30 contracts or 3,000 characters a contract the reader is told, through
+     aiNotice, that Jambo read less than was sent */
+  if (candidates.length > 30 || candidates.slice(0, 30).some(c => String((c && c.text) || '').length > 3000)) req.aiInputCapped = true;
   const body = candidates.slice(0, 30).map(c => ({ id: c.id, name: c.name, counterparty: c.counterparty, text: String(c.text || '').slice(0, 3000) }));
-  const prompt = `Answer the question about this contract portfolio using ONLY the provided contracts. Cite each contract that supports the answer with a short verbatim quote. Question: "${question}"\n\nCONTRACTS (JSON):\n${JSON.stringify(body)}\n\nReturn via answer_portfolio.`;
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nAnswer the question about this contract portfolio using ONLY the provided contracts. Cite each contract that supports the answer with a short verbatim quote.${AI_QUOTE_RULE} Question: "${question}"\n\nCONTRACTS (JSON):\n${JSON.stringify(body)}\n\nReturn via answer_portfolio.`;
   try {
     const out = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'answer_portfolio' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'search', who: aiWho(req) });
     if (!out.ok) return res.status(502).json({ error: 'Jambo provider error (' + out.status + '): ' + String(out.error).slice(0, 300), kind: 'provider' });
     const data = out.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
-    res.json({ answer: block.input?.answer || '', matches: Array.isArray(block.input?.matches) ? block.input.matches : [], ...aiNotice(req, out) });
+    /* evidence stands on its own contract's words as read, else it is not handed back as a quote (Deep Check R23-3) */
+    const readOf = new Map(body.map(c => [String(c.id), c.text]));
+    const matches = (Array.isArray(block.input?.matches) ? block.input.matches : []).filter(m => m && readOf.has(String(m.id)))
+      .map(m => ({ ...m, evidence: aiQuoteKeeper(readOf.get(String(m.id)))(m.evidence) }));
+    res.json({ answer: block.input?.answer || '', matches, ...aiNotice(req, out) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -9017,7 +9033,8 @@ async function anthropicMessages(key, tier, payload, meter = {}) {
       const r2 = await send(def);
       if (!r2.ok) return { ok: false, status: r2.status, error: await r2.text(), model: def };
       const d2 = await r2.json();
-      return { ok: true, data: d2, model: def, fellBack: true, rejectedModel: chosen, spend: book(def, d2) };
+      /* the second try's cut is said as the first's would be (Deep Check R23-2) */
+      return { ok: true, data: d2, model: def, fellBack: true, rejectedModel: chosen, truncated: !!(d2 && d2.stop_reason === 'max_tokens'), spend: book(def, d2) };
     }
     return { ok: false, status: r.status, error: text, model: chosen };
   }
@@ -10364,7 +10381,8 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
     '- An example placeholder ("e.g. PET bottles") is the SHAPE of an answer, never the answer itself. Do not copy it back.',
     '- Answer only the keys listed above.',
   ].join('\n');
-  const prompt = 'You are filling in the blanks a person left open on a contract in their own contract system.\n\n'
+  /* the company's rules gone through, never around — this door acts on the person's own words (Deep Check R23-5) */
+  const prompt = (said ? AI_GOVERNANCE_RULE + '\n\n' : '') + 'You are filling in the blanks a person left open on a contract in their own contract system.\n\n'
     + 'The blanks still open, each with the clause it sits in and — where this workspace has a habit — what it usually writes there (JSON):\n'
     + JSON.stringify(asks)
     + (said ? '\n\nWhat the person filling it in told you, in their own words (JSON string). Where it names an answer for a blank, that IS the answer; never add what it does not say:\n' + JSON.stringify(said) : '')
@@ -10557,8 +10575,14 @@ ${String(text)}`;
      reading, js/metaclean.js, shared with the browser. */
   const cleaned = metaUnleak(block.input || {}, Object.keys(tool.input_schema.properties || {}));
   const out = cleaned.meta || {};
-  const sourceSpans = (out.sourceSpans && typeof out.sourceSpans === 'object') ? out.sourceSpans : null;
+  let sourceSpans = (out.sourceSpans && typeof out.sourceSpans === 'object') ? out.sourceSpans : null;
   delete out.sourceSpans;
+  /* a span is "found" only where it stands in the text read (Deep Check R23-3) */
+  if (sourceSpans) {
+    const keepQ = aiQuoteKeeper(text);
+    sourceSpans = Object.fromEntries(Object.entries(sourceSpans).map(([k, v]) => [k, keepQ(v)]).filter(e => e[1]));
+    if (!Object.keys(sourceSpans).length) sourceSpans = null;
+  }
   return { ok: true, resp, metadata: out, sourceSpans, tier };
 }
 app.post('/api/ai/extract', auth, editor, rlAiLight, aiFeature('extract'), aiBudgetGuard, capAiInput, async (req, res) => {
@@ -11185,7 +11209,8 @@ app.post('/api/ai/outline', auth, editor, rlAiLight, aiFeature('outline'), aiBud
       required: ['sections'],
     },
   };
-  const prompt = `A drafter is writing a reusable contract TEMPLATE for their company, governed by ${J.adjective} law. `
+  /* the company's rules gone through, never around — this door acts on the person's own words (Deep Check R23-5) */
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nA drafter is writing a reusable contract TEMPLATE for their company, governed by ${J.adjective} law. `
     + `They described it as: "${said}"\n\n`
     + (kind ? `The template is filed as: ${String(kind).slice(0, 80)}\n\n` : '')
     + `Propose the SECTION HEADINGS it needs, in document order, each with one plain sentence of intent.\n\n`
@@ -11538,7 +11563,8 @@ app.post('/api/ai/readplan', auth, editor, rlAiLight, aiFeature('breakdown'), ai
   const tool = { name: 'plan_read', description: 'Turn what the reader wants from a contract into a short list of things to look for.',
     input_schema: { type: 'object', properties: { items: { type: 'array', maxItems: READ_PLAN_MAX, items: { type: 'string',
       description: 'One thing to look for, as a short plain line the reader would recognise, at most 14 words, e.g. "Can we leave early, and at what cost?"' } } }, required: ['items'] } };
-  const prompt = `A person is about to have a contract${kind ? ' (' + kind + ')' : ''} read for them. In their own words they want this from the read:\n<their_words>${ask}</their_words>\n\nBreak what they said into at most ${READ_PLAN_MAX} separate things to look for in the contract, each one short and plain, in the order they matter to them. Keep only what they asked for; add nothing of your own and no legal advice. Return via plan_read.\n\n${stakesWriteRule(req)}`;
+  /* the company's rules gone through, never around — this door acts on the person's own words (Deep Check R23-5) */
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nA person is about to have a contract${kind ? ' (' + kind + ')' : ''} read for them. In their own words they want this from the read:\n<their_words>${ask}</their_words>\n\nBreak what they said into at most ${READ_PLAN_MAX} separate things to look for in the contract, each one short and plain, in the order they matter to them. Keep only what they asked for; add nothing of your own and no legal advice. Return via plan_read.\n\n${stakesWriteRule(req)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 800, tools: [tool], tool_choice: { type: 'tool', name: 'plan_read' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -11832,8 +11858,13 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
        is partial and offers to write it again. A cached read carries the cut,
        which is exactly the thing the old note said a cached read could not do.
        That is now the requirement rather than the objection. */
+    /* every quote stands on the words Jambo read, else it is not kept as one (Deep Check R23-3) */
+    const keepQ = aiQuoteKeeper(sentToModel);
+    const bd = block.input || {};
+    for (const f of ['watchouts', 'unusual']) if (Array.isArray(bd[f]))
+      bd[f] = bd[f].map(w => (w && typeof w === 'object' && typeof w.quote === 'string') ? { ...w, quote: keepQ(w.quote) } : w);
     const brief = { v: 1, at: now(), by: (req.user && req.user.name) || '', inputHash,
-      truncated: !!resp.truncated, data: block.input || {} };
+      truncated: !!resp.truncated, data: bd };
     db.prepare('INSERT INTO briefs (contract_id,json,created_at) VALUES (?,?,?) ON CONFLICT(contract_id) DO UPDATE SET json=excluded.json, created_at=excluded.created_at')
       .run(String(id), JSON.stringify(brief), now());
     res.json({ brief: briefSeenBy(brief, req.user), ...aiNotice(req, resp) });
@@ -12226,16 +12257,18 @@ app.post('/api/ai/column-turn', auth, editor, rlAiDeep, aiFeature('column'), aiB
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const L = (req.user.lang && I18N_STRINGS[req.user.lang]) ? req.user.lang : I18N_DEFAULT;
   const lang = { en: 'English', sv: 'Swedish' }[L] || 'English';
-  const prompt = `A contract manager typed a question about many contracts at once. Their tool asks EACH contract one question and counts the answers. Turn their words into that one yes-or-no question about a single contract, and the few words a yes means, via column_turn. Write in ${lang}. Keep their meaning; never widen or narrow it. If counting yeses would not answer them (they ask for a total, a sum, a ranking or something no single contract's wording says), leave both empty.\n\nTYPED: ${typed}`;
+  /* the company's rules gone through, never around — this door acts on the person's own words (Deep Check R23-5) */
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nA contract manager typed a question about many contracts at once. Their tool asks EACH contract one question and counts the answers. Turn their words into that one yes-or-no question about a single contract, and the few words a yes means, via column_turn. Write in ${lang}. Keep their meaning; never widen or narrow it. If counting yeses would not answer them (they ask for a total, a sum, a ranking or something no single contract's wording says), leave both empty.\n\nTYPED: ${typed}`;
   const resp = await anthropicMessages(key, 'fast', { max_tokens: 300, tools: [COLUMN_TURN_TOOL], tool_choice: { type: 'tool', name: 'column_turn' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'column', who: aiWho(req) });
-  if (!resp.ok) return res.status(502).json({ error: 'Jambo request failed: ' + String(resp.error || resp.status).slice(0, 200), calls: 1 });
+  if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error || resp.status).slice(0, 200), kind: 'provider', calls: 1 });
   const block = (resp.data.content || []).find(x => x.type === 'tool_use');
   const d = (block && block.input) || {};
-  let question = String(d.question || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  /* a question cut short is not a question (Deep Check R23-4): never counted, and the cut said */
+  let question = resp.truncated ? '' : String(d.question || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   const says = question ? String(d.says || '').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
   /* the turned question must itself be one a column may ask (the same wall as the ask) */
   if (question && COLUMN_PORTFOLIO_RE.test(question)) question = '';
-  res.json({ typed, question, says: question ? says : '', calls: 1 });
+  res.json({ typed, question, says: question ? says : '', calls: 1, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
 });
 
 /* ONE CONTRACT READ FOR ITS QUESTIONS, ONE READING (Alert me when, owner's pick 23 Nov 2026): the column's own read,
@@ -12669,7 +12702,7 @@ app.post('/api/ai/party-brief', auth, editor, rlAiDeep, aiFeature('partybrief'),
   const prompt = `Write a two-minute brief on the counterparty ${F.name} for a colleague walking into a meeting with them, via party_brief. Use ONLY the FACTS below (counted from our own records); never invent, never guess, never give legal advice, and copy every figure exactly as the FACTS give it. Plain, everyday sentences.\n\nFACTS:\n${facts}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 700, tools: [tool], tool_choice: { type: 'tool', name: 'party_brief' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'partybrief', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo request failed: ' + String(resp.error || resp.status).slice(0, 200) });
+    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error || resp.status).slice(0, 200), kind: 'provider' });
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const text = String((block && block.input && block.input.brief) || '').trim().slice(0, 2000);
     if (!text) return res.status(502).json({ error: 'Jambo gave no brief' });
@@ -14844,7 +14877,7 @@ async function aiRenewalAdvice(key, { id, signals, doc, by, overnight, note, bef
       required: ['verdict', 'headline', 'because'],
     },
   };
-  const prompt = `You are advising a business owner on an agreement coming up for renewal, under ${orgJx().adjective} law. Recommend renew, renegotiate or lapse, using ONLY the SIGNALS below and the wording — every date and figure there is computed from the record, so use them as given and never restate a date differently. Never write an amount of money into any sentence: the advice is read by colleagues who may not see the contract's value, so weigh it but do not state it. Where the signals are too thin to justify a recommendation, answer 'unclear' and say what is missing rather than guessing. Do not draft any wording. Plain, everyday sentences.${sendBackPrompt(note, before)}\n\nSIGNALS:\n${JSON.stringify(money === false ? renewalSignalsMoneyless(signals) : signals)}\n\nDOCUMENT:\n${doc}`;
+  const prompt = `You are advising a business owner on an agreement coming up for renewal, under ${orgJx().adjective} law. Recommend renew, renegotiate or lapse, using ONLY the SIGNALS below and the wording — every date and figure there is computed from the record, so use them as given and never restate a date differently. Never write an amount of money into any sentence: the advice is read by colleagues who may not see the contract's value, so weigh it but do not state it. Where the signals are too thin to justify a recommendation, answer 'unclear' and say what is missing rather than guessing. Do not draft any wording. Plain, everyday sentences.${sendBackPrompt(note, before)}${note ? '\n\n' + AI_GOVERNANCE_RULE : ''}\n\nSIGNALS:\n${JSON.stringify(money === false ? renewalSignalsMoneyless(signals) : signals)}\n\nDOCUMENT:\n${doc}`;
   const resp = await anthropicMessages(key, 'deep', { max_tokens: 900, tools: [tool], tool_choice: { type: 'tool', name: 'renewal_advice' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'renewal', who: (meter && meter.who) || null });
   if (!resp.ok) return { ok: false, resp };
   const block = (resp.data.content || []).find(b => b.type === 'tool_use');
@@ -14944,7 +14977,7 @@ async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before }, m
      and the route says when it was cut short anyway. */
   const asked = (Array.isArray(playbook && playbook.positions) ? playbook.positions.length : 0)
     + (Array.isArray(playbook && playbook.ranges) ? playbook.ranges.length : 0);
-  const prompt = `You are a contracts reviewer practising under ${J.adjective} law. Judge the DOCUMENT against the PLAYBOOK for a ${kind || 'contract'}. For every playbook position and range, return EXACTLY ONE verdict, in the order given, with its category copied word for word (aligned / deviation / missing / na) with a verbatim quote where present — one continuous run of text copied exactly, never two passages joined with "..." — the preferred position, and — for deviations or missing items — a suggested redline in the preferred wording.${AI_REDLINE_RULE(J.adjective)} A position that carries a range is judged against that figure; a position that carries a standard wording is judged against that wording. Use na only where the standard has no occasion in this kind of document at all; a standard the document simply leaves out is missing. Mark escalate=true where the playbook flags Legal approval. Return via playbook_review.${sendBackPrompt(note, before)}\n\nPLAYBOOK:\n${JSON.stringify(playbook || {})}\n\nDOCUMENT:\n${aiDocText(null, text)}`;
+  const prompt = `You are a contracts reviewer practising under ${J.adjective} law. Judge the DOCUMENT against the PLAYBOOK for a ${kind || 'contract'}. For every playbook position and range, return EXACTLY ONE verdict, in the order given, with its category copied word for word (aligned / deviation / missing / na) with a verbatim quote where present — one continuous run of text copied exactly, never two passages joined with "..." — the preferred position, and — for deviations or missing items — a suggested redline in the preferred wording.${AI_REDLINE_RULE(J.adjective)} A position that carries a range is judged against that figure; a position that carries a standard wording is judged against that wording. Use na only where the standard has no occasion in this kind of document at all; a standard the document simply leaves out is missing. Mark escalate=true where the playbook flags Legal approval. Return via playbook_review.${sendBackPrompt(note, before)}${note ? '\n\n' + AI_GOVERNANCE_RULE : ''}\n\nPLAYBOOK:\n${JSON.stringify(playbook || {})}\n\nDOCUMENT:\n${aiDocText(null, text)}`;
   const resp = await anthropicMessages(key, 'deep', { max_tokens: pbReviewTokens(asked), tools: [tool], tool_choice: { type: 'tool', name: 'playbook_review' }, messages: [{ role: 'user', content: prompt }] }, { feature: (meter && meter.feature) || 'playbook', who: (meter && meter.who) || null });
   if (!resp.ok) return { ok: false, resp };
   const block = (resp.data.content || []).find(b => b.type === 'tool_use');
@@ -14958,7 +14991,10 @@ async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before }, m
     .filter(r => r && r.key && r.label).map(r => [String(r.key).trim().toLowerCase(), String(r.label)]));
   const named = v => (v && typeof v === 'object' && typeof v.category === 'string' && keyLabel.has(v.category.trim().toLowerCase()))
     ? { ...v, category: keyLabel.get(v.category.trim().toLowerCase()) } : v;
-  return { ok: true, resp, verdicts: (Array.isArray(block.input?.verdicts) ? block.input.verdicts : []).map(named) };
+  /* a verdict's quote stands on the document judged, else it is not kept as one (Deep Check R23-3) */
+  const keepQ = aiQuoteKeeper(text);
+  const quoted = v => (v && typeof v === 'object' && typeof v.quote === 'string') ? { ...v, quote: keepQ(v.quote) } : v;
+  return { ok: true, resp, verdicts: (Array.isArray(block.input?.verdicts) ? block.input.verdicts : []).map(named).map(quoted) };
 }
 
 app.post('/api/ai/playbook', auth, editor, rlAiDeep, aiFeature('playbook'), aiBudgetGuard, capAiInput, async (req, res) => {
@@ -17156,7 +17192,7 @@ async function anthropicMessagesStream(key, tier, payload, meter = {}, { onToken
     if (!r.ok) return { ok: false, status: r.status, error: await r.text(), model };
     const blocks = [];
     const usage = {};
-    let sawUsage = false, emittedChars = 0;
+    let sawUsage = false, emittedChars = 0, stopReason = '';
     const onEvent = (name, d) => {
       if (name === 'message_start') { Object.assign(usage, (d.message && d.message.usage) || {}); sawUsage = true; return; }
       if (name === 'content_block_start') {
@@ -17180,7 +17216,9 @@ async function anthropicMessagesStream(key, tier, payload, meter = {}, { onToken
         }
         return;
       }
-      if (name === 'message_delta') { if (d.usage) { Object.assign(usage, d.usage); sawUsage = true; } return; }
+      /* WHY IT STOPPED (Deep Check R23-1): the plain reader's `truncated`, read here too — without it a streamed answer
+         the provider cut short was neither asked again (copilotStepCall) nor said (aiNotice) */
+      if (name === 'message_delta') { if (d.delta && d.delta.stop_reason) stopReason = String(d.delta.stop_reason); if (d.usage) { Object.assign(usage, d.usage); sawUsage = true; } return; }
       if (name === 'error') { const e = new Error('provider stream error: ' + JSON.stringify(d.error || d).slice(0, 200)); e.providerStream = true; throw e; }
     };
     const book = () => {
@@ -17223,7 +17261,7 @@ async function anthropicMessagesStream(key, tier, payload, meter = {}, { onToken
       let input = {}; try { input = b._json ? JSON.parse(b._json) : {}; } catch (_) {}
       return { type: 'tool_use', id: b.id, name: b.name, input };
     });
-    return { ok: true, data: { content, usage }, model, spend };
+    return { ok: true, data: { content, usage, stop_reason: stopReason || null }, model, truncated: stopReason === 'max_tokens', spend };
   };
   const first = await attempt(chosen);
   if (!first.ok && chosen !== def && isModelRejection(first.status, first.error)) {
