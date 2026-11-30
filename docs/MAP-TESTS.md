@@ -1395,3 +1395,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## EDIT WITH COPILOT — THE CLAUSE EDITOR (js/views/clauseeditor.js) — Deep Check round 14, fresh eyes (30 Nov 2026)
 - f1311-deep-check-r14-5 (the risk walk asks before it leaves: `_rkLeaveThen` → `ceLeaveGuard`), f1311-deep-check-r14-6 (the editor's Accept · Reject only where `negoMayAnswer`: `ceMayAnswer`), f1311-deep-check-r14-7 (Put it back refused after a signature, page and server; withdrawing stays open). All red on origin/main 92df870.
+
+## STANDARDS — THE LADDER; OUR STANDARDS, THE PLAYBOOK — Deep Check round 16 (30 Nov 2026)
+- f1314-deep-check-r16-1 (the overnight check keeps a person's), r16-2 (a refusal names who gave it; escalated only by who decides), r16-3 (a template approval leaves the pile: `ldTplApproved`), r16-4 (a template approval is the template's words: `sgTplWords`), r16-5 (the standards route: a no's reason, one standard per topic, no approval stamp from a base book or a settings save: `stdUnstamped`), r16-7 (met only when every standard was asked). Each red on origin/main 0be8a77ed.

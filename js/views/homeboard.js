@@ -2100,7 +2100,11 @@ function hbStdStateOf(c){
   const vs = hbVerdictsOf(c);
   if (!vs.length) return 'unchecked';
   const open = v => !!v && ((typeof pbVerdictOpen === 'function') ? pbVerdictOpen(v) : !/^(ok|aligned|na)$/.test(String(v.status || '')));
-  return vs.some(open) ? 'off' : 'met';
+  if (vs.some(open)) return 'off';
+  /* "MEETS" ONLY WHEN EVERY STANDARD WAS ASKED (Deep Check R16-7; deviationSummary's `complete`): a check that asked only
+     some of them met nothing yet — read as not checked. A check that kept no count (null) is read as it says. */
+  const done = (c && c.playbook && Array.isArray(c.playbook.verdicts) && c.playbook.verdicts.length && typeof pbReviewComplete === 'function') ? pbReviewComplete(c.playbook) : null;
+  return done === false ? 'unchecked' : 'met';
 }
 /* the open standards a contract breaks, by name (the standards pack ranks them) */
 function hbStdBreaches(c){

@@ -158,10 +158,20 @@ function stdChangeApply(lib, pb, change, by, at){
 }
 /* the books' keys a draft may name (the playbook's own) */
 function stdBookKeys(pb){ return Object.keys(pb && typeof pb === 'object' ? pb : {}); }
+/* THE APPROVAL STAMPS ARE THE DECIDE ROUTE'S ALONE (Deep Check R16-8): a version, who approved it, when and the next
+   review are written only by stdChangeApply on a yes. Any other way a library reaches the server (a proposal's starting
+   book, a settings save before the standards are governed) is taken without them — copies, never the arguments. */
+const STD_STAMPS = ['ver', 'approvedAt', 'approvedBy', 'reviewNext'];
+function stdUnstamped(lib){
+  return (Array.isArray(lib) ? lib : []).map(c => {
+    if (!c || typeof c !== 'object') return c;
+    const o = Object.assign({}, c); STD_STAMPS.forEach(k => { delete o[k]; }); return o;
+  });
+}
 /* standards are GOVERNED once one carries an approved version: from then on only their own route writes them */
 function stdGoverned(lib){ return (Array.isArray(lib) ? lib : []).some(c => c && Number(c.ver) > 0 && c.approvedAt); }
 
 const STD_LADDER_API = { STD_FIRMS, STD_WHO, STD_FALLBACKS_MAX, STD_TEXT_MAX, STD_WHY_MAX, STD_REVIEW_MONTHS, STD_CHANGES_KEEP, STD_CHANGE_WHY_MAX, STD_FIRM_RANK,
-  stdFirmOfEntry, stdPosOfFirm, stdPlaceOf, stdLadderOf, stdGovOf, stdAddMonths, stdDraftClean, stdNewId, stdChangeApply, stdBookKeys, stdGoverned };
+  stdFirmOfEntry, stdPosOfFirm, stdPlaceOf, stdLadderOf, stdGovOf, stdAddMonths, stdDraftClean, stdNewId, stdChangeApply, stdBookKeys, stdGoverned, STD_STAMPS, stdUnstamped };
 if (typeof window !== 'undefined') Object.assign(window, STD_LADDER_API);
 if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, STD_LADDER_API);
