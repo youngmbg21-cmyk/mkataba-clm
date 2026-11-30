@@ -51,7 +51,7 @@ describe('f802 (1) the inbox and the screen say the same', () => {
     const c = H.fixtureContract('MK-CL1', 'Supply agreement', 'Kettle & Co', H.FOLDER_A, 2.4e6, 'Signed', 'Words.');
     c.counterpartyEmail = 'insurance@kettle.example'; c.party = 'Highland Corporate Ltd';
     c.obligations = [{ id: 'ob-late', desc: 'the insurance certificate', due: day(-5), party: 'theirs', status: 'open' },
-      { id: 'ob-firm', desc: 'the signed annex', due: day(-20), party: 'theirs', status: 'open', chasedAt: day(-9) }];
+      { id: 'ob-firm', desc: 'the signed annex', due: day(-20), party: 'theirs', status: 'open', chasedAt: day(-9), chaseMailedAt: day(-9) }];   /* a first letter that left (R9-15) */
     /* planted: the server no longer lets a save say this (Deep Check round 5) */ await H.plantContract(h, W.admin, c);
     await W.admin.json('/api/contracts/MK-CL1/chase', { method: 'POST', body: { obligationId: 'ob-late' } });
     await W.admin.json('/api/contracts/MK-CL1/chase', { method: 'POST', body: { obligationId: 'ob-firm', firm: true } });
@@ -145,6 +145,8 @@ describe('f802 (5) the letter as it will leave, link and all — the preview rou
     const c = H.fixtureContract('MK-CL5', 'Supply agreement', 'Kettle & Co', H.FOLDER_A, 2.4e6, 'Signed', 'Words.');
     c.counterpartyEmail = 'insurance@kettle.example'; c.party = 'Highland Corporate Ltd';
     c.obligations = [{ id: 'ob-late', desc: 'the insurance certificate', due: day(-5), party: 'theirs', status: 'open' },
+      /* a first letter that left: the preview shows the firmer one only then (Deep Check R9-15) */
+      { id: 'ob-firm2', desc: 'the insurance schedule', due: day(-9), party: 'theirs', status: 'open', chasedAt: day(-3), chaseMailedAt: day(-3) },
       { id: 'ob-ours', desc: 'Pay the invoice', due: day(-5), party: 'ours', status: 'open' },
       { id: 'ob-done', desc: 'the annex', due: day(-9), party: 'theirs', status: 'done' }];
     /* planted: the server no longer lets a save say this (Deep Check round 5) */ await H.plantContract(h, W.admin, c);
@@ -181,7 +183,7 @@ describe('f802 (5) the letter as it will leave, link and all — the preview rou
     assert.equal(sent.body, pv.body, 'what Look showed is what the inbox got, word for word');
   });
   test('5c the firmer one too', async () => {
-    const pv = await W.admin.json(PV + 'ob-late&firm=1');
+    const pv = await W.admin.json(PV + 'ob-firm2');
     assert.equal(pv.ok, true);
     assert.notEqual(pv.subject, 'A reminder about the insurance certificate', 'its own subject');
   });

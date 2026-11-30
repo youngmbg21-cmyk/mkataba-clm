@@ -5548,6 +5548,10 @@ function negoFoldOwnFirstSend(c, opts = {}){
   let held = []; try { held = (typeof window.shareHeldBackIds === 'function') ? (window.shareHeldBackIds(c) || []) : []; } catch (_){ held = []; }
   if (held.length) return 0;
   const ids = new Set(list.map(x => x.id));
+  /* A SEND THAT DID NOT GO PUTS IT BACK (Deep Check R9-9): with `opts.hold` (an object) the fold is kept as it stood
+     before — `hold.undo()` puts the wording and our fixes back for a refused send — and History says it only once the
+     send reached them (`hold.say()`), never "before it was sent" about a send that never happened. */
+  const was = opts.hold ? JSON.stringify({ redlineText: c.redlineText, changes: c.changes, negotiation: c.negotiation }) : null;
   const body = negoBuildBody(c, x => ids.has(x.id));
   n.folded = (Array.isArray(n.folded) ? n.folded : []).concat(list.map(x => ({ ...x, thread: (x.thread || []).slice(), revisions: (x.revisions || []).slice() })));
   n.baselineBody = body;
@@ -5556,10 +5560,16 @@ function negoFoldOwnFirstSend(c, opts = {}){
   c.changes = [];
   const who = String(opts.by || (window.currentUser && window.currentUser()?.name) || 'System');
   const where = [...new Set(list.map(x => String(x.clauseLabel || x.clause || '').trim()).filter(Boolean))].slice(0, 6).join(', ');
-  if (window.logAudit) logAudit(c, 'Edited',
+  const say = () => { if (window.logAudit) logAudit(c, 'Edited',
     `Clean copy for the first send: ${list.length} change${list.length === 1 ? '' : 's'} of ours folded into the wording before it was sent by ${who}` +
     (where ? ` (${where})` : '') + ' — the other side had not seen this paper. Each is kept in the record, never sent.',
-    who, { kind: 'fold', ids: list.map(x => x.id) });
+    who, { kind: 'fold', ids: list.map(x => x.id) }); };
+  if (opts.hold && typeof opts.hold === 'object'){
+    let open = true;
+    opts.hold.say = () => { if (open){ open = false; say(); } };
+    opts.hold.undo = () => { if (!open) return false; open = false; const w = JSON.parse(was);
+      c.redlineText = w.redlineText; c.changes = w.changes; c.negotiation = w.negotiation; return true; };
+  } else say();
   return list.length;
 }
 /* how many of our fixes a first send would fold (the Send screen's one line; reads only) */

@@ -106,7 +106,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ☐ |
+| 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ☑ 29 Nov 2026 (auto pilot, PR #1101) |
 | 10 | Guest links and codes | The code check, link kinds, links landing on the right thing, staff mail never carries secrets | A NAMED GUEST'S LINK; A LINK LANDS ON WHAT YOU CAME TO DO | ☐ |
 | 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☐ |
 
@@ -317,3 +317,36 @@ Not proved / for the owner: a typed "fill in" on a signed contract reaches Fill 
 Fresh eyes added R8-9 … R8-15 and found holding: the executed freeze over wording, value, name, party, dates, changes, rounds, versions, fills, marks, signed copy, pay; the half-signed freeze; no delete of a signed contract; both sides needed to seal; never resealed; held records skipped overnight; staff mail carries no token; their page gets only the day executed; Verify agrees for server-sealed copies with money rights.
 - OWNER'S RULINGS (29 Nov 2026, "go with your recommendations"): R8-1 the page's drawing stays only for template papers, re-checked by the server; R8-7 the signed copy's words are the paper and what HaTi reads; R8-9 a negotiated upload seals its agreed words; R8-13 a signed paper's kind and parent are refused once set.
 - FIXED 29 Nov 2026 ("Deep Check: fix round 8"): R8-1 … R8-15. Tests in the passing set as f1294-deep-check-*. Fresh eyes on the fixes found six, all fixed (the look and the signer's clock dropped by the server's drawing; a negotiated upload still sealed as its file on the page's real path; the one search's passages; an upload kept on the record; a relabel in two saves; the password-reset link's address from the request). Fixed on the way: f133, red on main since round 6. Left as is, said to the owner: template papers' sealed words are the page's drawing.
+
+### Round 9 — The Send screen (found 29 Nov 2026, ◐)
+Found R9-1 … R9-16; fixed none yet. Tests in test/ as f1299-deep-check-r9-* and f1299-deep-check-fe-r9-*, each failing on today's code. Details in BUGLOG.md, "Deep Check round 9 — found, not yet fixed".
+THE PROMISES: "sent" is said only when the provider took the mail (queued or refused moves nothing on); every send and reminder leaves a History line the server writes; a signing link held for its turn is never delivered early; a reminder is a send (same checks, never for a deal that is over, never naming what stayed home); our paper's first send goes out clean, and a send that fails moves nothing; the server is the wall (addresses, kinds, a real contract); a code-named deal is named by its code to outsiders; the phone does what the desktop does.
+How it was hunted: every door that mails the other side (first send, extra people, the round on the standing link, Resend, Send it again, the overnight reminder, the chase, the hand-over letters, the phone) tried with the provider refusing, no provider, no address, an expired link, a held signing link, a deal that is over, a code-named deal.
+- R9-1 Medium — the server writes its History line only if no "Shared" line is under two minutes old: a second send (another person, the phone) leaves none; a desktop send gets two.
+- R9-2 Serious — a round is sent onto a standing link that has run out: mailed "open the same link", stamped sent; the link answers "expired".
+- R9-3 Medium — a signing link held for its turn is mailed early by the Shares row's Resend and by the overnight reminder.
+- R9-4 Medium — the overnight reminder stamps "reminded" whatever the provider did; a refused one is never tried again.
+- R9-5 Medium — Resend from the Shares row mails them and writes no History line.
+- R9-6 Small — a Word-file send with no address is accepted and "sent" to nobody.
+- R9-7 Small — the route's History line calls a status page link or an adviser link a "Negotiation link".
+- R9-8 Serious — the Send screen's extra people are written "Sent to …" and counted sent whatever happened (outbox, refused, a Word send with no file).
+- R9-9 Medium — the first send folds our changes into a clean copy and saves it before asking the route; a refused send leaves them folded with "folded … before it was sent" in History.
+- R9-10 Medium — a link whose email never went (outbox, refused, held) reads "Sent" in the Shares list, the waiting card ("Sent to Grace … · Not opened yet · Remind") and the journey strip. (Fresh eyes: a copy-link or WhatsApp link is the sender's own hand-over, so "sent" stands there.)
+- R9-11 Medium — a send from the phone never hands the turn over or keeps the version "as it went out".
+- R9-12 Serious (fresh eyes) — a reminder names "answers waiting on you" from every pending change of ours on the record: held by review, only suggested, never sent — their clause names leave the building.
+- R9-13 Serious (fresh eyes) — on a code-named deal where they run the signing, the hand-over letters (agreed file, chase for the signed copy, differences sent back) carry the real name.
+- R9-14 Medium (fresh eyes) — Resend mails "waiting for you" on a deal that is declined, archived or signed (the overnight reminder skips those).
+- R9-15 Medium (fresh eyes) — the duty chase is stamped "Chased" and written in History by the page before the route is asked and whatever the mail did; the next one says "Second reminder … we wrote to you on" a letter that never left; "firmer" is taken from the request.
+- R9-16 Medium (fresh eyes) — a send naming no contract, or an id not on the server, is mailed to any address under our name with no checks and no record.
+Not proved / for the owner: an agreed file handed over by email still locks the words when the provider refused it (History says not delivered — may be intended); the overnight reminder may mail an old unopened link after a newer one went to the same address; a Word file's name is the page's; the "sent" count for the activation log is taken before delivery (internal count only).
+- FIXED 29 Nov 2026 ("Deep Check: fix round 9", auto pilot, owner asleep): R9-1 … R9-14, R9-16; R9-15 in part. Tests in the passing set as f1299-deep-check-*. Fresh eyes on the fixes found four, all fixed: the chase's "letter left" stamp wiped or faked by a save (now the route's alone), the page still deciding "firmer" on its own (one reading, obChaseFirm), a signing link's send still written twice (route issue and the page's summary; a stranded copy), and Resend looking pressable on a deal that is over.
+- Deep Check: decided by Claude's recommendation, for the owner to check:
+  · R9-16 — a send must name a contract this server holds (refused otherwise). Other option: allow it for links with no contract. Undo: remove the two lines after `const shareId` in POST /api/shares.
+  · R9-10 — two new link states on the Shares list, "Not sent" and "Held for their turn", where the mail never left or a signing link waits its turn; a copy-link or WhatsApp link stays "Sent". Other option: keep "Sent" and only add a note. Undo: shareNotSentState returns null.
+  · R9-4 — a reminder waiting in the outbox (no mail provider) counts as reminded, so it is not re-queued nightly. Other option: only a provider's yes counts. Undo: drop `|| r.provider === 'outbox'` in runShareNudges.
+  · R9-15 — the firmer chase letter needs a first letter this server saw leave; duties chased before today have no such stamp, so their next chase is the first letter again. Other option: treat an old "Chased" as a letter that left. Undo: obChaseFirm and the chase route read `chasedAt` too.
+  · R9-14 — Resend refused on a signed, declined, archived or held deal (as the overnight reminder already was). Undo: remove srvNudgeRefusal from the resend route.
+- Deep Check: waiting for the owner's decision:
+  · R9-15 (page half) — should HaTi write "Chased" on the duty only once the email really left? Today the person's own "Chased" is written whatever the mail does (f255, owner-asked 29 Aug 2026), so a refused chase still reads "Chased" (the History now also says whether the email went). Left as is: changing it reverses that rule.
+Left as is, said to the owner: the "awaiting" counts on the Contracts list and Home leave out links that never went (unsent, held) — read as right, not decided by anyone; CLAUDE.md is past its 97 KB stop, so the round's lines went to MAP-HISTORY and MAP-TESTS only.
+

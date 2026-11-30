@@ -1218,10 +1218,14 @@ async function mShareCreate(){
        IT DOES NOT BRANCH ON PURPOSE, matching the desktop dialog: a read-only
        adviser copy and a signing link both put this wording in front of
        somebody outside the building, which is what the rule is about. */
-    let left=false;
     /* D1 (9 Oct 2026): only once the email really went — a link queued in
-       the outbox or refused reached nobody, so the contract stays a draft. */
-    if(r && r.emailSent && window.contractLeavesDrafting) left=contractLeavesDrafting(c, `shared with ${email}`);
+       the outbox or refused reached nobody, so the contract stays a draft.
+       AND THEN WHAT THE DESKTOP'S SEND DOES, THE SAME ONE ACT (Deep Check R9-11): the version as it went out, their
+       move, the signing round closed, out of Draft — shareHandOver; the phone only left Draft. A held signing link
+       reached nobody yet. The History line is the route's own (trailLine), added here word for word. */
+    let left=false;
+    if(r && r.trailLine && window.logAudit){ logAudit(c, r.trailLine.action||'Shared', r.trailLine.detail); left=true; }
+    if(r && r.emailSent && !r.heldForTurn && window.shareHandOver){ shareHandOver(c, { purpose:s.share, who:email }); left=true; }
     if(left && window.persist) persist(c);
     mCloseSheet();
     if(window.toast) toast(r && r.emailSent

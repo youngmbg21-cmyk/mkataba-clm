@@ -275,7 +275,7 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
       counterpartyEmail: 'ops@kabras.example', owner: { id: owner.id, name: owner.name },
       obligations: [
         { id: 'o1', desc: 'Deliver the Q3 stock report', party: 'theirs', due: day(-5), status: 'open' },
-        { id: 'o2', desc: 'Send the insurance certificate', party: 'theirs', due: day(-20), status: 'open', chasedAt: day(-10), chasedBy: 'Amina' },
+        { id: 'o2', desc: 'Send the insurance certificate', party: 'theirs', due: day(-20), status: 'open', chasedAt: day(-10), chasedBy: 'Amina', chaseMailedAt: day(-10) },   /* its first letter left (R9-15) */
         { id: 'o3', desc: 'Pay the deposit', party: 'ours', due: day(-5), status: 'open' },
         { id: 'o4', desc: 'Second payment report', party: 'theirs', due: day(-2), status: 'open', after: 'o1' },
         { id: 'o5', desc: 'Chased yesterday', party: 'theirs', due: day(-9), status: 'open', chasedAt: day(-1) },

@@ -94,7 +94,7 @@ function jpChaseOf(c){
 function jpActOf(c){
   if (!c) return null;
   const o = jpChaseOf(c);
-  if (o) return { k: 'chase', id: c.id, ob: o.id, label: _jpT(o.chasedAt ? 'ob_wk_chase_again' : 'ob_chase') };
+  if (o) return { k: 'chase', id: c.id, ob: o.id, label: _jpT((typeof obChaseFirm === 'function' ? obChaseFirm(o) : !!o.chasedAt) ? 'ob_wk_chase_again' : 'ob_chase') };
   let steps = []; try { steps = (typeof caNextSteps === 'function') ? (caNextSteps(c) || []) : []; } catch (_){ steps = []; }
   const k = steps[0]; if (!k) return null;
   const label = (typeof caNextLabel === 'function') ? caNextLabel(k) : k;

@@ -69,6 +69,9 @@ const ID = 'MK-A1';
       if (typeof persist === 'function') persist(c);
       /* somebody to send the copies to, without touching the signed record: the company's records mailbox */
       state.settings = Object.assign({}, state.settings || {}, { recordsMailbox: 'records@example.co.ke' });
+      /* …SAVED, as an admin saves it: since Deep Check R8 the copies go where the SERVER's settings say (srvDistRecipients),
+         never where the page's copy says — a mailbox set only in the page reached nobody on Send again */
+      try { await api('settings', 'PUT', state.settings); } catch (_){}
       const recs = (typeof distributionRecipients === 'function') ? distributionRecipients(c) : [];
       await new Promise(r => setTimeout(r, 1200));
       let kept = null; try { const x = await api('contracts/' + id); kept = !!(x && x.owner && String(x.owner.id) === String(me.id)); } catch (_){ kept = null; }

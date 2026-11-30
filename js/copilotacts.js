@@ -2873,6 +2873,12 @@ async function caCmdChaseOne(r, words){
       if (typeof api !== 'function') return { ok: false, why: _caT('ca_ch_no_server') };
       const out = await api('contracts/' + encodeURIComponent(c.id) + '/chase', 'POST', { obligationId: r.o.id, note: String(words || '').trim() });
       if (out && out.ok === false && out.reason === 'no-address') return { ok: false, why: _caT('ca_ch_no_address') };
+      /* the route stamped the duty and wrote History once it went (R9-15): the page's copy takes the very same */
+      if (out && out.emailSent && (out.stamp || out.trailLine)){
+        if (out.stamp) Object.assign(r.o, out.stamp);
+        if (out.trailLine && typeof logAudit === 'function') logAudit(c, out.trailLine.action || 'Obligation', out.trailLine.detail);
+        if (typeof persist === 'function') persist(c);
+      }
       return (out && (out.emailSent || out.outbox)) ? { ok: true } : { ok: false, why: _caT('ca_ch_not_sent') };
     }
     if (r.kind === 'sa'){

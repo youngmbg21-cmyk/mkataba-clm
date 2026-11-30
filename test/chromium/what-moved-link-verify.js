@@ -42,9 +42,13 @@ const check = (name, pass, detail) => { results.push({ name, pass: !!pass }); co
     const s4 = await until(() => true, null, 1500) && moved.length ? moved[moved.length - 1] : null;
     check('4 painting Home hands over the shelf\'s top findings, at most three', !!s4 && Array.isArray(s4.items) && s4.items.length <= 3 && s4.items.every(i => /^[a-z]+(\.mine)?$/.test(i.key) && /^\d{4}-\d{2}-\d{2}$/.test(i.at)), JSON.stringify(s4));
     await page.evaluate(() => { const s = hbS(); s.path = []; hbSave(); setView('contracts'); });
+    /* the view the Contracts door SETTLES on (it may hand over to Home's place), asked for, bounded — then the unknown
+       word must move nothing: the same view, no chart opened (a fixed 'contracts' raced the door's own hand-over) */
+    let viewWas = null;
+    for (let i = 0, last = null; i < 20; i++){ const v = await page.evaluate(() => state.view); if (v === last){ viewWas = v; break; } last = v; await page.waitForTimeout(150); }
     await page.evaluate(() => { location.hash = '#home&go=nonsense&card=pay'; openFromHash(); });
     await page.waitForTimeout(500);
-    check('3 a word the list does not know is not acted on', await page.evaluate(() => state.view === 'contracts' && !(hbS().path || []).length), await page.evaluate(() => state.view));
+    check('3 a word the list does not know is not acted on', await page.evaluate(was => state.view === was && !(hbS().path || []).length, viewWas), await page.evaluate(was => state.view + ' (was ' + was + ')', viewWas));
     check('5 no page errors', errors.length === 0, errors.slice(0, 3).join(' | ') || 'none');
   } catch (e) { check('stage ran', false, e.message); }
   finally { await browser.close(); await h.stop(); const bad = results.filter(r => !r.pass); console.log(`\n${results.length - bad.length}/${results.length} passed`); process.exit(bad.length ? 1 : 0); }

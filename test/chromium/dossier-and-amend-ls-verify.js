@@ -138,7 +138,8 @@ const until = async (page, fn, arg, ms = 8000) => { try { await page.waitForFunc
     check('3b the signed words keep their figures', /85,000,000/.test(was) && !/KES\s*,/.test(was), was.slice(0, 80));
 
     /* 4 — typing a row */
-    const typeRow = async (i, fn) => { await page.click(`.pd2-amx [data-pd2-amx-edit="${i}"]`).catch(() => {}); const box = await page.$(`.pd2-amx [data-pd2-amx-txt="${i}"]`); if (!box) return false; const v = await box.inputValue(); await box.fill(fn(v)); await page.mouse.click(700, 150); return true; };
+    /* the box is asked for, bounded — it is drawn after the press, not with it (a race that read as "no box") */
+    const typeRow = async (i, fn) => { await page.click(`.pd2-amx [data-pd2-amx-edit="${i}"]`).catch(() => {}); const box = await page.waitForSelector(`.pd2-amx [data-pd2-amx-txt="${i}"]`, { timeout: 6000 }).catch(() => null); if (!box) return false; const v = await box.inputValue(); await box.fill(fn(v)); await page.mouse.click(700, 150); return true; };
     const t1 = await typeRow(1, v => v.replace('three (3)', 'four (4)'));
     check('4a a row\'s new words are typed in the row', t1);
     const use = await until(page, () => !!document.querySelector('.pd2-amx [data-pd2-amx-use="expiry"]'));

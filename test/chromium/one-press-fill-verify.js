@@ -26,6 +26,9 @@ const S = 'Two-year supply of fresh milk from Nandi Dairy, about KES 12m a year,
   let calls = 0, release = null;
   await page.route('**/api/ai/**', async r => {
     const n = r.request().url().replace(/.*\/api\/ai\//, '').split('?')[0];
+    /* Jambo is set up in this world: the page's own "is he?" (GET /api/ai/config) is answered so, or a late answer of
+       '{}' turned him off before the press and nothing was asked of him (a race, red on 30 Nov 2026) */
+    if (n === 'config') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ configured: true }) });
     if (n !== 'draft') return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     calls++;
     const b = JSON.parse(r.request().postData() || '{}');
