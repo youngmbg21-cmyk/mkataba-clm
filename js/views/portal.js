@@ -6291,9 +6291,11 @@ async function portalRespond(p, action, extra){
      gate the owner's screen applies, refused here before the signature pad
      opens rather than after the server bounces it. */
   if(action==='sign' && portalTemplateForm(p) && window.templateFormProblems){
-    const probs=templateFormProblems(portalTemplateForm(p));
+    /* the form as the paper answers it: a box filled in on the paper before it was sent is answered (Deep Check R26-1);
+       the refusal in the reader's own language, the owner's list's own sentence (R26-3) */
+    const probs=templateFormProblems(window.templateFormAnswered?templateFormAnswered(portalTemplateForm(p),p.contract&&p.contract.fills):portalTemplateForm(p));
     if(probs.length){
-      toast(`Not signed yet — ${probs.length} field${probs.length===1?' needs':'s need'} filling first: ${probs.slice(0,3).map(x=>x.label).join(', ')}${probs.length>3?'…':''}`,'err');
+      toast(i18tn('sgx_fields',probs.length,{n:probs.length,list:probs.slice(0,3).map(x=>x.label).join(', ')+(probs.length>3?'…':'')}),'err');
       return;
     }
   }

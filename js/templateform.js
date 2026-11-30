@@ -372,6 +372,27 @@ function templateFormProblems(form, validate) {
   return out;
 }
 
+/* THE FORM AS THE PAPER ANSWERS IT (Deep Check R26-1): on a negotiated paper Fill in keeps its answers on the paper
+   (c.fills: by clause, by blank — "f:<fieldKey>~<n>" for a company standard's gap) and writes them into the wording;
+   the form's own box stays as it was. Every reading of "what is still owed" asks THIS, so a box the paper answers is
+   never owed: the form's values, with the paper's answer for each field it carries (the paper is what is signed).
+   Pure: no DOM, both hosts. A form for templateFormProblems: `{ fields, values }`. */
+function templateFormAnswered(form, fills) {
+  const values = Object.assign({}, (form && form.values) || {});
+  if (fills && typeof fills === 'object') {
+    for (const id of Object.keys(fills)) {
+      const A = fills[id];
+      if (!A || typeof A !== 'object') continue;
+      for (const k of Object.keys(A)) {
+        const m = /^f:(.+)~\d+$/.exec(k);
+        const v = A[k] == null ? '' : String(A[k]).trim();
+        if (m && v) values[m[1]] = v;
+      }
+    }
+  }
+  return { fields: (form && form.fields) || [], values };
+}
+
 /* The branding letterhead, rendered as chrome ABOVE the document body rather
    than inside it — the rich format rightly drops <img>, so the logo can never
    live in redlineText. Reads the branding snapshot the contract carries
@@ -417,8 +438,8 @@ const TPLFORM_RICH_API = { TPLFORM_RICH, TPLFORM_RICH_MAX, TPLFORM_RICH_TAGS, TP
   TPLFORM_COPY_MAX_BLOCKS, tplFormRich, tplFormRichSafe, tplFormNumbersOff, tplFormRichText, tplFormBlockText,
   tplFormRichReplace, tplFormBlockReplace, tplFormSplitRich, tplFormSplitTable, tplFormCopyBlocks, tplFormSpanClassOk };
 if (typeof module !== 'undefined' && module.exports)
-  module.exports = { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormStripMarker, tplFormHeadingNumbered,
+  module.exports = { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, templateFormStripMarker, tplFormHeadingNumbered,
     ...TPLFORM_RICH_API };
 if (typeof window !== 'undefined')
-  Object.assign(window, { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, tplFormHeadingNumbered,
+  Object.assign(window, { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, tplFormHeadingNumbered,
     templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, ...TPLFORM_RICH_API });

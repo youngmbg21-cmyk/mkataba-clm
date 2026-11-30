@@ -71,7 +71,7 @@ test('R26-1 a negotiated company standard filled in on the paper is not held for
   assert.match(strip(nf), /tplFormCommit\(c, i, x\.v[^)]*\)/, 'control: pd2NegoFile writes the answer into the form');
   win.tplFormCommit(c, 0, 'Kabras Sugar Ltd', { onPaper: true });
   const held = win.signBlockers(c).filter(b => b.key === 'fields');
-  assert.deepEqual(held.map(b => b.label), [], 'signing is held by a box the paper has answered');
+  assert.deepEqual([...held.map(b => b.label)], [], 'signing is held by a box the paper has answered');
   const owed = win.detailsOf(c).items.filter(x => x.open).map(x => x.key);
   assert.ok(!owed.includes('buyer_name'), 'the Details tab still asks for an answer the paper carries');
   /* a record already stuck (answered on the paper, form empty) is read the same way */
@@ -102,6 +102,7 @@ test('R26-2 Fill in waits on a paper one party has signed, said with its way for
   c.signerPlan = [{ id: 's1', party: 'counterparty', name: 'Wanjiru', signed: true }];
   win.eval(fnSrc(PD, 'pd2RoadPaper'));
   win.eval(fnSrc(PD, 'pd2Sealed'));
+  for (const f of ['pd2FillFrozen', 'pd2FillFrozenSay']) { try { win.eval(fnSrc(PD, f)); } catch (_){ /* not on origin/main: the reason is missing */ } }
   win.eval(fnSrc(PD, 'pd2FillHeldWhy'));
   win.eval('var _pdT = (k, v) => i18t(k, v), _pdTn = (k, n, v) => i18tn(k, n, v), pdRedOpen = () => {};');
   win.eval(fnSrc(PD, 'pd2FillHeldSay'));
@@ -145,6 +146,7 @@ test('R26-4 Before you sign\'s approval stops say no money to a reader without m
   const win = stage();
   win.eval('var _pdT = (k, v) => i18t(k, v), _pdE = s => String(s == null ? "" : s), _pdRdId = false, _pdRdMoved = "";');
   win.eval('var pdFirstName = s => String(s || "").split(" ")[0], pdAwayOf = () => null, pdDayWord = d => String(d || ""), pdRoadMovedHtml = () => "", apWhatHtml = () => "", approvalPrivateNobody = () => false, briefMoved = () => null;');
+  try { win.eval(fnSrc(PD, 'pdSeesMoney')); } catch (_){ /* not on origin/main */ }
   win.eval(fnSrc(PD, 'pdRoadRuleHtml'));
   win.eval(fnSrc(PD, 'pdRoadYesFacts'));
   const c = { id: 'MK-9', name: 'Supply', status: 'Under Review', value: 2400000, currency: 'KES', counterparty: 'Juno Ltd' };
@@ -157,4 +159,18 @@ test('R26-4 Before you sign\'s approval stops say no money to a reader without m
   win.canViewValues = () => false;
   assert.ok(!win.pdRoadRuleHtml(c, rule).includes(money), 'the rule\'s stop prints the value to a reader without money rights');
   assert.ok(!win.pdRoadYesFacts(c, yes).includes(money), 'a named person\'s yes prints the value to a reader without money rights');
+});
+
+test('R26-2c the form beside a negotiated or signed paper draws no box it would refuse, and reads the paper\'s answer', () => {
+  const win = stage();
+  win.canEdit = () => true;
+  const host = win.document.createElement('div'); host.id = 'tplform-section'; win.document.body.appendChild(host);
+  const open = standard(win);
+  win.renderTemplateFormSection(open);
+  assert.ok(host.querySelector('[data-tplf]'), 'control: an unsigned, un-negotiated form is typed in');
+  const c = standard(win); win.negoInit(c); c.negotiation.round = 2;
+  win.negoFillsSet(c, win.negoClauseList(c)[0].clauseId, { 'f:buyer_name~0': 'Kabras Sugar Ltd' });
+  win.renderTemplateFormSection(c);
+  assert.equal(host.querySelector('[data-tplf]'), null, 'a box drawn typable where tplFormCommit keeps nothing');
+  assert.match(host.textContent, /Kabras Sugar Ltd/, 'the form reads the answer the paper carries');
 });

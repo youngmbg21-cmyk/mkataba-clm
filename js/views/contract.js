@@ -10207,7 +10207,8 @@ function tplFormOpenFields(c, opts){
   if(!form||!Array.isArray(form.fields)) return [];
   /* signed (or handed over) the answers are what was signed: nothing is owed that the form would refuse (Deep Check R21-2) */
   if(typeof window.tplFormSigned==='function' && window.tplFormSigned(c)) return [];
-  const values=form.values||{};
+  /* a box Fill in answered on the paper is answered (Deep Check R26-1) */
+  const values=(window.templateFormAnswered?templateFormAnswered(form,c.fills).values:form.values)||{};
   const all=!!(opts&&opts.all);
   return form.fields.filter(f=>{
     if(!f||f.fieldType==='signature_name_title') return false;
@@ -19207,7 +19208,8 @@ function signBlockers(c){
   }catch(_){}
   try{
     if(c.templateForm && window.templateFormProblems){
-      const probs=templateFormProblems(c.templateForm);
+      /* the form as the paper answers it: a box Fill in answered on a negotiated paper is not owed (Deep Check R26-1) */
+      const probs=templateFormProblems(window.templateFormAnswered?templateFormAnswered(c.templateForm,c.fills):c.templateForm);
       if(probs.length) add('fields',
         i18tn('sgx_fields',probs.length,{n:probs.length,list:probs.slice(0,3).map(p=>p.label).join(', ')+(probs.length>3?'…':'')}),
         i18t('sgx_fields_short'));

@@ -68,7 +68,8 @@ test('f1033 (4b) when the filling stops, a negotiated paper is drawn whole, its 
 });
 test('f1033 (5) a company standard\'s answer is its form\'s too, through its one writer', () => {
   const f = region(P, 'pd2NegoFile');
-  assert.match(f, /tplFormCommit\(c, i, x\.v\)/);
+  /* RE-POINTED 30 Nov 2026 (Deep Check R26-1): the paper's own write ({ onPaper }) — the form's negotiation lock refused it */
+  assert.match(f, /tplFormCommit\(c, i, x\.v, \{ onPaper: true \}\)/);
   assert.match(f, /if \(n && !owed && typeof tplFormSig === 'function'\) form\.filledSig = tplFormSig\(form\);/, 'never hides an answer already owed');
 });
 test('f1033 (6) both books, and the Handbook says it', () => {

@@ -676,6 +676,8 @@ function jamboWayShutWhy(d){
     const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
     if (c && typeof window.pd2FillHeldWhy === 'function' && window.pd2FillHeldWhy(c) === 'theirs'
       && !(typeof window.pd2TheirsDetailsOwed === 'function' && window.pd2TheirsDetailsOwed(c))) return _jbT('pd2_fill_theirs');
+    /* signed wording takes no answer (Deep Check R26-2): grey, with why */
+    if (c && typeof window.pd2FillHeldWhy === 'function' && window.pd2FillHeldWhy(c) === 'signed' && typeof window.pd2FillFrozenSay === 'function') return window.pd2FillFrozenSay(c);
   } catch (_){ /* the link stands */ }
   return '';
 }

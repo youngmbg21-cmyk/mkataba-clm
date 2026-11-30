@@ -1418,3 +1418,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## HOME — THE BOARD AND THE MAP — Deep Check round 25, fresh eyes (30 Nov 2026)
 - f1337-deep-check-r25-fresh-eyes (R25-11: `hbFigSeries` reads the set its figure counts under a lens; R25-12: `hbFigDoor('f:overdue')` hands the lens's duties to Obligations as `only`, on Late; R25-13: `fxRankValue` ranks as amended, an amendment carrying the value ranks nothing).
+
+## THE DOSSIER END TO END — Deep Check round 26 (30 Nov 2026)
+- f1338-deep-check-r26-dossier (R26-1: `templateFormAnswered` in every "owed" reading, `tplFormCommit` `{ onPaper }`; R26-2: `pd2FillFrozen` → pd2FillHeldWhy 'signed' on every Fill in door, pd2FillSave counts what was kept, the form draws no refused box; R26-3: the portal's sign gate in both books; R26-4: `pdSeesMoney` on Before you sign's approval stops). Each red on origin/main 1a44375f6. Re-pointed f1033 (5), f1246 step 1, f751 (3).
