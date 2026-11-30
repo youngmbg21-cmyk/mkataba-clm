@@ -64,7 +64,7 @@ function computeReports(){
   const avgRisk=risks.length?risks.reduce((a,b)=>a+b,0)/risks.length:null;
   const highRisk=cs.filter(c=>contractRisk(c)>=70).length;
   let openOb=0,overdueOb=0;
-  if(typeof obState==='function') cs.forEach(c=>(c.obligations||[]).forEach(o=>{ const st=obState(o); if(st&&st!=='done'&&st!=='met'){ openOb++; if(st==='overdue') overdueOb++; } }));
+  if(typeof obState==='function') cs.forEach(c=>(c.obligations||[]).forEach(o=>{ const st=obState(o); if(st&&st!=='done'&&st!=='met'){ openOb++; if(st==='overdue'&&!(typeof obligationWaits==='function'&&obligationWaits(o,c))) overdueOb++; } }));
   // count-based breakdowns for the selectable chart cards
   const byStatus={};
   cs.forEach(c=>{ byStatus[c.status]=(byStatus[c.status]||0)+1; });

@@ -122,7 +122,7 @@ function mContractHeadHtml(c){
    tones. Each reading is guarded: this file is staged without
    js/obligations.js. */
 const M_OB_DOC_TONE = { lapsed:'ruby', missing:'ruby', soon:'amber', held:'' };
-const M_OB_BANDS = ['overdue','waiting','month','later','done'];
+const M_OB_BANDS = ['overdue','waiting','held','month','later','done'];   /* 'held': its deal on hold (owner, 30 Nov 2026) */
 const mObligList = c => ((c && c.obligations) || []);
 /* ---- THE PHONE'S OWN DETAILS PAGE (owner picked "B", 12 Oct 2026) ----
    One column: the count and its bar, then the boxes by section with the
@@ -245,7 +245,7 @@ function mObligRowHtml(o, c, i){
     ? new Date(String(iso)+'T00:00:00').toLocaleDateString(langLocale(),{day:'2-digit',month:'short',year:'numeric'})
     : '';
   const when = day(due) || i18t('ob_no_date');
-  const tone = band==='overdue' ? 'var(--st-ruby-fg)' : band==='waiting' ? 'var(--color-neutral-500)' : 'var(--color-neutral-600)';
+  const tone = band==='overdue' ? 'var(--st-ruby-fg)' : (band==='waiting'||band==='held') ? 'var(--color-neutral-500)' : 'var(--color-neutral-600)';
   /* ---- THE DOCUMENT LINE, where this promise is a piece of paper ---- */
   let docLine='';
   if(o && o.doc && typeof obligationDocState==='function'){
@@ -263,7 +263,8 @@ function mObligRowHtml(o, c, i){
   const may = (typeof canEdit!=='function') || canEdit();
   const done = o && o.status==='done';
   const acts=[];
-  if(may && theirs && !done && typeof obligationChase==='function')
+  /* a deal on hold chases nobody (the route refuses it): no Chase is drawn there (owner, 30 Nov 2026) */
+  if(may && theirs && !done && band!=='held' && typeof obligationChase==='function')
     acts.push(`<button type="button" class="m-ob-act" data-m-ob-chase="${esc(String((o&&o.id)||''))}">${esc(i18t('ov_doc_chase'))}</button>`);
   if(may)
     acts.push(`<button type="button" class="m-ob-act" data-m-ob-done="${i}">${esc(i18t(done?'ob_reopen':'ob_mark_done'))}</button>`);

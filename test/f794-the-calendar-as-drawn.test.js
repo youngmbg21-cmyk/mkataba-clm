@@ -185,7 +185,10 @@ describe('f794 (6) the second check: a waiting step, a chip\'s one door, the fiv
   test('6a a step held back by an earlier one is "Waiting: …", never late, never due', () => {
     const L = s.calChipLook({ type: 'obligation', note: 'Pay the second instalment', date: '2026-10-01', waiting: true });
     assert.equal(L.k + '|' + L.text, 'wait|Waiting: Pay the second instalment');
-    assert.match(CAL, /waiting:!!\(window\.obligationBlocked&&obligationBlocked\(o,c\)\)/);
+    /* RE-POINTED 30 Nov 2026 (owner's decision 9): a duty of a deal on hold waits too, its chip "On hold: …" */
+    assert.match(CAL, /waiting:!!\(\(window\.obligationBlocked&&obligationBlocked\(o,c\)\)\|\|\(window\.obligationOnHold&&obligationOnHold\(o,c\)\)\)/);
+    const H = s.calChipLook({ type: 'obligation', note: 'Pay the second instalment', date: '2026-10-01', waiting: true, held: true });
+    assert.equal(H.k + '|' + H.text, 'wait|On hold: Pay the second instalment');
     const m = fnBody(CAL, 'calMoreWeeksHtml');
     assert.match(m, /n\+=ct\.filter\(e=>!e\.waiting\)\.length;/);
     assert.match(m, /owed\+=ct\.filter\(e=>!e\.waiting&&\(e\.type==='obligation'\|\|e\.type==='renewal'\)\)\.length;/);

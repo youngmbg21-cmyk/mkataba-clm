@@ -319,7 +319,8 @@ function graphNodeFacts(c){
   try{ if(typeof renewalWindow==='function'){ const rw=renewalWindow(c); if(rw&&rw.inWindow&&!rw.decided){ out.decideDays=rw.days; out.missed=!!rw.missed; } } }catch(_){}
   try{ if(typeof negoMoveSay==='function'){ const m=negoMoveSay(c); if(m&&m.k&&m.k!=='clear'){ out.whose=m.word; out.whoseSay=m.say||''; } } }catch(_){}
   try{
-    const late=(c.obligations||[]).filter(o=>o&&(typeof obState==='function'?obState(o):o.status)==='overdue'&&!(typeof obligationBlocked==='function'&&obligationBlocked(o,c)));
+    /* a deal on hold reads "On hold", never late (owner, 30 Nov 2026: obligationWaits = held back or on hold) */
+    const late=(c.obligations||[]).filter(o=>o&&(typeof obState==='function'?obState(o):o.status)==='overdue'&&!(typeof obligationWaits==='function'?obligationWaits(o,c):(typeof obligationBlocked==='function'&&obligationBlocked(o,c))));
     out.overdue=late.length;
     const money=(typeof canViewValues!=='function')||canViewValues();
     if(money&&late.length){ let v=0,any=false; late.forEach(o=>{ const n=(typeof obligationAmount==='function')?obligationAmount(o):null; if(n!==null){ v+=n; any=true; } }); out.overdueValue=any?v:null; }
@@ -925,7 +926,7 @@ function igLensObOf(c){
   ((c&&c.obligations)||[]).forEach(o=>{
     if(!o) return;
     const st=(typeof obState==='function')?obState(o):(o.status==='done'?'done':'open'); if(st==='done') return;
-    if(typeof obligationBlocked==='function'&&obligationBlocked(o,c)) return;
+    if(typeof obligationWaits==='function'?obligationWaits(o,c):(typeof obligationBlocked==='function'&&obligationBlocked(o,c))) return;
     const theirs=(typeof obligationIsTheirs==='function')&&!!obligationIsTheirs(o);
     out.open++; if(theirs) out.theirs++; else out.ours++;
     if(st==='overdue'){ out.late++; if(theirs) out.theirsLate++; else out.oursLate++; if(!out.lateOne) out.lateOne=o; return; }
@@ -3807,7 +3808,7 @@ const GRAPH_ASK_CAP=600;                       // contracts per map command — 
 function graphNextDue(c){
   let best=null;
   (c.obligations||[]).forEach(o=>{ if(!o) return; if((typeof obState==='function'?obState(o):o.status)==='done') return;
-    if(typeof obligationBlocked==='function'&&obligationBlocked(o,c)) return;
+    if(typeof obligationWaits==='function'?obligationWaits(o,c):(typeof obligationBlocked==='function'&&obligationBlocked(o,c))) return;
     const d=(typeof obligationDue==='function')?obligationDue(o):(o.due||null); if(!d) return;
     const s=String(d).slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return;
     if(best===null||s<best) best=s; });

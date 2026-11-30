@@ -126,7 +126,11 @@ function bsObRows(c){
   const due = o => (typeof obligationDue === 'function') ? obligationDue(o) : (o.due || null);
   const state0 = o => (typeof obState === 'function') ? obState(o) : (o.status === 'done' ? 'done' : 'open');
   const theirs = o => (typeof obligationParty === 'function') ? obligationParty(o) === 'theirs' : o.party === 'theirs';
-  const rows = list.map(o => ({ o, due: due(o), st: state0(o), theirs: theirs(o), what: String(o.desc || o.title || '').trim() }));
+  /* late now only (owner, 30 Nov 2026): a duty of a deal on hold reads 'held', one held back by an earlier step 'waiting' */
+  const stOf = o => { const s = state0(o); if (s === 'done') return s;
+    if (typeof obligationOnHold === 'function' && obligationOnHold(o, c)) return 'held';
+    return s === 'overdue' && typeof obligationBlocked === 'function' && obligationBlocked(o, c) ? 'waiting' : s; };
+  const rows = list.map(o => ({ o, due: due(o), st: stOf(o), theirs: theirs(o), what: String(o.desc || o.title || '').trim() }));
   const key = r => (r.st === 'done' ? '2' : '1') + (r.due || '9999-99-99');
   rows.sort((a, b) => key(a).localeCompare(key(b)));
   const next = rows.find(r => r.st !== 'done') || null;
