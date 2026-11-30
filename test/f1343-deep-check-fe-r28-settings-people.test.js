@@ -1,5 +1,5 @@
 /* DEEP CHECK ROUND 28 — FRESH EYES (separate reviewer, 30 Nov 2026) — Settings and people.
-   Run: node --test --test-reporter=spec test/f1342-deep-check-fe-r28-settings-people.test.js
+   Run: node --test --test-reporter=spec test/f1343-deep-check-fe-r28-settings-people.test.js
 
    Each test below was RED on origin/main before the fix (1fa687bba).
    R28-FE1  An account still on an admin's temporary password spent Jambo's allowance (chat, search, graph, the Board's

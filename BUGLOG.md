@@ -24026,3 +24026,4 @@ Tests: f1341 green (each red on origin/main fb64b7ec7); f1091, f1092, f1129, f11
 - Fixed R28-FE4 (Medium): the company trail still missed most of an admin's people acts. Adding a member, changing a grant, changing their streams, clearing their two-step and sending the invitation again are now trail lines (never a password, never a stream's name). Test f1342.
 - Dropped as a false alarm: an Editor changing the contract look (the server already refuses it).
 Tests: f1342 (new, 4 of 4 red on origin/main 1fa687bba), f1341, f1129, f1189, f226, f692, f699, f700, f701, f702, f703, f704, f738, f782, f783, f787, f860, f1287, f326, f331, f393, f1236, f201, f691, f784 and round 28's list green. Lint 0 errors.
+- Note (same day): the fresh-eyes test above is numbered f1343, not f1342 (f1342 was taken on main meanwhile, by "Redlined is not Agreed").
