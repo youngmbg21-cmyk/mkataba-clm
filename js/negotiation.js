@@ -1368,6 +1368,151 @@ function negoRefuse(key, vars){
   negoLastRefusal = said; negoLastRefusalRecord = rec;
   return said;
 }
+/* ---- THE CHANGE TAKES THE TABLE (moved out of the funnel, Deep Check R13-1, 30 Nov 2026) ----
+   What a new change does to the live asks on its clause — supersede a rival, stack on their ask, replace the clause
+   — written ONCE and asked twice: by the funnel when a change is filed, and by the lead's adoption of a colleague's
+   suggestion (deskAdoptSuggestion), because a SUGGESTION sets nothing aside while it waits: setting their ask aside
+   is answering them, which is the lead's act, and the server refuses it from a contributor (theirAnswersTouched).
+   `ch` is the change, already built (and, on adoption, already on the record — it is never its own rival). */
+function negoTakeTable(c, ch, side, at, opts = {}){
+  if (!c || !ch || !Array.isArray(c.changes)) return ch;
+  const oldText = String(ch.oldText == null ? '' : ch.oldText);
+  const newText = String(ch.newText == null ? '' : ch.newText);
+  /* ---- ONE PROPOSAL ON THE TABLE (owner-approved 15 Aug 2026) ----
+     A filing on a clause that already carries a pending change the fold above
+     did not cover — the other side's ask, or our own from another round — is a
+     COUNTER, and the market is unanimous about what a counter does: it takes
+     the table, and the earlier proposal becomes history. Word and Google Docs
+     make rivals unrepresentable by layering; the CLM platforms (Juro,
+     Ironclad, SpotDraft) make the counter the position on the table with the
+     prior position kept as a version; nobody draws two rivals as equals with
+     independent Accept buttons — which is the state this product was in, and
+     it cost the paper one of its tags, the column a working card, and (worst)
+     let accept-both silently keep only the second.
+
+     `superseded` is the status every list, count and share payload already
+     filter — built long ago and never set by anything until this line. The
+     stepped-down ask keeps its hash, its place in the chain and its record;
+     the audit trail names both sides of the exchange; and `counterOf` on the
+     new change is what the card prints so a replacement is never unexplained.
+
+     INSERTIONS ARE EXEMPT in both directions, deliberately: a proposed new
+     clause's id exists only on the proposal, so an edit to it is layered work
+     on ground the insertion provides — superseding the insertion would delete
+     the ground the edit stands on. Both stay, and the paper's per-clause tag
+     list (part A of the same work order) draws them honestly. */
+  const rivals = ch.changeType === 'insertClause' ? [] :
+    c.changes.filter(x => x && x !== ch && x.id !== ch.id && x.clauseId === ch.clauseId && x.status === 'pending'
+      && x.changeType !== 'insertClause');
+  /* ---- THE LAYERED REDLINE (Young ruled 13 Sep 2026 — "the Large option") ----
+     Two of the three things a filing can meet on a contested clause are NOT
+     rivals, and the 15 Aug rule above treated all three alike:
+
+     · WRITTEN ON TOP. A counter measured against THEIR proposal — its oldText
+       IS their newText, which is what negoMeasuredAlike already tells apart
+       from a rival — accepts the shape of their redraft and moves parts of it.
+       It STACKS: their ask is PARKED (`countered`, `counteredBy`), stays on the
+       table under ours, keeps its wording and its fingerprint, and TRAVELS.
+       The pair is decided together in negoResolve: accepting ours answers
+       theirs; refusing ours puts theirs back exactly as it stood.
+     · A WHOLESALE REPLACEMENT. When the marks would outnumber the words
+       (redlineWholesale — a comparison of two lengths, not a percentage), the
+       filing is a BUNDLE: every live ask on the clause, both sides', is parked
+       under it at once. Accept and every one is answered by that press; refuse
+       and every one comes back as it stood — including one that was itself
+       parked under an earlier counter, which goes back UNDER it, not onto the
+       table. `bundle` records what each was, so the refusal can put it back.
+     · A RIVAL, measured against the same text — the playbook pass, Prepare
+       redlines, Copilot's batch filing, the Word round trip, a second edit of
+       the standing clause — still supersedes, exactly as it has since 15 Aug.
+       Those state our standards; they do not answer their draft. Leaving them
+       alone IS the requirement.
+
+     The rule keys on MEASUREMENT and on SIZE, never on who is filing or how:
+     Copilot writing into the box and a person retyping the paragraph produce
+     the same texts, so there is one rule for both and Copilot has no special
+     case. Insertions stay exempt both ways, for the reason given above. */
+  /* WRITTEN ON TOP means measured against THEIR live ask: the draft's oldText
+     is that ask's newText. Our own earlier ask on the clause is a restatement
+     of our own position — the same-round one is folded above as a revision,
+     another round's keeps the 15 Aug rule (superseded, never parked). A filing
+     measured against the STANDING text is a rival however large it is: the
+     playbook pass, Prepare redlines, Copilot's batch and the Word round trip
+     all measure that way and all keep superseding (the brief's own wall). */
+  const theirsLive = x => x && x.authorSide !== side;
+  const rivalsTheirs = rivals.filter(theirsLive);
+  const rivalsOurs = rivals.filter(x => !theirsLive(x));
+  const onTop = (ch.changeType === 'modify' && oldText)
+    ? rivalsTheirs.find(r => String(r.newText == null ? '' : r.newText) === oldText) || null : null;
+  /* Every ask already parked on the clause, either side's — under our earlier
+     counter, or under theirs. A replacement takes them all. */
+  const parked = !onTop ? [] :
+    c.changes.filter(x => x && x !== ch && x.id !== ch.id && x.clauseId === ch.clauseId && x.status === 'countered'
+      && x.changeType !== 'insertClause');
+  const wholesale = !!onTop && typeof window !== 'undefined' && typeof window.redlineWholesale === 'function'
+    && redlineWholesale(oldText, newText);
+  if (wholesale){
+    const all = rivals.concat(parked).slice().sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    ch.replacement = true;
+    /* `was` is what the refusal puts back — and for an ask that was itself
+       parked, WHOM it was parked under, so it goes back under that counter
+       rather than onto the table. */
+    ch.bundle = all.map(x => ({ id: x.id, was: x.status, counteredBy: x.counteredBy || null }));
+    for (const x of all){ x.status = 'countered'; x.counteredBy = ch.id; x.counteredAt = at; }
+    /* The word on the card names the ask this was written on. */
+    ch.counterOf = onTop.id;
+    if (window.logAudit && !opts.quiet) logAudit(c, 'Negotiation',
+      `#${ch.id} replaces the clause on ${ch.clauseLabel || ch.clauseId} — ${all.map(x => '#' + x.id).join(', ')} ` +
+      `parked under it as one bundle; accepting #${ch.id} answers them all, refusing it puts every one back as it stood`);
+  } else if (onTop){
+    ch.counterOf = onTop.id;
+    ch.bundle = [{ id: onTop.id, was: 'pending', counteredBy: null }];
+    onTop.status = 'countered'; onTop.counteredBy = ch.id; onTop.counteredAt = at;
+    if (window.logAudit && !opts.quiet) logAudit(c, 'Negotiation',
+      `#${ch.id} is written on #${onTop.id}'s wording on ${ch.clauseLabel || ch.clauseId} — ` +
+      `#${onTop.id} stays on the table under it; the pair is decided together`);
+  }
+  /* What still steps down under the 15 Aug rule: nothing under a replacement
+     (it took every live ask into its bundle); under a stack, our own asks from
+     another round; otherwise every rival, as before. Where one of ours was
+     itself a counter, what it parked is re-parked under the new change rather
+     than left pointing at a superseded id. */
+  const stepDown = wholesale ? [] : (onTop ? rivalsOurs : rivals);
+  for (const r of stepDown){
+    if (!Array.isArray(r.bundle) || !r.bundle.length) continue;
+    const have = new Set((ch.bundle || []).map(b => b && b.id));
+    ch.bundle = (ch.bundle || []).concat(r.bundle.filter(b => b && !have.has(b.id)));
+    for (const x of negoParkedUnder(c, r.id)){ x.counteredBy = ch.id; x.counteredAt = at; }
+    if (!ch.counterOf) ch.counterOf = r.counterOf || null;
+  }
+  if (stepDown.length){
+    const rivals = stepDown;
+    const localSide = (typeof window !== 'undefined' && window.PORTAL_MODE) ? 'counterparty' : 'owner';
+    /* Read BEFORE the supersession: unsent is a fact about pending asks. */
+    const unsentHere = new Set((typeof negoUnsentAsks === 'function'
+      ? negoUnsentAsks(c, localSide) : []).map(x => x.id));
+    const newest = rivals.slice().sort((a, b) => (a.seq || 0) - (b.seq || 0)).pop();
+    for (const r of rivals){
+      r.status = 'superseded';
+      r.supersededBy = ch.id;
+      r.supersededAt = at;
+      /* THE OWNER IS TOLD when an arrival set aside their own internal work —
+         a draft they never sent was not answered by this counter, it was
+         overtaken, and silence here is the "product asserting something the
+         person did not do" class of fault. A sent ask needs no notice: the
+         counter IS the reply, and the card says so. */
+      if (r.authorSide === localSide && side !== localSide && unsentHere.has(r.id)
+          && typeof window !== 'undefined' && window.toast)
+        toast(i18t('ng_draft_superseded', { old: r.id, label: r.clauseLabel || r.clauseId }), 'warn');
+    }
+    if (!ch.counterOf) ch.counterOf = newest ? newest.id : null;
+    if (window.logAudit && !opts.quiet) logAudit(c, 'Negotiation',
+      `#${ch.id} supersedes ${rivals.map(x => '#' + x.id).join(', ')} on ` +
+      `${ch.clauseLabel || ch.clauseId} — one proposal on the table; the earlier ` +
+      `wording stays on the record with its fingerprint`);
+  }
+  return ch;
+}
 async function negoFileChange(c, draft, opts = {}){
   /* ---- THE REASON IS THIS ATTEMPT'S (Deep Check R12-3, 30 Nov 2026) ---- negoLastRefusal was written by each
      refusal and never cleared, so a caller reading it after a null was handed a reason left over from another
@@ -1407,7 +1552,7 @@ async function negoFileChange(c, draft, opts = {}){
        clause reference) cannot work. The clause matched perfectly; the contract
        is locked because somebody has signed. */
     const why = negoRefuse(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
-    if (!opts.quiet && window.toast) toast(why, 'err');
+    if (!opts.quiet && !opts.refusalQuiet && window.toast) toast(why, 'err');
     return null;
   }
   negoInit(c);
@@ -1479,10 +1624,17 @@ async function negoFileChange(c, draft, opts = {}){
     let why = null;
     try{ why = deskBlockMessage(c); }catch(_){ why = null; }
     if (why){
+      /* ---- REMEMBERED AND QUIET, LIKE EVERY GUARD BESIDE IT (Deep Check R13-2, 30 Nov 2026) ---- it toasted even
+         on a quiet filing and kept no reason, so one press of a batch door (Prepare redlines) raised a red box per
+         proposal and the caller asking "why not?" was handed nothing. The lead's name rides the reason. */
+      const lead = (window.deskLead && deskLead(c)) || { name: '' };
+      const said = negoRefuse('dk_block_redline', { who: lead.name });
       /* an admin is offered the desk rule's own drawer (piece 20) */
       const rule = (window.isAdmin && isAdmin() && window.openSettingsAt)
         ? { action: { label: i18t('sc_rule_desk'), onClick: () => openSettingsAt('company', 'desk') } } : undefined;
-      if (window.toast) toast(why, 'err', rule);
+      /* `refusalQuiet` (R13-2): a batch door hushes the refusal's box and says it once itself, while each filing it
+         makes still writes its own line in the history — `quiet` would silence that line too. */
+      if (!opts.quiet && !opts.refusalQuiet && window.toast) toast(said || why, 'err', rule);
       return null;
     }
   }
@@ -1766,139 +1918,12 @@ async function negoFileChange(c, draft, opts = {}){
     needsReview: !!draft.needsReview,
     needsReviewWhy: draft.needsReviewWhy || null,
   };
-  /* ---- ONE PROPOSAL ON THE TABLE (owner-approved 15 Aug 2026) ----
-     A filing on a clause that already carries a pending change the fold above
-     did not cover — the other side's ask, or our own from another round — is a
-     COUNTER, and the market is unanimous about what a counter does: it takes
-     the table, and the earlier proposal becomes history. Word and Google Docs
-     make rivals unrepresentable by layering; the CLM platforms (Juro,
-     Ironclad, SpotDraft) make the counter the position on the table with the
-     prior position kept as a version; nobody draws two rivals as equals with
-     independent Accept buttons — which is the state this product was in, and
-     it cost the paper one of its tags, the column a working card, and (worst)
-     let accept-both silently keep only the second.
-
-     `superseded` is the status every list, count and share payload already
-     filter — built long ago and never set by anything until this line. The
-     stepped-down ask keeps its hash, its place in the chain and its record;
-     the audit trail names both sides of the exchange; and `counterOf` on the
-     new change is what the card prints so a replacement is never unexplained.
-
-     INSERTIONS ARE EXEMPT in both directions, deliberately: a proposed new
-     clause's id exists only on the proposal, so an edit to it is layered work
-     on ground the insertion provides — superseding the insertion would delete
-     the ground the edit stands on. Both stay, and the paper's per-clause tag
-     list (part A of the same work order) draws them honestly. */
-  const rivals = draft.changeType === 'insertClause' ? [] :
-    c.changes.filter(x => x && x.clauseId === draft.clauseId && x.status === 'pending'
-      && x.changeType !== 'insertClause');
-  /* ---- THE LAYERED REDLINE (Young ruled 13 Sep 2026 — "the Large option") ----
-     Two of the three things a filing can meet on a contested clause are NOT
-     rivals, and the 15 Aug rule above treated all three alike:
-
-     · WRITTEN ON TOP. A counter measured against THEIR proposal — its oldText
-       IS their newText, which is what negoMeasuredAlike already tells apart
-       from a rival — accepts the shape of their redraft and moves parts of it.
-       It STACKS: their ask is PARKED (`countered`, `counteredBy`), stays on the
-       table under ours, keeps its wording and its fingerprint, and TRAVELS.
-       The pair is decided together in negoResolve: accepting ours answers
-       theirs; refusing ours puts theirs back exactly as it stood.
-     · A WHOLESALE REPLACEMENT. When the marks would outnumber the words
-       (redlineWholesale — a comparison of two lengths, not a percentage), the
-       filing is a BUNDLE: every live ask on the clause, both sides', is parked
-       under it at once. Accept and every one is answered by that press; refuse
-       and every one comes back as it stood — including one that was itself
-       parked under an earlier counter, which goes back UNDER it, not onto the
-       table. `bundle` records what each was, so the refusal can put it back.
-     · A RIVAL, measured against the same text — the playbook pass, Prepare
-       redlines, Copilot's batch filing, the Word round trip, a second edit of
-       the standing clause — still supersedes, exactly as it has since 15 Aug.
-       Those state our standards; they do not answer their draft. Leaving them
-       alone IS the requirement.
-
-     The rule keys on MEASUREMENT and on SIZE, never on who is filing or how:
-     Copilot writing into the box and a person retyping the paragraph produce
-     the same texts, so there is one rule for both and Copilot has no special
-     case. Insertions stay exempt both ways, for the reason given above. */
-  /* WRITTEN ON TOP means measured against THEIR live ask: the draft's oldText
-     is that ask's newText. Our own earlier ask on the clause is a restatement
-     of our own position — the same-round one is folded above as a revision,
-     another round's keeps the 15 Aug rule (superseded, never parked). A filing
-     measured against the STANDING text is a rival however large it is: the
-     playbook pass, Prepare redlines, Copilot's batch and the Word round trip
-     all measure that way and all keep superseding (the brief's own wall). */
-  const theirsLive = x => x && x.authorSide !== side;
-  const rivalsTheirs = rivals.filter(theirsLive);
-  const rivalsOurs = rivals.filter(x => !theirsLive(x));
-  const onTop = (draft.changeType === 'modify' && oldText)
-    ? rivalsTheirs.find(r => String(r.newText == null ? '' : r.newText) === oldText) || null : null;
-  /* Every ask already parked on the clause, either side's — under our earlier
-     counter, or under theirs. A replacement takes them all. */
-  const parked = !onTop ? [] :
-    c.changes.filter(x => x && x.clauseId === draft.clauseId && x.status === 'countered'
-      && x.changeType !== 'insertClause');
-  const wholesale = !!onTop && typeof window !== 'undefined' && typeof window.redlineWholesale === 'function'
-    && redlineWholesale(oldText, newText);
-  if (wholesale){
-    const all = rivals.concat(parked).slice().sort((a, b) => (a.seq || 0) - (b.seq || 0));
-    ch.replacement = true;
-    /* `was` is what the refusal puts back — and for an ask that was itself
-       parked, WHOM it was parked under, so it goes back under that counter
-       rather than onto the table. */
-    ch.bundle = all.map(x => ({ id: x.id, was: x.status, counteredBy: x.counteredBy || null }));
-    for (const x of all){ x.status = 'countered'; x.counteredBy = ch.id; x.counteredAt = at; }
-    /* The word on the card names the ask this was written on. */
-    ch.counterOf = onTop.id;
-    if (window.logAudit && !opts.quiet) logAudit(c, 'Negotiation',
-      `#${ch.id} replaces the clause on ${ch.clauseLabel || ch.clauseId} — ${all.map(x => '#' + x.id).join(', ')} ` +
-      `parked under it as one bundle; accepting #${ch.id} answers them all, refusing it puts every one back as it stood`);
-  } else if (onTop){
-    ch.counterOf = onTop.id;
-    ch.bundle = [{ id: onTop.id, was: 'pending', counteredBy: null }];
-    onTop.status = 'countered'; onTop.counteredBy = ch.id; onTop.counteredAt = at;
-    if (window.logAudit && !opts.quiet) logAudit(c, 'Negotiation',
-      `#${ch.id} is written on #${onTop.id}'s wording on ${ch.clauseLabel || ch.clauseId} — ` +
-      `#${onTop.id} stays on the table under it; the pair is decided together`);
-  }
-  /* What still steps down under the 15 Aug rule: nothing under a replacement
-     (it took every live ask into its bundle); under a stack, our own asks from
-     another round; otherwise every rival, as before. Where one of ours was
-     itself a counter, what it parked is re-parked under the new change rather
-     than left pointing at a superseded id. */
-  const stepDown = wholesale ? [] : (onTop ? rivalsOurs : rivals);
-  for (const r of stepDown){
-    if (!Array.isArray(r.bundle) || !r.bundle.length) continue;
-    const have = new Set((ch.bundle || []).map(b => b && b.id));
-    ch.bundle = (ch.bundle || []).concat(r.bundle.filter(b => b && !have.has(b.id)));
-    for (const x of negoParkedUnder(c, r.id)){ x.counteredBy = ch.id; x.counteredAt = at; }
-    if (!ch.counterOf) ch.counterOf = r.counterOf || null;
-  }
-  if (stepDown.length){
-    const rivals = stepDown;
-    const localSide = (typeof window !== 'undefined' && window.PORTAL_MODE) ? 'counterparty' : 'owner';
-    /* Read BEFORE the supersession: unsent is a fact about pending asks. */
-    const unsentHere = new Set((typeof negoUnsentAsks === 'function'
-      ? negoUnsentAsks(c, localSide) : []).map(x => x.id));
-    const newest = rivals.slice().sort((a, b) => (a.seq || 0) - (b.seq || 0)).pop();
-    for (const r of rivals){
-      r.status = 'superseded';
-      r.supersededBy = ch.id;
-      r.supersededAt = at;
-      /* THE OWNER IS TOLD when an arrival set aside their own internal work —
-         a draft they never sent was not answered by this counter, it was
-         overtaken, and silence here is the "product asserting something the
-         person did not do" class of fault. A sent ask needs no notice: the
-         counter IS the reply, and the card says so. */
-      if (r.authorSide === localSide && side !== localSide && unsentHere.has(r.id)
-          && typeof window !== 'undefined' && window.toast)
-        toast(i18t('ng_draft_superseded', { old: r.id, label: r.clauseLabel || r.clauseId }), 'warn');
-    }
-    if (!ch.counterOf) ch.counterOf = newest ? newest.id : null;
-    if (window.logAudit && !opts.quiet) logAudit(c, 'Negotiation',
-      `#${ch.id} supersedes ${rivals.map(x => '#' + x.id).join(', ')} on ` +
-      `${ch.clauseLabel || ch.clauseId} — one proposal on the table; the earlier ` +
-      `wording stays on the record with its fingerprint`);
-  }
+  /* ---- A SUGGESTION SETS NOTHING ASIDE (Deep Check R13-1, 30 Nov 2026) ----
+     A contributor's filing is a suggestion (stamped below): it stays in our draft and touches nothing else until the
+     lead adopts it — their ask stays on the table for the lead to answer (setting it aside IS answering, and the
+     server refuses that from a contributor), and our own sent ask stays as it stood. The adoption takes the table. */
+  const suggesting = !!(window.deskFilingIsSuggestion && (() => { try{ return deskFilingIsSuggestion(c, side); }catch(_){ return false; } })());
+  if (!suggesting) negoTakeTable(c, ch, side, at, opts);
   await negoIssue(c, ch);
   /* ---- THE SEAT DECIDES (4 Oct 2026) ----
      A change filed by somebody holding a CONTRIBUTOR's seat is a SUGGESTION:
@@ -6035,7 +6060,7 @@ if (typeof window !== 'undefined') Object.assign(window, {
   /* PUBLISHED, or the doors that ask read undefined through window and file in
      silence — this codebase's most repeated defect. */
   negoClauseNameKey, negoClauseNamed, negoDupClauseStop, negoAddNamedClause,
-  negoNoteFor, negoProposedBodyFromText, negoBodyFromText, negoFileProposal, negoBundleFollow, negoParkedUnder, negoResolvedBody, negoResolvedText, negoCommitBody, negoCommitText,
+  negoTakeTable, negoNoteFor, negoProposedBodyFromText, negoBodyFromText, negoFileProposal, negoBundleFollow, negoParkedUnder, negoResolvedBody, negoResolvedText, negoCommitBody, negoCommitText,
   negoImportReturnedDocx, negoTopicForQuote, negoOriginalBaselineText, negoClauseJourney,
   negoResolve, negoResolveAll, negoWithdraw, negoUnwithdraw, negoRetractDraft, negoMayDiscard,
   negoNormalizeText, negoFindPassage, negoResolvePassage, negoPassageIsWhole,

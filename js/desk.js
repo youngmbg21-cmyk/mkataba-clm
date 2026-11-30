@@ -1416,13 +1416,20 @@ function deskSuggestedIds(c){
    person, and that person holds a CONTRIBUTOR's seat rather than the lead's.
    An admin who has not taken the lead is a contributor like any other: the
    desk's own ruling that silent power is not fine, said once more. */
-function deskStampOnFile(c, side, ch){
-  if (!ch || side !== 'owner') return null;
-  if (!deskEnforced() || !deskIsOpen(c)) return null;
+/* WILL THIS FILING BE A SUGGESTION? The stamp's own four questions, asked before the change exists, so the funnel
+   can leave the table as it stands while a suggestion waits (Deep Check R13-1, 30 Nov 2026). */
+function deskFilingIsSuggestion(c, side){
+  if (side !== 'owner') return false;
+  if (!deskEnforced() || !deskIsOpen(c)) return false;
   const me = _dkMe();
-  if (!me || !me.id) return null;
-  if (deskIsLead(c, me)) return null;
-  if (!deskHasSeat(c, me)) return null;
+  if (!me || !me.id) return false;
+  if (deskIsLead(c, me)) return false;
+  return deskHasSeat(c, me);
+}
+function deskStampOnFile(c, side, ch){
+  if (!ch) return null;
+  if (!deskFilingIsSuggestion(c, side)) return null;
+  const me = _dkMe();
   /* THE QUESTION TO THE LEAD, through the one ask writer (js/asks.js, 4 Oct
      2026): a row on c.asks and the stamp on the change, its mirror — the
      stamp first, so the change is never on the record unstamped. */
@@ -1471,6 +1478,12 @@ function deskAdoptSuggestion(c, changeId){
   /* Adopted, through the one ask writer: yes on c.asks, dated on the stamp. */
   window.askAnswer(c, 'sg:' + ch.id, { state: 'yes', at: _dkNow(), target: ch,
     by: { id: me && me.id, name: String((me && me.name) || '') } });
+  /* ADOPTED, IT TAKES THE TABLE (Deep Check R13-1, 30 Nov 2026): a suggestion set nothing aside while it waited, so
+     the lead's yes is where it answers their ask on the clause, as any counter of the lead's would — the funnel's
+     own reading, once. */
+  if (ch.status === 'pending' && typeof window.negoTakeTable === 'function'){
+    try{ window.negoTakeTable(c, ch, 'owner', _dkNow()); }catch(_){}
+  }
   _dkAudit(c, 'Suggestion adopted',
     `${ch.clauseLabel || ch.clauseId || changeId} — ${g.by}'s wording adopted by ${g.adoptedBy}`);
   _dkSave(c);
@@ -1571,7 +1584,7 @@ Object.assign(window, {
      about a bank holiday the day one of them is changed. */
   deskWorkingDaysBetween: _dkWorkingDaysBetween,
   /* THE SEAT DECIDES (4 Oct 2026). */
-  deskSuggestion, deskSuggestionOpen, deskSuggestedIds, deskStampOnFile,
+  deskSuggestion, deskSuggestionOpen, deskSuggestedIds, deskStampOnFile, deskFilingIsSuggestion,
   deskMayRuleSuggestion, deskAdoptSuggestion, deskReturnSuggestion,
   deskSuggestionsFor, deskSuggestionsBackTo, deskSuggestionSay,
   deskCardSuggestHtml, deskSuggestionCountSay,

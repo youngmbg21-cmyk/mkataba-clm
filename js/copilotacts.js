@@ -3047,14 +3047,14 @@ async function caCmdCheckFile(c, d, r){
   if (cl && typeof window.negoEditClause === 'function'){
     let f = null; try { f = (typeof window.pbPlaceAt === 'function') ? window.pbPlaceAt(String(cl.bodyHtml || ''), r.clause, r.fix, r.add !== false) || window.pbPlaceAt(String(cl.bodyHtml || ''), r.clause, r.fix, true) : null; } catch (_){ f = null; }
     if (!f || !f.html) return null;
-    return await window.negoEditClause(c, cl.clauseId, f.html, { side: 'owner', author, note });
+    return await window.negoEditClause(c, cl.clauseId, f.html, { side: 'owner', author, note, refusalQuiet: true });
   }
   if (typeof window.negoAddNamedClause !== 'function') return null;
   const list = (typeof window.negoClauseList === 'function') ? window.negoClauseList(c) : [];
   const boiler = x => /\b(signed for|in witness|witnesseth)\b|signature:\s/i.test(String((x && (x.text || x.headingText)) || ''));
   let after = null; for (const x of list){ if (boiler(x)) break; after = x.clauseId; }
   const body = (typeof window.textToRich === 'function') ? window.textToRich(r.fix) : `<p>${_caE(r.fix)}</p>`;
-  const bag = { side: 'owner', author, note, summary: note };
+  const bag = { side: 'owner', author, note, summary: note, refusalQuiet: true };
   return await window.negoAddNamedClause(c, { headingText: String(r.asks || '').slice(0, 80), bodyHtml: body, afterClauseId: after }, bag);
 }
 /* ---- AMEND MANY, AS DRAWN (owner, 28 Nov 2026: "go with your recommendations") ----
@@ -3323,10 +3323,13 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       const bar = ck.closest('[data-ca-ck-bar]'), gaps = rows.filter(r => r.status !== 'met' && r.fix);
       if (c._light && typeof window.ensureFull === 'function') await window.ensureFull(c);
       ck.disabled = true; ck.innerHTML = typeof window.busyHtml === 'function' ? window.busyHtml(_caT('ca_ck_drafting', { n: gaps.length })) : _caE(_caT('ca_ck_drafting', { n: gaps.length }));
-      let made = 0, held = 0;
-      for (const r of gaps){ let ch = null; try { ch = await caCmdCheckFile(c, d, r); } catch (_){ ch = null; } ch ? made++ : held++; }
+      /* one gap, one filing, and a rule's refusal (the desk, a signature) said ONCE on this line — never a red box
+         per gap (Deep Check R13-2, 30 Nov 2026); caCmdCheckFile hushes each */
+      let made = 0, held = 0, whyNot = '';
+      for (const r of gaps){ let ch = null; try { ch = await caCmdCheckFile(c, d, r); } catch (_){ ch = null; }
+        if (ch) made++; else { held++; if (!whyNot && window.negoLastRefusal) whyNot = String(window.negoLastRefusal); } }
       if (made && typeof window.persist === 'function') try { await window.persist(c); } catch (_){}
-      bar.innerHTML = `<span class="ca-cmd-said">${_caE(_caT(held ? 'ca_ck_drafted_some' : 'ca_ck_drafted', { n: made, h: held }))}</span>`
+      bar.innerHTML = `<span class="ca-cmd-said">${_caE(_caT(held ? 'ca_ck_drafted_some' : 'ca_ck_drafted', { n: made, h: held }) + (held && whyNot ? ' — ' + whyNot : ''))}</span>`
         + (made ? `<button type="button" class="ca-cmd-go" data-ca-cmd-go="open" data-cid="${_caE(c.id)}">${_caE(_caT('ca_ck_see_redlines'))}</button>` : '');
       return; }
     /* Handover pack: + add (colleagues who may open it), × drops one, Send to N colleagues (the one hand-off each) */

@@ -172,10 +172,13 @@ describe('f168 — a caller who is not on the desk cannot write our redlines', (
         contributors: [{ id: W.users.restricted.id, name: 'Restricted Legal' }] } });
     assert.equal((await put(W.admin, c, 0)).status, 200);
 
-    const byContributor = { ...c, changes: [aChange('CHG-001', 'ccc')] };
+    /* RE-POINTED (Deep Check R13-6, 30 Nov 2026): a contributor's new change arrives as their suggestion — the
+       browser stamps every one in the funnel (deskStampOnFile), and the server now asks it of each new change */
+    const byContributor = { ...c, changes: [{ ...aChange('CHG-001', 'ccc'),
+      suggested: { by: 'Restricted Legal', byId: W.users.restricted.id, at: '2026-08-12T09:00:00.000Z' } }] };
     assert.equal((await put(W.restricted, byContributor, 1)).status, 200);
 
-    const byLead = { ...byContributor, changes: [aChange('CHG-001', 'ddd')] };
+    const byLead = { ...byContributor, changes: [{ ...byContributor.changes[0], hash: 'ddd' }] };
     assert.equal((await put(W.unrestricted, byLead, 2)).status, 200);
   });
 });

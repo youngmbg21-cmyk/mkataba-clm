@@ -171,7 +171,7 @@ Counter against standing text SUPERSEDES the rival (`superseded`, `supersededBy`
 ## THE NEGOTIATION DESK (js/desk.js)
 Initiator, Lead (one), Contributor, Reader; claimed by first change. `deskMayRedline`/`deskMaySend` true on four escapes (rule off, no desk, nobody signed in, PORTAL_MODE). Admin setting, off; NEVER gates signing. Server `deskRuleOn`, `deskSeatOf`, `rosterMoved`.
 ## THE SEAT DECIDES — A CONTRIBUTOR PROPOSES, THE LEAD ADOPTS
-`ch.suggested` stamped in the FUNNEL (`deskStampOnFile`); never travels (`deskSuggestedIds`/`dkSuggestedIds`); `deskAdoptSuggestion`/`deskReturnSuggestion`; nobody rules own (`deskMayRuleSuggestion`). Only the lead answers THEIR changes (server `theirAnswersTouched`). `deskCardSuggestHtml`; kind `suggest`.
+`ch.suggested` stamped in the FUNNEL (`deskStampOnFile`); never travels (`deskSuggestedIds`/`dkSuggestedIds`); `deskAdoptSuggestion`/`deskReturnSuggestion`; nobody rules own (`deskMayRuleSuggestion`). Only the lead answers THEIR changes (server `theirAnswersTouched`); a suggestion sets nothing aside, adoption takes the table (`negoTakeTable`, R13-1). `deskCardSuggestHtml`; kind `suggest`.
 ## TAKE IT IN TURNS — THE LOCK IS A BATON
 `l.asked` on a live lock (`clauseLockAsks`). Asking takes nothing (`POST .../lock {ask:true}`); `{handTo:id}` holder only, to one who asked (`clauseLockHandOver`). Said: `clauseLockWaitingLine`, one toast a clause a sitting (`clauseLockMerge`).
 ## FOLLOW ME — WALKING THROUGH IT TOGETHER
