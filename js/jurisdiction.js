@@ -503,9 +503,14 @@ const fxHomeValue = c => fxCounted(c).v;
 /* WHAT A CONTRACT RANKS BY WHEN SOMETHING IS "THE LARGEST" (bug log, 27 Oct 2026): its value in the
    workspace currency through fxHome; null where nothing should rank — no money passes, no value, a salary
    (fxIsPay), or a foreign value with no rate (never guessed). A caller ranks the nulls last or leaves them out. */
+/* RANKED AS AMENDED, EACH AGREEMENT ONCE (Deep Check R25-13, fresh eyes): an agreement ranks at its value as amended
+   (fxAsAmended, the reading fxCounted adds), and the amendment whose value its agreement carries ranks nothing of its
+   own (fxAmendSetsValue) — so "the largest" orders what the Board's sums count. */
 function fxRankValue(c) {
-  if (!c || (typeof isMonetary === 'function' && !isMonetary(c)) || !(Number(c.value || 0) > 0) || fxIsPay(c)) return null;
-  const h = fxHome(c); return h.missing ? null : h.v;
+  if (!c || (typeof isMonetary === 'function' && !isMonetary(c)) || fxIsPay(c) || fxAmendSetsValue(c)) return null;
+  const a = fxAsAmended(c) || c;
+  if (!(Number(a.value || 0) > 0)) return null;
+  const h = fxHome(a); return h.missing ? null : h.v;
 }
 /* largest first, the ones that cannot rank last (a sort comparator) */
 const fxRankDesc = (a, b) => { const A = fxRankValue(a), B = fxRankValue(b);

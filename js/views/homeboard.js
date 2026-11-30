@@ -380,7 +380,7 @@ function hbBookData(lens, opts){
       n: list.length, v: money ? hbValueOf(list).v : null, ids: list.map(c => c.id) };
   });
   const unsided = (lens && lens !== 'all') ? hbBook('all').filter(c => !hbSideOf(c)).length : 0;
-  return { lens: lens || 'all', money, unsided,
+  return { lens: lens || 'all', whole: !!(opts && opts.whole), money, unsided,
     figs: {
       live:    { n: live.length, ids: live.map(c => c.id) },
       value:   { n: live.length, v: val.v, left: val.left, ids: live.map(c => c.id) },
@@ -489,7 +489,10 @@ const _hbSeriesMemo = new Map();
 const hbIsoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function hbFigSeries(k, d){
   if (!HB_SPARK_DATED.includes(k)) return [];
-  const cs = hbBook('all'), sig = hbToday() + '|' + cs.length + '|' + hbFigNumber(d, k);
+  /* THE LINE READS THE CONTRACTS ITS FIGURE COUNTS (Deep Check R25-11, fresh eyes): under a side lens or a dug-into
+     count, the months before are that same set, never the whole book against the lens's today */
+  const lensK = (d && d.lens) || 'all';
+  const cs = (d && d.whole) ? hbBook(lensK) : hbCounted(lensK), sig = hbToday() + '|' + lensK + '|' + cs.length + '|' + hbFigNumber(d, k);
   const mk = k + '|' + sig; if (_hbSeriesMemo.has(mk)) return _hbSeriesMemo.get(mk);
   const day = v => { const x = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null; };
   const born = c => day(hbStartOf(c)) || day(c.createdAt);
@@ -1431,7 +1434,19 @@ function hbFigDoor(key){
      it counts — the Overdue tab of the Obligations page, the "N of M shown"
      narrowing of the Contracts list — lit, pressing nothing (focus:false: the
      narrowing's × is never the readied button) */
-  if (k === 'overdue'){ if (typeof obwGoFiltered !== 'function') return false; obwGoFiltered({ state: 'overdue' });
+  if (k === 'overdue'){ if (typeof obwGoFiltered !== 'function') return false;
+    /* A LENS'S FIGURE LANDS ON THE LENS (Deep Check R25-12, fresh eyes): under a side lens or a dug-into count, the
+       figure counted only those contracts' late duties, so the page is handed those contracts' duties (its own `only`
+       chip, keyed obKeyOf) and opens on Late; the whole book keeps the plain Late landing */
+    const lensK = hbS().lens || 'all';
+    if ((lensK !== 'all' || hbCountIds(lensK)) && typeof obKeyOf === 'function'){
+      let F = null; try { F = hbBookData(lensK).figs.overdue; } catch (_){ F = null; }
+      const cids = [...new Set(((F && F.rows) || []).map(o => o && o.cid).filter(Boolean))];
+      const keys = [];
+      cids.forEach(id => { const c = hbContract(id); ((c && c.obligations) || []).forEach((o, i) => { if (o) keys.push(obKeyOf(c.id, o, i)); }); });
+      const f = HB_FIGS.find(x => x.k === 'overdue');
+      obwGoFiltered({ state: 'overdue', only: { keys, label: [lensK !== 'all' ? i18t('hb_lens_' + lensK) : hbCountLabel(lensK), f ? i18t(f.word) : ''].filter(Boolean).join(' · ') } });
+    } else obwGoFiltered({ state: 'overdue' });
     /* the new look's page names its Late pill (obnRender, #762); the old page its Overdue view */
     if (typeof landOn === 'function') landOn((typeof newLookOn === 'function' && newLookOn()) ? '[data-obn-tab="open"]' : '[data-obw-view="overdue"]', { block: 'nearest', focus: false }); return true; }
   if (!HB_FIG_TO_CONTRACTS.includes(k) || typeof regShowOnly !== 'function') return false;
