@@ -23908,3 +23908,16 @@ Tests: test/f1335-deep-check-r24-fresh-eyes.test.js (both red on origin/main 6fc
 - FE24-2: a hit on a contract the person may no longer read is hidden, and the watch stays (so they can still stop or keep it). The other option was to hide the whole watch, as a watch on one contract that left their streams already is. To undo: in server/server.js watchRow, remove the "WHAT IT LAST TOLD IS READ THROUGH TODAY'S WALLS" block.
 ## Deep Check: waiting for the owner's decision (round 24 fresh eyes)
 - Nothing.
+
+## Deep Check round 25 — found, not yet fixed (30 Nov 2026, Home, the Board and Needs you, auto pilot)
+Tests: test/f1336-deep-check-r25-home-board.test.js, red on origin/main 91c6dd977.
+- R25-1 (Medium): a duty that waits on an earlier step (a payment chain) was counted late once its date passed — on the Board's "Duties overdue" figure and its trend, the Board's duties panel, a lesson's late bar and the old Home tile — and Needs you rang it as "Overdue". The Obligations page, the sidebar badge and every reminder say it is waiting. Fix: one reading of late work.
+- R25-2 (Medium): pressing "Duties overdue" (or the sidebar badge, "their side owes", Explorer's reminder line, Jambo's duties list) opened the Obligations page without the narrowing it promised, and a filter chosen on an earlier visit stayed on. Fix: the door sets the page's own chips; a set handed over narrows the list under its own chip.
+- R25-3 (Medium): the morning brief email (and the phone's morning summary) listed a waiting step as overdue, and kept listing duties of a deal on hold. Fix: the brief skips both, like every reminder.
+- R25-4 (Small): Needs you rang the duties of a deal on hold as work owed. Fix: the bell skips a deal on hold, as the reminders do.
+- R25-5 (Small): Read down said "1 duty is late" (our side only, waiting steps counted) beside the Board's "Duties overdue 3". Fix: Read down reads the Board's own count.
+- R25-6 (Small): Read down's "ending within a year" and the Board's ending trend closed a day early east of Greenwich (the UTC calendar). Fix: the reader's own day.
+- R25-7 (Small): What's changed: "Replies 5" over three contracts had an Open that opened only the first. Fix: it opens the list of those contracts.
+- R25-8 (Small): Approve: "Open" on a row that needs your own look opened the contract's Dossier instead of its approval. Fix: it lands on the approval.
+- R25-9 (Small): on the Obligations page, after visiting it twice, one press on a filter chip moved it two steps. Fix: the press is listened for once.
+- R25-10 (for the owner): the greeting's "N things are late" opens fewer contracts than N when two things share a contract or one is about none.
