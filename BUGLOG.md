@@ -23839,3 +23839,17 @@ Import and requests. Each has a test in test/f1329-deep-check-r22-import-request
 - R22-4: a request's files count in the one storage total and a request past the limit is refused. Other option: count them but never refuse. Undo: drop the intake_files sum in storedBytes and the 413 in POST /api/intake.
 - R22-5: the Mailroom reads the bytes, so a real PDF with a vague label is now filed. Other option: ask both the label and the bytes. Undo: require MAILROOM_TYPES[contentType] as well in POST /api/mailroom.
 - R22-7: a request names only a contract on file in the namer's streams (one already named stands). Other option: only ask that it exists. Undo: drop the contractRefused block in PATCH /api/intake/:id.
+
+## Deep Check round 22 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE22-1 (Medium): an email to the Mailroom with a big attachment (anything over about 11 MB in all) was refused whole by the app's general size limit before the Mailroom could file it or say which file was too big. The Mailroom now reads its own emails up to its own limit; a file over 12 MB is skipped with its own words.
+- Fixed FE22-2 (Medium): the server's import reader would read any imported contract again on any editor's say — one already read, even a sealed one — with words that were not its file's, and could write any extra detail onto it as "certain". It now reads an import once, only in its file's own words, and takes only the checklist's six facts.
+- Fixed FE22-3 (Small): the list of import batches waiting to be read was shown to anybody signed in, Viewers too. Now only editors see it, and only their own batches (admins see all).
+- Fixed FE22-4 (Small): the Requests list was cut to the newest 300 in the whole company before checking who may see them, so a person's own request could vanish from their list without a word. Nothing is cut now.
+- Fixed FE22-5 (Small): the "drafted for you" email cut the request's words at 1,200 characters mid-word with nothing to say so. Both request emails now cut at a word and mark it with "…".
+- Fixed FE22-6 (Small): the checklist's problem messages (a bad date, a bad value) and their box were in English only. Now in English and Svenska.
+- Fixed FE22-7 (Medium): bringing Import's review spreadsheet back stored every date wrongly (even an empty cell wiped the day) and never brought a value back. Dates and values now come back as typed; an empty cell leaves what stood.
+- Re-pointed: f1287 (its import is one the page filed for reading, with its file's words), f653 (17) (curly quotes).
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 22, fresh eyes)
+- FE22-2: words not taken from the file's stored text are refused (the page then reads the file itself). Other option: the server reads the stored text itself. Undo: drop the two new checks in POST /api/import/read.
+- FE22-3: an editor sees only their own import batches; an admin all. Other option: every batch in streams they may open. Undo: drop `editor` and the `by_id` filter in GET /api/import/queue.
+- FE22-4: the Requests list is not cut. Other option: cut after the wall and say so on the page. Undo: put `LIMIT 300` back in GET /api/intake.

@@ -40,7 +40,9 @@ test('a real import is never filed into a stream its importer cannot open; the t
   const imp = { id: 'MK-IM1', name: 'Scanned distributor agreement', counterparty: '', folder: 'proc', status: 'Signed',
     value: 0, valueType: 'none', template: 'upload', expiry: null, fields: {}, metadata: {}, comments: [], signatures: [],
     /* an import is born sealed 'MIGRATED', as the Import page files one (Deep Check round 5: a save cannot only say Signed) */
-    obligations: [], rounds: [], audit: [], hash: 'MIGRATED', migration: { needsReview: true } };
+    obligations: [], rounds: [], audit: [], hash: 'MIGRATED',
+    /* re-pointed (Deep Check R22 fresh eyes, FE22-2): the reader reads an import the page filed for it ('queued'), in its file's own words */
+    upload: { fileName: 'scan.pdf', extractedText: LONG }, migration: { needsReview: true, reading: 'queued' } };
   const put = await W.restricted.raw('/api/contracts/MK-IM1', { method: 'PUT', body: { contract: imp, baseVersion: 0 } });
   assert.equal(put.status, 200, put.text);
   const q = await W.restricted.json('/api/import/read', { method: 'POST', body: { items: [{ contractId: 'MK-IM1', text: LONG, folderAuto: true }] } });

@@ -132,7 +132,7 @@ describe('f653 — money, as Kenyan businesses write it', () => {
     assert.equal(val('5 elfu'), 5000);
   });
   test('(17) what cannot be read is 0 WITH a sentence, never a silent 0', () => {
-    for (const [bad, re] of [['about two hundred', /not a number/], ['2.5zz', /does not recognise "zz"/], ['-500', /is negative/]]) {
+    for (const [bad, re] of [['about two hundred', /not a number/], ['2.5zz', /does not recognise “zz”/], ['-500', /is negative/]]) {
       const r = W.migParseValue(bad);
       assert.equal(r.value, 0, bad);
       assert.match(r.problem, re, bad);
