@@ -22553,6 +22553,7 @@ const STRINGS = {
     dk_sg_wait_one: '1 suggestion is waiting on {who}',
     dk_sg_wait_other: '{n} suggestions are waiting on {who}',
     dk_block_send: 'Only {who} sends this negotiation to the counterparty. Your changes are on the record for them.',
+    dk_block_note: 'Only {who}, who leads this negotiation, or an admin writes to the other side here. Your notes in Internal stay open.',
     /* The quiet-deal flag. Ours to see, never theirs. */
     dk_stale_card: '{who} has been waiting on us',
     dk_stale_sub_one: '1 proposal of theirs is unanswered · led by {who}',
@@ -51389,6 +51390,7 @@ const STRINGS = {
     dk_sg_wait_one: '1 förslag väntar på {who}',
     dk_sg_wait_other: '{n} förslag väntar på {who}',
     dk_block_send: 'Bara {who} skickar den här förhandlingen till motparten. Dina ändringar finns på plats för dem.',
+    dk_block_note: 'Bara {who}, som leder den här förhandlingen, eller en admin skriver till motparten här. Dina interna anteckningar är fortsatt öppna.',
     dk_stale_card: '{who} har väntat på oss',
     dk_stale_sub_one: '1 av deras förslag är obesvarat · leds av {who}',
     dk_stale_sub_other: '{n} av deras förslag är obesvarade · leds av {who}',

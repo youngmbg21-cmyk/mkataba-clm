@@ -343,6 +343,24 @@ function deskMaySend(c, u){
   if (!me) return true;
   return deskIsLead(c, me);
 }
+/* ---- A NOTE TO THE OTHER SIDE IS THE LEAD'S TOO (Deep Check R15-2, 30 Nov 2026; Claude's recommendation on the
+   owner's "use your recommendations", for the owner to check) ----
+   A note in an outside party's room reaches them, so with the desk rule on it is written by the lead or an admin
+   (the server's own reading: POST /api/contracts/:id/messages, the mention route's outside half). A note in our own
+   room (Internal) stays open to everybody who may edit. The same four escapes as deskMaySend. */
+function deskMayShareNote(c, u){
+  if (!deskEnforced()) return true;
+  if (typeof window !== 'undefined' && window.PORTAL_MODE) return true;
+  if (!deskIsOpen(c)) return true;
+  const me = u || _dkMe();
+  if (!me) return true;
+  return me.role === 'admin' || deskIsLead(c, me);
+}
+function deskShareNoteBlock(c, u){
+  if (deskMayShareNote(c, u)) return null;
+  const lead = deskLead(c) || { name: '' };
+  return i18t('dk_block_note', { who: lead.name });
+}
 /* The refusal in one sentence, or null. Every door that refuses prints exactly
    what these return, so the workbench, the share dialog, the readiness panel
    and the funnel cannot each invent their own account of the same rule — the
@@ -1611,7 +1629,7 @@ if (typeof document !== 'undefined') deskWireChip();
 
 Object.assign(window, {
   DK_WHY_MAX, DESK_RULE_DEFAULT, deskCfg, saveDeskCfg, deskEnforced,
-  deskMayRedline, deskMaySend, deskBlockMessage, deskSendBlock,
+  deskMayRedline, deskMaySend, deskBlockMessage, deskSendBlock, deskMayShareNote, deskShareNoteBlock,
   deskInit, deskOf, deskIsOpen, deskLead, deskInitiator, deskIsLead, deskRole,
   deskOpen, deskClaimOnFile,
   deskContributors, deskIsContributor, deskIsMember, deskMayManage,
