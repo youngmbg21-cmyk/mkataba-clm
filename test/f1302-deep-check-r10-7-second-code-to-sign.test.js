@@ -40,3 +40,18 @@ test('R10-7 [page] a code proved to sign keeps the guest in (the page keeps the 
   const fn = bare(P.slice(P.indexOf('async function portalVerifyAndSign('), P.indexOf('const submitSigned=async()=>{')));
   assert.match(fn, /portalTicketPut\(/, 'the new proof is thrown away, so the page\'s next look asks for a code again');
 });
+/* FRESH EYES ON THE FIXES (30 Nov 2026): only the code's own refusal means the proof went stale — a 403 ("not ready to
+   sign", "review only") is said as it is, never answered by mailing a fresh code; and a stale proof on any write puts
+   the code screen up (the refusal's way forward), from the page's one api(). */
+test('R10-7 [page] a refusal that is not about the proof does not mail a fresh code', () => {
+  const fn = P.slice(P.indexOf('async function portalVerifyAndSign('), P.indexOf('/* ---------- PDF export'));
+  const line = fn.split('\n').find(l => /if\(held && /.test(l)) || '';
+  assert.ok(line, 'the fallback line is found');
+  assert.doesNotMatch(line, /403/);
+  assert.match(line, /needsCode/);
+});
+test('R10-7 [page] a stale proof on any call to the link brings the code screen back', () => {
+  const A = fs.readFileSync(path.join(__dirname, '..', 'js', 'api.js'), 'utf8');
+  const fn = A.slice(A.indexOf('async function api('), A.indexOf('return data;'));
+  assert.match(fn, /res\.status===401&&data&&data\.needsCode[\s\S]{0,400}portalCodeScreen/);
+});

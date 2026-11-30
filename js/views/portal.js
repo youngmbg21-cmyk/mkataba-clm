@@ -6756,7 +6756,7 @@ async function portalStartOtp(p, info){
   document.getElementById('pt-otp').focus();
 }
 async function portalVerifyAndSign(p, info, opts){
-  const held=(opts&&opts.verify)||'';
+  const held=(opts&&opts.verify)||'';   /* the proof the guest opened with (R10-7) */
   const codeVal=held?'':fval('pt-otp');
   if(!held && !/^\d{6}$/.test(codeVal)){ toast(i18t('po_enter_6_digit'),'err'); return; }
   /* ONE PRESS AT A TIME, from the moment the code is sent to be checked (see
@@ -6801,7 +6801,9 @@ async function portalVerifyAndSign(p, info, opts){
         </div>`;
     }catch(e){
       /* a held proof the link no longer knows (a newer code was asked since): the code is asked, as before (R10-7) */
-      if(held && (e.status===401||e.status===403)){ PT_DOOR_CODED.add(PORTAL_OPTS.token); portalTicketPut(PORTAL_OPTS.token, ''); portalSetIdle(); return portalStartOtp(p, info); }
+      /* only the code's own refusal means the proof went stale; any other refusal is said as it is */
+      /* (api() puts the code screen up for it: the guest proves the code again, then signs with the new proof) */
+      if(held && e.status===401 && e.data && e.data.needsCode){ PT_DOOR_CODED.add(PORTAL_OPTS.token); portalTicketPut(PORTAL_OPTS.token, ''); portalSetIdle(); return; }
       const out=document.getElementById('portal-result');
       if(out){
         out.innerHTML=`

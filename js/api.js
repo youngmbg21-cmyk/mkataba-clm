@@ -70,6 +70,11 @@ async function api(path, method='GET', body, opts){
       ? _say('net_unreachable','HaTi could not be reached. Check your connection and try again.')
       : _say('net_srv_fail','HaTi’s server could not do that just now ('+res.status+'). Try again in a moment.',{n:res.status})));
     err.status=res.status; err.data=data||null; if(!(data&&data.error)&&[502,503,504].includes(res.status)) err.network=true;
+    /* A PROOF THAT WENT STALE (another tab asked a fresh code): the refusal carries its way forward — the code
+       screen, as opening the link does (Deep Check round 10) */
+    if(res.status===401&&data&&data.needsCode&&typeof window!=='undefined'&&typeof window.portalCodeScreen==='function'){
+      try{ const tm=/^shares\/([^/?]+)/.exec(String(path)); if(tm){ const tk=decodeURIComponent(tm[1]); if(typeof window.portalTicketPut==='function') window.portalTicketPut(tk,''); setTimeout(()=>window.portalCodeScreen(tk,data),0); } }catch(_){}
+    }
     if(data){ err.spendLimit=!!data.spendLimit; err.dailyLimit=!!data.dailyLimit; err.allowanceExhausted=!!data.allowanceExhausted; err.needsKey=!!data.needsKey; err.kind=(typeof data.kind==='string')?data.kind:''; }
     throw err;
   }

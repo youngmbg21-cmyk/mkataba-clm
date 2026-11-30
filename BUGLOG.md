@@ -23486,3 +23486,4 @@ Guest links and codes. Each finding has a test in test/ (f1302-deep-check-r10-*)
 - R10-7: one proof to open and to sign; a fresh code only if the server refuses the held proof (other: always a fresh code; undo: the `held` branch in the portal's sign path).
 ## Deep Check: waiting for the owner's decision (round 10)
 - Anyone holding a link can ask for a fresh code, which shuts the guest's earlier proof out (by design since 4 Oct 2026). Changing it would weaken "a new proof shuts the old opener out", so it was left.
+- Fresh eyes on the round 10 fixes found three, all fixed: a "not ready to sign" (403) answered by mailing a fresh code (now only the code's own 401 does); a stale proof on a note or answer gave no way forward (the code screen now comes up, from api()); a mention could carry a read-only copy made for that person later (their own link now prefers one they can answer through).

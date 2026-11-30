@@ -30,3 +30,14 @@ test('R10-5 a note mailed to Grace carries Grace\'s own link, never Peter\'s', a
   assert.ok(!body.includes(peterTok), 'Grace was mailed Peter\'s own link');
   assert.ok(body.includes(graceTok), 'and not her own');
 });
+/* FRESH EYES ON THE FIXES (30 Nov 2026): their own link is one they can answer through, where they hold one */
+test('R10-5 a read-only copy made for Grace later does not stand in for her negotiation link', async () => {
+  const v = await S.sendTo(W, id, { name: 'Grace Njeri', email: 'grace@client.co.ke' }, { purpose: 'view', durable: true, channel: 'link' });
+  assert.equal(v.status, 200, v.text);
+  h.mail.sent.length = 0;
+  const r = await W.unrestricted.raw('/api/contracts/' + id + '/mention', { method: 'POST', body: { people: [{ id: 'cp1', name: 'Grace Njeri' }], note: 'Again.' } });
+  assert.equal(r.status, 200, r.text);
+  const m = h.mail.sent.find(x => /grace@client/.test(JSON.stringify(x.to || x)));
+  assert.ok(JSON.stringify(m).includes(graceTok), 'her negotiation link');
+  assert.ok(!JSON.stringify(m).includes(v.json.token), 'not the read-only copy');
+});

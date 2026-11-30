@@ -21900,7 +21900,9 @@ function srvTheirLinkFor(contractId, email) {
   /* …nor a signing link still held for its turn: that one goes out by itself when the turn comes (R9-3) */
   const heldForTurn = s => sharePurposeOf(s) === 'sign' && s.signer_id && !s.response
     && (() => { try { const t = signerTurn(s.contract_id, s.signer_id); return !t.ok && t.reason === 'awaiting'; } catch (_) { return false; } })();
-  return rows.find(s => !shareExpired(s) && !shareIsStatus(s) && !heldForTurn(s)) || null;
+  const live = rows.filter(s => !shareExpired(s) && !shareIsStatus(s) && !heldForTurn(s));
+  /* one they can answer through first (negotiate, sign, advise); a read-only copy only where it is all they hold */
+  return live.find(s => !shareIsReadOnly(s)) || live[0] || null;
 }
 function shareState(s) {
   if (s.revoked_at) return 'revoked';
