@@ -169,7 +169,12 @@ function mKpiHtml(D){
 function mNlOn(){ return typeof window.newLookOn==='function' && !!window.newLookOn(); }
 function mNlRowOf(x){
   const r = x.r;
-  const c = (r.y && r.y.x && r.y.x.c) || (r.it && r.it.c) || (r.bundle && r.bundle[0] && r.bundle[0].x && r.bundle[0].x.c) || null;
+  /* EVERY ROW ABOUT ONE CONTRACT IS DRAWN (Deep Check FE29-1, fresh eyes): a bell signal of its own (r.al — "they are
+     ready to sign", an approval refused, a duty late), a piece Jambo prepared that names its contract by id only, and an
+     alert of yours that fired on a contract were dropped here, so the phone's Home said less than the computer's */
+  const byId = id => (id != null && id !== '' && typeof getContract==='function') ? (getContract(String(id)) || null) : null;
+  const c = (r.y && r.y.x && r.y.x.c) || (r.it && (r.it.c || byId(r.it.cid))) || (r.bundle && r.bundle[0] && r.bundle[0].x && r.bundle[0].x.c)
+    || (r.al && byId(r.al.id)) || (r.y && r.y.hit && byId(r.y.hit.cid)) || null;
   if(!c || typeof ndParts!=='function') return null;
   let P = null; try{ P = ndParts(r); }catch(_){ P = null; }
   if(!P) return null;

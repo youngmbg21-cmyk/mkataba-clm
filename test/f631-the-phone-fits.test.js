@@ -57,7 +57,8 @@ describe('f631 (G10) a new agreement is a computer\'s work, said', () => {
 
 describe('f631 (G11) nothing under 14px inside the phone shell', () => {
   test('the small type steps are re-said by scope inside the phone root', () => {
-    assert.match(CSS, /body\.m-on #m-root,\s*body\.m-on\.m-redline #view-redline\{ --t-meta:var\(--t-card\); --t-label:var\(--t-card\); --t-body:var\(--t-card\);/);
+    /* re-pointed (Deep Check FE29-3, fresh eyes): Jambo's panel and the pop-ups, which open outside the root, carry it too */
+    assert.match(CSS, /body\.m-on #m-root,[^{]*body\.m-on\.m-redline #view-redline\{ --t-meta:var\(--t-card\); --t-label:var\(--t-card\); --t-body:var\(--t-card\);/);
     assert.match(CSS, /body\.m-on #m-root \.m-ob-act\{ min-height:44px; \}/);
   });
 });

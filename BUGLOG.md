@@ -24075,3 +24075,12 @@ Tests: f1037, f1341 green; lint 0 errors. Browser checks for GitHub.
 ## Deep Check: waiting for the owner's decision (round 29)
 - None.
 Tests: f1345 (new, 6 of 6 red on origin/main 51e593802, green now), f242 (re-pointed), f148, f416, f1206, f496 and every test naming the phone files, renumbering or the Key terms boxes green. Lint 0 errors.
+
+## Deep Check round 29 — fresh eyes (separate reviewer, 30 Nov 2026, the phone, auto pilot)
+- Fixed FE29-1 (Medium): the phone's Home left out every Needs you row that names its contract any way other than the checklist's own — the bell's own signals ("they are ready to sign", an approval refused, a duty late, they signed), a piece Jambo prepared that names its contract by number only, and an alert of yours that fired on a contract. The computer showed them and the phone did not, so the phone said less was waiting. Each is now a row on the phone's Home that opens its contract. Test f1345 (fresh eyes).
+- Fixed FE29-2 (Small): the Document tab's "numbering has a gap" notice said how many headings and cross-references in English on a Swedish screen. Now from both books. Test f1345 (fresh eyes).
+- Fixed FE29-3 (Small): Jambo's panel and the pop-ups open outside the phone's own frame, so the "nothing under 14px" rule never reached them and some of their labels drew at 12px. The rule now covers them. Test f1345 (fresh eyes); f631 re-pointed.
+- Fixed FE29-4 (Small): with changes still on the table, the phone's More sheet offered Renumber and a sheet of moves whose button only said "refused — the record says why". Now the row is grey, and a press (or the sheet) says to settle the changes on the table first. Test f1345 (fresh eyes).
+## Deep Check: waiting for the owner's decision (round 29, fresh eyes)
+- The phone's Home still leaves out the Needs you rows that are about no one contract (your own notes falling due, requests, the company's admin row, a look change to approve, the week ahead): a design ruling of the phone's round 8 ("a row about no one contract is left to the computer"). Drawing them would need a phone door for each; asked, not built.
+Tests: f1345-deep-check-fe-r29-phone (new, 11 of 11 red on origin/main 0ca858907, green now), f631 (re-pointed), every test naming the phone files green. Lint 0 errors.
