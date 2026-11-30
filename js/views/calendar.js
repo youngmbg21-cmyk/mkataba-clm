@@ -520,6 +520,11 @@ function calUpcoming(evs, days){
    no window, so a reader looking at ninety days would mail a colleague a
    fortnight of dates. The window joins the period and the scope, which this
    page already carries into both Export and Share. */
+/* each line's contract, in the same order (Deep Check R19-5): the share route sends a colleague only the lines whose
+   contract they may open */
+function calSummaryIds(evs, days){
+  return calUpcoming(evs, days||calAgendaDays()).slice(0,CAL_AGENDA_ROWS).map(e=>e.cid);
+}
 function calSummaryLines(evs, days){
   return calUpcoming(evs, days||calAgendaDays()).slice(0,CAL_AGENDA_ROWS).map(e=>{
     const d=daysUntil(e.date);
@@ -2128,7 +2133,7 @@ function wireCalendar(evs, byDay, p){
    body-supplied address is refused outright (the open-relay rule the
    review-request route already states). */
 function openCalendarShare(evs){
-  const lines=calSummaryLines(evs);
+  const lines=calSummaryLines(evs), ids=calSummaryIds(evs);
   const me=window.currentUser?currentUser():null;
   const people=(window.getUsers?getUsers():[]).filter(u=>u&&u.email&&(!me||String(u.id)!==String(me.id)));
   if(!people.length) return toast(i18t('cal_share_nobody'),'warn');
@@ -2151,14 +2156,14 @@ function openCalendarShare(evs){
     const note=String(document.getElementById('cal-share-note').value||'').slice(0,1000);
     btn.disabled=true; (window.busySet?busySet(btn,i18t('cal_share_sending')):(btn.textContent=i18t('cal_share_sending')));
     try{
-      const r=await api('calendar/share','POST',{toId,note,lines});   // api(path, method, body) — it stringifies
+      const r=await api('calendar/share','POST',{toId,note,lines,ids});   // api(path, method, body) — it stringifies
       closeModal();
       /* "SENT" HAS TO MEAN SENT. The route answers with the same three-way
          shape every other mail in this product uses — it went, it queued in
          the outbox because there is no provider, or the provider refused and
          said why — and each is a different thing for the reader to do. */
-      if(r&&r.emailSent) toast(i18t('cal_share_sent',{who:(r.to||'')}),'ok');
-      else if(r&&r.outbox) toast(i18t('cal_share_outbox'),'warn');
+      if(r&&r.emailSent) toast(i18t('cal_share_sent',{who:(r.to||'')})+(r.left?' · '+i18t('cal_share_left',{n:r.left,who:(r.to||'')}):''),r.left?'warn':'ok');
+      else if(r&&r.outbox) toast(i18t('cal_share_outbox')+(r.left?' · '+i18t('cal_share_left',{n:r.left,who:(r.to||'')}):''),'warn');
       else toast(i18t('cal_share_failed',{why:(r&&r.emailError)||''}),'err');
     }catch(e){
       btn.disabled=false; btn.textContent=i18t('cal_share_send');
@@ -3342,7 +3347,7 @@ function calLsCss(){ return `
 
 Object.assign(window,{calOverviewFive,CAL_LS_TONE,CAL_LS_DEF,calLsF,calLsOn,calLsKindOf,calLsBase,calLsRead,calLsChoices,calLsChipsHtml,calLsAct,calLsTableHtml,calLsAgendaHtml,calLsWeekHtml,calLsMonthHtml,calLsHzRead,calLsHzStatus,calLsHzHtml,calLsHzChipsHtml,calLsPageHtml,calLsSideHtml,calLsSidePaint,calLsPick,calLsRepaint,calLsTermQuote,calLsCss,calLevelLight,calEventsOnce,calStyleEnsure,calDateWords,calMineBrought,CAL_TALK_KEY,calTalkBack,calTalkOpen,calBoxAsk,calConvo,calConvoHtml,calTurnsAfter,calPlanRepaint,calendarDoorCount,calOnScreen,calWireOwn,calState,calPlace,calPlacePut,calMonth,calView,calScope,CAL_VIEWS,CAL_EVENT,CAL_PRIORITY,
   calendarEvents,calEventMine,calPeriod,calInPeriod,calLegendHtml,calFitDays,CAL_DAY_MIN,CAL_DAY_MAX,calVisible,calDecisionsThisWeek,calWeekBounds,
-  calToday,calChipText,calIcsFor,calUpcoming,calSummaryLines,calMonthGridHtml,calPanelHtml,
+  calToday,calChipText,calIcsFor,calUpcoming,calSummaryLines,calSummaryIds,calMonthGridHtml,calPanelHtml,
   CAL_AGENDA_DAYS,CAL_AGENDA_WINDOWS,CAL_AGENDA_ROWS,calAgendaDays,calSetAgendaDays,CAL_AGENDA_VIEW_DAYS,CAL_AGENDA_VIEW_ROWS,calAgendaViewHtml,
   calSetView,calSetScope,calStep,openCalendarShare,renderCalendar,
   calLayers,calChipAct,calChipGo,calWkmFit,calKeyHtml,calHeadFacts,calWeekCardTitle,calThisMonday,calChipLook,calCtChipHtml,calWeekStart,calWeekHtml,calMoreWeeksHtml,calWeekendWord,CAL_WEEKS_SHOWN,CAL_WEEK_DAYS,calOwnEvents,calPlanHtml,calPlanAsk,calPlanAdd,calPlanUndo,CAL_LEVELS,calLevelOf,calLevelSegHtml,calLevelSet,calEventDialog,_calPlanState,calPlanLeftHtml,CAL_PLAN_HORIZON_DAYS,calHandOff,calHzTone});

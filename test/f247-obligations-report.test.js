@@ -205,8 +205,10 @@ describe('f247 · the silence test mirrors the sweep that actually sends', () =>
     assert.ok(/if \(String\(o\.party\) !== 'theirs'\) return;/.test(SRV), 'the sweep keeps only their side');
     /* Read off server/server.js, so a change to the sweep fails HERE rather
        than leaving the page quietly claiming the wrong thing. */
-    assert.ok(/od === -4 && fireTo\(/.test(SRV), 'the escalation no longer fires on day 4');
-    assert.ok(/od === -1 && fireTo\(/.test(SRV), 'the owner overdue mail no longer fires on day 1');
+    /* RE-POINTED 30 Nov 2026 (Deep Check R19-1): fireTo counts once the mail went, so the caller no longer does
+       `od === N && fireTo(...)) queued++` — the same days, read as `if (od === N) fireTo(` */
+    assert.ok(/od === -4(?: &&|\)) fireTo\(/.test(SRV), 'the escalation no longer fires on day 4');
+    assert.ok(/od === -1(?: &&|\)) fireTo\(/.test(SRV), 'the owner overdue mail no longer fires on day 1');
     assert.ok(/\} else if \(od === -1 && fire\(/.test(SRV),
       'the unowned admin note no longer fires once on day 1');
     assert.ok(/od <= 7 && od >= -30/.test(SRV), 'the daily brief window has moved off 30 days');

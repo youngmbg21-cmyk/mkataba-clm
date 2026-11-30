@@ -23717,3 +23717,23 @@ Amendments and renewals. Each has a test in test/f1318-deep-check-r18-amendments
 - Fixed (Medium): every money total — the Board, Portfolio, Customers, the server's dashboard and analytics, the monthly letter, the monthly book pictures, the party brief and Jambo's portfolio figures — added an agreement's original value AND the signed amendment that set a new value, as if it were a second deal. An 85M agreement raised to 92M counted 177M while the lists showed 92M. Now an agreement counts once, at its value as amended, and the amendment adds nothing of its own. Test f1320.
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 18, money that adds up)
 - Totals follow the lists: the amendment's value replaces the agreement's (that is how the code already reads it), and a draft amendment adds nothing until it is signed. Other option: keep the old totals. Undo: revert this pull request.
+
+## Deep Check round 19 — found, not yet fixed (30 Nov 2026, auto pilot)
+Dates and overnight services. Each has a test in test/f1321-deep-check-r19-overnight.test.js that fails on main.
+- R19-1 (Medium): the morning run's reminders — renewal (90/60/30 days), decide-by (14/7/1), a held step, a colleague watching a duty of theirs, the admins' overdue note — were marked "done" before the email left and never checked; one the email provider refused never went again, and the colleague's reminder was written on the duty's timeline anyway. Fix: mark, wait for the answer, give the mark back on a refusal; count and record only what went.
+- R19-2 (Medium): the same in the colleague reminders on the approvals run (a named person's yes, an approval step, Ask to look, the handover, Ask an admin, a question on a finding); the handover counted a refused reminder as sent. Fix: the same give-back everywhere, through one helper.
+- R19-3 (Medium): a refused daily brief was marked sent for the day and never went. Fix: the same give-back.
+- R19-4 (Small): the monthly letter's month stayed claimed when every letter was refused, so it never went. Fix: give the month back when no letter went.
+- R19-5 (Medium): Share the calendar emailed a colleague contracts from streams they cannot open (a private stream's included). Fix: the page sends each line's contract; the server drops every line the colleague may not open, and refuses where none is left.
+
+## Deep Check round 19 — fixed (30 Nov 2026, "Deep Check: fix round 19", auto pilot)
+- Fixed R19-1: the morning run now waits for each reminder's email; a reminder is counted, recorded on the duty's timeline and sent to the phone only once the email left, and one the email provider refused is sent again on the next run.
+- Fixed R19-2: the same in every colleague reminder (a named person's yes, an approval step — its first notice too, Ask to look, the handover, Ask an admin, a question on a finding); the handover no longer counts a refused reminder as sent.
+- Fixed R19-3: a refused daily (or weekly) brief is sent again on the next run that day.
+- Fixed R19-4: the monthly letter is sent again when every letter was refused.
+- Fixed R19-5: Share the calendar sends a colleague only the contracts they (and the sender) may open; the rest are left out and the sender is told how many.
+- Re-pointed tests that pinned the old code's shape: f247, f431, f275, f865, f1119.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 19)
+- R19-2: a refused first notice about an approval step is retried on every run until it goes. Other option: retry only the reminders. Undo: remove the two owedKey blocks in runRuleStepReminders.
+- R19-5: a calendar line is shared only where both the colleague and the sender may open its contract; the rest are left out and counted. Other option: refuse the whole share. Undo: drop the ids filter in the calendar share route.
+- R19-1/2/3: an email waiting in the outbox (no provider set up) counts as sent. Other option: retry it too. Undo: drop the outbox half of srvMailWent.

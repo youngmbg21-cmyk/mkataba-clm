@@ -44,6 +44,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - DEEP CHECK ROUND 5, THE SERVER'S WALL ON SAVING (29 Nov 2026): `node --test test/f1291-deep-check-*.test.js` (17) — their signature only off their link (R5-1), Signed only by signing and no page-made seal (R5-2, R5-3), signing for a colleague (R5-4), a new record's approvals and born-Signed (R5-5, R5-13), restart admin's (R5-6), the light copy kept (R5-7), trail stamped (R5-8), owner (R5-9), delete only drafts, known statuses, counters (R5-10–12), value a number (R5-14), hold record (R5-15), password guesses (R5-16). Each red at the parent.
 
 ## GAP MAP, PHASE 2 AND 3 SERVICES
+- DEEP CHECK ROUND 19, DATES AND OVERNIGHT SERVICES (30 Nov 2026): f1321 (new; red at the parent 8 of 8) — "sent" means sent in every run that sends by itself (srvOnceTake → send and wait → srvOnceGiveBack where nothing went; srvMailWent): runReminders' fireTo (renewal, decide-by, held step, the colleague's duty reminders and their timeline), the named yes, the rule steps (a refused first notice owed, `first-owed`), Ask to look, the handover, Ask an admin (settingsAskSend), a finding's question (fdMailSend), the daily brief, the monthly letter; Share the calendar sends each line's contract (calSummaryIds) and the route drops what the colleague may not open. Re-pointed: f247, f431 (the milestone days read as `if (od === N) fireTo(`), f275 (both sweeps on their promise), f865 6c (the phone rides fireTo's went), f1119 (the share posts ids).
 - f212–f224.
 
 ## MONEY IN ITS OWN CURRENCY

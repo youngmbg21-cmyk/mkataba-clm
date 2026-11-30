@@ -4390,6 +4390,21 @@ function mailReportPublic(r) {
       ? 'The message could not be delivered. Ask the sender to send it another way.'
       : 'This workspace has no email provider set up yet. Ask the sender for the code directly.') };
 }
+/* "SENT" MEANS SENT IN EVERY RUN THAT SENDS BY ITSELF (Deep Check round 19, 30 Nov 2026). The morning run, the
+   approvals run, the brief and the monthly letter each keep a once-only row (the reminders table, or a reminded_at
+   stamp) so a second run never sends twice — and each took that row BEFORE the email's answer came back and kept it
+   when the provider refused the mail, so a refused reminder read as sent and never went again. ONE ORDER for all:
+   take the mark (srvOnceTake), send and wait, and give it back (srvOnceGiveBack) where nothing went, so the next run
+   sends it; count and record only what went. Went = the provider took it, or it waits in the outbox of a server with
+   no provider (honest delivery, mailReport's third answer). */
+const srvMailWent = r => !!(r && (r.sent || r.provider === 'outbox'));
+const srvMailWentN = n => n > 0 || !EMAIL_ON();
+function srvOnceTake(rkey) {
+  if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) return false;
+  db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
+  return true;
+}
+function srvOnceGiveBack(rkey) { try { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); } catch (_) { /* the next run asks again */ } }
 
 /* ---------- session handling (httpOnly cookie) ---------- */
 const COOKIE = 'hati_session';
@@ -20751,13 +20766,14 @@ async function runNamedYesReminders() {
       if (r.status !== 'pending' || !r.req) continue;
       if (r.waited >= SA_REMIND_WORKDAYS && once(`sa:${r.req.id}:auto-remind`)) {
         const to = saMailTo(r.req.approverId ? all.filter(u => String(u.id) === String(r.req.approverId)) : all.filter(u => u.role === 'admin'), row.folder);
-        if (to.length) { const out = await saSendApprovalMail(null, c, r.req, 'remind', to); sent += out.n; }
+        /* "SENT" MEANS SENT (Deep Check R19-2): refused by the provider, the mark is given back for the next run */
+        if (to.length) { const out = await saSendApprovalMail(null, c, r.req, 'remind', to); sent += out.n; if (!srvMailWentN(out.n)) srvOnceGiveBack(`sa:${r.req.id}:auto-remind`); }
       }
       if (r.waited >= SA_ESCALATE_WORKDAYS && once(`sa:${r.req.id}:escalate`)) {
         const skip = new Set([String(r.req.approverId || ''), String((r.req.askedBy || {}).id || ''), ...(r.req.people || []).map(p => String(p.id))]);
         const to = saMailTo(all.filter(u => !skip.has(String(u.id))
           && (String(u.id) === String(r.req.backupId || '') || u.role === 'admin')), row.folder);
-        if (to.length) { const out = await saSendApprovalMail(null, c, r.req, 'escalate', to, { days: r.waited }); sent += out.n; }
+        if (to.length) { const out = await saSendApprovalMail(null, c, r.req, 'escalate', to, { days: r.waited }); sent += out.n; if (!srvMailWentN(out.n)) srvOnceGiveBack(`sa:${r.req.id}:escalate`); }
       }
     }
   }
@@ -20922,8 +20938,13 @@ async function runLookReminders() {
     if (c.archived) continue;
     for (const a of asksDerive(c).filter(x => x.kind === 'look' && x.state === 'open' && x.at)) {
       checked++;
-      if (saWorkdays(a.at) >= SA_REMIND_WORKDAYS && once(`ask:${c.id}:${a.id}:remind`))
-        sent += (await lookTell(null, c, a, 'remind')).n || 0;
+      if (saWorkdays(a.at) >= SA_REMIND_WORKDAYS && once(`ask:${c.id}:${a.id}:remind`)) {
+        const t = await lookTell(null, c, a, 'remind');
+        sent += t.n || 0;
+        /* "SENT" MEANS SENT (Deep Check R19-2): tried and refused (lookTell answers mailReport's shape only once it
+           tried), the mark is given back for the next run */
+        if ('emailSent' in t && !(t.emailSent || t.outbox)) srvOnceGiveBack(`ask:${c.id}:${a.id}:remind`);
+      }
     }
   }
   return { checked, sent };
@@ -20961,6 +20982,7 @@ async function runRuleStepReminders() {
     const clock = ask ? { rkey: `ask:${c.id}:${ask.id}`, created_at: ask.at }
       : db.prepare('SELECT rkey, created_at FROM reminders WHERE rkey LIKE ? ORDER BY created_at DESC LIMIT 1')
         .get(`ar:${c.id}:${step.ruleId}:due:%`);
+    const owedKey = `ar:${c.id}:${step.ruleId}:first-owed`;
     if (!clock) {
       if (!once(`ar:${c.id}:${step.ruleId}:first`)) continue;
       try {
@@ -20972,12 +20994,25 @@ async function runRuleStepReminders() {
           db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), String(c.id));
         }
       } catch (_) { /* the mail is the thing that matters */ }
-      sent += (await ruleStepTell(null, c, step, 'due')).n || 0;
+      const t = await ruleStepTell(null, c, step, 'due');
+      sent += t.n || 0;
+      /* "SENT" MEANS SENT (Deep Check R19-2): the question now stands on the record (it is the clock), so a first
+         notice the provider refused is OWED — a row of its own, tried on each run until one goes */
+      if (t.to && !srvMailWentN(t.n || 0)) srvOnceTake(owedKey);
       continue;
     }
+    if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(owedKey)) {
+      const t = await ruleStepTell(null, c, step, 'due');
+      sent += t.n || 0;
+      if (!t.to || srvMailWentN(t.n || 0)) srvOnceGiveBack(owedKey);
+    }
+    /* a reminder or an escalation the provider refused gives its mark back for the next run (R19-2) */
+    const tell = async (key, kind, extra) => { if (!once(key)) return;
+      const t = await ruleStepTell(null, c, step, kind, extra); sent += t.n || 0;
+      if (t.to && !srvMailWentN(t.n || 0)) srvOnceGiveBack(key); };
     const waited = saWorkdays(clock.created_at);
-    if (waited >= SA_REMIND_WORKDAYS && once(`${clock.rkey}:remind`)) sent += (await ruleStepTell(null, c, step, 'remind')).n || 0;
-    if (waited >= SA_ESCALATE_WORKDAYS && once(`${clock.rkey}:escalate`)) sent += (await ruleStepTell(null, c, step, 'escalate', { days: waited })).n || 0;
+    if (waited >= SA_REMIND_WORKDAYS) await tell(`${clock.rkey}:remind`, 'remind');
+    if (waited >= SA_ESCALATE_WORKDAYS) await tell(`${clock.rkey}:escalate`, 'escalate', { days: waited });
   }
   return { checked, sent };
 }
@@ -21023,12 +21058,16 @@ async function runHandoverReminders(nowMs) {
       const r = await sendEmail(lead.email, tFor(L, `mail_ho_${kind}_subject`, vars),
         `${tFor(L, 'mail_hello')} ${lead.name || ''},\n\n${line}\n\n${tFor(L, 'mail_ho_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`,
         tag);
-      if (r && r.sent !== false) sent++;
+      /* "SENT" MEANS SENT (Deep Check R19-2): `sent` is a number (0 when refused), so `r.sent !== false` counted a
+         refused reminder; now counted once it went, and the mark given back where it did not */
+      if (srvMailWent(r)) { sent++; return true; }
+      return false;
     };
     const key = handoverReminderKey(c, nowMs);
-    if (key && once(`ho:${c.id}:${ho.at}:${key}`)) await mail('remind', `handover reminder: ${contractRef(c)}`);
-    if (handoverStillLiveDue(c, nowMs) && once(`ho:${c.id}:${ho.at}:live:${(ho.live && ho.live.keptAt) || ''}`))
-      await mail('live', `handover still live?: ${contractRef(c)}`);
+    const rk = key ? `ho:${c.id}:${ho.at}:${key}` : null;
+    if (rk && once(rk) && !(await mail('remind', `handover reminder: ${contractRef(c)}`))) srvOnceGiveBack(rk);
+    const lk = `ho:${c.id}:${ho.at}:live:${(ho.live && ho.live.keptAt) || ''}`;
+    if (handoverStillLiveDue(c, nowMs) && once(lk) && !(await mail('live', `handover still live?: ${contractRef(c)}`))) srvOnceGiveBack(lk);
   }
   return { checked: rows.length, sent };
 }
@@ -21246,9 +21285,20 @@ app.post('/api/calendar/share', auth, editor, async (req, res) => {
   const u = b.toId ? db.prepare('SELECT * FROM users WHERE id=?').get(String(b.toId)) : null;
   if (!u) return res.status(404).json({ error: 'That colleague is not a member of this workspace' });
   if (!u.email) return res.status(409).json({ error: `${u.name} has no email address on file` });
-  const lines = (Array.isArray(b.lines) ? b.lines : [])
-    .map(l => clean(l).slice(0, 200)).filter(Boolean).slice(0, CAL_SHARE_MAX_LINES);
-  if (!lines.length) return res.status(400).json({ error: 'There is nothing to send' });
+  /* EACH LINE IS A CONTRACT'S, AND GOES ONLY TO WHO MAY OPEN IT (Deep Check R19-5): the page sends each line's
+     contract id beside it (`ids`); a line whose contract the colleague — or the sender — may not open (another stream,
+     a private stream that does not name them, gone) is left out, as the memo route refuses such a colleague. A line
+     with no contract named is left out too: the server cannot tell whose it is. Nothing left = refused, said. */
+  const ids = Array.isArray(b.ids) ? b.ids : [];
+  const rowOf = db.prepare('SELECT folder FROM contracts WHERE id=?');
+  const theirs = folderScopeFor(u), mine = folderScopeFor(req.user);
+  const asked = (Array.isArray(b.lines) ? b.lines : []).slice(0, CAL_SHARE_MAX_LINES);
+  const lines = asked.map((l, i) => {
+    const row = ids[i] != null ? rowOf.get(String(ids[i])) : null;
+    return row && inScope(theirs, row.folder) && inScope(mine, row.folder) ? clean(l).slice(0, 200) : '';
+  }).filter(Boolean);
+  if (!asked.length) return res.status(400).json({ error: 'There is nothing to send' });
+  if (!lines.length) return res.status(409).json({ error: `${u.name} cannot open any of these contracts, so there is nothing to send them.` });
   const note = clean(b.note).slice(0, 1000);
   /* The workspace's own front door, not a contract's: this mail is about a
      LIST. contractUrl would build `#contract=` with nothing after it. */
@@ -21267,7 +21317,7 @@ app.post('/api/calendar/share', auth, editor, async (req, res) => {
      provider refused and said why. "Sent" has to mean sent. */
   res.json({ ok: true, emailSent: !!(sent && sent.sent), emailConfigured: EMAIL_ON(),
     emailError: (sent && sent.detail) || null, outbox: !EMAIL_ON(),
-    to: u.email, n: lines.length });
+    to: u.email, n: lines.length, left: asked.length - lines.length });
 });
 
 /* ---------- team management ---------- */
@@ -21484,19 +21534,22 @@ const SETTINGS_ASK_DAYS = 30;          // how long an answered ask stays on the 
 const settingsAskRow = r => ({ id: r.id, by: { id: r.by_id, name: r.by_name || '' }, what: r.what, why: r.why || '',
   panel: r.panel || '', status: r.status, answeredBy: r.answered_by || null, answeredAt: r.answered_at || null,
   note: r.note || '', createdAt: r.created_at, remindedAt: r.reminded_at || null, seenAt: r.seen_at || null });
-function settingsAskMailAdmins(row, req, again){
+/* `went` (Deep Check R19-2): how many of the admins' emails really left (or wait in the outbox), for the reminder
+   run, which stamps reminded_at only on that; the ask's own send keeps its old answer (the admins written to). */
+function settingsAskSend(row, req, again){
   const admins = db.prepare("SELECT * FROM users WHERE role='admin'").all().filter(u => validEmail(u.email));
   const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#settings';
-  for (const a of admins) {
+  const sends = admins.map(a => {
     const L = (a.lang && I18N_STRINGS[a.lang]) ? a.lang : I18N_DEFAULT;
-    sendEmail(a.email, tFor(L, again ? 'mail_ska_ask_subject_again' : 'mail_ska_ask_subject', { who: row.by_name || '' }),
+    return sendEmail(a.email, tFor(L, again ? 'mail_ska_ask_subject_again' : 'mail_ska_ask_subject', { who: row.by_name || '' }),
       `${tFor(L, 'mail_hello')}${a.name ? ' ' + a.name : ''},\n\n`
       + tFor(L, again ? 'mail_ska_ask_lead_again' : 'mail_ska_ask_lead', { who: row.by_name || '', what: row.what }) + '\n'
       + (row.why ? `\n"${row.why}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`,
-      again ? 'settings ask reminder' : 'settings ask');
-  }
-  return admins.length;
+      again ? 'settings ask reminder' : 'settings ask').catch(() => null);
+  });
+  return { n: admins.length, went: Promise.all(sends).then(rs => rs.filter(srvMailWent).length) };
 }
+function settingsAskMailAdmins(row, req, again){ return settingsAskSend(row, req, again).n; }
 app.post('/api/settings-asks', auth, rlIntake, (req, res) => {
   if (req.user.role === 'admin') return res.status(400).json({ error: 'An admin can change this setting directly' });
   const b = req.body || {};
@@ -21553,7 +21606,13 @@ async function runSettingsAskReminders() {
   const cut = new Date(Date.now() - SETTINGS_ASK_REMIND_DAYS * 864e5).toISOString();
   const rows = db.prepare("SELECT * FROM settings_asks WHERE status='open' AND created_at<=? AND (reminded_at IS NULL OR reminded_at<=?)").all(cut, cut);
   let sent = 0;
-  for (const r of rows) { sent += settingsAskMailAdmins(r, null, true) ? 1 : 0; db.prepare('UPDATE settings_asks SET reminded_at=? WHERE id=?').run(now(), r.id); }
+  /* "SENT" MEANS SENT (Deep Check R19-2): reminded_at is stamped once a reminder went (or nobody could be written
+     to); one the provider refused is left unstamped, so the next run sends it */
+  for (const r of rows) {
+    const s = settingsAskSend(r, null, true), went = await s.went;
+    if (went) sent++;
+    if (went || !s.n) db.prepare('UPDATE settings_asks SET reminded_at=? WHERE id=?').run(now(), r.id);
+  }
   return { checked: rows.length, sent };
 }
 
@@ -21621,14 +21680,16 @@ function fdServe(row, user) {
 }
 const fdSendRow = r => ({ id: r.id, findingId: r.finding_id, from: { id: r.from_id, name: r.from_name || '' }, to: { id: r.to_id, name: r.to_name || '' },
   ask: r.ask || '', status: r.status, answeredAt: r.answered_at || null, seenAt: r.seen_at || null, answerSeenAt: r.answer_seen_at || null, createdAt: r.created_at });
-function fdMailTo(u, key, vars, req) {
-  if (!u || !validEmail(u.email)) return false;
+/* fdMailSend: the send's own promise (null where there is nobody to write to), for the reminder run, which stamps
+   reminded_at only once it went (Deep Check R19-2); fdMailTo keeps its old answer for the routes */
+function fdMailSend(u, key, vars, req) {
+  if (!u || !validEmail(u.email)) return null;
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
   const url = (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : '')) + '/#intel';
-  sendEmail(u.email, tFor(L, key + '_subject', vars), `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
-    + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding');
-  return true;
+  return sendEmail(u.email, tFor(L, key + '_subject', vars), `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
+    + tFor(L, key + '_lead', vars) + '\n' + (vars.ask ? `\n"${vars.ask}"\n` : '') + (url ? `\n${url}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`, 'map finding').catch(() => null);
 }
+function fdMailTo(u, key, vars, req) { return !!fdMailSend(u, key, vars, req); }
 app.get('/api/findings', auth, (req, res) => {
   const rows = db.prepare('SELECT * FROM map_findings WHERE removed_at IS NULL ORDER BY created_at DESC LIMIT 400').all();
   const findings = rows.map(r => fdServe(r, req.user)).filter(Boolean);
@@ -21714,8 +21775,12 @@ async function runFindingAskReminders() {
   let sent = 0;
   for (const s of rows) {
     const f = db.prepare('SELECT * FROM map_findings WHERE id=? AND removed_at IS NULL').get(s.finding_id);
-    if (f && fdMailTo(db.prepare('SELECT * FROM users WHERE id=?').get(s.to_id), 'mail_fd_ask_again', { who: s.from_name || '', title: f.title, ask: s.ask }, null)) sent++;
-    db.prepare('UPDATE map_finding_sends SET reminded_at=? WHERE id=?').run(now(), s.id);
+    /* "SENT" MEANS SENT (Deep Check R19-2): counted and stamped once the reminder went; refused, it is left for the
+       next run (nobody to write to stamps it, as before) */
+    const p = f ? fdMailSend(db.prepare('SELECT * FROM users WHERE id=?').get(s.to_id), 'mail_fd_ask_again', { who: s.from_name || '', title: f.title, ask: s.ask }, null) : null;
+    const r = p ? await p : null;
+    if (p && srvMailWent(r)) sent++;
+    if (!p || srvMailWent(r)) db.prepare('UPDATE map_finding_sends SET reminded_at=? WHERE id=?').run(now(), s.id);
   }
   return { checked: rows.length, sent };
 }
@@ -27239,7 +27304,7 @@ function srvAdminsFor(folder, adminsAll) {
   const p = privateStreamsAll()[String(folder || '')];
   return psIds(p).map(id => db.prepare('SELECT * FROM users WHERE id=?').get(id)).filter(u => u && srvMayAct(u) && /.+@.+\..+/.test(String(u.email || ''))).map(u => u.email);
 }
-function runReminders() {
+async function runReminders() {
   // Share nudges go to counterparties, so they run regardless of admin setup.
   const nudged = runShareNudges();
   try { runAutoRenewals(); } catch (e) { console.warn('[hati] auto-renewal sweep failed: ' + (e && e.message)); }
@@ -27269,11 +27334,20 @@ function runReminders() {
      and the message is BUILT PER ADDRESS so each reader gets their own language
      (mk is a function of the address). fire keeps the old shape — same words to
      every admin — so the renewal blocks below are untouched. */
-  const fireTo = (rkey, addrs, mk, tag) => {
+  /* "SENT" MEANS SENT (Deep Check R19-1): the mark is taken first, so two runs never send twice; the run WAITS for
+     the answers, counts the reminder (queued) and does what rides on it (`went`: the duty's timeline, the phone, the
+     webhook) only once one address took it, and gives the mark back where the provider refused every one — the next
+     run sends it. Returns whether it was taken (the caller does nothing more with it). */
+  const pending = [];
+  const fireTo = (rkey, addrs, mk, tag, went) => {
     if (!addrs.length) return false;
-    if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) return false;
-    db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
-    addrs.forEach(a => { const m = mk(a); sendEmail(a, m.subject, m.body, tag); });
+    if (!srvOnceTake(rkey)) return false;
+    pending.push(Promise.all(addrs.map(a => { const m = mk(a); return sendEmail(a, m.subject, m.body, tag).catch(() => null); }))
+      .then(rs => {
+        if (!rs.some(srvMailWent)) { srvOnceGiveBack(rkey); return; }
+        queued++;
+        if (went) try { went(); } catch (e) { console.warn('[hati] reminder follow-on failed: ' + (e && e.message)); }
+      }));
     return true;
   };
   const fire = (rkey, subj, body, tag) =>
@@ -27366,7 +27440,7 @@ function runReminders() {
               body: `${tFor(L, 'mail_hello')},\n\n${tFor(L, 'mail_ren_line', vars)}`
                 + `\n\n${tFor(L, 'mail_ob_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}` };
           };
-          if (fireTo(`${c.id}:${expiry}:${ms}`, renewTo(who, ms).filter(a => told.includes(a)), mk, `renewal ${ms}d: ${c.name}`)) queued++;
+          fireTo(`${c.id}:${expiry}:${ms}`, renewTo(who, ms).filter(a => told.includes(a)), mk, `renewal ${ms}d: ${c.name}`);
         }
         // 2) renewal DECISION deadline (expiry minus notice period) at 14/7/1 days.
         // The notice period as signed amendments set it (R18-4: one reading, effectiveTerm's).
@@ -27389,7 +27463,7 @@ function runReminders() {
                 body: `${tFor(L, 'mail_hello')},\n\n${tFor(L, 'mail_ren_decide_line', dvars)}`
                   + `\n\n${tFor(L, 'mail_ob_open')}\n${dlink}\n\n${tFor(L, 'mail_automated_notice')}` };
             };
-            if (fireTo(`${c.id}:${ddIso}:decide:${dms}`, renewTo(who, dms).filter(a => told.includes(a)), dmk, `decision ${dms}d: ${c.name}`)) queued++;
+            fireTo(`${c.id}:${ddIso}:decide:${dms}`, renewTo(who, dms).filter(a => told.includes(a)), dmk, `decision ${dms}d: ${c.name}`);
           }
         }
       }
@@ -27449,8 +27523,8 @@ function runReminders() {
               body: `${tFor(L, 'mail_hello')},\n\n${tFor(L, 'mail_ob_held_line', vars)}`
                 + `\n\n${tFor(L, 'mail_ob_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}` };
           };
-          if (fireTo(`${c.id}:ob:${okey}:held`, to ? [to.email] : admins, held,
-            `obligation held: ${c.name}`)) queued++;
+          fireTo(`${c.id}:ob:${okey}:held`, to ? [to.email] : admins, held,
+            `obligation held: ${c.name}`);
         }
         return;
       }
@@ -27466,13 +27540,11 @@ function runReminders() {
       if (srvRemindTheirsOn() && o.remindTheirs === true && (od === 7 || od === 0) && !srvChaseShutWhy({ ...full, status: c.status })) {
         const dest = srvChaseTo(full, o.remindTo);
         const rk = `${c.id}:ob:${okey}:them${od}`;
-        if (dest && !db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rk)) {
-          db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rk, now());
-          const giveBack = () => { try { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rk); } catch (_) {} };
-          Promise.resolve().then(() => srvChaseSend(null, full.id ? full : { ...full, id: c.id }, o, dest.to, {}))
-            .then(r => { if (r && (r.sent || r.provider === 'outbox')) obRemindLog(c.id, okey, 'them' + od, dest.name || '', 'theirs'); else giveBack(); })
-            .catch(e => { giveBack(); console.warn('[hati] their reminder failed: ' + (e && e.message)); });
-          queued++;
+        if (dest && srvOnceTake(rk)) {
+          /* waited for and counted once it went (R19-1), as every reminder of this run */
+          pending.push(Promise.resolve().then(() => srvChaseSend(null, full.id ? full : { ...full, id: c.id }, o, dest.to, {}))
+            .then(r => { if (srvMailWent(r)) { queued++; obRemindLog(c.id, okey, 'them' + od, dest.name || '', 'theirs'); } else srvOnceGiveBack(rk); })
+            .catch(e => { srvOnceGiveBack(rk); console.warn('[hati] their reminder failed: ' + (e && e.message)); }));
         }
       }
       const who = obligationRecipient(o.assignee, c.folder || null);
@@ -27492,30 +27564,30 @@ function runReminders() {
               + `\n\n${tFor(L, 'mail_ob_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`,
           };
         };
-        if (od === 7 && fireTo(`${c.id}:ob:${okey}:soon`, [who.email], oMail('soon'), `obligation soon: ${c.name}`)){ queued++; obRemindLog(c.id, okey, 'soon', who.name, 'ours'); }
-        if (od === 0 && fireTo(`${c.id}:ob:${okey}:today`, [who.email], oMail('today'), `obligation today: ${c.name}`)) {
-          queued++;
-          /* a duty of yours due today is urgent on the phone (round 4), riding the mail's own dedupe */
+        if (od === 7) fireTo(`${c.id}:ob:${okey}:soon`, [who.email], oMail('soon'), `obligation soon: ${c.name}`, () => obRemindLog(c.id, okey, 'soon', who.name, 'ours'));
+        if (od === 0) fireTo(`${c.id}:ob:${okey}:today`, [who.email], oMail('today'), `obligation today: ${c.name}`, () => {
+          /* a duty of yours due today is urgent on the phone (round 4), riding the mail's own dedupe — once it went */
           pushUrgent(pushUserByEmail(who.email), 'due', full.id ? full : c, link);
           // W2-3: rides the mail's OWN dedupe, so an outside system is told
           // exactly as often as the person is — once
           webhookQueue('obligation.due', () => ({ contractId: c.id, obligationId: String(okey).slice(0, 64), due }));
           obRemindLog(c.id, okey, 'today', who.name, 'ours');
-        }
-        if (od === -1 && fireTo(`${c.id}:ob:${okey}:overdue`, [who.email], oMail('over'), `obligation overdue: ${c.name}`)){ queued++; obRemindLog(c.id, okey, 'overdue', who.name, 'ours'); }
-        if (od === -4 && fireTo(`${c.id}:ob:${okey}:escalate`, admins, oMail('esc'), `obligation escalated: ${c.name}`)) queued++;
+        });
+        if (od === -1) fireTo(`${c.id}:ob:${okey}:overdue`, [who.email], oMail('over'), `obligation overdue: ${c.name}`, () => obRemindLog(c.id, okey, 'overdue', who.name, 'ours'));
+        if (od === -4) fireTo(`${c.id}:ob:${okey}:escalate`, admins, oMail('esc'), `obligation escalated: ${c.name}`);
       } else if (od === -1 && fire(`${c.id}:ob:${okey}:overdue`,
         `Obligation overdue: ${c.name}`,
         `The obligation "${o.desc}" on "${c.name}" (${contractRef(full.id ? full : c)}) was due ${due} and is now overdue${o.assignee ? ` (assigned to ${o.assignee})` : ''}.`,
-        `obligation overdue: ${c.name}`)) queued++;
+        `obligation overdue: ${c.name}`)) { /* counted once it went (fireTo) */ }
     });
   }
-  return { checked, queued };
+  /* WAITED FOR (R19-1): the count says what went */
+  return Promise.all(pending).then(() => ({ checked, queued }));
 }
 /* The admin's own "run it now" — and since 23 Sep 2026 it runs the approval
    reminders too, and says what they did beside what the renewal sweep did. */
 app.post('/api/reminders/run', auth, admin, async (req, res) => {
-  const out = runReminders();
+  const out = await runReminders();
   let signApproval = null;
   try { signApproval = await runSignApprovalReminders(); } catch (e) { signApproval = { error: (e && e.message) || String(e) }; }
   let handover = null;
@@ -27749,8 +27821,9 @@ function movedSec(L, u, every) {
   const base = (APP_URL() || `http://localhost:${PORT}`) + '/';
   return `${tFor(L, 'mail_db_moved')}\n` + items.map(v => `  • ${v.say} ${tFor(L, 'mail_db_kept_asof', { date: v.at })}\n    ${base}#home&go=moved&card=${encodeURIComponent(v.key)}`).join('\n') + '\n\n';
 }
-function runDailyBriefs() {
+async function runDailyBriefs() {
   const day = aiToday();
+  const pending = [];
   const members = db.prepare('SELECT * FROM users').all()
     .filter(u => /.+@.+\..+/.test(String(u.email || '')));
   if (!members.length) return { day, sent: 0 };
@@ -27873,12 +27946,14 @@ function runDailyBriefs() {
       + movedSec(L, u, every)
       + keptSec(L, u)
       + `${tFor(L, K.off)}\n\n${tFor(L, 'mail_automated_notice')}`;
-    sendEmail(u.email, tFor(L, K.subject, { n: total }), body, every === 'weekly' ? 'weekly brief' : 'daily brief');
-    sent++;
+    /* "SENT" MEANS SENT (Deep Check R19-3): counted once it went; a brief the provider refused gives its day back,
+       so the next sweep that day sends it */
+    pending.push(sendEmail(u.email, tFor(L, K.subject, { n: total }), body, every === 'weekly' ? 'weekly brief' : 'daily brief')
+      .catch(() => null).then(r => { if (srvMailWent(r)) sent++; else srvOnceGiveBack(rkey); }));
   }
-  return { day, sent };
+  return Promise.all(pending).then(() => ({ day, sent }));
 }
-app.post('/api/daily-brief/run', auth, admin, (req, res) => res.json(runDailyBriefs()));
+app.post('/api/daily-brief/run', auth, admin, async (req, res) => res.json(await runDailyBriefs()));
 
 /* ---------- HaTi PREPARES THE RENEWAL NOTE OVERNIGHT (Young ruled 9 Sep 2026)
    ----------
@@ -29893,8 +29968,8 @@ function recordReminderRun(ok, errMsg) {
   setSetting('reminderHealth', h);
 }
 function reminderSweep() {
-  try { runReminders(); recordReminderRun(true); }
-  catch (e) {
+  /* async since Deep Check R19-1 (it waits for each email's answer): the same catch and note, on its promise */
+  Promise.resolve().then(runReminders).then(() => recordReminderRun(true)).catch(e => {
     const msg = (e && e.message) || String(e);
     console.warn('[reminders] sweep failed, no reminders went out this cycle:', msg);
     recordReminderRun(false, msg);
@@ -29904,7 +29979,7 @@ function reminderSweep() {
           `The automatic renewal-reminder sweep failed and no reminders went out this cycle.\n\nReason: ${msg}\n\nRenewal, notice and expiry alerts are paused until this is resolved. Check the most recently edited contract's dates.`,
           'system', 'reminder sweep failure', now());
     } catch (_) {}
-  }
+  });
   /* APPROVAL BEFORE SIGNING's own reminders ride the same timer, under their
      OWN catch and their own admin-visible note — the M-6 lesson again. Async
      (it sends mail), started and left to finish; its dedupe rows make a
@@ -29936,8 +30011,8 @@ function reminderSweep() {
      may take the other down, and its failure is recorded where an admin can
      see it — the M-6 lesson, applied on arrival rather than after the first
      silent month. */
-  try { runDailyBriefs(); }
-  catch (e) {
+  /* async since Deep Check R19-3 (it waits for each brief's answer): the same catch and note, on its promise */
+  Promise.resolve().then(runDailyBriefs).catch(e => {
     const msg = (e && e.message) || String(e);
     console.warn('[daily-brief] sweep failed, no briefs went out this cycle:', msg);
     try {
@@ -29946,7 +30021,7 @@ function reminderSweep() {
           `The daily-brief sweep failed and no briefs went out this cycle.\n\nReason: ${msg}`,
           'system', 'daily brief failure', now());
     } catch (_) {}
-  }
+  });
   /* THE RENEWAL PREPARATION AND THE STANDARDS REVIEW ON INCOMING PAPER NO
      LONGER RIDE THIS TIMER (27 Sep 2026). They are two of Copilot's agents
      now — Renewals and New paper — and run on the agents' own clock
@@ -30146,6 +30221,9 @@ async function runMonthlyReport(month, opts = {}) {
   const delivered = r => !!(r && (r.sent || outboxOnly));
   const sent = results.filter(delivered).length;
   const failed = results.filter(r => !delivered(r));
+  /* NO LETTER WENT, SO THE MONTH IS NOT DONE (Deep Check R19-4): the claim this run took is given back, so the next
+     sweep sends the month's letter (a crash mid-send still costs one letter, never doubles one) */
+  if (!claimed && results.length && !sent) srvOnceGiveBack(key);
   recordMonthlyReportRun({ lastSentMonth: month, lastSentAt: now(), lastSentTo: sent,
     /* Only a real success clears the error record. */
     lastError: failed.length ? ((failed[0] && failed[0].detail) || 'the email provider refused the message') : null,

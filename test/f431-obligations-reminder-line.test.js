@@ -57,7 +57,7 @@ function sweepDays(){
   const at = theirs.indexOf("String(o.party) !== 'theirs'");
   assert.ok(at > 0, 'runReminders keeps their side');
   const tail = theirs.slice(at);
-  const theirsDays = [...tail.matchAll(/od === (-?\d+) && fireTo\(/g)].map(x => Number(x[1]));
+  const theirsDays = [...tail.matchAll(/od === (-?\d+)(?: &&|\)) fireTo\(/g)].map(x => Number(x[1]));
   assert.ok(oursDays.length >= 3 && theirsDays.length >= 3, 'both sweeps name their days');
   return { ours: { first: Math.max(...oursDays), last: Math.min(...oursDays) },
     theirs: { first: Math.max(...theirsDays), last: Math.min(...theirsDays) } };

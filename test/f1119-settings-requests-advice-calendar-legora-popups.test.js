@@ -93,7 +93,7 @@ test('f1119 (5) calendar: one event, share', () => {
   assert.match(E, /left:item\?\{ label:i18t\('cal_ev_delete'\), attr:'id="cal-ev-del"', danger:true \}:null/, 'Delete on the left, as an ending act');
   const S = strip(fnBody(CAL, 'openCalendarShare'));
   assert.doesNotMatch(S, OLD); assert.match(S, /lgpOpen\(\{ id:'cal-share-form'/);
-  has(S, ["id:'cal-share-who'", "id:'cal-share-note'", 'id="cal-share-err"', 'id="cal-share-go"', "api('calendar/share','POST',{toId,note,lines})"]);
+  has(S, ["id:'cal-share-who'", "id:'cal-share-note'", 'id="cal-share-err"', 'id="cal-share-go"', "api('calendar/share','POST',{toId,note,lines,ids})"]);
 });
 
 test('f1119 (6) adapt filters: a paged tick list that keeps its ticks', () => {
