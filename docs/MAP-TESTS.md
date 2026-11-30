@@ -1434,3 +1434,9 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE DETAILS TAB — the paper's blanks wait for the negotiation (30 Nov 2026)
 - f1344 (pd2DetailsHtml: one line while pd2FillHeldWhy is 'open'; record details stay rows; a Viewer no button; settled = the list).
+
+## STREAM ACCESS, PEOPLE, RE-FILING — owner's decisions, item 2 (30 Nov 2026)
+- f1348-template-leaves-private-stream-admin-only (new; 7 of 9 red on origin/main 4f0c531a0): a named non-admin refused on PATCH /api/templates/:id and PUT /api/settings/templates; someone not named 404 and cannot re-file a hidden saved template by its id; a Viewer refused; an admin's move told to every named person (`tplout`), not the mover nor the unnamed; both pop-ups grey the choice (`tplStreamMoveShut`); words in both books. With f101, f102, f1118, f695, f1287 (all), f937.
+
+## SETTINGS & RULES — THE CONTROL ROOM — owner's decisions, item 8 (30 Nov 2026)
+- f1349-jambo-log-keeps-private-words (new; 3 of 5 red on origin/main 4f0c531a0): a turn that read the asker's private note or Mine document shows another admin only that it happened (`privateRead`, `withheld`); the asker reads their own words; a turn with nothing private unchanged; non-admin and Viewer 403. With f132 (F-C), f134, f1198, f1287-deep-check-r2-admin-logs-see-private.

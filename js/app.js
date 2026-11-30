@@ -3237,6 +3237,8 @@ function buildAlerts(){
       const words=n.act==='remove'?i18t(n.who&&String(n.who.id)===meId?'al_stream_remove_you':'al_stream_remove',{who,by,name:f.name})
         :n.act==='off'?i18t('al_stream_off',{by,name:f.name})
         :n.act==='reset'?i18t('al_stream_reset',{who,by,name:f.name})
+        /* a template moved out of the stream by an admin (owner, 30 Nov 2026) */
+        :n.act==='tplout'?i18t(n.to?'al_stream_tplout':'al_stream_tplout_none',{by,name:f.name,tpl:(n.tpl&&n.tpl.name)||'',to:((typeof FOLDERS==='object'&&FOLDERS&&FOLDERS[n.to])||{ name:n.to||'' }).name})
         :i18t('al_stream_self',{who,name:f.name});
       push('stream-self',null,words,()=>streamNewsSeen(n.fid,n.open!==false));
     });
