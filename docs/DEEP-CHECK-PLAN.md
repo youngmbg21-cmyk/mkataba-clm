@@ -134,7 +134,7 @@ A slip here can show one client's data to the wrong person.
 |---|---|---|---|---|
 | 20 | Upload and reading the paper | Upload, clause splitting, numbering, Word and PDF in and out | THE UPLOAD; WHAT COUNTS AS A CLAUSE; THE WORD FILE WE WRITE | ☑ 30 Nov 2026 (auto pilot, PR #1124) |
 | 21 | New agreement and templates | New agreement sheet, draft from a sentence, templates, the builder, fill forms | NEW AGREEMENT; THE TEMPLATES PAGE, THE BUILDER; THE DETAILS TAB | ☑ 30 Nov 2026 (auto pilot, PR #1126) |
-| 22 | Import and requests | Import check, requests, mailroom | THE SAP BENCHMARK, BATCH 2 | ☐ |
+| 22 | Import and requests | Import check, requests, mailroom | THE SAP BENCHMARK, BATCH 2 | ☑ 30 Nov 2026 (auto pilot, PR #1128) |
 
 ### Group 7 — Jambo
 
@@ -723,7 +723,7 @@ Not proved / left for later: the fill route asks the model for a quote and drops
   · Fresh eyes, waiting for the owner's decision: should the Details form show the words Jambo read ("…") under the box instead of "✓ Jambo: from your note"? That changes a drawn screen, so it is not built.
 - CLAUDE.md's MAP not updated: it is over the owner's 97 KB stop; the names live here and in BUGLOG.
 
-### Round 22 — Import and requests (found 30 Nov 2026, auto pilot)
+### Round 22 — Import and requests (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #1128)
 Found R22-1 … R22-10. Tests in test/f1329-deep-check-r22-import-requests-server.test.js and test/f1330-deep-check-r22-import-page.test.js, each failing on today's code (origin/main ca0b2730b). Details in BUGLOG.md, "Deep Check round 22 — found, not yet fixed".
 THE PROMISES: Import, the Mailroom and a request's attachments hold the upload's promises — ONE reader's questions (an old .doc, a Word file that cannot be opened and text that is not text are refused or dropped in words, never filed as an empty shell; Word markup read as accepted is said on the trail; a scan is read by OCR and capped; a cut is said); a file the store refuses files nothing and says why; every file is held to the one storage ceiling; a file is judged by its bytes, not by the label it came with; a limit is said, never a silent trim (a batch's files, a mail's attachments, a request's files, a quoted paragraph); Import files only into a stream the importer may open and the workspace has, by ONE reading (migFolderFor); the name comes off the file by the one reader (fileTitleOf / srvFileTitleOf) and a typed name is never rewritten; a Viewer imports nothing and decides no request (they may ask, with files); a request's files go back only to its asker or an editor in its stream and never run as a page of ours; a request names only a contract that exists and that the person naming it may open; what arrives is cleaned on the way in; Import speaks both languages and every confirmation is said.
 How it was hunted: Import's batch (migProcessFiles, migResolveDuplicate, migBuildAndSave, migFolderFor, the manifest and the review sheet) read against the upload's reader (uploadReadFile, submitUpload) and round 20's fixes; the server's import reader (POST /api/import/read, runImportQueue); the Mailroom (POST /api/mailroom) against the file store's rules (POST /api/files, STORAGE_MAX_BYTES, docSafeMime) and the name reader; Requests (POST/GET/PATCH /api/intake, GET …/files/:fid, intakeFilesRead, the raised and decided mails, intakeClaimDraft) against the storage ceiling, the stream wall and "drafted names its contract".
