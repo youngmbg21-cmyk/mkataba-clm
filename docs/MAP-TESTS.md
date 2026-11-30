@@ -1426,3 +1426,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## RISKS TO LOOK AT — redlined is not agreed (30 Nov 2026)
 - f1342 (one reading `pd2MetOf`; Clean standards `pd2StdNotes` via `pd2StdRedlineOf`; groups' badge and ring/tick; `pd2RowOfNode`; Clauses tab words); f1037, f1241, f1224, f1042, f1285.
+
+## THE DETAILS TAB — the paper's blanks wait for the negotiation (30 Nov 2026)
+- f1343 (pd2DetailsHtml: one line while pd2FillHeldWhy is 'open'; record details stay rows; a Viewer no button; settled = the list).
