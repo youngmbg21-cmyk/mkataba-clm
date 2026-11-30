@@ -12414,7 +12414,8 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
      stood on the list; a call without one is a read of its own — a contract read on arrival is 'arrival' */
   /* A READ THROWN AWAY WHILE THIS BATCH WAS STILL WITH JAMBO leaves nothing behind: what this batch wrote goes, and no
      record is written (the browser had already been told it was gone) */
-  const runGone = b.run && typeof b.run === 'object' && COLUMN_RUNS_DROPPED.has(String(b.run.id || ''));
+  const runGone = b.run && typeof b.run === 'object' && COLUMN_RUNS_DROPPED.has(String(b.run.id || ''))
+    && COLUMN_RUNS_DROPPED.get(String(b.run.id || '')).by === String(req.user.id);   /* only the starter's own batches (R24-2) */
   if (runGone) colThrowAway(asks.map(a => a.id), ids, runStart);
   const run = runGone ? null : colRunRecord(req, b.run, asks, b.pack, ids.filter(id => !failed.some(f => f.id === id && f.why === 'notFound')), calls, cached, runStart);
   const out = { ask: colAskOut(first), answers: byAsk[first.id], asks: asks.map(colAskOut), byAsk, calls, cached, run,
@@ -12427,14 +12428,19 @@ const COLUMN_RUN_ID = /^cr_[a-z0-9]{6,40}$/;
 const COLUMN_RUNS_DROPPED = new Map();
 function colRunRecord(req, run, asks, packId, ids, calls, cached, startedAt) {
   const r = (run && typeof run === 'object') ? run : {};
-  const id = COLUMN_RUN_ID.test(String(r.id || '')) ? String(r.id) : 'cr_' + crypto.randomBytes(8).toString('hex');
+  let id = COLUMN_RUN_ID.test(String(r.id || '')) ? String(r.id) : 'cr_' + crypto.randomBytes(8).toString('hex');
   const kind = r.id ? 'press' : (ids.length === 1 ? 'arrival' : 'press');
   const at = now();
   const num = v => (Number.isInteger(Number(v)) && Number(v) > 0) ? Number(v) : null;
   /* where it was asked: folder keys (or 'all'), each a short plain word, never more than the company has */
   const where = Array.isArray(r.where) ? [...new Set(r.where.map(String).filter(w => /^[A-Za-z0-9_-]{1,40}$/.test(w)))].slice(0, 40) : null;
   const of = num(r.of);
-  const prev = db.prepare('SELECT * FROM column_reads WHERE id=?').get(id);
+  let prev = db.prepare('SELECT * FROM column_reads WHERE id=?').get(id);
+  /* A READ'S RECORD IS ITS STARTER'S (Deep Check R24-2): every read's id is listed to everyone (GET /api/columns/reads),
+     so a batch carrying another person's read id is never merged into their record — it is a read of its own, by
+     whoever pressed it; else the record would say they read contracts they never did, and their throw-away would take
+     this person's answers with it */
+  if (prev && String(prev.by_id || '') !== String(req.user.id)) { id = 'cr_' + crypto.randomBytes(8).toString('hex'); prev = null; }
   if (prev) {
     let had = []; try { had = JSON.parse(prev.ids) || []; } catch (_) { had = []; }
     const all = [...new Set(had.concat(ids))];
@@ -12455,6 +12461,9 @@ function colRunRecord(req, run, asks, packId, ids, calls, cached, startedAt) {
 app.post('/api/columns/reads/:id/stop', auth, editor, (req, res) => {
   const id = String(req.params.id || '');
   if (!COLUMN_RUN_ID.test(id)) return res.status(404).json({ error: 'No such read' });
+  /* the starter's, or an admin's — as throwing it away is (Deep Check R24-2) */
+  const r = db.prepare('SELECT by_id FROM column_reads WHERE id=?').get(id);
+  if (r && String(r.by_id || '') !== String(req.user.id) && req.user.role !== 'admin') return res.status(403).json({ error: 'Only the person who started this read, or an admin, may stop it' });
   db.prepare('UPDATE column_reads SET stopped=1, last_at=? WHERE id=?').run(now(), id);
   res.json({ ok: true });
 });
@@ -12468,8 +12477,8 @@ app.delete('/api/columns/reads/:id', auth, editor, (req, res) => {
   const r = db.prepare('SELECT * FROM column_reads WHERE id=?').get(id);
   if (r && String(r.by_id || '') !== String(req.user.id) && req.user.role !== 'admin') return res.status(403).json({ error: 'Only the person who started this read, or an admin, may throw it away' });
   /* a batch still with Jambo finds this mark when it ends (an hour is far longer than any batch) */
-  const t = Date.now(); for (const [k, v] of COLUMN_RUNS_DROPPED) if (t - v > 3600000) COLUMN_RUNS_DROPPED.delete(k);
-  COLUMN_RUNS_DROPPED.set(id, t);
+  const t = Date.now(); for (const [k, v] of COLUMN_RUNS_DROPPED) if (t - v.t > 3600000) COLUMN_RUNS_DROPPED.delete(k);
+  COLUMN_RUNS_DROPPED.set(id, { t, by: String(r ? (r.by_id || '') : req.user.id) });
   if (!r) return res.json({ ok: true, answers: 0, asks: [] });
   let askIds = [], ids = []; try { askIds = JSON.parse(r.ask_ids) || []; } catch (_) { askIds = []; } try { ids = JSON.parse(r.ids) || []; } catch (_) { ids = []; }
   const out = colThrowAway(askIds, ids, r.started_at, id);
@@ -21611,8 +21620,13 @@ app.get('/api/jambo/unplaced', auth, (req, res) => {
   jamboUnplacedSweep();
   const all = db.prepare('SELECT COUNT(*) n FROM jambo_unplaced').get().n;
   const week = db.prepare('SELECT COUNT(*) n FROM jambo_unplaced WHERE at >= ?').get(new Date(Date.now() - 7 * 864e5).toISOString()).n;
-  const rows = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC LIMIT ?').all(JAMBO_UNPLACED_MAX);
-  res.json({ rows: rows.map(jbUnplacedRow), total: all, week, more: Math.max(0, all - rows.length), days: JAMBO_UNPLACED_DAYS });
+  const got = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC LIMIT ?').all(JAMBO_UNPLACED_MAX);
+  /* A PRIVATE STREAM IS SEEN BY THE PEOPLE IT NAMES, ADMINS TOO (Deep Check R24-1, the R2-5 wall of the outbox and
+     Jambo's question log): a row whose words or reference name a contract outside this admin's walls is held back,
+     and COUNTED (`hidden`), never silently cut */
+  const marks = outsideMarksFor(req.user);
+  const rows = got.filter(r => !namesOutside(marks, r.text, r.ref));
+  res.json({ rows: rows.map(jbUnplacedRow), total: all, week, more: Math.max(0, all - got.length), hidden: got.length - rows.length, days: JAMBO_UNPLACED_DAYS });
 });
 /* "Fine": nothing to teach — the row goes */
 app.delete('/api/jambo/unplaced/:id', auth, (req, res) => {

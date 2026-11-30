@@ -2198,6 +2198,12 @@ function caCmdChangedHtml(items, mark, sinceIso, capped, chips, ownLead, movesNo
    seen does. Dates moved and Stage are compared with the mark's snapshot, so they are counted on Since last seen only;
    another period says so in one line (History does not record them). A count over the read cap is said "N+". */
 const CA_CHG_PERIODS = ['seen', 7, 30, 90];
+/* THE READER'S OWN DAY (Deep Check R24-3; todayISO's rule): a day said from a moment is the local one, never
+   toISOString's UTC day — after midnight in Nairobi that was still yesterday, in New York's evening already tomorrow */
+function caCmdLocalDay(d){
+  const x = d || new Date();
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
 function caCmdChgStart(S, p){
   if (p === 'seen') return Date.parse(S.mark ? S.mark.at : new Date(Date.now() - CA_CHANGED_DAYS * 864e5).toISOString());
   if (typeof p === 'number') return Date.now() - p * 864e5;
@@ -2232,7 +2238,7 @@ function caCmdChgChipsHtml(S){
   return `<div class="ca-chg-chips" role="group" aria-label="${_caE(_caT('ca_chg_range'))}">`
     + list.map(p => chip(p, p === 'seen' ? _caT('ca_chg_p_seen') : _caT('ca_chg_p_days', { d: p }))).join('')
     + (day ? chip(day, _caT('ca_chg_p_since', { day: caCmdChgDay(day) })) : '')
-    + (S.picking ? `<input type="date" class="ca-chg-day" data-ca-chg-day max="${_caE(new Date().toISOString().slice(0, 10))}" aria-label="${_caE(_caT('ca_chg_p_pick'))}">`
+    + (S.picking ? `<input type="date" class="ca-chg-day" data-ca-chg-day max="${_caE(caCmdLocalDay())}" aria-label="${_caE(_caT('ca_chg_p_pick'))}">`
       : `<button type="button" class="ca-chg-chip" data-ca-chg-pick>${_caE(_caT('ca_chg_p_pick'))}</button>`)
     + `</div>`;
 }
@@ -2254,12 +2260,12 @@ function caCmdChgPeriodOf(text){
   if ((m = /\b(?:last|past|senaste)\s+(\d{1,3})\s*(day|days|dagar|dagarna|week|weeks|veckor|veckorna|month|months|månader|månaderna)\b/.exec(t))){
     const k = m[2][0] === 'd' ? 1 : (m[2][0] === 'w' || m[2][0] === 'v') ? 7 : 30; return Math.max(1, Math.min(366, Number(m[1]) * k)); }
   if ((m = /^\/(?:changed|ändrat)\s+(\d{1,3})\b/.exec(t))) return Math.max(1, Math.min(366, Number(m[1])));
-  if (/\b(today|idag|i dag)\b/.test(t)) return new Date().toISOString().slice(0, 10);
-  if (/\b(yesterday|igår|i går)\b/.test(t)){ const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); }
-  if (/\b(this week|denna vecka|den här veckan)\b/.test(t)){ const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
+  if (/\b(today|idag|i dag)\b/.test(t)) return caCmdLocalDay();
+  if (/\b(yesterday|igår|i går)\b/.test(t)){ const d = new Date(); d.setDate(d.getDate() - 1); return caCmdLocalDay(d); }
+  if (/\b(this week|denna vecka|den här veckan)\b/.test(t)){ const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return caCmdLocalDay(d); }
   const WD = [['monday', 'måndag'], ['tuesday', 'tisdag'], ['wednesday', 'onsdag'], ['thursday', 'torsdag'], ['friday', 'fredag'], ['saturday', 'lördag'], ['sunday', 'söndag']];
   for (let i = 0; i < 7; i++) if (new RegExp('\\b(?:since|sedan|sen)\\s+(?:last\\s+|i\\s+)?(' + WD[i].join('|') + ')s?\\b').test(t)){
-    const d = new Date(), back = ((d.getDay() + 6) % 7 - i + 7) % 7 || 7; d.setDate(d.getDate() - back); return d.toISOString().slice(0, 10); }
+    const d = new Date(), back = ((d.getDay() + 6) % 7 - i + 7) % 7 || 7; d.setDate(d.getDate() - back); return caCmdLocalDay(d); }
   const MO = ['jan', 'feb', 'mar', 'apr', 'ma[jy]', 'jun', 'jul', 'aug', 'sep', 'o[ck]t', 'nov', 'dec'];
   const mo = s => MO.findIndex(x => new RegExp('^' + x).test(s));
   const day = (dd, mi) => { if (mi < 0 || !(dd >= 1 && dd <= 31)) return null; const n = new Date(); let y = n.getFullYear(); if (new Date(y, mi, dd) > n) y--; return new Date(Date.UTC(y, mi, dd)).toISOString().slice(0, 10); };
@@ -2585,6 +2591,9 @@ function caCmdPrepHtml(c, R, host){
   const gave = g => `<button type="button" class="ca-cmd-row is-press" data-ca-cmd-go="clause" data-cid="${_caE(c.id)}" data-clause="${_caE(g.clauseId)}">`
     + `<span class="ca-cmd-g"><b>${_caE(g.line)}</b><small>${_caE([g.clause, g.round ? _caT('ca_prep_round', { n: g.round }) : ''].filter(Boolean).join(' · '))}</small></span></button>`;
   const ours = R.ours || [];
+  /* A DEAD BUTTON NEVER WEARS A LIVE ONE'S CLOTHES (Deep Check R24-4): sharing is the Send screen, which a Viewer may not
+     use (openShareModal asks mayActOn), so for them it is drawn grey with the reason */
+  const shareShut = typeof window.mayActOn === 'function' && !window.mayActOn(c);
   const mine = o => `<button type="button" class="ca-cmd-row is-press" data-ca-cmd-go="clause" data-cid="${_caE(c.id)}" data-clause="${_caE(o.clauseId)}" title="${_caE(o.say)}">`
     + `<span class="ca-cmd-g"><b>${_caE(o.clause)}</b><small>${_caE(o.say)}</small></span><span class="ca-cmd-bd is-${o.sent ? 'grey' : 'amber'}">${_caE(_caT(o.sent ? 'ca_prep_our_sent' : 'ca_prep_our_unsent'))}</span></button>`;
   return `<div class="ca-cmd-turn is-prep"><p><b>${_caE(head)}</b> ${_caE(sum)}</p>`
@@ -2596,7 +2605,7 @@ function caCmdPrepHtml(c, R, host){
     + (R.given.length ? `<div class="ca-cmd-rows">${R.given.map(gave).join('')}</div>` : `<p class="ca-cmd-more">${_caE(_caT('ca_prep_gave_none'))}</p>`)
     + `</div><div><h4 class="ca-cmd-h">${_caE(_caT('ca_prep_trades'))}</h4><p class="ca-cmd-more">${_caE(_caT('ca_prep_trades_say'))}</p>`
     + `<button type="button" class="ca-cmd-seen" data-ca-cmd-go="trades" data-cid="${_caE(c.id)}" data-host="${_caE(host)}"${R.open.length ? '' : ` disabled title="${_caE(_caT('ca_prep_open_none'))}"`}>${_caE(_caT('ca_prep_trades_go'))}</button></div></div>`
-    + `<div class="ca-cmd-bar"><button type="button" class="ca-cmd-seen" data-ca-cmd-go="prep-share" data-cid="${_caE(c.id)}">${_caE(_caT('ca_prep_share'))}</button>`
+    + `<div class="ca-cmd-bar"><button type="button" class="ca-cmd-seen" data-ca-cmd-go="prep-share" data-cid="${_caE(c.id)}"${shareShut ? ` disabled title="${_caE(_caT('viewer_reads_only'))}"` : ''}>${_caE(_caT('ca_prep_share'))}</button>`
     + `<button type="button" class="ca-cmd-seen is-ink" data-ca-cmd-go="prep-print" data-cid="${_caE(c.id)}">${_caE(_caT('ca_prep_print'))}</button></div>`
     + `<p class="ca-cmd-from">${_caE(_caT('ca_prep_from', { ref, n: R.rounds, who }))}</p></div>`;
 }

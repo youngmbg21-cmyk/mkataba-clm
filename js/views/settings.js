@@ -6729,8 +6729,8 @@ function stLessonsPaint(){
   };
   const rows=L.rows||[];
   host.innerHTML=rows.length
-    ? `<p class="st-note" style="margin:0 0 8px">${esc(i18tn('st_lessons_week',L.week||0,{ n:L.week||0, days:L.days||90 }))}${L.more?' · '+esc(i18tn('st_lessons_more',L.more,{ n:L.more })):''}</p>${head}${rows.map(row).join('')}`
-    : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_empty'))}</p>`;
+    ? `<p class="st-note" style="margin:0 0 8px">${esc(i18tn('st_lessons_week',L.week||0,{ n:L.week||0, days:L.days||90 }))}${L.more?' · '+esc(i18tn('st_lessons_more',L.more,{ n:L.more })):''}${Number(L.hidden)>0?' · '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}</p>${head}${rows.map(row).join('')}`
+    : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_empty'))}${Number(L.hidden)>0?' '+esc(i18t('set_outbox_hidden',{ n:Number(L.hidden) })):''}</p>`;
   if(taught) taught.innerHTML=(L.taught||[]).length
     ? (L.taught||[]).map(t=>`<div class="st-ls-r st-ls-t"><b class="st-ls-said">“${esc(t.phrase)}”</b><span>${esc(i18t('st_lessons_goes',{ page:stLessonPlaceLabel(t.place) }))}</span><span class="st-note" style="margin:0">${esc(t.by||'')}</span><span class="st-ls-acts"><button data-ls-forget="${esc(t.phrase)}" style="${ST_BTN2}">${esc(i18t('st_words_remove'))}</button></span></div>`).join('')
     : `<p class="st-note" style="margin:0">${esc(i18t('st_lessons_taught_none'))}</p>`;
