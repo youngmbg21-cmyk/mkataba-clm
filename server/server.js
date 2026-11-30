@@ -32,7 +32,7 @@ const { dpPage, dsShownOf } = require('../js/dealstands.js');
 const { STRINGS: I18N_STRINGS, I18N_DEFAULT } = require('../js/i18n.js');
 /* The graph's `where` predicate, one for both hosts (Copilot audit phase 4). */
 const { graphWhereHit } = require('../js/graphwhere.js');
-const { stdDraftClean, stdChangeApply, stdBookKeys, stdGoverned, STD_CHANGES_KEEP, STD_CHANGE_WHY_MAX } = require('../js/stdladder.js');
+const { stdDraftClean, stdChangeApply, stdBookKeys, stdGoverned, stdUnstamped, STD_CHANGES_KEEP, STD_CHANGE_WHY_MAX } = require('../js/stdladder.js');
 const { HS_KINDS, HS_MAX, hsTerms, hsRoot, hsNearest, hsPassages } = require('../js/hatisearch.js');
 /* THE HANDBOOK, READ BY JAMBO (owner, 26 Oct 2026: "the goal is to have jambo be the cure to all question related
    to the platform … across HaTi, not just the handbook"): the browser's own book (js/handbook.js), one copy,
@@ -2627,6 +2627,17 @@ function srvCheckFactsGuard(prev, c, user) {
       if (!u || !srvMayAct(u)) return was;
       return { ...next, to: { id: to, name: String(u.name || '') }, by: String((user && user.name) || ''), byId: String((user && user.id) || '') };
     };
+    /* A REFUSAL NAMES WHO GAVE IT TOO, and an escalated departure is refused only by who may decide it (Deep Check
+       R16-2; the page's ldDepRun asks signCheckMayAccept): an admin, somebody an admin named to decide on our
+       standards (stdDecides), or the colleague it was escalated to. A refusal by anyone else keeps what stood. Taking
+       a refusal back puts the departure on the deciders' pile again, so it stays open to every editor. */
+    const refOf = (next, was, v) => {
+      if (same(next, was)) return was;
+      if (!(next && next.at)) return undefined;
+      const to = v && v.escalation && v.escalation.to && v.escalation.to.id != null ? String(v.escalation.to.id) : '';
+      if (v && v.escalate && !stdDecides(user) && !(to && to === String((user && user.id) || ''))) return was;
+      return stampOf(next);
+    };
     const sameRun = !!pp && !!runOf(cp) && runOf(cp) === runOf(pp) && String(cp.key || '') === String(pp.key || '');
     if (sameRun) {
       c.playbook = { ...cp, srvBasis: pp.srvBasis || basisNow, verdicts: pp.verdicts.map((was, i) => {
@@ -2636,6 +2647,8 @@ function srvCheckFactsGuard(prev, c, user) {
         const esc = escOf(out.escalation, was.escalation);
         if (esc) out.escalation = esc; else delete out.escalation;
         if (!same(out.accepted, was.accepted)) { if (out.accepted && out.accepted.at) out.accepted = stampOf(out.accepted); else delete out.accepted; }
+        const ref = refOf(out.refused, was.refused, out);
+        if (ref) out.refused = ref; else delete out.refused;
         return out;
       }) };
     } else {
@@ -2655,6 +2668,8 @@ function srvCheckFactsGuard(prev, c, user) {
         const esc = escOf(out.escalation || wasEsc, wasEsc);
         if (esc) out.escalation = esc; else delete out.escalation;
         if (out.accepted && !same(out.accepted, was && isDep(was) ? was.accepted : undefined)) out.accepted = stampOf(out.accepted);
+        const ref = refOf(out.refused, was && isDep(was) ? was.refused : undefined, out);
+        if (ref) out.refused = ref; else delete out.refused;
         return out;
       });
       if (keepDeps) for (const q of queues.values()) for (const was of q) if (isDep(was)) verdicts.push(was);
@@ -8120,7 +8135,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (stdGoverned(stored.clauseLibrary)){
     incoming.clauseLibrary = stored.clauseLibrary;
     if ('playbook' in stored) incoming.playbook = stored.playbook; else delete incoming.playbook;
-  }
+  } else if (Array.isArray(incoming.clauseLibrary)) incoming.clauseLibrary = stdUnstamped(incoming.clauseLibrary);   // R16-8: no approval nobody gave
   if ('standardChanges' in stored) incoming.standardChanges = stored.standardChanges; else delete incoming.standardChanges;
   /* the look's history and its waiting change are their own routes' (round 6), never a settings blob's */
   if ('lookChanges' in stored) incoming.lookChanges = stored.lookChanges; else delete incoming.lookChanges;
@@ -8140,7 +8155,8 @@ app.post('/api/standards/changes', auth, (req, res) => {
   if (!['admin', 'legal'].includes(req.user.role)) return res.status(403).json({ error: 'Only an admin or Legal may change a position.' });
   const b = req.body || {};
   const stored = getSetting('appSettings') || {};
-  const base = (!Array.isArray(stored.clauseLibrary) && Array.isArray(b.baseLibrary)) ? b.baseLibrary.slice(0, 200) : null;
+  /* the starting book is taken without approval stamps (Deep Check R16-8): only a yes on this route writes them */
+  const base = (!Array.isArray(stored.clauseLibrary) && Array.isArray(b.baseLibrary)) ? stdUnstamped(b.baseLibrary.slice(0, 200)) : null;
   const basePb = (!(stored.playbook && typeof stored.playbook === 'object') && b.basePlaybook && typeof b.basePlaybook === 'object') ? b.basePlaybook : null;
   const pb = stored.playbook || basePb || {};
   const lib = Array.isArray(stored.clauseLibrary) ? stored.clauseLibrary : (base || []);
@@ -8151,7 +8167,10 @@ app.post('/api/standards/changes', auth, (req, res) => {
   if (!clauseId && lib.some(c => c && String(c.category || '').toLowerCase() === draft.category.toLowerCase()))
     return res.status(409).json({ error: 'A position for this topic is already here. Change that one instead.', already: true });
   const all = stdChangesOf(stored);
-  const other = all.find(c => c.state === 'waiting' && clauseId && c.clauseId === clauseId && String(c.byId) !== String(req.user.id));
+  /* ONE STANDARD PER TOPIC (Deep Check R16-6): a colleague's NEW standard for the same topic waiting is said, as one on
+     the same standard is */
+  const other = all.find(c => c.state === 'waiting' && String(c.byId) !== String(req.user.id) && (clauseId ? c.clauseId === clauseId
+    : (!c.clauseId && c.draft && String(c.draft.category || '').toLowerCase() === draft.category.toLowerCase())));
   if (other) return res.status(409).json({ error: `A change by ${other.by || 'a colleague'} is already waiting on this standard. It must be decided first.`, waitingBy: other.by || '' });
   const kept = all.filter(c => !(c.state === 'waiting' && String(c.byId) === String(req.user.id) && (clauseId ? c.clauseId === clauseId : (!c.clauseId && c.draft && c.draft.category.toLowerCase() === draft.category.toLowerCase()))));
   const ch = { id: 'sc-' + crypto.randomBytes(6).toString('hex'), clauseId, draft, why: String(b.why || '').replace(/\s+/g, ' ').trim().slice(0, STD_CHANGE_WHY_MAX),
@@ -8170,13 +8189,19 @@ app.post('/api/standards/changes/:id/decide', auth, (req, res) => {
   if (!ch || ch.state !== 'waiting') return res.status(404).json({ error: 'This change has already been decided or withdrawn.' });
   if (String(ch.byId) === String(req.user.id)) return res.status(409).json({ error: 'You proposed this change, so somebody else must decide it.', own: true });
   const yes = !!(req.body || {}).yes;
+  /* A NO NEEDS ITS REASON (Deep Check R16-5; the page asks it, the proposer reads it on the bell) */
+  if (!yes && !String((req.body || {}).why || '').replace(/\s+/g, ' ').trim()) return res.status(400).json({ error: 'Say why you are refusing this change. The person who proposed it reads your reason.' });
+  /* ONE STANDARD PER TOPIC (Deep Check R16-6): a new standard for a topic the library holds by now is not added twice */
+  const libNow = Array.isArray(stored.clauseLibrary) ? stored.clauseLibrary : (ch.baseLibrary || []);
+  if (yes && !ch.clauseId && ch.draft && libNow.some(c => c && String(c.category || '').toLowerCase() === String(ch.draft.category || '').toLowerCase()))
+    return res.status(409).json({ error: 'A position for this topic is already here. Refuse this one and change that one instead.', already: true });
   const at = new Date().toISOString();
   const done = { ...ch, state: yes ? 'approved' : 'refused', decidedById: String(req.user.id), decidedBy: req.user.name || req.user.email || '', decidedAt: at,
     decidedWhy: String((req.body || {}).why || '').replace(/\s+/g, ' ').trim().slice(0, STD_CHANGE_WHY_MAX) };
   delete done.baseLibrary; delete done.basePlaybook;
   let out = { ...stored, standardChanges: all.map(c => c.id === ch.id ? done : c) };
   if (yes){
-    const lib = Array.isArray(stored.clauseLibrary) ? stored.clauseLibrary : (ch.baseLibrary || []);
+    const lib = Array.isArray(stored.clauseLibrary) ? stored.clauseLibrary : stdUnstamped(ch.baseLibrary || []);
     const pb = (stored.playbook && typeof stored.playbook === 'object') ? stored.playbook : (ch.basePlaybook || {});
     const r = stdChangeApply(lib, pb, ch, done.decidedBy, at);
     out = { ...out, clauseLibrary: r.lib, playbook: r.pb };
@@ -27890,6 +27915,8 @@ async function runPlaybookPrep() {
       if (!fresh) { bump('failed'); continue; }
       let cur = {}; try { cur = JSON.parse(fresh.json) || {}; } catch (_) { bump('failed'); continue; }
       if (isExecutedRow(cur)) { bump('executed'); continue; }
+      /* A CHECK A PERSON KEPT WHILE THE MODEL WAS THINKING STANDS (Deep Check R16-1; the book reader's own rule) */
+      if (cur.playbook && Array.isArray(cur.playbook.verdicts) && cur.playbook.verdicts.length) { bump('done'); continue; }
       cur.playbook = { key: pkey, label: resolved.label, verdicts: srvInParentVerdicts(cur, res.verdicts), source: 'ai', overnight: true, at: now() };
       cur.audit = (Array.isArray(cur.audit) ? cur.audit : []).concat([{ at: now(), user: 'HaTi', action: 'Playbook',
         detail: `Playbook review prepared overnight — ${res.verdicts.length} position${res.verdicts.length === 1 ? '' : 's'} checked (Jambo-assisted), charged to ${owner.name || owner.id}` }]);

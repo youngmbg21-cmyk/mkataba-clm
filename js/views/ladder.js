@@ -84,6 +84,9 @@ function ldBookOnly(lib, pb){
   }
   return [...out.values()];
 }
+function ldTplApproved(c, v){
+  try { return typeof window.sgTplApproval === 'function' && !!window.sgTplApproval(c, v, (state && state.tplApprovals) || []); } catch (_){ return false; }
+}
 function ldStandards(){
   const pb = playbook() || {};
   const lib = clauseLibrary() || [];
@@ -91,8 +94,10 @@ function ldStandards(){
     const place = stdPlaceOf(cl, pb);
     const vs = ldVerdictsOf(cl);
     const holds = vs.filter(x => ['aligned', 'ok'].includes(x.v.status)).length;
-    const allowed = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && x.v.accepted).length;
-    const open = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && !x.v.accepted && !x.v.refused && !LD_SIGNED.includes(x.c.status));
+    /* APPROVED FOR THE WHOLE TEMPLATE IS ALLOWED (Deep Check R16-3): the signing check's own reading (sgTplApproval), so
+       a departure it settles leaves the deciders' pile and the count, as the card and signing read it */
+    const allowed = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && (x.v.accepted || ldTplApproved(x.c, x.v))).length;
+    const open = vs.filter(x => (x.v.status === 'deviation' || x.v.status === 'missing') && !x.v.accepted && !x.v.refused && !ldTplApproved(x.c, x.v) && !LD_SIGNED.includes(x.c.status));
     const gov = stdGovOf(cl);
     const soon = gov.reviewNext && gov.reviewNext <= ldAddDays(ldToday(), LD_REVIEW_SOON_DAYS);
     return { cl, id: String(cl.id), bookOnly: !!cl._bookOnly, name: cl.name || cl.category || '', topic: cl.category || cl.name || '', ladder: stdLadderOf(cl), gov, place,
@@ -210,7 +215,7 @@ function ld6DepRows(rows){
   const out = [];
   rows.forEach(r => ldVerdictsOf(r.cl).forEach(x => {
     const off = x.v.status === 'deviation' || x.v.status === 'missing'; if (!off || x.v.refused) return;
-    const allowed = !!x.v.accepted, open = !allowed && !LD_SIGNED.includes(x.c.status);
+    const allowed = !!x.v.accepted || ldTplApproved(x.c, x.v), open = !allowed && !LD_SIGNED.includes(x.c.status);
     if (!allowed && !open) return;
     out.push({ key:'dep:' + x.c.id + ':' + x.i, r, x, allowed });
   }));

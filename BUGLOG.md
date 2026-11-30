@@ -23619,3 +23619,17 @@ Playbook, standards and risks. Each has a test in test/ (f1314-deep-check-r16-*)
 - R16-6 (Small): two new standards for the same topic could both wait and both be approved. Fix: a second one is refused while one waits, and approving one for a topic the library already holds is refused.
 - R16-7 (Small): the Board said "Meets our playbook" of a check that did not ask every standard. Fix: "meets" only for a check that asked every standard.
 - R16-8 (Medium): "approved by" stamps could be written by a proposal's starting list of standards or an admin's settings save, naming someone who never approved. Fix: only the decide route writes those stamps.
+
+## Deep Check round 16 — fixed (30 Nov 2026, "Deep Check: fix round 16", auto pilot)
+- Fixed R16-1: the overnight standards check no longer writes over a check a person kept while it was running.
+- Fixed R16-2: a refused departure now shows the name of the person who really refused it, and an escalated departure can only be refused by an admin, someone named to decide, or the colleague it was sent to.
+- Fixed R16-3: a departure approved for the whole template now leaves the Approvals list and the Playbook page's "to decide" count, and shows as allowed.
+- Fixed R16-4: an approval for the whole template covers the template's own wording only; a contract whose clause was changed asks again.
+- Fixed R16-5: refusing a change to a standard needs a reason on the server too.
+- Fixed R16-6: only one new standard per topic can wait or be approved.
+- Fixed R16-7: the Board says "Meets our playbook" only when every standard was checked.
+- Fixed R16-8: "approved by" and the version of a standard are written only when someone really approves it.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 16)
+- R16-4: approvals already given for a whole template (before today) no longer match and will be asked again, because they did not record the wording. Other option: let old approvals keep matching by topic. Undo: drop the wording part of the template approval key (sgTplKey).
+- R16-7: a check that missed some standards and found nothing wrong is shown as "Not checked". Other option: a new "Partly checked" label. Undo: return 'met' at the end of hbStdStateOf.
+- R16-2: anyone who may edit can still take a refusal back (the departure then waits for a decision again). Other option: only deciders take it back. Undo: remove refOf in srvCheckFactsGuard.

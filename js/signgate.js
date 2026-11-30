@@ -74,13 +74,19 @@ function sgAcceptedProperly(v, isAdmin){
 /* ---- APPROVED ONCE FOR THE WHOLE TEMPLATE (the Dossier L+S, step 3; owner's pick "Yes, once per template", 23 Nov 2026) ----
    An admin, or someone an admin named to decide on the Playbook, may approve a departure of OUR template once: every
    contract drawn from that template, at that template version, departing from that same position, is settled by it.
-   The key carries the template, its version and the position's own words, so a new template version or a changed
+   The key carries the template, its version, the position's own words and the departing words on the paper, so a new template version or a changed
    Playbook position LAPSES it (the key no longer matches). The list lives on the server (settings 'tplApprovals'),
    written by POST /api/templates/departure-approvals only; both hosts read it through this one key. */
 function sgHash(s){ let h = 5381; const t = String(s || ''); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+/* THE TEMPLATE'S OWN WORDS (Deep Check R16-4): the key carries the departing words on the paper too (sgTplWords — case,
+   spacing and punctuation aside), so a contract from the template whose clause was redlined into something else is a
+   departure nobody approved and asks again. A missing clause has no words, and its approval covers every contract
+   from that version missing it. An approval kept before this carried no words and no longer matches (it asks again). */
+function sgTplWords(q){ return String(q || '').toLowerCase().replace(/[\u201c\u201d"'\u2018\u2019.,;:!?()\[\]]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function sgTplKey(c, v){
   if (!c || !c.template || !v || c.source === 'upload' || c.upload) return '';
-  return [String(c.template), String(c.templateVersion || ''), String(v.category || '').trim().toLowerCase(), sgHash(String(v.position || '').replace(/\s+/g, ' ').trim())].join('|');
+  return [String(c.template), String(c.templateVersion || ''), String(v.category || '').trim().toLowerCase(), sgHash(String(v.position || '').replace(/\s+/g, ' ').trim()),
+    sgHash(sgTplWords(v.quote))].join('|');
 }
 function sgTplApproval(c, v, list){ const k = sgTplKey(c, v); return k ? ((Array.isArray(list) ? list : []).find(a => a && a.key === k) || null) : null; }
 function sgDepartureSettled(v, isAdmin){
@@ -165,6 +171,6 @@ function sgHolds(c, opts){
 }
 
 const SG_API = { SG_GATES, SG_PROPOSED_AT_KEYS, sgGateOf, sgLastProposedAt, sgAcceptedProperly,
-  sgDepartureSettled, sgDepartures, sgHash, sgTplKey, sgTplApproval, sgBriefKey, sgBriefStands, sgBriefReadBy, sgBriefReadOwed, sgHolds };
+  sgDepartureSettled, sgDepartures, sgHash, sgTplWords, sgTplKey, sgTplApproval, sgBriefKey, sgBriefStands, sgBriefReadBy, sgBriefReadOwed, sgHolds };
 if (typeof window !== 'undefined') Object.assign(window, SG_API);
 if (typeof module !== 'undefined' && module.exports) module.exports = SG_API;
