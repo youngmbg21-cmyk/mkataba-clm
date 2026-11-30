@@ -3912,7 +3912,7 @@ function regFoldersOn(R){ return regHome() && typeof window.newLookOn === 'funct
 function regFolderFig(cs){
   const oneStream = cs.length > 0 && cs.every(c => String(c.folder || '') === String(cs[0].folder || ''));
   return c => { try {
-    if (oneStream && typeof fxPrivate === 'function' && fxPrivate(c) && !(typeof fxIsPay === 'function' && fxIsPay(c))) return fxHome(c);
+    if (oneStream && typeof fxPrivate === 'function' && fxPrivate(c) && !(typeof fxIsPay === 'function' && fxIsPay(c))) return (typeof fxAmendSetsValue === 'function' && fxAmendSetsValue(c)) ? { v: 0 } : fxHome(typeof fxAsAmended === 'function' ? fxAsAmended(c) : c);   // counted once, as amended (Deep Check R18)
     if (typeof fxCounted === 'function') return fxCounted(c);
     if (typeof fxIsPay === 'function' && fxIsPay(c)) return { v: 0 };
     return (typeof fxHome === 'function') ? fxHome(c) : { v: Number(c.value) || 0 };

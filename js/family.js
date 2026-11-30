@@ -289,6 +289,7 @@ const EFFECTIVE_TERMS = {
    the amendment SAYS it moves the money: Copilot read a value off what the
    person asked for (amendFacts), or a person set it on the amendment itself
    (valueSetHere, stamped by the Overview's value box). */
+/* twin: fxAmendSetsValue (js/jurisdiction.js, both hosts) — the same test decides that such an amendment adds nothing to a total */
 function amendSetsValue(k){
   return Number(k && k.value) > 0 && !!(k.valueSetHere || (k.amendFacts && Number(k.amendFacts.value) > 0));
 }

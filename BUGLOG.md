@@ -23712,3 +23712,8 @@ Amendments and renewals. Each has a test in test/f1318-deep-check-r18-amendments
 - FE18-3: an archived signed amendment counts as "Amended by". Other option: leave archived amendments out of the deal reading everywhere. Undo: put back `!r.c.archived` in famStateOf.
 ## Deep Check: waiting for the owner's decision (round 18, fresh eyes)
 - Totals add each agreement's own value, and an amendment that sets a value is added on top (85M raised to 92M counts 177M), while the lists show 92M. Which should a total count? Not changed.
+
+## Deep Check round 18 — money that adds up (30 Nov 2026, auto pilot)
+- Fixed (Medium): every money total — the Board, Portfolio, Customers, the server's dashboard and analytics, the monthly letter, the monthly book pictures, the party brief and Jambo's portfolio figures — added an agreement's original value AND the signed amendment that set a new value, as if it were a second deal. An 85M agreement raised to 92M counted 177M while the lists showed 92M. Now an agreement counts once, at its value as amended, and the amendment adds nothing of its own. Test f1320.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 18, money that adds up)
+- Totals follow the lists: the amendment's value replaces the agreement's (that is how the code already reads it), and a draft amendment adds nothing until it is signed. Other option: keep the old totals. Undo: revert this pull request.

@@ -478,12 +478,27 @@ function payPartsOf(c, base){
   if (v > 0 || p.every || p.from) rows.push({ kind: 'base', id: 'base', label: '', every: p.every, amount: v > 0 ? v : null, words: '', from: p.from });
   return rows.concat(p.parts.map(x => Object.assign({ kind: 'part' }, x)));
 }
-/* THE ONE READING FOR A FIGURE THAT ADDS: fxHome, unless the contract is in a
+/* ---- AN AGREEMENT COUNTS ONCE, AT ITS VALUE AS AMENDED (Deep Check R18, fresh eyes lead (e), 30 Nov 2026) ----
+   The lists show an agreement's value as amended (effectiveValueView: the latest SIGNED amendment that sets a value
+   REPLACES the agreement's figure — the amendment states the new total), but every total added the agreement's own
+   value AND the amendment's as a second deal: 85M raised to 92M added 177M. Now a filed document whose value is the
+   agreement's new figure (fxAmendSetsValue — the browser's amendSetsValue, B12) adds nothing of its own, and the
+   agreement adds its value as amended: a reader each host sets (the browser: effectiveValueView, which reads only the
+   amendments the reader holds; the server hands in the view it read through effExpiryReader's valueOf). */
+const fxAmendSetsValue = k => !!(k && k.parentId) && Number(k.value) > 0
+  && !!(k.valueSetHere || (k.amendFacts && Number(k.amendFacts.value) > 0));
+let FX_AMENDED_READ = c => { const g = (typeof globalThis !== 'undefined') ? globalThis : {};
+  return typeof g.effectiveValueView === 'function' ? g.effectiveValueView(c) : c; };
+const fxSetAmendedReader = fn => { if (typeof fn === 'function') FX_AMENDED_READ = fn; };
+const fxAsAmended = c => { let v = c; try { v = (c && c.id && !c.parentId) ? (FX_AMENDED_READ(c) || c) : c; } catch (_) { v = c; } return v; };
+/* THE ONE READING FOR A FIGURE THAT ADDS: fxHome over the value as amended, unless the contract is in a
    private stream or is somebody's pay — then nothing, and not "missing"
-   either (no rate is owed). */
+   either (no rate is owed) — or is an amendment whose value its agreement already carries. */
 const fxCounted = c => (fxPrivate(c) || fxIsPay(c))
   ? { v: 0, code: contractCurrency(c), converted: false, missing: false, private: fxPrivate(c), pay: fxIsPay(c) }
-  : fxHome(c);
+  : fxAmendSetsValue(c)
+    ? { v: 0, code: contractCurrency(c), converted: false, missing: false, amendment: true }
+    : fxHome(fxAsAmended(c));
 const fxHomeValue = c => fxCounted(c).v;
 /* WHAT A CONTRACT RANKS BY WHEN SOMETHING IS "THE LARGEST" (bug log, 27 Oct 2026): its value in the
    workspace currency through fxHome; null where nothing should rank — no money passes, no value, a salary
@@ -502,9 +517,10 @@ function fxMissing(list) {
   if (!cs) { try { cs = (state && state.contracts) || []; } catch (_) { cs = []; } }
   const out = {};
   for (const c of cs) {
-    if (!c || c.status === 'Declined' || c.archived || !(Number(c.value || 0) > 0)) continue;
-    if (fxPrivate(c) || fxIsPay(c)) continue;
-    const h = fxHome(c);
+    if (!c || c.status === 'Declined' || c.archived) continue;
+    if (fxPrivate(c) || fxIsPay(c) || fxAmendSetsValue(c)) continue;
+    const cv = fxAsAmended(c); if (!(Number((cv && cv.value) || 0) > 0)) continue;
+    const h = fxHome(cv);
     if (h.missing) out[h.code] = (out[h.code] || 0) + 1;
   }
   return out;
@@ -533,7 +549,7 @@ const JX_API = { JURISDICTIONS, JX_DEFAULT, JX_LS, JX_OTHER_SEATS,
   fmtMoney, fmtMoneyShort, fmtMoneyShortIn,
   fxSetRatesReader, fxSetHomeReader, fxHomeCode, contractCurrency, fxIsForeign,
   fxRateFor, fxHome, fxHomeValue, fxRankValue, fxRankDesc, fxMissing, fxMissingLine, fmtMoneyOf, fmtMoneyShortOf,
-  fxSetPrivateReader, fxPrivate, fxCounted,
+  fxSetPrivateReader, fxPrivate, fxCounted, fxAmendSetsValue, fxSetAmendedReader, fxAsAmended,
   fxIsPay, PAY_EVERY, PAY_PARTS_MAX, payClean, payPartsOf,
   FX_CURRENCIES, fxCurrencyName, fxPickerCodes };
 /* Two hosts, one table. The browser gets globals like every other module here;
