@@ -48,7 +48,7 @@ const RICH = '<h1>SERVICES</h1>'
 
 /* RE-POINTED 26 Nov 2026 (f1241, one list both papers): pd2RedAnswers now also asks Jambo's findings (pd2RedPointAnswers over
    pd2ClausePoints, answered by pd2PointRedlineOf); with no reading in this world they add nothing */
-const NAMES = ['pd2ActsFor', 'pdRedTheirs', 'pd2Find', 'pd2RedAnswers', 'pd2RedStdAnswers', 'pd2RedPointAnswers', 'pd2PointRedlineOf', 'pd2ClausePoints', 'pd2RedBlocks', 'pd2RedChipsHtml', 'pd2RedGroupHtml'];
+const NAMES = ['pd2ActsFor', 'pdRedTheirs', 'pd2Find', 'pd2RedAnswers', 'pd2RedStdAnswers', 'pd2RedPointAnswers', 'pd2PointRedlineOf', 'pd2ClausePoints', 'pd2RedBlocks', 'pd2RedChipsHtml', 'pd2RedGroupHtml', 'pd2UnsentOf', 'pd2StdRedlineOf', 'pd2MetOf', 'pd2MetIcon', 'pd2RowOfNode'];
 
 async function stage(o = {}){
   const w = buildWorld({ negotiationView: true, playbook: true, risks: true });
@@ -83,13 +83,14 @@ const need = S => assert.deepEqual(S.missing || [], [], 'the readers exist');
 const byTitle = (L, re) => L.find(n => re.test(n.k));
 
 describe('f1037 (1) a note our redline answers', () => {
-  test('green, "not sent yet", our new words quoted, no link, by that change\'s section', async () => {
+  /* RE-POINTED 30 Nov 2026 (REDLINED IS NOT AGREED, f1342): a redline of ours not yet agreed is "Redlined", steel, no tick */
+  test('Redlined, "not sent yet", our new words quoted, no link, by that change\'s section', async () => {
     const S = await stage(); need(S);
     const cv = S.cv();
     const L = S.win.pd2RedAnswers(S.c, cv);
     const n = byTitle(L, /raise prices/);
     assert.ok(n, 'the pricing note is beside the paper');
-    assert.equal(n.tone, 'done');
+    assert.equal(n.tone, 'red');
     assert.equal(n.state, S.win.i18t('pd2_rn_unsent'));
     assert.match(n.quote, /^AIT may adjust pricing to reflect a verified increase/, "the words our redline brings");
     assert.ok(n.quote.length <= 72, "cut at a word, with …");
@@ -97,15 +98,16 @@ describe('f1037 (1) a note our redline answers', () => {
     assert.ok(n.hit && n.hit.el && n.hit.el.matches('section[data-clause]'), 'stands by a clause');
     assert.match(n.hit.el.getAttribute('data-nego-card-anchor') || '', new RegExp(S.ours.id));
   });
-  test('its group draws the tick and "Answered by your redline"', async () => {
+  test('its group says Redlined, a hollow ring, never the green tick', async () => {
     const S = await stage(); need(S);
     const cv = S.cv();
     const B = S.win.pd2RedBlocks(S.c, cv, S.win.pd2RedAnswers(S.c, cv).map(n => Object.assign(n, { at: {} })));
     const g = B.find(b => b.items.some(x => /raise prices/.test(x.k)));
     const html = S.win.pd2RedGroupHtml(g, 0);
-    assert.match(html, /pd2-rn-tick/);
-    assert.match(html, new RegExp(S.win.i18t('pd2_rn_answered')));
-    assert.match(html, /pd2-rn is-done/);
+    assert.doesNotMatch(html, /pd2-rn-tick/);
+    assert.match(html, /pd2-rn-ring/);
+    assert.match(html, new RegExp('<span class="pd2-rn-bd is-red">' + S.win.i18t('pd2_rn_bd_red')));
+    assert.match(html, /pd2-rn is-red/);
   });
 });
 
@@ -198,7 +200,7 @@ describe('f1037 (7) our standards beside the redlined paper', () => {
     const S = await stage(); need(S); V(S.c);
     const L = S.win.pd2RedStdAnswers(S.c, S.cv(), { chs: S.c.changes, unsent: new Set([String(S.ours.id)]), sec: sel => null, plain: t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() });
     const by = k => L.find(n => n.k === S.win.i18t('pd2_rn_std', { name: k }));
-    assert.equal(by('Price changes').tone, 'done');
+    assert.equal(by('Price changes').tone, 'red');
     assert.equal(by('Price changes').state, S.win.i18t('pd2_rn_unsent'));
     assert.equal(by('Notices').tone, 'owe');
     assert.match(by('Notices').state, new RegExp(S.win.i18t('pd2_std_differs') + ' · ' + S.win.i18t('pd2_rn_none')));
@@ -214,13 +216,15 @@ describe('f1037 (7) our standards beside the redlined paper', () => {
     ch.note = 'Playbook — Liability cap (escalation position)';
     const L = S.win.pd2RedAnswers(S.c, S.cv());
     const n = L.find(x => x.std && /^Liability cap/.test(x.k));
-    assert.ok(n && n.tone === 'done', 'answered');
+    assert.ok(n && n.tone === 'red', 'answered');
   });
-  test('agreed: it stays answered and says Jambo checks again; turned down: open again', async () => {
+  test('agreed: it says Agreed by both sides, with the tick; turned down: open again', async () => {
     const S = await stage(); need(S); V(S.c);
     await S.win.negoResolve(S.c, S.ours.id, 'accepted', { side: 'counterparty', author: 'Erik' });
     const a = S.win.pd2RedAnswers(S.c, S.cv()).find(x => x.std && /^Price changes/.test(x.k));
-    assert.ok(a && a.tone === 'done' && a.state === S.win.i18t('pd2_rn_agreed'));
+    assert.ok(a && a.tone === 'done' && a.met && a.met.agreed && a.met.lead === S.win.i18t('pd2_rn_agreed_both'));
+    const B = S.win.pd2RedBlocks(S.c, S.cv(), [a]);
+    assert.match(S.win.pd2RedGroupHtml(B[0], 0), /pd2-rn-tick[\s\S]*Agreed by both sides/);
     const T = await stage(); need(T); V(T.c);
     await T.win.negoResolve(T.c, T.ours.id, 'rejected', { side: 'counterparty', author: 'Erik' });
     const b = T.win.pd2RedAnswers(T.c, T.cv()).find(x => x.std && /^Price changes/.test(x.k));
@@ -234,6 +238,6 @@ describe('f1037 (7) our standards beside the redlined paper', () => {
     assert.equal(S.win.pd2RedAnswers(S.c, S.cv()).length, 0);
   });
   test('the new word is in both books', () => {
-    for (const k of ['pd2_rn_agreed', 'pd2_rn_std']) assert.equal((EN.match(new RegExp('\\n\\s+' + k + ':', 'g')) || []).length, 2, k);
+    for (const k of ['pd2_rn_bd_red', 'pd2_rn_bd_agreed', 'pd2_rn_adds', 'pd2_rn_changes', 'pd2_rn_agreed_both', 'pd2_rn_std']) assert.equal((EN.match(new RegExp('\\n\\s+' + k + ':', 'g')) || []).length, 2, k);
   });
 });
