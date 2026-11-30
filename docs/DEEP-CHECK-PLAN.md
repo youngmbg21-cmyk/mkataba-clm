@@ -124,7 +124,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 17 | Duties and reminders | Duties page, whose duty, chasing, their reminders, weekly walk | OBLIGATIONS | ☑ 30 Nov 2026 (auto pilot, PR #N) |
+| 17 | Duties and reminders | Duties page, whose duty, chasing, their reminders, weekly walk | OBLIGATIONS | ☑ 30 Nov 2026 (auto pilot, PR #1117) |
 | 18 | Amendments and renewals | Amend doors, the amended deal read everywhere, renewals | AN AMENDMENT IS WRITTEN HERE | ☐ |
 | 19 | Dates and overnight services | Calendar, nudges, daily brief, overnight jobs, dates that depend on the day | CALENDAR; GAP MAP; THE OVERNIGHT RUN; THE OVERNIGHT CLEAN-UP RULES; THE PROCESS REVIEW'S FIXES | ☐ |
 
@@ -548,7 +548,7 @@ Not proved / left for later: a proposal's starting book can still carry differen
   · FE16-3 — an acceptance of an escalated departure by somebody not allowed is dropped (what stood is kept), as the refusal is. Other option: keep it stamped and let signing refuse it (the old way). Undo: remove the `mayDecideIt` line in `accOf` (srvCheckFactsGuard).
 - Waiting for the owner (fresh eyes): nothing.
 
-### Round 17 — Duties and reminders (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #N)
+### Round 17 — Duties and reminders (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #1117)
 Found R17-1 … R17-7. Tests in test/f1316-deep-check-r17-duties.test.js, each failing on today's code. Details in BUGLOG.md, "Deep Check round 17 — found, not yet fixed".
 THE PROMISES: a duty is kept on its contract and filed one way, through its sheet (proposals Jambo found are read only and nothing starts decided); a duty is ours or theirs, never a person of the other side's name; a Viewer is given no duty, no reminder, no chase; a duty is marked done by the person who marks it, on a day moved back but never forward, and a repeating duty opens its next one; a step held back by an earlier one is neither chased nor reminded; Chase is the Send screen as a reminder — editors only, only a duty of THEIRS and still open, to one of THEIR contacts named by id on the stored contract (never an address from the page), with the note, the code name kept, their own link; the firmer letter only after a first letter that LEFT; a duty is "Chased" only when the chase email really left (owner, 30 Nov 2026), and History says it either way; their automatic reminders go only where an admin switched them on and the duty asks, 7 days before and on the day, once each; our duties' owner (the named person, else the contract's owner) is reminded 7 days before, on the day and the day after; Late promises prepares the chase and tells our side, never writes to them; no reminder or mail reaches somebody who cannot open the contract's stream, nor a Viewer; "sent" means sent — a reminder is counted and recorded only once the mail left; a deal that is over or in dispute (declined, archived, on hold) reminds and chases nobody, the press and the sweep alike.
 How it was hunted: every route and run that writes or reads a duty's chase, completion or reminder read for its walls (PUT /api/contracts/:id, POST …/chase, GET …/chase-preview, runReminders' duties, runOurPromises, runLateChases, the daily brief, GET …/ob-reminders); every reader of "chased" (the chase route, the page's obChaseFirm, Late promises' mail, Home's desk, Jambo's firmer card) read against the others; the page's Chase door against the route's refusals.
