@@ -410,8 +410,8 @@ describe('f393 (7) server readings', () => {
   const S = read('server/server.js');
   test('a file read asks only the contracts that can hold the file', () => {
     const f = code(region(S, 'fileInScope'));
-    assert.match(f, /SELECT json, folder FROM contracts WHERE json LIKE \?/);
-    assert.match(f, /: db\.prepare\('SELECT json, folder FROM contracts'\)\.all\(\);/, 'with the whole walk kept for any other shape of id');
+    assert.match(f, /SELECT (id, )?json, folder FROM contracts WHERE json LIKE \?/);   // the id too since R20-3 (the saved record skips itself)
+    assert.match(f, /: db\.prepare\('SELECT (id, )?json, folder FROM contracts'\)\.all\(\);/, 'with the whole walk kept for any other shape of id');
   });
   test('the sweep of unused files is registered before the file route', () => {
     assert.ok(S.indexOf("app.get('/api/files/orphans'") < S.indexOf("app.get('/api/files/:id'"));

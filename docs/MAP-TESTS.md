@@ -32,6 +32,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 
 - Deep Check R18 fresh eyes (30 Nov 2026): f1319 (5) — a held agreement refuses an amendment or renewal (page + server 409), the notice as amended on the Dossier's facts, phone, My notes and Explorer, an archived signed amendment is "Amended by".
 ## THE UPLOAD
+- DEEP CHECK ROUND 20, UPLOAD AND READING THE PAPER (30 Nov 2026): f1323 (server; red at the parent 3 of 3) — a save names only a file the saver may open (contractFileIds, fileInScope's exceptId), a delete never takes a file another contract holds (fileHeldElsewhere), inline bytes held to the storage ceiling; f1324 (page; red at the parent 4 of 4) — Re-read shut on a signed paper (rereadFrozen, rereadShutWhy), a cut said (uploadCutText, upload.textCut, uploadCutLine, ct_up_chars_cut), the file store's no refuses the upload (ct_up_store_fail), ct_up_not_email. Re-pointed: f388 6b, f393 (7).
 - (29 Nov 2026) f1300-email-names-as-words (red at the parent): a real reminder email says "Fuel Supply Agreement", not "Fuel%20Supply…"; the stored name is untouched.
 - (29 Nov 2026) f1298-a-link-spelled-name-shows-as-words (red at the parent, 3 of 3): a list page and one record arrive with "%20" names shown as words, a lone % kept; the save puts the stored spelling back unless renamed; other routes untouched.
 - f257, f286, f233, f366, f370, f679, f707, upload-party, upload-structure, pdf-structure, draft-upload-glance verify.

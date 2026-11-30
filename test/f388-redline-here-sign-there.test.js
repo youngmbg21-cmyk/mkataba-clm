@@ -233,7 +233,11 @@ describe('f388 (6) every file the route keeps is the contract\'s', () => {
   });
   test('6b the server asks it wherever it decides which files a contract owns', () => {
     const s = read('server/server.js');
-    const n = (s.match(/outsideFileIds\(/g) || []).length;
+    /* re-pointed (Deep Check R20-3, 30 Nov 2026): the scope check, the save's guard, the delete and the demo clear ask
+       it through ONE reading, contractFileIds, which asks outsideFileIds; the two orphan sweeps ask it directly */
+    const one = s.slice(s.indexOf('function contractFileIds('), s.indexOf('\n}\n', s.indexOf('function contractFileIds(')));
+    assert.match(one, /outsideFileIds\(c\)/, 'the one reading asks it');
+    const n = (s.match(/outsideFileIds\(/g) || []).length + (s.match(/contractFileIds\(/g) || []).length;
     assert.ok(n >= 5, `asked in the scope check, the delete, the demo clear and both orphan sweeps (${n})`);
   });
 });

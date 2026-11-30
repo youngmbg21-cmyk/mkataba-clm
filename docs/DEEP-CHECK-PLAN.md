@@ -132,7 +132,7 @@ A slip here can show one client's data to the wrong person.
 
 | # | Round | What it covers | MAP headings to read | Status |
 |---|---|---|---|---|
-| 20 | Upload and reading the paper | Upload, clause splitting, numbering, Word and PDF in and out | THE UPLOAD; WHAT COUNTS AS A CLAUSE; THE WORD FILE WE WRITE | ☐ |
+| 20 | Upload and reading the paper | Upload, clause splitting, numbering, Word and PDF in and out | THE UPLOAD; WHAT COUNTS AS A CLAUSE; THE WORD FILE WE WRITE | ☑ 30 Nov 2026 (auto pilot, PR #1124) |
 | 21 | New agreement and templates | New agreement sheet, draft from a sentence, templates, the builder, fill forms | NEW AGREEMENT; THE TEMPLATES PAGE, THE BUILDER; THE DETAILS TAB | ☐ |
 | 22 | Import and requests | Import check, requests, mailroom | THE SAP BENCHMARK, BATCH 2 | ☐ |
 
@@ -658,3 +658,29 @@ Not proved / left for later: the sweeps count "today" from the server's own cloc
   · FE19-1 — the workspace's day (AI_DAY_TZ) is THE day for every overnight count, not the host's. Other option: set TZ=Africa/Nairobi on the host instead. Undo: put back `new Date(); today.setHours(0, 0, 0, 0)` where `srvDayStart()` now stands, and the UTC day in runAutoRenewals.
   · FE19-2 — a renewal nobody may be told about (no owner who may open it) is said on the trail, and nobody else (no admin) is mailed. Other option: tell the stream's admins (srvAdminsFor), as the renewal reminders do. Undo: in srvAutoRenewTell, drop the `!u` trail line.
 - Fresh eyes — waiting for the owner: nothing. CLAUDE.md's MAP not updated: it is over the owner's 97 KB stop (101.7 KB); the names live here, in MAP-TESTS and MAP-HISTORY.
+
+### Round 20 — Upload and reading the paper (found 30 Nov 2026, ☑ fixed 30 Nov 2026, PR #1124)
+Found R20-1 … R20-6. Tests in test/f1323-deep-check-r20-upload-server.test.js and test/f1324-deep-check-r20-upload-page.test.js, each failing on today's code (origin/main 0e67c3da6). Details in BUGLOG.md, "Deep Check round 20 — found, not yet fixed".
+THE PROMISES: a file is read by ONE reader through two doors (the pop-up and the drop) and filed by one creator; a file that cannot be read is refused in words (an old .doc, too big, unreadable), never filed as an empty shell; a Viewer adds nothing (page and server); the name comes off the file (fileTitleOf, both hosts) and a stored name is never rewritten; the stream is one the person may see; what a person may not write a file may not smuggle in (sanitizeRich); Word markup is read as accepted and the trail says so; a scan is read by OCR, said, and its facts capped at medium confidence; the structure is stored only where the reader really found it, numbers are a walk of the file's own (never invented), a styled heading that is wording stays a paragraph; clauseSegment is the one splitter; a re-read never touches a signed or redlined paper and carries the clause ids; a cap is a fact, never a silent trim; the file's bytes are walled like the contract that holds them, and the storage ceiling holds; the Word file we write hangs its numbers and writes no empty paragraph.
+How it was hunted: the reader (uploadReadFile) and the creator (submitUpload) read through both doors (the pop-up's runUploadPipeline, the drop's uploadFromDrop); the re-read (rereadUploadText) against the server's frozen fields (EXECUTED_IMMUTABLE, SIGNED_WORDING_FROZEN); every reader's ceiling (EXTRACT_MAX_CHARS) against what is recorded; the file routes (POST/GET /api/files, fileInScope, the orphan sweep) and the contract delete against who may name a file.
+- R20-1 Medium — Re-read document was live on a signed upload, after the first signature and once handed over: it rewrote upload.extractedText, saved and said "Document re-read" (ok), while the server refuses the save (upload is frozen).
+- R20-2 Medium — a file past 200,000 characters was cut in silence (upload, re-read, Import): nothing said the rest was never read.
+- R20-3 Medium — a save could name any file id; fileInScope then opened that file to the saver, and the contract delete removed files other contracts hold.
+- R20-4 Small — a record carrying the file's bytes inline was taken past STORAGE_MAX_MB.
+- R20-5 Medium — the upload swallowed the file store's refusal (storage full) and filed the contract with the bytes inside the record, unsaid.
+- R20-6 Small — the upload dialog's "is not an email address" refusal was English only.
+Fresh eyes: no helper could be started inside this run; a second pass by the same worker re-read both doors, the re-read and the file routes and added R20-4 and R20-6. A separate fresh-eyes reviewer follows after the merge.
+Not proved / left for later: a re-read after Fill-in answers rewrites the stored body the answers were written into (c.fills is kept and painted, so nothing is lost on screen — not driven); a file named only ".pdf" files a contract with no name (fileTitleOf strips the whole name); the signed copy's comparison on the page (handover) still reads only the first 200,000 characters — the server compares the whole files itself (srvSignedCopyReading), so nothing is let through; the template converter's stored original is referenced by nothing, so the orphan sweep removes it (nothing reads it again today); the server does not sanitise a stored body (every face draws it through sanitizeRich).
+- FIXED 30 Nov 2026 ("Deep Check: fix round 20", auto pilot): R20-1 … R20-6. Tests in the passing set as f1323-deep-check-r20-upload-server and f1324-deep-check-r20-upload-page.
+  · R20-1: ONE reading `rereadFrozen(c)` (signed, sealed, executed, the first signature, handed over — negoWordingFrozen); `rereadShutWhy(c)` the button's one reason (`ct_reread_signed_title`, else `ct_reread_kept_title`), drawn grey on the file strip's `[data-reread]` and the More list's `#ws-reread`; rereadUploadText refuses and says it.
+  · R20-2: the readers read the whole file; `uploadCutText(text, cap)` cuts once and returns the cut; `upload.textCut` {kept, of}; `uploadCutLine(u)` on the trail (upload, re-read, Import); the strip says `ct_up_chars_cut`.
+  · R20-3: ONE reading of a contract's files `contractFileIds(c)` (upload, documents, outsideFileIds); PUT /api/contracts/:id refuses (403 `fileRefused`) a file id newly named that the saver may not open (`fileInScope(scope, id, exceptId)` — the record being saved does not vouch for itself); the delete and /api/demo/clear remove only files no other contract holds (`fileHeldElsewhere`).
+  · R20-4: PUT /api/contracts/:id counts new inline `upload.dataUrl` bytes against STORAGE_MAX_BYTES (413 `storageFull`).
+  · R20-5: submitUpload refuses to file when POST /api/files fails (`ct_up_store_fail` with the server's words), returns `{refused}`; uploadFromDrop hands it to the drop area.
+  · R20-6: `ct_up_not_email` both books.
+  Re-pointed: f388 6b (contractFileIds asks outsideFileIds), f393 (7) (the query names the id).
+- Deep Check: decided by Claude's recommendation, for the owner to check:
+  · R20-5 — the file store's no refuses the upload (nothing filed). Other option: file with the bytes inside the record and say storage is full. Undo: put back the empty catch after api('files','POST') in submitUpload.
+  · R20-3 — a delete leaves a file another contract still names. Other option: refuse the delete. Undo: drop the fileHeldElsewhere filters.
+  · R20-1 — Re-read is shut from the first signature and the hand-over, not only once signed. Other option: only once signed. Undo: drop the negoWordingFrozen and signatures halves of rereadFrozen.
+- Waiting for the owner: nothing. CLAUDE.md's MAP not updated: it is over the owner's 97 KB stop; the names live here, in MAP-TESTS and MAP-HISTORY.
