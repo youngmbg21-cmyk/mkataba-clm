@@ -259,6 +259,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 
 ## OBLIGATIONS
 - test/f1316-deep-check-r17-duties.test.js (Deep Check round 17, 30 Nov 2026): a save never writes Chased; Late promises and the desk ask whether a first letter left; Late promises asks the stream; reminders recorded and counted only once sent; our duties' reminders on the timeline; no chase or reminder on a held/archived/declined deal; a completion in the saver's name, never after today. Re-pointed: f413 3a/3c, f399, f274 3, f305 phase 8.
+- test/f1317-deep-check-fe-r17-duties.test.js (round 17 fresh eyes, 30 Nov 2026): Our promises' admin notes keep the stream wall (srvAdminsFor); a held deal reminds nobody; the Late promises note says the day in words; the list's "reminded" read where the run writes (obTheirRemindTo); /chase-all offers nothing on a declined or held deal. Re-pointed: f1181 (2). Browser: chase-many-verify runs with a stand-in mail provider (2b+).
 - test/f1301-chased-only-when-sent.test.js: a duty is Chased only when the chase email left (owner, 30 Nov 2026); a refused or address-less chase says so in History, the duty unchased.
 - THE DUTIES CARD (23 Nov 2026): f1184-the-duties-card; test/chromium/duties-card-verify.js (GitHub). f1163 (4) loosened to let the card sit between Where the deal stands and the facts.
 - f1181 a duty owed to us says who is reminded, as runReminders sends it (obTheirsPlan; 22 Nov 2026; red at the parent).

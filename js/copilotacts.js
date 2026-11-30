@@ -2442,6 +2442,9 @@ function caCmdChaseRows(only, wide){
   const dU = d => (typeof window.daysUntil === 'function') ? window.daysUntil(d) : NaN;
   const out = []; let later = 0;
   for (const c of (only ? [only] : _caCmdBook())){
+    /* a deal declined, archived or on hold chases nobody — the chase route's own refusal, asked before it is offered
+       (fresh eyes on round 17, FE17-5: every such row was refused on its press) */
+    if (typeof window.obChaseShutKey === 'function' && window.obChaseShutKey(c)) continue;
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])){
       if (!o || o.status === 'done' || !o.id) continue;
       if (typeof window.obligationIsTheirs === 'function' && !window.obligationIsTheirs(o)) continue;
@@ -2774,6 +2777,7 @@ function caCmdChaseAll(){
   const contact = c => { const p = (Array.isArray(c.participants) ? c.participants : []).find(x => x && x.side === 'counterparty' && x.name); return String((p && p.name) || c.counterpartyName || '').trim(); };
   for (const c of _caCmdBook()){
     if (!c || c.status === 'Signed' || c.status === 'Declined' || c.status === 'Executed') continue;
+    if (typeof window.obChaseShutKey === 'function' && window.obChaseShutKey(c)) continue;   /* on hold: nobody is chased (FE17-5) */
     let move = null; try { move = (typeof window.negWhoseMove === 'function') ? window.negWhoseMove(c) : null; } catch (_){ move = null; }
     if (move && move.k === 'them'){
       const sign = move.why === 'handover';

@@ -404,7 +404,7 @@ function agLateFirmItems(cs){
   const a = agStatusOf('late');
   const after = Number(a && a.secondAfter) || 7;
   for (const c of cs){
-    if (!c || c.archived || (c.hold && c.hold.at)) continue;
+    if (!c || c.archived || (c.hold && c.hold.at) || (typeof obChaseShutKey === 'function' && obChaseShutKey(c))) continue;   /* declined too: the route refuses all three (FE17-5) */
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])){
       if (!o || !o.chasedAt) continue;
       /* the firmer letter only after a first that left (R9-15: obChaseFirm, the route's reading) */
