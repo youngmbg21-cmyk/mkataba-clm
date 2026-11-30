@@ -23799,3 +23799,11 @@ Upload and reading the paper. Each has a test in test/f1323-deep-check-r20-uploa
 - R21-5: refused, not warned. Other option: accept and say the template will be hidden from them. Undo: drop the tplFolderRefusal calls.
 ## Deep Check: waiting for the owner's decision (round 21)
 - May a person named on a private stream move one of its templates OUT to an open stream? Today they can, and the private wording then reaches everyone. Stopping it would reverse the earlier ruling that a template's stream is only a filing choice, so it waits for your yes.
+
+## Deep Check round 21, fresh eyes — found and fixed (30 Nov 2026, separate reviewer, auto pilot)
+- Fixed R21-F1 (Small): turning a Word file into a template now says so when Jambo ran out of room and stopped early, so a draft missing the end of the document is never handed over in silence.
+- Fixed R21-F2 (Small): when Jambo fills in a contract's details from a sentence, the words he read each answer from are kept (only where they really are the person's words) instead of thrown away. Showing them on the Details form waits for the owner.
+- Fixed R21-F3 (Small): on the phone, a Viewer no longer sees "New" on the contracts list (the computer shows them no Draft either); pressing an old one says why and who can help.
+- Fixed R21-F4 (Small): when the Template Builder writes the whole contract, a section that was meant to be written from a Notebook document now says if that document could not be read, or only its start was read, instead of saying nothing.
+## Deep Check: waiting for the owner's decision (round 21, fresh eyes)
+- Should the Details form show the words Jambo read (in quotes) under each box he filled, instead of "✓ Jambo: from your note"? It changes a drawn screen, so it is not built.

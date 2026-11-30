@@ -402,7 +402,8 @@ function mContractsHtml(){
           <div class="m-title" style="margin-top:0">${i18t('m_contracts')}</div>
           <div class="m-sub">${mEsc(mBookLine())}</div>
         </div>
-        <button class="m-new" data-m-act="new" aria-label="${i18t('m_new_contract')}">${mEsc(i18t('m_new_short'))}</button>
+        ${''/* NO DRAFTING DOOR FOR A VIEWER (Deep Check R21-F3, fresh eyes): the desktop draws no Draft for one
+               (hbDraftBtnHtml), and every row of this sheet refuses them */}${(typeof canEdit!=='function'||canEdit())?`<button class="m-new" data-m-act="new" aria-label="${i18t('m_new_contract')}">${mEsc(i18t('m_new_short'))}</button>`:''}
       </div>
       <div class="m-search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-neutral-600)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -670,7 +671,7 @@ function mScreenAct(k, btn){
   if(typeof mCopilotAct==='function' && mCopilotAct(k)) return;
   if(k==='portfolio'){ mGo('portfolio'); return; }
   if(k==='more'){ mGo('more'); return; }
-  if(k==='new'){ mOpenSheet('new'); return; }
+  if(k==='new'){ if(typeof canEdit==='function'&&!canEdit()){ if(typeof draftWallToast==='function') draftWallToast(); else if(window.toast) toast(i18t('wz_viewers_no_create'),'err'); return; } mOpenSheet('new'); return; }
   if(k==='kpis'){ mOpenSheet('kpis'); return; }
   if(k==='kpi-reset'){
     if(typeof setKpiSel==='function' && typeof DEFAULT_KPI_SEL!=='undefined') setKpiSel(DEFAULT_KPI_SEL.slice());

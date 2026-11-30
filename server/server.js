@@ -10387,7 +10387,12 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
       })
       .filter(f => (seen.has(f.key) ? false : (seen.add(f.key), true)))
       .slice(0, FILL_BLANKS_MAX)
-      .map(f => ({ key: f.key, value: String(f.value).trim().slice(0, 300) }));
+      /* THE WORDS IT WAS READ FROM TRAVEL, AS THE DRAFT ROUTE'S DO (Deep Check R21-F2, fresh eyes): the tool asks for
+         them, and they were thrown away here. Kept only where they ARE the person's words (a piece of what they said,
+         as typed); anything else is dropped, never shown as theirs. */
+      .map(f => { const q = typeof f.quote === 'string' ? f.quote.trim().slice(0, 200) : '';
+        const at = q && said ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
+        return { key: f.key, value: String(f.value).trim().slice(0, 300), quote: at >= 0 ? said.slice(at, at + q.length) : '' }; });
     res.json({ fields, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
@@ -10777,7 +10782,11 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
     /* a cut-short answer is not empty, and is said; an empty one is refused, never filed as a section */
     if (!text) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before writing this section. Try again.' : 'Jambo wrote nothing for this section' });
     res.json({ text, note: typeof out.note === 'string' ? out.note.slice(0, 300) : '', ...(resp.truncated ? { truncated: true } : {}),
-      ...(nbw.docs.length ? { notebook: { id: nbw.docs[0].id, name: nbw.docs[0].name, ...(nbw.docs[0].cut ? { cut: true } : {}) } } : {}), ...(nbw.unseen ? { nbUnseen: true } : {}), ...aiNotice(req, resp) });
+      /* THE NOTEBOOK IS NAMED ONLY WHERE ITS WORDS WERE READ (Deep Check R21-F4, fresh eyes): a document the reader may
+         not see, or whose named sections it does not print, gave nothing, and that is said (nbUnseen), never
+         claimed as the section's source */
+      ...(nbw.docs.length && nbw.docs[0].text ? { notebook: { id: nbw.docs[0].id, name: nbw.docs[0].name, ...(nbw.docs[0].cut ? { cut: true } : {}) } } : {}),
+      ...(nbs && !(nbw.docs.length && nbw.docs[0].text) ? { nbUnseen: true } : {}), ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -33350,6 +33359,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
         console.error('[template-convert] unusable response:', JSON.stringify(out.data.content || []).slice(0, 2000));
       } else {
         converted = cleaned;
+        if (out.truncated) converted._cut = true;
         /* The scan rule, applied here rather than asked of the model. It runs
            after cleaning so it sees the same typed fields the confirmation
            screen will, and it only ever lowers confidence. */
@@ -33359,6 +33369,9 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
         }
         if (cleaned.problems.length) notice = `${notice ? notice + ' · ' : ''}${cleaned.problems.join(' · ')}`;
         if (out.fellBack) notice = `${notice ? notice + ' · ' : ''}model “${out.rejectedModel}” was rejected; the tier default answered instead`;
+        /* A CONVERSION CUT SHORT IS SAID (Deep Check R21-F1, fresh eyes): the provider ran out of room, so the end of
+           the document is missing from this draft. A cap is a fact, never a silent trim. */
+        if (out.truncated) notice = `${notice ? notice + ' · ' : ''}The converter ran out of room and stopped early, so the end of the document is missing from this draft. Check it against the original, or convert a shorter document.`;
       }
     }
   } catch (e) {
@@ -33403,7 +33416,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   });
   res.json({
     ok: true, templateId: tid, versionId: vid, fileId,
-    converted: !!converted, errorNote, notice,
+    converted: !!converted, errorNote, notice, ...(converted && converted._cut ? { truncated: true } : {}),
     fieldsDetected: converted ? converted.fields.length : 0,
     blocksDetected: converted ? converted.blocks.length : 0,
     sourceType, pageCount: isPdf ? pdf.pageCount : null,
