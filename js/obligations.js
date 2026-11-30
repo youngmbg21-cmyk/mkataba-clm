@@ -5320,31 +5320,31 @@ async function obligationChase(cid, obId, opts){
   if(!ok) return _no(i18t('act_cancel'));
   let by = '';
   try{ by = String(((typeof currentUser === 'function') && currentUser() || {}).name || ''); }catch(_){ by = ''; }
-  if(firm){ o.chaseFirmAt = isoDay(new Date()); o.chaseFirmBy = by; }
-  else { o.chasedAt = isoDay(new Date()); o.chasedBy = by; }
-  if(firm) logAudit(c, 'Obligation', `Chased again, more firmly: ${o.desc} — ${c.counterparty || 'the counterparty'}`);
-  else logAudit(c, 'Obligation', `Chased: ${o.desc} — ${c.counterparty || 'the counterparty'}`);
-  persist(c);
-  obligationSurfacesChanged();
-  if(state.view === 'obligations') obwRepaint();
-  /* AND THEN THE MESSAGE, WHICH MAY OR MAY NOT GO. Three honest answers, the
-     shape every other mail in this product reports: it went, it is in the
-     outbox, or it was refused and here is why. */
+  /* "CHASED" ONLY WHEN THE EMAIL LEFT (owner's ruling, 30 Nov 2026; replaces 29 Aug's "the record whatever the mail
+     does"): on a server the duty is stamped Chased by the chase route once the provider took the mail, and this page's
+     copy takes the very same stamp and History line; a refused, queued or address-less chase is said to the person and
+     in History, and the duty stays unchased. With no server there is no mail: the stamp is the person's own record. */
+  const chased = () => { persist(c); obligationSurfacesChanged(); if(state.view === 'obligations') obwRepaint(); };
   if(!window.API_MODE || !API_MODE()){
+    if(firm){ o.chaseFirmAt = isoDay(new Date()); o.chaseFirmBy = by; }
+    else { o.chasedAt = isoDay(new Date()); o.chasedBy = by; }
+    logAudit(c, 'Obligation', `${firm ? 'Chased again, more firmly' : 'Chased'}: ${o.desc} — ${c.counterparty || 'the counterparty'}`);
+    chased();
     if(!_quiet) toast(i18t('ob_chased_local'), 'warn');
     return _quiet ? { ok:true, o, sent:false, outbox:false, error:i18t('ob_chased_local') } : o;
   }
+  /* AND THEN THE MESSAGE, WHICH MAY OR MAY NOT GO. Three honest answers, the
+     shape every other mail in this product reports: it went, it is in the
+     outbox, or it was refused and here is why. */
   let mail = { ok:true, o, sent:false, outbox:false, error:'', to:'' };
   try{
     const body = Object.assign({ obligationId: obId }, firm ? { firm: true } : {}, _o.contactId ? { contactId: String(_o.contactId) } : {}, _o.note ? { note: String(_o.note).slice(0, 600) } : {});
     const r = await api(`contracts/${encodeURIComponent(cid)}/chase`, 'POST', body, _quiet?{quiet:true}:undefined);
     /* the route stamps which letter really LEFT (chaseMailedAt) and says it in History (Deep Check R9-15): the page's
        copy takes the very same, so its next save keeps them */
-    if(r && r.emailSent && (r.stamp || r.trailLine)){
-      if(r.stamp) Object.assign(o, r.stamp);
-      if(r.trailLine) logAudit(c, r.trailLine.action || 'Obligation', r.trailLine.detail);
-      persist(c);
-    }
+    if(r && r.emailSent && r.stamp) Object.assign(o, r.stamp);
+    if(r && r.trailLine) logAudit(c, r.trailLine.action || 'Obligation', r.trailLine.detail);
+    if(r && (r.stamp || r.trailLine)) chased();
     if(r && r.emailSent){ mail.sent = true; mail.to = r.to || ''; if(!_quiet) toast(i18t('ob_chase_sent', { to: r.to || '' }), 'ok'); }
     else if(r && r.outbox){ mail.outbox = true; if(!_quiet) toast(i18t('ob_chase_outbox'), 'warn'); }
     else { mail.error = String((r && r.emailError) || i18t('ob_chase_failed')); if(!_quiet) toast(mail.error, 'warn'); }

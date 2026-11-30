@@ -41887,6 +41887,9 @@ are not touched here — that is fileTitleOf's job at the moment a file becomes 
 owner: words the SERVER writes itself (emails, Jambo's answers, the search box's results) still print the stored
 spelling — those are written in many places on the server and were not part of "on screen".
 
+## OBLIGATIONS — CHASED ONLY WHEN THE EMAIL LEFT (owner, 30 Nov 2026; Deep Check round 9's open question)
+- REVERSES f255's "chasing records the fact, whatever the mail does" (29 Aug 2026). The owner: "use your recommendations for questions" (relayed by the Deep Check manager). Now the chase route stamps the duty Chased (chasedAt/chasedBy, chaseFirmAt/chaseFirmBy, with chaseMailedAt) only when the provider took the mail, and writes History either way ("Chased: …" or "Chase NOT sent: … — why"); obligationChase takes the route's stamp and line (no stamp of its own on a server). No server: the person's own record, as before. Tests f1301 (red at the parent), f255 (4).
+
 ## THE UPLOAD — link-spelled names as words in every email too (owner, 29 Nov 2026: "Yes, clean them in emails too")
 Every email leaves by sendEmail; beside the code-name mask (cnMailMask, the precedent: one door, every mail) it now
 runs mailNamesShown, which looks up the STORED names carrying a % and writes each, whole, as words in the subject, the

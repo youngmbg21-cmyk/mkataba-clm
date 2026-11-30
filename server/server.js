@@ -20114,11 +20114,12 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
     return res.status(409).json({ error: 'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.', reason: 'contact' });
   const to = who ? who.to : '';
   /* NOWHERE TO WRITE IS A FACT, NOT A FAILURE — the same answer the obligation
-     nudge gives. The browser has already recorded the chase; this says plainly
-     that no message went and where to put an address. */
+     nudge gives. It says plainly that no message went, where to put an address,
+     and History says the chase did not go (the duty stays unchased: owner, 30 Nov 2026). */
   if (!/.+@.+\..+/.test(to))
     return res.json({ ok: false, reason: 'no-address', to: null,
       emailSent: false, emailConfigured: EMAIL_ON(), outbox: false,
+      trailLine: srvTrailAdd(req.params.id, req.user && req.user.name, 'Obligation', `Chase NOT sent: ${o.desc || ''} — no email address on file for them`) || undefined,
       emailError: 'There is no email address on file for the counterparty, so no message was sent. Add one on Key terms.' });
   const note = typeof b.note === 'string' ? clean(b.note).slice(0, CHASE_NOTE_MAX) : '';
   /* THE FIRMER LETTER QUOTES ONLY A LETTER THAT LEFT (Deep Check R9-15): "firm" came from the request, and the page's
@@ -20137,13 +20138,20 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
       const o2 = cj && (cj.obligations || []).find(x => x && String(x.id) === String(o.id));
       if (o2) {
         const by = String((req.user && req.user.name) || '');
-        stamp = firm ? { chaseFirmMailedAt: now().slice(0, 10) } : { chaseMailedAt: now().slice(0, 10) };
+        /* "CHASED" ONLY WHEN THE EMAIL LEFT (owner's ruling, 30 Nov 2026, replacing 29 Aug's "whatever the mail does"):
+           the duty is stamped Chased here, once the provider took the mail, and the History line says it */
+        const day = now().slice(0, 10);
+        stamp = firm ? { chaseFirmMailedAt: day, chaseFirmAt: day, chaseFirmBy: by } : { chaseMailedAt: day, chasedAt: day, chasedBy: by };
         Object.assign(o2, stamp);
-        trailLine = { action: 'Obligation', detail: `${firm ? 'Firmer chase' : 'Chase'} emailed to ${to}: ${o2.desc || ''}` };
+        trailLine = { action: 'Obligation', detail: `${firm ? 'Chased again, more firmly' : 'Chased'}: ${o2.desc || ''} — emailed to ${to}` };
         cj.audit = (Array.isArray(cj.audit) ? cj.audit : []).concat([{ at: now(), user: by || 'System', ...trailLine }]);
         db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(cj), req.params.id);
       }
     } catch (_) { stamp = null; trailLine = null; }
+  } else {
+    /* a chase that did not go is said in History, and the duty is not marked Chased (owner, 30 Nov 2026) */
+    const why = mailReport(r).emailError || 'the email did not go';
+    trailLine = srvTrailAdd(req.params.id, req.user && req.user.name, 'Obligation', `Chase NOT sent: ${o.desc || ''} — ${why}`);
   }
   res.json({ ok: true, to, firm, stamp: stamp || undefined, trailLine: trailLine || undefined, ...mailReport(r) });
 });
