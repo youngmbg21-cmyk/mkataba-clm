@@ -41903,3 +41903,16 @@ Decided by Claude's recommendation (owner asleep, "use your recommendations"): a
 ## THE COUNTERPARTY'S PAGE (js/views/portal.js)
 DEEP CHECK ROUND 11 (30 Nov 2026, auto pilot). Found and fixed: "Done" from a link marked any note on the contract by its number — an adviser's, another party's — and the answer handed back the stored row with the writer's link token (R11-1: setMessageDone walls a link to its own room, an adviser's link to its own notes, and answers in contractMessages' shape, no token; liveRoomOfRow reads `partyId` too). Their Who does what read "Wording open" off changes we never sent, refusing their Agree (R11-2: dutyOpenNums takes the link's `sent` ids; their own side's changes always count). On a contract with two outside parties both links wrote the one "theirs" answer (R11-3: the first outside party keeps "theirs", another party writes "theirs:<party id>", read and written only by that party's link — srvDutyViewOf off the stored row; our page reads the first party's, as every answer on file). A reading copy stamped "Read" on our notes and beat "typing" (R11-4: the write wall on /read and /live/beat). Who does what's refusals had no Swedish (R11-5: srv_duty_*). On the way: f904 had been red since round 10 — three server sentences written with `\'` that its lookup could not find; now in double quotes.
 Decided by Claude's recommendation (owner asleep, "use your recommendations"): our page's Who does what shows the counterparty of record's answer; another outside party's answer is kept on the record and in History under that party's name, not drawn as a column of its own (that would be a new part of the page).
+
+## THE COUNTERPARTY'S PAGE (js/views/portal.js) — Deep Check round 11, fresh eyes (30 Nov 2026, auto pilot)
+A separate reviewer, not given round 11's findings, hunted their page and every share route. New: R11-6 (Serious) —
+POST /api/shares/:token/respond stored the page's body as sent, and three of its fields decided where and when the
+answer landed: `id` (our browser files it on getContract(response.id) — a link to one contract could decline or answer
+the changes of another; change numbers like CHG-001 repeat between contracts), `token` (respPartyId — one party could
+answer as another) and `at` (the date on their signature). Now stamped by /respond from the link row and the server's
+clock; GET /api/shares/pending re-reads id and token off the link row for answers already waiting; pollPendingResponses
+hands applyResponse `token: item.token`. R11-7/R11-8 (Small) — their answer, notes, likes, form and read-only-link
+refusals, and their page's own read-only reasons, had no Swedish (srv_po_*, po_ro_*; seven server sentences written in
+pieces made one literal each so SRV_MSG matches). Decided by Claude's recommendation: the answer's time is when the
+server took it; an answer already waiting keeps its stored time. Not proved: a withdrawn link's open live stream keeps
+hearing word-less pings until it reconnects.

@@ -11590,7 +11590,9 @@ async function pollPendingResponses(){
        acknowledges nothing, so every other tab catches up too. */
     if(item.serverFiled){ if(c) { try{ await responseFiledOnServer(c, item); }catch(_){} } continue; }
     let ok=false;
-    if(c){ try{ ok=await applyResponse(c, item.response, {background:true}); }
+    /* the link the SERVER listed it under names its party (respPartyId), never a token the answer carries (Deep Check
+       round 11, fresh eyes) */
+    if(c){ try{ ok=await applyResponse(c, item.response, {background:true, token:item.token}); }
            catch(e){ ok=false; } }
     if(ok){
       /* THE FACE BESIDE HOME'S PAPER CATCHES UP TOO (stage 5): an answer

@@ -1114,9 +1114,9 @@ function portalDiscussHtml(c, p){
     mine: 'counterparty',
     idp: 'pt-discuss',
     get title(){ return i18t('po_ask_or_reply'); },
-    blurb: `Put a question to ${(p && p.org) || 'the sender'}, or answer one, without proposing new wording. Nothing here changes the contract; when you do want to change it, use Propose edits.`,
+    get blurb(){ return i18t('po_discuss_blurb',{ org:(p && p.org) || i18t('po_the_sender') }); },
     disabled: !live,
-    disabledNote: 'This copy was shared as a self-contained link, so there is no channel back for messages. Reply to the email you received.',
+    get disabledNote(){ return i18t('po_discuss_off'); },
   });
 }
 function wirePortalDiscuss(c, p){
@@ -2007,12 +2007,12 @@ function portalNegoFootHtml(p){
      once, where the verbs would have been — see renderShareWorkbench. */
   if(!live && PORTAL_FOOT_COMPACT) return '';
   if(!live) return `<span id="nego-readonly-why" style="font-size:var(--t-meta);color:var(--color-neutral-600)">${esc(
-    portalExecuted() ? 'This contract has been executed and sealed — the wording is final.'
+    portalExecuted() ? i18t('po_ro_executed')
     : portalSigningStarted() ? i18t('po_signing_started_ro')
-    : PORTAL_OPTS.superseded ? 'This copy has been superseded — a newer link was sent to you. Open that one to answer.'
+    : PORTAL_OPTS.superseded ? i18t('po_ro_superseded_open')
     : portalSignedHere() ? i18t('po_ro_signed')
-    : PORTAL_OPTS.responded ? 'This link has already been answered. Ask the sender for a fresh one if you need to reply again.'
-    : 'This copy has no channel back — reply to the email you received, or ask the sender for a live link.')}</span>`;
+    : PORTAL_OPTS.responded ? i18t('po_ro_answered')
+    : i18t('po_ro_no_channel'))}</span>`;
   /* ---- THE DEAL-LEVEL VERBS LIVE HERE NOW ----
      The retired room carried Ready to sign and Decline on its own bar. They
      are acts about the WHOLE deal, not about one change, so they belong to
@@ -2762,11 +2762,11 @@ function wirePortalNego(c, p){
        Whether this copy can still be answered is a different question from
        whether their last answer arrived; the fact is theirs either way. */
     : `<div class="rl-wall" role="status"><span class="rl-wall-ic">&#128274;</span><span>${esc(
-        portalExecuted() ? 'This contract has been executed and sealed — the wording is final.'
+        portalExecuted() ? i18t('po_ro_executed')
         : portalSigningStarted() ? i18t('po_signing_started_ro')
-        : PORTAL_OPTS.superseded ? 'This copy has been superseded — a newer link was sent to you.'
+        : PORTAL_OPTS.superseded ? i18t('pa_superseded')
         : portalSignedHere() ? i18t('po_ro_signed')
-        : 'This copy is read-only.')}</span></div>`;
+        : i18t('po_ro_plain'))}</span></div>`;
   redlineEmbed(host, c, {
     side:'counterparty',
     readonly:!live,
@@ -2784,17 +2784,16 @@ function wirePortalNego(c, p){
        for a sentence, so the reason travels here — one voice, in the place the
        verbs would have been, exactly as the note above intends. */
     readonlyWhy:(signing && !portalReadOnly() && !PORTAL_OPTS.superseded)
-      ? 'This is the agreed wording, shown so you can see what changed before you sign. '
-        + 'The negotiation is closed on this link — ask ' + esc(org) + ' if something still needs to change.'
+      ? i18t('po_ro_agreed_sign',{ org:esc(org) })
       : (!live
-        ? (portalExecuted() ? 'This contract has been executed and sealed — the wording is final.'
+        ? (portalExecuted() ? i18t('po_ro_executed')
           : portalSigningStarted() ? i18t('po_signing_started_ro')
-          : PORTAL_OPTS.superseded ? 'This copy has been superseded — a newer link was sent to you. Open that one to answer.'
+          : PORTAL_OPTS.superseded ? i18t('po_ro_superseded_open')
           : portalSignedHere() ? i18t('po_ro_signed')
-          : PORTAL_OPTS.responded ? 'This link has already been answered. Ask the sender for a fresh one if you need to reply again.'
+          : PORTAL_OPTS.responded ? i18t('po_ro_answered')
           /* NOT the no-channel case any more — that state is no longer read-only,
              and the wall line above says how the answer travels instead. */
-          : 'This copy is read-only.')
+          : i18t('po_ro_plain'))
         : undefined),
     holdsDecisions:true,
     canComment:!!PORTAL_OPTS.token && !PORTAL_OPTS.superseded,
@@ -6017,8 +6016,7 @@ function renderSharePortal(p, opts={}){
        not built, and if a fourth route ever draws it anyway this refuses in
        words rather than throwing on a null and looking like a dead product. */
     const panel=document.getElementById('portal-redline');
-    if(!panel){ toast('This link was sent to you for signature — ask '
-      +((p&&p.org)||'the sender')+' for a link you can propose wording on.','err'); return; }
+    if(!panel){ toast(i18t('po_sign_link_only',{ org:(p&&p.org)||i18t('po_the_sender') }),'err'); return; }
     showRedline(panel.classList.contains('hidden'));
   });
   /* CANCEL IS A DISCARD, so it says so and asks first — but only when there is
