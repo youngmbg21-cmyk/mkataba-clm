@@ -6161,6 +6161,8 @@ const EXECUTED_IMMUTABLE = [
   'changes', 'rounds', 'negotiation', 'versions',
   /* the answers Fill in kept (owner, 26 Nov 2026): part of what was signed */
   'fills',
+  /* the answers a company standard's paper is drawn from, frozen with it (Deep Check R21-2) */
+  'templateForm',
   /* ---- THE MARKS ON THE PAPER (J-1, 29 Aug 2026) ----
      D-4 asked for the mark to be "baked in at the moment of signing, so the
      sealed copy looks like a signed contract". THIS IS WHERE THAT IS
@@ -6953,6 +6955,10 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
          whose wording (hash) or decision (status) MOVED, is refused; a change moved into a closed round is the same
          change, and nothing is asked of a save that leaves the changes alone. */
       .concat(srvChangesMovedSince(prev, c) ? ['changes'] : [])
+      /* ---- AND THE ANSWERS A COMPANY STANDARD'S PAPER IS DRAWN FROM (Deep Check R21-2) ---- the form's answers are
+         the wording's source (the other side's page draws from them; "Fill the document" writes them in), so they are
+         what was signed too: a save that moves them is refused, and the form stops asking (tplFormLocked). */
+      .concat(stable(prev.templateForm) !== stable(c.templateForm) ? ['templateForm'] : [])
       .filter((k, i, a) => a.indexOf(k) === i);
     if (changed.length) {
       return res.status(409).json({
@@ -14352,9 +14358,8 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb' }), (req, res
     /* THE SAME COUNTER EVERY OTHER SERVER-MINTED REFERENCE USES, so a
        mailroom document takes its place in the book's own numbering and
        nothing can collide with it. */
-    const uid = (Number(getSetting('uid')) || 100) + 1;
-    setSetting('uid', String(uid));
-    const id = 'MK-' + uid;
+    /* never a number a record already has (Deep Check R21-3): the one counter's own reader */
+    const id = srvNextContractNo();
     const at = now();
     const fileId = 'f_' + rid(10);
     db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
@@ -22147,16 +22152,23 @@ function fileInScope(scope, fileId, exceptId) {
 /* A file id that no contract references is either an orphan from before the
    delete handler cleaned up, or a leak waiting to happen. Admin-only sweep so
    the customer can actually discharge a deletion request. */
-app.get('/api/files/orphans', auth, admin, (req, res) => {
+/* THE FILES SOMETHING HOLDS (Deep Check R21-1): every file a contract names (contractFileIds) and every original a
+   converted template keeps (templates.source_file_id). ONE reading for the admin's clean-up, both halves, so a
+   template's original is never swept while its template stands. */
+function filesTemplatesHold() {
+  try { return db.prepare("SELECT id, source_file_id FROM templates WHERE source_file_id IS NOT NULL AND source_file_id<>''").all(); }
+  catch (_) { return []; }
+}
+function filesReferenced() {
   const referenced = new Set();
   for (const r of db.prepare('SELECT json FROM contracts').all()) {
-    try {
-      const c = JSON.parse(r.json);
-      if (c.upload && c.upload.fileId) referenced.add(c.upload.fileId);
-      for (const d of (Array.isArray(c.documents) ? c.documents : [])) if (d && d.fileId) referenced.add(d.fileId);
-      outsideFileIds(c).forEach(id => referenced.add(id));
-    } catch (_) {}
+    try { contractFileIds(JSON.parse(r.json)).forEach(id => referenced.add(id)); } catch (_) {}
   }
+  for (const t of filesTemplatesHold()) referenced.add(String(t.source_file_id));
+  return referenced;
+}
+app.get('/api/files/orphans', auth, admin, (req, res) => {
+  const referenced = filesReferenced();
   const rows = db.prepare('SELECT id,name,mime,length(data) AS bytes,created_at FROM files').all()
     .filter(f => !referenced.has(f.id));
   res.json({ orphans: rows, bytes: rows.reduce((a, f) => a + (f.bytes || 0), 0) });
@@ -22164,18 +22176,16 @@ app.get('/api/files/orphans', auth, admin, (req, res) => {
 app.get('/api/files/:id', auth, (req, res) => {
   const f = db.prepare('SELECT name,mime,data FROM files WHERE id=?').get(req.params.id);
   if (!f || !fileInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'File not found' });
+  /* A CONVERTED TEMPLATE'S ORIGINAL IS WALLED LIKE ITS TEMPLATE (Deep Check R21-1): no contract names it, so the
+     contract wall above lets it by; a reader who may not see any template keeping it is answered as for no file. */
+  const tplHolders = filesTemplatesHold().filter(t => String(t.source_file_id) === String(req.params.id));
+  if (tplHolders.length && !tplHolders.some(t => tplVisibleTo(tplGet(t.id), req.user))
+      && !db.prepare('SELECT 1 FROM contracts WHERE json LIKE ?').get('%' + req.params.id + '%'))
+    return res.status(404).json({ error: 'File not found' });
   res.json({ name: f.name, mime: f.mime, dataUrl: f.data });
 });
 app.delete('/api/files/orphans', auth, admin, (req, res) => {
-  const referenced = new Set();
-  for (const r of db.prepare('SELECT json FROM contracts').all()) {
-    try {
-      const c = JSON.parse(r.json);
-      if (c.upload && c.upload.fileId) referenced.add(c.upload.fileId);
-      for (const d of (Array.isArray(c.documents) ? c.documents : [])) if (d && d.fileId) referenced.add(d.fileId);
-      outsideFileIds(c).forEach(id => referenced.add(id));
-    } catch (_) {}
-  }
+  const referenced = filesReferenced();
   let n = 0;
   txn(() => {
     for (const f of db.prepare('SELECT id FROM files').all())
@@ -31945,6 +31955,8 @@ addColumnIfMissing('templates', 'design_structure_id', 'TEXT');
    before we started recording this", not "unknown kind of file". */
 addColumnIfMissing('templates', 'source_type', 'TEXT');
 addColumnIfMissing('templates', 'page_count', 'INTEGER');
+/* the original a converted template keeps (Deep Check R21-1): named here, so the clean-up of unused files spares it */
+addColumnIfMissing('templates', 'source_file_id', 'TEXT');
 
 const TPL_SOURCE_TYPES = ['docx', 'pdf_digital', 'pdf_scanned'];
 /* The one place that decides whether the scan warnings apply. NULL and 'docx'
@@ -32044,6 +32056,13 @@ function tplFolderOf(v){
   const s = String(v == null ? '' : v).trim().slice(0, 40);
   return s || null;
 }
+/* A TEMPLATE IS NEVER FILED WHERE ITS FILER CANNOT SEE IT (Deep Check R21-5): a private stream shows its templates to
+   the people it names only (tplStreamOpenTo), so filing one there unnamed made it vanish from its maker at once. The
+   refusal, or null. Every other stream stays a filing choice, as ruled. */
+function tplFolderRefusal(folder, u) {
+  if (!folder || !psFolderPrivate(folder) || (u && inScope(folderScopeFor(u), folder))) return null;
+  return { error: 'That value stream is private and does not name you, so a template filed there would be hidden from you. File it in another stream, or ask an admin to add you to that stream.', privateStream: true };
+}
 function tplListView(t) {
   const pub = tplPublishedVersion(t.id);
   const latest = db.prepare('SELECT MAX(version_number) m FROM template_versions WHERE template_id=?').get(t.id).m || 0;
@@ -32095,6 +32114,7 @@ app.post('/api/templates', auth, paperMaker, passwordCurrent, (req, res) => {
   /* A stream is optional and stays optional: absent is the honest answer for a
      template nobody has filed, and the picker has a folder for exactly that. */
   const folder = tplFolderOf(b.folder);
+  { const no = tplFolderRefusal(folder, req.user); if (no) return res.status(403).json(no); }
   /* WHAT KIND OF FILE A COPIED TEMPLATE CAME FROM (one door, 24 Sep 2026).
      The copier reads the file in the browser — the same readers every
      uploaded contract goes through — and names the kind here, so a template
@@ -32146,7 +32166,9 @@ app.patch('/api/templates/:id', auth, templateManager, passwordCurrent, (req, re
      value and no wording anybody has agreed, so the folder-scope rules that
      govern CONTRACTS have no business here. Said out loud so the opposite is a
      decision somebody takes on purpose rather than one that leaks in. */
-  if (b.folder !== undefined) { sets.push('folder=?'); args.push(tplFolderOf(b.folder)); }
+  if (b.folder !== undefined) {
+    const no = tplFolderRefusal(tplFolderOf(b.folder), req.user); if (no) return res.status(403).json(no);
+    sets.push('folder=?'); args.push(tplFolderOf(b.folder)); }
   if (b.status !== undefined) {
     // Status is a lifecycle, not a free field: archive is allowed from
     // anywhere; restore returns to published/draft depending on whether a
@@ -32672,7 +32694,14 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
 
   const b = req.body || {};
   const scope = folderScopeFor(req.user);
-  const folder = b.folder && typeof b.folder === 'string' ? b.folder : (TPL_CATEGORY_FOLDER[t.category] || 'corp');
+  /* THE TEMPLATE'S OWN STREAM FIRST (Deep Check R21-4): "Skip" sends none, and the answer the box already held is the
+     template's stream — the category's stream only where the template has none the maker may see. A PRIVATE STREAM'S
+     TEMPLATE MAKES CONTRACTS IN THAT STREAM ONLY: its wording came from there and stays there. */
+  const tplPrivate = !!(t.folder && psFolderPrivate(t.folder));
+  const folder = b.folder && typeof b.folder === 'string' ? b.folder
+    : (t.folder && inScope(scope, t.folder) ? t.folder : (TPL_CATEGORY_FOLDER[t.category] || 'corp'));
+  if (tplPrivate && folder !== t.folder)
+    return res.status(403).json({ error: `“${t.name}” belongs to a private stream — a contract made from it is filed in that stream`, privateTemplate: true, folder: t.folder });
   if (!inScope(scope, folder)) return res.status(403).json({ error: 'You do not have access to that value stream' });
 
   const fields = tplFieldsOf(pub.id).map(f => ({
@@ -32695,9 +32724,12 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
   const branding = db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID);
   // the template's own design override, if its manager picked one at publish
   const tplDesign = db.prepare('SELECT design_id, design_logo_position, design_accent_color, design_structure_id FROM templates WHERE id=?').get(t.id) || {};
-  const uid = (Number(getSetting('uid')) || 100) + 1;
+  /* THE ONE COUNTER, NEVER A NUMBER A RECORD ALREADY ANSWERS TO (Deep Check R21-3): srvNextContractNo moves the
+     counter past any taken number and stores it, so a save can never write over an earlier contract */
+  const newId = srvNextContractNo();
+  const uid = Number(newId.slice(3));
   const c = {
-    id: 'MK-' + uid,
+    id: newId,
     /* ONE NAME, WHICHEVER DOOR (9 Oct 2026): HaTi's own templates name a
        draft "<Template> — <Counterparty>" (createFromWizard); this door named
        it the template alone, so two contracts with two counterparties read
@@ -32795,7 +32827,6 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
   c._seq = nextSeq();
   txn(() => {
     upsertContract(c, 1);
-    setSetting('uid', uid);
     db.prepare('UPDATE templates SET last_used_at=? WHERE id=?').run(now(), t.id);
   });
   c._v = 1;
@@ -32823,6 +32854,12 @@ app.post('/api/shares/:token/template-values', rlShare, (req, res) => {
   if (!form) return res.status(409).json({ error: 'This contract has no form to fill' });
   if (c.executed || (s.contract_id && contractExecution(s.contract_id)))
     return res.status(409).json({ error: 'This contract is executed — its record can no longer change' });
+  /* ONCE ONE PARTY HAS SIGNED, THE BLANKS ARE WHAT WAS SIGNED (Deep Check R21-2): read off the STORED contract, as
+     the owner's save is refused the same move (the first-signature freeze, templateForm) */
+  { const row = s.contract_id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(s.contract_id) : null;
+    let live = null; try { live = row ? JSON.parse(row.json) : null; } catch (_) { live = null; }
+    if (live && anySignatureRow(live))
+      return res.status(409).json({ error: 'This contract has already been signed by one party, so its blanks can no longer change. Ask the person who sent it if something needs correcting.', signedFrozen: true }); }
   const incoming = (req.body || {}).values;
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming))
     return res.status(400).json({ error: 'values must be an object of field_key → value' });
@@ -33267,11 +33304,19 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   const sourceType = isPdf ? pdf.sourceType : 'docx';
   const fileName = clean(b.fileName).slice(0, 200) || (isPdf ? 'upload.pdf' : 'upload.docx');
   const name = clean(b.name).slice(0, 160) || srvFileTitleOf(fileName);
-  // store the original for reprocessing before anything can fail
+  { const no = tplFolderRefusal(tplFolderOf(b.folder), req.user); if (no) return res.status(403).json(no); }
+  /* THE STORAGE CEILING HOLDS HERE TOO (Deep Check R21-1): the original is stored in the same table every other
+     file is, so it is refused past the same limit, in the same words, before the model is asked anything. */
+  if (STORAGE_MAX_BYTES > 0 && storedBytes() + dataUrl.length > STORAGE_MAX_BYTES) {
+    const mb = n => (n / (1024 * 1024)).toFixed(0);
+    return res.status(413).json({ error: `Document storage is full (${mb(storedBytes())} MB of ${mb(STORAGE_MAX_BYTES)} MB used). Ask an admin to clear out uploads nothing uses any more, or to raise the limit, before uploading more.`, storageFull: true });
+  }
+  // store the original before anything can fail; the template names it (source_file_id), so it is kept while it stands
   const fileId = 'f_' + rid(10);
   db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
     .run(fileId, fileName, isPdf ? 'application/pdf'
       : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dataUrl, now());
+  if (_storedBytes != null) _storedBytes += dataUrl.length;
 
   /* How the document reaches the model. The Word route sends the text it
      extracted; the PDF route attaches the file itself as a document block and
@@ -33295,13 +33340,13 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
       messages: [{ role: 'user', content: userContent }],
     }, { feature: 'template_convert', model: TPL_CONVERT_MODEL, who: aiWho(req) });
     if (!out.ok) {
-      errorNote = `The converter could not reach the model (HTTP ${out.status}) — the original file is stored; try again from the template's page`;
+      errorNote = `The converter could not reach the model (HTTP ${out.status}) — the original file is stored with this template; convert the document again to retry`;
       console.error('[template-convert] model call failed:', out.status, String(out.error).slice(0, 500));
     } else {
       const block = (out.data.content || []).find(x => x.type === 'tool_use');
       const cleaned = tplConvertClean(block && block.input);
       if (!cleaned.blocks || !cleaned.blocks.length) {
-        errorNote = 'The model returned nothing usable — the original file is stored; try again from the template’s page';
+        errorNote = 'The model returned nothing usable — the original file is stored with this template; convert the document again to retry';
         console.error('[template-convert] unusable response:', JSON.stringify(out.data.content || []).slice(0, 2000));
       } else {
         converted = cleaned;
@@ -33317,7 +33362,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
       }
     }
   } catch (e) {
-    errorNote = 'The conversion failed: ' + e.message + ' — the original file is stored; try again from the template’s page';
+    errorNote = 'The conversion failed: ' + e.message + ' — the original file is stored with this template; convert the document again to retry';
     console.error('[template-convert] threw:', e);
   }
 
@@ -33330,8 +33375,8 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
        them with the SAME readings that route does: TPL_CATEGORIES for the one
        and tplFolderOf for the other. Absent stays absent — a converted document
        nobody has filed is honestly unfiled. */
-    db.prepare(`INSERT INTO templates (id,org_id,name,description,category,folder,status,origin,source_contract_id,created_by,created_at,updated_at,source_type,page_count)
-      VALUES (?,?,?,?,?,?,'draft','upload',NULL,?,?,?,?,?)`)
+    db.prepare(`INSERT INTO templates (id,org_id,name,description,category,folder,status,origin,source_contract_id,created_by,created_at,updated_at,source_type,page_count,source_file_id)
+      VALUES (?,?,?,?,?,?,'draft','upload',NULL,?,?,?,?,?,?)`)
       /* ---- PROVENANCE IS NOT A DESCRIPTION (Young reported it 21 Sep 2026:
          "the highlighted cards have nonsensical words in them") ----
          This wrote `Converted from X.docx (original stored: f_...)` into the
@@ -33342,7 +33387,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
          what draws it. An undescribed template is honestly undescribed, and
          the browser's naCardSub says what it is from its category instead. */
       .run(tid, WORKSPACE_ID, name, '', tplCategoryOk(b.category) ? b.category : 'other', tplFolderOf(b.folder), req.user.name, now(), now(),
-        sourceType, isPdf ? pdf.pageCount : null);
+        sourceType, isPdf ? pdf.pageCount : null, fileId);
     const v = tplNewVersion(tid, 1);
     vid = v.id;
     if (errorNote) db.prepare('UPDATE template_versions SET error_note=? WHERE id=?').run(errorNote.slice(0, 500), vid);
