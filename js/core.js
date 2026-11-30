@@ -2225,6 +2225,10 @@ const streamIsPrivate=fid=>{ const p=privateStreamsMap()[String(fid||'')]; retur
    its people asks — never on arrival, on leaving drafting, on reopening or on
    opening its Clauses tab. The one question every automatic reader asks. */
 const jamboOnPress=c=>!!(c&&streamIsPrivate(c.folder));
+/* A TEMPLATE LEAVES A PRIVATE STREAM ONLY BY AN ADMIN'S HAND (owner, 30 Nov 2026): the reason a member's stream
+   choice is grey, '' where they may move it. The server asks the same (tplStreamMoveRefusal). */
+const tplStreamMoveShut=fid=>(fid&&streamIsPrivate(fid)&&!(typeof isAdmin==='function'&&isAdmin()))
+  ?i18t('tpl_move_admin_only',{ name:((typeof FOLDERS==='object'&&FOLDERS&&FOLDERS[fid])||{}).name||String(fid) }):'';
 const streamNames=(fid,u)=>{ const p=privateStreamsMap()[String(fid||'')]; return !!(p&&p.on&&u&&privateStreamIds(p).includes(String(u.id))); };
 function streamAccessAdjust(base,u){
   const shut=[], named=[];
@@ -2371,7 +2375,7 @@ function awayByLabel(by, forWho){
   const n=String(by||'');
   return forWho&&forWho.name ? i18t('aw_by_for',{by:n,who:forWho.name}) : n;
 }
-Object.assign(window,{csvMoneyHead,csvMoneyCells,csvEndCell,orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
+Object.assign(window,{csvMoneyHead,csvMoneyCells,csvEndCell,orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,tplStreamMoveShut,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
 
 const newSalt = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const hashPassword = (pw,salt) => sha256(`${salt}::${pw}`);

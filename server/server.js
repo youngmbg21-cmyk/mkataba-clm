@@ -8254,6 +8254,12 @@ app.put('/api/settings', auth, admin, (req, res) => {
   /* a template filed in a private stream this admin is not named on never reached their browser, so their blob is
      missing it — the stored one stands (Deep Check round 2, owner 29 Nov 2026) */
   if ('customTemplates' in incoming) incoming.customTemplates = tplListKeepHidden(incoming.customTemplates, stored.customTemplates, req.user);
+  /* a saved template moved out of a private stream (owner, 30 Nov 2026): this blob is an admin's, so the move stands
+     and everyone the stream names is told — on the stream log just kept above */
+  if ('customTemplates' in incoming) for (const m of tplListMoves(incoming.customTemplates, stored.customTemplates)) {
+    const no = tplStreamMoveRefusal(m.from, m.to, req.user); if (no) return res.status(403).json(no);
+    tplStreamMoveTell(incoming, m.from, m.tpl, m.to, req.user);
+  }
   /* signFolders.by is the same kind of map — who may sign in which folder — and
      it keeps the same protection: the SWITCH rides this blob, the MAP does not,
      and a save that does not carry the map keeps the stored one. */
@@ -8715,7 +8721,7 @@ app.post('/api/private-streams/:fid/seen', auth, (req, res) => {
    stream that names this person, since they last pressed it away. */
 /* The acts told to the people named (Deep Check R2-6, R2-7): naming oneself, removing someone, switching the
    stream off, and an admin resetting the password of somebody it names. */
-const PS_TOLD_ACTS = ['self', 'remove', 'off', 'reset'];
+const PS_TOLD_ACTS = ['self', 'remove', 'off', 'reset', 'tplout'];
 const psToldTo = (e, user) => !!(e && user && Array.isArray(e.told) && e.told.includes(String(user.id)));
 const psToldOf = (p, user) => (Array.isArray(p && p.log) ? p.log : []).some(e => psToldTo(e, user));
 function psNewsFor(user) {
@@ -8732,7 +8738,8 @@ function psNewsFor(user) {
       if (Array.isArray(e.told) ? !psToldTo(e, user) : !(named && e.act === 'self')) continue;
       if (e.act === 'self' && e.who && String(e.who.id) === String(user.id)) continue;
       out.push({ fid, act: e.act, who: e.who ? { id: String(e.who.id), name: e.who.name || '' } : null,
-        by: e.by ? { id: String(e.by.id), name: e.by.name || '' } : null, at: e.at, open: psOn(p) ? named : true });
+        by: e.by ? { id: String(e.by.id), name: e.by.name || '' } : null, at: e.at, open: psOn(p) ? named : true,
+        ...(e.act === 'tplout' ? { tpl: e.tpl || null, to: e.to || null } : {}) });
     }
   }
   return out;
@@ -8941,13 +8948,21 @@ const tplListFor = (list, u) => (Array.isArray(list) ? list : []).filter(t => tp
 function tplListKeepHidden(incoming, stored, u) {
   if (!Array.isArray(incoming)) return incoming;
   const hidden = (Array.isArray(stored) ? stored : []).filter(t => t && !tplRecOpenTo(t, u));
-  return incoming.filter(t => tplRecOpenTo(t, u)).concat(hidden);
+  /* a template this person never had is not theirs to send back under its own id, re-filed in an open stream
+     (owner, 30 Nov 2026): the stored one stands, once */
+  const hiddenIds = new Set(hidden.map(t => String(t.id || '')).filter(Boolean));
+  return incoming.filter(t => tplRecOpenTo(t, u) && !(t && t.id && hiddenIds.has(String(t.id)))).concat(hidden);
 }
 app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req, res) => {
   const list = req.body && req.body.customTemplates;
   if (!Array.isArray(list)) return res.status(400).json({ error: 'customTemplates must be an array' });
   const s = getSetting('appSettings') || {};
-  setSetting('appSettings', { ...s, customTemplates: tplListKeepHidden(list, s.customTemplates, req.user) });
+  const kept = tplListKeepHidden(list, s.customTemplates, req.user);
+  const moves = tplListMoves(kept, s.customTemplates);
+  { const no = moves.map(m => tplStreamMoveRefusal(m.from, m.to, req.user)).find(Boolean); if (no) return res.status(403).json(no); }
+  let next = { ...s, customTemplates: kept };
+  for (const m of moves) next = tplStreamMoveTell(next, m.from, m.tpl, m.to, req.user);
+  setSetting('appSettings', next);
   res.json({ ok: true });
 });
 
@@ -15128,6 +15143,9 @@ const copilotCtx = (req) => ({
   cnOut: cnOutsideFor(req.user),
   /* the reader, for the one search's walls that are not streams (requests, drafts, their own notes) */
   user: req.user || null,
+  /* this turn read the asker's own private words (a note of theirs, a document on their Mine shelf): the admin's
+     Jambo log then keeps that the turn happened, never its words (owner, 30 Nov 2026; logCopilotTurn, GET /api/ai/log) */
+  readPrivate: () => { if (req) req._jamboReadPrivate = true; },
 });
 
 // Open (non-dismissed) scan findings stored on a contract's json, if it was
@@ -16997,18 +17015,31 @@ function normalizeDeliver(input, cx) {
   return { answer, citations, compare, quoteDrops, wholeBook, ruleDoor, goto, ...(inp.teach === true ? { teach: true } : {}), ...(note ? { note } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(board ? { board, boardTotal: inp.board.length } : {}), ...(Array.isArray(inp.page) ? { pageAsked: inp.page } : {}) };
 }
 
+/* A TURN THAT READ SOMEONE'S PRIVATE WORDS (owner, 30 Nov 2026, survey item 8): a note of their own (my_items) or a
+   document on their Mine shelf, handed to Jambo by the one search (hatiSearch → ctx.readPrivate). Its row is marked;
+   the admin's log then shows that the turn happened — who, when, the tools, the contracts — but not its question nor
+   its answer, except to the person who asked. Judged by what Jambo was HANDED, not by matching the answer's words:
+   a paraphrase carries a private note as surely as a quote, so it fails towards hiding (as R2-5's stream wall does). */
+addColumnIfMissing('copilot_log', 'private_read', 'INTEGER');
+/* AN EARLIER TURN'S PRIVATE WORDS RIDE THE CONVERSATION (second reviewer, 30 Nov 2026): the history the browser sends
+   holds Jambo's earlier answers, so a follow-up ("make it shorter") can repeat a private note without searching again.
+   The browser marks a conversation once a turn of it came back `privateRead` (copilotAskSend); the mark can only HIDE
+   the asker's own turn from other admins, never show anything, so it is taken as said. */
+function copilotPrivateCarried(req, context, convo) {
+  if (context && context.privateCarried === true && Array.isArray(convo) && convo.some(m => m && m.role === 'assistant')) req._jamboReadPrivate = true;
+}
 /* One row per completed Copilot chat turn — including the failure paths, so
    the record has no silent gaps. Its own try/catch: a failed log line must
    never fail the user's answer. */
 function logCopilotTurn(req, row) {
   try {
-    db.prepare(`INSERT INTO copilot_log (at, org_id, user_id, user_email, question, answer, cited_ids, tools_used, quote_drops, model, steps)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
+    db.prepare(`INSERT INTO copilot_log (at, org_id, user_id, user_email, question, answer, cited_ids, tools_used, quote_drops, model, steps, private_read)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       now(), (req.user && req.user.org_id) || WORKSPACE_ID,
       (req.user && req.user.id) || '', (req.user && req.user.email) || '',
       String(row.question || '').slice(0, 4000), String(row.answer || '').slice(0, 4000),
       JSON.stringify(row.citedIds || []), JSON.stringify(row.toolsUsed || []),
-      Number(row.quoteDrops) || 0, String(row.model || ''), Number(row.steps) || 0);
+      Number(row.quoteDrops) || 0, String(row.model || ''), Number(row.steps) || 0, req && req._jamboReadPrivate ? 1 : 0);
   } catch (e) { console.warn('[copilot-log] failed to record a chat turn: ' + e.message); }
 }
 
@@ -17060,6 +17091,7 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
   const working = convo.slice();
   // What the log row is built from: the question already capped at 4,000 above.
   const question = convo[convo.length - 1].content;
+  copilotPrivateCarried(req, context, convo);
   const toolsUsed = [];
   let steps = 0;
   /* Deep-tier escalation (HaTi-Copilot-PLAN §1.1): routing and plain reads run
@@ -17163,7 +17195,7 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
     nbCitedRecord(cx, final.answer); copilotNotebookButton(cx, final);
     logCopilotTurn(req, { question, answer: final.answer, citedIds: cardIds, toolsUsed,
       quoteDrops: final.quoteDrops || 0, model: usedModel, steps });
-    res.json({ answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
+    res.json({ ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
   } catch (e) {
     logCopilotTurn(req, { question, answer: 'Jambo request failed: ' + e.message, toolsUsed, model: usedModel, steps });
     res.status(502).json({ error: 'Jambo request failed: ' + e.message });
@@ -17182,9 +17214,12 @@ app.get('/api/ai/log', auth, admin, (req, res) => {
   const marks = outsideMarksFor(req.user), scope = folderScopeFor(req.user);
   const rows = all.filter(r => !namesOutside(marks, r.question, r.answer)
     && !arr(r.cited_ids).some(id => db.prepare('SELECT 1 FROM contracts WHERE id=?').get(String(id)) && !idInScope(scope, String(id))));
-  res.json({ hidden: all.length - rows.length, entries: rows.map(r => ({
+  /* a turn that read the asker's private words shows its words only to that person (owner, 30 Nov 2026) */
+  const shut = r => !!r.private_read && String(r.user_id) !== String(req.user.id);
+  res.json({ hidden: all.length - rows.length, withheld: rows.filter(shut).length, entries: rows.map(r => ({
     id: r.id, at: r.at, userId: r.user_id, userEmail: r.user_email,
-    question: r.question, answer: r.answer,
+    question: shut(r) ? null : r.question, answer: shut(r) ? null : r.answer,
+    ...(r.private_read ? { privateRead: true } : {}),
     citedIds: arr(r.cited_ids), toolsUsed: arr(r.tools_used),
     quoteDrops: r.quote_drops, model: r.model, steps: r.steps,
   })) });
@@ -17440,6 +17475,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
   const system = buildCopilotSystem(context, cx);
   const working = convo.slice();
   const question = convo[convo.length - 1].content;
+  copilotPrivateCarried(req, context, convo);
   const toolsUsed = [];
   let steps = 0, compared = false;
   /* ---- A CUT-SHORT ANSWER IS NOT A COMPLETE ONE ----
@@ -17541,7 +17577,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
     nbCitedRecord(cx, final.answer); copilotNotebookButton(cx, final);
     logCopilotTurn(req, { question, answer: final.answer, citedIds: cardIds, toolsUsed,
       quoteDrops: final.quoteDrops || 0, model: usedModel, steps });
-    send('final', { answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
+    send('final', { ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
     res.end();
   } catch (e) {
     if (clientGone || e.name === 'AbortError') {
@@ -32247,6 +32283,8 @@ function hatiSearch(ctx, q, opts) {
     }
     if (r.kind === 'mine') { h.mine = true; if (meta.contractId) h.contractId = meta.contractId; }
     if (kind === 'request') h.status = reqs.get(r.ref).status;
+    /* the asker's own private words handed to Jambo this turn (owner, 30 Nov 2026): the log keeps them from admins */
+    if ((h.mine || (h.notebook && h.notebook.shelf === 'mine')) && ctx && typeof ctx.readPrivate === 'function') ctx.readPrivate();
     /* a Handbook chapter comes with its own steps, in the reader's language, so the answer rests on the chapter's
        words (the first three chapters found; the rest by their title) */
     if (kind === 'guide') { h.chapter = r.ref;
@@ -32413,6 +32451,41 @@ function tplFolderOf(v){
   const s = String(v == null ? '' : v).trim().slice(0, 40);
   return s || null;
 }
+/* A TEMPLATE LEAVES A PRIVATE STREAM ONLY BY AN ADMIN'S HAND, AND EVERYONE THE STREAM NAMES IS TOLD (owner,
+   30 Nov 2026, survey item 2): its wording came from the stream's contracts, so moving it to an open stream, another
+   stream or none is an admin's act on every route that can change a template's stream (PATCH /api/templates/:id, the
+   saved-templates list on PUT /api/settings/templates and PUT /api/settings); a member named on the stream is refused
+   with the reason, and the move is told on the bell to every person the stream names but the mover (act 'tplout',
+   PS_TOLD_ACTS, psNewsFor). Moving INTO a private stream is tplFolderRefusal's, as before. */
+function tplStreamMoveRefusal(from, to, u) {
+  if (!from || !psFolderPrivate(from) || String(to || '') === String(from)) return null;
+  if (u && u.role === 'admin') return null;
+  return { error: 'Only an admin may move a template out of a private stream. Ask an admin to move it.', privateStream: true, adminOnly: true };
+}
+/* the move, written on the stream's own log (`s` is the appSettings blob the caller saves, or null to save here) */
+function tplStreamMoveTell(s0, from, tpl, to, by) {
+  const s = s0 || getSetting('appSettings') || {};
+  const all = (s.privateStreams && typeof s.privateStreams === 'object' && !Array.isArray(s.privateStreams)) ? s.privateStreams : null;
+  const p = all && all[String(from)];
+  if (!psOn(p)) return s;
+  const told = psIds(p).filter(id => id !== String(by.id));
+  const log = (Array.isArray(p.log) ? p.log : []).concat([{ act: 'tplout', who: null, by: psWho(by), at: now(), told,
+    tpl: { id: String(tpl.id || ''), name: String(tpl.name || '').slice(0, 160) }, to: to ? String(to) : null }]);
+  all[String(from)] = { ...p, log: log.slice(-PS_LOG_MAX) };
+  s.privateStreams = all;
+  if (!s0) setSetting('appSettings', s);
+  return s;
+}
+/* the saved-templates list (appSettings.customTemplates): every stored template whose stream moves out of a private one */
+function tplListMoves(incoming, stored) {
+  const was = new Map((Array.isArray(stored) ? stored : []).filter(t => t && t.id).map(t => [String(t.id), t]));
+  const out = [];
+  for (const t of (Array.isArray(incoming) ? incoming : [])) {
+    const w = t && t.id ? was.get(String(t.id)) : null;
+    if (w && w.folder && psFolderPrivate(w.folder) && String(t.folder || '') !== String(w.folder)) out.push({ from: String(w.folder), to: t.folder || null, tpl: t });
+  }
+  return out;
+}
 /* A TEMPLATE IS NEVER FILED WHERE ITS FILER CANNOT SEE IT (Deep Check R21-5): a private stream shows its templates to
    the people it names only (tplStreamOpenTo), so filing one there unnamed made it vanish from its maker at once. The
    refusal, or null. Every other stream stays a filing choice, as ruled. */
@@ -32523,8 +32596,11 @@ app.patch('/api/templates/:id', auth, templateManager, passwordCurrent, (req, re
      value and no wording anybody has agreed, so the folder-scope rules that
      govern CONTRACTS have no business here. Said out loud so the opposite is a
      decision somebody takes on purpose rather than one that leaks in. */
+  let moved = null;
   if (b.folder !== undefined) {
-    const no = tplFolderRefusal(tplFolderOf(b.folder), req.user); if (no) return res.status(403).json(no);
+    const no = tplFolderRefusal(tplFolderOf(b.folder), req.user) || tplStreamMoveRefusal(t.folder, tplFolderOf(b.folder), req.user);
+    if (no) return res.status(403).json(no);
+    if (t.folder && psFolderPrivate(t.folder) && String(tplFolderOf(b.folder) || '') !== String(t.folder)) moved = { from: t.folder, to: tplFolderOf(b.folder) };
     sets.push('folder=?'); args.push(tplFolderOf(b.folder)); }
   if (b.status !== undefined) {
     // Status is a lifecycle, not a free field: archive is allowed from
@@ -32537,6 +32613,7 @@ app.patch('/api/templates/:id', auth, templateManager, passwordCurrent, (req, re
   if (!sets.length) return res.status(400).json({ error: 'Nothing to change' });
   sets.push('updated_at=?'); args.push(now(), req.params.id);
   db.prepare(`UPDATE templates SET ${sets.join(', ')} WHERE id=?`).run(...args);
+  if (moved) tplStreamMoveTell(null, moved.from, tplGet(req.params.id), moved.to, req.user);
   res.json({ ok: true, template: tplListView(tplGet(req.params.id)) });
 });
 
