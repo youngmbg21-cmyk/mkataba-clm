@@ -50,9 +50,11 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
       && counted === S.rows && S.acts === S.rows && S.askAfter, S && Object.assign({ counted }, S));
   } catch (e) { check('2 on', false, String(e).slice(0, 200)); }
 
-  /* 3 · a row opens its contract */
+  /* 3 · a row opens its contract
+     RE-POINTED 30 Nov 2026 (owner's decision: a row about no one contract is drawn too, read-only, with no door): the
+     row pressed is one that has its contract's door */
   try {
-    const name = await p.evaluate(() => { const r = [...document.querySelectorAll('.m-nl-row')].find(x => /Raw Milk Collection/.test(x.textContent)) || document.querySelector('.m-nl-row'); r.click(); return r.querySelector('.m-nl-nm').textContent; });
+    const name = await p.evaluate(() => { const r = [...document.querySelectorAll('.m-nl-row[data-m-open]')].find(x => /Raw Milk Collection/.test(x.textContent)) || document.querySelector('.m-nl-row[data-m-open]'); r.click(); return r.querySelector('.m-nl-nm').textContent; });
     const up = await until(p, () => !!document.querySelector('#m-root .m-nl-cbar') && !!document.querySelector('#m-root .m-nl-sheet'), null, 15000);
     const S = up ? await p.evaluate(() => ({ bar: document.querySelector('.m-nl-cbar').innerText, mark: !!document.querySelector('#m-root .m-nl-bar, #m-root .m-head-mark'),
       tabs: document.querySelectorAll('.m-nl-ctabs .m-ctab').length, road: ((document.querySelector('.m-nl-road') || {}).textContent || '').split(' · ').length,

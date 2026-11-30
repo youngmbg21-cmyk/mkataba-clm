@@ -385,7 +385,10 @@ function mDeskLineHtml(c){
 }
 function mDeskNoticeHtml(c){
   if(!window.deskIsOpen || !deskIsOpen(c)) return '';
-  if(!window.deskIsMember || deskIsMember(c)) return '';
+  /* only while the desk rule is on, as the computer's band (deskNoticeHtml; owner, 30 Nov 2026) */
+  if(typeof window.deskEnforced!=='function' || !deskEnforced()) return '';
+  /* THE SEAT, as the computer's band asks it (deskHasSeat): a reviewer named on this negotiation is not told to ask to join */
+  if(typeof window.deskHasSeat!=='function' || deskHasSeat(c)) return '';
   const lead=deskLead(c)||{name:''};
   const asked=window.deskJoinPendingFor?deskJoinPendingFor(c):null;
   return `<div class="m-notice" style="display:flex;align-items:flex-start;gap:var(--s-2);background:var(--st-amber-bg);border-color:var(--st-amber-line)">

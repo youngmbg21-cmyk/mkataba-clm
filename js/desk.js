@@ -1085,6 +1085,10 @@ function deskUnclearNotice(c){ if (c) _dkCleared.delete(String(c.id)); }
 function deskNoticeHtml(c, opts = {}){
   if (!c || !deskSeatShowsDesk(opts)) return '';
   if (opts.readonly) return '';
+  /* ONLY WHILE THE RULE IS ON (owner's decision, 30 Nov 2026; Deep Check R13's open question): with the desk rule off a
+     reader may redline and send like anybody (deskMayRedline's first escape), so "You can read everything here" told
+     them less than they may do. The band speaks only where the seat changes what they can do. */
+  if (!deskEnforced()) return '';
   if (deskNoticeCleared(c)) return '';
   const me = _dkMe();
   if (!me || !deskIsOpen(c)) return '';

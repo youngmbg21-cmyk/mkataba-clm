@@ -74,6 +74,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - f1172 a contributor does not answer the other side's changes (server; red at the parent: 1, 2).
 - DEEP CHECK ROUND 13 (30 Nov 2026): f1309-deep-check-r13-* (each red on main 0c8d1f2cd before the fix): a suggestion sets nothing aside and the lead's adoption takes the table (r13-1, `deskFilingIsSuggestion`, `negoTakeTable`); the desk refusal is remembered and hushed for a batch (r13-2, `refusalQuiet`); the named reviewer corrects the changes handed over (r13-3, `srvReviewSeatIds`); a desk reader holds no clause (r13-4, /lock); the desk's closed mark is the roster's (r13-5, `deskRosterStamp`); a contributor's new change arrives stamped (r13-6). Re-pointed: f168 (contributor's change stamped), f453 (1) (the stamp asks deskFilingIsSuggestion), f1273 (2) (refusalQuiet).
 - DEEP CHECK ROUND 13, FRESH EYES (30 Nov 2026): f1310-desk-fresh-eyes (red on main 563207f75 before the fix): the desk's words — lead's name and address, who started it, `announce` (the sentence that travels) — are the lead's or an admin's (`deskRosterStamp`); the phone's reader band says the redlining is on a computer (`dk_phone_ask`); /lock takes only a clause id's shape.
+- OWNER'S DECISION 6 (30 Nov 2026): f1355 (6) the Reading notice only while the desk rule is on, computer and phone, the phone asks the seat (12 of 13 of f1355 red at the parent); f166 re-pointed; browser banner-and-answer-top-verify (1) turns the rule on.
 
 ## TAKE IT IN TURNS — THE LOCK IS A BATON
 - f455, take-it-in-turns-verify.
@@ -180,6 +181,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - phone-verify, f630, f631, phone-fits-verify.
 - DEEP CHECK ROUND 29 (30 Nov 2026): test/f1345-deep-check-r29-phone.test.js (new; 6 of 6 red on origin/main 51e593802) — a term fixed by the first signature is no box on the phone or the details page and the writer refuses it; no renumbering of signed or handed-over wording, the grey row says why; the phone prints the deal as amended; no English-only words on the phone. f242 re-pointed.
 - DEEP CHECK ROUND 29, FRESH EYES (30 Nov 2026): test/f1345-deep-check-fe-r29-phone.test.js (new; 11 of 11 red on origin/main 0ca858907) — every Needs you row about one contract on the phone's Home (bell signals, pieces by id, alerts that fired); the gap notice in both books; the 14px floor reaches Jambo's panel and the pop-ups; Renumber grey with the true reason while changes are on the table. f631 re-pointed.
+- OWNER'S DECISION 7 (30 Nov 2026): f1355 (7) a Needs-you row about no one contract is on the phone's Home, read-only, "Open on the computer"; a Viewer only their own note; browser round8-phone-verify (3) re-pointed (presses a row with a door).
 
 ## THE ONE DESK — NEEDS YOU, ONE READING
 - f1174 no Answer chip nor Dossier ask rows for who may not answer (22 Nov 2026; red at the parent).
@@ -1447,3 +1449,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## SETTINGS & RULES — THE CONTROL ROOM — owner's decisions, item 8 (30 Nov 2026)
 - f1349-jambo-log-keeps-private-words (new; 3 of 5 red on origin/main 4f0c531a0): a turn that read the asker's private note or Mine document shows another admin only that it happened (`privateRead`, `withheld`); the asker reads their own words; a turn with nothing private unchanged; non-admin and Viewer 403. With f132 (F-C), f134, f1198, f1287-deep-check-r2-admin-logs-see-private.
+
+## THE DETAILS TAB — Jambo's quote under the box he filled (owner's decision 3, 30 Nov 2026)
+- f1355 (3) (`pd2FormQuoteOf`, `pd2FormPut`, `pd2FormBySlot` — one line under EACH box, the signer's name and email apart (3f), `pd2_fmj_quote` both books); f1022 (3) re-pointed; browser form-the-legora-way-verify unchanged (its stand-in sends no quote, so the old line).

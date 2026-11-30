@@ -19885,6 +19885,8 @@
   html.lg-new .pd2-fm-mid .pd2-fm-list > tr:first-child{border-top:0}
   html.lg-new :is(#modal-root,#modal-under) [data-pd-mid^="form:"] .pd2-fm-m .pd2-amb{color:var(--st-amber-fg)}
   html.lg-new .pd2-fm-mid .pd2-fm-by{display:block;margin-top:6px;font-size:12px;color:var(--accent-ink)}
+  /* Jambo's quote of the person's own words under the box he filled (owner, 30 Nov 2026): grey, one line, cut with … */
+  html.lg-new .pd2-fm-mid .pd2-fm-by.is-quote{color:var(--color-neutral-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   html.lg-new #ig-dock .pd2-fmj{margin-top:4px}
   html.lg-new #ig-dock .pd2-fmj-you{margin-top:14px;font-size:13px}
   html.lg-new #ig-dock .pd2-fmj-q{margin:6px 0 0;color:var(--color-quiet)}
@@ -23131,6 +23133,9 @@
   html.lg-new #m-root .m-nl-ln{font-size:14px;line-height:1.4;font-weight:var(--w-label)}
   html.lg-new #m-root .m-nl-late{color:var(--st-ruby-fg)}
   html.lg-new #m-root .m-nl-act{flex:none;padding-top:2px;font-size:15px;font-weight:var(--w-label);color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+  /* a row about no one contract: read-only, its act word grey, no link (owner, 30 Nov 2026) */
+  html.lg-new #m-root .m-nl-row.is-ro{cursor:default}
+  html.lg-new #m-root .m-nl-act.is-ro{color:var(--color-neutral-400);text-decoration:none;white-space:normal;max-width:7em;text-align:right}
   html.lg-new #m-root .m-nl-none{margin:16px 0;font-size:15px}
   html.lg-new #m-root .m-nl-ask{margin:16px 0 0}
   html.lg-new #m-root .m-nl-more{margin:16px 0 0}

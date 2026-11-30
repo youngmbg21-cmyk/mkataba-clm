@@ -5913,7 +5913,7 @@ async function pd2FormAsk(q){
         /* said back as a person reads it: a date in words, the signer's two lines as "Their signer" and "Email" */
         const shown = b.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(v) && typeof pdOgDay === 'function' ? pdOgDay(v) : v;
         const label = f.key === 'signer:name' ? (b.row || b.asks) : f.key === 'signer:email' ? _pdT('pd2_fmj_sg_mail_l') : b.asks;
-        return { key: f.key, value: v, shown, label }; });
+        return { key: f.key, value: v, shown, label, quote: pd2FormQuoteOf(f.quote, text) }; });
     if (!_pd2FmAsk || _pd2FmAsk.id !== id) return false;
     Object.assign(_pd2FmAsk, { busy: false, fields });
   } catch (e){
@@ -5924,8 +5924,29 @@ async function pd2FormAsk(q){
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('input', e => {
   if (!e.isTrusted || !e.target || !e.target.closest) return;
-  const td = e.target.closest('[data-pd-mid^="form:"] td.pd-og-v'); const by = td && td.querySelector('.pd2-fm-by'); if (by) by.remove();
+  if (!e.target.closest('[data-pd-mid^="form:"] td.pd-og-v')) return;
+  const at = pd2FormBySlot(e.target); if (at && at.by) at.by.remove();
 });
+/* the box's own place in its cell: a signer's row holds two boxes (name, email), each after its own small label, so what
+   Jambo read is said under EACH box — at the end of that box's group (a dressed date or dropdown included), before the
+   next box's label — and typing in one takes away only its own line */
+function pd2FormBySlot(el){
+  const td = el && el.closest ? el.closest('td.pd-og-v') : null; if (!td) return null;
+  let a = el; while (a.parentElement && a.parentElement !== td) a = a.parentElement;
+  if (a.parentElement !== td) return null;
+  let n = a.nextElementSibling, by = null;
+  while (n && !n.classList.contains('pd-og-ml')){ if (n.classList.contains('pd2-fm-by')) by = n; n = n.nextElementSibling; }
+  return { td, before: n, by };
+}
+/* THE WORDS HE READ IT FROM (owner's decision, 30 Nov 2026: "show his quoted words … as a short grey quote, instead
+   of 'Jambo: from your note'"): the route keeps a quote only where it is a piece of what the person said (Deep Check
+   R21-F2); the browser asks the same again — words that are not theirs are never shown as theirs — and keeps it short */
+const PD2_FM_QUOTE_MAX = 80;
+function pd2FormQuoteOf(q, said){
+  const w = String(q == null ? '' : q).replace(/\s+/g, ' ').trim(), t = String(said == null ? '' : said).replace(/\s+/g, ' ');
+  if (!w || t.toLowerCase().indexOf(w.toLowerCase()) < 0) return '';
+  return w.length > PD2_FM_QUOTE_MAX ? w.slice(0, PD2_FM_QUOTE_MAX - 1).replace(/\s+\S*$/, '') + '\u2026' : w;
+}
 /* what Jambo read put into its row's box, as typed (the row's own marks follow; nothing saved until Save) */
 function pd2FormPut(f){
   const fm = document.querySelector('[data-pd-mid^="form:"] #pd-og.is-form'); if (!fm || !f) return null;
@@ -5938,9 +5959,14 @@ function pd2FormPut(f){
   /* input only: the row's marks and the foot follow; a "change" would store a picked date at once (the form's own
      date listener), and what Jambo read is saved only by Save */
   el.dispatchEvent(new Event('input', { bubbles: true }));
-  /* as drawn: "✓ Jambo: from your note" under what he put in; gone once the person types in that box themselves */
-  const td = el.closest('td.pd-og-v');
-  if (td && !td.querySelector('.pd2-fm-by')){ const t = document.createElement('span'); t.className = 'pd2-fm-by'; t.textContent = '\u2713 ' + _pdT('pd2_fmj_by'); td.appendChild(t); }
+  /* under what he put in, the words of theirs he read it from as a short grey quote (owner, 30 Nov 2026); where no
+     words of theirs say it, "✓ Jambo: from your note" as before. Gone once the person types in that box themselves */
+  const at = pd2FormBySlot(el);
+  if (at && !at.by){ const t = document.createElement('span');
+    const q = String(f.quote || '');
+    t.className = q ? 'pd2-fm-by is-quote' : 'pd2-fm-by';
+    t.textContent = q ? _pdT('pd2_fmj_quote', { q }) : '\u2713 ' + _pdT('pd2_fmj_by');
+    at.td.insertBefore(t, at.before); }
   return row;
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('click', e => {
@@ -12553,7 +12579,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 
 Object.assign(window, { pd2LegendPaint, pdEdTabOn, pdEdTabBtnHtml, pdEdTabsHtml, pdEdPointOf, pdEdOpen, pdEdTabLeave, pdArriveNote, pdMidArriving, pdArriveEnd, pdMidFrom, pdMidVeil, CV_LAND_MS });
 Object.assign(window, { pd2DutiesCardOf, pd2DutiesCardHtml, pd2StandsOpen, pd2StandsUp, pd2DealCardHtml, pd2DealPageHtml, pd2DealFaceHtml, pd2DutyAnswer, pd2HistUp, pd2HistOpen, pd2PayUp, pd2PayOpen, pd2BriefOpen, pd2BriefUp, pd2BriefGo, pd2BriefRepaint, pd2BriefNoneHtml, pd2StdGo, pd2StdNotes, pd2ObGo, pdObOpenRow, pd2BriefHtml, pd2BriefRead, pd2RestsOn, pd2Sentences, pd2BriefReaders });
-Object.assign(window, { pd2ReadLinePlay, pd2PointKind, pd2PlanOpen, pd2PlanItems, pd2PlanTabOn, pd2PlanAnswers, pd2Sealed, pd2AmendCardOf, pd2FactRowLs, pd2FamCardHtml, pd2StepsHtml, pd2CardFiveHtml, pd2CardWho, pd2FormAskTakes, pd2FormAsk, pd2FormFaceHtml, pd2FormChipsPaint, pd2On, pd2Html, pd2HistFaceHtml, PD2_HK_TONE, pd2Facts, pd2SectionOf, pd2Clauses, dossierNextOf, pd2Notes, pd2NotesPaint, pd2NotesOff, pd2SheetPre, pd2RoadOf, pd2RoadWarm, pd2WaitOf, pd2WaitCardHtml, pd2RoadHtml, pd2RoadGo, pd2RoadPaper, pd2RoadCardHtml, pd2RoadReadHtml, PD2_RD_QUOTES });
+Object.assign(window, { pd2ReadLinePlay, pd2PointKind, pd2PlanOpen, pd2PlanItems, pd2PlanTabOn, pd2PlanAnswers, pd2Sealed, pd2AmendCardOf, pd2FactRowLs, pd2FamCardHtml, pd2StepsHtml, pd2CardFiveHtml, pd2CardWho, pd2FormAskTakes, pd2FormAsk, pd2FormQuoteOf, PD2_FM_QUOTE_MAX, pd2FormPut, pd2FormBySlot, pd2FormFaceHtml, pd2FormChipsPaint, pd2On, pd2Html, pd2HistFaceHtml, PD2_HK_TONE, pd2Facts, pd2SectionOf, pd2Clauses, dossierNextOf, pd2Notes, pd2NotesPaint, pd2NotesOff, pd2SheetPre, pd2RoadOf, pd2RoadWarm, pd2WaitOf, pd2WaitCardHtml, pd2RoadHtml, pd2RoadGo, pd2RoadPaper, pd2RoadCardHtml, pd2RoadReadHtml, PD2_RD_QUOTES });
 Object.assign(window, { pdMidKeyNow, pdMidFromClear, pd2NegoSpacesPaint, pd2NegoSpacesClear, PD2_NB_OPEN, pd2PointRedlineOf, pdObRenewQuoteHtml, pd2ClausePoints, pd2Groups, pd2GroupHtml, pd2GroupsPlace, pd2NotesHiddenGet, pd2NotesHiddenSet, pd2NotesTgHtml, pd2NotesTgSolo, PD2_NOTES_HIDDEN_KEY, pd2RedAnswers, pd2RedStdAnswers, pd2RedBlocks, pd2RedGroupHtml, pd2RedChipsHtml, pd2RedAskHtml, pd2RedFloor, pd2OpenInClauses, PD2_FOLD_DRIFT, pdFormHtml, pdFormRows, pdFormOpen, pdFormClose, pdFormShows, pdFormSave, pdFormDoorRowHtml, pdMidCrumbHtml, pdActsToggle, PD_ACTS_SHORT, pdActsShortHtml, pdActsPopOpen, pdActsPopClose, pdActsFold, PD_ACTS_TRIES, pdPeopleOpen, pdPeopleSay, dossierPeopleFoldHtml, pdMidMay, pdMidUp, pdMidStale, pdMidPage, pdMidOn, pdMidOff, pdMidClose, pdMidSync, pdMidBackSync, pdMidWork, pdKtMidShell, pdKtRowsHtml, pdKtMidHtml, pdKtLgRowsHtml, pdKtWhere, pdKtFileHtml, pdKtAway, pdKtFocus, pdKtTitleHtml, pdKtRecHtml, pdKtRenameSet, pdObRenewHtml, pdObSidesHtml, pdKtMid, pdKtMidRepaint, pdKtLineSync, pdOgShows, pdKtOpen, pdKtFacts, pdKtHtml, pdOgPaint, pdOgFacts, pdOgHtml, pdCkPeopleRowHtml, pdCkWebRowHtml, pdOgConfirm, pdOgLand, pdOgHolds, pdOgReadN, DOSSIER_STAGES, DOSSIER_STAGE_OF, dossierRowStage, dossierOf, dossierNowStage, dossierRead, dossierOwed, dossierSpineHtml, dossierActsPick, dossierFamilyFoldHtml, pdLandName,
   pdHandIn, pdHandLanded, pdLandHasPress, pdHasUnsent, PD_TRAIL_IN_HEAD, pdTrail, pdTrailHtml, pdTrailSync, pdTrailBack, pdFaceWordOf, pdLandWord, pdSolo, pdTalkKey, pdTalkScope, pdTalkShows, pdLandOnDossier, pdTalkHas, pdTalkReopen, pdTalkTabHtml, pdTalkSync, pdTalkSeenAll, pdTalkFrom, pdTalkClose, pdTalkBack, pdAmendFor, pdAmendShows, pdAmendMay, pdAmendReady, pd2AmNo, pd2AmSay, pd2AmAskOpen, pd2AmkChipsOf, PD2_AMK_HEAD, PD2_AMK_PAY_RE, pd2AmAskRun, pd2AmFoundOpen, pd2AmTake, pd2AmWriteNew, pd2AmxMarksHtml, pd2AmxSentenceHtml, pd2AmxReviewHtml, pd2AmxCheckHtml, pd2AmxTodayHtml, pd2AmRules, PD2_AMK_CHIPS, pdAmendOpen, pdAmendSeen, pdAmendAway, pdAmendClose, pdAmendClauseOf, pdAmendAdd, pdAmendFaceHtml, pdAmendRepaint, pdAmendPaperPaint, pdAmendCreate, pdAmendFacePaint, PD_AMEND_ITEMS_MAX, pdMenuHtml, pdNextUpHtml, pdMenuWire, pdMenuPress, PD_MENU_PRESS_TRIES, pdMenuGroups, PD_MENU_NEXT, PD_MENU_NOT, pdCkOpenKey, pdCkOpenSet, pdCkShow, pdCkSignerSay, pdCkSignersNamed, pdCkSignersRowHtml, PD_ACT_SHORT, pdPresenceOn, pdPresenceOff, pdPresenceLeft, pdFaceNow, PD_FACE_WORDS, PD_LOOK_RE, pdRedOk, pdTheirOpen, pdMovedWords, pdChangeKind, PD_NEGO_WAIT_MS, pdNegoThen, pdGoClause, pdSendWaiting, PD_ROOM_TAB, pdOpenOnHome, pdOpenTabOf, PD_TAB_ICON, PD_TAB_GLYPH, PD_TAB_NAME, PD_TABS, pdTabCount, pdTabCountPaint, pdChipsQuiet, PD_FF_NDA_KEYS, pdFillCardOf, pdFillPrivateHtml, pdFillWaitHtml, pdFillPayHtml, pdFillStdKind, pdFillPaperMarks, pdTabGlyphHtml, pdTop, pdPill, pdList, pdEmpty, PD_GO_ARROW, PD_HIST_MAX, pdSetTab, pdTab, pdOnPaper, pdSheetOwns, pdShowsDesk, pdHeadHtml, pdBodyHtml, pdDocHtml, pdContract, pdBtn, pdRoom, pdFactsHtml, pdObligHtml, pdObOpen, pdObClose, PD_TABS_SHOWN, dossierStagesHtml, dossierObLineHtml, DOSSIER_SP_WORD, PD_FACE_WORD, PD_FACE_ROW, pdFaceUp, pdSendLive, pdSendFor, pdSendIsWaiting, pdSendWaitSet, pdSendHeld, pdSendShows, pdSendAway, pdSendBack, pdSendKeepHtml, pdSendOpen, pdSendClose, pdSendFaceHtml, pdSendFacePaint,
   pdHistHtml, pdDealHtml, PD_BODY, pdHtml, pdPaint, pdFillPaint,
