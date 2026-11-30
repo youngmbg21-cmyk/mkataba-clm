@@ -42047,3 +42047,21 @@ carries `allIds` and the line opens the whole list on Contracts (`all:0`, regSho
 same three contracts — a row an earlier step already echoed is not echoed again. The fourth point the owner raised —
 the drafts question answered with the stage chart (Drafting 96 · In review 0 · Executed 0) — is a missing reading,
 drawn four ways for the owner's pick, not built here.
+
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL — every step earns its place (owner's pick, 30 Nov 2026)
+The owner, from two photos of "walk me through the status of our drafted contracts": "It still does not give the
+rich impact that is graphical and drive value add in each step." Four ways were drawn (artifact "Walk-Through
+Redesign"); the owner picked THE LEGORA + STRIPE WAY. Built: a strip of the steps at the top (`lessonRailHtml`, a
+press shows that step and every one before it), a number on each step, under every picture ONE line of why it matters
+(HaTi's own sentence per picture, `LS_WHY`, both books — never the AI's) and ONE button to the work it shows
+(`lessonActOf`: the contracts it counts on Contracts, or for one contract its own page — Before you sign, its
+redlines, its duties). Four new pictures for drafts, counted off the one reading of what a contract owes (detailsOf):
+by readiness (a segmented bar, each draft in one group: lapsed → missing → sitting over 60 days → ready), what is
+missing (no other side · no value · no start date · blanks open, then the drafts owing most with their blank's section
+and name and Fill in), how long they have sat, and the lapsed ones drafted → ended → today. The rule Jambo follows now
+says a new picture each step and drafts never with the stage chart. Who must not: a reader without money rights is
+never told a value is missing (detailsOf's wall); only the reader's own book is counted; a Viewer gets Open, never
+Fill in. NOT BUILT AS DRAWN: the step buttons are grey pills, not black (one black button per area — Next/Save is the
+lesson's); the rows under a picture show the blank's section and name, not a quoted sentence of the paper (the paper's
+words can only be read off a contract on screen, not across a whole book); "sitting" is measured from the last trail
+line, so drafts saved today read 0 days.

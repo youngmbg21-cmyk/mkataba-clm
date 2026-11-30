@@ -24114,3 +24114,9 @@ Tests: f1347 (new, 26 of 28 red on origin/main e14ea0906, green now); f735 re-po
   nothing; "and 88 more not shown" gave no way to see them; and later steps repeated the same contracts. Each pill now
   opens what it names (or is plain words where nothing can be opened), the "more" line opens the whole list on
   Contracts, and no step repeats rows already shown. Test f1303.
+
+- Built (30 Nov 2026, owner's pick of the Legora + Stripe way for "walk me through"): every walk step now has a number,
+  a strip of all steps at the top, a "why it matters" line and one button to the work; drafts get four pictures of
+  their own (readiness, what's missing, how long they've sat, lapsed) instead of the stage chart. Test f1304.
+- Fixed on the way: the drafts question was answered with the stage chart, which says nothing about drafts (Jambo's
+  rule now names the drafts pictures).

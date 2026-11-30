@@ -1331,6 +1331,7 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - f1247-pop-ups-over-the-page; re-pointed f1101 (2).
 
 ## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL (26 Nov 2026)
+- (30 Nov 2026) f1304-walk-steps-earn-their-place (red at the parent, 7 of 7): the strip, numbers, why line and one button; drafts by readiness (one group each, lapsed → missing → sitting → ready, every part a door); what is missing off detailsOf with the drafts owing most (Fill in / Open for a Viewer); age and lapsed (labels never overlap); who must not: no money rights never told "no value", nothing outside the book, a Viewer never offered Fill in; a contract walk opens its own page; Jambo told; every word in both books.
 - (30 Nov 2026) f1303-walk-pills-are-doors (red at the parent, 4 of 4): a highlight pill is a button that opens what it names (a row nobody may open is plain words); "and N more" opens the whole list on Contracts; no row echoed twice in a walk; every contract list carries `allIds`.
 - f1248-walk-me-through-it (the plan's check, walkAsked, one tool on both hosts, no drawn number from the AI, money only with money rights, both books); browser test/chromium/walk-through-verify.js (GitHub: arrives, Board's counts, Next/Replay/Save, no stutter, reload, no money, ordinary question, three screens). f705 (8) and f804 pins kept: the two parts stand after 'listask'.
 - f1248 (7) every drawing is a table (card, head row, one figure column); **bold** drawn bold, the full stop kept with its word.
