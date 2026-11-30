@@ -1,5 +1,5 @@
 'use strict';
-/* f1299 — A NAME THAT CAME FROM A WEB LINK IS WRITTEN AS WORDS IN EVERY EMAIL (owner, 29 Nov 2026: "Yes, clean them
+/* f1300 — A NAME THAT CAME FROM A WEB LINK IS WRITTEN AS WORDS IN EVERY EMAIL (owner, 29 Nov 2026: "Yes, clean them
    in emails too"). The screens show "Fuel%20Supply" as "Fuel Supply" (f1298); every email leaves by sendEmail, which
    now writes each stored link-spelled name as words — the stored name untouched, a link in the same email untouched.
    Driven through a real email (the rule approver's reminder) against a real server. Fails on the parent: the
@@ -21,7 +21,7 @@ before(async () => {
 });
 after(async () => { await h.stop(); });
 
-test('f1299 the email says the name as words; the stored name is as it came', async () => {
+test('f1300 the email says the name as words; the stored name is as it came', async () => {
   const r = await W.admin.raw('/api/contracts/MK-NM1/rule-remind', { method: 'POST', body: {} });
   assert.equal(r.status, 200, r.text);
   const m = ((await W.admin.json('/api/outbox')).items || []).filter(x => x.to_addr === 'everything@example.co.ke' && /Reminder:/.test(x.subject || ''));
