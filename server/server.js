@@ -30560,7 +30560,7 @@ function buildMonthlyReport(month, reader) {
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
       if (o.status === 'done') continue;
       const due = dateOnly(o.due);
-      if (due && daysTo(due) < 0) overdueOb++;
+      if (due && daysTo(due) < 0 && !srvObligationWaits(c, o)) overdueOb++;   /* held back, or its deal on hold: not late (owner, 30 Nov 2026) */
     }
   }
 

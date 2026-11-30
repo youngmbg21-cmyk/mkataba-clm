@@ -252,7 +252,8 @@ function obligationWaits(o, c){ return !!(c && (obligationBlocked(o, c) || oblig
    anything — what every count of late duties that reads the record itself asks (obligationLateNow's twin for rows
    without `days`) */
 function obligationLateOf(o, c){ return !!o && obState(o) === 'overdue' && !obligationWaits(o, c); }
-function overdueObligationCount(){ return allObligations().filter(o=>obState(o)==='overdue').length; }
+/* late now only: a step held back, or a duty of a deal on hold, is not counted (owner, 30 Nov 2026) */
+function overdueObligationCount(){ return allObligations().filter(o=>obState(o)==='overdue'&&!(typeof getContract==='function'&&obligationWaits(o,getContract(o.cid)))).length; }
 /* ---- IS THIS AGREEMENT INSIDE ITS RENEWAL WINDOW? (W2-4) ----
    The deterministic half of the renewal adviser, and the ONE reading behind
    the card: no AI, no opinion — dates, and what they mean. Ninety days is
@@ -2493,8 +2494,9 @@ function roomObligationsHtml(c){
   const chainHtml = chains.map(ch => {
     const chainMw = money ? obMoneyWords(ch, c) : null;
     let paid = 0, over = 0, wait = 0;
+    /* a step of a deal on hold waits too, never overdue (obligationWaits; owner, 30 Nov 2026) */
     ch.forEach(o => { if(obState(o) === 'done') paid++;
-      else if(obligationBlocked(o, c)) wait++;
+      else if(obligationWaits(o, c)) wait++;
       else if(obState(o) === 'overdue') over++; });
     const head = `<div class="obt-chain-hd">
         <span class="t">${_obEsc(i18t('ob_chain'))}</span>
@@ -2504,6 +2506,7 @@ function roomObligationsHtml(c){
     return head + ch.map((o, n) => {
       const i = obs.indexOf(o);
       const blocked = obligationBlocked(o, c);
+      const onHold = !blocked && obligationOnHold(o, c);   /* its deal on hold: "On hold", never overdue (owner, 30 Nov 2026) */
       const done = obState(o) === 'done';
       /* THE STATE IN ONE WORD, AND THE ROW SAYS WHAT IT WAITS ON. Colour is
          never the only carrier here: a blocked step is set back, its
@@ -2515,10 +2518,12 @@ function roomObligationsHtml(c){
         ? `<span class="obt-chip is-done">${_obEsc(i18t('ob_roll_paid'))}</span>`
         : blocked
         ? `<span class="obt-chip is-wait">${_obEsc(i18t('ob_waiting_on', { n: n }))}</span>`
+        : onHold
+        ? `<span class="obt-chip is-wait">${_obEsc(i18t('ob_w_held'))}</span>`
         : obState(o) === 'overdue'
         ? `<span class="obt-chip is-over">${_obEsc(i18t('ob_band_overdue'))}</span>` : '';
-      return `<div class="obt-step${done ? ' is-done' : ''}${blocked ? ' is-wait' : ''}${
-          obState(o) === 'overdue' && !blocked ? ' is-over' : ''}" data-obt-row="${_obEsc(o.id || '')}">
+      return `<div class="obt-step${done ? ' is-done' : ''}${blocked || onHold ? ' is-wait' : ''}${
+          obState(o) === 'overdue' && !blocked && !onHold ? ' is-over' : ''}" data-obt-row="${_obEsc(o.id || '')}">
         <span class="obt-spine"><i class="obt-pip">${done ? '&#10003;' : (n + 1)}</i></span>
         <div class="obt-body">
           <div class="obt-what">${_obEsc(o.desc || '')}</div>
@@ -3648,6 +3653,8 @@ function obligationReminderSay(o, c){
     return hit ? ' ' + _obEsc(i18t('ob_rem_next', { date: obDay(_obPlusDays(due, hit[0])), who: hit[1] })) : ' ' + _obEsc(i18t('ob_rem_none_left'));
   };
   const admins = i18t('ob_rem_admins');
+  /* its deal on hold: no reminder goes while the hold stands (the server's runReminders, R25-3; owner, 30 Nov 2026) */
+  if(c && obligationOnHold(o, c)) return _obEsc(i18t('srv_nudge_hold'));
   if(c && obligationBlocked(o, c)){
     const s = obligationStepNo(o, c);
     const ownerName = (typeof window.contractOwnerName === 'function' && contractOwnerName(c)) || '';
@@ -3709,6 +3716,7 @@ function obTheirsPlan(o, c){
 function obligationReminderLine(o, c){
   if(obState(o) === 'done') return _obEsc(i18t('ob_rem_none_left'));
   const due = obligationDue(o);
+  if(c && obligationOnHold(o, c)) return _obEsc(i18t('srv_nudge_hold'));   /* its deal on hold: none goes (owner, 30 Nov 2026) */
   if(c && obligationBlocked(o, c)){
     const s = obligationStepNo(o, c);
     return _obEsc(i18t('ob_rem_l_held', { n: s ? s.n - 1 : '' }));
@@ -4051,7 +4059,7 @@ function contractRenewsItself(c){
 function obligationReminderDay(o, c){
   if(!o || obState(o) === 'done') return '';
   const due = obligationDue(o); if(!due) return '';
-  if(c && obligationBlocked(o, c)) return '';
+  if(c && obligationWaits(o, c)) return '';   /* held back, or its deal on hold: none goes */
   if(obligationIsTheirs(o)) return '';
   if(!(obligationReachable(obligationReminderTo(o), c) || obligationOwnerTo(c))) return '';
   const d = daysUntil(due);
@@ -6009,7 +6017,10 @@ function obnOnePanel(r){
   const money = obligationMoneyVisible() && typeof obligationHasAmount === 'function' && obligationHasAmount(r) ? obligationMoneyText(obligationAmount(r), c) : '';
   const meta = [r.clause ? '§ ' + r.clause : '', money, obRepeatsWord(r)].filter(Boolean).join(' · ');
   const acts = r.st === 'done' || !may ? '' : theirs
-    ? `<button type="button" class="obn-lg-next" data-obn-go="done" data-cid="${E(r.cid)}" data-i="${r._i}">${E(i18t('obt_they_did'))}</button><button type="button" class="obn-lg-chip" data-obn-go="chase" data-cid="${E(r.cid)}" data-ob="${E(r.id || '')}">${E(i18t('obt_chase_now'))}</button>`
+    ? `<button type="button" class="obn-lg-next" data-obn-go="done" data-cid="${E(r.cid)}" data-i="${r._i}">${E(i18t('obt_they_did'))}</button>${obnOnHold(r)
+      /* its deal on hold chases nobody (the route refuses it): grey, with the reason, as on its row (owner, 30 Nov 2026) */
+      ? `<button type="button" class="obn-lg-chip" disabled title="${E(i18t('srv_nudge_hold'))}">${E(i18t('obt_chase_now'))}</button>`
+      : `<button type="button" class="obn-lg-chip" data-obn-go="chase" data-cid="${E(r.cid)}" data-ob="${E(r.id || '')}">${E(i18t('obt_chase_now'))}</button>`}`
     : `<button type="button" class="obn-lg-next" data-obn-go="done" data-cid="${E(r.cid)}" data-i="${r._i}">${E(i18t('cal_nl_done'))}</button>`;
   const paper = `<button type="button" class="obn-lg-link" data-obt-paper="${E(r.cid)}" data-key="${E(r._key)}">${E(i18t('obt_open_paper'))}</button>`;
   let rem; /* the old "Who is reminded" words (P-13 draws none; their controls stand under the timeline) */
@@ -6196,7 +6207,9 @@ function obnTilesHtml(book, projects, proposedN){
   const open = inTab('open'), later = inTab('later'), done = inTab('done');
   const late = open.filter(obnIsLate).length;
   const bars = (vals, tones) => { const m = Math.max(1, ...vals); return `<span class="obs-bars" aria-hidden="true">${vals.map((v, i) => `<i class="${tones[i] || ''}" style="height:${Math.max(8, Math.round(100 * v / m))}%"></i>`).join('')}</span>`; };
-  const wk = [0, 0, 0, 0, 0]; open.forEach(r => { const d = obnDue(r); const i = obnIsLate(r) ? 0 : d == null ? 4 : Math.min(4, 1 + Math.floor(d / 7)); wk[i]++; });
+  /* the red bar is the late ones only: a duty past its day that waits (on hold, or on an earlier step) sits in this week's
+     bar, never the red one (owner, 30 Nov 2026) */
+  const wk = [0, 0, 0, 0, 0]; open.forEach(r => { const d = obnDue(r); const i = obnIsLate(r) ? 0 : d == null ? 4 : Math.max(1, Math.min(4, 1 + Math.floor(d / 7))); wk[i]++; });
   const lt = [0, 0, 0, 0, 0, 0]; later.forEach(r => { const d = obnDue(r); lt[d == null ? 5 : Math.max(0, Math.min(5, Math.floor((d - 31) / 30)))]++; });
   const ontime = done.filter(r => obnStatusOf(r) === 'ontime').length;
   const nextLater = later.map(r => String(obligationDue(r) || '').slice(0, 10)).filter(Boolean).sort()[0];

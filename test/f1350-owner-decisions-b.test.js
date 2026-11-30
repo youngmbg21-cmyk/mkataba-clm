@@ -205,3 +205,42 @@ test('(9) WHO MUST NOT: a Viewer gets no work from a held deal either, and the b
   win.currentUser = () => ({ id: 'v', name: 'V', role: 'viewer' });
   assert.equal(win.obligationsDoorCount(), 0, 'nothing late counted for anyone');
 });
+
+/* ═══ (9) FRESH EYES BEFORE THE PUSH: the places the first pass missed ═══ */
+test('(9) the reminders line says none goes on a held deal, and names no next reminder day', () => {
+  const H = heldDeal(), win = board([H]);
+  const plain = s => String(s).replace(/<[^>]+>/g, '');
+  const why = win.i18t('srv_nudge_hold');
+  assert.equal(plain(win.obligationReminderSay(H.obligations[0], H)), why, 'the panel\'s sentence promised a reminder the sweep never sends');
+  assert.equal(plain(win.obligationReminderLine(H.obligations[0], H)), why, 'the row\'s short line likewise');
+  assert.equal(win.obligationReminderDay(H.obligations[0], H), '', 'no next reminder day on a held deal');
+  const F = free(); F.obligations[0].party = 'us';
+  assert.notEqual(plain(win.obligationReminderSay(F.obligations[0], F)), why, 'control: a free deal is reminded as before');
+});
+test('(9) the old count overdueObligationCount and a payment chain on a held deal read "On hold", never overdue', () => {
+  const H = heldDeal();
+  H.obligations = [{ id: 'c1', desc: 'First instalment', due: day(-10), party: 'us', status: 'open' },
+    { id: 'c2', desc: 'Second instalment', due: day(-3), party: 'us', status: 'open', after: 'c1' }];
+  const win = board([free(), H]);
+  assert.equal(win.overdueObligationCount(), 1, 'only the free deal\'s duty is late');
+  const html = win.roomObligationsHtml(H);
+  assert.ok(!/obt-chip is-over/.test(html), 'no Overdue chip on a held deal\'s chain');
+  assert.match(html, /obt-chip is-wait">On hold</, 'its first step reads On hold');
+  assert.match(html, /· 0 overdue ·/, 'the chain\'s head counts none overdue');
+});
+test('(9) the duty\'s panel greys its Chase now on a held deal, and the Next 30 days tile draws no red bar for it', () => {
+  const H = heldDeal(), F = free(), win = board([F, H]);
+  const rows = win.obnRows();
+  const pH = win.obnOnePanel(rows.find(r => r.id === 'h2')), pF = win.obnOnePanel(rows.find(r => r.id === 'f1'));
+  assert.match(pH, /class="obn-lg-chip" disabled title="This contract is on hold, so no reminder goes\.">Chase now</, 'the panel offered a live Chase now the route refuses');
+  assert.ok(!/data-obn-go="chase"/.test(pH));
+  assert.match(pF, /data-obn-go="chase"[^>]*>Chase now</, 'control: a free deal\'s panel chases');
+  /* the tile's bars: the first (red) is the late ones; with only held duties past their day it is the floor height */
+  const win2 = board([heldDeal()]);
+  const tiles = win2.obnTilesHtml(win2.obnRows(), [], 0);
+  const red = /<i class="is-late" style="height:(\d+)%"><\/i>/.exec(tiles);
+  assert.ok(red && Number(red[1]) === 8, 'the red bar stands for no late duty: ' + (red && red[1]));
+});
+test('(9) the monthly report\'s "Obligations overdue" asks the one question on the server', () => {
+  assert.match(R('server/server.js'), /if \(due && daysTo\(due\) < 0 && !srvObligationWaits\(c, o\)\) overdueOb\+\+;/);
+});
