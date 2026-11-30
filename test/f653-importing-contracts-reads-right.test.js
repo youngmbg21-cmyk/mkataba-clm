@@ -192,7 +192,8 @@ describe('f653 — the manifest (the customer\'s own checklist)', () => {
     assert.equal(W.migState().manifestError.name, 'empty.csv');
     assert.match(W.migState().manifestError.reason, /no data rows/);
     await W.migLoadManifest(csvFile('nocol.csv', 'vendor,value\nAcme,100'));
-    assert.match(W.migState().manifestError.reason, /"filename" or "name" column/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R22-9): the refusal is in the books now, its quotes typographic */
+    assert.match(W.migState().manifestError.reason, /[“"]filename[”"] or [“"]name[”"] column/);
     assert.equal(W.migState().manifestName, 'good.csv', 'a bad second file does not lose the first');
     assert.equal(toasts.at(-1).kind, 'err');
   });

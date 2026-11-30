@@ -13834,6 +13834,8 @@ function intakeFilesRead(list) {
     const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(String((f && f.dataUrl) || ''));
     if (!m || !m[2]) return { error: 'A file could not be read' };
     const buf = Buffer.from(m[3], 'base64');
+    /* an empty file is no attachment (Deep Check R22-4): refused in words, never stored as a shell */
+    if (!buf.length) return { error: `${clean(f && f.name).slice(0, 200) || 'A file'} is empty (0 bytes). Attach the file again.` };
     if (buf.length > IK_FILE_MAX_MB * 1024 * 1024) return { error: `Each file must be at most ${IK_FILE_MAX_MB} MB` };
     out.push({ name: clean(f.name).slice(0, 200) || 'file', mime: clean(f.mime || m[1]).slice(0, 100) || 'application/octet-stream', buf });
   }
@@ -13856,6 +13858,12 @@ app.post('/api/intake', auth, rlIntake, (req, res) => {   // a trigger path, so 
     return res.status(403).json({ error: 'You do not have access to that value stream' });
   const attached = intakeFilesRead(b.files);
   if (attached.error) return res.status(400).json({ error: attached.error });
+  /* THE ONE STORAGE CEILING HOLDS FOR A REQUEST'S FILES (Deep Check R22-4): the same words POST /api/files says */
+  { const add = attached.files.reduce((n, f) => n + f.buf.length, 0);
+    if (add && STORAGE_MAX_BYTES > 0 && storedBytes() + add > STORAGE_MAX_BYTES) {
+      const mb = n => (n / (1024 * 1024)).toFixed(0);
+      return res.status(413).json({ error: `Document storage is full (${mb(storedBytes())} MB of ${mb(STORAGE_MAX_BYTES)} MB used). Ask an admin to clear out uploads nothing uses any more, or to raise the limit, before uploading more.`, storageFull: true });
+    } }
   const id = 'REQ-' + rid(5).toUpperCase().slice(0, 6);
   /* THE TRACKER TOKEN IS MINTED HERE AND NOWHERE ELSE, so there is one per
      request for its whole life and no route can hand out a second. 24 bytes
@@ -13869,6 +13877,7 @@ app.post('/api/intake', auth, rlIntake, (req, res) => {   // a trigger path, so 
   for (const f of attached.files)
     db.prepare('INSERT INTO intake_files (id,request_id,name,mime,size,data,created_at) VALUES (?,?,?,?,?,?,?)')
       .run('IKF-' + rid(8), id, f.name, f.mime, f.buf.length, f.buf, now());
+  if (attached.files.length && _storedBytes != null) _storedBytes += attached.files.reduce((n, f) => n + f.buf.length, 0);
   /* The TITLE is arbitrary text any signed-in person — a Viewer included —
      can type, so carrying it would be a small data-egress primitive handed to
      the least-privileged role. The id is enough to go and look. */
@@ -13994,6 +14003,15 @@ app.patch('/api/intake/:id', auth, (req, res) => {
      makes the request done on the same call — drafted means "not yet sent",
      and that would be false. */
   if (status === 'drafted' && !contractId) return res.status(400).json({ error: 'A drafted request names its contract' });
+  /* ---- AND THE CONTRACT IT NAMES IS A REAL ONE THE PERSON MAY OPEN (Deep Check R22-7) ----
+     A request pointed at any id: one that does not exist, or one in a stream the person naming it cannot open — and the
+     asker was mailed "drafted" with a link to it. A contract newly named must be on file and within the namer's
+     streams; one the request already names stands. */
+  if (contractId && String(contractId) !== String(r.contract_id || '')) {
+    const named = db.prepare('SELECT folder FROM contracts WHERE id=?').get(String(contractId));
+    if (!named || !inScope(folderScopeFor(req.user), named.folder))
+      return res.status(400).json({ error: 'That contract is not one you can open. Save the draft first, then link the request to it.', contractRefused: true });
+  }
   let status2 = status;
   if (status === 'drafted') {
     const ct = db.prepare('SELECT status FROM contracts WHERE id=?').get(contractId);
@@ -14068,7 +14086,8 @@ function notifyIntakeRaised(row, req) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
       + tFor(L, 'mail_ik_new_lead', { who: row.by_name || '', title: row.title }) + '\n\n'
-      + `${tFor(L, 'mail_ik_new_need')}\n${String(row.need || '').slice(0, 1200)}\n\n`
+      /* a cap is a fact, never a silent trim (Deep Check R22-10): the cut is marked; the whole ask is behind the link */
+      + `${tFor(L, 'mail_ik_new_need')}\n${(n => n.length > 1200 ? n.slice(0, 1200).replace(/\s+\S*$/, '') + ' \u2026' : n)(String(row.need || ''))}\n\n`
       + `${tFor(L, 'mail_ik_new_where')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`;
     sendEmail(u.email, tFor(L, 'mail_ik_new_subject', { title: row.title }), body, 'intake raised');
   }
@@ -14284,8 +14303,22 @@ const MAILROOM_MAX_BYTES = 12 * 1024 * 1024;   // per attachment, said in the re
 const MAILROOM_TYPES = {
   'application/pdf': 'pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
-  'application/msword': 'doc',
+  /* an old .doc is gone from this list (Deep Check R22-5): nothing in HaTi reads one, so it is refused in words */
 };
+/* ---- A FILE IS JUDGED BY ITS BYTES, NOT BY THE LABEL THE MAIL GAVE IT (Deep Check R22-5) ----
+   The mail's content type was the whole test: an old .doc (refused at every other door, because nothing reads it) was
+   filed as a contract nobody can read, bytes that only CLAIMED to be a PDF were filed, and a real PDF the provider
+   labelled "application/octet-stream" was turned away. The bytes say what the file is; the label is not asked. */
+const MAILROOM_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+function mailroomKindOf(bytes) {
+  if (!bytes || !bytes.length) return { why: 'empty' };
+  const head = bytes.subarray(0, 1024).toString('latin1');
+  if (head.includes('%PDF-')) return { type: 'application/pdf' };
+  if (bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0)
+    return { why: 'an old Word file (.doc), which HaTi cannot read — save it as .docx or PDF and send it again' };
+  if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes.includes('word/document')) return { type: MAILROOM_DOCX };
+  return { why: 'not a document HaTi reads' };
+}
 const mailroomKey = () => String(((getSetting('appSettings') || {}).mailroom || {}).key || '');
 const mailroomOn = () => !!mailroomKey();
 /* CONSTANT TIME, because a length-sensitive compare on a shared secret leaks
@@ -14313,7 +14346,8 @@ function srvFileTitleOf(name) {
 function mailroomName(filename, subject) {
   /* a file named only by its extension says nothing: the subject names it (FE20-4 keeps ".pdf" as a title elsewhere) */
   const bare = /^[_\s]*\.[^.\/\\]+$/.test(String(filename || ''));
-  const f = bare ? '' : srvFileTitleOf(filename).replace(/[_-]+/g, ' ').trim();
+  /* the one name reader, as it reads (Deep Check R22-8): an underscore is a space, a hyphen is kept ("Non-Disclosure") */
+  const f = bare ? '' : srvFileTitleOf(filename);
   if (f) return f.slice(0, 160);
   const s = String(subject || '').replace(/^(re|fw|fwd)\s*:\s*/i, '').trim();
   return (s || 'Received by email').slice(0, 160);
@@ -14350,14 +14384,18 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb' }), (req, res
   const filed = [], skipped = [];
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
   const owner = mailroomOwnerFor(from, folder);
+  /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
+  for (const f of files.slice(MAILROOM_MAX_FILES))
+    skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
   for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
     const name = clean(f && f.filename).slice(0, 200);
-    const type = String((f && f.contentType) || '').split(';')[0].trim().toLowerCase();
-    if (!MAILROOM_TYPES[type]) { skipped.push({ name, why: 'not a document HaTi reads' }); continue; }
     let bytes = null;
     try { bytes = Buffer.from(String((f && f.content) || ''), 'base64'); } catch (_) { bytes = null; }
     if (!bytes || !bytes.length) { skipped.push({ name, why: 'empty' }); continue; }
     if (bytes.length > MAILROOM_MAX_BYTES) { skipped.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
+    const kind = mailroomKindOf(bytes);
+    if (!kind.type || !MAILROOM_TYPES[kind.type]) { skipped.push({ name, why: kind.why || 'not a document HaTi reads' }); continue; }
+    const type = kind.type;
     const dataUrl = `data:${type || 'application/octet-stream'};base64,${bytes.toString('base64')}`;
     /* THE STORAGE CEILING HOLDS FOR MAIL TOO: POST /api/files refuses past it,
        and a document that arrives by email is stored in the same table. Said,
@@ -22081,7 +22119,12 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
 const STORAGE_MAX_BYTES = (() => { const mb = Number(process.env.STORAGE_MAX_MB); return Number.isFinite(mb) ? mb * 1024 * 1024 : 750 * 1024 * 1024; })();
 let _storedBytes = null;
 function storedBytes() {
-  if (_storedBytes == null) { const r = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM files').get(); _storedBytes = Number(r && r.n) || 0; }
+  if (_storedBytes == null) {
+    const r = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM files').get();
+    /* A REQUEST'S ATTACHMENTS ARE STORED FILES TOO (Deep Check R22-4): counted in the one total the ceiling asks */
+    let ik = 0; try { const q = db.prepare('SELECT COALESCE(SUM(LENGTH(data)),0) n FROM intake_files').get(); ik = Number(q && q.n) || 0; } catch (_) { ik = 0; }
+    _storedBytes = (Number(r && r.n) || 0) + ik;
+  }
   return _storedBytes;
 }
 app.post('/api/files', auth, editor, (req, res) => {

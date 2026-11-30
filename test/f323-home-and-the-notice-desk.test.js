@@ -76,7 +76,9 @@ describe('f323 (2) the Mailroom files, and it does not read', () => {
   });
   test('2c an allow-list of types, a size cap and a count cap — each SAID, never a silent trim', () => {
     assert.match(SRV, /const MAILROOM_TYPES = \{/);
-    assert.match(SRV, /skipped\.push\(\{ name, why: 'not a document HaTi reads' \}\)/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R22-5/R22-6): judged by its bytes (mailroomKindOf), and the count cap said too */
+    assert.match(SRV, /skipped\.push\(\{ name, why: kind\.why \|\| 'not a document HaTi reads' \}\)/);
+    assert.match(SRV, /files\.slice\(MAILROOM_MAX_FILES\)\)\s*\n\s*skipped\.push/);
     assert.match(SRV, /why: 'over ' \+ Math\.round\(MAILROOM_MAX_BYTES/);
     assert.match(SRV, /res\.json\(\{ ok: true, filed: filed\.length, ids: filed, skipped \}\)/);
   });

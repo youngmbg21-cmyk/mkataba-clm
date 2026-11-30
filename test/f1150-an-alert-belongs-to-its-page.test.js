@@ -125,6 +125,7 @@ describe('f1150 — an alert belongs to its page', () => {
     has('js/views/negotiation.js', /ng_nothing_pending'\),\s*'warn'\)/);
     has('js/views/negotiation.js', /r\.ok\?undefined:'err'\)/);
     has('js/views/contract.js', /res&&!res\.emailSent&&res\.to\?'warn':undefined\)/);
-    has('js/views/migration.js', /missed\?'warn':undefined\)/);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R22-9): the sheet's import is said when nothing missed too */
+    has('js/views/migration.js', /missed\?'warn':'ok'\)/);
   });
 });

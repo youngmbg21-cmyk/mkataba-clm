@@ -281,14 +281,14 @@ describe('F220 — the requester is told what happened', () => {
   test('turning a request into a draft tells the person who asked, in their language, with the link', async () => {
     const { request } = await ask(W2.unrestricted, 'NDA for the packaging trial');
     mail.reset();
-    await W2.admin.json('/api/intake/' + request.id, { method: 'PATCH', body: { status: 'done', contractId: 'MK-NEW-1' } });
+    await W2.admin.json('/api/intake/' + request.id, { method: 'PATCH', body: { status: 'done', contractId: 'MK-A1' } });
     await settle(() => to(ASKER).length >= 1);
     const got = to(ASKER);
     assert.equal(got.length, 1, 'one notice, to the person who asked');
     /* RE-POINTED 4 Oct 2026: done means drafted AND SENT now. */
     assert.match(got[0].subject, /Din förfrågan är skriven och skickad/, 'their own language');
     assert.match(got[0].subject, /NDA for the packaging trial/, 'named by what they asked for');
-    assert.match(got[0].text, /MK-NEW-1/, 'and it carries the way through to the contract');
+    assert.match(got[0].text, /MK-A1/, 'and it carries the way through to the contract');
   });
 
   test('declining tells them, and carries the reason that was given', async () => {

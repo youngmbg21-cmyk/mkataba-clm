@@ -309,6 +309,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - f716, f717, f806–f809, sap-lists, whose-move, one-worklist, negotiations-door 12 verify.
 
 ## THE SAP BENCHMARK, BATCH 2 — THE LIBRARY PAGES (9 Oct)
+- DEEP CHECK ROUND 22, IMPORT AND REQUESTS (30 Nov 2026): f1329-deep-check-r22-import-requests-server and f1330-deep-check-r22-import-page (new; red at the parent ca0b2730b) — Import asks the upload reader's questions, the file store's no files nothing, one stream reading (migFolderFor), the name by fileTitleOf; a request's files under the storage ceiling, no empty file; the Mailroom by its bytes and every skipped attachment said; a request names only a contract on file the namer may open; the new-request mail marks its cut. Re-pointed f220, f322 6b, f323 2c, f653 (22), f1150 7.
 - f1082 soft tint on the tiles (Import's figures, New agreement's cards): `node --test test/f1082-soft-tint-on-the-tiles.test.js`
 - A LANE'S LIMIT, READ BACK (the owner's yes, 27 Oct 2026): test/chromium/lane-limit-verify.js (new) — Settings › Request lanes says "Value limit · KES 5M" on a lane with one, nothing on one without, inside its row at the three screens; a save keeps it.
 - IMPORT STORES A SIGNING DAY ONLY WHERE ONE WAS READ (bug log batch 5, 27 Oct 2026): f946 (4) (new; red at the parent) — migBuildAndSave's signedAt is the manifest's signed day or null, never the start date.
