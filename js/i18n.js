@@ -22565,7 +22565,7 @@ const STRINGS = {
     dk_tell_them_sub: 'Otherwise they would simply see a new name.',
     /* Somebody is leaving. */
     dk_leaver_title: '{who} leads {n} negotiation(s)',
-    dk_phone_ask: 'Ask to be added and you can redline it here.',
+    dk_phone_ask: 'Ask to be added, then redline it on a computer.',
     /* On the card: who wrote it, and — where a verb is missing — whose call. */
     dk_drafted_by: 'drafted by {who}',
     dk_revised_by: 'reworded by {who}',
@@ -51396,7 +51396,7 @@ const STRINGS = {
     dk_tell_them: 'Berätta för {cp} i nästa runda',
     dk_tell_them_sub: 'Annars ser de bara ett nytt namn.',
     dk_leaver_title: '{who} leder {n} förhandling(ar)',
-    dk_phone_ask: 'Be om att bli tillagd så kan du ändra i det här.',
+    dk_phone_ask: 'Be om att bli tillagd och ändra sedan i det på en dator.',
     dk_drafted_by: 'skriven av {who}',
     dk_revised_by: 'omformulerad av {who}',
     dk_instead_theirs: 'Att svara {cp} är {who}s beslut. Du kan lämna en kommentar till dem.',

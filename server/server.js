@@ -1457,8 +1457,15 @@ const deskRosterStamp = c => {
   /* …and WHETHER IT STANDS (Deep Check R13-5, 30 Nov 2026): every desk question reads `closedAt`, so a save that
      closed the desk stood the whole wall down for its next one. Nothing in HaTi closes a desk; only the lead or an
      admin may move the mark. */
-  return JSON.stringify([String(d.leadId || ''),
-    (d.contributors || []).map(p => String((p && p.id) || '')).sort(), String(d.closedAt || '')]);
+  /* …AND ITS WORDS (Deep Check R13 fresh eyes, 30 Nov 2026): the lead's name and address, who started it, and
+     `announce` — the one sentence on the desk that TRAVELS (deskAnnouncement → leadNotice on the lead's next send).
+     Held only by the ids, a reader's save could rename the lead or write that sentence to the other side. The
+     stamps a reader still writes (Ask to join's joinRequests, Put away's keys) are not part of it. */
+  const s = v => (v == null ? '' : String(v));
+  const people = (Array.isArray(d.contributors) ? d.contributors : []).filter(Boolean)
+    .map(p => [s(p.id), s(p.name), s(p.email)].join('|')).sort();
+  return JSON.stringify([s(d.leadId), people, s(d.closedAt), s(d.leadName), s(d.leadEmail),
+    s(d.by), s(d.byId), d.announce == null ? '' : JSON.stringify(d.announce)]);
 };
 const rosterMoved = (prev, next) => deskRosterStamp(prev) !== deskRosterStamp(next);
 /* ---- THE SEAT DECIDES — THE SERVER'S OWN READING (4 Oct 2026) ----
@@ -5599,6 +5606,9 @@ app.post('/api/contracts/:id/lock', auth, editor, (req, res) => {
   const b = req.body || {};
   const clauseId = String(b.clauseId || '');
   if (!clauseId) return res.status(400).json({ error: 'Which clause?' });
+  /* A CLAUSE ID AND NOTHING ELSE (Deep Check R13 fresh eyes, 30 Nov 2026): /here's own clamp on its spot, which
+     "stops the field being used as a place to post anything" — a lock's key is written onto the record the same way */
+  if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(clauseId)) return res.status(400).json({ error: 'That is not a clause of this contract.' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }

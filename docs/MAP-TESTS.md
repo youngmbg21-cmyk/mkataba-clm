@@ -67,6 +67,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - f165–f169.
 - f1172 a contributor does not answer the other side's changes (server; red at the parent: 1, 2).
 - DEEP CHECK ROUND 13 (30 Nov 2026): f1309-deep-check-r13-* (each red on main 0c8d1f2cd before the fix): a suggestion sets nothing aside and the lead's adoption takes the table (r13-1, `deskFilingIsSuggestion`, `negoTakeTable`); the desk refusal is remembered and hushed for a batch (r13-2, `refusalQuiet`); the named reviewer corrects the changes handed over (r13-3, `srvReviewSeatIds`); a desk reader holds no clause (r13-4, /lock); the desk's closed mark is the roster's (r13-5, `deskRosterStamp`); a contributor's new change arrives stamped (r13-6). Re-pointed: f168 (contributor's change stamped), f453 (1) (the stamp asks deskFilingIsSuggestion), f1273 (2) (refusalQuiet).
+- DEEP CHECK ROUND 13, FRESH EYES (30 Nov 2026): f1310-desk-fresh-eyes (red on main 563207f75 before the fix): the desk's words — lead's name and address, who started it, `announce` (the sentence that travels) — are the lead's or an admin's (`deskRosterStamp`); the phone's reader band says the redlining is on a computer (`dk_phone_ask`); /lock takes only a clause id's shape.
 
 ## TAKE IT IN TURNS — THE LOCK IS A BATON
 - f455, take-it-in-turns-verify.
