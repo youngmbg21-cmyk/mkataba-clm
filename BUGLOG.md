@@ -23807,3 +23807,16 @@ Upload and reading the paper. Each has a test in test/f1323-deep-check-r20-uploa
 - Fixed R21-F4 (Small): when the Template Builder writes the whole contract, a section that was meant to be written from a Notebook document now says if that document could not be read, or only its start was read, instead of saying nothing.
 ## Deep Check: waiting for the owner's decision (round 21, fresh eyes)
 - Should the Details form show the words Jambo read (in quotes) under each box he filled, instead of "✓ Jambo: from your note"? It changes a drawn screen, so it is not built.
+
+## Deep Check round 22 — found, not yet fixed (30 Nov 2026, auto pilot)
+Import and requests. Each has a test in test/f1329-deep-check-r22-import-requests-server.test.js or test/f1330-deep-check-r22-import-page.test.js that fails on main.
+- R22-1 (Medium): Import read files its own way, not the upload's: a Word file that cannot be opened was filed as a contract with nothing in it (the upload refuses it), text that was not really text was stored, and Word markup was accepted with nothing on the trail saying so. Fix: Import asks the upload reader's same questions.
+- R22-2 (Medium): when the server could not store an imported file (storage full, no answer), Import kept the file inside the record; the save was then refused while the row said "saved". Fix: nothing is filed, and the server's words are said on the row.
+- R22-3 (Medium): Import could file a contract into a stream the person may not open (from the type it guessed, the checklist's stream, or "Corporate" by default) — the save was refused, the row said "saved", and a contract that is not on file stood on the page; a workspace without that stream got a programming error on the row. Fix: one reading of the stream, only streams the person may open.
+- R22-4 (Medium): files attached to a request were not counted against the storage limit and never refused by it; an empty file was stored as an attachment. Fix: the same limit as every other file, and an empty file refused in words.
+- R22-5 (Medium): the Mailroom trusted the label on an emailed file: an old .doc, and a file that only claimed to be a PDF, were filed as contracts nobody can read, while a real PDF with a vague label was turned away. Fix: the file is judged by its own bytes.
+- R22-6 (Small): the Mailroom took the first ten attachments of an email and dropped the rest without saying so. Fix: each one left out is named in what was skipped.
+- R22-7 (Small): a request could be marked "drafted" naming a contract that does not exist, or one the person cannot open, and the asker was mailed that it was drafted; the page also marked it before the draft reached the server. Fix: the contract must exist and be one the person may open; the page saves the draft first.
+- R22-8 (Small): Import and the Mailroom changed a file's name — "Non-Disclosure" became "Non Disclosure", even a name typed in the checklist. Fix: the one name reader every other door uses.
+- R22-9 (Small): Import's batch messages were in English only, and three confirmations showed nothing at all. Fix: both languages, and each is said.
+- R22-10 (Small): the email telling colleagues about a new request cut the asker's words at 1,200 characters with nothing to show it. Fix: the cut is marked.
