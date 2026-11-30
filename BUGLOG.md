@@ -23778,3 +23778,10 @@ Upload and reading the paper. Each has a test in test/f1323-deep-check-r20-uploa
 
 ## Deep Check: waiting for the owner's decision (round 20, fresh eyes)
 - Should the server also clean a contract's formatted wording when it is saved? Today every screen cleans it when it shows it, and (FE20-3) every reader now reads it sealed off. Cleaning on save changes how stored records are kept and can move change fingerprints, so it waits for your yes.
+
+## Deep Check round 21 — found, not yet fixed (30 Nov 2026, auto pilot)
+- R21-1 (Small): a document converted into a template keeps its original file, but nothing names it, so the admin's clean-up of unused files deletes it while the template stands; it is also stored past the storage limit, and its failure note sends people to a retry button that does not exist.
+- R21-2 (Medium): after the first signature, a contract made from a company standard still lets its form be changed. The new answer is saved, the wording is (rightly) refused, and the leftover answer then puts "Fill the document first" in front of the remaining signer — a step nobody can take. The other side's form on their link also keeps saving after a signature.
+- R21-3 (Medium): making a contract from a company standard (and filing one from the mailroom) can take a contract number another record already has, and writes over that record.
+- R21-4 (Medium): a contract made from a private stream's template can land outside that stream ("Skip" files it in the category's stream, and any stream can be named), carrying the private wording out.
+- R21-5 (Small): a template can be filed into a private stream that does not name the person filing it; it disappears from them with nothing said.
