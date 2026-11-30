@@ -45,7 +45,9 @@ const check = (name, pass, detail) => { results.push({ name, pass: !!pass }); co
     /* the view the Contracts door SETTLES on (it may hand over to Home's place), asked for, bounded — then the unknown
        word must move nothing: the same view, no chart opened (a fixed 'contracts' raced the door's own hand-over) */
     let viewWas = null;
-    for (let i = 0, last = null; i < 20; i++){ const v = await page.evaluate(() => state.view); if (v === last){ viewWas = v; break; } last = v; await page.waitForTimeout(150); }
+    /* settled = the same view on six reads in a row (about a second): two reads 150 ms apart caught 'contracts' before the
+       door's own hand-over to Home's place, and the check then blamed the unknown word for it (red on and off tonight) */
+    for (let i = 0, last = null, same = 0; i < 60; i++){ const v = await page.evaluate(() => state.view); same = v === last ? same + 1 : 0; last = v; if (same >= 5){ viewWas = v; break; } await page.waitForTimeout(200); }
     await page.evaluate(() => { location.hash = '#home&go=nonsense&card=pay'; openFromHash(); });
     await page.waitForTimeout(500);
     check('3 a word the list does not know is not acted on', await page.evaluate(was => state.view === was && !(hbS().path || []).length, viewWas), await page.evaluate(was => state.view + ' (was ' + was + ')', viewWas));

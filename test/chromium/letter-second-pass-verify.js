@@ -90,9 +90,8 @@ const sharePayload = (id, name) => ({ v: 1, kind: 'hati-share', org: 'Lindqvist 
        language switch is gone — the language goes through its one writer,
        langSet; and there is one look, so no brand is chosen */
     await page.evaluate(() => { if (typeof window.langSet === 'function') langSet('en'); });
-    await page.evaluate(() => { try { saveLinkCodeCfg({ on: true }); } catch (_) {} });
-    if (await page.evaluate(() => typeof flushSaves === 'function')) await page.evaluate(async () => { await flushSaves(); });
-    /* their asks on both deals, answered through the link as Anna would */
+    /* their asks on both deals, answered through the link as Anna would — BEFORE the code is switched on: with it on,
+       every answer on a named guest's link needs the code (Deep Check R10-2), and Anna here has not proved her inbox */
     for (const id of ['MK-0382', 'MK-0412']) {
       const cls = await page.evaluate(async id => { const c = getContract(id); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
         return negoClauseList(c).map(k => ({ id: k.clauseId, label: clauseLabel(k), text: String(k.text || k.body || '').trim() })); }, id);
@@ -102,6 +101,8 @@ const sharePayload = (id, name) => ({ v: 1, kind: 'hati-share', org: 'Lindqvist 
     }
     await page.evaluate(async () => { await pollPendingResponses(); });
     await waitFor(page, () => ['MK-0382', 'MK-0412'].every(id => (getContract(id).changes || []).filter(x => x.authorSide === 'counterparty').length >= 2), 10000);
+    await page.evaluate(() => { try { saveLinkCodeCfg({ on: true }); } catch (_) {} });
+    if (await page.evaluate(() => typeof flushSaves === 'function')) await page.evaluate(async () => { await flushSaves(); });
     /* our counters: clause 11 at 45 days (cleared) on both; on MK-0382 clause 7 at 75%, out with Sara */
     await page.evaluate(async (saraU) => {
       for (const id of ['MK-0382', 'MK-0412']) {

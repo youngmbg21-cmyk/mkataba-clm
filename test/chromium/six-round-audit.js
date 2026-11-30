@@ -339,7 +339,8 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
        email; the trail says it went as a link. Every count below is one lower for the same reason. */
     await mailCheck(1, 0, 'the link is copied by hand — no email set up, so none is queued');
     const handed = await owner.evaluate(id => ((getContract(id) || {}).audit || []).filter(a => a.action === 'Shared').map(a => a.detail).pop() || '', CID);
-    check(1, 'the trail says the link was handed over, not emailed', /via link/.test(handed) && !/via email/.test(handed), handed);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R9-1/R9-7: the trail line is the server's — "… link made for X to send by link") */
+    check(1, 'the trail says the link was handed over, not emailed', / made for .+ to send by link/.test(handed) && !/by email/.test(handed), handed);
 
     await cpOpen(token);
     await leakCheck(1);

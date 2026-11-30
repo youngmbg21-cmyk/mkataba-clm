@@ -24027,3 +24027,20 @@ Tests: f1341 green (each red on origin/main fb64b7ec7); f1091, f1092, f1129, f11
 - Dropped as a false alarm: an Editor changing the contract look (the server already refuses it).
 Tests: f1342 (new, 4 of 4 red on origin/main 1fa687bba), f1341, f1129, f1189, f226, f692, f699, f700, f701, f702, f703, f704, f738, f782, f783, f787, f860, f1287, f326, f331, f393, f1236, f201, f691, f784 and round 28's list green. Lint 0 errors.
 - Note (same day): the fresh-eyes test above is numbered f1343, not f1342 (f1342 was taken on main meanwhile, by "Redlined is not Agreed").
+## Green-up after rounds 9–28 (30 Nov 2026, auto pilot)
+GitHub's checks went red while tonight's rounds merged without waiting. Each red check, re-pointed to the ruling it was pinned before, or a real fault fixed:
+- Fixed f1217 (re-pointed, round 14): the check read a fixed 6,000 characters of the editor's save function, which round 14 made longer; it now reads the whole function. The behaviour it pins did not move.
+- Fixed f209 (1) (re-pointed, round 21 R21): editing a template's stream now asks first whether you may file into it, then writes it; the check names both.
+- Fixed F23 (5) (re-pointed, round 12 fresh eyes): a "changes" answer was sent on a contract the same file had just signed, which a link now refuses; it is sent on an unsigned contract.
+- Fixed F457 (5) (re-pointed, round 22 R22-8): a file named only ".pdf" falls to the mail's subject; the check reads that guard.
+- Fixed F5 (3) and the capacity check (real fault, in the test stand-in): round 20's safe reader (FE20-3) builds a detached document as a browser can; the test's fake page could not, so the evidence pack threw. The stand-in now can; the product was right.
+- Fixed f907 (11) (re-pointed, round 23 FE23-3): the library chip says "This one is in your library", with no count of reads.
+- Fixed f915 (2) (re-pointed, round 12 R12-2): once one side has signed, a save may not move a change's decision; the test plants the record instead of saving it.
+- Fixed one-shade, piles-as-drawn and piles-second-pass (re-pointed, round 13 R13-4): a clause lock is a desk seat's, so Erik, who holds clause 11, is put on the desk.
+- Fixed selected-card-and-advice 1h–1j (re-pointed, round 14 fresh eyes R14-5): the risk walk now asks before leaving typed words; the check answers Leave (its old "forget the words" call did nothing — that function is not published) and adds 1g2, the question asked.
+- Fixed import-contracts 2b (re-pointed, round 22 FE22-6): the message is now from both books ("that cell", curly quotes).
+- Fixed six-round-audit [R1] and sent-means-sent (three checks) (re-pointed, round 9 R9-1/R9-7): every send's trail line is the server's ("… link made for X to send by link", "… link sent to X by email").
+- Fixed the-letter-as-drawn and letter-second-pass (re-pointed, round 10 R10-2): with the code switched on, every answer on a guest's link needs it; the other side's asks are sent before the code goes on.
+- Fixed obligations-tab and agents-page 5c (re-pointed, round 9 R9-15, the owner's 30 Nov ruling): a duty is "Chased" only once the email leaves, so both run with the stand-in mail provider (as chase-many, FE17-6).
+- Fixed what-moved-link 3 (real fault, in the check): it took the view as settled after two reads 150 ms apart and caught Contracts before its own hand-over to Home; it now waits for six equal reads. Red on and off tonight, never the product.
+- Fixed (beyond the request): the template Builder's refinement chips and its send still said "one read" on hover — a Jambo cost, against the 8 Nov rule (f975) that round 23 applied to the card only. The hover is gone (send says "Ask"); `tb_pb_one_read` retired in both books. f907 re-pointed.

@@ -50,7 +50,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati } = require('../helpers');
+const { startHatiWithMail } = require('../helpers');
 const { DatabaseSync } = require('node:sqlite');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'agents-page');
@@ -65,7 +65,9 @@ const ok = (name, good, detail) => {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const h = await startHati();
+  /* the stand-in mail provider: a duty is "Chased" only once the chase email really leaves (Deep Check R9-15, owner's
+     ruling 30 Nov 2026), so 5c needs a server that can send (as chase-many-verify, FE17-6) */
+  const h = await startHatiWithMail();
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errs = [];
   try {

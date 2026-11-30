@@ -438,7 +438,7 @@ describe('f907 (9) — every failure speaks, and every string is in both books',
     /* RE-POINTED 19 Oct 2026 (round 21 as drawn): the send is the word Ask,
        as on every Jambo box; the greying and the reason did not move */
     /* RE-POINTED 20 Oct 2026 (owner picked "Two-row card" for every Jambo box): the words the whole width, + and the round send on their own row under them, drawn by the one builder (jamboCardHtml) */
-    assert.match(TB, /_tbJbSend\(`data-tb-send \$\{on \? '' : 'disabled'\}`, i18t\('int_ask'\), \{ title: on \? i18t\('tb_pb_one_read'\) : i18t\('tb_pb_nokey'\) \}\)/, 'and the send button is greyed with the reason on its hover');
+    assert.match(TB, /_tbJbSend\(`data-tb-send \$\{on \? '' : 'disabled'\}`, i18t\('int_ask'\), \{ title: on \? i18t\('int_ask'\) : i18t\('tb_pb_nokey'\) \}\)/, 'and the send button is greyed with the reason on its hover');
     assert.ok(!/>➤</.test(TB), 'and no typed arrow stands in for the icon');
   });
 
@@ -557,13 +557,16 @@ describe('f907 (11) — what the screen prints', () => {
   test('a section the clause library answers offers it FREE, and says so', async () => {
     const s0 = await stage([['heading', 'Confidentiality']]); s0.w.tbSetTab('build'); const s = s0.read();
     assert.ok(/Use our /.test(s.rail), 'the workspace’s own wording is offered as a chip');
-    assert.ok(s.rail.includes('no read — this one is in your library'), 'and the chip says it spends nothing');
+    /* RE-POINTED 30 Nov 2026 (Deep Check FE23-3, f975): the chip no longer counts Jambo's reads — it says the wording is the library's */
+    assert.ok(s.rail.includes('This one is in your library'), 'and the chip says the wording is your own');
+    assert.ok(!s.rail.includes('no read'), 'with no count of reads');
   });
 
-  test('a section the library says nothing about costs one read', async () => {
+  test('a section the library says nothing about offers nothing of ours, and names no cost', async () => {
     const s = await stage([['heading', 'Brand and trade marks']]);
     assert.ok(!/Use our /.test(s.rail), 'nothing of the workspace’s own to offer');
-    assert.ok(s.rail.includes('title="one read"'), 'so the send has a price on it');
+    /* RE-POINTED 30 Nov 2026 (f975, as FE23-3): nothing says what a Jambo read costs — no "one read" on the chips or the send */
+    assert.ok(!s.rail.includes('one read'), 'and nothing on the rail says what the send costs');
   });
 
   /* REVERSED IN PLACE 18 Sep 2026 (the build plan's upgrade 3). This claimed

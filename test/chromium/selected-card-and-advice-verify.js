@@ -196,9 +196,14 @@ const SCAN = { at: '5 Oct 2026, 15:10', on: '2026-10-05', lang: 'en', dismissed:
       check(!!c4, '2f and so it stays as the reader goes on typing');
     }
 
-    /* back to the walk: Skip twice, never an advice row, never a refusal */
-    await page.evaluate(() => { if (window.ceForgetUnfiled) ceForgetUnfiled(); });
+    /* back to the walk: Skip twice, never an advice row, never a refusal. RE-POINTED 30 Nov 2026 (Deep Check R14-5,
+       fresh eyes): the walk now asks before it leaves typed, unfiled words — the reader answers Leave, so the words
+       typed above are let go by the product's own question (ceForgetUnfiled is not published, so the old call here
+       did nothing and the walk used to throw the words away unasked) */
     await press(page, '#ce-railfoot [data-ce-act="walk-next"]');
+    const asked = await until(page, () => { const b = document.querySelector('#confirm-overlay #cf-ok'); return b ? b.textContent.trim() || true : null; }, null, 4000);
+    check(!!asked, '1g2 leaving typed words, the walk asks first (R14-5)', asked);
+    if (asked) await press(page, '#confirm-overlay #cf-ok');
     const r2 = await until(page, () => {
       const lane = document.querySelector('#clause-editor #ce-lane');
       const hd = lane && lane.querySelector('.rk-ce-head');

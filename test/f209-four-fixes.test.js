@@ -458,8 +458,10 @@ describe('f209 · draft-from-template opens on the value streams', () => {
     assert.match(srv, /addColumnIfMissing\('templates', 'folder', 'TEXT'\)/,
       'existing databases gain the column');
     assert.match(srv, /folder: t\.folder \|\| null/, 'and it rides back on the row');
-    assert.match(srv, /if \(b\.folder !== undefined\) \{ sets\.push\('folder=\?'\)/,
-      'and the edit route writes it');
+    /* Deep Check round 21 (R21): the edit route first refuses a stream the
+       caller may not file into (tplFolderRefusal), then writes it. */
+    assert.match(srv, /if \(b\.folder !== undefined\) \{\s*const no = tplFolderRefusal\(tplFolderOf\(b\.folder\), req\.user\); if \(no\) return res\.status\(403\)\.json\(no\);\s*sets\.push\('folder=\?'\)/,
+      'and the edit route writes it, behind the stream check');
   });
 
   test('NULL is the honest answer and there is no backfill', () => {

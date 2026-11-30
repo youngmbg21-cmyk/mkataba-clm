@@ -40,6 +40,6 @@ test('f1217 (3) the ladder card, open lines', () => {
 
 test('f1217 a counter saved on the Editor TAB moves on, as its "Save counter · next ›" says (review of #1016); untabbed it still closes onto the negotiation', () => {
   const E = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/views/clauseeditor.js'), 'utf8');
-  const f = E.slice(E.indexOf('async function ceFile('), E.indexOf('async function ceFile(') + 6000);
+  const at = E.indexOf('async function ceFile('), f = E.slice(at, E.indexOf('\nasync function ', at + 10)); /* the whole function, not a fixed 6000 characters (round 14 grew it) */
   assert.match(f, /if \(prepFiling\)\{[\s\S]*?if \(!ceTabbed\(\)\) rlCloseClauseEditor\(\);[\s\S]*?else ceSeedDraft\(ch\.id\);\s*return ch;/, 'staying open, the filed counter stands in the box, so moving on asks nothing');
 });

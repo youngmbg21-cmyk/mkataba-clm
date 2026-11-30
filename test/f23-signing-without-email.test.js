@@ -90,11 +90,16 @@ describe('F23 — a server that cannot send codes', () => {
   });
 
   test('the other response types are untouched by any of this', async () => {
+    /* on a contract nobody has signed yet: MK-SIGN carries the signature above, and once anybody has signed a link
+       takes no new wording (Deep Check R12, fresh eyes) — a different rule from the code this file is about */
+    await W.admin.json('/api/contracts/MK-SIGN4', { method: 'PUT', body: {
+      contract: fixtureContract('MK-SIGN4', 'Supply Agreement', 'Nordkust Industri AB', FOLDER_A, 4800000, 'Under Review'),
+      baseVersion: 0 } });
     const made = await W.admin.json('/api/shares', { method: 'POST', body: {
-      payload: { ...payloadFor('MK-SIGN'), purpose: 'negotiate', purposeChosen: 'negotiate' }, channel: 'email',
+      payload: { ...payloadFor('MK-SIGN4'), purpose: 'negotiate', purposeChosen: 'negotiate' }, channel: 'email',
       recipient: { name: 'Erik Lindqvist', email: 'erik@nordkust.se' }, expiryDays: 30 } });
     const r = await W.admin.raw('/api/shares/' + made.token + '/respond', { method: 'POST',
-      body: signature('MK-SIGN', { action: 'changes', comment: 'Net-60 please.' }) });
+      body: signature('MK-SIGN4', { action: 'changes', comment: 'Net-60 please.' }) });
     assert.equal(r.status, 200);
   });
 });

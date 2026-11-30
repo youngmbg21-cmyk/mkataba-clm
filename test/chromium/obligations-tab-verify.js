@@ -20,7 +20,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHatiWithMail, seedWorkspace } = require('../helpers');
 
 const OUT = path.join(__dirname, 'shots', 'obligations-tab');
 const EXEC = process.env.CHROMIUM_BIN
@@ -47,7 +47,9 @@ const SEEN = `(el => { if (!el) return null; const r = el.getBoundingClientRect(
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const h = await startHati();
+  /* the stand-in mail provider: a duty is "Chased" only once the chase email really leaves (Deep Check R9-15, owner's
+     ruling 30 Nov 2026), so the chase below needs a server that can send (as chase-many-verify, FE17-6) */
+  const h = await startHatiWithMail();
   await seedWorkspace(h);
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
@@ -553,7 +555,8 @@ const SEEN = `(el => { if (!el) return null; const r = el.getBoundingClientRect(
     check('pressing a row opens that contract\'s Duties page, on its paper',
       back.view === 'dashboard' && back.id === want && back.duties && back.tab !== 'oblig', JSON.stringify(back));
 
-    /* ---- THE CHASE RECORDS THE FACT WHATEVER THE MAIL DOES ---- */
+    /* ---- THE CHASE RECORDS THE FACT ONCE THE MAIL HAS LEFT (RE-POINTED 30 Nov 2026, Deep Check R9-15: replaces
+       "whatever the mail does") ---- */
     await page.evaluate(w => { setView('counter'); ((t) => { const a = typeof jamboPageWordOf === 'function' && jamboPageWordOf(t); return a ? caGo(a) : caAskAnywhere(t, { all: true }); })(w); }, 'obligations');
     await page.waitForTimeout(800);
     const chased = await page.evaluate(async () => {
@@ -578,8 +581,8 @@ const SEEN = `(el => { if (!el) return null; const r = el.getBoundingClientRect(
     });
     check('chasing asks first — it is the one act here that leaves the building',
       chased.asked === true, String(chased.asked));
-    check('…and the fact is on the record whatever the mail did',
-      !!chased.at && !!chased.by && chased.trail >= 1, JSON.stringify(chased));
+    check('…and once the email has left, the fact is on the record',
+      !!chased.at && !!chased.by && chased.trail >= 1 && h.mail.sent.length >= 1, JSON.stringify({ ...chased, mails: h.mail.sent.length }));
 
     check('no page errors', errors.length === 0, errors.join(' | ') || 'clean');
   } catch (e){

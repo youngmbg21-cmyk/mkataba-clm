@@ -87,9 +87,11 @@ describe('f915 (1)(2) — the server', () => {
        the respond route's own wall — the one a link issued before that rule
        still meets — is reached the way such a link reaches it: minted while
        nothing was open, the asks on file afterwards. */
-    const stored = async st => { const x = await W.admin.json('/api/contracts/MK-SG2'); const v = x._v; delete x._v;
+    /* planted, not saved: once one party has signed a save may not move a change's decision (Deep Check R12-2), and
+       this test is about THEIR door, so the record is set down as it stands */
+    const stored = async st => { const x = await W.admin.json('/api/contracts/MK-SG2'); delete x._v;
       x.changes = x.changes.map(ch => ({ ...ch, status: st }));
-      await W.admin.json('/api/contracts/MK-SG2', { method: 'PUT', body: { contract: x, baseVersion: v } }); };
+      await plantContract(h, W.admin, x); };
     await stored('accepted');
     const s = await mint('MK-SG2', [{ id: 'CHG-1', clauseId: 'c2', status: 'pending', authorSide: 'owner' }]);
     await stored('pending');
