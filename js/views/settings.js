@@ -6330,7 +6330,9 @@ async function settingsRemoveMember(u){
   }
   if(!await confirmDialog({title:i18t('st_remove_member_q',{who:t.name}), message:`${i18t('st_remove_member_msg',{who:t.name})}${oversees}${leads}`, confirmLabel:i18t('st_remove_member_go'), danger:true})) return;
   if(API_MODE()){
-    try{ await api('users/'+t.id,'DELETE'); REMOTE.users=REMOTE.users.filter(x=>x.id!==t.id); }
+    /* what the removal handed on (approval rules to the admins, stand-ins ended, requests back to the queue) is said, as a
+       role change to Viewer says it (Deep Check R28-3) */
+    try{ const r=await api('users/'+t.id,'DELETE'); REMOTE.users=REMOTE.users.filter(x=>x.id!==t.id); if(r&&r.handedOn) toast(r.handedOn,'warn'); }
     catch(e){ stDrawerRefuse(e.message); return; }
   } else saveUsers(us.filter(x=>x.id!==t.id));
   toast(i18t('set_t_removed',{name:t.name})); stDrawerClose(); renderTeam();
@@ -7419,7 +7421,8 @@ const SET_PANELS={
     tab:'platform', group:'facts', mandatory:false, show:stApiOnly,
     title:()=>i18t('st_p_lessons'),
     sub:()=>i18t('st_lessons_sub'),
-    state(){ const n=(_stLessons&&_stLessons.total)||0, t=(_stLessons&&_stLessons.taught||[]).length;
+    /* the rows this admin may be shown: a private stream's held-back rows are said under the list, never counted here (Deep Check R28-1) */
+    state(){ const n=Math.max(0,((_stLessons&&_stLessons.total)||0)-(Number(_stLessons&&_stLessons.hidden)||0)), t=(_stLessons&&_stLessons.taught||[]).length;
       return { dot:n||t?'ok':'off', text:n?i18tn('st_lessons_n',n,{ n }):(t?i18tn('st_lessons_taught_n',t,{ n:t }):i18t('st_lessons_none')) }; },
     find:()=>[i18t('st_lessons_find'),i18t('st_lessons_teach')],
     body(){ return `<p class="st-note" style="margin-bottom:10px">${esc(i18t('st_lessons_note'))}</p>
