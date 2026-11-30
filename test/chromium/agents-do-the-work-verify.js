@@ -76,7 +76,7 @@ const answer = body => {
     await put(soon);
     const late = fixtureContract('MK-DW3', 'Stock reporting', 'Savanna Foods Ltd', FOLDER_A, 900000, 'Signed', DOC);
     Object.assign(late, { owner, hash: 'x', counterpartyEmail: 'ops@savanna.example',
-      obligations: [{ id: 'o2', desc: 'Send the insurance certificate', party: 'theirs', due: day(-20), status: 'open', chasedAt: day(-10), chasedBy: 'Amina Otieno' },
+      obligations: [{ id: 'o2', desc: 'Send the insurance certificate', party: 'theirs', due: day(-20), status: 'open', chasedAt: day(-10), chasedBy: 'Amina Otieno', chaseMailedAt: day(-10) },   /* its first letter left (R9-15, R17-2) */
         /* OUR PROMISES: ours, nobody named — the contract's owner is reminded. */
         { id: 'o9', desc: 'Pay the storage deposit', party: 'ours', due: day(3), status: 'open' }] });
     await put(late);

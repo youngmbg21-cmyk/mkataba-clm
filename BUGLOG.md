@@ -23648,3 +23648,27 @@ Found and fixed in the same change. Tests test/f1315-deep-check-fe-r16-server an
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 16 fresh eyes)
 - FE16-9: no automatic check on a signed contract. Other option: let it run once on an unchecked signed one. Undo: remove the signed line in pbOpenCheckMay.
 - FE16-3: an acceptance by someone not allowed is dropped rather than kept and refused at signing. Other option: keep it as before. Undo: remove the mayDecideIt line in accOf.
+
+## Deep Check round 17 — found, not yet fixed (30 Nov 2026, auto pilot)
+Duties and reminders. Each has a test in test/f1316-deep-check-r17-duties.test.js that fails on main.
+- R17-1 (Medium): a save could mark a duty "Chased" with no email sent at all. Fix: only the chase route writes "Chased", once the email left; a save keeps what is stored.
+- R17-2 (Small): the morning "Late promises" email and Home's desk read "already chased" differently from the chase itself: the owner could be told "a firmer chase is ready" and the press then sent the first letter again. Fix: all of them ask whether a first letter really left.
+- R17-3 (Medium): the "Late promises" email could go to a colleague who cannot open the contract's stream (the named person or the owner). Fix: ask the contract's stream, as every other reminder does.
+- R17-4 (Medium): duty reminders were recorded as sent before they went: a refused reminder to the other side read "Reminded … on …" and never went again; a refused reminder of our own duty was counted and never retried. Fix: recorded and counted only once the email left; a refused one goes again on the next run.
+- R17-5 (Small): reminders about our own duties never showed on the duty's timeline ("Reminded … on …"). Fix: the reminder writes the timeline record when it goes.
+- R17-6 (Medium): a contract on hold for a dispute still reminded the other side automatically, and Chase still emailed them on a held, archived or declined contract. Fix: the same refusal a link's reminder gives, for the press and the morning run.
+- R17-7 (Small): a duty could be saved as done in a colleague's name, or on a day after today. Fix: the server writes who marked it done and keeps the day no later than today.
+
+## Deep Check round 17 — fixed (30 Nov 2026, "Deep Check: fix round 17", auto pilot)
+- Fixed R17-1: only the chase itself marks a duty "Chased", once the email left; a save can no longer write it.
+- Fixed R17-2: the morning "Late promises" email and Home's desk now say a firmer chase is ready only after a first letter really left, as the chase does.
+- Fixed R17-3: the "Late promises" email goes only to people who can open the contract's stream.
+- Fixed R17-4: a duty reminder is recorded and counted only once the email left; a refused one goes again on the next run.
+- Fixed R17-5: reminders about our own duties now show on the duty's timeline.
+- Fixed R17-6: a contract on hold, archived or declined no longer reminds or chases the other side, by the morning run or by a press; the press says why before the Send screen opens, and Home's desk offers no chase on a held contract.
+- Fixed R17-7: a duty marked done is in the name of the person who marked it, and never dated after today.
+- Fixed on the way: four tests and two browser checks pinned the old "Chased is the page's record" rule (f413 3a and 3c, f399, f274 3, f305 phase 8; narrow-pages-verify and agents-do-the-work-verify fixtures); re-pointed to the owner's 30 Nov rule.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 17)
+- R17-6: a person's Chase press is refused too on a held, archived or declined contract (as a link's Remind already is). Other option: stop only the automatic reminders. Undo: remove the srvChaseShutWhy lines in the chase and chase-preview routes and the obChaseShutKey line in obligationChase.
+- R17-7: a completed duty is stamped with whoever saved it (on an import, the importer). Other option: only refuse a future day and keep the name as written. Undo: drop the "o.completedBy = by" line in srvStampCompletions.
+- Fixed on the way (round 17): test f904 had been red on main — one link refusal ("This contract has already been signed by one party, so its wording can no longer be changed…") was written as two joined pieces, so the Swedish lookup never matched it and a Swedish reader saw it in English. Now one whole sentence.

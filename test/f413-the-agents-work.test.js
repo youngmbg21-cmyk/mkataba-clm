@@ -278,7 +278,7 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
         { id: 'o2', desc: 'Send the insurance certificate', party: 'theirs', due: day(-20), status: 'open', chasedAt: day(-10), chasedBy: 'Amina', chaseMailedAt: day(-10) },   /* its first letter left (R9-15) */
         { id: 'o3', desc: 'Pay the deposit', party: 'ours', due: day(-5), status: 'open' },
         { id: 'o4', desc: 'Second payment report', party: 'theirs', due: day(-2), status: 'open', after: 'o1' },
-        { id: 'o5', desc: 'Chased yesterday', party: 'theirs', due: day(-9), status: 'open', chasedAt: day(-1) },
+        { id: 'o5', desc: 'Chased yesterday', party: 'theirs', due: day(-9), status: 'open', chasedAt: day(-1), chaseMailedAt: day(-1) },   /* its letter left (Deep Check R17-2: the route's own reading) */
       ] });
   });
   after(async () => { await h.stop(); });
@@ -309,14 +309,17 @@ describe('f413 (3) — late promises: prepared, told, never sent by itself', () 
        its year only outside this year — one reading for the screen and the inbox (chaseDayWords) */
     assert.match(m.body, /We wrote to you on \d{1,2} [A-Z][a-z]+( \d{4})? about "Send the insurance certificate"/);
   });
+  /* RE-POINTED 30 Nov 2026 (Deep Check R17-1, the owner's "Chased only when the email left"): the stamp on file is the
+     chase route's (planted here as the route writes it), and a save from an older copy neither undoes it nor writes one */
   test('3c a save from an older copy cannot undo a chase that is on file', async () => {
-    const full = await W.admin.json('/api/contracts/MK-LC-1');
-    const stale = JSON.parse(JSON.stringify(full));
-    full.obligations.find(o => o.id === 'o1').chasedAt = day(0);
-    full.obligations.find(o => o.id === 'o1').chasedBy = 'Amina';
-    const v1 = await W.admin.json('/api/contracts/MK-LC-1', { method: 'PUT', body: { contract: full, baseVersion: full._v } });
+    const stale = await W.admin.json('/api/contracts/MK-LC-1');
+    const planted = JSON.parse(JSON.stringify(stale)); delete planted._v;
+    Object.assign(planted.obligations.find(o => o.id === 'o1'), { chasedAt: day(0), chasedBy: 'Amina', chaseMailedAt: day(0) });
+    await plantContract(h, W.admin, planted);
+    const cur = await W.admin.json('/api/contracts/MK-LC-1');
     delete stale.obligations.find(o => o.id === 'o1').chasedAt;
-    await W.admin.json('/api/contracts/MK-LC-1', { method: 'PUT', body: { contract: stale, baseVersion: v1.version } });
+    const sv = await W.admin.raw('/api/contracts/MK-LC-1', { method: 'PUT', body: { contract: stale, baseVersion: cur._v } });
+    assert.equal(sv.status, 200, sv.text);
     const now = await W.admin.json('/api/contracts/MK-LC-1');
     assert.equal(now.obligations.find(o => o.id === 'o1').chasedAt, day(0));
   });

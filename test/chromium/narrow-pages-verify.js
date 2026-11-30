@@ -20,7 +20,7 @@
    1a, 3a (the stages) and 5 (the error sweep) red. */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace, plantContract } = require('../helpers');
 
 const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -44,14 +44,15 @@ const isoIn = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d
     const c = await admin.json('/api/contracts/MK-A1');
     const v = c._v; delete c._v;
     c.obligations = [
-      { id: 'o-theirs', desc: 'Deliver the audited accounts', due: isoIn(-3), status: 'open', party: 'theirs', amount: 250000, chasedAt: isoIn(-1), chasedBy: 'Amina Otieno' },
+      { id: 'o-theirs', desc: 'Deliver the audited accounts', due: isoIn(-3), status: 'open', party: 'theirs', amount: 250000, chasedAt: isoIn(-1), chasedBy: 'Amina Otieno', chaseMailedAt: isoIn(-1) },
       { id: 'o-doc', desc: 'Hold a certificate of insurance', status: 'open', party: 'theirs', doc: { until: isoIn(10) } },
       { id: 'o-nobody', desc: 'File the annual return', due: isoIn(40), status: 'open', party: 'ours', assignee: 'Nobody At All' },
       { id: 'o-soon', desc: 'Renew the insurance', due: isoIn(5), status: 'open', party: 'ours', assignee: 'Amina Otieno', amount: 90000 },
       { id: 'o-pay1', desc: 'Pay the first tranche', due: isoIn(-20), status: 'done', completedAt: isoIn(-21), party: 'ours', assignee: 'Amina Otieno', amount: 400000 },
       { id: 'o-pay2', desc: 'Pay the second tranche', due: isoIn(12), status: 'open', party: 'ours', assignee: 'Amina Otieno', amount: 300000, after: 'o-pay1' },
     ];
-    await admin.json('/api/contracts/MK-A1', { method: 'PUT', body: { contract: c, baseVersion: v } });
+    /* planted: "Chased" is the chase route's stamp, written once the email left, never a save's (Deep Check R17-1) */
+    void v; await plantContract(h, admin, c);
   }
   /* Requests: three from a colleague (one past its promise, one held by the
      admin, one nobody holds), and two of the admin's own (one live, one

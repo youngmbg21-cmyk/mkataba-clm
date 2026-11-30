@@ -5294,6 +5294,13 @@ function obChaseFirm(o){
   if(typeof API_MODE === 'function' && API_MODE()) return !!o.chaseMailedAt;
   return !!o.chasedAt;
 }
+function obChaseShutKey(c){
+  if(!c) return null;
+  if(c.status === 'Declined') return 'srv_nudge_declined';
+  if(c.archived) return 'srv_nudge_archived';
+  if(c.hold && c.hold.at) return 'srv_nudge_hold';
+  return null;
+}
 async function obligationChase(cid, obId, opts){
   const _o = opts || {};
   const _quiet = !!_o.quiet;
@@ -5303,6 +5310,9 @@ async function obligationChase(cid, obId, opts){
   const { c, o } = hit;
   if(typeof canEdit === 'function' && !canEdit()){ if(!_quiet) toast(i18t('ob_viewers_no_change'), 'err'); return _no(i18t('ob_viewers_no_change')); }
   if(!obligationIsTheirs(o)){ if(!_quiet) toast(i18t('ob_chase_ours'), 'err'); return _no(i18t('ob_chase_ours')); }
+  /* A DEAL THAT IS OVER OR IN DISPUTE CHASES NOBODY (Deep Check R17-6): the chase route's own refusal (srvChaseShutWhy),
+     said before the Send screen opens, in its own words */
+  { const shut = obChaseShutKey(c); if(shut){ if(!_quiet) toast(i18t(shut), 'err'); return _no(i18t(shut)); } }
   /* THE FIRMER, SECOND CHASE (27 Sep 2026, Late promises): the same act, the
      route's own `firm` words, and a stamp of its own — the first chase's day
      stays what it was, because the firmer message quotes it. */
@@ -6496,7 +6506,7 @@ if(typeof document !== 'undefined' && !document._obnWired){ document._obnWired =
     obOpenContract(cid, go.getAttribute('data-key'));
   }, true);
 }
-Object.assign(window,{obChaseFirm,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
+Object.assign(window,{obChaseFirm,obChaseShutKey,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
   OB_DOC_SOON_DAYS,contractDocuments,contractDocsLapsed,contractDocsMissing,
   obligationAfter,obligationPrev,obligationBlocked,obligationChain,obligationChains,obligationStepNo,obligationRoll,
   obligationAlreadyOn,obligationRequireDoc,obFindBusy,obFinding,OB_FIND_DOORS,obligationAmount,obligationHasAmount,obligationBandTotal,obligationMoneyVisible,obligationMoneyText,

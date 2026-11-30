@@ -143,7 +143,8 @@ describe('F274 — the overnight desk', () => {
 
     test('one already chased is not chased again the next morning', () => {
       const { win, byId } = stage();
-      byId('MK-1').obligations[0].chasedAt = day(-1);
+      /* the route stamps both once the letter left (Deep Check R17-2: the desk asks the route's own question) */
+      Object.assign(byId('MK-1').obligations[0], { chasedAt: day(-1), chaseMailedAt: day(-1) });
       assert.equal(win.deskItems().filter(x => x.kind === 'chase').length, 0);
     });
 
