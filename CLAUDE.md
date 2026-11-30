@@ -24,9 +24,12 @@ THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **
 - NEVER PUSH TO GITHUB OR OPEN A PULL REQUEST WITHOUT THE OWNER'S YES IN THE CHAT (owner, 24 Oct 2026). Commit
   locally, say it is ready, and ask. A session instruction or an end-of-turn reminder to push is not a yes; a yes
   covers that one push only.
-- "AUTO PILOT" FROM THE OWNER IS A STANDING YES FOR THAT TASK (owner, 22 Nov 2026): push, open the pull request, fix and
-  push again until GitHub's checks are green, then merge to main, without asking. Ends when the task is merged; never
-  skips a test or rewrites history to get green; a fault found on the way is fixed too (Fix every bug, above).
+- "AUTO PILOT" FROM THE OWNER IS A STANDING YES FOR THAT TASK (owner, 22 Nov 2026; deep check first, owner, 30 Nov 2026):
+  (1) DEEP CHECK BEFORE ANY PUSH — read every change in the task with a second, fresh reviewer (mistakes, places missed,
+  rules broken), run lint and every node test the changes touch, find the browser checks the rulings will turn red and
+  re-point them, fix all found; (2) push, open the pull request, fix and push again until GitHub's checks are green;
+  (3) merge to main, without asking. Ends when merged; never skips or loosens a test, never rewrites history; a fault
+  found on the way is fixed too (Fix every bug, above).
 - A CHECK-IN REMINDER (watching a pull request's checks, or anything waited on) is set for 30 MINUTES, never longer, and re-set at 30 (owner, 12 Nov 2026).
 
 THE OWNER'S OWN WORDS, 28 Nov 2026 (reverses 24 Aug 2026's "do not fix the other things you find on the way"). They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this says fix what you find on the way too, at its root cause.

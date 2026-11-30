@@ -41111,7 +41111,7 @@ Reverses the 24 Aug 2026 rule. What it replaced, verbatim:
   line in BUGLOG.md under "Noticed, not fixed" and carry on with the original task.
 - Broken tests that were already failing before this session are not your problem. Leave them red.
 - At the end, list anything you touched that was outside the request. If that list isn't empty, you broke this rule.
-- (auto pilot) "a fault outside the task still goes to BUGLOG.md." (parking lot) "Faults Claude notices still go to
+- (auto pilot) "faults found on the way are fixed too, as the rules now say." (parking lot) "Faults Claude notices still go to
   BUGLOG.md." (six questions) "extra findings are BUGLOG lines."
 - THE OWNER'S OWN WORDS, 24 Aug 2026. They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this
   says do not fix the other things you find on the way. The finding still gets one line in BUGLOG.md, never a fix.
@@ -42027,3 +42027,6 @@ The owner showed the Clean and Redline papers of MK-469 side by side: Clean said
 
 ## THE DETAILS TAB — THE PAPER'S BLANKS WAIT FOR THE NEGOTIATION (owner, 30 Nov 2026)
 The owner showed MK-469's Dossier on Negotiate ("Send your 5 changes.") with a Details card of six blanks, each with Fill in, and "and 7 more on the paper": "should we have the fill in appear only after the negotiation has been complete? currently it is a lot of noise on the tab." Claude noted Fill in was already held while a change is open (26 Nov ruling), so the buttons looked live but only said "finish first", and drew three states on the owner's screenshot (today · one quiet line while negotiating · the list back at Fill). The owner: "build it and merge". Claude's recommendation, unanswered and so taken: the deal's own details (party, value, start day, NDA facts) stay fillable meanwhile. The drawing's third state (heading "Fill in 13 details.", button "Fill in 13 details") was a guess at a moment the screenshot did not show; the card's existing words ("Fill in N details before you send / anyone signs", "Fill in the contract") were kept.
+
+## Scope rules — AUTO PILOT, DEEP CHECK FIRST (owner, 30 Nov 2026)
+The owner: "What i have i mind is the auto pilot does a deep check of the changes, fixes them then pushes them for git hub checks." Agreed as written in the chat ("yes"). Why: in the week before, each GitHub round took about 25 minutes and several tasks needed five or six rounds; most reds were checks still expecting the old design after a ruling, leftover styles, labels and names a careful read would have caught, and a review found real faults the tests did not (the writing bar's colour and size styling). The rule now asks for a deep check before the first push: a fresh reviewer over every change, lint and every node test the changes touch, the browser checks the rulings will turn red re-pointed — then GitHub, then merge. Browser checks still run only on GitHub, so some reds will still show there; the deep check makes those rounds fewer, not zero.
