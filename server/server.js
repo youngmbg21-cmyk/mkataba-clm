@@ -25539,9 +25539,6 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
     if (st && signRouteOf(st) === 'outside')
       return res.status(409).json({ theySign: true,
         error: 'This contract is now signed on your side rather than on this link: the sender will hand the agreed words over as a file to be signed. Nothing can be signed here.' });
-    if (!s.signer_id)
-      return res.status(409).json({ unbound: true,
-        error: 'This signing link is not tied to a signer on the agreed signing order, so it cannot carry a signature. Ask the sender for a fresh signing link.' });
   }
   /* ---- AND NOTHING IS SIGNED BEFORE SIGNING WAS STARTED ----
      The second wall the owner asked for (11 Aug 2026), and the one that has to
@@ -25573,6 +25570,11 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
         + 'can be signed on this link. You can still read it, comment, propose changes or say you '
         + 'are happy with the wording — and the sender will send a signing link when they are ready.',
       reviewOnly: true });
+  /* …and a signature lands on the step its link was sent for (Deep Check R7-1): a link bound to no step — one from
+     before every signing link was bound — cannot be asked whose turn it is */
+  if (r.action === 'sign' && !s.signer_id)
+    return res.status(409).json({ unbound: true,
+      error: 'This signing link is not tied to a signer on the agreed signing order, so it cannot carry a signature. Ask the sender for a fresh signing link.' });
   /* ---- AND THE CHECK BEFORE SIGNING, WHERE THE WORKSPACE REQUIRES ONE ----
      (13 Sep 2026, phase 5.) Asked of the STORED contract, exactly like the
      route guard above it, and only where an admin has set the gate to require.
