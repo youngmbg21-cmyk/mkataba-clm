@@ -23807,3 +23807,35 @@ Upload and reading the paper. Each has a test in test/f1323-deep-check-r20-uploa
 - Fixed R21-F4 (Small): when the Template Builder writes the whole contract, a section that was meant to be written from a Notebook document now says if that document could not be read, or only its start was read, instead of saying nothing.
 ## Deep Check: waiting for the owner's decision (round 21, fresh eyes)
 - Should the Details form show the words Jambo read (in quotes) under each box he filled, instead of "✓ Jambo: from your note"? It changes a drawn screen, so it is not built.
+
+## Deep Check round 22 — found, not yet fixed (30 Nov 2026, auto pilot)
+Import and requests. Each has a test in test/f1329-deep-check-r22-import-requests-server.test.js or test/f1330-deep-check-r22-import-page.test.js that fails on main.
+- R22-1 (Medium): Import read files its own way, not the upload's: a Word file that cannot be opened was filed as a contract with nothing in it (the upload refuses it), text that was not really text was stored, and Word markup was accepted with nothing on the trail saying so. Fix: Import asks the upload reader's same questions.
+- R22-2 (Medium): when the server could not store an imported file (storage full, no answer), Import kept the file inside the record; the save was then refused while the row said "saved". Fix: nothing is filed, and the server's words are said on the row.
+- R22-3 (Medium): Import could file a contract into a stream the person may not open (from the type it guessed, the checklist's stream, or "Corporate" by default) — the save was refused, the row said "saved", and a contract that is not on file stood on the page; a workspace without that stream got a programming error on the row. Fix: one reading of the stream, only streams the person may open.
+- R22-4 (Medium): files attached to a request were not counted against the storage limit and never refused by it; an empty file was stored as an attachment. Fix: the same limit as every other file, and an empty file refused in words.
+- R22-5 (Medium): the Mailroom trusted the label on an emailed file: an old .doc, and a file that only claimed to be a PDF, were filed as contracts nobody can read, while a real PDF with a vague label was turned away. Fix: the file is judged by its own bytes.
+- R22-6 (Small): the Mailroom took the first ten attachments of an email and dropped the rest without saying so. Fix: each one left out is named in what was skipped.
+- R22-7 (Small): a request could be marked "drafted" naming a contract that does not exist, or one the person cannot open, and the asker was mailed that it was drafted; the page also marked it before the draft reached the server. Fix: the contract must exist and be one the person may open; the page saves the draft first.
+- R22-8 (Small): Import and the Mailroom changed a file's name — "Non-Disclosure" became "Non Disclosure", even a name typed in the checklist. Fix: the one name reader every other door uses.
+- R22-9 (Small): Import's batch messages were in English only, and three confirmations showed nothing at all. Fix: both languages, and each is said.
+- R22-10 (Small): the email telling colleagues about a new request cut the asker's words at 1,200 characters with nothing to show it. Fix: the cut is marked.
+
+## Deep Check round 22 — fixed (30 Nov 2026, "Deep Check: fix round 22", auto pilot)
+- Fixed R22-1: Import now asks the upload's questions: a Word file that cannot be opened is refused with the upload's words (nothing filed), text that is not really text is never stored, and Word markup read as accepted is said on the trail.
+- Fixed R22-2: when the server cannot store an imported file, nothing is filed and the row says the server's words.
+- Fixed R22-3: Import files only into a stream the person may open and the workspace has, by one reading; where the guess or the checklist names another, it uses the person's own stream.
+- Fixed R22-4: files attached to a request count against the storage limit and are refused past it with the same words as every other file; an empty file is refused.
+- Fixed R22-5: the Mailroom judges each file by its own bytes: an old .doc is refused with what to do, a file that only claims to be a PDF is refused, a real PDF with a vague label is filed.
+- Fixed R22-6: every attachment past the tenth in one email is named in what was skipped.
+- Fixed R22-7: a request can be linked only to a contract that is on file and that the person may open; the page saves the draft before linking it, and says so if the link is refused.
+- Fixed R22-8: Import and the Mailroom keep the file's own name ("Non-Disclosure" stays), and a name typed in the checklist is kept as typed.
+- Fixed R22-9: Import's messages read in English and Svenska, and the review sheet's import and the checklist's load are said.
+- Fixed R22-10: the new-request email marks where it cut the asker's words.
+- Re-pointed tests that pinned the old code's shape: f220, f322 6b, f323 2c, f653 (22), f1150 7.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 22)
+- R22-1: a Word file Import cannot open is refused (nothing filed), as the upload refuses it. Other option: file it marked "no readable text". Undo: read a .docx with extractDocText again in migProcessFiles.
+- R22-3: a stream the person may not open is passed over; the file lands in their own first stream (shown on the row). Other option: refuse the file. Undo: drop the `may` check in migFolderFor.
+- R22-4: a request's files count in the one storage total and a request past the limit is refused. Other option: count them but never refuse. Undo: drop the intake_files sum in storedBytes and the 413 in POST /api/intake.
+- R22-5: the Mailroom reads the bytes, so a real PDF with a vague label is now filed. Other option: ask both the label and the bytes. Undo: require MAILROOM_TYPES[contentType] as well in POST /api/mailroom.
+- R22-7: a request names only a contract on file in the namer's streams (one already named stands). Other option: only ask that it exists. Undo: drop the contractRefused block in PATCH /api/intake/:id.

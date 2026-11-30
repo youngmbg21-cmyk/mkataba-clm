@@ -258,7 +258,9 @@ describe('f322 (6) absent stays absent, and an editor is the only one who may sa
     assert.equal(w.intakePromise(r), null);
   });
   test('6b the assignee is LOOKED UP, never taken from the body', () => {
-    const p = SRV.slice(SRV.indexOf("app.patch('/api/intake/:id'"), SRV.indexOf("app.patch('/api/intake/:id'") + 4000);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R22-7 grew the route): the region is the route, not 4000 bytes of it */
+    const at = SRV.indexOf("app.patch('/api/intake/:id'");
+    const p = SRV.slice(at, SRV.indexOf('\napp.', at + 10));
     assert.match(p, /SELECT id,name(,role)? FROM users WHERE id=\?/);
     assert.ok(!/assignee_name=\?[^;]*b\.assigneeName/.test(p), 'a name in a request body is a name anybody could type');
   });

@@ -211,9 +211,9 @@ async function migLoadManifest(file){
   };
   const text=await file.text();
   const rows=parseCsv(text);
-  if(rows.length<2) return reject('That CSV has no data rows');
+  if(rows.length<2) return reject(i18t('mig_csv_no_rows'));
   const map=migHeaderMap(rows[0]);
-  if(map.file==null && map.name==null) return reject('Manifest needs at least a "filename" or "name" column');
+  if(map.file==null && map.name==null) return reject(i18t('mig_man_no_col'));
 
   const body=rows.slice(1);
   const dateCols=['effective','expiry','signed'].map(k=>map[k]).filter(i=>i!=null);
@@ -239,9 +239,9 @@ async function migLoadManifest(file){
   M.manifestDateOrder=order;
   // re-reconcile against contracts already imported (e.g. manifest loaded second)
   migContracts().forEach(c=>{ const row=migManifestRow(c.upload&&c.upload.fileName); if(row&&!row.matchedId) row.matchedId=c.id; });
-  toast(problems.length
-    ? `Manifest loaded — ${M.manifest.length} rows, ${problems.length} value${problems.length===1?'':'s'} need${problems.length===1?'s':''} attention`
-    : `Manifest loaded — ${M.manifest.length} rows`, problems.length?'err':undefined);
+  /* said either way, in both languages (Deep Check R22-9: a bare toast prints nothing) */
+  toast(i18tn('mig_man_loaded', M.manifest.length, { n:M.manifest.length })
+    +(problems.length?', '+i18tn('mig_man_issues', problems.length, { n:problems.length }):''), problems.length?'err':'ok');
   renderMigration();
 }
 function migManifestRow(fileName){
@@ -492,18 +492,23 @@ function migIsoIn(bit){
    amendment" action). */
 async function migBuildAndSave(ctx){
   const M=migState();
-  const { file, mime, dataUrl, manifest, meta, upload, ocr, textSource, readable, extractedText, batch, u, link } = ctx;
-  if(API_MODE()){
+  const { file, mime, dataUrl, manifest, meta, upload, ocr, textSource, readable, extractedText, batch, u, link, wordTracked } = ctx;
+  /* ---- THE FILE STORE'S NO IS SAID, AND NOTHING IS FILED (Deep Check R22-2; the upload's R20-5) ----
+     This fell back to keeping the bytes inside the record: "Document storage is full" became a save the server then
+     refused, while the row said "saved". The build stops before anything is made; the row says the server's words. */
+  if(API_MODE() && !upload.fileId){
     try{ const r=await api('files','POST',{ name:file.name, mime, dataUrl }); upload.fileId=r.id; }
-    catch(e){ /* fall back to inline bytes */ }
+    catch(e){ throw new Error(i18t('ct_up_store_fail',{ why:String((e&&e.message)||e||'') })); }
   }
-  // resolve filing decisions: manifest > extraction > batch defaults
-  const folder=(manifest&&manifest.folder)||folderFromType(meta&&meta.contractType)
-    ||(M.defaults.folder!=='auto'?M.defaults.folder:null)||'corp';
+  /* resolve filing decisions: manifest > extraction > batch defaults — by the ONE reading, migFolderFor, which keeps
+     only a stream the importer may open and the workspace has (Deep Check R22-3) */
+  const folder=migFolderFor(manifest, meta);
   /* a person's call on a file that looked unsigned wins (migResolveDuplicate 'draft' / 'signed') */
   const status=ctx.status||(manifest&&manifest.status)||M.defaults.status;
   const executedOutside=status==='Signed';
-  const name=(manifest&&manifest.name)||((typeof fileTitleOf==='function')?fileTitleOf(file.name):String(file.name||'').replace(/\.[^.]+$/,'')).replace(/[_-]+/g,' ').trim();
+  /* THE NAME COMES OFF THE FILE BY THE ONE READER (Deep Check R22-8): fileTitleOf keeps a hyphen ("Non-Disclosure"), and a
+     name typed in the manifest is kept as typed */
+  const name=(manifest&&String(manifest.name||'').trim())||((typeof fileTitleOf==='function')?fileTitleOf(file.name):String(file.name||'').replace(/\.[^.]+$/,'').trim());
   const cp=(manifest&&manifest.counterparty)||(meta&&meta.counterparty)||'';
   const value=(manifest&&manifest.value>0)?manifest.value:Number(meta&&meta.value)||0;
   const expiry=(manifest&&manifest.expiry)||(meta&&meta.expiryDate)||null;
@@ -518,7 +523,7 @@ async function migBuildAndSave(ctx){
     // Who imported it is recorded on c.migration and in the audit trail.
     signatory:executedOutside?null:(u?.name||'Authorized signatory'), compliance:{},
     comments:[{author:'System',role:'Automation',side:'internal',
-      text:`Migrated in batch ${batch} from “${file.name}” and filed under ${FOLDERS[folder].name}.${executedOutside?' Recorded as executed outside HaTi — the seal is the uploaded file’s own SHA-256.':''}`,ts:fmtDT(nowISO())}],
+      text:`Migrated in batch ${batch} from “${file.name}” and filed under ${(FOLDERS[folder]||{}).name||folder}.${executedOutside?' Recorded as executed outside HaTi — the seal is the uploaded file’s own SHA-256.':''}`,ts:fmtDT(nowISO())}],
     fields:{}, scan:null,
     audit:[{at:nowISO(),user:u?.name||'System',action:'Migrated',
       detail:`Imported “${file.name}” (${Math.round(file.size/1024)} KB) in batch ${batch}${readable?`, ${extractedText.length.toLocaleString()} chars ${isOcrText(textSource)?'machine-read from a scan':'extracted'}`:', no machine-readable text'}${executedOutside?' — executed outside HaTi':''}${typeof uploadCutLine==='function'?uploadCutLine(upload):''}`}],
@@ -530,6 +535,9 @@ async function migBuildAndSave(ctx){
   // way to know these dates were transcribed by a machine, not typed
   if(isOcrText(textSource)) c.audit.push({ at:nowISO(), user:u?.name||'System', action:'OCR',
     detail:ocrProvenanceLine(upload) });
+  /* …and Word markup read as accepted is said, as the upload says it (Deep Check R22-1) */
+  if(wordTracked&&(wordTracked.ins||wordTracked.del)&&typeof trackedNote==='function') c.audit.push({ at:nowISO(), user:u?.name||'System', action:'Document',
+    detail:trackedNote(wordTracked) });
   c.migration={ batch, importedAt:nowISO(), importedBy:u?.name||'System',
     /* Handed to the server to read: a person checks it once Copilot has read
        it, never before (the agent counts it as being read, not as waiting). */
@@ -606,13 +614,13 @@ async function migResolveDuplicate(i, action, parentId, relation){
   const step=(st,note)=>{ q.status=st; if(note!=null) q.note=note; renderMigQueue(); };
   if(action==='skip'){
     delete M.pending[i];
-    step('skipped', q.status==='unsigned' ? i18t('mig_unsigned_left') : 'left out — matched '+(q.dupes||[]).map(d=>(window.contractRef?contractRef(getContract(d.id)||{id:d.id}):d.id)).join(', '));
+    step('skipped', q.status==='unsigned' ? i18t('mig_unsigned_left') : i18t('mig_n_left_out',{ refs:(q.dupes||[]).map(d=>(window.contractRef?contractRef(getContract(d.id)||{id:d.id}):d.id)).join(', ') }));
     renderMigration(); return;
   }
   /* the file that looked unsigned: a draft (nothing sealed) or signed after all */
   const asWas=q.status;
   const status=action==='draft'?'Draft':(action==='signed'?'Signed':null);
-  step('extracting','importing…');
+  step('extracting',i18t('mig_n_importing'));
   try{
     const dataUrl=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=()=>rej(new Error('read failed')); rd.readAsDataURL(p.file); });
     const c=await migBuildAndSave({ ...p, mime:p.file.type||'application/octet-stream', dataUrl, u:currentUser(), status,
@@ -620,12 +628,12 @@ async function migResolveDuplicate(i, action, parentId, relation){
     migIndexContract(c, p.upload);
     delete M.pending[i];
     q.id=c.id;
-    step('saved', action==='link' ? `imported and linked to ${(window.contractRef?contractRef(getContract(parentId)||{id:parentId}):parentId)}`
-      : asWas==='unsigned' ? i18t(action==='draft'?'mig_unsigned_drafted':'mig_unsigned_signed') : 'imported anyway');
+    step('saved', action==='link' ? i18t('mig_n_linked',{ ref:(window.contractRef?contractRef(getContract(parentId)||{id:parentId}):parentId) })
+      : asWas==='unsigned' ? i18t(action==='draft'?'mig_unsigned_drafted':'mig_unsigned_signed') : i18t('mig_n_anyway'));
     await migDrawAllowanceDoc();
     if(API_MODE()){ try{ await flushSaves(); }catch(e){} }
     updateSidebarCounts(); renderMigration();
-  }catch(e){ step('error', e.message||'failed'); }
+  }catch(e){ step('error', e.message||i18t('mig_n_failed')); }
 }
 
 /* ---------- the batch pipeline (sequential; UI updates live) ---------- */
@@ -635,7 +643,7 @@ async function migProcessFiles(fileList, opts={}){
   if(M.running){ toast(i18t('mig_batch_running'),'err'); return; }
   let files=[...fileList];
   if(!files.length) return;
-  if(files.length>MIG_MAX_FILES){ toast(`Capped at ${MIG_MAX_FILES} files per batch — the rest were skipped`,'err'); files=files.slice(0,MIG_MAX_FILES); }
+  if(files.length>MIG_MAX_FILES){ toast(i18t('mig_cap_batch',{ n:MIG_MAX_FILES }),'err'); files=files.slice(0,MIG_MAX_FILES); }
   // Pre-flight: refresh the budget picture, then estimate and (above the
   // admin's threshold) ask before spending anything.
   await migLoadAiState();
@@ -676,8 +684,8 @@ async function migProcessFiles(fileList, opts={}){
       if(['saved','duplicate','error','word','dupe','unsigned','cancelled'].includes(st)) syncBatch();   // settled rows only
     };
     try{
-      if(!file.size){ step('error','empty file — 0 bytes, nothing to import'); errors++; continue; }
-      if(file.size>uploadMax()){ step('error',`over ${uploadMaxLabel()} — compress or split`); errors++; continue; }
+      if(!file.size){ step('error',i18t('mig_n_empty')); errors++; continue; }
+      if(file.size>uploadMax()){ step('error',i18t('mig_n_too_big',{ max:uploadMaxLabel() })); errors++; continue; }
       step('reading');
       const dataUrl=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=()=>rej(new Error('read failed')); rd.readAsDataURL(file); });
       const mime=file.type||'application/octet-stream';
@@ -685,7 +693,7 @@ async function migProcessFiles(fileList, opts={}){
       // audit entry claiming an import happened. Modern .docx reads for real
       // through extractDocText (js/docx.js) like any PDF.
       const wordKind=detectWordFile(dataUrl, mime, file.name);
-      if(wordKind==='doc'){ step('word', WORD_REFUSAL_SHORT); words++; continue; }
+      if(wordKind==='doc'){ step('word', i18t('mig_n_word')); words++; continue; }
       const fileHash=await sha256(dataUrl);
       if(byHash.has(fileHash)){
         const hit=byHash.get(fileHash);
@@ -694,28 +702,38 @@ async function migProcessFiles(fileList, opts={}){
         // "identical to null" is meaningless, and silently dropping this copy
         // means skipping the parked row loses both — so remember the row.
         if(hit){ q.dupes=[{ id:hit, kind:'exact', distance:0 }];
-          step('duplicate','identical to '+(window.contractRef?contractRef(getContract(hit)||{id:hit}):hit)+' — skipped'); }
+          step('duplicate',i18t('mig_n_same_as',{ ref:(window.contractRef?contractRef(getContract(hit)||{id:hit}):hit) })); }
         else { q.deferredTo=byHashRow.get(fileHash);
-          step('duplicate','identical to '+(q.deferredTo!=null?files[q.deferredTo].name:'an earlier file')+' in this batch — skipped'); }
+          step('duplicate',i18t('mig_n_same_in_batch',{ name:(q.deferredTo!=null?files[q.deferredTo].name:i18t('mig_n_earlier_file')) })); }
         dupes++; continue; }
       byHash.set(fileHash, null);   // reserve, id filled in once saved
       byHashRow.set(fileHash, i);
       step('extracting');
       /* read whole, cut once and the cut kept on the record (Deep Check R20-2: a cap is a fact, never a silent trim) */
-      let textCut=null;
-      let extractedText=await extractDocText(dataUrl, mime, Infinity);
+      let textCut=null, wordTracked=null;
+      /* ---- THE UPLOAD READER'S QUESTIONS, ASKED HERE TOO (Deep Check R22-1) ----
+         Import keeps its own loop (the batch's cancel, the allowance, one OCR worker for the whole batch), so it asks
+         what uploadReadFile asks: a Word file is read by the reader that REFUSES a damaged one (extractDocText said ''
+         and an empty contract was filed), its markup read as accepted is kept for the trail, and text that is not
+         text is never stored. */
+      let extractedText;
+      if(wordKind==='docx' && typeof extractWordText==='function'){
+        try{ const w=await extractWordText(dataUrl, Infinity); extractedText=w.text; wordTracked=w.tracked||null; }
+        catch(e){ step('error', i18t('ct_up_word_fail',{ why:(e&&e.message)||'' })); errors++; byHash.delete(fileHash); continue; }
+      } else extractedText=await extractDocText(dataUrl, mime, Infinity);
       if(typeof uploadCutText==='function'){ const k=uploadCutText(extractedText, EXTRACT_MAX_CHARS); extractedText=k.text; textCut=k.cut; }
       else extractedText=String(extractedText||'').slice(0,EXTRACT_MAX_CHARS);
+      if(typeof looksLikeText==='function' && !looksLikeText(extractedText)){ extractedText=''; textCut=null; }
       // A scan gets OCR'd before anything decides it has "no readable text".
       // The batch stays cancellable between pages, and whatever pages were read
       // before a stop are kept.
       let ocr=null, textSource=wordKind==='docx'?'docx-text':(extractedText.length>=OCR_TEXT_FLOOR?'pdf-text':'none');
       if(ocrNeeded(mime, extractedText)){
-        step('ocr','reading the scan…');
+        step('ocr',i18t('mig_n_scan'));
         ocr=await ocrDocument(dataUrl, mime, {
           allowance: !!(M.allowance&&M.allowance.open),
           shouldContinue: ()=>M.running,
-          onProgress:(done,total,tier)=>step('ocr',`page ${Math.min(done+1,total)} of ${total}${tier==='local'?' · offline recogniser':''}`),
+          onProgress:(done,total,tier)=>step('ocr',i18t(tier==='local'?'mig_n_page_local':'mig_n_page',{ n:Math.min(done+1,total), total })),
         });
         if(ocr.text){ if(typeof uploadCutText==='function'){ const k=uploadCutText(ocr.text, EXTRACT_MAX_CHARS); extractedText=k.text; textCut=k.cut; }
           else extractedText=ocr.text.slice(0,EXTRACT_MAX_CHARS);
@@ -767,8 +785,8 @@ async function migProcessFiles(fileList, opts={}){
       if(hits.length && !opts.force){
         q.dupes=hits; q.dupeTotal=hits.totalMatches||hits.length;
         q.pending={ i, batch };                    // everything needed to resume
-        M.pending=M.pending||{}; M.pending[i]={ file, seed, manifest, meta, upload, ocr, textSource, readable, extractedText, batch };
-        step('dupe', `${q.dupeTotal} possible match${q.dupeTotal===1?'':'es'} — your call`);
+        M.pending=M.pending||{}; M.pending[i]={ file, seed, manifest, meta, upload, ocr, textSource, readable, extractedText, batch, wordTracked };
+        step('dupe', i18tn('mig_n_matches', q.dupeTotal, { n:q.dupeTotal }));
         flagged++; continue;
       }
       /* NOT SIGNED: IMPORT AS A DRAFT? (round 22 as drawn) — a file the batch
@@ -777,12 +795,12 @@ async function migProcessFiles(fileList, opts={}){
          becomes a draft again): Import as a draft · Import as signed · Skip */
       if(!opts.force && readable && !(manifest&&manifest.status) && M.defaults.status==='Signed' && migLooksUnsigned(extractedText, file.name)){
         q.unsigned=true; q.pending={ i, batch };
-        M.pending=M.pending||{}; M.pending[i]={ file, seed, manifest, meta, upload, ocr, textSource, readable, extractedText, batch };
+        M.pending=M.pending||{}; M.pending[i]={ file, seed, manifest, meta, upload, ocr, textSource, readable, extractedText, batch, wordTracked };
         step('unsigned', i18t('mig_why_unsigned'));
         flagged++; continue;
       }
       const c=await migBuildAndSave({ file, mime, dataUrl, manifest, meta, upload, ocr,
-        textSource, readable, extractedText, batch, u, link: opts.link, serverRead,
+        textSource, readable, extractedText, batch, u, link: opts.link, serverRead, wordTracked,
         // propose a parent when this reads like an amendment AND the
         // counterparty matches — a human confirms on the review screen
         suggest: looksLikeAmendment(file.name, extractedText) });
@@ -813,8 +831,8 @@ async function migProcessFiles(fileList, opts={}){
         }catch(_){}
       }
       else await migDrawAllowanceDoc();
-      step('saved', readable?(c.migration.needsReview?'needs review':'complete'):'no readable text — enter details manually');
-    }catch(e){ errors++; step('error', e.message||'failed'); }
+      step('saved', readable?i18t(c.migration.needsReview?'mig_n_needs_review':'mig_n_complete'):i18t('mig_n_no_text'));
+    }catch(e){ errors++; step('error', e.message||i18t('mig_n_failed')); }
   }
   M.running=false;
   /* THE WORKER SURVIVES THE FILES AND NOT THE BATCH. Here — and only here —
@@ -832,10 +850,17 @@ async function migProcessFiles(fileList, opts={}){
   await syncBatch(M.cancelled?'stopped':'finished');
   M.ocrError=ocrErrors?ocrLastError:'';
   if(serverQueued) toast(i18tn('mig_server_toast', serverQueued, { n:serverQueued, batch }), 'ok');
-  toast(`Batch ${batch}${M.cancelled?' stopped':''}: ${saved} imported${ocrDocs?`, ${ocrDocs} read by OCR`:''}${ocrErrors?`, ${ocrErrors} scan${ocrErrors===1?'':'s'} could not be read (${ocrLastError})`:''}${flagged?`, ${flagged} possible duplicate${flagged===1?'':'s'} waiting for your call`:''}${dupes?`, ${dupes} identical file${dupes===1?'':'s'} skipped`:''}${words?`, ${words} Word file${words===1?'':'s'} refused (save as PDF)`:''}${errors?`, ${errors} failed`:''}${M.cancelled?`, ${M.queue.filter(q=>q.status==='cancelled').length} cancelled`:''}`,
-    /* the queue card that said "finished" went into the one list (round 22
-       as drawn), so the batch's end is said here — a bare toast prints nothing */
-    (errors||words||ocrErrors||M.cancelled)?'warn':'ok');
+  { /* the batch's end, in the reader's language (Deep Check R22-9) */
+    const parts=[i18tn('mig_sum_imported', saved, { n:saved })];
+    if(ocrDocs) parts.push(i18tn('mig_sum_ocr', ocrDocs, { n:ocrDocs }));
+    if(ocrErrors) parts.push(i18tn('mig_sum_ocr_fail', ocrErrors, { n:ocrErrors, why:ocrLastError }));
+    if(flagged) parts.push(i18tn('mig_sum_wait', flagged, { n:flagged }));
+    if(dupes) parts.push(i18tn('mig_sum_same', dupes, { n:dupes }));
+    if(words) parts.push(i18tn('mig_sum_words', words, { n:words }));
+    if(errors) parts.push(i18tn('mig_sum_failed', errors, { n:errors }));
+    if(M.cancelled){ const nc=M.queue.filter(q=>q.status==='cancelled').length; parts.push(i18tn('mig_sum_cancelled', nc, { n:nc })); }
+  toast(i18t(M.cancelled?'mig_sum_head_stopped':'mig_sum_head',{ batch })+': '+parts.join(', '),
+    (errors||words||ocrErrors||M.cancelled)?'warn':'ok'); }
   renderMigration();
 }
 
@@ -870,8 +895,8 @@ async function openMigReview(c, opts={}){
   const src=(c.upload&&c.upload.textSource)||(c.migration&&c.migration.textSource);
   if(isOcrText(src)) capConfidenceForOcr(meta);
   openMetaReview(meta, m=>{ applyReviewedMeta(c,m); updateSidebarCounts();
-    if(opts.onDone) opts.onDone(true); else renderMigration(); toast(`${(window.contractRef?contractRef(c):c.id)} confirmed`,'ok'); },
-    { saveLabel:opts.saveLabel||'Confirm & save', onCancel:()=>{ if(opts.onDone) opts.onDone(false); },
+    if(opts.onDone) opts.onDone(true); else renderMigration(); toast(i18t('mig_confirmed',{ ref:(window.contractRef?contractRef(c):c.id) }),'ok'); },
+    { saveLabel:opts.saveLabel||i18t('mig_confirm_save'), onCancel:()=>{ if(opts.onDone) opts.onDone(false); },
       ocrNotice: isOcrText(src)?ocrProvenanceLine(c.upload||{}):'' });
 }
 /* Walk the whole review queue one confirm at a time (same pattern as the
@@ -886,7 +911,7 @@ function migReviewAll(){
   let done=0;
   const next=()=>{ const c=todo.shift();
     if(!c){ renderMigration(); toast(i18tn('mig_review_pass_done',done,{n:done}),'ok'); return; }
-    openMigReview(c,{ saveLabel:`Save & next (${todo.length} left)`, onDone:ok=>{ if(ok) done++; next(); } });
+    openMigReview(c,{ saveLabel:i18t('mig_save_next',{ n:todo.length }), onDone:ok=>{ if(ok) done++; next(); } });
   };
   next();
 }
@@ -963,7 +988,8 @@ function migExportSheet(){
       m.warrantyMonths||'', m.liabilityCapped||'', m.priceReview||'',
       c.migration.needsReview?'YES':'', low].map(esc).join(','); });
   downloadFile('hati-migration-review-sheet.csv',[head.map(esc).join(','),...body].join('\n'),'text/csv');
-  toast(`Review sheet exported — ${rows.length} contracts. Correct it in Excel, then import it back.`);
+  /* said, in both languages (Deep Check R22-9: a bare toast prints nothing) */
+  toast(i18tn('mig_sheet_out', rows.length, { n:rows.length }),'ok');
 }
 async function migImportSheet(file){
   if(!canEdit()){ toast(i18t('mig_viewers_no_import2'),'err'); return; }
@@ -1014,7 +1040,7 @@ async function migImportSheet(file){
     persist(c); updated++;
   }
   if(API_MODE()){ try{ await flushSaves(); }catch(e){} }
-  toast(`Sheet imported — ${updated} contract${updated===1?'':'s'} updated${missed?`, ${missed} rows didn’t match a migrated contract`:''}`, missed?'warn':undefined);
+  toast(i18tn('mig_sheet_in', updated, { n:updated })+(missed?', '+i18tn('mig_sheet_missed', missed, { n:missed }):''), missed?'warn':'ok');
   updateSidebarCounts(); renderMigration();
 }
 
@@ -1139,10 +1165,16 @@ function migQueueState(q){
 }
 /* the stream a file is filed under: the list's word, the read type, the
    batch's choice — ONE reading, migBuildAndSave's and the waiting file's */
+/* ONLY A STREAM THE IMPORTER MAY OPEN AND THE WORKSPACE HAS (Deep Check R22-3): the list's word, the type's guess and
+   the batch's choice are each asked in turn; a stream the person cannot open (or one the workspace does not have) is
+   passed over — the server refuses a save into it — and where none fits, their own first stream */
 function migFolderFor(manifest, meta){
   const M = migState();
-  return (manifest && manifest.folder) || folderFromType(meta && meta.contractType)
-    || (M.defaults.folder !== 'auto' ? M.defaults.folder : null) || 'corp';
+  const vis = (typeof visibleFolders === 'function') ? visibleFolders() : null;
+  const may = f => !!(f && (typeof FOLDERS === 'undefined' || FOLDERS[f]) && (!vis || vis.some(v => v && v.id === f)));
+  const want = [manifest && manifest.folder, folderFromType(meta && meta.contractType), M.defaults.folder !== 'auto' ? M.defaults.folder : null, 'corp'];
+  for (const f of want) if (may(f)) return f;
+  return (vis && vis[0] && vis[0].id) || want.find(Boolean) || 'corp';
 }
 /* EVERY FILE OF THE BATCH, the ones that need you first: the contracts the
    imports made, and this sitting's files that did not become one */

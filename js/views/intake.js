@@ -574,10 +574,13 @@ async function intakeClaimDraft(c){
   try{ logAudit(c,'Requested',`Raised from request ${rid} by ${(r&&r.by&&r.by.name)||'a colleague'}: ${(r&&r.title)||''}`); }catch(_){}
   try{ persist(c); }catch(_){}
   try{
+    /* THE DRAFT IS ON FILE BEFORE THE REQUEST NAMES IT (Deep Check R22-7): the server links only a contract it holds */
+    if(typeof flushSaves==='function' && typeof API_MODE==='function' && API_MODE()) await flushSaves();
     await api('intake/'+encodeURIComponent(rid),'PATCH',{ status:'drafted', contractId:c.id });
     await loadIntake();
     if(window.updateSidebarCounts) updateSidebarCounts();
-  }catch(_){ /* the draft exists either way; the queue catches up on reload */ }
+  }catch(e){ /* the draft exists either way; the request is not linked, and that is said (Deep Check R22-7) */
+    try{ toast((e&&e.message)||i18t('ik_failed'),'warn'); }catch(_){} }
   return true;
 }
 async function intakeDraft(id){
