@@ -894,9 +894,7 @@ const shareIsReadOnly = s => shareIsViewOnly(s) || shareIsHistory(s) || shareIsS
 const shareIsAdvice = s => sharePurposeOf(s) === 'advise';
 function refuseIfAdvice(s, res){
   if (!shareIsAdvice(s)) return false;
-  res.status(403).json({ error: 'This link was sent for advice on named clauses. You can read those '
-    + 'clauses and leave notes on them, and nothing else — there is nothing here to sign and no '
-    + 'wording to change. Reply to the person who sent it if you need more.', purpose: 'advise' });
+  res.status(403).json({ error: 'This link was sent for advice on named clauses. You can read those clauses and leave notes on them, and nothing else — there is nothing here to sign and no wording to change. Reply to the person who sent it if you need more.', purpose: 'advise' });
   return true;
 }
 /* Returns a response and true when the request must not proceed. Callers read
@@ -904,22 +902,17 @@ function refuseIfAdvice(s, res){
 function refuseIfViewOnly(s, res){
   if (!shareIsReadOnly(s)) return false;
   if (shareIsHistory(s)){
-    res.status(403).json({ error: 'This is a history link. It shows the record of the negotiation, '
-      + 'and nothing else — there is no wording on it to answer and nothing to sign. '
-      + 'Ask the person who sent it if you need to respond.', purpose: 'history' });
+    res.status(403).json({ error: 'This is a history link. It shows the record of the negotiation, and nothing else — there is no wording on it to answer and nothing to sign. Ask the person who sent it if you need to respond.', purpose: 'history' });
     return true;
   }
   /* Its own sentence, because the view link's words — "it can show the
      contract" — are untrue of this one: a status link shows where the deal
      stands and carries no copy of the contract at all. */
   if (shareIsStatus(s)){
-    res.status(403).json({ error: 'This is a status link. It shows where the deal stands, and nothing '
-      + 'else — there is no copy of the contract behind it and nothing to sign. '
-      + 'Ask the person who sent it if you need more.', purpose: 'status' });
+    res.status(403).json({ error: 'This is a status link. It shows where the deal stands, and nothing else — there is no copy of the contract behind it and nothing to sign. Ask the person who sent it if you need more.', purpose: 'status' });
     return true;
   }
-  res.status(403).json({ error: 'This is a view-only link. It can show the contract, and nothing else. '
-    + 'Ask the person who sent it if you need to respond.', purpose: 'view' });
+  res.status(403).json({ error: 'This is a view-only link. It can show the contract, and nothing else. Ask the person who sent it if you need to respond.', purpose: 'view' });
   return true;
 }
 
@@ -23340,25 +23333,28 @@ app.get('/api/shares/pending', auth, (req, res) => {         // owner side: resp
      no page acknowledges it — one tab's acknowledgement must not leave another
      tab drawing a contract that has since been signed and sealed. */
   const filedSince = new Date(Date.now() - 3 * 86400000).toISOString();
-  const rows = db.prepare(`SELECT s.token, s.response, s.applied FROM shares s LEFT JOIN contracts c ON c.id = s.contract_id
+  const rows = db.prepare(`SELECT s.token, s.response, s.applied, s.contract_id FROM shares s LEFT JOIN contracts c ON c.id = s.contract_id
     ${whereOf('s.durable=0', 's.response IS NOT NULL', `(s.applied=0 OR (s.applied=2 AND s.responded_at > '${filedSince}'))`, fs.sql)}`).all(...fs.args);
   /* A durable link's answers live in their own table — one row per round — so
      that a second round is not mistaken for the first one being re-delivered.
      Each is applied to the contract independently and marked off by id. */
-  const durableRows = db.prepare(`SELECT r.id, r.token, r.response, r.applied FROM share_responses r
+  const durableRows = db.prepare(`SELECT r.id, r.token, r.response, r.applied, s.contract_id FROM share_responses r
     JOIN shares s ON s.token = r.token
     LEFT JOIN contracts c ON c.id = s.contract_id
     ${whereOf(`(r.applied=0 OR (r.applied=2 AND r.at > '${filedSince}'))`, fs.sql)} ORDER BY r.id`).all(...fs.args);
-  const shape = (token, raw, responseId, applied) => {
+  const shape = (token, raw, responseId, applied, cid) => {
     const response = JSON.parse(raw);
+    /* the contract and the link an answer is for are the link row's, also for an answer stored before /respond stamped
+       them (Deep Check round 11, fresh eyes): our browser files it on response.id and names its party by response.token */
+    if (response && typeof response === 'object') { if (cid) response.id = String(cid); response.token = token; }
     // a counter-proposed amount is a monetary figure like any other
     if (!money && response && response.proposedValue != null) response.proposedValue = null;
     const filed = Number(applied) === 2 ? { serverFiled: true } : {};
     return responseId ? { token, responseId, response, ...filed } : { token, response, ...filed };
   };
   res.json([
-    ...rows.map(r => shape(r.token, r.response, null, r.applied)),
-    ...durableRows.map(r => shape(r.token, r.response, r.id, r.applied)),
+    ...rows.map(r => shape(r.token, r.response, null, r.applied, r.contract_id)),
+    ...durableRows.map(r => shape(r.token, r.response, r.id, r.applied, r.contract_id)),
   ]);
 });
 
@@ -24919,7 +24915,7 @@ function liveShareOf(req, res, opts) {
   if (!s) { res.status(404).json({ error: 'Share link not found or expired' }); return null; }
   if (shareIsStatus(s) || (opts && opts.write && refuseIfViewOnly(s, res))) { if (!res.headersSent) res.status(403).json({ error: 'This link cannot carry a discussion' }); return null; }
   if (s.revoked_at || shareExpired(s)) { res.status(410).json({ error: 'This share link is no longer active' }); return null; }
-  if (shareIsAdvice(s)) { res.status(403).json({ error: 'An adviser\'s link has no room of its own here.' }); return null; }
+  if (shareIsAdvice(s)) { res.status(403).json({ error: "An adviser's link has no room of its own here." }); return null; }
   if (refuseIfCodeOwed(s, req, res)) return null;
   if (!s.contract_id || !db.prepare('SELECT 1 FROM contracts WHERE id=?').get(s.contract_id)) { res.status(410).json({ error: 'This contract is no longer available' }); return null; }
   return s;
@@ -25600,6 +25596,13 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      — the third, and quietest, of the three reasons their Send did nothing. */
   if (r.kind !== 'hati-response' || !['sign','accept','changes','decline','decisions','ready'].includes(r.action) || !r.name)
     return res.status(400).json({ error: 'Invalid response' });
+  /* THE ANSWER IS THE LINK'S, NOT THE PAGE'S (Deep Check round 11, fresh eyes): which contract it is for, which link
+     (so which outside party) gave it, and when, are stamped here from the link row and this server's clock — never
+     taken from the body. Our browser files an answer on getContract(response.id) and names its party by
+     response.token, and a signature is dated by response.at: a page naming another contract, another link's token or
+     its own date would otherwise answer on a deal it was never sent, as a party it is not, on a day it chose. */
+  { let pc = null; try { pc = (JSON.parse(s.payload) || {}).contract || null; } catch (_) { pc = null; }
+    r.id = String(s.contract_id || (pc && pc.id) || ''); r.token = s.token; r.at = now(); }
   if (!sigImageOk(r.signatureImage))
     return res.status(400).json({ error: 'The signature image could not be read — draw or type your signature again.' });
   if (r.signatureForm != null && !SIG_FORMS.includes(r.signatureForm)) r.signatureForm = null;
@@ -25621,9 +25624,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
      executes nothing. */
   if (r.action === 'sign' && String(s.purpose || '') === 'negotiate')
     return res.status(403).json({
-      error: 'This link was sent for review, not for signature. It can carry proposed changes, '
-        + 'comments and an acceptance of the wording — but nothing can be signed on it. '
-        + 'Ask the sender for a signing link.',
+      error: 'This link was sent for review, not for signature. It can carry proposed changes, comments and an acceptance of the wording — but nothing can be signed on it. Ask the sender for a signing link.',
       purpose: 'negotiate' });
   /* ---- ONLY A SIGNING LINK SIGNS, AND IT BELONGS TO ONE SIGNER (Deep Check R7-1, R7-3, R7-4) ----
      A link stored with no purpose is one from before purposes existed (every link minted now names one); it reads as a
@@ -25658,15 +25659,12 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
       return !!(j && j.hold && j.hold.at);
     } catch (_) { return false; } })();
     if (held) return res.status(409).json({
-      error: 'This contract has been put on hold while a dispute is dealt with, so it cannot be signed. '
-        + 'The sender will be in touch when it is released.',
+      error: 'This contract has been put on hold while a dispute is dealt with, so it cannot be signed. The sender will be in touch when it is released.',
       heldFreeze: true });
   }
   if (r.action === 'sign' && !signingRouteOpen(s.contract_id))
     return res.status(403).json({
-      error: 'This contract is for review only. Nobody has been named to sign it yet, so nothing '
-        + 'can be signed on this link. You can still read it, comment, propose changes or say you '
-        + 'are happy with the wording — and the sender will send a signing link when they are ready.',
+      error: 'This contract is for review only. Nobody has been named to sign it yet, so nothing can be signed on this link. You can still read it, comment, propose changes or say you are happy with the wording — and the sender will send a signing link when they are ready.',
       reviewOnly: true });
   /* …and a signature lands on the step its link was sent for (Deep Check R7-1): a link bound to no step — one from
      before every signing link was bound — cannot be asked whose turn it is */
@@ -25815,7 +25813,7 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
     r.verifiedEmail = ok ? (otp.email || null) : null;
     r.invitedEmail = s.recipient_email || null;
   }
-  const at = now();
+  const at = r.at;
   // H-2: this is the public write that must not be dropped — a counterparty's
   // signature or response. Retried if SQLite reports the file momentarily busy.
   withWriteRetry(() => {
