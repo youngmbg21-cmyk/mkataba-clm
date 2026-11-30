@@ -223,7 +223,8 @@ describe('f312 (4) — “New standard template” fills its frame, and “Other
     /* RE-POINTED 19 Nov 2026 (f1118): the details dialog is the one edit sheet, so its two pickers are two of its
        lines (label beside the words), read off the same two option builders the shared row reads */
     assert.match(read('js/views/templatelib.js'), /<select id="tpllib-m-cat" class="lgp-in">\$\{tplLibCategoryOptions\(t\.category\)\}<\/select>/);
-    assert.match(read('js/views/templatelib.js'), /<select id="tpllib-m-stream" class="lgp-in"><option value="">\$\{i18t\('tl_stream_none'\)\}<\/option>\$\{tplStreamOpts\(t\.folder \|\| ''\)\}<\/select>/);
+    assert.match(read('js/views/templatelib.js'), /* RE-POINTED 30 Nov 2026 (owner's item 2, f1348): grey for anyone but an admin while it sits in a private stream */
+    /<select id="tpllib-m-stream" class="lgp-in"\$\{shut \? ' disabled' : ''\}><option value="">\$\{i18t\('tl_stream_none'\)\}<\/option>\$\{tplStreamOpts\(t\.folder \|\| ''\)\}<\/select>/);
   });
   test('the “Other” label is the translated one, so Swedish does not list Övrigt beside Other', () => {
     const src = read('js/views/templatelib.js');
