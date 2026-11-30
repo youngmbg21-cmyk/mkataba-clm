@@ -9885,7 +9885,7 @@ const graphAskHandler = async (req, res) => {
       required: ['note']
     }
   };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = aiToday();   // the workspace's day, as every count and check keeps it (Deep Check FE30-1)
   const hist = Array.isArray(history) ? history.slice(-8).map(h => `${h.role === 'user' ? 'User' : 'Assistant'}: ${String(h.text || '').slice(0, 400)}`).join('\n') : '';
   const active = Array.isArray(activeIds) && activeIds.length ? activeIds.slice(0, GRAPH_ASK_CAP) : null;
   const onScreen = graphScreenSays(screen, list.length, total);
@@ -10043,7 +10043,7 @@ const boardAnalystHandler = async (req, res) => {
   ];
   const lang = String(b.lang || '').replace(/[^\p{L} ]/gu, '').slice(0, 30) || 'English';
   const storyJob = story ? `\nThis is DIG DEEPER on a story already on the board; its chapters and their fact sheets are below. Find out WHY the story looks the way it does: put forward an idea (what drove it, who drove it, what helped), test it with one calculation, and keep going with the next idea. Take at most ${maxSteps} steps, usually six to ten. In finish: summary says why, in three to five sentences; chapters are the steps that explain it (each a step number, a short title and two or three sentences); watch lists what is coming up that the reader should act on, each tied to the step whose contracts it names; aside lists the ideas that did not hold and why. In the summary, the chapters and watch, ${BOARD_SAY_RULE}\n\nTHE STORY:\n${story}\n` : '';
-  const prompt = `You are HaTi's analyst on the Home BOARD of a contract portfolio. Work out the reader's question in steps. Each step, ask HaTi for ONE calculation (calculate or pack); HaTi counts and returns a fact sheet. Take at most ${maxSteps} steps — ${story ? 'as many as the story needs' : 'usually two or three'} — then call finish. Never state a number that is not on a fact sheet; never add, subtract or divide numbers yourself. If a fact sheet says some contracts were not read or not checked, say the picture may be incomplete. Write in ${lang}.\n\n${AI_GOVERNANCE_RULE}\n\nToday's date: ${new Date().toISOString().slice(0, 10)}\n${board ? `\nThe board now:\n${board}\n` : ''}${guide ? `\nWhat each field holds:\n${guide}\n` : ''}${storyJob}${chart ? `\nThe reader pressed Dig deeper on ONE card of the board. Find out what could explain what it shows and what is worth checking next; do not repeat what its fact sheet already says.\n\nTHE CARD:\n${chart}\n` : ''}\nThe reader's question: "${question}"`;
+  const prompt = `You are HaTi's analyst on the Home BOARD of a contract portfolio. Work out the reader's question in steps. Each step, ask HaTi for ONE calculation (calculate or pack); HaTi counts and returns a fact sheet. Take at most ${maxSteps} steps — ${story ? 'as many as the story needs' : 'usually two or three'} — then call finish. Never state a number that is not on a fact sheet; never add, subtract or divide numbers yourself. If a fact sheet says some contracts were not read or not checked, say the picture may be incomplete. Write in ${lang}.\n\n${AI_GOVERNANCE_RULE}\n\nToday's date: ${aiToday()}\n${board ? `\nThe board now:\n${board}\n` : ''}${guide ? `\nWhat each field holds:\n${guide}\n` : ''}${storyJob}${chart ? `\nThe reader pressed Dig deeper on ONE card of the board. Find out what could explain what it shows and what is worth checking next; do not repeat what its fact sheet already says.\n\nTHE CARD:\n${chart}\n` : ''}\nThe reader's question: "${question}"`;
   const messages = [{ role: 'user', content: prompt }];
   steps.forEach((s, n) => {
     const id = 'step_' + n;
@@ -10186,7 +10186,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
     .sort((a, b) => b.s - a.s)
     .slice(0, candidates === (req.body || {}).candidates ? 8 : 24)   // a shelf is short blurbs, not clause text
     .map(x => x.c);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = aiToday();   // the workspace's day, as every count and check keeps it (Deep Check FE30-1)
   const tool = {
     name: 'recommend_template',
     description: 'Rank the best existing contracts to use as a template for the new contract the user describes.',
@@ -10286,7 +10286,7 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
             : { value: String(o).slice(0, 60), means: String(o).slice(0, 80) }) } : {}) })),
     }));
   if (!cands.length) return res.status(400).json({ error: 'candidates are required' });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = aiToday();   // the workspace's day, as every count and check keeps it (Deep Check FE30-1)
   const tool = {
     name: 'draft_from_sentence',
     description: 'Choose the template that fits what the user described, and answer that template\'s own questions from their sentence.',
@@ -10486,7 +10486,7 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
    the server (runImportQueue) asks EXACTLY the question the route asks — one
    prompt, one tool, one cleaning, one place. */
 async function aiExtractCall(key, { text, thorough, part, parts }, meter) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = aiToday();   // the workspace's day, as every count and check keeps it (Deep Check FE30-1)
   const conf = { type: 'string', enum: ['high', 'medium', 'low'], description: 'Confidence this field is correct.' };
   const span = { type: 'string', description: 'The SHORT verbatim phrase from the document this value came from (under 140 characters, copied exactly).' + AI_QUOTE_RULE + ' LEAVE THIS EMPTY wherever the field itself is empty or zero: "No retention provision in the contract" is not a quotation, it is a sentence about the contract, and this field holds only the contract\'s own words.' };
   const tool = {
@@ -16353,9 +16353,8 @@ function graphSays(g) {
 const CHAT_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function chatTodayLine(day) {
   const v = String(day || '');
-  const n = new Date();
   const d = (/^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + 'T12:00:00Z'))) ? v
-    : `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    : aiToday();   // no day sent: the workspace's day, never the host's clock (Deep Check FE30-1)
   /* THE DAYS LEFT, COUNTED HERE (stage 3d): the fast model counted 67 days to the quarter's end where there were 69,
      and "which contracts end this quarter" found none — the ends and the days to them are said, never counted by it */
   const t0 = Date.parse(d + 'T12:00:00Z'), y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7));
