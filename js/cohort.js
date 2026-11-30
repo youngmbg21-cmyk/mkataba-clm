@@ -317,7 +317,8 @@ function cohortPackRow(c){
   const docs = (typeof contractDocuments==='function') ? contractDocuments(c) : [];
   const obs = (c.obligations||[]).filter(Boolean);
   const open = obs.filter(o=>{ try{ return obState(o)!=='done'; }catch(_){ return o.status!=='done'; } });
-  const overdue = obs.filter(o=>{ try{ return obState(o)==='overdue'; }catch(_){ return false; } });
+  /* late now: held back by an earlier step, or its deal on hold, is not (obligationLateOf; owner, 30 Nov 2026) */
+  const overdue = obs.filter(o=>{ try{ return (typeof obligationLateOf==='function') ? obligationLateOf(o,c) : obState(o)==='overdue'; }catch(_){ return false; } });
   /* READS `c.changes` RAW. negoOpenPoints would initialise a negotiation on a
      contract that has never had one — READING MUST NOT WRITE. */
   const openAsks = (c.changes||[]).filter(ch=>ch && !['accepted','rejected','withdrawn','superseded'].includes(ch.status)).length;

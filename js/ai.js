@@ -2091,7 +2091,8 @@ function aiPortfolioSnapshot(){
      "31 March 2027" gave daysUntil NaN, and the overdue alarm went quiet. */
   const _obState=(typeof obState==='function')?obState:(o=>(o&&o.status==='done')?'done':'open');
   const obs=(typeof allObligations==='function')?allObligations().filter(o=>_obState(o)!=='done'):[];
-  const overdue=obs.filter(o=>_obState(o)==='overdue');
+  /* late is late work: held back by an earlier step, or its deal on hold, is not (obligationWaits; owner, 30 Nov 2026) */
+  const overdue=obs.filter(o=>_obState(o)==='overdue'&&!(typeof obligationWaits==='function'&&typeof getContract==='function'&&obligationWaits(o,getContract(o.cid))));
   const lines=live.slice()
     .sort((a,b)=>{ const ea=exp(a),eb=exp(b);
       if(ea&&eb) return String(ea).localeCompare(String(eb));
@@ -3110,16 +3111,17 @@ function _localToolRun(name,a){
       else { const live=new Set(cs.filter(c=>c.status!=='Declined'&&!c.archived).map(c=>c.id)); src=src.filter(o=>live.has(o.cid)); }
       const rows=src.map(o=>{ const c=byId(o.cid)||{}; const st=obState(o); const band=(typeof obligationBand==='function')?obligationBand(o,c):st; const due=(typeof obligationDue==='function')?obligationDue(o):(o.due||null);
         const row={ contractId:o.cid, contractName:o.cname||c.name||o.cid, id:o.id||null, description:String(o.desc||'').slice(0,300), due, daysUntilDue:due?_daysTo(due):null, state:st,
-          band:band==='done'?'done':band==='waiting'?'waiting':band==='overdue'?'overdue':_obCalMonth(due)?'thisMonth':'later',
+          band:band==='done'?'done':band==='held'?'onHold':band==='waiting'?'waiting':band==='overdue'?'overdue':_obCalMonth(due)?'thisMonth':'later',
           whose:(typeof obligationIsTheirs==='function'&&obligationIsTheirs(o))?'theirs':'ours', owner:(typeof obligationOwner==='function')?obligationOwner(o,c):(o.assignee||'unassigned'),
           heldBehind:(typeof obligationBlocked==='function'&&obligationBlocked(o,c))?(o.after||null):null,
           completedAt:o.completedAt||null, completedBy:o.completedBy||null, chasedAt:o.chasedAt||null, chasedBy:o.chasedBy||null };
         if(money&&typeof obligationAmount==='function'){ const n=obligationAmount(o); if(n!==null){ row.amount=n; row.currency=(typeof contractCurrency==='function')?contractCurrency(c):jxCurrency(); } }
         return row; });
       let list=rows;
-      if(a.state) list=list.filter(r=>r.state===a.state||r.band===a.state);
+      /* a duty on hold answers "overdue" by its band only: it is not late (the server's twin alike) */
+      if(a.state) list=list.filter(r=>r.band===a.state||(r.state===a.state&&r.band!=='onHold'));
       if(a.whose) list=list.filter(r=>r.whose===a.whose);
-      const order={overdue:0,waiting:1,thisMonth:2,later:3,done:4};
+      const order={overdue:0,waiting:1,onHold:2,thisMonth:3,later:4,done:5};
       list.sort((x,y)=>(order[x.band]-order[y.band])||String(x.due||'9999').localeCompare(String(y.due||'9999')));
       const byBand=list.reduce((m,r)=>{ m[r.band]=(m[r.band]||0)+1; return m; },{});
       const shown=list.slice(0,60);
@@ -3171,7 +3173,7 @@ function _localToolRun(name,a){
 const AI_WHERE_KEYS=(typeof GRAPH_WHERE_KEYS!=='undefined'&&Array.isArray(GRAPH_WHERE_KEYS))?GRAPH_WHERE_KEYS:['status','folder','kind','counterparty','valueAbove','valueBelow','expiringWithinDays','signedFrom','signedTo','overdueObligations','offStandard','notRead','move','archived','imported','side'];
 const AI_WHERE_SCHEMA={ type:'object', description:'A structured filter HaTi applies itself over every contract. Keys: status (string or list), folder (value-stream name), kind (substring), counterparty (substring), valueAbove, valueBelow (numbers in the contract\'s own currency), expiringWithinDays (number), signedFrom, signedTo (YYYY-MM-DD), overdueObligations (true), offStandard (true), notRead (true), move ("you" | "them"), archived (true/false), imported (true = brought in through Import contracts), and false keeps everything else.',
   properties:Object.fromEntries(AI_WHERE_KEYS.map(k=>[k, k==='status'?{type:'array',items:{type:'string'}}:['valueAbove','valueBelow','expiringWithinDays'].includes(k)?{type:'number'}:['overdueObligations','offStandard','notRead','archived','imported'].includes(k)?{type:'boolean'}:k==='move'?{type:'string',enum:['you','them']}:{type:'string'}])) };
-const AI_OBLIGATIONS_TOOL_DESC='The obligations (promises, deliverables, payments) on one contract or across the whole book, read off the record: description, due date, state (open / overdue / done), band (overdue / waiting = held behind another step in a payment chain / thisMonth / later / done), whose (ours / theirs), the owner to chase, when it was completed or chased, and the amount where the reader may see values. Use for "what is overdue", "what do we owe", "what does X still have to deliver", "which payments are waiting", "what is due this month". Counts by band come back as "byBand"; the list is capped at 60 with "total" stated.';
+const AI_OBLIGATIONS_TOOL_DESC='The obligations (promises, deliverables, payments) on one contract or across the whole book, read off the record: description, due date, state (open / overdue / done), band (overdue / waiting = held behind another step in a payment chain / onHold = its contract is on hold for a dispute, not late / thisMonth / later / done), whose (ours / theirs), the owner to chase, when it was completed or chased, and the amount where the reader may see values. Use for "what is overdue", "what do we owe", "what does X still have to deliver", "which payments are waiting", "what is due this month". Counts by band come back as "byBand"; the list is capped at 60 with "total" stated.';
 const AI_HISTORY_TOOL_DESC='The audit trail of one contract, newest first: who did what and when — filed, edited, shared, decided, signed, reviewed, re-filed. Use for "who changed this", "when was it sent", "what happened to X last week". Capped at 60 events with the total stated; lines about money are withheld from a reader who may not see values and counted as "redacted".';
 const LOCAL_AI_TOOLS=[
   { name:'search_hati', description:'Search everything this reader may see by words: contracts, passages of their wording, obligations, notes, parties. Pass the person\'s words AND the likely words the book uses. Returns hits with kind, contract id, a passage\'s first words ("quote") and the TRUE "total".', input_schema:{type:'object',properties:{words:{type:'string'},kinds:{type:'array',items:{type:'string'}},limit:{type:'number',description:'How many hits, 1-40 (default 8).'}},required:['words']} },
@@ -3184,7 +3186,7 @@ const LOCAL_AI_TOOLS=[
   { name:'get_dependents', description:AI_DEPENDENTS_TOOL_DESC, input_schema:{type:'object',properties:{id:{type:'string'}},required:['id']} },
   { name:'get_counterparty', description:AI_COUNTERPARTY_TOOL_DESC, input_schema:{type:'object',properties:{name:{type:'string'}},required:['name']} },
   { name:'check_against_playbook', description:'Review one contract against the workspace playbook — the organisation\'s standard positions for its contract type. PREFERS THE REVIEW ALREADY ON THE CONTRACT (source:"stored-review", the same one the reader sees in their Playbook review panel); only where none exists does it run the rule-based check now (source:"run-now"). Returns one verdict per position (aligned / deviation / missing / na — na meaning the standard does not apply to this kind of contract), noPlaybook:true where none is configured, or checkedNothing:true where a fresh check found nothing to judge — which is NOT the contract meeting every standard. ALWAYS NAME THE PLAYBOOK YOU READ.', input_schema:{type:'object',properties:{id:{type:'string'}},required:['id']} },
-  { name:'get_obligations', description:AI_OBLIGATIONS_TOOL_DESC, input_schema:{type:'object',properties:{id:{type:'string',description:'Optional contract id; omit for the whole book.'},state:{type:'string',enum:['overdue','waiting','thisMonth','later','open','done']},whose:{type:'string',enum:['ours','theirs']}}} },
+  { name:'get_obligations', description:AI_OBLIGATIONS_TOOL_DESC, input_schema:{type:'object',properties:{id:{type:'string',description:'Optional contract id; omit for the whole book.'},state:{type:'string',enum:['overdue','waiting','onHold','thisMonth','later','open','done']},whose:{type:'string',enum:['ours','theirs']}}} },
   { name:'get_contract_history', description:AI_HISTORY_TOOL_DESC, input_schema:{type:'object',properties:{id:{type:'string'}},required:['id']} },
   { name:'walk_through', description:(typeof WALK_TOOL_DESC!=='undefined'?WALK_TOOL_DESC:'Show a short lesson.'), input_schema:(typeof WALK_TOOL_SCHEMA!=='undefined'?WALK_TOOL_SCHEMA:{type:'object',properties:{}}) },
   { name:'deliver_answer', description:'Deliver the final grounded answer. Call exactly once, after gathering what you need.', input_schema:{type:'object',properties:{
@@ -3565,7 +3567,27 @@ async function copilotAsk(messages, context, onEvent, opts){
   if(!(context&&context.today)&&typeof todayISO==='function') context=Object.assign({},context||{},{ today:todayISO() });
   const r=await copilotAskSend(messages, context, onEvent, opts); aiGotoNote(r); return r;
 }
+/* AN EARLIER TURN'S PRIVATE WORDS RIDE THE CONVERSATION (second reviewer, 30 Nov 2026; owner's item 8): an answer
+   that came back `privateRead` (it was handed the asker's own private note or Mine document) is remembered by a short
+   print of its words; a later ask whose history carries that answer says so (context.privateCarried), so the admin's
+   Jambo log keeps that turn's words from other admins too (server copilotPrivateCarried). It can only hide. */
+const _aiPrivatePrints=[];
+const aiPrintOf=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/gi,' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+function aiPrivateNote(r){
+  if(!(r&&r.privateRead)) return r;
+  const p=aiPrintOf(r.answer).slice(0,80);
+  if(p.length>=12&&!_aiPrivatePrints.includes(p)){ _aiPrivatePrints.push(p); if(_aiPrivatePrints.length>40) _aiPrivatePrints.shift(); }
+  return r;
+}
+function aiPrivateCarried(messages){
+  if(!_aiPrivatePrints.length||!Array.isArray(messages)) return false;
+  return messages.some(m=>m&&m.role==='assistant'&&(p=>_aiPrivatePrints.some(x=>p.includes(x)))(aiPrintOf(m.content)));
+}
 async function copilotAskSend(messages, context, onEvent, opts){
+  if(aiPrivateCarried(messages)) context=Object.assign({},context||{},{ privateCarried:true });
+  return aiPrivateNote(await copilotAskSend1(messages, context, onEvent, opts));
+}
+async function copilotAskSend1(messages, context, onEvent, opts){
   if(typeof API_MODE==='function' && API_MODE() && state.aiConfigured){
     /* Streamed when the caller can render it (onEvent) — progress + tokens as
        the answer is written, then the same verified final shape. ANY stream

@@ -728,7 +728,7 @@ function hmOwed(cs, money){
       if(st==='done') continue;
       const amt=(typeof obligationAmount==='function')?obligationAmount(o):Number(o.amount||0);
       if(!(amt>0)) continue;
-      n++; if(st==='overdue') late++;
+      n++; if(st==='overdue' && !(typeof obligationWaits==='function' && obligationWaits(o,c))) late++;   /* held back, or its deal on hold: not late */
       if(!canMoney) continue;
       /* THE OBLIGATION'S MONEY IS THE CONTRACT'S OWN CURRENCY (J-5.2), so it
          converts through the contract exactly as the contract's value does —

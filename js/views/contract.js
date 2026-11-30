@@ -10176,7 +10176,8 @@ function checkVerdict(c,kind){
          get label(){ return i18tn('ob_proposed_n',held.length,{n:held.length}); }}
       : null;
   }
-  const st=obs.map(o=>(window.obState?obState(o):(o.status==='done'?'done':'open')));
+  /* late now: held back by an earlier step, or its deal on hold, is not late (obligationLateOf; owner, 30 Nov 2026) */
+  const st=obs.map(o=>{ const s=window.obState?obState(o):(o.status==='done'?'done':'open'); return s==='overdue'&&window.obligationWaits&&obligationWaits(o,c)?'open':s; });
   const over=st.filter(x=>x==='overdue').length;
   const open=st.filter(x=>x==='open').length;
   /* ---- `n` IS THE NUMBER THE LABEL LEADS WITH ---- (20 Sep 2026)
@@ -15251,14 +15252,16 @@ function xrWhoChip(l){
 }
 /* The day an obligation on the tab is due, done or late — borrowed readings
    (obState, obligationDue) and the one day printer (ktDayDot). */
-function xrWhoTracked(o){
+function xrWhoTracked(o, c){
   if(!o) return '';
   const bits = [i18t('xr_wd_tracked')];
   let st = '';
   try{ st = (typeof window.obState === 'function') ? window.obState(o) : ''; }catch(_){ st = ''; }
   if(st === 'done') bits.push(i18t('xr_wd_done'));
   else {
-    if(st === 'overdue') bits.push(i18t('xr_wd_overdue'));
+    /* its deal on hold reads "on hold", never overdue; a step held back is not overdue (owner, 30 Nov 2026) */
+    if(c && typeof window.obligationOnHold === 'function' && window.obligationOnHold(o, c)) bits.push(i18t('obt_on_hold'));
+    else if(st === 'overdue' && !(c && typeof window.obligationWaits === 'function' && window.obligationWaits(o, c))) bits.push(i18t('xr_wd_overdue'));
     let due = '';
     try{ due = (typeof window.obligationDue === 'function') ? (window.obligationDue(o) || '') : String(o.due || ''); }catch(_){ due = ''; }
     const day = ktDayDot(due);
@@ -15277,7 +15280,7 @@ function xrWhoSaysSomething(who){
   const lines = (who && who.lines) || [];
   return lines.some(l => l && l.side && l.side !== 'unclear');
 }
-function docXrayWhoHtml(who){
+function docXrayWhoHtml(who, c){
   const lines = (who && who.lines) || [];
   if(!xrWhoSaysSomething(who)) return '';
   const head = i18t('xr_sec_who') + (lines.length ? ' · ' + lines.length : '');
@@ -15294,7 +15297,7 @@ function docXrayWhoHtml(who){
         <span class="doc-xr-who is-${l.kind === 'limit' ? 'limit' : l.side}">${esc(xrWhoChip(l))}</span>
         <span class="doc-xr-wdt">${docReadMark(l.say)}</span>
         <span class="doc-xr-wdc">${esc(l.cite || '')}</span>
-        ${l.ob ? `<span class="doc-xr-wdo">${esc(xrWhoTracked(l.ob))}</span>` : ''}</button>`).join('')
+        ${l.ob ? `<span class="doc-xr-wdo">${esc(xrWhoTracked(l.ob, c))}</span>` : ''}</button>`).join('')
     + (more > 0 ? `<div class="doc-xr-q doc-xr-wdmore">${esc(i18tn('xr_wd_more', more, { n: more }))}</div>` : '')
     + (tracked ? `<button type="button" class="ui-btn doc-xr-wdgo" data-xr-ob="1" title="${esc(i18t('xr_wd_go_title'))}">${esc(i18t('xr_wd_go'))}${(typeof icon==='function')?icon('chevR','w-3.5 h-3.5'):''}</button>` : '');
   return docXraySecHtml(head, body, 'is-who');
@@ -15965,7 +15968,7 @@ function docThreadBodyHtml(c,rows,i,plain,sheet){
   /* a box that says nothing is not drawn (xrWhoSaysSomething); the line that
      says the duties were never read stays — it carries its own Run */
   if(who){
-    const whoHtml=docXrayWhoHtml(who)+docThreadUnrunHtml(c,['oblig']);
+    const whoHtml=docXrayWhoHtml(who, c)+docThreadUnrunHtml(c,['oblig']);
     if(whoHtml) parts.push(`<div class="doc-th-rule"></div>${whoHtml}`);
   }
   /* WHAT HAS BEEN ARGUED, where the paper carries clause ids. */

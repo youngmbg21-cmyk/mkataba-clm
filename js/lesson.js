@@ -480,7 +480,7 @@ const LS_READ = {
     const due = o => (typeof obligationDue === 'function') ? obligationDue(o) : o.due;
     const all = L.slice().sort((a, b) => String(due(a) || '9').localeCompare(String(due(b) || '9'))), rows = all.slice(0, LS_ROWS);
     return { type: 'table', more: all.length - rows.length, head: ['ls_h_duty', 'ls_h_whose', 'ls_h_due'], rows: rows.map(o => { const d = due(o); return { k: String(o.id || _lnDuty(o)), names: [_lnDuty(o)],
-      cells: [{ t: _lnDuty(o) }, { lk: _lnWhoseKey(_lnWhose(o)) }, d ? { day: String(d).slice(0, 10) } : { t: '—' }], hot: d != null && (_lnDays(d) ?? 0) < 0 }; }) };
+      cells: [{ t: _lnDuty(o) }, { lk: _lnWhoseKey(_lnWhose(o)) }, d ? { day: String(d).slice(0, 10) } : { t: '—' }], hot: d != null && (_lnDays(d) ?? 0) < 0 && !(typeof obligationWaits === 'function' && obligationWaits(o, c)) }; }) };   /* held back, or its deal on hold: not late (owner, 30 Nov 2026) */
   },
 };
 

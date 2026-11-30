@@ -459,8 +459,9 @@ describe('f209 · draft-from-template opens on the value streams', () => {
       'existing databases gain the column');
     assert.match(srv, /folder: t\.folder \|\| null/, 'and it rides back on the row');
     /* Deep Check round 21 (R21): the edit route first refuses a stream the
-       caller may not file into (tplFolderRefusal), then writes it. */
-    assert.match(srv, /if \(b\.folder !== undefined\) \{\s*const no = tplFolderRefusal\(tplFolderOf\(b\.folder\), req\.user\); if \(no\) return res\.status\(403\)\.json\(no\);\s*sets\.push\('folder=\?'\)/,
+       caller may not file into (tplFolderRefusal), then writes it. RE-POINTED 30 Nov 2026 (owner's item 2, f1348):
+       and refuses a move out of a private stream by anyone but an admin (tplStreamMoveRefusal). */
+    assert.match(srv, /if \(b\.folder !== undefined\) \{\s*const no = tplFolderRefusal\(tplFolderOf\(b\.folder\), req\.user\) \|\| tplStreamMoveRefusal\(t\.folder, tplFolderOf\(b\.folder\), req\.user\);\s*if \(no\) return res\.status\(403\)\.json\(no\);[\s\S]{0,300}?sets\.push\('folder=\?'\)/,
       'and the edit route writes it, behind the stream check');
   });
 
