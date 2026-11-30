@@ -54,7 +54,8 @@ describe('f1267 (1) meets, or needs your own look — read off the stored check,
     assert.equal((h.match(/class="ca-cmd-tick" data-ca-ap-cid="[AB]" checked>/g) || []).length, 2);
     assert.match(h, /<small>Cleaning · 12 of 12 met · nothing flagged<\/small><\/span><span class="ca-cmd-bd is-green">Meets standards</);
     assert.match(h, /<h4 class="ca-cmd-h">These 5 need your own look<\/h4>/);
-    assert.equal((h.match(/data-ca-cmd-go="open"/g) || []).length, 5);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R25-8): a look row opens where its approval stands (needsYouGo 'approval') */
+    assert.equal((h.match(/data-ca-cmd-go="approval"/g) || []).length, 5);
     assert.match(h, /data-ca-ap-go>Approve these 2</);
     assert.match(h, /Read from: your approvals · each contract's last Playbook check · each is recorded separately, with Undo/);
   });

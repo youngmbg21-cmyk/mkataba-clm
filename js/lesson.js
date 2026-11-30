@@ -213,7 +213,7 @@ const LS_READ = {
     if (typeof openObligations !== 'function') return null;
     const months = _lnPeriodMonths(X.period, 6), by = Object.fromEntries(months.map(m => [m, 0]));
     let late = 0;
-    openObligations().filter(o => X.ids.has(o.cid)).forEach(o => { if (o.days != null && o.days < 0){ late++; return; } const k = o.due ? String(o.due).slice(0, 7) : ''; if (k in by) by[k]++; });
+    openObligations().filter(o => X.ids.has(o.cid)).forEach(o => { if (o.days != null && o.days < 0){ if (typeof obligationLateNow !== 'function' || obligationLateNow(o)) late++; return; }   /* held back = waiting (R25-1) */ const k = o.due ? String(o.due).slice(0, 7) : ''; if (k in by) by[k]++; });
     if (!late && !months.some(m => by[m])) return null;
     return _lnBars([{ k: 'late', lk: 'ls_late', n: late, tone: 'Declined' }].concat(months.map(m => ({ k: m, m, n: by[m] }))), { cols: true });
   },

@@ -228,6 +228,15 @@ function openObligations(withinDays){
     .filter(o=>withinDays==null || o.days==null || o.days<=withinDays)
     .sort((a,b)=>{ if(a.days==null) return 1; if(b.days==null) return -1; return a.days-b.days; });
 }
+/* LATE MEANS LATE WORK (L-1; Deep Check R25-1, 30 Nov 2026): a row of openObligations whose day has passed is late only
+   where nobody is waiting on an earlier step (obligationBlocked) — a held-back step is waiting, whatever its date says,
+   as the Obligations page, the sidebar badge and every reminder read it. THE ONE QUESTION every count of late duties asks
+   (the Board's Duties overdue, its trend and panel, a lesson's late bar, the Home tile, the bell's rows). */
+function obligationLateNow(o, c){
+  if(!o || o.days == null || !(o.days < 0)) return false;
+  const k = c || ((typeof window !== 'undefined' && typeof window.getContract === 'function') ? window.getContract(o.cid) : null);
+  return !(k && obligationBlocked(o, k));
+}
 function overdueObligationCount(){ return allObligations().filter(o=>obState(o)==='overdue').length; }
 /* ---- IS THIS AGREEMENT INSIDE ITS RENEWAL WINDOW? (W2-4) ----
    The deterministic half of the renewal adviser, and the ONE reading behind
@@ -3028,8 +3037,7 @@ function obligationsDoorCount(){
      may do is the fault this feature exists to remove. */
   try{
     const byId = new Map((state.contracts || []).map(c => [c.id, c]));
-    return openObligations().filter(o => o.days != null && o.days < 0
-      && !obligationBlocked(o, byId.get(o.cid))).length;
+    return openObligations().filter(o => obligationLateNow(o, byId.get(o.cid) || null)).length;
   }
   catch(_){ return 0; }
 }
@@ -3054,6 +3062,13 @@ function obwGoFiltered(patch){
   _obnTab = 'open';   /* We owe · They owe (19 Nov 2026): Next 30 days leads with what is late, both sides */
   _obnWho = (p.side === 'ours' || p.side === 'theirs') ? p.side : 'all';
   _obnQ = '';
+  /* THE NEW LOOK'S CHIPS SAY WHAT THE DOOR ASKED (Deep Check R25-2): the page draws its own chips (_obnF), so a door
+     states them whole — Late for a door that counted what is late (the Board's Duties overdue, the sidebar badge),
+     Whose for one about a side, nothing left over from an earlier visit; a set handed over (`only`: Explorer's reminder
+     line, Jambo) narrows the list under its own chip (obnPassF), on the first tab that holds any of it */
+  _obnF = { who: (p.side === 'ours' || p.side === 'theirs') ? p.side : 'all', cid: 'all', st: p.state === 'overdue' ? 'late' : 'all', rem: 'all' };
+  { const o = obwOnly(_obwF); if(o && !o.cid){ let rows = []; try{ rows = obnRows().filter(r => o._set.has(r._key)); }catch(_){ rows = []; }
+      const tab = ['open', 'later', 'done'].find(k => rows.some(r => obnTwoTabOf(r) === k)); if(tab) _obnTab = tab; } }
   if(typeof setView === 'function') setView('obligations');
   else renderObligationsList();
 }
@@ -6075,6 +6090,8 @@ function obnStatusOf(r){
 function obnDoneMonth(r){ return String(r.completedAt || '').slice(0, 7); }
 function obnRemKey(r){ if(r.st === 'done') return obnDoneMonth(r) || 'none'; const c = r._c || (window.getContract ? getContract(r.cid) : null); return obnNobody(r, c) ? 'none' : 'some'; }
 function obnPassF(r){
+  /* a set handed over by a door (obwGoFiltered's `only`) narrows the list; its own chip (obnChipsHtml) is the way out */
+  { const o = obwOnly(obwFilters()); if(o && !o.cid && !o._set.has(r._key)) return false; }
   const theirs = !r._dec && obligationIsTheirs(r);
   if(_obnF.who !== 'all' && (_obnF.who === 'theirs') !== theirs) return false;
   if(_obnF.cid !== 'all' && r.cid !== _obnF.cid) return false;
@@ -6105,7 +6122,8 @@ function obnChipsHtml(rows){
      days ×" (its × goes back to Next 30 days) */
   const keys = _obnTab === 'later' ? ['who', 'cid'] : ['who', 'cid', 'st', 'rem'];
   const set = _obnTab === 'later' ? `<button type="button" class="obs-chip is-on" data-obn-tabgo="open" aria-pressed="true" title="${_obEsc(i18t('obs_tab_open'))}">${_obEsc(i18t('obs_chip_after30'))} <span aria-hidden="true">×</span></button>` : '';
-  return `<div class="obs-chips" role="group" aria-label="${_obEsc(i18t('obs_chips'))}">${keys.map(k => { const on = _obnF[k] !== 'all';
+  const only = obwOnly(obwFilters());
+  return `<div class="obs-chips" role="group" aria-label="${_obEsc(i18t('obs_chips'))}">${only && !only.cid ? obwOnlyChipHtml(obwFilters()) : ''}${keys.map(k => { const on = _obnF[k] !== 'all';
     return `<button type="button" class="obs-chip${on ? ' is-on' : ''}" data-obs-chip="${k}" aria-pressed="${on}">${_obEsc(obnChipWord(k, _obnF[k]))}${on ? ' <span aria-hidden="true">×</span>' : ''}</button>`; }).join('')}${set}</div>`;
 }
 /* ---- THE REVIEW'S DIFFERENCES, MENDED (P-13 review, 22 Nov 2026; the owner asked for an exact match) ---- */
@@ -6321,9 +6339,14 @@ function obnTwoRender(host, book, projects, proposedN){
     onSelect: k => { _obnTwoPick = k; paint(k); },
     onOpen: k => { const r = byKey.get(k); if(r && r._dec){ if(typeof window.needsYouGo === 'function') needsYouGo('renewal', r.cid); return; } if(r) obOpenContract(r.cid, k); } });
   if(!firstPaint) return;
-  host.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-obs-chip]'); if(!b || !host.querySelector('.obt-page')) return;
-    const k = b.getAttribute('data-obs-chip'), cur = obnRows().filter(r => obnTwoTabOf(r) === _obnTab), ch = obnChipChoices(k, cur);
-    _obnF[k] = ch[(ch.indexOf(_obnF[k]) + 1) % ch.length] || 'all'; obnRender(host, { rows: true }); });
+  /* BOUND ONCE (Deep Check R25-9): the host stands across visits, so a listener added on every full paint stepped a
+     chip once per visit; the set's own x lets the set go */
+  if(!host._obnChipWired){ host._obnChipWired = true;
+    host.addEventListener('click', e => { if(!host.querySelector('.obt-page')) return;
+      if(e.target && e.target.closest && e.target.closest('[data-obw-only-clear]')){ obwFilters().only = null; obnRender(host, { rows: true }); return; }
+      const b = e.target && e.target.closest && e.target.closest('[data-obs-chip]'); if(!b) return;
+      const k = b.getAttribute('data-obs-chip'), cur = obnRows().filter(r => obnTwoTabOf(r) === _obnTab), ch = obnChipChoices(k, cur);
+      _obnF[k] = ch[(ch.indexOf(_obnF[k]) + 1) % ch.length] || 'all'; obnRender(host, { rows: true }); }); }
   const qi = host.querySelector('#obn-q');
   /* THE BOX IS NOT REDRAWN UNDER THE READER'S CARET: every letter moves the lines and leaves the box alone */
   if(qi) qi.addEventListener('input', () => { _obnQ = qi.value; const h = document.getElementById('content'); if(h && h.querySelector('.obt-page')) obnRender(h, { rows: true }); });
@@ -6531,7 +6554,7 @@ if(typeof document !== 'undefined' && !document._obnWired){ document._obnWired =
 }
 Object.assign(window,{renewalNoticeOf,obChaseFirm,obChaseShutKey,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
   OB_DOC_SOON_DAYS,contractDocuments,contractDocsLapsed,contractDocsMissing,
-  obligationAfter,obligationPrev,obligationBlocked,obligationChain,obligationChains,obligationStepNo,obligationRoll,
+  obligationAfter,obligationPrev,obligationBlocked,obligationLateNow,obligationChain,obligationChains,obligationStepNo,obligationRoll,
   obligationAlreadyOn,obligationRequireDoc,obFindBusy,obFinding,OB_FIND_DOORS,obligationAmount,obligationHasAmount,obligationBandTotal,obligationMoneyVisible,obligationMoneyText,
   OB_WEEKS_SHOWN,obWeekKeyOf,obWeekGroups,obWeekRange,obWeekSaid,obWeekDay,obThisMonday,obwWeekOpen,obwWeekToggle,obwWeeksAll,
   obwWeekShut,obWeekFolds,OBW_DEC_KEY,obwDecisions,obwFinds,obwFindRows,obPossessive,obwFindsRowHtml,obwRowPrivate,obWeekSub,obWeekOneWho,obWeekMoneyHtml,obwRowAvHtml,obwLine2,obwRowActHtml,obwWeekRowHtml,obwRowAct,

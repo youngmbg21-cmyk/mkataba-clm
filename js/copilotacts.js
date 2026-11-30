@@ -2180,8 +2180,12 @@ function caCmdChangedHtml(items, mark, sinceIso, capped, chips, ownLead, movesNo
     const G = items.filter(x => x.g === g); if (!G.length) return '';
     const ids = Array.from(new Set(G.map(x => x.id)));
     const sub = G.slice(0, 2).map(x => x.line).join(' · ') + (G.length > 2 ? ' · ' + _caT('ca_chg_and_more', { n: G.length - 2 }) : '');
+    /* A GROUP OVER SEVERAL CONTRACTS OPENS ALL OF THEM (Deep Check R25-7): the Contracts list narrowed to exactly those
+       (regShowOnly, the door every answer uses — "N of M shown ×"); one contract opens it, as before */
+    const many = ids.filter(Boolean).length > 1;
     return `<div class="ca-cmd-row"><span class="ca-cmd-g"><b>${_caE(_caT('ca_chg_g_' + g))} <span class="ca-cmd-n">${cnt(G)}</span></b><small>${_caE(sub)}</small></span>`
-      + `<button type="button" class="ca-cmd-go" data-ca-cmd-go="open" data-cid="${_caE(ids[0])}">${_caE(_caT('ca_cmd_go_open'))}</button></div>`;
+      + (many ? `<button type="button" class="ca-cmd-go" data-ca-cmd-go="show" data-ids="${_caE(ids.filter(Boolean).join(','))}" data-label="${_caE(_caT('ca_chg_g_' + g))}">${_caE(_caT('ca_cmd_go_open'))}</button></div>`
+        : `<button type="button" class="ca-cmd-go" data-ca-cmd-go="open" data-cid="${_caE(ids[0])}">${_caE(_caT('ca_cmd_go_open'))}</button></div>`);
   }).join('');
   const start = (mark ? '' : `<p class="ca-cmd-more">${_caE(_caT('ca_chg_first_mark'))}</p>`)
     + (movesNote ? `<p class="ca-cmd-more">${_caE(movesNote)}</p>` : '')
@@ -2666,7 +2670,9 @@ function caCmdApproveHtml(S, total){
   const meet = x => `<label class="ca-cmd-row is-tick"><input type="checkbox" class="ca-cmd-tick" data-ca-ap-cid="${_caE(x.c.id)}" checked>`
     + `<span class="ca-cmd-g"><b>${_caE(ref(x.c) + ' · ' + String(x.c.counterparty || ''))}</b><small>${_caE([String(x.c.name || ''), _caT('ca_ap_met', { n: x.met, of: x.of }), _caT('ca_ap_nothing_flagged')].filter(Boolean).join(' · '))}</small></span>`
     + `<span class="ca-cmd-bd is-green">${_caE(_caT('ca_ap_meets'))}</span></label>`;
-  const look = x => caCmdRowHtml({ title: ref(x.c) + ' · ' + String(x.c.counterparty || ''), sub: x.why, go: 'open', label: _caT('ca_ap_open'), data: { cid: x.c.id } }).replace(/ ›<\/button>/, '</button>');
+  /* a row that needs your own look opens WHERE ITS APPROVAL STANDS, as every approval door does (Deep Check R25-8:
+     needsYouGo 'approval' → Before you sign, the approval card lit) */
+  const look = x => caCmdRowHtml({ title: ref(x.c) + ' · ' + String(x.c.counterparty || ''), sub: x.why, go: 'approval', label: _caT('ca_ap_open'), data: { cid: x.c.id } }).replace(/ ›<\/button>/, '</button>');
   return `<div class="ca-cmd-turn is-approve">${lead}`
     + (M.length ? `<div class="ca-cmd-rows">${M.map(meet).join('')}</div>` : '')
     + (S.meets.length > max ? `<p class="ca-cmd-more">${_caE(_caT('ca_cmd_more', { n: S.meets.length - max }))}</p>` : '')
@@ -3498,6 +3504,13 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       window.addEventListener('afterprint', done); window.print(); return;
     }
     if (go === 'open' && c && typeof window.roomHomeLand === 'function'){ window.roomHomeLand(c.id, { open: true }); return; }
+    if (go === 'approval' && c && typeof window.needsYouGo === 'function'){ window.needsYouGo('approval', c.id); return; }
+    if (go === 'show'){
+      const ids = String(b.getAttribute('data-ids') || '').split(',').filter(id => id && typeof getContract === 'function' && getContract(id));
+      if (ids.length > 1 && typeof window.regShowOnly === 'function'){ window.regShowOnly(ids, b.getAttribute('data-label') || '');
+        if (typeof window.landOn === 'function') window.landOn('#reg-only-chip', { block: 'nearest', focus: false }); return; }
+      if (ids.length && typeof window.roomHomeLand === 'function'){ window.roomHomeLand(ids[0], { open: true }); return; }
+    }
     if (go === 'amend' && c && typeof window.pd2AmAskOpen === 'function'){ window.pd2AmAskOpen(c.id, b.getAttribute('data-say') || ''); return; }
   });
 }

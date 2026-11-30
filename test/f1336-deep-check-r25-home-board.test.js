@@ -76,7 +76,7 @@ test('R25-1 a step held back by an earlier one is not late on the Board, its tre
   assert.equal(d.figs.overdue.n, 3, 'the Board\'s Duties overdue counts the held-back step');
   assert.equal(win.hbOverdue([c]).length, 3, 'hbOverdue counts the held-back step');
   const sp = win.hbFigSeries('overdue', d);
-  assert.equal(sp[sp.length - 1], d.figs.overdue.n, 'the trend\'s today point is not the figure');
+  assert.equal(sp[sp.length - 1].v, d.figs.overdue.n, 'the trend\'s today point is not the figure');
   const P = win.hbPanelData('obl', 'all');
   assert.equal(P.n, 3, 'the Board\'s duties panel lists the held-back step as late');
   /* the old Home tile and a lesson's late bar ask the one reading */
@@ -125,7 +125,7 @@ test('R25-2 a door into Obligations lands on what it counted: late only, whose, 
   const rows = win.obnRows();
   const keep = rows.find(r => r.id === 'c');
   win.obwGoFiltered({ only: { keys: [keep._key], label: 'Their late duty' } });
-  const pass = rows.filter(r => win.obnPassF(r)).map(r => r.id);
+  const pass = JSON.parse(JSON.stringify(rows.filter(r => win.obnPassF(r)).map(r => r.id)));
   assert.deepEqual(pass, ['c'], 'the set handed over is ignored by the page: ' + JSON.stringify(pass));
   assert.match(win.obnChipsHtml(rows), /data-obw-only-clear/, 'the set\'s own chip (and its ×) is not drawn');
 });
@@ -156,7 +156,7 @@ test('R25-6 Read down\'s year and the Board\'s ending trend end on the reader\'s
     assert.ok(win.hbRdnRead().ending.some(x => x.id === 'MK-Y'), 'an agreement ending a year from today is left out of "ending within a year"');
     const d = win.hbBookData('all', { whole: true });
     const sp = win.hbFigSeries('ending', d);
-    assert.equal(sp[sp.length - 1], d.figs.ending.n, 'the ending trend\'s today point leaves out the ninetieth day');
+    assert.equal(sp[sp.length - 1].v, d.figs.ending.n, 'the ending trend\'s today point leaves out the ninetieth day');
   } finally { if (was == null) delete process.env.TZ; else process.env.TZ = was; }
 });
 

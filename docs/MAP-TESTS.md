@@ -193,6 +193,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - THE NUMBER LEADS THE ROW (23 Oct 2026): f925 3c2 (new; the Board's Agreement cell is number · name, the name in `.nd-deal-t` gives way, the number never cut); f803 2a–2c/5a and f925 2b re-pointed (Home's line leads with the number); counter-as-drawn 11b re-pointed.
 
 ## HOME — THE BOARD AND THE MAP (js/views/homeboard.js)
+- DEEP CHECK ROUND 25 (30 Nov 2026): `node --test test/f1336-deep-check-r25-home-board.test.js` (R25-1 … R25-9, each red on 91c6dd977). Re-pointed: f1265 (1) (a group over several contracts opens their list), f1267 (1) (a look row opens its approval).
 - NEEDS YOU FOLDS (27 Nov 2026): `node --test test/f1250-needs-you-folds.test.js test/f925-the-one-desk.test.js`.
 - THE BOARD'S REMOTE (27 Nov 2026): `node --test test/f1249-the-board-remote.test.js` (here); `test/chromium/board-remote-verify.js` (GitHub only: the button first, the panel, bring/put away, the card's × followed, eight at most said, "/pipe", nothing spills, three screens).
 - f1175 "which approvals are late" is not read as late duties (22 Nov 2026; red at the parent).

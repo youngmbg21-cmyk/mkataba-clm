@@ -542,7 +542,7 @@ function hmDashSlices(){
      stages where js/obligations.js is not loaded. */
   const obDue=(typeof window.openObligations==='function'
     ? (openObligations(30)||[]) : []).filter(o=>o&&o.days!=null);
-  const obLate=obDue.filter(o=>o.days<0).length;
+  const obLate=obDue.filter(o=>(typeof window.obligationLateNow==='function')?obligationLateNow(o):o.days<0).length;   /* a held-back step waits, it is not late (R25-1) */
   /* ONE READING OF WHAT IS OWED, asked by the tile (the phone's figures list)
      and by the Map's side column — see hmOwed. */
   const owedW=hmOwed(cs, money);
