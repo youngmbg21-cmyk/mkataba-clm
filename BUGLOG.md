@@ -24019,6 +24019,10 @@ Tests: f1341 green (each red on origin/main fb64b7ec7); f1091, f1092, f1129, f11
 - R28-4: a change of someone's role (Admin, Editor, Viewer) is a trail line, as a business role already was. Other option: keep only "set by" on the person. Undo: drop the acctRecord 'role' line in PATCH /api/users/:id.
 ## Deep Check: waiting for the owner's decision (round 28)
 - None.
+## The Dossier's Details wait for the negotiation (owner, 30 Nov 2026: "should we have the fill in appear only after the negotiation has been complete? currently it is a lot of noise on the tab" — "build it and merge")
+- Built: while a change is still open, the Dossier's Details card shows the paper's blanks as one quiet line, "13 to fill in · after the negotiation — The blanks are filled once every change is settled.", with no list and no buttons. The deal's own details (other party, value, start date, an NDA's two facts) stay as rows with Fill in. Once every change is settled the list and its Fill in buttons come back as before.
+- Fixed: the card listed six blanks with live-looking Fill in buttons while Fill in was on hold (pressing one only said "finish the negotiation first").
+Tests: f1343 green (1, 2 and 4 red on origin/main 5ba2da7); f1199 and the Details/Fill in tests green; handbook, tokens and i18n tests green. Lint 0 errors.
 ## Deep Check round 28 — fresh eyes (30 Nov 2026, separate reviewer, auto pilot)
 - Fixed R28-FE1 (Medium): an account still on the temporary password an admin gave it could spend Jambo's allowance (chat, search, the graph, the Board's analyst, plan, settings-why). Those answers now wait until the person chooses their own password. Test f1342.
 - Fixed R28-FE2 (Medium): the same account could rewrite the company's value streams, template categories and template list; that door asked the role but never the password, and the round's own check skipped it. Both saves now refuse until the password is the person's own. Test f1342; f1341 re-pointed.
