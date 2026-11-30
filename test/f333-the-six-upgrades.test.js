@@ -263,7 +263,8 @@ describe('f333 (7) the promises are on the phone', () => {
   });
 
   test('7c2 a verb that cannot work is not drawn', () => {
-    assert.match(MC, /if\(may && theirs && !done && typeof obligationChase==='function'\)/,
+    /* RE-POINTED 30 Nov 2026 (owner's decision 9): nor on a deal on hold, which chases nobody */
+    assert.match(MC, /if\(may && theirs && !done && band!=='held' && typeof obligationChase==='function'\)/,
       'the chase refuses one of ours or one already done, so it is offered only where it would really go out');
     assert.match(MC, /const may = \(typeof canEdit!=='function'\) \|\| canEdit\(\);/, 'a viewer presses neither');
     assert.match(MC, /i18t\(done\?'ob_reopen':'ob_mark_done'\)/);

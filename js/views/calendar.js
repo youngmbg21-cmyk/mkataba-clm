@@ -273,7 +273,9 @@ function calendarEvents(){
         /* A STEP HELD BACK BY AN EARLIER ONE is waiting, never late, never due
            (round 16: "Waiting on a step is never counted as late or chased") —
            the Obligations page's own reading */
-        waiting:!!(window.obligationBlocked&&obligationBlocked(o,c)) }); });
+        waiting:!!((window.obligationBlocked&&obligationBlocked(o,c))||(window.obligationOnHold&&obligationOnHold(o,c))),
+        /* ITS DEAL ON HOLD (owner, 30 Nov 2026): "On hold", never late, never due — waiting by the same reading */
+        held:!!(window.obligationOnHold&&obligationOnHold(o,c)) }); });
 
     /* ---- NEGOTIATION ACTIVITY, THE RENDER'S FOURTH TONE ----
        One event per round that has actually CLOSED, dated by the round's own
@@ -412,6 +414,7 @@ function calChipLook(e){
   if(e.type==='obligation'){
     const desc=String(e.note||CAL_EVENT.obligation.label);
     if(e.done) return { k:'done', text:desc };
+    if(e.held) return { k:'wait', text:i18t('cal_ck_held',{t:desc}) };
     if(e.waiting) return { k:'wait', text:i18t('cal_ck_wait',{t:desc}) };
     if(e.date<calToday()) return { k:'late', text:i18t('cal_ck_late',{t:desc}) };
     if(e.theirs){ const p=String(e.owner||'').trim().split(/\s+/)[0]||''; return { k:'theirs', text:p?p+': '+desc:desc }; }   /* "Nordvik: insurance cert." — their name first, in any language */

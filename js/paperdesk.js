@@ -386,7 +386,7 @@ function pdObligHtml(c){
   /* SPINE ROUND (owner, 23 Oct 2026: "remove the wordings below the headers and keep the panel clean"): the
      headline alone; pd_obm_late_say and pd_obm_next_ours are inert */
   const head = `<div class="pd-obm"><h3 class="pd-obm-t">${E(title)}</h3></div>`;
-  const GROUPS = [['late', ['overdue'], 'pd_obg_late'], ['soon', ['week', 'month'], 'pd_obg_soon'], ['waiting', ['waiting'], 'ob_w_waiting'],
+  const GROUPS = [['late', ['overdue'], 'pd_obg_late'], ['soon', ['week', 'month'], 'pd_obg_soon'], ['waiting', ['waiting'], 'ob_w_waiting'], ['held', ['held'], 'ob_w_held'],
     ['later', ['later'], 'ob_w_later'], ['nodate', ['nodate'], 'ob_w_nodate'], ['done', ['done'], 'ob_w_done']];
   const shown = live.filter(x => side === 'all' || (x.theirs ? 'theirs' : 'ours') === side);
   const open = (_pdObOpen && _pdObOpen.id === String(c.id)) ? _pdObOpen.key : '';

@@ -2689,7 +2689,8 @@ function regFiltered(o){
   else if(R.view==='autosoon') cs=cs.filter(c=>{
     if(typeof renewalDecided==='function'&&renewalDecided(c)) return false;
     const dd=renewalDecisionDate(c); return (c.metadata&&c.metadata.renewalType==='auto-renew')&&dd&&daysUntil(dd)>=0&&daysUntil(dd)<=60; });
-  else if(R.view==='overdueob') cs=cs.filter(c=>(c.obligations||[]).some(o=>obState(o)==='overdue'));
+  /* late now: held back by an earlier step, or its deal on hold, is not (obligationLateOf; owner, 30 Nov 2026) */
+  else if(R.view==='overdueob') cs=cs.filter(c=>(c.obligations||[]).some(o=>typeof obligationLateOf==='function'?obligationLateOf(o,c):obState(o)==='overdue'));
   else if(R.view==='nego') cs=cs.filter(c=>typeof window.negoIsLive==='function'&&negoIsLive(c));
   else if(R.view==='details') cs=cs.filter(c=>{ try{ return !!(window.detailsOf&&detailsOf(c).left); }catch(_){ return false; } });
   /* NEEDS YOU (Part 8): the contracts Home's Needs you list names — its own
@@ -4039,19 +4040,31 @@ function regFolderSummaryData(live, ended){
         dots:L.map(c=>({ id:c.id, name:c.name||c.id, tone:regFolderEndOf(c)<=soon?'ruby':needIds.has(c.id)?'amber':signedOf(c)?'green':'gray' })) }); } }
   return { T, live, ended, needIds, review, ends, folders, months, signed:live.filter(signedOf) };
 }
+/* THE LANDING'S "Contracts" IS THE LIST ITS PRESS OPENS (owner, 30 Nov 2026): the press sets All (type all, no view, no
+   set), so the figure is that very list, counted as its "All" chip counts it (regFiltered → regRowsCount) — the live,
+   the declined and the past their end, a contract in no folder too, never an archived one (the shelf's row counts those) */
+function regLandingAllOf(){
+  const R=regState(), was={ type:R.type, view:R.view, only:R.only };
+  try{ R.type='all'; R.view=null; R.only=null; const L=regFiltered(); return { list:L, n:regRowsCount(L, R) }; }
+  catch(_){ return { list:[], n:0 }; }
+  finally{ R.type=was.type; R.view=was.view; R.only=was.only; }
+}
 function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
   const all=fids.flatMap(fid=>live.filter(c=>c.folder===fid&&!endIds.has(c.id)));
   const D=regFolderSummaryData(all, ended);
   const need=all.filter(c=>D.needIds.has(c.id));
   const card=(k,n,label,sub,tone)=>`<button type="button" class="ctf-fig${tone?' is-'+tone:''}" data-ctf-fig="${k}"${n?'':' disabled'}><span>${esc(label)}</span><b>${n}</b><small>${esc(sub)}</small></button>`;
-  /* P-31 AS DRAWN: Contracts counts the shelf too ("13 · in 2 folders and the shelf"); Need you says what, by contract
+  /* P-31 AS DRAWN: Contracts counts the shelf's unarchived too ("13 · in 2 folders and the shelf") — THE NUMBER IS THE
+     "All" LIST IT OPENS (owner, 30 Nov 2026; supersedes P-31's count of the whole shelf): the archived leave it, as All
+     leaves them out, and stay counted on the Ended & archived row (regLandingAllOf); Need you says what, by contract
      ("3 approvals · 3 details"); In review says whose yes it waits on ("1 waits on Joseph"); Ends within 90 days names
      the nearest ("Fuel Supply · 20 Dec"), its number red only when that one ends very soon (CTF_END_SOON) */
-  const nf=D.folders, inF=ended.length?i18tn('ctls_in_folders_shelf',nf,{ n:nf }):i18tn('ctfv_in_folders',nf,{ n:nf });
+  const allOf=regLandingAllOf(), shelfIn=allOf.list.some(regLsEnded);
+  const nf=D.folders, inF=shelfIn?i18tn('ctls_in_folders_shelf',nf,{ n:nf }):i18tn('ctfv_in_folders',nf,{ n:nf });
   const waits=regLsWaitsOn(D.review);
   const nx=regLsNextEnd(D.ends), soon=!!(nx&&nx.n!=null&&nx.n<=CTF_END_SOON);
   const nxSay=nx?i18t('ctls_next_end',{ name:nx.c.name||nx.c.id, d:regLsDayMonth(nx.e) }):i18t('ctf_t_nothing');
-  const figs=`<div class="ctf-figs">${card('all',all.length+ended.length,i18t('ctf_fig_all'),inF)}`
+  const figs=`<div class="ctf-figs">${card('all',allOf.n,i18t('ctf_fig_all'),inF)}`
     +card('need',need.length,i18t('ctf_fig_need'),need.length?regLsOwesWords(regLsOwes(need),true):i18t('ctf_t_nothing'),need.length?'amber':'')
     +card('review',D.review.length,i18t('ctf_fig_review'),waits||i18t('ctf_fig_review_s'))
     +card('end',D.ends.length,i18t('ctls_fig_end',{ n:CTF_VIEW_DAYS }),nxSay,soon?'ruby':'')+`</div>`;
@@ -5640,7 +5653,7 @@ function ftsSearch(q){
     }catch(e){ box.classList.add('hidden'); }
   },220);
 }
-Object.assign(window,{regTileBig,regTileBar,regTileKeyHtml,regFolderCount,regFolderViewsData,regFolderViewsHtml,regFolderLive,CTF_VIEW_DAYS,CTF_VIEW_BIG,regFolderRowsHtml,regNlFootPut,regFolderPanelOn,regFolderPanelHtml,regScopeWords,regFolderOdd,RFP_ODD_MIN,regNl,regStdMissHtml,regNlFootHtml,REG_COL_W_NL,regFoldersUp, regFoldersShut,regFoldersPanelHtml,regFoldersOn,regFoldersHtml,regFolderRead,regOpenContract,regPlace,regPlacePut,regSignedOn,regSignedYear,regSignedYears,regSignedCell,
+Object.assign(window,{regTileBig,regTileBar,regTileKeyHtml,regFolderCount,regFolderViewsData,regFolderViewsHtml,regFolderLive,CTF_VIEW_DAYS,CTF_VIEW_BIG,regFolderRowsHtml,regLandingAllOf,regNlFootPut,regFolderPanelOn,regFolderPanelHtml,regScopeWords,regFolderOdd,RFP_ODD_MIN,regNl,regStdMissHtml,regNlFootHtml,REG_COL_W_NL,regFoldersUp, regFoldersShut,regFoldersPanelHtml,regFoldersOn,regFoldersHtml,regFolderRead,regOpenContract,regPlace,regPlacePut,regSignedOn,regSignedYear,regSignedYears,regSignedCell,
   REG_COL_KEYS,REG_COL_KEYS_NEGO,REG_COL_W,REG_COL_W_NEGO,REG_COL_KEYS_NARROW,REG_COL_KEYS_NEGO_NARROW,REG_COL_W_NARROW,REG_COL_W_NEGO_NARROW,REG_NARROW_W,regNarrowTable,REG_COL_MIN_PX,regReopenAsk,
   /* the list inspector (26 Sep 2026) */
   REG_COL_KEYS_INS,REG_COL_KEYS_NEGO_INS,REG_INS_COL_PX,regInspecting,regColKeys,regColKeysSeat,regColKeysSeatAll,regSeeMoney,regMoneyCols,regMoneyW,regInsSeat,regInsActs,regInsPaint,

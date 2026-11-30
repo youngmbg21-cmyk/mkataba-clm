@@ -185,7 +185,8 @@ describe('f507 (3) — what the open row holds', () => {
   });
   test('WHO DOES WHAT, drawn by its own builder, and what has been argued', () => {
     assert.match(body, /docXrayWho\(c,rows,i\)/);
-    assert.match(body, /docXrayWhoHtml\(who\)/);
+    /* RE-POINTED 30 Nov 2026 (owner's decision 9): handed its contract, so a duty of a deal on hold says "on hold" */
+    assert.match(body, /docXrayWhoHtml\(who, c\)/);
     assert.match(body, /ladderRungs\(c,cid\)/);
   });
   test('where a reading has not been run the row says so with the room head\'s OWN door', () => {

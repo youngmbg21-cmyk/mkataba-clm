@@ -524,6 +524,8 @@ function hbFigSeries(k, d){
       /* held back that day by an earlier step not yet done is waiting, not late (Deep Check R25-1: the figure's reading) */
       const k = typeof getContract === 'function' ? getContract(o.cid) : null, p = k && typeof obligationPrev === 'function' ? obligationPrev(o, k) : null;
       if (p){ const pd = day(p.completedAt), pst = (typeof obState === 'function') ? obState(p) : p.status; if (pst !== 'done' || (pd && pd > iso)) return false; }
+      /* its deal on hold that day reads "On hold", not late (owner, 30 Nov 2026); held since its stamp, still held now */
+      if (k && k.hold && k.hold.at && day(k.hold.at) && day(k.hold.at) <= iso) return false;
       return true; }).length;
     return 0; };
   /* the payment figures at a past day: the same rows payTermsData reads, only
@@ -1026,7 +1028,10 @@ function hbCardData(c){
   try { if (typeof EXPOSURE_KINDS !== 'undefined' && Array.isArray(EXPOSURE_KINDS))
     risks = EXPOSURE_KINDS.filter(kd => { try { return !!kd.hit(c); } catch (_){ return false; } }).map(kd => String(kd.title || kd.k)); } catch (_){ risks = []; }
   const obs = (Array.isArray(c.obligations) ? c.obligations : []).filter(Boolean).map(o => {
-    const st = (typeof obState === 'function') ? obState(o) : (o.status || 'open');
+    /* its deal on hold reads "On hold"; a step held back is not late (owner, 30 Nov 2026) */
+    const s0 = (typeof obState === 'function') ? obState(o) : (o.status || 'open');
+    const st = s0 !== 'done' && typeof obligationOnHold === 'function' && obligationOnHold(o, c) ? 'held'
+      : s0 === 'overdue' && typeof obligationBlocked === 'function' && obligationBlocked(o, c) ? 'open' : s0;
     const due = (typeof obligationDue === 'function') ? obligationDue(o) : (o.due || null);
     return { what: o.desc || '', who: o.assignee || '', due, state: st, theirs: !!(typeof obligationIsTheirs === 'function' && obligationIsTheirs(o)) };
   }).filter(o => o.state !== 'done');
@@ -5948,7 +5953,7 @@ function hbCardHtml(K){
           + row(i18t('hb_c_decision'), K.renewal.decided ? _hbE(i18t('hb_c_decided')) : `<span class="hb-chip is-warn">${_hbE(i18t('hb_c_undecided'))}</span>`) : ''}
         ${K.pay != null ? row(i18t('hb_c_pay'), _hbE(i18tn('hb_c_pay_days', K.pay, { n: K.pay }))) : ''}</div>
       <div class="hb-csec" id="hb-c-ob"><div class="hb-lab">${_hbE(i18t('hb_c_ob'))}</div>
-        ${K.obligations.length ? K.obligations.slice(0, 6).map(o => row(o.what, `${_hbE(o.due ? _hbDayWord(String(o.due).slice(0, 10)) : '—')} · <span class="hb-chip${o.state === 'overdue' ? ' is-bad' : ''}">${_hbE(i18t('hb_ob_' + (o.state === 'overdue' ? 'late' : 'open')))}</span>${o.who || o.theirs ? '' : ' · <span class="hb-hollow"></span>' + _hbE(i18t('hb_nobody'))}`)).join('') : `<div class="hb-quiet">${_hbE(i18t('hb_c_no_ob'))}</div>`}</div>
+        ${K.obligations.length ? K.obligations.slice(0, 6).map(o => row(o.what, `${_hbE(o.due ? _hbDayWord(String(o.due).slice(0, 10)) : '—')} · <span class="hb-chip${o.state === 'overdue' ? ' is-bad' : ''}">${_hbE(o.state === 'held' ? i18t('ob_w_held') : i18t('hb_ob_' + (o.state === 'overdue' ? 'late' : 'open')))}</span>${o.who || o.theirs ? '' : ' · <span class="hb-hollow"></span>' + _hbE(i18t('hb_nobody'))}`)).join('') : `<div class="hb-quiet">${_hbE(i18t('hb_c_no_ob'))}</div>`}</div>
       <div class="hb-csec" id="hb-c-trail"><div class="hb-lab">${_hbE(i18t('hb_c_lately'))}</div>
         ${K.audit && K.audit.length ? K.audit.map(a => row(a.at ? _hbDayWord(String(a.at).slice(0, 10)) : '', _hbE([a.what, a.who].filter(Boolean).join(' · ')))).join('') : `<div class="hb-quiet">${_hbE(i18t(K.full ? 'hb_c_no_trail' : 'hb_c_loading'))}</div>`}</div>
     </div>`;
@@ -6276,16 +6281,20 @@ function hbGreetSince(iso){
    past their end date, value come under contract), then the one desk's own count (ndRead: late, the oldest, what
    Jambo prepared). A fact at nought is not said; a link presses the figure's own door (mv:<figure>) or opens Needs
    you on its tab (ndOpenBoard). */
-/* the contracts a set of Needs-you rows stand for (ndRead's rows: a piece, a row, a bundle, an alert), each once, only
-   contracts this reader holds */
-function hbRowsCids(L){
-  const out = new Set(), add = id => { if (id && typeof getContract === 'function' && getContract(id)) out.add(String(id)); };
-  (L || []).forEach(r => { if (!r) return;
-    if (r.it) add(r.it.cid || (r.it.c && r.it.c.id));
-    if (r.y && r.y.x && r.y.x.c) add(r.y.x.c.id);
-    if (r.al) add(r.al.id);
-    if (Array.isArray(r.bundle)) r.bundle.forEach(d => { if (d && d.x && d.x.c) add(d.x.c.id); }); });
-  return [...out];
+/* ONE THING, ONE CONTRACT (owner, 30 Nov 2026): the contracts behind n counted things, or null where they are not n
+   different contracts this reader holds — a row about no contract (a note, a request), a contract not held, two things
+   on one contract, a bundle's late members (only its urgent ones count late) */
+function hbRowsOneToOne(L, n){
+  const ids = [], held = id => !!(id && typeof getContract === 'function' && getContract(id));
+  for (const r of (L || [])){
+    if (!r) return null;
+    let mine = [];
+    if (Array.isArray(r.bundle)) mine = r.bundle.filter(d => !r.late || (d && d.urgent)).map(d => d && d.x && d.x.c && d.x.c.id);
+    else mine = [r.it ? (r.it.cid || (r.it.c && r.it.c.id)) : r.y && r.y.x && r.y.x.c ? r.y.x.c.id : r.al ? r.al.id : null];
+    if (!mine.length || !mine.every(held)) return null;
+    mine.forEach(id => ids.push(String(id)));
+  }
+  return ids.length && ids.length === Number(n) && new Set(ids).size === ids.length ? ids : null;
 }
 function hbGreetSayHtml(moved, since){
   const cap = w => String(w || '').replace(/^./, c => c.toUpperCase());
@@ -6302,15 +6311,16 @@ function hbGreetSayHtml(moved, since){
   }
   let D = null; try { D = (typeof window.ndRead === 'function') ? ndRead() : null; } catch (_){ D = null; }
   const late = D ? Number(D.late) || 0 : 0, jam = D && Array.isArray(D.jambo) ? D.jambo.length : 0;
-  /* THE HIGHLIGHTS ARE DOORS TO THEIR CONTRACTS (owner, 22 Nov 2026: "make those 2 highlights be doors to those
-     contracts"): "N things are late" and "I prepared N for you" open Contracts on just the contracts they count
-     (data-rd-show → regShowOnly, the door Read down's rows already use); a count no contract stands behind keeps the
-     old door, the Board's list */
-  const door = (L, label, fall) => { const ids = hbRowsCids(L); return ids.length ? `data-rd-show="${_hbE(ids.join(','))}" data-rd-label="${_hbE(label)}"` : fall; };
+  /* THE HIGHLIGHTS ARE DOORS TO THEIR CONTRACTS ONLY WHEN THEY MATCH ONE FOR ONE (owner, 30 Nov 2026; reverses 22 Nov's
+     "make those 2 highlights be doors to those contracts" for the case they do not): "N things are late" and "I prepared
+     N for you" open Contracts on just their contracts (data-rd-show → regShowOnly) only when the N things are N
+     different contracts this reader holds (hbRowsOneToOne); two on one contract, or one about no contract, opens the
+     Board's own list on its chip (Late, Jambo), where all N stand — the number on the door is the list behind it */
+  const door = (L, n, label, fall) => { const ids = hbRowsOneToOne(L, n); return ids ? `data-rd-show="${_hbE(ids.join(','))}" data-rd-label="${_hbE(label)}"` : fall; };
   const N = [];
-  if (late) N.push(link(cap(i18tn('cn2_s_late', late, { n: late })), door(D.jambo.concat(D.you).filter(r => r.late), cap(i18tn('cn2_s_late', late, { n: late })), 'data-hb-gr="all"'), 'late')
+  if (late) N.push(link(cap(i18tn('cn2_s_late', late, { n: late })), door(D.jambo.concat(D.you).filter(r => r.late), late, cap(i18tn('cn2_s_late', late, { n: late })), 'data-hb-gr="late"'), 'late')
     + (D.oldest ? ', ' + _hbE(i18t('nd_oldest', { days: hbNyDays(D.oldest) })) : ''));
-  if (jam) N.push(link(N.length ? i18tn('cn2_s_jambo', jam, { n: jam }) : cap(i18tn('cn2_s_jambo', jam, { n: jam })), door(D.jambo, cap(i18tn('cn2_s_jambo', jam, { n: jam })), 'data-hb-gr="jambo"')));
+  if (jam) N.push(link(N.length ? i18tn('cn2_s_jambo', jam, { n: jam }) : cap(i18tn('cn2_s_jambo', jam, { n: jam })), door(D.jambo, jam, cap(i18tn('cn2_s_jambo', jam, { n: jam })), 'data-hb-gr="jambo"')));
   const s1 = A.length ? _hbE(i18t('hb_gr_since', { day: hbGreetSince(since) })) + ' ' + and(A) + '.' : '';
   /* neither late nor prepared, yet things wait: the sentence says how many (the card's own count), never "nothing" */
   let you = 0; try { you = D && typeof window.ndOnBoard === 'function' ? ndOnBoard(D).n : 0; } catch (_){ you = 0; }
@@ -6409,7 +6419,7 @@ function hbRdnRead(){
   { const q = lateRows.find(o => o && o.quote); if (q){ const qc = typeof getContract === 'function' ? getContract(q.cid) : null; lateQ = { w: String(q.quote), sec: q.clause ? '§ ' + String(q.clause) : '', name: (qc && qc.name) || q.cname || '' }; } }
   { const ids = new Set(L.map(c => c.id)); let open = []; try { open = typeof openObligations === 'function' ? (openObligations() || []) : []; } catch (_){ open = []; }
     week = open.filter(o => o && ids.has(o.cid) && o.days != null && o.days >= 0 && o.days <= 7
-      && !(typeof obligationBlocked === 'function' && typeof getContract === 'function' && getContract(o.cid) && obligationBlocked(o, getContract(o.cid)))).length; }
+      && !(typeof getContract === 'function' && getContract(o.cid) && (typeof obligationWaits === 'function' ? obligationWaits(o, getContract(o.cid)) : (typeof obligationBlocked === 'function' && obligationBlocked(o, getContract(o.cid)))))).length; }
   L.forEach(c => (Array.isArray(c.obligations) ? c.obligations : []).forEach(o => { if (!o || o.status === 'done') return;
     const theirs = typeof obligationIsTheirs === 'function' && obligationIsTheirs(o); if (theirs) return;
     const due = String((typeof obligationDue === 'function' ? obligationDue(o) : o.due) || '').slice(0, 10); if (!due) return;
@@ -12055,7 +12065,7 @@ if (typeof document !== 'undefined' && !document._hbWired){
 }
 
 Object.assign(window, { hbDraftBtnHtml, hbRdnPanelFive, hbRdnUp, hbRdnBook, hbRdnRead, hbRdnSentences, hbRdnHtml, hbRdnPanelHtml, hbRdnBtnHtml, hbRdnTermQuote });
-Object.assign(window, { hbThenDay, hbWalkThis, hbArrive, hbSheetLetGo, hbBoardInFront, hbLandOnCard, hbThenWord, HB_STAGE_FIG, hbStageThen, HB_FIG_TO_CONTRACTS, hbFigDoor, hbEmptyHtml, hbSetupLeft, hbSetupGo, hbNyAge, hbNeedsList, hbNeedsCount, hbNyWhat, hbNyDays, hbNyWhen, hbNyOldestSay, HB_VIEWS_ASK_RE, hbSavedViewsSay, hbHeadWord, hbValueSay, hbAnalyticAsk, hbResMend, hbRecipeMend, hbMendFacts, hbMendPic, hbMendWhich, hbMendTime, HB_MEND_FACTS, HB_ANALYTIC_RE, HB_ADVICE_RE, HB_CARD_EDIT_RE, hbEndingDecided, hbBoardHelloOn, hbBoardHelloHtml, hbCountedAt, hbBoardHeadHtml, hbExplorerBtnHtml, hbGreetOn, hbGreetSayHtml, hbGreetSince, hbNeedsOpen, hbNeedsPress, hbOpenCalendar, hbOpenContracts, hbOpenHome, HB_CVIEWS, HB_CV_WORD, HB_CV_ROOM_TAB, hbCvNow, hbCvSet, hbCvCounts, hbCvReady, hbCvSwitchHtml, hbCvBodyHtml, hbCvPaint, hbOpenView, hbCvPick, hbCvReportOf, hbCvPrint, hbCvDownload, hbCvShareFormHtml, hbCvGive, hbCvGiftValid, hbCvGiftHtml, hbGiftSeen, hbCvGiftOpen, hbGiftsSeenSay, hbGiftAlerts, hbAngleOf, hbAngleText, HB_ANGLE, HB_SLASH_PLACES, HB_ASKPOP_LONG, hbAskPopRows, hbAskPopChoose, hbAskPopClose, hbGalleryRun, HB_GALLERY, HB_SLASH, hbRemoteOn, hbRemoteHas, hbRemoteSay, hbRemoteRows, hbRemoteThumb, hbRemoteRowHtml, hbRemoteHtml, hbRemoteSync, hbRemoteToggle, hbRemoteFollow, hbRemotePress, hbRemoteClear, hbRemoteSlashRows, hbSlashAct, hbMyqSave, hbMyqRun, hbMyqDel, hbSlashKey, hbWhatIfToggle, hbWhatIfSvg, hbPackMake, hbOddCols, hbHowHtml, hbMissKind, hbWhy3Html, hbWhy3Ask, hbAskAboutLine, hbFuStepsHtml, hbDataSuggestions, hbForecastSvg, hbChartPngOf, hbTipAsk, hbTipShow, hbTipHide, hbTipData, hbTipHtml, hbLitSet, hbLitClear, hbRefsOf, hbRefsSet, hbNumIn, hbExtraSets, hbWaterfallSvg, hbFunnelSvg, hbSpreadSvg, hbMultiSvg, hbLeadMark, hbChartPng, hbCopyChartImage, hbCopyChartTable, hbGlideTake, hbGlidePlay, hbChaseItems, hbChaseManyHtml, hbChaseManyCount, hbChaseManyRun, HB_OFF_BOARD, HB_REVIEW_ON_PAPER, hbReviewOnPaper, HB_AG_WORK_MAX, hbAgentWorkHtml, hbAgPieceHtml, hbAgLookToggle, hbAgLookSet, hbNdOpts, hbNdLookHtml, hbAgentWorkPress, hbOpenAgent, hbAgLevelsHtml, hbLvAsk, hbLvAskState, hbAgLevelsWanted, hbScreenNow, hbSay, hbSayPlain, HB_SAY_RULE, HB_STORIES, HB_STORY_ARG, HB_STORY_ORDER, HB_STORY_STEPS, HB_STORY_RE, hbStoryId, hbStorySid, hbStoryValid, hbStoryTitle, hbStoryOfQ, hbStoryData, hbStoryCardD, hbStoryDeepD, hbStoryDig, hbStoryChapterRead, hbStorySheet, hbStorySig, hbStoryKept, hbStoryKeep, hbStoryPrompt, hbStoryParse, hbStoryWrite, hbStoryWords, hbStoryDeeper, hbStoryStop, hbStoryFinish, hbDdStepsHtml, hbStepInProgress, hbStoryHtml, hbStoryDeepHtml, hbStoryGiftHtml, HB_ANALYST_WORDS, hbAnalystWords, hbNumPieces, HB_KEY_TERMS, hbKeyTermsOf, hbKeyTermOf, hbVerdictsOf, HB_DD_STEPS, HB_DD_KEEP, hbDeeperHtml, hbDdCalc, hbDdPack, hbDdRun, hbDigDeeper, hbDdAddCards, hbDdCardHtml, hbDdOn, hbDdOnHtml, hbDdOnPress, hbDdBodyHtml, hbReadOfList, HB_PACKS, HB_PACK_RE, hbPackOfQ, hbPackData, hbPackCardD, hbPackHtml, hbPackSrc, HB_BOARD_KEY, hbBoardSrc, hbBriefShut, hbBriefStartHtml, hbArrivePage, hbBoardSumHtml, HB_FACT_MAX, hbFactSheet, hbNumsOf, hbFactCheck, hbSummaryPrompt, hbCoverageOf, hbAvgMeasure, hbSignM, HB_SHOWS, HB_MONEY_MEASURES, HB_RISK_WEIGHT, hbMoneyMeasure, hbStdStateOf, hbStdBreaches, hbRiskWeightOf, hbExposureOf, HB_HEAD_SKIP, hbHeadlineOf, hbHeadlineHtml, hbReadSrcHeadHtml, hbReadMoreToggle, HB_MOVED_MAX, hbMovedOf, hbMovedSync, hbOpenFromLink, hbAskReadingOf, hbAskPreviewText, hbAskFound, hbVerBadgeHtml, hbPhraseNorm, hbVerifiedList, hbVerifiedHit, hbVerifiedOf, hbVerifiedByLine, hbVerifiedAnswer, hbVerifiedGuide, hbMayVerify, hbVerFormHtml, hbVerSave, HB_DEAL_GROUPS, HB_DEAL_ORDER, hbDealGroupOf, hbMarksHtml, hbMarkPress, hbMarksRepaint, hbBoardReplyMeta, HB_NEXT_MAX, HB_NEXT_TOP, hbNextCandidates, hbNextQuestions, hbNextHtml, hbFollowUpRead, HB_RD_PARTS, HB_FIX_WINDOW_MS, hbRdWords, hbReadingSnap, hbReadingAfter, hbReadingLive, hbReadingHtml, hbReadingSet, hbRdToggle, hbDockRepaint, HB_WORD_SPLIT, HB_WORD_MEASURE, HB_WORD_STAGE, HB_WORD_KINDS, hbWords, hbWordPhrase, hbWordsApply, hbWordClash, hbWordsBuiltIn, hbWordsGuide, hbNameAsked, HB_NAME_ASK_RE, hbAnswerCount, hbAnswerSet, hbAnswerSay, HB_FOUND_TITLE_MAX, hbFoundTitle, hbFoundSay, hbProseChecked, hbCopilotTail, hbFeedbackSend, HB_LS, HB_FACES, HB_FACE_ICON, hbFaceWordsHtml, HB_LENSES, HB_PREP, HB_FIGS, HB_FIG_KEYS, HB_KINDS, HB_KIND_KEYS, HB_AMOUNT_Q, hbLeadSay,
+Object.assign(window, { hbThenDay, hbWalkThis, hbArrive, hbSheetLetGo, hbBoardInFront, hbLandOnCard, hbThenWord, HB_STAGE_FIG, hbStageThen, HB_FIG_TO_CONTRACTS, hbFigDoor, hbEmptyHtml, hbSetupLeft, hbSetupGo, hbNyAge, hbNeedsList, hbNeedsCount, hbNyWhat, hbNyDays, hbNyWhen, hbNyOldestSay, HB_VIEWS_ASK_RE, hbSavedViewsSay, hbHeadWord, hbValueSay, hbAnalyticAsk, hbResMend, hbRecipeMend, hbMendFacts, hbMendPic, hbMendWhich, hbMendTime, HB_MEND_FACTS, HB_ANALYTIC_RE, HB_ADVICE_RE, HB_CARD_EDIT_RE, hbEndingDecided, hbBoardHelloOn, hbBoardHelloHtml, hbCountedAt, hbBoardHeadHtml, hbExplorerBtnHtml, hbGreetOn, hbGreetSayHtml, hbRowsOneToOne, hbGreetSince, hbNeedsOpen, hbNeedsPress, hbOpenCalendar, hbOpenContracts, hbOpenHome, HB_CVIEWS, HB_CV_WORD, HB_CV_ROOM_TAB, hbCvNow, hbCvSet, hbCvCounts, hbCvReady, hbCvSwitchHtml, hbCvBodyHtml, hbCvPaint, hbOpenView, hbCvPick, hbCvReportOf, hbCvPrint, hbCvDownload, hbCvShareFormHtml, hbCvGive, hbCvGiftValid, hbCvGiftHtml, hbGiftSeen, hbCvGiftOpen, hbGiftsSeenSay, hbGiftAlerts, hbAngleOf, hbAngleText, HB_ANGLE, HB_SLASH_PLACES, HB_ASKPOP_LONG, hbAskPopRows, hbAskPopChoose, hbAskPopClose, hbGalleryRun, HB_GALLERY, HB_SLASH, hbRemoteOn, hbRemoteHas, hbRemoteSay, hbRemoteRows, hbRemoteThumb, hbRemoteRowHtml, hbRemoteHtml, hbRemoteSync, hbRemoteToggle, hbRemoteFollow, hbRemotePress, hbRemoteClear, hbRemoteSlashRows, hbSlashAct, hbMyqSave, hbMyqRun, hbMyqDel, hbSlashKey, hbWhatIfToggle, hbWhatIfSvg, hbPackMake, hbOddCols, hbHowHtml, hbMissKind, hbWhy3Html, hbWhy3Ask, hbAskAboutLine, hbFuStepsHtml, hbDataSuggestions, hbForecastSvg, hbChartPngOf, hbTipAsk, hbTipShow, hbTipHide, hbTipData, hbTipHtml, hbLitSet, hbLitClear, hbRefsOf, hbRefsSet, hbNumIn, hbExtraSets, hbWaterfallSvg, hbFunnelSvg, hbSpreadSvg, hbMultiSvg, hbLeadMark, hbChartPng, hbCopyChartImage, hbCopyChartTable, hbGlideTake, hbGlidePlay, hbChaseItems, hbChaseManyHtml, hbChaseManyCount, hbChaseManyRun, HB_OFF_BOARD, HB_REVIEW_ON_PAPER, hbReviewOnPaper, HB_AG_WORK_MAX, hbAgentWorkHtml, hbAgPieceHtml, hbAgLookToggle, hbAgLookSet, hbNdOpts, hbNdLookHtml, hbAgentWorkPress, hbOpenAgent, hbAgLevelsHtml, hbLvAsk, hbLvAskState, hbAgLevelsWanted, hbScreenNow, hbSay, hbSayPlain, HB_SAY_RULE, HB_STORIES, HB_STORY_ARG, HB_STORY_ORDER, HB_STORY_STEPS, HB_STORY_RE, hbStoryId, hbStorySid, hbStoryValid, hbStoryTitle, hbStoryOfQ, hbStoryData, hbStoryCardD, hbStoryDeepD, hbStoryDig, hbStoryChapterRead, hbStorySheet, hbStorySig, hbStoryKept, hbStoryKeep, hbStoryPrompt, hbStoryParse, hbStoryWrite, hbStoryWords, hbStoryDeeper, hbStoryStop, hbStoryFinish, hbDdStepsHtml, hbStepInProgress, hbStoryHtml, hbStoryDeepHtml, hbStoryGiftHtml, HB_ANALYST_WORDS, hbAnalystWords, hbNumPieces, HB_KEY_TERMS, hbKeyTermsOf, hbKeyTermOf, hbVerdictsOf, HB_DD_STEPS, HB_DD_KEEP, hbDeeperHtml, hbDdCalc, hbDdPack, hbDdRun, hbDigDeeper, hbDdAddCards, hbDdCardHtml, hbDdOn, hbDdOnHtml, hbDdOnPress, hbDdBodyHtml, hbReadOfList, HB_PACKS, HB_PACK_RE, hbPackOfQ, hbPackData, hbPackCardD, hbPackHtml, hbPackSrc, HB_BOARD_KEY, hbBoardSrc, hbBriefShut, hbBriefStartHtml, hbArrivePage, hbBoardSumHtml, HB_FACT_MAX, hbFactSheet, hbNumsOf, hbFactCheck, hbSummaryPrompt, hbCoverageOf, hbAvgMeasure, hbSignM, HB_SHOWS, HB_MONEY_MEASURES, HB_RISK_WEIGHT, hbMoneyMeasure, hbStdStateOf, hbStdBreaches, hbRiskWeightOf, hbExposureOf, HB_HEAD_SKIP, hbHeadlineOf, hbHeadlineHtml, hbReadSrcHeadHtml, hbReadMoreToggle, HB_MOVED_MAX, hbMovedOf, hbMovedSync, hbOpenFromLink, hbAskReadingOf, hbAskPreviewText, hbAskFound, hbVerBadgeHtml, hbPhraseNorm, hbVerifiedList, hbVerifiedHit, hbVerifiedOf, hbVerifiedByLine, hbVerifiedAnswer, hbVerifiedGuide, hbMayVerify, hbVerFormHtml, hbVerSave, HB_DEAL_GROUPS, HB_DEAL_ORDER, hbDealGroupOf, hbMarksHtml, hbMarkPress, hbMarksRepaint, hbBoardReplyMeta, HB_NEXT_MAX, HB_NEXT_TOP, hbNextCandidates, hbNextQuestions, hbNextHtml, hbFollowUpRead, HB_RD_PARTS, HB_FIX_WINDOW_MS, hbRdWords, hbReadingSnap, hbReadingAfter, hbReadingLive, hbReadingHtml, hbReadingSet, hbRdToggle, hbDockRepaint, HB_WORD_SPLIT, HB_WORD_MEASURE, HB_WORD_STAGE, HB_WORD_KINDS, hbWords, hbWordPhrase, hbWordsApply, hbWordClash, hbWordsBuiltIn, hbWordsGuide, hbNameAsked, HB_NAME_ASK_RE, hbAnswerCount, hbAnswerSet, hbAnswerSay, HB_FOUND_TITLE_MAX, hbFoundTitle, hbFoundSay, hbProseChecked, hbCopilotTail, hbFeedbackSend, HB_LS, HB_FACES, HB_FACE_ICON, hbFaceWordsHtml, HB_LENSES, HB_PREP, HB_FIGS, HB_FIG_KEYS, HB_KINDS, HB_KIND_KEYS, HB_AMOUNT_Q, hbLeadSay,
   HB_PANELS_MAX, HB_PATH_MAX, HB_ROWS_MAX, HB_WATCH_MAX, hbS, hbSave, hbFresh, hbFace, hbSideOf, hbInLens, hbBook,
   hbBookData, hbValueOf, hbWaitingOnUs, hbOverdue, hbFigNumber, hbSeenNow, hbSeenTick, hbMoved, hbAgentsData, hbPanelData, hbDigData, hbCardData,
   HB_RX, hbFindContract, hbOpenRef, HB_OPEN_REF_LEAD, hbParse, hbListOf, hbRef, hbDayWords, hbHeadHtml, hbBookHtml, hbPrepHtml, hbDeltaHtml, hbRowHtml, hbListHtml,

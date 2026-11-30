@@ -545,7 +545,9 @@ describe('f745 (7) the Board greets you and says the latest', () => {
     assert.ok(!/is-since/.test(code(HB)), 'no card before the press');
     const say = since;
     assert.match(say, /Since [^:<]+: <button type="button" class="hb-gr-a" data-hb-dig="mv:past">5 more contracts passed their end date<\/button> and <button type="button" class="hb-gr-a" data-hb-dig="mv:value">[^<]+ came under contract<\/button>\./);
-    assert.match(say, /<button type="button" class="hb-gr-a is-late" data-hb-gr="all">2 things are late<\/button>, the oldest has waited 36 days, and <button type="button" class="hb-gr-a" data-hb-gr="jambo">I prepared 3 for you<\/button>\.$/);
+    /* RE-POINTED 30 Nov 2026 (owner's decision 4: a count no contract stands behind one for one opens the Board's own
+       list on its chip — Late here, not All) */
+    assert.match(say, /<button type="button" class="hb-gr-a is-late" data-hb-gr="late">2 things are late<\/button>, the oldest has waited 36 days, and <button type="button" class="hb-gr-a" data-hb-gr="jambo">I prepared 3 for you<\/button>\.$/);
     /* RE-POINTED 21 Nov 2026 (P-39 rebuilt as drawn): the greeting's own line carries Live and when it was counted at its
        right; the pills under it; the day is not said */
     assert.match(html, /<div class="hb-bh-top"><h2 class="hb-bh-t">[^<]+<\/h2><span class="hb-bh-live"><span class="hb-live"><i><\/i>Live<\/span><span class="hb-bh-at">· counted 08:02<\/span>/, 'the greeting, then Live and when it was counted, on one line');
