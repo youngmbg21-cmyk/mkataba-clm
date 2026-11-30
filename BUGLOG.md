@@ -23940,3 +23940,10 @@ Tests: f1336 green. Re-pointed: f1265 (1), f1267 (1).
 - R25-2: a set of duties handed to the Obligations page shows as its own chip with ×. Other option: land on the whole list. Undo: drop the `only` lines in obwGoFiltered, obnPassF and obnChipsHtml.
 ## Deep Check: waiting for the owner's decision (round 25)
 - R25-10: the greeting's "N things are late" / "I prepared N for you" open the contracts behind them (your ruling, 22 Nov 2026); when two things share one contract, or one is about no contract, fewer than N show. Keep, or open the Board's own list when they do not match one to one? Not changed.
+## Deep Check round 25 — fresh eyes (separate reviewer, 30 Nov 2026), fixed (auto pilot)
+- Fixed R25-11: with a suppliers or customers lens on, each Board figure's trend and "then" number now count the same contracts as the figure (they compared the lens today with the whole book months before).
+- Fixed R25-12: with a lens on, pressing "Duties overdue" opens the Obligations page on that lens's late duties only (it opened every late duty).
+- Fixed R25-13: "the largest" ranks each agreement once, at its value as amended (an amendment that set a new value no longer ranks as a second contract, and the agreement no longer ranks at its old value).
+Tests: f1337 green; f1336 and the area's Board tests green.
+## Deep Check: waiting for the owner's decision (round 25, fresh eyes)
+- A deal on hold: its late duties still count on the Board's "Duties overdue", the sidebar badge and the Obligations page's Late, while the bell and the morning brief now leave them out. Keep (the page is the record), or show a held deal's duties as "on hold" everywhere? Not changed.
