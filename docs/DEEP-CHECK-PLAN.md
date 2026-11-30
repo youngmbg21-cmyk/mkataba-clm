@@ -1009,3 +1009,49 @@ Not proved / left: (a) a note's or a Notebook document's day as SHOWN on the pag
 
 ## Green-up after rounds 9–28 (30 Nov 2026)
 - Node: f1217, f209 (1), F23 (5), F457 (5), F5 (3), capacity, f907 (11), f915 (2) — 8 red; 7 re-pointed to their round's ruling (14, 21, 12 FE, 22, 23 FE, 12), F5/capacity a real fault in the test stand-in (no `document.implementation` for FE20-3's reader). Browser: 12 files red — one-shade, piles-as-drawn, piles-second-pass (R13-4), selected-card-and-advice (R14-5), import-contracts (FE22-6), six-round-audit and sent-means-sent (R9-1/R9-7), the-letter-as-drawn and letter-second-pass (R10-2), obligations-tab and agents-page (R9-15) re-pointed; what-moved-link a racing settle in the check. Beyond: the Builder's "one read" hovers retired (f975). Details: BUGLOG "Green-up after rounds 9–28".
+
+### Manager's morning report (30 Nov 2026) — all 30 rounds ☑
+Rounds 9–30 ran overnight on the owner's AUTO PILOT, one at a time. From round 10 each ran as a helper inside the manager's chat (a new chat could not push without the owner typing "push it" there); from round 11 each round was read again by a separate fresh-eyes reviewer that had not seen its findings. Every fix has a test that failed before it.
+
+| Round | Found and fixed (round + fresh eyes) | Pull requests |
+|---|---|---|
+| 9 Send screen | 20 + "Chased only when the email leaves" | #1101, #1103 |
+| 10 Guest links and codes | 12 | #1104 |
+| 11 Their page | 5 + 3 | #1105, #1106 |
+| 12 Filing a change | 4 + 4 | #1107, #1108 |
+| 13 Desk, seats, locks | 6 + 3 | #1109, #1110 |
+| 14 Redlines, editor | 4 + 3 | #1111, #1112 |
+| 15 Notes | 3 + 6 | #1113, #1114 |
+| 16 Playbook, risks | 8 + 9 | #1115, #1116 |
+| 17 Duties, reminders | 7 + 6 | #1117, #1118 |
+| 18 Amendments | 4 + 3 + totals counted once | #1119, #1120, #1121 |
+| 19 Overnight services | 5 + 3 | #1122, #1123 |
+| 20 Upload | 6 + 5 | #1124, #1125 |
+| 21 New agreement, templates | 5 + 4 | #1126, #1127 |
+| 22 Import, requests | 10 + 7 | #1128, #1129 |
+| 23 Jambo's honesty | 5 + 3 | #1130, #1131 |
+| 24 Jambo's ways | 4 + 2 | #1132, #1133 |
+| 25 Home, Board | 9 + 3 | #1134, #1135 |
+| 26 Dossier | 4 + 3 | #1136, #1137 |
+| 27 Lists | 3 + 4 | #1138, #1139 |
+| 28 Settings, people | 4 + 4 | #1140, #1143 |
+| 29 Phone | 4 + 4 | #1147, #1148 |
+| 30 Everything else | 4 + 2 | #1149, #1150 |
+
+About 235 faults fixed. Serious ones included: a file's name or a dropped web page could run hidden code (R20 fresh eyes); a code-named deal's answers and real party reached people not on its list (R24, R27); someone holding a link to one contract could answer on another (R11); a template contract filled on its paper could never be signed (R26); the server signed over an empty required box (R26).
+
+GITHUB'S CHECKS: rounds 9–28 merged without waiting for GitHub (allowed then, no customers); the checks went red. On the owner's new rule (30 Nov: green before merge) the green-up (#1146) re-pointed 20 checks to tonight's rulings and fixed 3 real faults, nothing skipped or loosened; rounds 29–30 then merged green. Main is green.
+
+DECIDED BY CLAUDE'S RECOMMENDATION: about 60, each in its round's log and in BUGLOG.md under "Deep Check: decided by Claude's recommendation, for the owner to check", with the other option and how to undo it. The larger ones: "Chased" and every reminder count only once the email left; a held deal reminds and chases nobody; "Leave it to me" agents spend nothing; totals count an agreement once at its amended value; the server checks the form before any signature; after the first signature their link takes no new wording; a temporary password can do nothing (Jambo included) until changed; every overnight job counts the workspace's day.
+
+WAITING FOR THE OWNER (left unfixed):
+1. Should the server clean formatted wording when a contract is saved? (changes stored data and fingerprints; CLAUDE.md says never re-sanitise a stored body) — R20
+2. Someone named on a private stream can move its template to an open stream, taking its wording out — R21
+3. Show Jambo's quoted words under each Details box he filled — R21
+4. The greeting's "N things are late" can open fewer than N contracts (your 22 Nov ruling) — R25
+5. The Contracts landing number counts archived contracts the "All" list does not show (drawing P-31) — R27
+6. The desk's "Reading" notice shows while the desk rule is off (test f166) — R13
+7. The phone's Home leaves out work not about one contract (notes due, requests, week ahead) — R29
+8. The admin-only Jambo log keeps answers that may quote someone's private note or "Mine" Notebook document — R30
+9. A held deal's late duties still count on the Board while the bell is quiet (kept as is) — R25
+10. CLAUDE.md is 101.7 KB, over your 97 KB stop: trim?
