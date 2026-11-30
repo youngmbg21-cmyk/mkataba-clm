@@ -518,7 +518,9 @@ const M_CSS = `
      Re-said by SCOPE, not per element: inside the phone's root the three
      small steps are the card's size, so whatever the shell borrows — the
      desktop's own sessions list among it — reads at 14px too. */
-  body.m-on #m-root,
+  /* …and Jambo's panel and the pop-ups, which open OUTSIDE the phone's root (Deep Check FE29-3, fresh eyes): their
+     labels drew at 12px on the phone */
+  body.m-on #m-root, body.m-on #ai-panel, body.m-on #modal-root, body.m-on #modal-under,
   body.m-on.m-redline #view-redline{ --t-meta:var(--t-card); --t-label:var(--t-card); --t-body:var(--t-card);
     --t-micro:var(--t-card); --t-figure:var(--t-card); }
   body.m-on #m-root #sessions-list .ui-link{ min-height:44px; font-size:var(--t-card); }

@@ -429,7 +429,8 @@ function mDocNoticesHtml(c){
   return rv + `
     <div class="m-notice" style="display:block;background:var(--st-amber-bg);border-color:var(--st-amber-line)">
       <div style="font-size:16px;font-weight:var(--w-strong);color:var(--st-amber-fg)">${i18t('mc_numbering_gap')}</div>
-      <div class="m-note" style="margin-top:3px">${moves.length} heading${moves.length===1?'':'s'} still read at their old number${refs?`, and ${refs} cross-reference${refs===1?'':'s'} point${refs===1?'s':''} at them`:''}.</div>
+      ${''/* in the reader's language (Deep Check FE29-2, fresh eyes): this line was English on a Swedish screen */}
+      <div class="m-note" style="margin-top:3px">${mEsc([i18tn('mc_gap_old',moves.length,{n:moves.length}), refs?i18tn('mc_gap_refs',refs,{n:refs}):''].filter(Boolean).join(' '))}</div>
       <button class="m-btn" style="margin-top:10px;border-color:var(--st-amber-fg);color:var(--st-amber-fg)" data-m-act="renumber">${i18t('mc_renumber')}</button>
     </div>`;
 }
@@ -767,7 +768,10 @@ function mOverflowSheetHtml(){
   if(!c) return '';
   const locked = mLocked(c);
   /* SIGNED WORDING IS NOT RENUMBERED (Deep Check R29-2): the one reading, negoRenumberBlocked — grey with its reason */
-  const renumShut = locked || ((typeof negoRenumberBlocked==='function') && negoRenumberBlocked(c)==='signed');
+  /* NOR WHILE CHANGES ARE ON THE TABLE (Deep Check FE29-4, fresh eyes): negoRenumberApply refuses 'table', so the row
+     offered a sheet of moves whose button only said "refused" — grey now, and the press says to settle them first */
+  const renumWhy = (typeof negoRenumberBlocked==='function') ? negoRenumberBlocked(c) : null;
+  const renumShut = locked || renumWhy==='signed' || renumWhy==='table';
   /* A colleague's "look at this" is answered here, by the desktop's own
      lookDone — the one ask writer; whoever sent it is told. Drawn only while
      one waits on this reader. */
@@ -1015,6 +1019,12 @@ function mSignersSave(){
 function mRenumberSheetHtml(){
   const c = mContract();
   if(!c) return '';
+  /* the sheet says the true reason where the act would be refused (FE29-4): changes on the table come first */
+  if(typeof negoRenumberBlocked==='function' && negoRenumberBlocked(c)==='table') return `
+    <div class="m-grab"></div>
+    <div class="m-sheet-title">${i18t('mc_renumber')}</div>
+    <div class="m-sheet-note">${mEsc(i18t('ng_settle_changes_first'))}</div>
+    <button class="m-btn m-btn-quiet" data-m-act="close-sheet">${i18t('act_close')}</button>`;
   let plan = null;
   try{ plan = (typeof negoRenumberPlan==='function') ? negoRenumberPlan(c) : null; }catch(_){ plan=null; }
   const moves = plan && Array.isArray(plan.moves) ? plan.moves.filter(mv=>mv && mv.from!==mv.to) : [];
@@ -1087,8 +1097,10 @@ function mContractAct(k, btn){
   if(k==='edit-locked'){ mCloseSheet(); if(window.toast) toast(i18t('mc_sealed_no_edit'),'warn'); return; }
   /* the true reason: executed (never renumbers), or signed by one party / handed over (fixed until signing restarts) */
   if(k==='renumber-locked'){ mCloseSheet();
-    const why = (c && !mLocked(c) && typeof negoRenumberBlocked==='function' && negoRenumberBlocked(c)==='signed')
-      ? ((typeof negoHandedOver==='function' && negoHandedOver(c)) ? 'ne_handed_over' : 'ne_signed_frozen') : 'mc_never_renumber';
+    const bl = (c && !mLocked(c) && typeof negoRenumberBlocked==='function') ? negoRenumberBlocked(c) : null;
+    const why = bl==='signed'
+      ? ((typeof negoHandedOver==='function' && negoHandedOver(c)) ? 'ne_handed_over' : 'ne_signed_frozen')
+      : bl==='table' ? 'ng_settle_changes_first' : 'mc_never_renumber';
     if(window.toast) toast(i18t(why),'warn'); return; }
 
   if(k==='verify'){
