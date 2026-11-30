@@ -23875,3 +23875,12 @@ Tests: test/f1332-deep-check-r23-jambo-honesty.test.js, red on origin/main 41c82
 - R23-5: the Fill in route carries the rule only when the person typed a sentence (a press with no words answers nobody's words). Other option: always. Undo/extend: drop the `said ?` test in POST /api/ai/fill.
 ## Deep Check: waiting for the owner's decision (round 23)
 - An agent set to "Leave it to me" still prepares its work on the server (and spends on it); only the page hides it. Should "Leave it to me" also stop the preparing? Not changed: it would change what the agents do, not mend a fault.
+## Deep Check round 23 — fresh eyes (separate reviewer, 30 Nov 2026)
+- Fixed FE23-1: the governance rule now also rides the Builder's questions and its section writer (the person's sentence), a read carrying the reader's own plan, and the template recommendation (the person's request).
+- Fixed FE23-2: a blanks list Jambo could not finish was shown as "nothing to propose"; the route now says it was cut short and the Builder tells the reader in that section (both languages).
+- Fixed FE23-3: the Builder's suggestion card counted Jambo's reads ("read 3", "no read"); the count is gone and its two labels retired, and the library tips no longer start "no read —".
+- Fixed FE23-D: an agent the company set to "Leave it to me" no longer prepares work or calls Jambo on the clock or when their round arrives (round, renewals, new paper); a press (Run now, Send back) still runs it. Tests: f1333.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 23, fresh eyes)
+- FE23-D: "Leave it to me" stops the preparing and the spending, not only the showing. Other option: keep preparing on the server and hide it on the page. Undo: remove the 'mine' line at the top of runAgent. A person's own "Leave it to me" still only hides the work for them (what is prepared is shared with colleagues).
+## Deep Check: waiting for the owner's decision (round 23, fresh eyes)
+- Nothing.

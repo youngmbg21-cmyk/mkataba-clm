@@ -10147,7 +10147,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
     }
   };
   const body = scored.map(c => ({ id: c.id, name: c.name, kind: c.kind, counterparty: c.counterparty, value: c.value, status: c.status, expiry: c.expiry || '', clauses: String(c.text || '').slice(0, 6000) }));
-  const prompt = `You advise which existing contract to use as the TEMPLATE for a new one.\n\nToday's date: ${today}\n\nUser request: "${query}"\n\nCandidate contracts, each with full clause text (JSON):\n${JSON.stringify(body)}\n\nJudge fit on: clause structure and completeness for the requested deal type, quality of terms, whether it was executed (Signed is battle-tested), and how close the counterparty/commercial shape is to the request. Rank the top 3 via the recommend_template tool with a one-line reason each.`;
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nYou advise which existing contract to use as the TEMPLATE for a new one.\n\nToday's date: ${today}\n\nUser request: "${query}"\n\nCandidate contracts, each with full clause text (JSON):\n${JSON.stringify(body)}\n\nJudge fit on: clause structure and completeness for the requested deal type, quality of terms, whether it was executed (Signed is battle-tested), and how close the counterparty/commercial shape is to the request. Rank the top 3 via the recommend_template tool with a one-line reason each.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'recommend_template' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'template', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -10723,8 +10723,10 @@ ${String(text)}`;
     // would silently do nothing.
     const fields = (Array.isArray(out.fields) ? out.fields : [])
       .filter(f => f && typeof f.find === 'string' && f.find.length > 0 && f.find.length < 200 && String(text).includes(f.find));
+    /* `truncated` is the FACT beside the notice's sentence (Deep Check round 23, fresh eyes): the Builder asks
+       quietly, so a list cut short read as "no blanks to propose" unless it is told */
     res.json({ fields, note: typeof out.note === 'string' ? out.note : '',
-      dropped: (Array.isArray(out.fields) ? out.fields.length : 0) - fields.length, ...aiNotice(req, resp) });
+      dropped: (Array.isArray(out.fields) ? out.fields.length : 0) - fields.length, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -10757,7 +10759,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
         options: { type: 'array', minItems: 2, maxItems: 4, items: { type: 'string' }, description: 'Two to four short answers a person would pick from, each under 50 characters.' },
         usual: { type: 'integer', description: 'The index of the answer most contracts of this kind use, or -1 if none is usual.' } },
         required: ['question', 'options'] } } }, required: ['questions'] } };
-    const askPrompt = `A drafter is about to have the empty sections of a contract written, governed by ${Ja.adjective} law. They said: "${said}"\n\n`
+    const askPrompt = `${AI_GOVERNANCE_RULE}\n\nA drafter is about to have the empty sections of a contract written, governed by ${Ja.adjective} law. They said: "${said}"\n\n`
       + (secs.length ? `The contract's sections: ${secs.join('; ')}.\n\n` : '')
       + `Ask AT MOST ${SECTION_ASK_MAX} short questions whose answers change the wording of the EMPTY sections, and ONLY where their words do not already answer it. `
       + `Never ask for a name, an address or a figure (those stay blanks). If nothing needs asking, return an empty list.\n\nReturn via the ask_first tool.`;
@@ -10792,7 +10794,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
       note: { type: 'string', description: 'One plain sentence for the reader: a fact you left as a [bracketed] blank, or what you were unsure of. Empty if nothing.' } },
       required: ['text'] },
   };
-  const prompt = `A drafter is writing a new contract, governed by ${J.adjective} law. They described it as: "${said}"\n\n`
+  const prompt = `${AI_GOVERNANCE_RULE}\n\nA drafter is writing a new contract, governed by ${J.adjective} law. They described it as: "${said}"\n\n`
     + `Write the wording of ONE section: "${heading}".` + (intent ? ` It has to settle: ${intent}` : '') + `\n\n`
     + `Rules:\n`
     + `- Contract wording only, in the third person ("the Supplier shall …"). No heading, no number, no commentary.\n`
@@ -11496,7 +11498,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
       }, required: ['title', 'stake', 'status'] } },
     }, required: ['regions'] } };
   const mine = side === 'theirs' ? 'the other party' : 'our side (the party using this system)';
-  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}\n\nCONTRACT:\n${aiDocText(req, text)}`;
+  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'break_down' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -29315,6 +29317,9 @@ function agentCfg(k) {
    signing never go past Ask me first. */
 const AGENT_LEVELS = ['auto', 'ask', 'mine'];
 const AGENT_AUTO_OK = ['link'];
+/* the agents whose run prepares work with Jambo, and the triggers nobody pressed (runAgent's 'mine' hold) */
+const AGENT_MINE_HOLDS = ['round', 'renew', 'paper'];
+const AGENT_UNPRESSED = ['schedule', 'event'];
 function agentLevel(k) {
   const v = String(agentCfg(k).level || '');
   if (v === 'auto' && !AGENT_AUTO_OK.includes(k)) return 'ask';
@@ -29372,6 +29377,12 @@ const _agentBusy = new Set();
    agent at a time per SUBJECT (the whole book, or one contract for the round),
    so a Run now pressed during the scheduled run is told it is already going. */
 async function runAgent(k, trigger, who, fn, { subject = '' } = {}) {
+  /* "LEAVE IT TO ME" PREPARES NOTHING AND SPENDS NOTHING (Deep Check round 23, fresh eyes, 30 Nov 2026; flow
+     rule 7: spending only on a press): an agent the company set to 'mine' is not run by the clock nor by an
+     event — no row, no AI call, nothing kept for the page to hide. A person's press (Run now, Send back) still
+     runs it. Only the agents that prepare with Jambo (AGENT_MINE_HOLDS); the ones that only watch and tell keep
+     telling. */
+  if (AGENT_MINE_HOLDS.includes(k) && AGENT_UNPRESSED.includes(trigger) && agentLevel(k) === 'mine') return { mine: true };
   const busyKey = k + ':' + (subject || '*');
   if (_agentBusy.has(busyKey)) return { busy: true };
   _agentBusy.add(busyKey);

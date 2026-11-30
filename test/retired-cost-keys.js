@@ -10,5 +10,7 @@ const RETIRED_COST_KEYS = new Set(['int_lens_scan_free', 'int_lens_why_cost', 'c
   'rd_calls_one', 'rd_calls_other', 'rdn_spent', 'rd_facts_calls', 'bd_cost_call', 'pd_ff_wait_cost', 'hb_bs_cost', 'jb_read_cost',
   'hb_pre_free', 'cn2_free', 'int_whatif_cost',
   /* the dollars under a chat answer and the Import panel's spend line (owner, 24 Nov 2026) */
-  'ai_deep_line_cost', 'mig_side_spent']);
+  'ai_deep_line_cost', 'mig_side_spent',
+  /* the Builder's card counted Jambo's reads ("read 3", "no read"; Deep Check round 23, fresh eyes) */
+  'tb_pb_no_read_short', 'tb_pb_read_n']);
 module.exports = { RETIRED_COST_KEYS };

@@ -1446,6 +1446,9 @@ async function tbBlanksRun(k, text) {
                    type: TB_BLANK_TYPE[f.type] || 'short_text', opts: Array.isArray(f.opts) ? f.opts : [],
                    required: !!f.required, maps: String(f.maps || ''), find: String(f.find) }));
     if (rows.length) { _tb.proposed = (_tb.proposed || []).concat(rows); tbPaint(); }
+    /* A LIST CUT SHORT IS SAID (Deep Check round 23, fresh eyes): Jambo ran out of room, so some blanks may be
+       missing — never the silence that means "nothing to propose" */
+    if (d && d.truncated) { tbTurn(k, { who: 'ai', text: i18t('tb_blanks_cut'), tone: 'amber' }); tbPaintRail(); }
   } catch (e) {
     /* AN EMPTY ANSWER IS ORDINARY; A REFUSAL IS A FACT (the same repair). A
        blank nobody proposed is the ordinary case and is still silent — that is
@@ -2232,8 +2235,7 @@ function tbTurnHtml(t, i, sec) {
       ${a.applied ? `<div class="av"><span class="ok">✓ ${i18t('tb_applied')}</span>${tbUndoable(a) ? `<button type="button" data-tb-undo="${sec.k}:${i}">${i18t('tb_undo')}</button>` : ''}</div>` : `<div class="av">
         <button type="button" class="p" data-tb-use="${sec.k}:${i}">${i18t('tb_pb_apply')}</button>
         <button type="button" data-tb-discard="${sec.k}:${i}">${i18t('tb_discard')}</button>
-        <button type="button" data-tb-refine="${sec.k}:${i}">${i18t('tb_pb_refine')}</button>
-        <span class="cost">${a.free ? i18t('tb_pb_no_read_short') : i18t('tb_pb_read_n', { n: a.read || _tb.reads })}</span></div>`}
+        <button type="button" data-tb-refine="${sec.k}:${i}">${i18t('tb_pb_refine')}</button></div>`}
     </div></div>`;
 }
 /* Proposed blanks sit under the receipt they came from and on the Blanks tab,
