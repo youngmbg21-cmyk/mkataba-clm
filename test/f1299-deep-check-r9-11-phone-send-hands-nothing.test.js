@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9 — R9-11 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-11-phone-send-hands-nothing.test.js
+/* DEEP CHECK ROUND 9 — R9-11 (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-r9-11-phone-send-hands-nothing.test.js
    THE PROMISE: every step starts the next (Flow rule 4) and the phone reads as the desktop: a send that reached them
    makes it their move, and the version "as it went out" is on the list (the Send screen's handOver).
    THE FAULT: the phone's share sheet (mShareCreate) only moves the contract out of Draft: no negoHandOver, no

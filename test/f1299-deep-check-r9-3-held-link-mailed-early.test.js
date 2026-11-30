@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9 — R9-3 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-3-held-link-mailed-early.test.js
+/* DEEP CHECK ROUND 9 — R9-3 (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-r9-3-held-link-mailed-early.test.js
    THE PROMISE: a signing link whose turn has not come is made but NOT delivered — "Emailing it now would invite a
    signature the respond route is going to refuse"; it goes when the signer before them finishes.
    THE FAULT: two other doors mail it anyway: the Shares row's Resend (POST /api/shares/:token/resend) and the
@@ -6,7 +6,7 @@
    for you" with a link that opens on a holding page while our signatory has not signed. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 9 — R9-7 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-7-trail-names-wrong-kind.test.js
+/* DEEP CHECK ROUND 9 — R9-7 (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-r9-7-trail-names-wrong-kind.test.js
    THE PROMISE: the History line says what was sent ("When did we send this to them, and who sent it?").
    THE FAULT: the route's own line knows three kinds — Signing, Read-only, everything else "Negotiation". A status
    page link (which carries no contract) and an adviser's link are written as "Negotiation link … sent". */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

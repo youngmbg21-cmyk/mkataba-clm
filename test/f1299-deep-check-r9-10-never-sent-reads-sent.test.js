@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9 — R9-10 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-10-never-sent-reads-sent.test.js
+/* DEEP CHECK ROUND 9 — R9-10 (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-r9-10-never-sent-reads-sent.test.js
    THE PROMISE: "sent" must mean sent — a link whose email never left (waiting in the outbox, refused by the provider,
    held for its signer's turn) is never called sent.
    THE FAULT: the server's own reading of a link (shareState) calls every link nobody has opened 'sent', sent_at or not,
@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail({ mode: 'refuse' })); });
 after(async () => { await h.stop(); });

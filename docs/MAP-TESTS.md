@@ -30,6 +30,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - Tell Jambo the change (23 Nov 2026): f1187 (1–7); dossier-and-amend-ls-verify 2 (the pop-up first), 2b (steps in order), 8a–8f (the Jambo way, a stand-in answer); re-pointed in place menu-and-amend 5b (the manual link), round5-new-look 7 (`pdAmendOpen(id,{manual:true})`).
 
 ## THE UPLOAD
+- (29 Nov 2026) f1298-a-link-spelled-name-shows-as-words (red at the parent, 3 of 3): a list page and one record arrive with "%20" names shown as words, a lone % kept; the save puts the stored spelling back unless renamed; other routes untouched.
 - f257, f286, f233, f366, f370, f679, f707, upload-party, upload-structure, pdf-structure, draft-upload-glance verify.
 
 - The drop card is a pop-up (28 Oct 2026): f707 1b and f679 5e re-pointed; draft-upload-glance (1a, 1a2, section 4 through `card()`, 7a in the dialog), land-on-it 3a, menu-and-amend 2h2/2m, home-page 8, overview-tab 4 (moved to the pop-up, not lost) and 5 (Discover above the facts, no drop, no Ask me); handbook 2.2 and 0.6 pictures re-taken.
@@ -54,7 +55,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - test/f1021-a-tag-reply-reaches-a-person.test.js: a tag of the other side's person carries the tagger as reply address.
 - A refused round send keeps no "Sent to you" copy (22 Oct 2026): f858 (red at the parent 1, 2).
 - f205, f206.
-- Deep Check round 9 (29 Nov 2026): test/f1298-deep-check-r9-*.test.js, fe-r9-*, fe2-r9-* — one History line a send (the route's, the page adds the same words), no round onto an expired link, no reminder for a held signing link or a deal that is over, a reminder stamped only once it went, a Word send needs an address, a send about no stored contract refused, extra people and links that never went never called sent, the first-send fold undone on a refusal, the phone hands the turn over, the reminder names only what their link carries, hand-over letters by code name, the firmer chase only after a first letter that left (chaseMailedAt, the route's, kept on save).
+- Deep Check round 9 (29 Nov 2026): test/f1299-deep-check-r9-*.test.js, fe-r9-*, fe2-r9-* — one History line a send (the route's, the page adds the same words), no round onto an expired link, no reminder for a held signing link or a deal that is over, a reminder stamped only once it went, a Word send needs an address, a send about no stored contract refused, extra people and links that never went never called sent, the first-send fold undone on a refusal, the phone hands the turn over, the reminder names only what their link carries, hand-over letters by code name, the firmer chase only after a first letter that left (chaseMailedAt, the route's, kept on save).
 
 ## ONE PROPOSAL ON THE TABLE
 - f207, f208, settled-ask-reopen-verify.

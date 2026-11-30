@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9, FRESH EYES ON THE FIXES (29 Nov 2026). Run: node --test test/f1298-deep-check-fe2-r9-signing-links-said-twice.test.js
+/* DEEP CHECK ROUND 9, FRESH EYES ON THE FIXES (29 Nov 2026). Run: node --test test/f1299-deep-check-fe2-r9-signing-links-said-twice.test.js
    THE FIX (R9-1): POST /api/shares now writes ONE History line for EVERY send (the two-minute skip is gone) and returns
    it as `trailLine`, so the page adds those exact words and the append-only merge keeps one line a send.
    THE FAULT: two page doors still write a line of their own on top of the route's, so one send is said twice.
@@ -9,7 +9,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

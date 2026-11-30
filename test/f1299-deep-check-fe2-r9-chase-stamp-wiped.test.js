@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9, FRESH EYES ON THE FIXES (29 Nov 2026). Run: node --test test/f1298-deep-check-fe2-r9-chase-stamp-wiped.test.js
+/* DEEP CHECK ROUND 9, FRESH EYES ON THE FIXES (29 Nov 2026). Run: node --test test/f1299-deep-check-fe2-r9-chase-stamp-wiped.test.js
    THE FIX (R9-15): the chase route stamps the duty `chaseMailedAt` once the provider took the first letter, and only
    that stamp lets the firmer second letter go ("We wrote to you on …").
    THE FAULT: the stamp is written into the stored JSON without moving the contract's version, and the contract PUT
@@ -7,7 +7,7 @@
    PUT lets a page write `chaseMailedAt` itself, so the firmer letter's "We wrote to you on" is again the browser's word. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

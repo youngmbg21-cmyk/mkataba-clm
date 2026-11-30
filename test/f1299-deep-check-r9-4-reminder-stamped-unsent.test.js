@@ -1,10 +1,10 @@
-/* DEEP CHECK ROUND 9 — R9-4 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-4-reminder-stamped-unsent.test.js
+/* DEEP CHECK ROUND 9 — R9-4 (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-r9-4-reminder-stamped-unsent.test.js
    THE PROMISE: "sent" means sent — `reminded_at` "means a reminder went" (runShareNudges' own words).
    THE FAULT: the overnight reminder does not wait for the provider: it stamps reminded_at whatever happened, so a
    refused reminder is recorded as gone and never tried again. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

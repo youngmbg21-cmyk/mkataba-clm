@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9 — R9-9 (found and FIXED 29 Nov 2026, "Deep Check: fix round 9"; the fold is held — undone on a refusal, said once it reached them). Run: node --test test/f1298-deep-check-r9-9-fold-before-refused-send.test.js
+/* DEEP CHECK ROUND 9 — R9-9 (found and FIXED 29 Nov 2026, "Deep Check: fix round 9"; the fold is held — undone on a refusal, said once it reached them). Run: node --test test/f1299-deep-check-r9-9-fold-before-refused-send.test.js
    THE PROMISE: our own paper goes out clean the FIRST time — our fixes are folded into the wording "before it was
    sent" (negoFoldOwnFirstSend's own History line); "a send that throws moves nothing" (D1).
    THE FAULT: the Send screen folds and saves BEFORE it asks the route, and nothing puts it back when the route refuses

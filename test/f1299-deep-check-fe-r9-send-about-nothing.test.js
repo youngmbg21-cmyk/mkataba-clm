@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9, FRESH EYES (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-fe-r9-send-about-nothing.test.js
+/* DEEP CHECK ROUND 9, FRESH EYES (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-fe-r9-send-about-nothing.test.js
    THE PROMISE: the server is the wall — a send is asked the same checks the page asks, off the STORED contract, and
    leaves a History line the server writes. The page only ever sends a contract that exists.
    THE FAULT: POST /api/shares asks every wall only `if (shareId)` / `if (rvStored)`. A body whose payload names no
@@ -7,7 +7,7 @@
    under our company's name ("… has sent you <any name>") to any address, with no line on any record. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

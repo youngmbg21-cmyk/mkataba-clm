@@ -1610,6 +1610,13 @@ async function saveContract(c){
   /* _reach is the server's reading of whether the other side can still answer
      (srvReach) — read off the links, never the record. */
   delete payload._reach;
+  /* THE NAME IT WAS STORED WITH GOES BACK (js/api.js, contractNameShow): the screen shows a link-spelled name as words;
+     unless the person renamed it, the save carries the stored spelling, so nothing is rewritten by being shown */
+  if(typeof payload._nameStored==='string'){
+    const decode=(typeof window!=='undefined'&&typeof window.contractNameDecoded==='function')?window.contractNameDecoded:(x=>x);
+    if(payload.name===decode(payload._nameStored)) payload.name=payload._nameStored;
+  }
+  delete payload._nameStored;
   /* ONE SITTING'S MARKS ARE NEVER THE RECORD (26 Sep 2026, the overnight
      clean-up): the fetched notes and their "already fetched" flags, and the two
      in-flight flags. Stored, the next sitting skipped its fetch and a check

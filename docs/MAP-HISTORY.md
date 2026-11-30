@@ -41876,3 +41876,13 @@ Measured: every r8 and fe-r8 test red at 690f72b (main before the round); fe2-r8
 - R9-16: a send names a contract this server holds (old tests sending about made-up ids re-pointed to seeded MK-A2). R9-6: Word needs an address. R9-2: no round onto an expired standing link (a quiet catch-up passes). R9-13: hand-over letters via srvTheirNameOf.
 - CLAUDE.md is past its 97 KB stop (101 KB), so this round added no lines there; the story and tests live here and in MAP-TESTS.
 Measured: every r9 and fe-r9 test red at 71e6ca9 (main before the round); fe2-r9 tests red on the first cut of the fixes.
+
+## THE UPLOAD — an old link-spelled name is shown as words (owner, 29 Nov 2026: "Yes, show them cleaned")
+Contracts filed before fileTitleOf (3 Oct 2026) can carry their file's link spelling — "17.04.01%20BPS…". The owner
+ruled: show them cleaned, keep the stored name as it is. One door in: api() reads every contract that arrives (a list
+page or one record) through contractNameShow — decoded where it decodes, `_nameStored` keeps the spelling (transport,
+never the record). One door out: persist() puts the stored spelling back unless the person renamed it, so being shown
+never rewrites a name (and a signed contract's frozen name is never "changed" by a save). Underscores and extensions
+are not touched here — that is fileTitleOf's job at the moment a file becomes a name. LEFT AS IT IS, said to the
+owner: words the SERVER writes itself (emails, Jambo's answers, the search box's results) still print the stored
+spelling — those are written in many places on the server and were not part of "on screen".

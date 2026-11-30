@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9 — R9-8 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-8-extra-people-said-sent.test.js
+/* DEEP CHECK ROUND 9 — R9-8 (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-r9-8-extra-people-said-sent.test.js
    THE PROMISE: "sent" must mean sent — the History and the toast say sent only when something left (D1, 9 Oct 2026).
    THE FAULT: the Send screen's extra people (shareSendExtras: "+ more people" ticked beside the first) are counted
    "sent" and written "Sent to X via email" whenever the route answers, whatever the email did: queued in the outbox,

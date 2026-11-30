@@ -1,11 +1,11 @@
-/* DEEP CHECK ROUND 9 — R9-5 (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-r9-5-resend-no-history.test.js
+/* DEEP CHECK ROUND 9 — R9-5 (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-r9-5-resend-no-history.test.js
    THE PROMISE: every act leaves a record the server writes (Flow rule 8); a reminder is a send ("A REMINDER IS A
    SEND", the route's own words) — "when did we chase them?" is answered in History.
    THE FAULT: the Shares row's Resend (POST /api/shares/:token/resend) mails the other side and writes nothing on the
    contract's trail; the page's press writes nothing either. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

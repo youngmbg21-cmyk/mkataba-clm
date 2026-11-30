@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9, FRESH EYES (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-fe-r9-resend-deal-over.test.js
+/* DEEP CHECK ROUND 9, FRESH EYES (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-fe-r9-resend-deal-over.test.js
    THE PROMISE: a reminder is a send, and "a reminder about a deal that is over is not sent" — the overnight nudge
    (runShareNudges) asks the STORED contract and skips one that is signed, declined, archived or held.
    THE FAULT: the Shares row's Resend (POST /api/shares/:token/resend) asks only the hold and the desk, and both are
@@ -6,7 +6,7 @@
    the other side "Reminder: … is waiting for your response" with a live link. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

@@ -23399,7 +23399,7 @@ Not proved: typed "fill in" on a signed contract (pdFillGo asks no pd2Sealed); a
 - Re-pointed: f580 (1) (the page's copy over stored words is not sealed), f72, f55, f1288 fe2 (Send again mails the record's people, with this server's address).
 - Left as is, said to the owner: on a paper built from a template the sealed words are still the page's drawing (now checked and fingerprinted by the server); an unlinked or re-filed signed paper is refused, so a signed paper filed under the wrong agreement needs an admin to fix it by hand.
 ## Deep Check round 9 — found, not yet fixed (29 Nov 2026, The Send screen)
-Each has a test that fails on today's code (test/f1298-deep-check-r9-*, fe-r9-*). Fixes wait for "Deep Check: fix round 9".
+Each has a test that fails on today's code (test/f1299-deep-check-r9-*, fe-r9-*). Fixes wait for "Deep Check: fix round 9".
 - R9-1 (Medium): POST /api/shares skips its trail line when any Shared line is under 2 minutes old; the page writes its own after the route. Fix: the route writes every send's line; the page adds the very same line. (r9-1-second-send-no-history)
 - R9-2 (Serious): PUT /api/shares/:token/payload never asks shareExpired. Fix: refuse a round onto an expired link. (r9-2-round-onto-expired-link)
 - R9-3 (Medium): /resend and runShareNudges mail a signing link held for its turn. Fix: both ask signerTurn first. (r9-3-held-link-mailed-early)
@@ -23441,3 +23441,8 @@ Each has a test that fails on today's code (test/f1298-deep-check-r9-*, fe-r9-*)
 - R9-14: Resend refused on a signed, declined, archived or held deal (undo: remove srvNudgeRefusal from the resend route).
 ## Deep Check: waiting for the owner's decision (round 9)
 - R9-15 page half: write "Chased" on a duty only once its email left? Today it is written whatever the mail does (f255, owner-asked 29 Aug 2026); left as is because changing it reverses that rule. History now also says whether the email went.
+
+- Fixed (29 Nov 2026, owner: "Yes, show them cleaned"): contracts filed before file names were cleaned still showed
+  web-link spelling ("Supply%20Agreement") on every screen. They are now shown as words wherever a contract arrives in
+  the app, and the stored name is never rewritten — the save puts its original spelling back unless someone renamed
+  it. Emails and Jambo's own answers, which the server writes, still use the stored spelling (told to the owner).

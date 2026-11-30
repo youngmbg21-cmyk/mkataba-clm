@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9, FRESH EYES (found 29 Nov 2026, not fixed). Run: node --test test/f1298-deep-check-fe-r9-chase-said-unsent.test.js
+/* DEEP CHECK ROUND 9, FRESH EYES (found 29 Nov 2026, not fixed). Run: node --test test/f1299-deep-check-fe-r9-chase-said-unsent.test.js
    THE PROMISE: "sent" means sent — a record, History line or count says a message went only when the provider took
    it; every send leaves a History line the SERVER writes (flow rule 8); and the firmer second chase quotes the day we
    first wrote, which must be a day a letter really left.
@@ -11,7 +11,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });

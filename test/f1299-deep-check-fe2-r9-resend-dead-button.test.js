@@ -1,4 +1,4 @@
-/* DEEP CHECK ROUND 9, FRESH EYES ON THE FIXES (29 Nov 2026). Run: node --test test/f1298-deep-check-fe2-r9-resend-dead-button.test.js
+/* DEEP CHECK ROUND 9, FRESH EYES ON THE FIXES (29 Nov 2026). Run: node --test test/f1299-deep-check-fe2-r9-resend-dead-button.test.js
    THE FIX (R9-14): POST /api/shares/:token/resend now refuses (409) on a deal that is over — signed, declined,
    archived — asking srvNudgeRefusal.
    THE FAULT (half fixed): the Shares row still draws Resend as a live button on those deals. Its grey asks only the
@@ -7,7 +7,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const S = require('./f1298-deep-check-r9-steps');
+const S = require('./f1299-deep-check-r9-steps');
 let h, W;
 before(async () => { ({ h, W } = await S.worldMail()); });
 after(async () => { await h.stop(); });
