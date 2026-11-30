@@ -246,23 +246,17 @@ function negoNumberingNoticeHtml(c, opts = {}){
   if (!gaps.length && !broken.length) return '';
   if (!gaps.length) return negoBrokenRefsOnlyHtml(c, broken, opts);
   const locked = window.negoNumberingLocked ? !!negoNumberingLocked(c) : false;
+  /* the reader's language (Deep Check R30-4): every sentence of the notice from the books */
   const list = ns => ns.length === 1 ? ns[0]
-    : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1];
+    : i18t('ng_list_and', { a: ns.slice(0, -1).join(', '), b: ns[ns.length - 1] });
   const nums = gaps.map(g => g.num);
-  const what = `<b>Clause${gaps.length === 1 ? '' : 's'} ${_ne(list(nums))} `
-    + `${gaps.length === 1 ? 'was' : 'were'} deleted, and the numbering was not closed up.</b>`;
+  const what = `<b>${i18tn('ng_gap_deleted', gaps.length, { nums: _ne(list(nums)) })}</b>`;
   /* The run is spelled out only where there is one gap to spell out. Four gaps
      produce four "x is followed by y" clauses that nobody reads, and the
      numbers above already say which clauses are missing. */
   const run = (gaps.length === 1 && gaps[0].before && gaps[0].after)
-    ? ` ${_ne(gaps[0].before)} is followed by ${_ne(gaps[0].after)}.` : '';
-  const why = locked
-    ? 'This contract is executed, so its numbering is final. Any amendment to it — '
-      + 'and anyone reading the two documents together — cites these clauses by the '
-      + 'numbers they carry here, so the gap stays exactly where it is.'
-    : 'Numbers are printed exactly as the document carries them, so nothing else moved '
-      + 'and no reference to another clause was repointed. Renumbering is a separate, '
-      + 'deliberate act — and once this contract is signed its numbering is final.';
+    ? ' ' + i18t('ng_gap_run', { a: _ne(gaps[0].before), b: _ne(gaps[0].after) }) : '';
+  const why = i18t(locked ? 'ng_gap_why_locked' : 'ng_gap_why_open');
   /* Two clicks to close the gap: this one, then the preview's confirm.
      GREY WHEN THE PLAN WOULD MOVE NOTHING, with the reason on hover — the door
      asked only "are there gaps", while negoRenumberOpen behind it asks the
@@ -303,10 +297,9 @@ function negoBrokenRefsLine(broken){
   if (!broken || !broken.length) return '';
   const one = broken.length === 1;
   const where = broken.slice(0, 3)
-    .map(b => b.fromNum ? `Clause ${_ne(b.fromNum)}` : 'another clause');
-  const more = broken.length > 3 ? ` and ${broken.length - 3} more` : '';
-  return ` <b>${where.join(', ')}${more} still refer${one ? 's' : ''} to `
-    + `${one ? 'it' : 'clauses that were deleted'}.</b>`;
+    .map(b => b.fromNum ? i18t('ng_ref_clause', { n: _ne(b.fromNum) }) : i18t('ng_ref_another')).join(', ');
+  const said = broken.length > 3 ? i18t('ng_refs_and_more', { list: where, n: broken.length - 3 }) : where;
+  return ` <b>${i18tn('ng_refs_still', one ? 1 : broken.length, { where: said })}</b>`;
 }
 
 /* The same fact when there is no gap left to report it against — after a
@@ -314,19 +307,14 @@ function negoBrokenRefsLine(broken){
 function negoBrokenRefsOnlyHtml(c, broken, opts = {}){
   const locked = window.negoNumberingLocked ? !!negoNumberingLocked(c) : false;
   const what = broken.slice(0, 3).map(b =>
-    `<b>${_ne(b.fromLabel || ('Clause ' + b.fromNum))} refers to Clause ${_ne(b.num)}, `
-    + `which was deleted.</b>`).join(' ');
-  const more = broken.length > 3 ? ` And ${broken.length - 3} more.` : '';
+    `<b>${i18t('ng_ref_to_deleted', { from: _ne(b.fromLabel || i18t('ng_ref_clause', { n: b.fromNum })), num: _ne(b.num) })}</b>`).join(' ');
+  const more = broken.length > 3 ? ' ' + i18t('ng_refs_more_sentence', { n: broken.length - 3 }) : '';
   /* ADVISORY, AND SAYS SO. The reader either revises the referring clause — an
      ordinary tracked change the other side sees and rules on — or leaves it,
      because a reference to a deleted clause is sometimes exactly what the
      parties meant to leave. Nothing here rewrites legal wording to tidy up a
      warning. */
-  const why = locked
-    ? 'This contract is executed, so nothing here can be changed. Noted so that anyone '
-      + 'reading it knows the reference is to a clause the signed document does not carry.'
-    : 'Nothing has been changed for you. Revising the sentence is a drafting decision — '
-      + 'file it as a change like any other, so the other side sees it and rules on it.';
+  const why = i18t(locked ? 'ng_refs_why_locked' : 'ng_refs_why_open');
   return `<div class="nego-gaps" id="${_ne(opts.noticeId || 'nego-gaps')}" data-locked="${locked ? '1' : '0'}"
       data-gaps="0" data-brokenrefs="${broken.length}" role="status">
     <span class="mark" aria-hidden="true">${locked ? '§' : '!'}</span>
@@ -717,14 +705,12 @@ function negoRenumberPreviewHtml(c, plan){
     .reduce((a, u) => a + (u.count || 1), 0);
   const leftAlone = (dangling.length || unreachable) ? `
     <div class="text-[11px] font-700 text-ink/70 mt-3 mb-1">${i18t('ng_will_not_be_touched')}</div>
-    ${dangling.map(u => `<div class="text-[11.5px] text-ink/60 py-0.5" data-renum-untouched="dangling">“${_ne(u.refText)}” — unresolvable: no clause here carries ${_ne(u.num)}, so it is left exactly as written.</div>`).join('')}
-    ${unreachable ? `<div class="text-[11.5px] text-ink/60 py-0.5" data-renum-untouched="formatting">${unreachable} reference${unreachable === 1 ? '' : 's'} sit${unreachable === 1 ? 's' : ''} across formatting and cannot be rewritten safely — left as ${unreachable === 1 ? 'it is' : 'they are'}.</div>` : ''}` : '';
+    ${dangling.map(u => `<div class="text-[11.5px] text-ink/60 py-0.5" data-renum-untouched="dangling">${i18t('ng_renum_dangling', { ref: _ne(u.refText), num: _ne(u.num) })}</div>`).join('')}
+    ${unreachable ? `<div class="text-[11.5px] text-ink/60 py-0.5" data-renum-untouched="formatting">${i18tn('ng_renum_formatting', unreachable, { n: unreachable })}</div>` : ''}` : '';
   return `<div class="p-6" style="max-width:640px" id="renum-preview">
     <h3 class="font-serif font-600 text-lg text-ink mb-1">${i18t('ng_renumber_clauses')}</h3>
-    <p class="text-xs text-ink/60 mb-3">The gaps close, and nothing else moves: every clause keeps its identity, every
-      cross-reference below is repointed to keep citing the same clause, and no other wording changes.
-      Nothing is written until you confirm.</p>
-    <div class="text-[11px] font-700 text-ink/70 mb-1">Headings — ${plan.headings.length}</div>
+    <p class="text-xs text-ink/60 mb-3">${i18t('ng_renum_lead')}</p>
+    <div class="text-[11px] font-700 text-ink/70 mb-1">${i18t('ng_renum_headings', { n: plan.headings.length })}</div>
     <div class="max-h-52 overflow-y-auto pr-1">${hRows}</div>
     <div class="text-[11px] font-700 text-ink/70 mt-3 mb-1">${i18t('ng_refs_repointed',{n:plan.refs.length})}</div>
     ${plan.refs.length ? `<div class="max-h-36 overflow-y-auto pr-1">${refRows}</div>`
@@ -775,8 +761,9 @@ function negoRenumberOpen(cId){
       return;
     }
     if (window.persist) persist(c);
-    if (window.toast) toast(`Renumbered ${applied.headings.length} clause${applied.headings.length === 1 ? '' : 's'}`
-      + (applied.refs.length ? ` and repointed ${applied.refs.length} cross-reference${applied.refs.length === 1 ? '' : 's'}` : ''));
+    /* SAID, in the reader's language (Deep Check R30-4): a bare toast printed nothing; the phone's own words */
+    if (window.toast) toast(i18tn('mc_renumbered', applied.headings.length, { n: applied.headings.length })
+      + (applied.refs.length ? ' · ' + i18tn('ng_renumbered_refs', applied.refs.length, { n: applied.refs.length }) : ''), 'ok');
     /* Repaint whichever surface the reader is on — the room if it is open,
        the workspace behind it either way. */
     let painted = false;

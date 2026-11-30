@@ -88,8 +88,9 @@ describe('f1346 round 30, the server: days and private notes', () => {
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const fnBody = (src, name) => { const i = src.search(new RegExp('(async )?function ' + name + '\\(')); if (i < 0) return ''; return src.slice(i, src.indexOf('\n}', i) + 2); };
 const NGV = R('js/views/negotiation.js');
-/* what is left once every book word («key») and every tag is taken out: no English word may remain */
-const english = html => String(html).replace(/«[^»]*»/g, ' ').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').match(/[A-Za-z]{3,}/g) || [];
+/* what is left once every book word («key», nested too) and every tag is taken out: no English word may remain */
+const unbook = h => { let s = String(h), was; do { was = s; s = s.replace(/«[^«»]*»/g, ' '); } while (s !== was); return s; };
+const english = html => unbook(html).replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').match(/[A-Za-z]{3,}/g) || [];
 function stage(extra = {}) {
   const toasts = [];
   const ctx = { _ne: s => String(s == null ? '' : s), _nea: s => String(s == null ? '' : s),
