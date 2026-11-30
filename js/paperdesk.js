@@ -10715,12 +10715,23 @@ function pd2DetailsHtml(c, D){
   const E = _pdE, T = _pdT, may = (typeof window.mayActOn !== 'function') || window.mayActOn(c);
   /* the ONE reading of what is owed (detailsOf): the record's own details and the paper's blanks alike */
   let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ d = null; }
-  const open = d && d.live ? d.items.filter(x => x && x.open) : [];
+  let open = d && d.live ? d.items.filter(x => x && x.open) : [];
   if (!open.length) return '';
+  /* THE PAPER'S BLANKS WAIT FOR THE NEGOTIATION (owner, 30 Nov 2026: "should we have the fill in appear only after the
+     negotiation has been complete? currently it is a lot of noise on the tab" — "build it"): while a change is open Fill in
+     is held (pd2FillHeldWhy 'open'), so the paper's blanks are ONE quiet line, no buttons; the deal's own details (party,
+     value, start day, an NDA's two facts — not words on the paper) stay rows with their Fill in. Settled, the list is back. */
+  let held = ''; try { held = pd2FillHeldWhy(c); } catch (_){ held = ''; }
+  const onPaper = x => x.kind !== 'kt' && x.kind !== 'nda';
+  const waits = held === 'open' ? open.filter(onPaper).length : 0;
+  if (waits) open = open.filter(x => !onPaper(x));
+  const wait = waits ? `<div class="pd2-fd-h"><b>${E(T('pd2_dx_head'))}</b><span>${E(_pdTn('pd2_dx_after', waits, { n: waits }))}</span></div><p class="pd2-fd-wait">${E(T('pd2_dx_after_w'))}</p>` : '';
+  if (waits && !open.length) return `<section class="pd2-fd is-details is-waiting" data-pd2-details>${wait}</section>`;
   const rows = open.slice(0, 6).map(b => { let q = null; try { q = b.kind === 'blank' || b.kind === 'tplf' ? pd2BlankQuote(c, b.key) : null; } catch (_){ q = null; }
     const said = q ? `${q.n ? '§ ' + q.n + ' · ' : ''}“${q.cutA ? '…' : ''}${q.a} ___ ${q.b}${q.cutB ? '…' : ''}”` : '';
     return `<div class="pd2-fd-row"><span class="pd2-fd-w"><b>${E(String(b.label || b.key))}</b>${said ? `<span class="pd2-fd-q">${E(said)}</span>` : ''}</span>${may ? `<button type="button" class="ui-link" data-pd-fill-key="${E(b.key)}">${E(T('pd2_fill'))}</button>` : ''}</div>`; }).join('');
   const more = open.length > 6 ? `<p class="pd2-fd-all">${E(_pdTn('pd2_dx_more', open.length - 6, { n: open.length - 6 }))}</p>` : '';
+  if (waits) return `<section class="pd2-fd is-details is-waiting" data-pd2-details>${wait}${rows}${more}</section>`;
   return `<section class="pd2-fd is-details" data-pd2-details><div class="pd2-fd-h"><b>${E(T('pd2_dx_head'))}</b><span class="pd2-badge is-amber"><i aria-hidden="true"></i>${E(_pdTn('pd2_dx_left', open.length, { n: open.length }))}</span></div>${rows}${more}</section>`;
 }
 function pd2CheckedHtml(c, D){
