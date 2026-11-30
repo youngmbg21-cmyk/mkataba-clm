@@ -78,7 +78,7 @@ const { isWorkingId, contractRef, signRouteOf, handoverOf, handoverActive,
   handoverReminderKey, handoverStillLiveDue, handoverDays, HANDOVER_FROZEN,
   HANDOVER_LIVE_DAYS, SIGNED_VIA, outsideFileIds, outsideBlanksIn, outsideCompare, ohAgreedLines } = require('../js/outside.js');
 /* WHO DOES WHAT (owner, 22 Nov 2026): the one reading both sides tick — the same file the browser loads */
-const { dutyPayload, dutyTickRefusal, dutyTickSet, dutyReading } = require('../js/dealduties.js');
+const { dutyPayload, dutyTickRefusal, dutyTickSet, dutyReading, DUTY_THEIRS_RE } = require('../js/dealduties.js');
 const NB = require('../js/notebook.js');   // the notebook's cutter and status, both hosts
 const { WALK_TOOL_DESC, WALK_TOOL_SCHEMA, AI_WALK_RULE, WALK_SHOWN_NOTE, walkPlanClean, walkSummary, chartAsked } = require('../js/walkplan.js');   // WALK ME THROUGH IT: the lesson's plan, checked the same on both hosts (owner, 26 Nov 2026)
 /* Look a string up in a specific language rather than "the current" one: there
@@ -5913,11 +5913,11 @@ const DUTY_SAY = {
   open: 'This clause is still being argued in Redlines. It can be ticked once it is settled.',
   side: 'That side cannot answer here.',
 };
-function srvDutyAnswer(c, key, side, answer, who) {
-  const why = dutyTickRefusal(c, key, side);
+function srvDutyAnswer(c, key, side, answer, who, o) {
+  const why = dutyTickRefusal(c, key, side, o);
   if (why) return { status: 409, error: DUTY_SAY[why] || DUTY_SAY.gone };
   const map = dutyTickSet(c, key, side, answer, now());
-  const row = dutyReading(c).rows.find(r => r.key === key) || {};
+  const row = dutyReading(c, o).rows.find(r => r.key === key) || {};
   const words = answer === 'yes' ? 'Agreed the reading' : answer === 'no' ? 'Said it is not how they read it' : 'Took back their answer';
   const line = { at: now(), user: who, action: 'Who does what', detail: `${words}: ${String(row.desc || '').slice(0, 120)}${row.clause ? ` (§ ${row.clause})` : ''}` };
   const next = { ...c, audit: (Array.isArray(c.audit) ? c.audit : []).concat([line]) };
@@ -24618,13 +24618,23 @@ function setMessageDone(contractId, mid, on, by, scope) {
   const row = db.prepare('SELECT * FROM share_messages WHERE id=? AND contract_id=?').get(Number(mid), contractId);
   if (!row) return null;
   /* a team note is answered only by a link of its own party (scope), never from our seat (no scope) */
-  if (row.side === MSG_SIDE_THEIR_TEAM && !(scope && String(row.party_id || scope.firstPartyId || '') === String(scope.partyId || ''))) return null;
+  if (row.side === MSG_SIDE_THEIR_TEAM && !(scope && scope.partyId != null && String(row.party_id || scope.firstPartyId || '') === String(scope.partyId || ''))) return null;
+  /* A LINK TOUCHES ITS OWN ROOM AND NOTHING ELSE (Deep Check R11-1, 30 Nov 2026): the same wall contractMessages reads
+     by — an adviser's link its own notes only; a party's link that party's room, never an adviser's note. Our seat
+     (no scope) keeps every room but their team's. */
+  if (scope && scope.adviserToken != null) {
+    if (row.side !== MSG_SIDE_ADVISER || String(row.token || '') !== String(scope.adviserToken)) return null;
+  } else if (scope) {
+    if (row.side === MSG_SIDE_ADVISER || String(row.party_id || scope.firstPartyId || '') !== String(scope.partyId || '')) return null;
+  }
   const meta = msgMetaRead(row.meta) || {};
   if (on) meta.done = { at: now(), by: String(by || '').slice(0, 120) };
   else delete meta.done;
   const clean = msgMeta(meta, true);
   db.prepare('UPDATE share_messages SET meta=? WHERE id=?').run(clean ? JSON.stringify(clean) : null, row.id);
-  return { ...row, topicLabel: row.topic_label, meta: clean };
+  /* in contractMessages' shape: never the link token that wrote it, nor the stored column names (R11-1) */
+  return { id: row.id, side: row.side, author: row.author, topic: row.topic, topicLabel: row.topic_label || null,
+    body: row.body, at: row.at, partyId: row.party_id || null, meta: clean };
 }
 /* ==== LIVE NOTES, ROUND B (owner, 25 Nov 2026: "build the new notes as live conversation as drawn") ====
    ONE EVENT STREAM PER OPEN TAB (GET /api/live, signed in; GET /api/shares/:token/live, the other side's link), the
@@ -24677,7 +24687,7 @@ function liveBeatSend(cid, room, t, who, typing, exceptSid) {
 /* the room a channel row is in, as a ping names it */
 function liveRoomOfRow(cid, row) {
   const sc = srvMsgScope(cid, null);
-  if (row && row.side === MSG_SIDE_THEIR_TEAM) return 'team:' + String(row.party_id || sc.firstPartyId || '');
+  if (row && row.side === MSG_SIDE_THEIR_TEAM) return 'team:' + String(row.party_id || row.partyId || sc.firstPartyId || '');
   return 'p:' + String((row && (row.party_id || row.partyId)) || sc.firstPartyId || '');
 }
 /* what a save moved in the notes: Internal (and our own copies of shared ones) — a fingerprint per kind */
@@ -24731,17 +24741,29 @@ app.post('/api/shares/:token/messages', rlShare, (req, res) => {
    history), not withdrawn or run out, not an adviser's, the email code proved where the link asks one (the same proof
    the page opened with, ?t / body.t), a contract still on file; then the reading's own refusal (dutyTickRefusal). The
    record and the trail line are written here (srvDutyAnswer); the reply is the live reading their page draws. */
+/* WHAT A LINK'S READING IS ASKED WITH (Deep Check R11-2, R11-3): the outside party it answers for — the first outside
+   party (or a link naming none) keeps the one "theirs", another party its own "theirs:<id>" — read off the stored row
+   and record, never the body; and the changes this link was SENT (its own copy), so a change still on our desk never
+   reads as "Wording open" in front of them. */
+function srvDutyViewOf(c, s) {
+  const list = srvContractParties(c).filter(p => p.side !== 'ours');
+  const p = srvPartyOfShare(c, s);
+  const theirs = p && list.length && String(p.id) !== String(list[0].id) ? 'theirs:' + String(p.id).slice(0, 40) : 'theirs';
+  let sent = new Set();
+  try { const pl = JSON.parse(s.payload); sent = new Set(((pl && pl.contract && Array.isArray(pl.contract.changes)) ? pl.contract.changes : []).filter(Boolean).map(x => String(x.id))); } catch (_) {}
+  return { theirs: DUTY_THEIRS_RE.test(theirs) ? theirs : 'theirs', sent };
+}
 function srvDutiesForShare(s) {
   if (!s || !s.contract_id || shareIsAdvice(s)) return null;
   const c = srvStoredContract(s.contract_id);
-  return c ? dutyPayload(c) : null;
+  return c ? dutyPayload(c, srvDutyViewOf(c, s)) : null;
 }
 app.post('/api/shares/:token/duties', rlShare, (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s) return res.status(404).json({ error: 'Share link not found or expired' });
   if (refuseIfViewOnly(s, res)) return;
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
-  if (shareIsAdvice(s)) return res.status(403).json({ error: 'An adviser\'s link cannot answer for a party.' });
+  if (shareIsAdvice(s)) return res.status(403).json({ error: "An adviser's link cannot answer for a party." });
   const b = req.body || {};
   if (refuseIfCodeOwed(s, req, res, { answer: true })) return;
   if (!s.contract_id) return res.status(409).json({ error: 'This link carries no contract to answer on' });
@@ -24751,10 +24773,12 @@ app.post('/api/shares/:token/duties', rlShare, (req, res) => {
   const key = String(b.key || ''), answer = String(b.answer || '');
   if (!DUTY_KEY_RE.test(key) || !['yes', 'no', 'clear'].includes(answer)) return res.status(400).json({ error: 'That answer could not be read.' });
   const who = String(s.recipient_name || '').trim().slice(0, 120) || 'The other side';
-  const r = srvDutyAnswer(c, key, 'theirs', answer, who + ' (their side)');
+  const view = srvDutyViewOf(c, s);
+  const party = srvPartyOfShare(c, s);
+  const r = srvDutyAnswer(c, key, view.theirs, answer, who + (view.theirs !== 'theirs' && party && party.name ? ' (' + String(party.name).slice(0, 80) + ')' : ' (their side)'), view);
   if (r.error) return res.status(r.status).json({ error: r.error });
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(r.next), s.contract_id);
-  res.json({ duties: dutyPayload(r.next) });
+  res.json({ duties: dutyPayload(r.next, view) });
 });
 
 /* Every point where the counterparty spoke last, across the whole portfolio.
@@ -24921,7 +24945,8 @@ app.post('/api/live/beat', auth, (req, res) => {
 });
 /* their beat: their own room only, named as the link's person; to our side, never to another link; never stored */
 app.post('/api/shares/:token/live/beat', rlShareLive, (req, res) => {
-  const s = liveShareOf(req, res); if (!s) return;
+  /* a read-only link (a reading copy, a history link) types nothing and reads no notes: the write wall (Deep Check R11-4) */
+  const s = liveShareOf(req, res, { write: true }); if (!s) return;
   const b = req.body || {};
   if (!LIVE_T_RE.test(String(b.k || ''))) return res.status(400).json({ error: 'That beat could not be read.' });
   const sc = srvMsgScope(s.contract_id, s);
@@ -24932,7 +24957,8 @@ app.post('/api/shares/:token/live/beat', rlShareLive, (req, res) => {
 /* READ, WRITTEN ONLY HERE: the first time their page shows one of our delivered notes, the moment is stamped on that
    row (meta.readAt) — never by a post's body, never moved once written, only on rows of their own room */
 app.post('/api/shares/:token/read', rlShareLive, (req, res) => {
-  const s = liveShareOf(req, res); if (!s) return;
+  /* a stamp is a write, and a read-only link shows no notes: only a link that carries the room stamps it (R11-4) */
+  const s = liveShareOf(req, res, { write: true }); if (!s) return;
   const sc = srvMsgScope(s.contract_id, s);
   const ids = (Array.isArray((req.body || {}).ids) ? req.body.ids : []).map(Number).filter(Number.isFinite).slice(0, 200);
   let n = 0;
@@ -24977,7 +25003,7 @@ app.patch('/api/shares/:token/messages/:mid', rlShare, (req, res) => {
   if (!s.contract_id) return res.status(409).json({ error: 'This link cannot carry a discussion' });
   const b = req.body || {};
   const by = String(b.author || s.recipient_name || 'Counterparty').trim();
-  const m = setMessageDone(s.contract_id, req.params.mid, b.done !== false, by, shareIsAdvice(s) ? null : srvMsgScope(s.contract_id, s));
+  const m = setMessageDone(s.contract_id, req.params.mid, b.done !== false, by, shareIsAdvice(s) ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s));
   if (!m) return res.status(404).json({ error: 'Message not found' });
   try { livePing(s.contract_id, liveRoomOfRow(s.contract_id, m), 'done'); } catch (_) {}
   res.json({ ok: true, message: m, messages: contractMessages(s.contract_id, shareIsAdvice(s) ? { adviserToken: s.token } : srvMsgScope(s.contract_id, s)) });
@@ -25229,7 +25255,7 @@ app.post('/api/shares/:token/derive-view', rlShare, (req, res) => {
   /* R10-3: a reading copy has no address, so it asks no code of its own — minted only by whoever proved this one */
   if (refuseIfCodeOwed(s, req, res)) return;
   if ((s.purpose || 'negotiate') !== 'negotiate')
-    return res.status(403).json({ error: 'Only a negotiation link can mint a view link — a view link cannot delegate, and a signing link\'s holder was asked to sign, not to distribute' });
+    return res.status(403).json({ error: "Only a negotiation link can mint a view link — a view link cannot delegate, and a signing link's holder was asked to sign, not to distribute" });
   const b = req.body || {};
   const name = String(b.name || '').slice(0, 120).trim();
   const token = rid(12);
@@ -25417,7 +25443,7 @@ app.post('/api/shares/:token/otp', rlOtp, rlOtpToken, async (req, res) => {     
     /* No recorded address means there is nothing this check could verify
        AGAINST — a code sent wherever the page asks is theatre wearing a
        padlock. Refused plainly, with the way out named. */
-    return res.status(409).json({ error: 'This link was issued without a named email address, so a signing code cannot be sent. Ask the sender to reissue the link to the signer\'s own email address.' });
+    return res.status(409).json({ error: "This link was issued without a named email address, so a signing code cannot be sent. Ask the sender to reissue the link to the signer's own email address." });
   const code = code6(), expires = Date.now() + 10 * 60 * 1000;
   // C-1: a fresh code resets the attempt counter (attempts=0), so requesting a
   // new code is the honest way back after a few mistyped digits.

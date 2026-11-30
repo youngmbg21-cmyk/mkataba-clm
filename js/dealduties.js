@@ -61,11 +61,15 @@ function dutyWhoseOf(c, o){
   const p = String((o && o.party) || '');
   return p === 'us' || p === 'them' || p === 'both' ? p : 'none';
 }
-/* the clauses still argued: an open change (pending, not superseded, countered or withdrawn) on that clause's top number */
-function dutyOpenNums(c){
+/* the clauses still argued: an open change (pending, not superseded, countered or withdrawn) on that clause's top number.
+   ON THEIR PAGE ONLY WHAT REACHED THEM (Deep Check R11-2, 30 Nov 2026): `sent` (a Set of change ids, the link's own
+   copy) narrows ours to the changes that link was sent — one still on our desk (held, suggested, unsent) is never
+   argued in front of them; their own side's changes are theirs to know. Absent (our page) = every change. */
+function dutyOpenNums(c, sent){
   const out = new Set();
   (Array.isArray(c && c.changes) ? c.changes : []).forEach(ch => {
     if (!ch || ch.status !== 'pending' || ch.withdrawn || ch.superseded) return;
+    if (sent && ch.authorSide === 'owner' && !sent.has(String(ch.id))) return;
     const n = dutyTopNum(ch.clauseNumber || ch.clauseLabel || '');
     if (n) out.add(n);
   });
@@ -78,6 +82,13 @@ function dutyTickOf(ticks, key, side, whose){
   if (!t || !DUTY_ANSWERS.includes(t.answer) || t.whose !== whose) return null;
   return { answer: t.answer, at: String(t.at || '') };
 }
+/* WHOSE "THEIRS" (Deep Check R11-3, 30 Nov 2026): each outside party answers for ITSELF. The first outside party (and a
+   link naming none) keeps the one "theirs" every answer on file was given under; another party's answer is its own
+   slot, "theirs:<party id>", which only that party's link reads or writes. `o.theirs` names the slot (the server reads
+   it off the link's stored row, never the body); absent = "theirs", the counterparty of record — our page's reading. */
+const DUTY_THEIRS_RE = /^theirs(?::[\w.-]{1,40})?$/;
+function dutyTheirsSlot(o){ const t = String((o && o.theirs) || 'theirs'); return DUTY_THEIRS_RE.test(t) ? t : 'theirs'; }
+function dutySideOk(side){ return side === 'ours' || DUTY_THEIRS_RE.test(String(side || '')); }
 /* THE READING. rows in the paper's order (as Jambo read it), each with its state:
    none (the paper does not say whose) · open (its clause is argued) · disputed (a side said not how they read it) ·
    agreed (both said yes) · waits (one side or both still to answer: `waits` names them). Reading never writes. */
@@ -85,13 +96,14 @@ function dutyReading(c, o){
   const found = dutyFound(c);
   if (!found) return { read: false, rows: [], total: 0, cut: 0, counts: dutyCounts([]), executed: dutyExecuted(c) };
   const ticks = (c && c.dutyTicks && typeof c.dutyTicks === 'object') ? c.dutyTicks : {};
-  const open = dutyOpenNums(c), seen = new Set(), all = [];
+  const open = dutyOpenNums(c, o && o.sent instanceof Set ? o.sent : null), seen = new Set(), all = [];
+  const slot = dutyTheirsSlot(o);
   found.forEach(f => {
     const key = dutyKeyOf(f); if (seen.has(key)) return; seen.add(key);
     const whose = dutyWhoseOf(c, f);
     const clause = dutyNorm(f.clause).slice(0, 16);
     const num = dutyTopNum(clause);
-    const ours = dutyTickOf(ticks, key, 'ours', whose), theirs = dutyTickOf(ticks, key, 'theirs', whose);
+    const ours = dutyTickOf(ticks, key, 'ours', whose), theirs = dutyTickOf(ticks, key, slot, whose);
     let state = 'waits';
     if (whose === 'none') state = 'none';
     else if (num && open.has(num)) state = 'open';
@@ -114,9 +126,9 @@ function dutyCounts(rows){
   return n;
 }
 /* may this side answer this line now: '' or the reason, in words a test can read */
-function dutyTickRefusal(c, key, side){
-  if (!DUTY_SIDES.includes(side)) return 'side';
-  const R = dutyReading(c);
+function dutyTickRefusal(c, key, side, o){
+  if (!dutySideOk(side)) return 'side';
+  const R = dutyReading(c, o);
   if (!R.read) return 'unread';
   if (R.executed) return 'signed';
   const row = R.rows.find(r => r.key === key);
@@ -127,6 +139,7 @@ function dutyTickRefusal(c, key, side){
 }
 /* the one writer of the map: one side's answer to one line ('clear' takes it back); returns the new map */
 function dutyTickSet(c, key, side, answer, at){
+  if (!dutySideOk(side)) return (c && c.dutyTicks && typeof c.dutyTicks === 'object') ? JSON.parse(JSON.stringify(c.dutyTicks)) : {};
   const R = dutyReading(c), row = R.rows.find(r => r.key === key);
   const map = (c && c.dutyTicks && typeof c.dutyTicks === 'object') ? JSON.parse(JSON.stringify(c.dutyTicks)) : {};
   if (!row) return map;
@@ -140,8 +153,8 @@ function dutyTickSet(c, key, side, answer, at){
   return map;
 }
 /* what crosses to the other side: the overlap only (no amount, kind, why, person) */
-function dutyPayload(c){
-  const R = dutyReading(c);
+function dutyPayload(c, o){
+  const R = dutyReading(c, o);
   return { read: R.read, total: R.total, cut: R.cut, counts: R.counts, executed: R.executed,
     rows: R.rows.map(r => ({ key: r.key, desc: r.desc, quote: r.quote, clause: r.clause, whose: r.whose, state: r.state, waits: r.waits.slice(),
       ours: r.ours ? { answer: r.ours.answer, at: r.ours.at } : null, theirs: r.theirs ? { answer: r.theirs.answer, at: r.theirs.at } : null })) };
@@ -170,6 +183,6 @@ async function dutyAnswerSave(c, key, answer){
   return true;
 }
 const DUTY_API = { DUTY_MAX, DUTY_SIDES, DUTY_ANSWERS, DUTY_WHOSE, dutyNorm, dutyHash, dutyKeyOf, dutyTopNum, dutyFound,
-  dutyWhoseOf, dutyOpenNums, dutyExecuted, dutyTickOf, dutyReading, dutyCounts, dutyTickRefusal, dutyTickSet, dutyPayload, dutyTicksLoad, dutyAnswerSave };
+  dutyWhoseOf, dutyOpenNums, DUTY_THEIRS_RE, dutyTheirsSlot, dutySideOk, dutyExecuted, dutyTickOf, dutyReading, dutyCounts, dutyTickRefusal, dutyTickSet, dutyPayload, dutyTicksLoad, dutyAnswerSave };
 if (typeof window !== 'undefined') Object.assign(window, DUTY_API);
 if (typeof module !== 'undefined' && module.exports) module.exports = DUTY_API;
