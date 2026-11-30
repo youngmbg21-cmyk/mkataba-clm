@@ -1025,7 +1025,7 @@ function openNewAgreement(o){
   const naOpensOf=r=>{ const k=r.kind+':'+r.id; if(k in _naOpens) return _naOpens[k]; let h='';
     try{ if(r.kind==='tid'&&typeof fillPreviewHtml==='function') h=fillPreviewHtml('builtin',{ tid:r.id });
       else if(r.kind==='mine'&&typeof fillPreviewHtml==='function'){ const t=(typeof customTemplates==='function'?customTemplates():[]).find(x=>String(x.id)===String(r.id)); if(t) h=fillPreviewHtml('saved',{ t }); } }catch(_){ h=''; }
-    let q=''; if(h&&typeof document!=='undefined'){ const d=document.createElement('div'); d.innerHTML=h; const p=[...d.querySelectorAll('p, li')].map(e=>String(e.textContent||'').replace(/\s+/g,' ').trim()).find(x=>x.length>24); q=p?p.slice(0,160):''; }
+    let q=''; if(h&&typeof document!=='undefined'){ const d=(typeof htmlHost === 'function' ? htmlHost(h) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(h == null ? '' : h); return d; })()); const p=[...d.querySelectorAll('p, li')].map(e=>String(e.textContent||'').replace(/\s+/g,' ').trim()).find(x=>x.length>24); q=p?p.slice(0,160):''; }
     return (_naOpens[k]=q); };
   const naUsedMax=()=>{ let m=1; try{ closestBase().forEach(r=>{ m=Math.max(m, usedOf(r)); }); }catch(_){ } return m; };
   const usedOf=r=>{ let n=0; try{ n=r.kind==='lib'?(Number((libOf().find(t=>t.id===r.id)||{}).contractsCreated)||0)

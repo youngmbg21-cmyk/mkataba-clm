@@ -14289,12 +14289,16 @@ function mailroomKeyOk(given) {
 /* A file's name read as a title — the browser's fileTitleOf, line for line:
    %20 and its kind decoded where they decode, the extension gone. */
 function srvFileTitleOf(name) {
-  let s = String(name || '').replace(/\.[^.\/\\]+$/, '');
+  const whole = String(name || '');
+  let s = whole.replace(/\.[^.\/\\]+$/, '');
+  if (!s.replace(/[_\s]+/g, '')) s = whole;   /* only an extension (".pdf") keeps itself, never nothing (FE20-4) */
   if (/%[0-9a-f]{2}/i.test(s)) { try { s = decodeURIComponent(s); } catch (_) { /* not an encoded name: keep it */ } }
   return s.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 function mailroomName(filename, subject) {
-  const f = srvFileTitleOf(filename).replace(/[_-]+/g, ' ').trim();
+  /* a file named only by its extension says nothing: the subject names it (FE20-4 keeps ".pdf" as a title elsewhere) */
+  const bare = /^[_\s]*\.[^.\/\\]+$/.test(String(filename || ''));
+  const f = bare ? '' : srvFileTitleOf(filename).replace(/[_-]+/g, ' ').trim();
   if (f) return f.slice(0, 160);
   const s = String(subject || '').replace(/^(re|fw|fwd)\s*:\s*/i, '').trim();
   return (s || 'Received by email').slice(0, 160);

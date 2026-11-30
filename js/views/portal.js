@@ -6830,7 +6830,7 @@ function uploadedTextForPrint(c){
   const raw=String((c.redlineText||u.extractedText||'')).trim();
   const text=rich?richToText(raw):raw;
   if(!text) return `
-    <p style="font-size:var(--t-label);color:var(--st-ruby-fg);line-height:1.6;">No machine-readable text could be extracted from this file, so the wording cannot be printed here. Refer to the original document (<strong>${u.fileName||'attached file'}</strong>).</p>`;
+    <p style="font-size:var(--t-label);color:var(--st-ruby-fg);line-height:1.6;">No machine-readable text could be extracted from this file, so the wording cannot be printed here. Refer to the original document (<strong>${esc(u.fileName||'attached file')}</strong>).</p>`;
   const body=rich
     ? renderDocHtml(raw, RICH_FORMAT)
     : (window.documentTextHtml)
@@ -6842,7 +6842,7 @@ function uploadedTextForPrint(c){
         Contract text${(window.uploadWordingEdited?uploadWordingEdited(c):!!c.redlineText)?' (working text)':''}
       </div>
       ${body}
-      <p class="doc-muted" style="font-size:var(--t-figure);margin-top:10px;line-height:1.5;">${i18t('po_text_extracted_from')} <strong>${u.fileName||'the uploaded file'}</strong>${(window.uploadWordingEdited?uploadWordingEdited(c):!!c.redlineText)?' and edited in HaTi':''}. Signatures, stamps and page layout are not reproduced — the stored original file remains the authoritative document.</p>
+      <p class="doc-muted" style="font-size:var(--t-figure);margin-top:10px;line-height:1.5;">${i18t('po_text_extracted_from')} <strong>${esc(u.fileName||'the uploaded file')}</strong>${(window.uploadWordingEdited?uploadWordingEdited(c):!!c.redlineText)?' and edited in HaTi':''}. Signatures, stamps and page layout are not reproduced — the stored original file remains the authoritative document.</p>
     </div>`;
 }
 /* THE EXECUTION BLOCK, FOR PRINT.
@@ -6992,17 +6992,17 @@ function exportPDF(c, opts){
     bodyHtml=`
       <div style="border:1px solid var(--color-divider);border-radius:var(--radius);padding:var(--s-4);margin-bottom:var(--s-4);">
         <div style="font-family:Inter,system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-weight:var(--w-title);font-size:var(--t-card);margin-bottom:2px;">${esc(c.name)}</div>
-        <div style="font-size:var(--t-label);color:#5F6D6B;margin-bottom:10px;">${i18t('po_external_received',{who:c.counterparty||'—',folder:FOLDERS[c.folder].name})}</div>
+        <div style="font-size:var(--t-label);color:#5F6D6B;margin-bottom:10px;">${esc(i18t('po_external_received',{who:c.counterparty||'—',folder:FOLDERS[c.folder].name}))}</div>
         <table style="font-size:var(--t-label);border-collapse:collapse;">
-          <tr><td style="padding:2px var(--s-3) 2px 0;color:#5F6D6B;">${i18t('po_original_file')}</td><td style="font-weight:var(--w-strong);">${u.fileName||'—'} (${u.size?Math.round(u.size/1024):0} KB)</td></tr>
+          <tr><td style="padding:2px var(--s-3) 2px 0;color:#5F6D6B;">${i18t('po_original_file')}</td><td style="font-weight:var(--w-strong);">${esc(u.fileName||'—')} (${u.size?Math.round(u.size/1024):0} KB)</td></tr>
           <tr><td style="padding:2px var(--s-3) 2px 0;color:#5F6D6B;">${i18t('po_value')}</td><td style="font-weight:var(--w-strong);">${!isMonetary(c)?'Non-monetary':(c.value?(window.fmtMoneyOf?fmtMoneyOf(c):fmtMoney(c.value)):'—')}</td></tr>
           <tr><td style="padding:2px var(--s-3) 2px 0;color:#5F6D6B;">Status</td><td style="font-weight:var(--w-strong);">${c.status}</td></tr>
           <tr><td style="padding:2px var(--s-3) 2px 0;color:#5F6D6B;">${i18t('po_file_fingerprint')}</td><td style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--t-figure);word-break:break-all;">${u.fileHash||'—'}</td></tr>
         </table>
       </div>
       <p style="font-size:var(--t-label);color:#1B2A28;line-height:1.6;">${isExternallyExecuted(c)
-        ? `This is a HaTi <strong>filing record</strong> for a contract executed outside HaTi and migrated in. No electronic signature was taken in HaTi — the signatures are on the original document (<strong>${u.fileName||'the attached file'}</strong>), which is retained here and travels with this record. The fingerprint below identifies that exact file; it is not a signature.`
-        : `This is a HaTi signing certificate for an externally-supplied contract. The original document (<strong>${u.fileName||'the attached file'}</strong>) is retained in HaTi and travels with this certificate. The seal below binds this certificate to that exact file by its SHA-256 fingerprint.`}</p>
+        ? `This is a HaTi <strong>filing record</strong> for a contract executed outside HaTi and migrated in. No electronic signature was taken in HaTi — the signatures are on the original document (<strong>${esc(u.fileName||'the attached file')}</strong>), which is retained here and travels with this record. The fingerprint below identifies that exact file; it is not a signature.`
+        : `This is a HaTi signing certificate for an externally-supplied contract. The original document (<strong>${esc(u.fileName||'the attached file')}</strong>) is retained in HaTi and travels with this certificate. The seal below binds this certificate to that exact file by its SHA-256 fingerprint.`}</p>
       ${uploadedTextForPrint(c)}`;
   } else {
     const holder=document.createElement('div');

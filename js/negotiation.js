@@ -2208,7 +2208,7 @@ function negoFillsBody(c, body){
     try {
       const cl = negoIsFrontId(id) ? (window.clauseFrontClause ? clauseFrontClause(out) : null) : clauseSegment(out).find(x => x.clauseId === id);
       if (!cl || !cl.bodyHtml) continue;
-      const host = document.createElement('div'); host.innerHTML = cl.bodyHtml;
+      const host = (typeof htmlHost === 'function' ? htmlHost(cl.bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(cl.bodyHtml == null ? '' : cl.bodyHtml); return d; })());   /* inert (FE20-3) */
       if (!negoFillsInto(host, A, mk)) continue;
       const next = negoIsFrontId(id) ? (window.clauseReplaceFront ? clauseReplaceFront(out, host.innerHTML) : null) : clauseReplaceBody(out, id, host.innerHTML);
       if (next != null) out = next;
@@ -2975,7 +2975,7 @@ function negoTextKeepsGaps(was, body, text){
     const prev = String(was || '').split('\n');
     const gapBefore = new Set(prev.map((l, i) => (i > 0 && !prev[i - 1].trim() && l.trim()) ? l.trim() : null).filter(Boolean));
     if (!gapBefore.size || typeof document === 'undefined') return text;
-    const d = document.createElement('div'); d.innerHTML = String(body || '');
+    const d = (typeof htmlHost === 'function' ? htmlHost((body || '')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((body || '') == null ? '' : (body || '')); return d; })());   /* inert (FE20-3) */
     const heads = new Set([...d.querySelectorAll('[data-clause-id]')].map(h => String(h.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean));
     const out = [];
     String(text || '').split('\n').forEach((l, i) => { const t = l.trim();

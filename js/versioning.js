@@ -7,7 +7,7 @@
    clauses, paragraphs on their own lines) instead of collapsing to one blob.
    normText stays as-is for seal hashing — this is only the WORKING copy. */
 function htmlToStructuredText(html){
-  const d=document.createElement('div'); d.innerHTML=html||'';
+  const d=(typeof htmlHost === 'function' ? htmlHost((html||'')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((html||'') == null ? '' : (html||'')); return d; })());   /* inert (FE20-3) */
   /* A mark drawn ON the paper (a scan flag's "Deviation" tag beside a
      clause heading) is not wording: read into the working copy it became part
      of the clause's title in Negotiate, the editor and what Jambo is sent. */

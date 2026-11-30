@@ -404,7 +404,7 @@ const _pbFitWords=s=>_pbFitNorm(s).split(/[^a-z0-9]+/).filter(w=>w.length>3);
 function pbClauseBlocks(bodyHtml){
   if(typeof document==='undefined'||!document.createElement) return null;
   let root;
-  try{ root=document.createElement('div'); root.innerHTML=String(bodyHtml==null?'':bodyHtml); }
+  try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }
   catch(_){ return null; }
   return Array.from(root.children||[]).map(el=>String(el.textContent||'').replace(/\s+/g,' ').trim());
 }
@@ -446,7 +446,7 @@ function pbQuoteBlock(bodyHtml,quote){
 function pbSwapBlock(bodyHtml,idx,text){
   if(typeof document==='undefined'||!document.createElement) return null;
   let root;
-  try{ root=document.createElement('div'); root.innerHTML=String(bodyHtml==null?'':bodyHtml); }
+  try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }
   catch(_){ return null; }
   const el=root.children&&root.children[idx];
   if(!el) return null;
@@ -468,7 +468,7 @@ function pbSpliceQuote(bodyHtml,idx,quote,words){
   if(q.length<8||!w) return null;
   if(typeof document==='undefined'||!document.createElement||!document.createTreeWalker) return null;
   let root;
-  try{ root=document.createElement('div'); root.innerHTML=String(bodyHtml==null?'':bodyHtml); }
+  try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }
   catch(_){ return null; }
   const el=root.children&&root.children[idx]; if(!el) return null;
   /* the block's text, its text nodes, and a map from the folded text back */
@@ -573,7 +573,7 @@ function pbFitAdd(bodyHtml,quote,words,at0){
   let at=(typeof at0==='number'&&at0>=0&&at0<blocks.length)?at0:pbQuoteBlock(bodyHtml,quote); if(at<0) at=blocks.length-1;
   if(_pbFitNorm(blocks[at]).includes(_pbFitNorm(w))) return null;
   let root;
-  try{ root=document.createElement('div'); root.innerHTML=String(bodyHtml==null?'':bodyHtml); }catch(_){ return null; }
+  try{ root=(typeof htmlHost === 'function' ? htmlHost(bodyHtml) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(bodyHtml == null ? '' : bodyHtml); return d; })()); }catch(_){ return null; }
   const el=root.children&&root.children[at]; if(!el) return null;
   const tw=document.createTreeWalker(el,4); let last=null;
   for(let n=tw.nextNode();n;n=tw.nextNode()) if(/\S/.test(n.nodeValue||'')) last=n;

@@ -5684,7 +5684,7 @@ function pd2FormRegroup(c){
   const host = document.querySelector('[data-pd-mid^="form:"] #pd-og.is-form'); if (!host || host.hasAttribute('data-pd2-grouped')) return;
   const E = _pdE, R = (typeof ktFactReads === 'function') ? ktFactReads(c) : {};
   /* the reads are escaped for the page; the row escapes them again, so they are read back to words first */
-  const txt = h => { const d = document.createElement('div'); d.innerHTML = String(h || ''); return d.textContent || ''; };
+  const txt = h => (typeof htmlHost === 'function' ? htmlHost((h || '')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((h || '') == null ? '' : (h || '')); return d; })()).textContent || '';   /* inert (FE20-3) */
   const byKey = new Map(pdOgFacts(c).map(f => [String(f.key), f]));
   const G = { arrive: [], fill: [], sign: [] };
   host.querySelectorAll('tr.pd-fm-row').forEach(tr => { const f = byKey.get(tr.getAttribute('data-pd-og-row')); const g = f ? pdOgGroupOf(f) : 'terms';
@@ -5772,7 +5772,7 @@ function pd2BlankQuote(c, key){
   };
   let html = ''; try { html = (typeof docBody === 'function') ? String(docBody(c) || '') : ''; } catch (_){ html = ''; }
   if (html){
-    if (!_pd2Bq || _pd2Bq.id !== String(c.id) || _pd2Bq.html !== html){ const host = document.createElement('div'); host.innerHTML = html; _pd2Bq = { id: String(c.id), html, host }; }
+    if (!_pd2Bq || _pd2Bq.id !== String(c.id) || _pd2Bq.html !== html){ const host = (typeof htmlHost === 'function' ? htmlHost(html) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(html == null ? '' : html); return d; })()); _pd2Bq = { id: String(c.id), html, host }; }
     const k = String(key), q = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(k) : k.replace(/["\\]/g, '\\$&');
     const sp = _pd2Bq.host.querySelector(`[data-field="${q}"],[data-sync="${q}"],[data-field-key="${q}"],[data-upblank="${q}"]`);
     const blk = sp && (sp.closest('p,li,td,th,dd,dt,blockquote,h1,h2,h3,h4,h5,h6') || sp.parentElement);
@@ -11063,7 +11063,7 @@ function pd2NegoFillRead(c, x, clauseId){
     const note = String(x.note || '').trim(); const mine = new Set(PD2_NB_NOTES.concat([_pdT('pd2_nb_note')]));
     if (!mine.has(note)) return null;
     const cl = typeof negoClauseNowById === 'function' ? negoClauseNowById(c, clauseId) : null; if (!cl) return null;
-    const host = document.createElement('div'); host.innerHTML = cl.bodyHtml || (typeof textToRich === 'function' ? textToRich(cl.text || '') : '<p>' + _pdE(cl.text || '') + '</p>');
+    const host = (typeof htmlHost === 'function' ? htmlHost((cl.bodyHtml || (typeof textToRich === 'function' ? textToRich(cl.text || '') : '<p>' + _pdE(cl.text || '') + '</p>'))) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((cl.bodyHtml || (typeof textToRich === 'function' ? textToRich(cl.text || '') : '<p>' + _pdE(cl.text || '') + '</p>')) == null ? '' : (cl.bodyHtml || (typeof textToRich === 'function' ? textToRich(cl.text || '') : '<p>' + _pdE(cl.text || '') + '</p>'))); return d; })());   /* inert (FE20-3) */
     const seq = pd2NegoSeq(host); if (!seq.length) return null;
     const vals = (c.templateForm && c.templateForm.values) || {}, out = {};
     /* the standing words with each placeholder a hole, matched against what the change says */
@@ -11280,7 +11280,7 @@ async function pd2NegoFile(c, items){
     try {
       const cl = negoClauseNowById(c, clauseId);
       const body = cl ? (cl.bodyHtml || (typeof textToRich === 'function' ? textToRich(cl.text || '') : '<p>' + _pdE(cl.text || '') + '</p>')) : '';
-      const host = document.createElement('div'); host.innerHTML = body;
+      const host = (typeof htmlHost === 'function' ? htmlHost(body) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(body == null ? '' : body); return d; })());   /* inert (FE20-3) */
       const seq = cl && typeof negoFillSeq === 'function' ? negoFillSeq(host) : [];
       if (!cl || Object.keys(fill).some(k => { const i = k.lastIndexOf('~'); return !seq.some(b => b.sig === k.slice(0, i) && b.n === Number(k.slice(i + 1))); })) why = _pdT('pd2_nb_moved');
       else { ok = negoFillsSet(c, clauseId, fill, { hold: clauseId !== last }); if (!ok) why = String(window.negoFillLastRefusal || '') || _pdT('pd2_nb_moved'); }

@@ -221,6 +221,13 @@ function _parseInert(html){
   return holder;
 }
 
+/* ---- ONE INERT HOST FOR EVERY READER OF STORED WORDING (Deep Check round 20, fresh eyes FE20-3, 30 Nov 2026) ----
+   The server keeps a body as it was saved and every FACE cleans it as it draws (sanitizeRich) - but a reader that only
+   READS a body (finds its blanks, counts its clauses, takes its text) put it into a live element of the page, where a
+   picture's error handler runs as HaTi. Every such reader parses here: an element of the inert document, which runs no
+   script, fires no handler and fetches nothing. The element behaves as before (querySelector, innerHTML). */
+function htmlHost(html){ return _parseInert(html); }
+
 /* ---------- the sanitiser ----------
    Walks the tree once. Drops, unwraps or keeps each element per the allowlist,
    strips every attribute not explicitly permitted, and removes every comment.
@@ -1414,7 +1421,7 @@ Object.assign(window,{RICH_TAGS,
   RICH_MARK_INKS,RICH_MARK_HLS,RICH_SIZES,RICH_MARK_CLASSES,richSpanClassOk,
   RICH_CLAUSE_ATTR,RICH_CLAUSE_ID_RE,
   RICH_FORMAT,TEXT_FORMAT,RICH_PLACEHOLDER_RE,
-  sanitizeRich,docFormat,isRich,renderDocHtml,richToText,docContentText,
+  sanitizeRich,htmlHost,docFormat,isRich,renderDocHtml,richToText,docContentText,
   RICH_SHAPE_CLASSES,RICH_TOC_TAIL_CLASS,RICH_WFIELD_CLASS,RICH_WFIELD_NAME_ATTR,RICH_FIELD_DONE_CLASS,richBlockClass,
   canonicalRich,canonicalDocString,richFromTextEdit,markPlaceholders,unmarkPlaceholders,fillRichBody,richPlaceholders,textToRich,
   /* the Word writer prints a list item's marker through this (4 Oct 2026, f492) */

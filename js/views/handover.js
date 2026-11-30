@@ -613,7 +613,7 @@ async function outsideOpenFile(fileId, name){
     const f = await api('files/' + encodeURIComponent(fileId));
     const url = f && (f.dataUrl || f.data);
     if (!url) throw new Error(i18t('ho_file_gone'));
-    if (typeof openDocReader === 'function' && /pdf|image/.test(String(f.mime || url))) return openDocReader({ dataUrl: url, name: name || f.name });
+    if (typeof openDocReader === 'function' && /pdf|image/.test(String(f.mime || url))) return openDocReader(url, name || f.name, f.mime);   /* its own three words (FE20-5): an object here drew an empty frame */
     const w = window.open('', '_blank');
     if (w){ w.document.write(`<iframe src="${url}" style="border:0;width:100%;height:100vh"></iframe>`); return; }
     _hoDownloadBytes(typeof dataUrlBytes === 'function' ? dataUrlBytes(url) : new Uint8Array(), name || f.name || 'copy', f.mime);

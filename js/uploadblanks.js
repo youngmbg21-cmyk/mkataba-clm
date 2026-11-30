@@ -385,7 +385,7 @@ function upNodesFrom(html, rich){
     return out;
   }
   let host;
-  try{ host = document.createElement('div'); host.innerHTML = src; }catch(_){ return []; }
+  try{ host = (typeof htmlHost === 'function' ? htmlHost(src) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(src == null ? '' : src); return d; })()); }catch(_){ return []; }   /* inert (FE20-3) */
   return upNodesOf(host);
 }
 

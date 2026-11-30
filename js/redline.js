@@ -995,7 +995,7 @@ function redlineShapeMap(html){
   const s = String(html == null ? '' : html);
   if (!s) return null;
   let root;
-  try { root = document.createElement('div'); root.innerHTML = s; }
+  try { root = (typeof htmlHost === 'function' ? htmlHost(s) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(s == null ? '' : s); return d; })()); }   /* inert (FE20-3) */
   catch (_){ return null; }
   /* The body may arrive wrapped (a .nego-body around the blocks) — walk down to
      whatever really holds the paragraphs. */
