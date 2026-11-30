@@ -50,14 +50,15 @@ test('FE-R9 a firmer chase never claims an earlier letter the record does not ho
   assert.doesNotMatch(m[0].text, /We wrote to you on/, `the other side is told we wrote before, though no letter ever left: "${m[0].text.split('\n').find(l => /wrote/.test(l))}"`);
 });
 
-/* WAITING FOR THE OWNER'S DECISION (R9-15, page half): f255 (owner-asked 29 Aug 2026, J-2.3) records that the other side
-   was chased "whether or not the mail goes" — the page writes "Chased" before the route answers. Recording it only once
-   the mail went would reverse that, so it is not decided here. What was fixed: the firmer letter now quotes only a
-   letter this server saw leave (chaseMailedAt), and the route says the email in History. */
-test('FE-R9 the page records a chase as the person\'s act, the email said beside it (f255\'s rule stands)', () => {
+/* DECIDED (owner, 30 Nov 2026, "use your recommendations"): a duty is marked Chased only when the email left — the
+   page takes the route's stamp, never its own, on a server (f1300 drives the route). */
+test('FE-R9 the page stamps "Chased" only once the route says the mail went', () => {
   const OB = fs.readFileSync(path.join(__dirname, '..', 'js', 'obligations.js'), 'utf8');
   const at = OB.indexOf('async function obligationChase(');
   const body = OB.slice(at, OB.indexOf('\n}\n', at)).replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(body.indexOf('/chase`') > 0, 'the route is asked');
-  assert.match(body, /if\(r && r\.emailSent && \(r\.stamp \|\| r\.trailLine\)\)\{[\s\S]*?Object\.assign\(o, r\.stamp\)/, 'the page\'s copy keeps the route\'s stamp of the letter that left');
+  const call = body.indexOf('/chase`');
+  const local = body.indexOf('if(!window.API_MODE || !API_MODE()){');
+  assert.ok(call > 0 && local > 0 && local < call, 'both halves found');
+  assert.doesNotMatch(body.slice(0, local), /o\.chasedAt = isoDay\(/, 'no stamp before it is known whether the mail goes');
+  assert.match(body.slice(call), /if\(r && r\.emailSent && r\.stamp\) Object\.assign\(o, r\.stamp\);/);
 });

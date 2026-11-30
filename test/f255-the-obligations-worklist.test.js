@@ -266,7 +266,7 @@ describe('f255 (3) — the door, and where a row lands', () => {
 });
 
 /* ================================================ 4 — THE CHASE */
-describe('f255 (4) — chasing records the fact, whatever the mail does', () => {
+describe('f255 (4) — chasing is recorded when the email left (owner, 30 Nov 2026)', () => {
   test('it is offered on a THEIRS obligation and nowhere else', () => {
     const list = OB_CODE.match(/function renderObligationsList\(\)\{[\s\S]*?\n\}/)[0];
     assert.match(list, /theirs && o\.st !== 'done'/,
@@ -287,16 +287,18 @@ describe('f255 (4) — chasing records the fact, whatever the mail does', () => 
     return m[0];
   };
 
-  test('THE RECORD IS WRITTEN BEFORE THE MESSAGE AND WHATEVER IT DOES', () => {
-    /* That the other side was chased, and when, is the half that pays off at
-       renewal; a fact that depends on a provider being up is not a record. */
+  /* REVERSED (owner, 30 Nov 2026, Deep Check round 9's open question: "use your recommendations"): a duty is marked
+     Chased only when the chase email really leaves — "sent means sent". The route stamps it on delivery; the page takes
+     the route's stamp and line; with no server (no mail at all) the stamp is still the person's own record. */
+  test('CHASED ONLY WHEN THE EMAIL LEFT — the route\'s stamp, taken by the page', () => {
     const fn = chaseSrc();
-    const write = fn.indexOf('persist(c)');
     const send = fn.indexOf("api(`contracts/");
-    assert.ok(write > 0 && send > write, 'persisted first, sent second');
-    assert.match(fn, /o\.chasedAt = isoDay\(new Date\(\)\)/);
-    assert.match(fn, /o\.chasedBy = by/);
-    assert.match(fn, /logAudit\(c, 'Obligation', `Chased/);
+    const local = fn.indexOf("if(!window.API_MODE || !API_MODE()){");
+    assert.ok(local > 0 && send > local, 'the local stamp is in the no-server branch, before the route');
+    assert.doesNotMatch(fn.slice(0, local), /o\.chasedAt = isoDay/, 'nothing stamped before it is known whether the mail goes');
+    assert.match(fn.slice(local, send), /o\.chasedAt = isoDay\(new Date\(\)\)/, 'no server: the person\'s own record');
+    assert.match(fn.slice(send), /if\(r && r\.emailSent && r\.stamp\) Object\.assign\(o, r\.stamp\);/, 'on a server: only the route\'s stamp, only when sent');
+    assert.match(fn, /logAudit\(c, r\.trailLine\.action \|\| 'Obligation', r\.trailLine\.detail\)/, 'History says what happened, either way');
   });
 
   test('it asks first, because this is the one act here that leaves the building', () => {
