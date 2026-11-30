@@ -219,6 +219,10 @@ function amendmentShutWhy(c, rel){
   if(typeof window.mayActOn==='function' && !window.mayActOn(c)) return i18t('viewer_reads_only');   // Round C
   if(c.parentId) return i18t('fa_child_cannot_amend');
   if(!amendmentExecuted(c)) return i18t('fa_draft_no_amend');
+  /* ON HOLD FOR A DISPUTE (Deep Check R18 fresh eyes, 30 Nov 2026): the hold freezes the wording, the negotiation and
+     signing, and a signed amendment or renewal changes the deal as surely as its own wording — so neither is written
+     until the hold is released (the server refuses a child under a held agreement too, PUT /api/contracts/:id). */
+  if(c.hold && c.hold.at) return i18t('fa_held_no_amend');
   if(rel!=='renewal' && typeof contractExpired==='function' && contractExpired(c)) return i18t('fa_expired_no_amend');
   return '';
 }
@@ -1545,7 +1549,10 @@ function famStateOf(c){
   if(c.parentId){ const p=(typeof getContract==='function')?getContract(c.parentId):null;
     return { kind:'child', go:String(c.parentId), ref:p?refOf(p):String(c.parentId) }; }
   let rows=[]; try{ rows=(typeof window.bsFamRows==='function')?(bsFamRows(c)||[]):[]; }catch(_){ rows=[]; }
-  const kids=rows.slice(1).filter(r=>r&&r.c&&!r.c.archived&&r.c.status!=='Declined');
+  /* AN ARCHIVED SIGNED AMENDMENT STILL AMENDS (Deep Check R18 fresh eyes): archiving files a paper away, it does not
+     unsign it — effectiveExpiry/effectiveTerm and the server's effExpiryReader all count it, so "Amended by" names it
+     too; only an archived DRAFT is left out (it changes nothing and is being drafted by nobody). */
+  const kids=rows.slice(1).filter(r=>r&&r.c&&!(r.c.archived&&!amendmentExecuted(r.c))&&r.c.status!=='Declined');
   if(!kids.length) return { kind:'none', kids:[] };
   const open=kids.find(r=>!amendmentExecuted(r.c))||null;
   const signed=kids.filter(r=>amendmentExecuted(r.c));

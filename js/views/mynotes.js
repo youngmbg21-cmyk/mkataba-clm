@@ -568,7 +568,10 @@ function mnnPanelHtml(n){
   if (c){
     let ap = null; try { ap = (typeof window.approvalState === 'function') ? window.approvalState(c) : null; } catch (_){ ap = null; }
     if (ap && ap.required && !ap.ok) rows += row(i18t('mnn_p_approval'), [c.name || '', i18t('mnn_p_asked')].filter(Boolean).join(', '), _mnRef(c));
-    if (c.expiry){ const nd = Number((c.metadata || {}).noticePeriodDays) || 0; rows += row(i18t('mnn_p_ends'), [_mnShort(String(c.expiry).slice(0, 10)), nd ? i18t('mnn_p_notice', { n: nd }) : ''].filter(Boolean).join(' · '), _mnRef(c)); }
+    /* the end date and its notice AS AMENDED, the Dossier's own reading (effectiveExpiry, renewalNoticeOf; R18 fresh eyes) */
+    let ends = null; try { ends = (typeof window.effectiveExpiry === 'function') ? window.effectiveExpiry(c) : null; } catch (_){ ends = null; }
+    ends = ends || c.expiry;
+    if (ends){ const nd = (typeof window.renewalNoticeOf === 'function') ? (Number(window.renewalNoticeOf(c)) || 0) : (Number((c.metadata || {}).noticePeriodDays) || 0); rows += row(i18t('mnn_p_ends'), [_mnShort(String(ends).slice(0, 10)), nd ? i18t('mnn_p_notice', { n: nd }) : ''].filter(Boolean).join(' · '), _mnRef(c)); }
   }
   let mine = false; try { mine = !!(c && typeof approvalDecidableNow === 'function' && approvalDecidableNow(c)); } catch (_){ mine = false; }
   const door = (attr, w, cost) => `<div class="pd2-ch-door"><button type="button" class="rfp-a" ${attr}>${E(w)}</button><span>${E(cost)}</span></div>`;

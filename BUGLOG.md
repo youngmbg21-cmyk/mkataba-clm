@@ -23702,3 +23702,13 @@ Amendments and renewals. Each has a test in test/f1318-deep-check-r18-amendments
 - R18-2: amendments made before today are not changed (they keep the agreement's currency on screen). Other option: write the currency onto every existing amendment. Undo: remove the currency lines in createAmendment and effectiveValueView.
 - R18-3: a notice dated in the future is refused rather than moved to today. Other option: move it to today. Undo: replace the refusal in srvStampNotice with today's date.
 - R18-4: the notice period "as amended" is the latest signed amendment that states one (as the Overview already showed it); a renewal decision already recorded is not re-asked. Other option: only the amendment that set the end date. Undo: narrow noticeOf / effectiveNotice to that amendment.
+
+## Deep Check round 18 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE18-1 (Medium): an agreement on hold for a dispute could still be amended or renewed, and the server would file a new document under it. Now every Amend button, the bulk ways and the server refuse, saying "on hold — release the hold first".
+- Fixed FE18-2 (Small): the notice period shown next to an amended end date was the agreement's own one on the Dossier's facts, the phone, My notes' side panel (whose end date was the old one too) and the Explorer map. Now all of them show the notice as signed amendments set it.
+- Fixed FE18-3 (Small): "Amended by …" left out a signed amendment that had been archived, while the end date still counted it. Archiving no longer hides a signed amendment there.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 18, fresh eyes)
+- FE18-1: nothing new is amended, renewed or filed under an agreement on hold. Other option: allow an amendment while on hold (a settlement). Undo: remove the hold line in amendmentShutWhy and the hold refusal in the server's parent check.
+- FE18-3: an archived signed amendment counts as "Amended by". Other option: leave archived amendments out of the deal reading everywhere. Undo: put back `!r.c.archived` in famStateOf.
+## Deep Check: waiting for the owner's decision (round 18, fresh eyes)
+- Totals add each agreement's own value, and an amendment that sets a value is added on top (85M raised to 92M counts 177M), while the lists show 92M. Which should a total count? Not changed.
