@@ -3103,6 +3103,10 @@ function buildAlerts(){
     obs.forEach(o=>{
       if(o.days==null) return;
       const c=byId.get(o.cid); if(!c) return;
+      /* NOBODY'S WORK YET, AND A DISPUTE NAGS NOBODY (Deep Check R25-1, R25-4): a step held back by an earlier one is
+         waiting (obligationBlocked, as the badge and the reminders read it), and a deal on hold reminds nobody of its
+         duties (FE17-2: runOurPromises and runReminders stand down; the chase and the desk too) */
+      if((c.hold&&c.hold.at) || (typeof obligationBlocked==='function'&&obligationBlocked(o,c))) return;
       if(!obligationRemindsMe(o,c)) return;
       /* an obligation says its duty by desc; older records and seeds by title or what (BUGLOG 31 Oct 2026: "Overdue:" with nothing after it) */
       const d=String(o.desc||o.title||o.what||'');

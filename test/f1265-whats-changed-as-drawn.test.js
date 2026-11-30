@@ -80,7 +80,10 @@ describe('f1265 (1) What\'s changed counts off the record, as drawn', () => {
     assert.match(h, /<b>Replies <span class="ca-cmd-n">2<\/span><\/b><small>Juno answered · AIT signed<\/small>/);
     assert.match(h, /<b>Stage <span class="ca-cmd-n">1<\/span><\/b>/);
     assert.doesNotMatch(h, /Mentions|Dates moved/, 'a group with nothing is not drawn');
-    assert.equal((h.match(/data-ca-cmd-go="open"/g) || []).length, 3);
+    /* RE-POINTED 30 Nov 2026 (Deep Check R25-7): a group over several contracts opens all of them (the Contracts list on
+       exactly those), one contract opens it */
+    assert.equal((h.match(/data-ca-cmd-go="open"/g) || []).length, 2);
+    assert.match(h, /data-ca-cmd-go="show" data-ids="MK-398,MK-412" data-label="Replies">Open</);
     assert.match(h, /data-ca-cmd-seen>Mark all seen</);
     /* RE-POINTED 28 Nov 2026 (NO JAMBO CALL IS SAID ANYWHERE but the admin's spending pages, owner, 8 Nov 2026; f975) */
     assert.match(h, /Read from: History, notes, approvals and duties</);

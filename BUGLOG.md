@@ -23908,3 +23908,35 @@ Tests: test/f1335-deep-check-r24-fresh-eyes.test.js (both red on origin/main 6fc
 - FE24-2: a hit on a contract the person may no longer read is hidden, and the watch stays (so they can still stop or keep it). The other option was to hide the whole watch, as a watch on one contract that left their streams already is. To undo: in server/server.js watchRow, remove the "WHAT IT LAST TOLD IS READ THROUGH TODAY'S WALLS" block.
 ## Deep Check: waiting for the owner's decision (round 24 fresh eyes)
 - Nothing.
+
+## Deep Check round 25 — found, not yet fixed (30 Nov 2026, Home, the Board and Needs you, auto pilot)
+Tests: test/f1336-deep-check-r25-home-board.test.js, red on origin/main 91c6dd977.
+- R25-1 (Medium): a duty that waits on an earlier step (a payment chain) was counted late once its date passed — on the Board's "Duties overdue" figure and its trend, the Board's duties panel, a lesson's late bar and the old Home tile — and Needs you rang it as "Overdue". The Obligations page, the sidebar badge and every reminder say it is waiting. Fix: one reading of late work.
+- R25-2 (Medium): pressing "Duties overdue" (or the sidebar badge, "their side owes", Explorer's reminder line, Jambo's duties list) opened the Obligations page without the narrowing it promised, and a filter chosen on an earlier visit stayed on. Fix: the door sets the page's own chips; a set handed over narrows the list under its own chip.
+- R25-3 (Medium): the morning brief email (and the phone's morning summary) listed a waiting step as overdue, and kept listing duties of a deal on hold. Fix: the brief skips both, like every reminder.
+- R25-4 (Small): Needs you rang the duties of a deal on hold as work owed. Fix: the bell skips a deal on hold, as the reminders do.
+- R25-5 (Small): Read down said "1 duty is late" (our side only, waiting steps counted) beside the Board's "Duties overdue 3". Fix: Read down reads the Board's own count.
+- R25-6 (Small): Read down's "ending within a year" and the Board's ending trend closed a day early east of Greenwich (the UTC calendar). Fix: the reader's own day.
+- R25-7 (Small): What's changed: "Replies 5" over three contracts had an Open that opened only the first. Fix: it opens the list of those contracts.
+- R25-8 (Small): Approve: "Open" on a row that needs your own look opened the contract's Dossier instead of its approval. Fix: it lands on the approval.
+- R25-9 (Small): on the Obligations page, after visiting it twice, one press on a filter chip moved it two steps. Fix: the press is listened for once.
+- R25-10 (for the owner): the greeting's "N things are late" opens fewer contracts than N when two things share a contract or one is about none.
+
+## Deep Check round 25 — fixed (30 Nov 2026, "Deep Check: fix round 25", auto pilot)
+- Fixed R25-1: a duty waiting on an earlier step is no longer counted late anywhere on Home: the Board's "Duties overdue" and its trend, the Board's duties panel, a lesson's late bar, the Home tile, and Needs you no longer rings it. One reading (`obligationLateNow`), the one the sidebar badge already used.
+- Fixed R25-2: "Duties overdue" (and the sidebar badge, "their side owes", Explorer's and Jambo's doors into Obligations) now land on exactly what they counted: the Late filter, the side, or the set with its own chip and ×; a filter left from an earlier visit is cleared.
+- Fixed R25-3: the morning brief and the phone's morning summary no longer list a waiting step as overdue, nor a deal on hold's duties.
+- Fixed R25-4: Needs you no longer rings a deal on hold's duties.
+- Fixed R25-5: Read down's "N duties are late" is now the Board's own count.
+- Fixed R25-6: Read down's "ending within a year" and the Board's ending trend use the reader's own day.
+- Fixed R25-7: What's changed: a group over several contracts opens the Contracts list on exactly those.
+- Fixed R25-8: Approve: Open on a row that needs your own look lands on its approval.
+- Fixed R25-9: on the Obligations page a filter chip moves one step per press, however often the page was opened.
+Tests: f1336 green. Re-pointed: f1265 (1), f1267 (1).
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 25)
+- R25-3/R25-4: on a deal on hold, the bell and the morning brief stop listing its duties (as the reminder emails already do). Other option: keep telling our own people during a dispute. Undo: drop the hold test in the bell's duty rows (buildAlerts) and `heldDeal` in runDailyBriefs.
+- R25-5: Read down's late count now counts both sides, as the Board's figure does. Other option: our side only, said as "ours". Undo: restore hbRdnRead's own loop.
+- R25-7: a What's changed group over several contracts opens their list. Other option: open the first one. Undo: drop the `many` branch in caCmdChangedHtml.
+- R25-2: a set of duties handed to the Obligations page shows as its own chip with ×. Other option: land on the whole list. Undo: drop the `only` lines in obwGoFiltered, obnPassF and obnChipsHtml.
+## Deep Check: waiting for the owner's decision (round 25)
+- R25-10: the greeting's "N things are late" / "I prepared N for you" open the contracts behind them (your ruling, 22 Nov 2026); when two things share one contract, or one is about no contract, fewer than N show. Keep, or open the Board's own list when they do not match one to one? Not changed.

@@ -28100,8 +28100,13 @@ async function runDailyBriefs() {
       if (!inScope(scope, r.folder)) continue;
       const full = parsed.get(r.id) || {};
       if (full.archived) continue;          // the shelf is quiet (WO-5)
-      for (const o of (full.obligations || [])) {
+      /* A DISPUTE NAGS NOBODY, AND A STEP HELD BACK IS NOBODY'S WORK YET (Deep Check R25-3): the brief asks what every
+         reminder asks — a deal on hold reminds nobody of its duties (FE17-2), a step waiting on an earlier one is not
+         overdue (srvObligationBlocked, runOurPromises' and runLateChases' own question) */
+      const heldDeal = !!(full.hold && full.hold.at);
+      for (const o of (heldDeal ? [] : (full.obligations || []))) {
         if (!o || o.status === 'done') continue;
+        if (srvObligationBlocked(full, o)) continue;
         const due = dateOnly(o.due); if (!due) continue;
         const od = daysTo(due);
         const who = obligationRecipient(o.assignee, r.folder);   /* the contract's stream asked, as every reminder asks it (R17-3) */

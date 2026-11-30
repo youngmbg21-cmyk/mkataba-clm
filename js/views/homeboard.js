@@ -354,7 +354,8 @@ function hbOverdue(cs){
   const ids = new Set(cs.map(c => c.id));
   let rows = [];
   try { rows = (typeof openObligations === 'function') ? (openObligations() || []) : []; } catch (_){ rows = []; }
-  return rows.filter(o => o && ids.has(o.cid) && o.days != null && o.days < 0);
+  /* a step held back by an earlier one is waiting, not late (obligationLateNow, L-1; Deep Check R25-1) */
+  return rows.filter(o => o && ids.has(o.cid) && (typeof obligationLateNow === 'function' ? obligationLateNow(o) : (o.days != null && o.days < 0)));
 }
 /* THE SIX FIGURES AND THE STAGE BAR, for a lens. With the whole book this is
    Home's own reading (hmDashSlices counts the same predicates: live is not
@@ -483,6 +484,9 @@ const HB_SPARK_MONTHS = 6, HB_SPARK_DATED = ['live', 'value', 'ending', 'past', 
 function hbMonthsAgo(n){ const t = new Date(hbToday() + 'T00:00:00'); const d = new Date(t.getFullYear(), t.getMonth() - n, 1); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   d.setDate(Math.min(t.getDate(), last)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 const _hbSeriesMemo = new Map();
+/* A DAY IS THE READER'S OWN (todayISO's rule; Deep Check R25-6): toISOString's UTC calendar put a window's last day a
+   day early for every reader east of Greenwich */
+const hbIsoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function hbFigSeries(k, d){
   if (!HB_SPARK_DATED.includes(k)) return [];
   const cs = hbBook('all'), sig = hbToday() + '|' + cs.length + '|' + hbFigNumber(d, k);
@@ -494,7 +498,7 @@ function hbFigSeries(k, d){
   const agr = ((typeof agreementsIn === 'function') ? agreementsIn(cs) : cs).filter(c => c.status !== 'Declined');
   const ids = new Set(cs.map(c => c.id));
   const obs = (typeof allObligations === 'function' ? (allObligations() || []) : []).filter(o => o && ids.has(o.cid));
-  const plus90 = iso => { const t = new Date(iso + 'T00:00:00'); t.setDate(t.getDate() + 90); return t.toISOString().slice(0, 10); };
+  const plus90 = iso => { const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + 90); return hbIsoLocal(t); };   /* the reader's own day, never UTC's (R25-6) */
   const at = iso => {
     const lv = live.filter(c => { const b = born(c); return !b || b <= iso; });
     if (k === 'live') return lv.length;
@@ -513,7 +517,11 @@ function hbFigSeries(k, d){
       return !!last && last.authorSide === 'counterparty'; }).length;
     if (k === 'wewait' || k === 'wepay' || k === 'paygap') return hbPayAt(iso, born);
     if (k === 'overdue') return obs.filter(o => { const due = day((typeof obligationDue === 'function') ? obligationDue(o) : o.due); if (!due || due >= iso) return false;
-      const done = day(o.completedAt); const st = (typeof obState === 'function') ? obState(o) : o.status; return st !== 'done' || (done && done > iso); }).length;
+      const done = day(o.completedAt); const st = (typeof obState === 'function') ? obState(o) : o.status; if (!(st !== 'done' || (done && done > iso))) return false;
+      /* held back that day by an earlier step not yet done is waiting, not late (Deep Check R25-1: the figure's reading) */
+      const k = typeof getContract === 'function' ? getContract(o.cid) : null, p = k && typeof obligationPrev === 'function' ? obligationPrev(o, k) : null;
+      if (p){ const pd = day(p.completedAt), pst = (typeof obState === 'function') ? obState(p) : p.status; if (pst !== 'done' || (pd && pd > iso)) return false; }
+      return true; }).length;
     return 0; };
   /* the payment figures at a past day: the same rows payTermsData reads, only
      the contracts started by then, averaged on the same basis */
@@ -695,7 +703,7 @@ function hbPanelData(kind, lens){
     open = open.filter(o => ids.has(o.cid));
     d.open = open.length;
     d.soon = open.filter(o => o.days != null && o.days >= 0 && o.days <= 30).length;
-    d.rows = open.filter(o => o.days != null && o.days < 0)
+    d.rows = open.filter(o => (typeof obligationLateNow === 'function' ? obligationLateNow(o) : (o.days != null && o.days < 0)))
       .map(o => ({ cid: o.cid, what: o.desc || '', who: o.assignee || '', cp: o.counterparty || '', late: -o.days, theirs: !!(typeof obligationIsTheirs === 'function' && obligationIsTheirs(o)) }));
     d.n = d.rows.length;
   } else if (kind === 'fric'){
@@ -6362,7 +6370,7 @@ function hbRdnRead(){
   const money = v => see && v > 0 && typeof fmtMoneyShortIn === 'function' ? fmtMoneyShortIn(v, code || undefined) : '';
   const signed = c => c.status === 'Signed' || !!(typeof contractSignedAt === 'function' && contractSignedAt(c));
   const today = typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10);
-  const inYear = (() => { const d = new Date(today + 'T00:00:00'); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); })();
+  const inYear = (() => { const d = new Date(today + 'T12:00:00'); d.setFullYear(d.getFullYear() + 1); return hbIsoLocal(d); })();   /* the reader's own day (R25-6) */
   const exp = c => { let e = ''; try { e = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ e = ''; } return e; };
   const total = L.reduce((s, c) => s + val(c), 0), sig = L.filter(signed), sigV = sig.reduce((s, c) => s + val(c), 0);
   const ending = L.filter(c => { const e = exp(c); return e && e >= today && e <= inYear; }).sort((a, b) => exp(a).localeCompare(exp(b)));
@@ -6377,11 +6385,19 @@ function hbRdnRead(){
   const nego = L.filter(c => { try { return typeof negoIsLive === 'function' && negoIsLive(c); } catch (_){ return false; } });
   const ours = nego.filter(c => { let D = null; try { D = typeof dealStands === 'function' ? dealStands(c) : null; } catch (_){ D = null; }
     const us = D && (D.parties || []).find(p => p.ours); return !!(D && D.move && us && D.move.party === us.name); });
-  let late = 0, week = 0, pay = 0, lateQ = null; const wkEnd = (() => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10); })();
+  /* ONE FACT, ONE READING (Deep Check R25-5): what is late is the Board's own "Duties overdue" list (hbOverdue: both
+     sides, a step held back by an earlier one waiting, not late), and the week's are the same open duties due within
+     seven days, held-back steps left out — never a second count of our side only */
+  let late = 0, week = 0, pay = 0, lateQ = null;
+  const lateRows = typeof hbOverdue === 'function' ? hbOverdue(L) : [];
+  late = lateRows.length;
+  { const q = lateRows.find(o => o && o.quote); if (q){ const qc = typeof getContract === 'function' ? getContract(q.cid) : null; lateQ = { w: String(q.quote), sec: q.clause ? '§ ' + String(q.clause) : '', name: (qc && qc.name) || q.cname || '' }; } }
+  { const ids = new Set(L.map(c => c.id)); let open = []; try { open = typeof openObligations === 'function' ? (openObligations() || []) : []; } catch (_){ open = []; }
+    week = open.filter(o => o && ids.has(o.cid) && o.days != null && o.days >= 0 && o.days <= 7
+      && !(typeof obligationBlocked === 'function' && typeof getContract === 'function' && getContract(o.cid) && obligationBlocked(o, getContract(o.cid)))).length; }
   L.forEach(c => (Array.isArray(c.obligations) ? c.obligations : []).forEach(o => { if (!o || o.status === 'done') return;
     const theirs = typeof obligationIsTheirs === 'function' && obligationIsTheirs(o); if (theirs) return;
     const due = String((typeof obligationDue === 'function' ? obligationDue(o) : o.due) || '').slice(0, 10); if (!due) return;
-    if (due < today){ late++; if (!lateQ && o.quote) lateQ = { w: String(o.quote), sec: o.clause ? '§ ' + String(o.clause) : '', name: c.name || '' }; } else if (due <= wkEnd) week++;
     if (due >= today && due.slice(0, 7) === today.slice(0, 7) && /pay|invoice|fee|betal|faktur/i.test(String(o.text || o.title || o.note || ''))) pay++; }));
   /* what ends, by quarter: value on paper, the count, dark where it is signed */
   const qs = new Map(); L.forEach(c => { const e = exp(c); if (!e || e < today) return; const y = e.slice(0, 4), q = Math.floor((Number(e.slice(5, 7)) - 1) / 3);
