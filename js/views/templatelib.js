@@ -1343,8 +1343,19 @@ function tplFormSig(form) {
   const v = (form && form.values) || {};
   return JSON.stringify(Object.keys(v).sort().map(k => [k, v[k]]));
 }
+/* THE FORM FREEZES WITH THE WORDING (Deep Check R21-2): from the first signature (or the hand-over) the answers the
+   paper is drawn from are what was signed — the server refuses a save that moves them, so the form takes none, and
+   nothing is then owed ("Fill the document first") that nobody could do. One reading, the wording's own
+   (negoWordingFrozen), with a raw fall-back on a stage that does not carry the negotiation model. */
+function tplFormSigned(c) {
+  if (!c) return false;
+  if (typeof window.negoWordingFrozen === 'function') { try { return !!window.negoWordingFrozen(c); } catch (_) { /* read raw below */ } }
+  return (Array.isArray(c.signatures) && c.signatures.length > 0)
+    || (Array.isArray(c.signerPlan) && c.signerPlan.some(s => s && s.signed))
+    || !!(typeof window.handoverActive === 'function' && window.handoverActive(c));
+}
 function tplFormLocked(c) {
-  return c.status === 'Signed' || !!(c.execution && c.execution.at) || !!c.hash || tplFormNegotiated(c);
+  return c.status === 'Signed' || !!(c.execution && c.execution.at) || !!c.hash || tplFormSigned(c) || tplFormNegotiated(c);
 }
 /* A NEGOTIATED PAPER IS NEVER REBUILT FROM ITS FORM (22 Nov 2026, bug log): "Fill the document" writes the whole
    wording from the template, which would quietly undo every change on the table and every one agreed. Once a change
@@ -1424,9 +1435,11 @@ function tplFormPaintRow(c, idx) {
   if (window.detailsChanged) try { detailsChanged(c); } catch (_) {}
 }
 function tplFormCommit(c, idx, value) {
-  const form = c.templateForm;
+  const form = c && c.templateForm;
   const f = form && form.fields[idx];
   if (!f) return;
+  /* a locked form takes no answer: nothing kept, nothing saved (Deep Check R21-2) — every box is drawn read-only then */
+  if (tplFormLocked(c)) return;
   const s = value == null ? '' : String(value).trim();
   form.values = form.values || {};
   /* The first answer on a record made before this marker: the wording carries
@@ -1530,7 +1543,7 @@ function tplFormPopover(c, idx, anchor) {
   try { input?.focus(); } catch (_) {}
 }
 
-Object.assign(window, { tplDtPanelPaint, tplDtApplyZoom, tplDtTab, tplDtBlanksOf, tplDtBlankPick, TPL_DT_TABS, tplDtStyle, tplDtMenuShut, tplFormInputHtml, newPaperBlocked, newPaperBlockLine, newPaperBlock, tplLibCategoryOptions, tplLibCatStreamRowHtml,
+Object.assign(window, { tplFormSigned, tplDtPanelPaint, tplDtApplyZoom, tplDtTab, tplDtBlanksOf, tplDtBlankPick, TPL_DT_TABS, tplDtStyle, tplDtMenuShut, tplFormInputHtml, newPaperBlocked, newPaperBlockLine, newPaperBlock, tplLibCategoryOptions, tplLibCatStreamRowHtml,
   /* The whole cached list, drafts included, for surfaces that render company
      templates as rows of their own (the Templates page's library table)
      rather than through renderCompanyTemplatesSection's card grid. */

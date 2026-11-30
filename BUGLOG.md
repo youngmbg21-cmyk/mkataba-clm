@@ -23778,3 +23778,24 @@ Upload and reading the paper. Each has a test in test/f1323-deep-check-r20-uploa
 
 ## Deep Check: waiting for the owner's decision (round 20, fresh eyes)
 - Should the server also clean a contract's formatted wording when it is saved? Today every screen cleans it when it shows it, and (FE20-3) every reader now reads it sealed off. Cleaning on save changes how stored records are kept and can move change fingerprints, so it waits for your yes.
+
+## Deep Check round 21 — found, not yet fixed (30 Nov 2026, auto pilot)
+- R21-1 (Small): a document converted into a template keeps its original file, but nothing names it, so the admin's clean-up of unused files deletes it while the template stands; it is also stored past the storage limit, and its failure note sends people to a retry button that does not exist.
+- R21-2 (Medium): after the first signature, a contract made from a company standard still lets its form be changed. The new answer is saved, the wording is (rightly) refused, and the leftover answer then puts "Fill the document first" in front of the remaining signer — a step nobody can take. The other side's form on their link also keeps saving after a signature.
+- R21-3 (Medium): making a contract from a company standard (and filing one from the mailroom) can take a contract number another record already has, and writes over that record.
+- R21-4 (Medium): a contract made from a private stream's template can land outside that stream ("Skip" files it in the category's stream, and any stream can be named), carrying the private wording out.
+- R21-5 (Small): a template can be filed into a private stream that does not name the person filing it; it disappears from them with nothing said.
+
+## Deep Check round 21 — fixed (30 Nov 2026, "Deep Check: fix round 21", auto pilot)
+- Fixed R21-1: a converted template now names its original file, so the admin's clean-up of unused files keeps it while the template stands (and only someone who may see that template can open it); the converter is held to the same storage limit as every other upload; its failure note no longer points at a retry button that does not exist ("convert the document again to retry").
+- Fixed R21-2: from the first signature (or the hand-over) a company standard's form is closed with its wording — nothing typed is kept, nothing is left owed in front of the remaining signer, the Details tab lists nothing to fill; the server refuses a save that changes the form's answers, and the other side's form on their link stops saving once anyone has signed.
+- Fixed R21-3: a contract made from a company standard, and one filed from the mailroom, take their number from the one counter's own reader, which never hands out a number a record already has — no earlier contract can be written over.
+- Fixed R21-4: "Skip" files the contract in the template's own stream (the category's stream only when the template has none the person may see); a private stream's template makes contracts in that stream only, and says so if another is named.
+- Fixed R21-5: making, converting or moving a template into a private stream that does not name the person is refused, with what to do instead.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 21)
+- R21-1: the converter's original is KEPT and tied to its template. Other option: stop storing it at all (nothing reads it again today). Undo: drop the templates half of filesReferenced (and the source_file_id write in the converter).
+- R21-2: the form freezes at the FIRST signature, the other side's link included. Other option: freeze it only once fully signed. Undo: drop the templateForm line in the first-signature check, tplFormSigned from tplFormLocked, and the signed check in the template-values route.
+- R21-4: a private stream's template makes contracts in that stream only, and "Skip" now uses the template's own stream for every template. Other option: let a named person file the contract in any stream they may see. Undo: drop the tplPrivate refusal, and the t.folder step in the fall-back.
+- R21-5: refused, not warned. Other option: accept and say the template will be hidden from them. Undo: drop the tplFolderRefusal calls.
+## Deep Check: waiting for the owner's decision (round 21)
+- May a person named on a private stream move one of its templates OUT to an open stream? Today they can, and the private wording then reaches everyone. Stopping it would reverse the earlier ruling that a template's stream is only a filing choice, so it waits for your yes.

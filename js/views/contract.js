@@ -10205,6 +10205,8 @@ function checkVerdict(c,kind){
 function tplFormOpenFields(c, opts){
   const form=c&&c.templateForm;
   if(!form||!Array.isArray(form.fields)) return [];
+  /* signed (or handed over) the answers are what was signed: nothing is owed that the form would refuse (Deep Check R21-2) */
+  if(typeof window.tplFormSigned==='function' && window.tplFormSigned(c)) return [];
   const values=form.values||{};
   const all=!!(opts&&opts.all);
   return form.fields.filter(f=>{
