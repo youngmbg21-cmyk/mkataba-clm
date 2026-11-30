@@ -1390,3 +1390,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## EDIT WITH COPILOT — THE CLAUSE EDITOR (js/views/clauseeditor.js) — Deep Check round 14 (30 Nov 2026)
 - f1311-deep-check-r14-1 (one refusal, one message: `negoRefusalSay` at every single filing door), f1311-deep-check-r14-2 (the review seat files only what was handed: `deskFoldOf`, `deskReviewSeatRefusal`), f1311-deep-check-r14-3 (a contributor's wording on the lead's draft is a suggestion; the server refuses a rewrite), f1311-deep-check-r14-4 (the notes beside the paper offer Counter · Reject only by `negoMayAnswer`). Each red on main 9d7dc841f.
+
+## EDIT WITH COPILOT — THE CLAUSE EDITOR (js/views/clauseeditor.js) — Deep Check round 14, fresh eyes (30 Nov 2026)
+- f1311-deep-check-r14-5 (the risk walk asks before it leaves: `_rkLeaveThen` → `ceLeaveGuard`), f1311-deep-check-r14-6 (the editor's Accept · Reject only where `negoMayAnswer`: `ceMayAnswer`), f1311-deep-check-r14-7 (Put it back refused after a signature, page and server; withdrawing stays open). All red on origin/main 92df870.
