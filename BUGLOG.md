@@ -23461,3 +23461,14 @@ Each has a test that fails on today's code (test/f1299-deep-check-r9-*, fe-r9-*)
 - Fixed (found on the way, browser check what-moved-link 3): the check asked for view 'contracts' 500ms after setView('contracts'), but the Contracts door hands over to Home's place in its own time — a race read as "the unknown word was acted on". It now waits, bounded, for the view the door settles on and asks that the unknown word moves nothing (openFromHash returns without navigating, as before).
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 9, 30 Nov 2026)
 - Fixed R9-15 (page half): a duty is marked "Chased" only when the chase email really leaves — the chase route stamps it (chasedAt, chasedBy, chaseMailedAt) and writes "Chased: … — emailed to …"; a refused, queued or address-less chase leaves the duty unchased and writes "Chase NOT sent: … — why"; the page (and the phone, Jambo's chase command, the bell's readings) takes the route's stamp and line. With no server there is no mail, and the stamp stays the person's own record. The other option was 29 Aug 2026's rule (record the chase whatever the email does); undo: revert this pull request. Test f1301 (red at the parent); f255 (4) and the fe-r9 chase test re-pointed.
+
+## Deep Check round 10 — found, not yet fixed (30 Nov 2026, auto pilot)
+Guest links and codes. Each finding has a test in test/ (f1302-deep-check-r10-*) that fails on today's code.
+- R10-1 (Serious): with the link code on, POST and PATCH /api/shares/:token/messages ask no code — a forwarded holder posts and closes notes in the guest's name and reads the room. Fix: the one code question on every link route. (r10-1-notes-without-the-code)
+- R10-2 (Serious): /respond asks the code only to sign — decline, accept, answers filed by a forwarded holder. Fix: the same question. (r10-2-answers-without-the-code)
+- R10-3 (Serious): /derive-view asks no code — a codeless reading copy opens the contract. Fix: the same question. (r10-3-view-link-launders-the-code)
+- R10-4 (Medium): /template-values asks no code — fills and reads the guest's form. Fix: the same question. (r10-4-form-without-the-code)
+- R10-5 (Serious): the mention mail and the duty chase carry the newest standing link on the contract, not the recipient's own. Fix: the recipient's own live link by address, or none. (r10-5-someone-elses-link)
+- R10-6 (Medium): the executed-copy mail's link lacks the `t:` mark and opens on nothing. Fix: shareUrl, the one link builder. (r10-6-executed-copy-link-opens)
+- R10-7 (Medium): a guest who proved the code to open is mailed a second code to sign, which clears their proof. Fix: sign with the proof in hand; keep a new proof. (r10-7-second-code-to-sign)
+- R10-8 (Small): three code refusals have no Swedish. Fix: srvMsg lines. (r10-8-code-refusals-svenska)
