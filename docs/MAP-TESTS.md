@@ -178,6 +178,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 
 ## THE PHONE
 - phone-verify, f630, f631, phone-fits-verify.
+- DEEP CHECK ROUND 29 (30 Nov 2026): test/f1345-deep-check-r29-phone.test.js (new; 6 of 6 red on origin/main 51e593802) — a term fixed by the first signature is no box on the phone or the details page and the writer refuses it; no renumbering of signed or handed-over wording, the grey row says why; the phone prints the deal as amended; no English-only words on the phone. f242 re-pointed.
 
 ## THE ONE DESK — NEEDS YOU, ONE READING
 - f1174 no Answer chip nor Dossier ask rows for who may not answer (22 Nov 2026; red at the parent).

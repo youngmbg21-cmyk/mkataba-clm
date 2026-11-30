@@ -650,6 +650,11 @@ function negoLiveNumbered(c){
 function negoRenumberBlocked(c){
   if (!c) return 'locked';
   if (negoNumberingLocked(c)) return 'locked';
+  /* SIGNED WORDING IS NOT RENUMBERED EITHER (Deep Check R29-2): from the first signature, or while the agreed words are
+     out with them, the numbers are part of the wording that is fixed — the server refuses the save
+     (SIGNED_WORDING_FROZEN, HANDOVER_FROZEN), so a renumber here rewrote words nobody could keep. 'signed' (not
+     'locked': nothing is executed yet, and restarting the signing lifts it). */
+  if (negoWordingFrozen(c)) return 'signed';
   negoInit(c);
   if (negoChanges(c).some(x => x && x.status !== 'superseded')) return 'table';
   return null;
@@ -657,7 +662,7 @@ function negoRenumberBlocked(c){
 /* The computation refuses on an executed contract — not only the UI. A caller
    that never renders a button can still not compute its way past the lock. */
 function negoRenumberPlan(c){
-  if (!c || negoNumberingLocked(c)) return null;
+  if (!c || negoNumberingLocked(c) || negoWordingFrozen(c)) return null;
   if (!window.clauseRenumberPlan) return null;
   return clauseRenumberPlan(negoClauseList(c));
 }

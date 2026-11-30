@@ -747,9 +747,12 @@ function mPill(c){
 
 /* Money, the way the rest of the app says it — including saying nothing when
    the reader has no right to see values at all. */
-function mMoney(c){
-  if(typeof isMonetary==='function' && !isMonetary(c)) return 'Non-monetary';
+function mMoney(c0){
+  if(typeof isMonetary==='function' && !isMonetary(c0)) return i18t('ct_non_monetary');
   if(typeof canViewValues==='function' && !canViewValues()) return '';
+  /* THE DEAL AS AMENDED (Deep Check R29-3): a signed amendment's value, in its own currency — the computer's lists and
+     Overview read effectiveValueView, a copy, never the record rewritten; the phone printed the paper's own figure */
+  let c = c0; try{ if(typeof effectiveValueView==='function') c = effectiveValueView(c0) || c0; }catch(_){ c = c0; }
   const v = Number((c&&c.value)||0);
   if(!v) return '—';
   /* ---- THE SHARED COMPACT FORMATTER, NOT A SECOND ARITHMETIC ----
