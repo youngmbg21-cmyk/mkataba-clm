@@ -1660,8 +1660,12 @@ function srvViewerNamedRefusal(prev, next) {
    transaction: colleagues whose approver, backup or reviewer they were lose that link (the company's default
    applies), and an approval rule naming them falls to the admins. Contracts are NOT rewritten (a signed record is
    never touched): those where they still own, lead or are named to sign are COUNTED, and the sentence back to the
-   admin says so, so a person can hand them on. Returns that sentence. */
-function srvViewerHandOn(target, by) {
+   admin says so, so a person can hand them on. Returns that sentence.
+   A MEMBER REMOVED HANDS THE SAME WORK ON (Deep Check R28-3): DELETE /api/users/:id runs this with { removed: true } —
+   a rule naming a removed member could be answered by nobody — and their own away rule ends with them. The act is a
+   line on the company trail either way (R28-4: 'viewer-hand-on' was not a kind the trail knew, so it was dropped). */
+function srvViewerHandOn(target, by, opts = {}) {
+  const removed = !!(opts && opts.removed);
   const id = String(target.id), who = target.name || target.email || 'They';
   const people = db.prepare('SELECT name FROM users WHERE overseer_id=? OR overseer_backup_id=? OR reviewer_id=?').all(id, id, id).map(u => u.name).filter(Boolean);
   db.prepare('UPDATE users SET overseer_id=NULL WHERE overseer_id=?').run(id);
@@ -1680,7 +1684,8 @@ function srvViewerHandOn(target, by) {
   const at = now();
   const covered = db.prepare('SELECT user_name FROM away_rules WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?').all(id, awayToday()).map(r => r.user_name).filter(Boolean);
   /* only rules still running: one already over keeps its "Away ended on its own" line in the trail */
-  db.prepare("UPDATE away_rules SET ended_at=?, ended_how='stand-in made a Viewer' WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?").run(at, id, awayToday());
+  db.prepare("UPDATE away_rules SET ended_at=?, ended_how=? WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?").run(at, removed ? 'stand-in removed' : 'stand-in made a Viewer', id, awayToday());
+  if (removed) db.prepare("UPDATE away_rules SET ended_at=?, ended_how='removed' WHERE user_id=? AND ended_at IS NULL AND d_to>=?").run(at, id, awayToday());
   const reqs = db.prepare("UPDATE intake_requests SET assignee_id=NULL, assignee_name=NULL, taken_at=NULL, updated_at=? WHERE assignee_id=? AND status IN ('open','accepted','drafted')").run(at, id).changes;
   let held = 0;
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Signed' AND status!='Declined'").all()) {
@@ -1696,8 +1701,8 @@ function srvViewerHandOn(target, by) {
   if (covered.length) parts.push(`no longer stands in while ${covered.join(', ')} ${covered.length === 1 ? 'is' : 'are'} away — that cover has ended`);
   if (reqs) parts.push(`${reqs} request${reqs === 1 ? '' : 's'} they held went back to the queue`);
   if (held) parts.push(`still owns, leads or is named to sign on ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`);
-  try { acctRecord(by, target, 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
-  return parts.length ? `${who} is now a Viewer: ${parts.join('; ')}.` : '';
+  try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
+  return parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '';
 }
 /* Did this save ADD a change, or move one's wording or decision? Read over the live list and every closed round, so
    a change archived into a round is the same change; a change no longer listed is not asked about (Deep Check R12-2:
@@ -4491,7 +4496,9 @@ const auth = (req, res, next) => {
 };
 /* An account still on the temporary password its admin typed cannot act. The
    admin knows that credential, so anything done under it — above all a
-   signature — is not attributable to the member it names. */
+   signature — is not attributable to the member it names. ASKED BY EVERY ROUTE THAT ACTS ON A SHARED RECORD (Deep Check
+   R28-2): editor and admin ask it; a route that is only `auth` names it itself — a look change's second admin's yes
+   was given under a temporary password the resetting admin knew. f1341 lists the few writes open before it. */
 const passwordCurrent = (req, res, next) => {
   if (userPrefs(req.user).mustChangePassword)
     return res.status(403).json({ error: 'Set your own password before making changes', mustChangePassword: true });
@@ -8297,7 +8304,7 @@ function stdTopicTaken(lib, category, clauseId){
   const cat = String(category || '').toLowerCase();
   return !!cat && (Array.isArray(lib) ? lib : []).some(c => c && String(c.category || '').toLowerCase() === cat && (!clauseId || String(c.id) !== String(clauseId)));
 }
-app.post('/api/standards/changes', auth, (req, res) => {
+app.post('/api/standards/changes', auth, passwordCurrent, (req, res) => {
   if (!['admin', 'legal'].includes(req.user.role)) return res.status(403).json({ error: 'Only an admin or Legal may change a position.' });
   const b = req.body || {};
   const stored = getSetting('appSettings') || {};
@@ -8330,7 +8337,7 @@ app.post('/api/standards/changes', auth, (req, res) => {
   const admins = db.prepare("SELECT id FROM users WHERE role='admin' OR (role<>'viewer' AND decide_standards<>0)").all().map(u => String(u.id)).filter(id => id !== String(req.user.id));
   res.json({ ok: true, change: ch, standardChanges: next, approvers: admins.length });
 });
-app.post('/api/standards/changes/:id/decide', auth, (req, res) => {
+app.post('/api/standards/changes/:id/decide', auth, passwordCurrent, (req, res) => {
   if (!stdDecides(req.user)) return res.status(403).json({ error: 'Only an admin, or somebody an admin named, may decide a change to a position.' });
   const stored = getSetting('appSettings') || {};
   const all = stdChangesOf(stored);
@@ -8360,7 +8367,7 @@ app.post('/api/standards/changes/:id/decide', auth, (req, res) => {
   setSetting('appSettings', out);
   res.json({ ok: true, change: done, clauseLibrary: out.clauseLibrary, playbook: out.playbook, standardChanges: out.standardChanges });
 });
-app.post('/api/standards/changes/:id/withdraw', auth, (req, res) => {
+app.post('/api/standards/changes/:id/withdraw', auth, passwordCurrent, (req, res) => {
   const stored = getSetting('appSettings') || {};
   const all = stdChangesOf(stored);
   const ch = all.find(c => c.id === req.params.id);
@@ -13943,7 +13950,7 @@ function intakeAnswersOf(r) {
   let a = null; try { a = r && r.answers ? JSON.parse(r.answers) : null; } catch (_) { a = null; }
   return intakeAnswersClean(a);
 }
-app.post('/api/intake', auth, rlIntake, (req, res) => {   // a trigger path, so rationed
+app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a trigger path, so rationed
   const b = req.body || {};
   const title = clean(b.title).slice(0, 200);
   const need = clean(b.need).slice(0, 4000);
@@ -14066,7 +14073,7 @@ app.get('/api/intake/:id/files/:fid', auth, (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(f.data);
 });
-app.patch('/api/intake/:id', auth, (req, res) => {
+app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
   if (!r) return res.status(404).json({ error: 'Request not found' });
   if (r.folder && !inScope(folderScopeFor(req.user), r.folder) && r.by_id !== req.user.id)
@@ -17957,7 +17964,7 @@ app.get('/api/me/away/reach', auth, (req, res) => {
   res.json({ cannot: asked.filter(f => inScope(mine, f) && !inScope(theirs, f)) });
 });
 /* SET OR CHANGE: one rule per person — a new one replaces the one standing */
-app.put('/api/me/away', auth, (req, res) => {
+app.put('/api/me/away', auth, passwordCurrent, (req, res) => {
   const b = req.body || {};
   const from = String(b.from || ''), to = String(b.to || '');
   if (!awayDayOk(from) || !awayDayOk(to)) return res.status(400).json({ error: 'From and until must be days.' });
@@ -17980,7 +17987,7 @@ app.put('/api/me/away', auth, (req, res) => {
   res.json(awayBoot(req.user));
 });
 /* END IT NOW: the person's own act, recorded */
-app.delete('/api/me/away', auth, (req, res) => {
+app.delete('/api/me/away', auth, passwordCurrent, (req, res) => {
   const was = awayRuleOf(req.user.id);
   if (!was) return res.status(404).json({ error: 'Nobody is answering for you.' });
   db.prepare('UPDATE away_rules SET ended_at=?, ended_how=? WHERE id=?').run(now(), 'ended', was.id);
@@ -18380,6 +18387,12 @@ function acctRecord(by, user, kind, detail) {
    wording, nothing sent to a model. The server's part is the RECORD (flow rule 8): each check is one trail line, with
    the two counts only (clamped numbers; nothing else is read from the body). */
 ACCT_KINDS.accesscheck = 'Ran the access check';
+/* AN ADMIN'S PEOPLE ACTS ARE THE COMPANY'S RECORD (Deep Check R28-4, flow rule 8): a role changed, a password reset (the
+   password itself never written), a member removed, and what was handed on when someone was made a Viewer */
+ACCT_KINDS.role = 'Role changed';
+ACCT_KINDS.pwreset = 'Password reset';
+ACCT_KINDS.removed = 'Member removed';
+ACCT_KINDS['viewer-hand-on'] = 'Made a Viewer';
 const acLast = () => { const r = db.prepare(`SELECT at, by_name FROM account_acts WHERE kind='accesscheck' ORDER BY id DESC LIMIT 1`).get();
   return r ? { at: r.at, by: String(r.by_name || '') } : null; };
 app.get('/api/access-check', auth, admin, (req, res) => { res.json({ last: acLast() }); });
@@ -21612,6 +21625,8 @@ app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   prefs.pwResetAt = now(); prefs.pwResetBy = String(req.user.name || req.user.email || '');
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(temp, salt), JSON.stringify(prefs), now(), u.id);
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
+  /* on the company trail (Deep Check R28-4): who reset whose; never the password */
+  acctRecord(req.user, u, 'pwreset', 'a temporary password set by an admin; signed out everywhere; they choose their own at their next sign-in');
   /* A RESET IS A WAY INTO THEIR PRIVATE STREAMS (Deep Check R2-7, owner 29 Nov 2026): the reset stands — people do
      get locked out — but it is written on every private stream that names them, in its History, and told on the
      bell to the others it names (never to the admin who did it). */
@@ -21676,18 +21691,20 @@ app.post('/api/jambo/unplaced', auth, rlIntake, (req, res) => {
 app.get('/api/jambo/unplaced', auth, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin reads what Jambo could not place' });
   jamboUnplacedSweep();
-  const all = db.prepare('SELECT COUNT(*) n FROM jambo_unplaced').get().n;
-  const week = db.prepare('SELECT COUNT(*) n FROM jambo_unplaced WHERE at >= ?').get(new Date(Date.now() - 7 * 864e5).toISOString()).n;
-  const got = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC LIMIT ?').all(JAMBO_UNPLACED_MAX);
   /* A PRIVATE STREAM IS SEEN BY THE PEOPLE IT NAMES, ADMINS TOO (Deep Check R24-1, the R2-5 wall of the outbox and
      Jambo's question log): a row whose words or reference name a contract outside this admin's walls is held back,
-     and COUNTED (`hidden`), never silently cut */
+     and COUNTED (`hidden`), never silently cut. A COUNT MATCHES THE LIST (Deep Check R28-1): "this week" and `more`
+     count only the rows this admin may be shown; `total` = shown + more + hidden. The table holds at most 90 days. */
   const marks = outsideMarksFor(req.user);
-  const rows = got.filter(r => !namesOutside(marks, r.text, r.ref));
-  res.json({ rows: rows.map(jbUnplacedRow), total: all, week, more: Math.max(0, all - got.length), hidden: got.length - rows.length, days: JAMBO_UNPLACED_DAYS });
+  const all = db.prepare('SELECT * FROM jambo_unplaced ORDER BY at DESC').all();
+  const seen = all.filter(r => !namesOutside(marks, r.text, r.ref));
+  const rows = seen.slice(0, JAMBO_UNPLACED_MAX);
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const week = seen.filter(r => String(r.at) >= since).length;
+  res.json({ rows: rows.map(jbUnplacedRow), total: all.length, week, more: seen.length - rows.length, hidden: all.length - seen.length, days: JAMBO_UNPLACED_DAYS });
 });
 /* "Fine": nothing to teach — the row goes */
-app.delete('/api/jambo/unplaced/:id', auth, (req, res) => {
+app.delete('/api/jambo/unplaced/:id', auth, passwordCurrent, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin clears what Jambo could not place' });
   const r = db.prepare('DELETE FROM jambo_unplaced WHERE id=?').run(String(req.params.id || ''));
   if (!r.changes) return res.status(404).json({ error: 'Not found' });
@@ -21698,7 +21715,7 @@ app.get('/api/jambo/lessons', auth, (req, res) => {
   const lessons = {}; rows.forEach(r => { lessons[r.phrase] = r.place; });
   res.json({ lessons, list: req.user.role === 'admin' ? rows.map(r => ({ phrase: r.phrase, place: r.place, by: r.by_name || '', at: r.at })) : undefined });
 });
-app.put('/api/jambo/lessons', auth, (req, res) => {
+app.put('/api/jambo/lessons', auth, passwordCurrent, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin teaches Jambo' });
   const b = req.body || {};
   const phrase = jbPhrase(b.phrase);
@@ -21752,7 +21769,7 @@ function settingsAskSend(row, req, again){
   return { n: admins.length, went: Promise.all(sends).then(rs => rs.filter(srvMailWent).length) };
 }
 function settingsAskMailAdmins(row, req, again){ return settingsAskSend(row, req, again).n; }
-app.post('/api/settings-asks', auth, rlIntake, (req, res) => {
+app.post('/api/settings-asks', auth, passwordCurrent, rlIntake, (req, res) => {
   if (req.user.role === 'admin') return res.status(400).json({ error: 'An admin can change this setting directly' });
   const b = req.body || {};
   const what = myText(b.what, 200), why = myText(b.why, 600), panel = myText(b.panel, 40).replace(/[^a-z0-9:_-]/gi, '');
@@ -21774,7 +21791,7 @@ app.get('/api/settings-asks', auth, (req, res) => {
   res.json({ asks: rows.map(settingsAskRow) });
 });
 /* The answer is an admin's; "seen" is the asker's own. Nothing else moves. */
-app.patch('/api/settings-asks/:id', auth, (req, res) => {
+app.patch('/api/settings-asks/:id', auth, passwordCurrent, (req, res) => {
   const r = db.prepare('SELECT * FROM settings_asks WHERE id=?').get(String(req.params.id || ''));
   if (!r || (req.user.role !== 'admin' && r.by_id !== req.user.id)) return res.status(404).json({ error: 'Ask not found' });
   const b = req.body || {};
@@ -21918,7 +21935,7 @@ app.post('/api/findings', auth, editor, rlIntake, (req, res) => {
   res.json({ ok: true, finding: fdServe(db.prepare('SELECT * FROM map_findings WHERE id=?').get(id), req.user) });
 });
 /* the author, or an admin, takes a finding down; it stays on the record */
-app.delete('/api/findings/:id', auth, (req, res) => {
+app.delete('/api/findings/:id', auth, passwordCurrent, (req, res) => {
   const r = db.prepare('SELECT * FROM map_findings WHERE id=? AND removed_at IS NULL').get(String(req.params.id || ''));
   if (!r || !fdServe(r, req.user)) return res.status(404).json({ error: 'Finding not found' });
   if (String(r.by_id) !== String(req.user.id) && req.user.role !== 'admin') return res.status(403).json({ error: 'Only its author or an admin can remove a finding' });
@@ -22098,7 +22115,10 @@ app.patch('/api/users/:id', auth, (req, res) => {
     }
     if (hasTitle) db.prepare('UPDATE users SET title=? WHERE id=?').run(clean(b.title).slice(0, 120), req.params.id);
     /* who set it, said on the person's own You (round 24: "— set by Sara") */
-    if (hasRole && b.role !== target.role) db.prepare('UPDATE users SET role=?, role_by=? WHERE id=?').run(b.role, String(req.user.name || req.user.email || ''), req.params.id);
+    if (hasRole && b.role !== target.role) {
+      db.prepare('UPDATE users SET role=?, role_by=? WHERE id=?').run(b.role, String(req.user.name || req.user.email || ''), req.params.id);
+      acctRecord(req.user, target, 'role', `${srvRolePlain(target.role)} to ${srvRolePlain(b.role)}`);
+    }
     if (hasRole && b.role === 'viewer' && target.role !== 'viewer') handedOn = srvViewerHandOn(target, req.user);
     if (hasClear2) db.prepare('UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_recovery=NULL WHERE id=?').run(req.params.id);
     if (hasCap) {
@@ -22228,10 +22248,18 @@ app.patch('/api/users/:id', auth, (req, res) => {
 
 app.delete('/api/users/:id', auth, admin, (req, res) => {
   if (req.params.id === req.user.id) return res.status(400).json({ error: 'You cannot remove yourself' });
-  const r = db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
-  if (!r.changes) return res.status(404).json({ error: 'User not found' });
-  db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
-  res.json({ ok: true });
+  const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  /* NOTHING LEFT POINTING AT SOMEONE WHO IS GONE (Deep Check R28-3): the made-a-Viewer hand-on, said as a removal
+     (approver/backup/reviewer links, rules to the admins, stand-in rules ended, requests back to the queue, held
+     contracts counted), in one transaction with the removal; the admin is told what moved (handedOn) */
+  let handedOn = '';
+  txn(() => {
+    handedOn = srvViewerHandOn(target, req.user, { removed: true });
+    db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
+    db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
+  });
+  res.json({ ok: true, ...(handedOn ? { handedOn } : {}) });
 });
 
 /* ---------- uploaded-file storage (keeps big files out of the synced blob) ----------
@@ -30801,7 +30829,7 @@ app.get('/api/notebook/:id', auth, (req, res) => {
   const d = nbDocOf(r);
   res.json({ doc: { ...nbLight(req.user, d), sections: d.sections || [], mayWrite: nbMayWrite(req.user, r) } });
 });
-app.post('/api/notebook', auth, (req, res) => {
+app.post('/api/notebook', auth, passwordCurrent, (req, res) => {
   const b = req.body || {};
   const shelf = NB.NB_SHELVES.includes(b.shelf) ? b.shelf : '';
   if (!shelf) return res.status(400).json({ error: 'Choose a shelf: Company or Mine.' });
@@ -30814,7 +30842,7 @@ app.post('/api/notebook', auth, (req, res) => {
   res.json({ doc: nbLight(req.user, nbDocOf(nbRowOf(id))) });
 });
 /* Replace: new words (a newer version), or a new name, kind or day in force */
-app.put('/api/notebook/:id', auth, (req, res) => {
+app.put('/api/notebook/:id', auth, passwordCurrent, (req, res) => {
   const r = nbRowOf(req.params.id);
   if (!r || !nbSees(req.user, r)) return res.status(404).json({ error: 'Not found' });
   if (!nbMayWrite(req.user, r)) return res.status(403).json({ error: 'Only an admin changes a Company document.' });
@@ -30824,7 +30852,7 @@ app.put('/api/notebook/:id', auth, (req, res) => {
   res.json({ doc: nbLight(req.user, nbDocOf(nbRowOf(r.id))) });
 });
 /* Mark checked: a person says it is still current; never Jambo */
-app.post('/api/notebook/:id/checked', auth, (req, res) => {
+app.post('/api/notebook/:id/checked', auth, passwordCurrent, (req, res) => {
   const r = nbRowOf(req.params.id);
   if (!r || !nbSees(req.user, r)) return res.status(404).json({ error: 'Not found' });
   if (!nbMayWrite(req.user, r)) return res.status(403).json({ error: 'Only an admin marks a Company document checked.' });
@@ -30835,7 +30863,7 @@ app.post('/api/notebook/:id/checked', auth, (req, res) => {
   res.json({ doc: nbLight(req.user, nbDocOf(nbRowOf(r.id))), was: prev });
 });
 /* Undo a Mark checked: the check before it put back, by the same hands */
-app.post('/api/notebook/:id/unchecked', auth, (req, res) => {
+app.post('/api/notebook/:id/unchecked', auth, passwordCurrent, (req, res) => {
   const r = nbRowOf(req.params.id);
   if (!r || !nbSees(req.user, r)) return res.status(404).json({ error: 'Not found' });
   if (!nbMayWrite(req.user, r)) return res.status(403).json({ error: 'Only an admin marks a Company document checked.' });
@@ -30849,7 +30877,7 @@ app.post('/api/notebook/:id/unchecked', auth, (req, res) => {
    reader got; nothing is guessed. The contract is the one he read this turn (get_contract), if any. */
 /* DELETE, WITH UNDO (owner, 24 Nov 2026, "build all three"): the document leaves every list and search at once, kept
    so Undo brings it back; the same hands that may change it may delete it */
-app.delete('/api/notebook/:id', auth, (req, res) => {
+app.delete('/api/notebook/:id', auth, passwordCurrent, (req, res) => {
   const r = nbRowOf(req.params.id);
   if (!r || !nbSees(req.user, r)) return res.status(404).json({ error: 'Not found' });
   if (!nbMayWrite(req.user, r)) return res.status(403).json({ error: 'Only an admin deletes a Company document.' });
@@ -30857,7 +30885,7 @@ app.delete('/api/notebook/:id', auth, (req, res) => {
   db.prepare('UPDATE notebook_docs SET json=?, updated_at=? WHERE id=?').run(JSON.stringify({ ...keep, deletedAt: now(), deletedBy: req.user.name || '' }), now(), r.id);
   res.json({ ok: true });
 });
-app.post('/api/notebook/:id/restore', auth, (req, res) => {
+app.post('/api/notebook/:id/restore', auth, passwordCurrent, (req, res) => {
   const r = nbRowOf(req.params.id);
   if (!r || !nbGone(r) || !(r.shelf === 'company' || String(r.owner_id) === String(req.user.id))) return res.status(404).json({ error: 'Not found' });
   if (!nbMayWrite(req.user, r)) return res.status(403).json({ error: 'Only an admin restores a Company document.' });
@@ -30867,7 +30895,7 @@ app.post('/api/notebook/:id/restore', auth, (req, res) => {
 });
 /* MOVE BETWEEN SHELVES: onto the Company shelf only an admin, and only their own document; off it only an admin,
    and it becomes theirs */
-app.post('/api/notebook/:id/shelf', auth, (req, res) => {
+app.post('/api/notebook/:id/shelf', auth, passwordCurrent, (req, res) => {
   const r = nbRowOf(req.params.id);
   if (!r || !nbSees(req.user, r)) return res.status(404).json({ error: 'Not found' });
   const to = NB.NB_SHELVES.includes((req.body || {}).shelf) ? req.body.shelf : '';
@@ -33800,8 +33828,8 @@ function lkPropose(body, user, opts = {}){
   return { status: 200, body: { ok: true, change: ch, lookChanges: list } };
 }
 app.get('/api/look/changes', auth, (req, res) => res.json({ lookChanges: lkChangesOf(getSetting('appSettings') || {}) }));
-app.post('/api/look/changes', auth, (req, res) => { const r = lkPropose(req.body || {}, req.user); res.status(r.status).json(r.body); });
-app.post('/api/look/changes/:id/decide', auth, (req, res) => {
+app.post('/api/look/changes', auth, passwordCurrent, (req, res) => { const r = lkPropose(req.body || {}, req.user); res.status(r.status).json(r.body); });
+app.post('/api/look/changes/:id/decide', auth, passwordCurrent, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin may decide a change to how our contracts look.' });
   const all = lkChangesOf(getSetting('appSettings') || {});
   const ch = all.find(c => c.id === req.params.id);
@@ -33823,7 +33851,7 @@ app.post('/api/look/changes/:id/decide', auth, (req, res) => {
   const list = lkSave(all.map(c => c.id === ch.id ? done : c));
   res.json({ ok: true, change: done, lookChanges: list });
 });
-app.post('/api/look/changes/:id/withdraw', auth, (req, res) => {
+app.post('/api/look/changes/:id/withdraw', auth, passwordCurrent, (req, res) => {
   const all = lkChangesOf(getSetting('appSettings') || {});
   const ch = all.find(c => c.id === req.params.id);
   if (!ch || ch.state !== 'waiting') return res.status(404).json({ error: 'This change has already been decided or withdrawn.' });
@@ -33833,7 +33861,7 @@ app.post('/api/look/changes/:id/withdraw', auth, (req, res) => {
 });
 /* GO BACK TO IT: the old values of a decided change, proposed again as a new change that waits the same way (a logo
    kept only as its fingerprint cannot be brought back, and says so) */
-app.post('/api/look/changes/:id/revert', auth, (req, res) => {
+app.post('/api/look/changes/:id/revert', auth, passwordCurrent, (req, res) => {
   const all = lkChangesOf(getSetting('appSettings') || {});
   const ch = all.find(c => c.id === req.params.id);
   if (!ch || !['approved', 'saved'].includes(ch.state)) return res.status(404).json({ error: 'Only an applied change can be gone back to.' });
