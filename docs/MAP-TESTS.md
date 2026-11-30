@@ -1425,4 +1425,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - Fresh eyes (30 Nov 2026): f1338-deep-check-fe-r26-server-asks-the-form (the server refuses both signatures while a required form box is owed, `srvFormOwed`; signs once the paper answers it) and f1338-deep-check-fe-r26-doors-say-why (every Fill in door through `pdFillGo`; the phone's and the details page's locked form box drawn as its answer; `tplFormLocked` published). Each red on origin/main d50ba7377. Signing tests run: f1292-deep-check-*, f115, f117, f118, f195, f226, f308, f311, f104, f1029, f1326, f909.
 
 ## RISKS TO LOOK AT — redlined is not agreed (30 Nov 2026)
-- f1341 (one reading `pd2MetOf`; Clean standards `pd2StdNotes` via `pd2StdRedlineOf`; groups' badge and ring/tick; `pd2RowOfNode`; Clauses tab words); f1037, f1241, f1224, f1042, f1285.
+- f1342 (one reading `pd2MetOf`; Clean standards `pd2StdNotes` via `pd2StdRedlineOf`; groups' badge and ring/tick; `pd2RowOfNode`; Clauses tab words); f1037, f1241, f1224, f1042, f1285.

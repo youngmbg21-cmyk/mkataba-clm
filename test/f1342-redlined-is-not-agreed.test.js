@@ -1,5 +1,5 @@
 'use strict';
-/* f1341 — REDLINED IS NOT AGREED (owner, 30 Nov 2026: "in clean it should only show a green checkmark when the redline has
+/* f1342 — REDLINED IS NOT AGREED (owner, 30 Nov 2026: "in clean it should only show a green checkmark when the redline has
    been approved by both parties. If not, maybe write next to the header of the notes something like addressed or
    redlined"; "build it and merge to main").
    (1) ONE reading of how far a met note got (pd2MetOf): our redline not yet agreed = "Redlined", steel, no tick, says
@@ -44,7 +44,7 @@ const contract = status => ({ id: 'k', negotiation: {}, playbook: { verdicts: [
     { id: 'p2', authorSide: 'owner', status: 'pending', clauseId: 'c2', note: 'Playbook — Data protection', oldText: '', newText: 'GDPR.' },
     { id: 'x', authorSide: 'counterparty', status: 'pending', clauseId: 'c3', note: 'Playbook — Insurance' }] });
 
-test('f1341 (1) one reading: Redlined until both sides agree, then Agreed', () => {
+test('f1342 (1) one reading: Redlined until both sides agree, then Agreed', () => {
   const W = world(), uns = new Set(['p1']);
   const r = W.pd2MetOf({ id: 'p1', status: 'pending' }, true, uns);
   assert.deepEqual([r.agreed, r.tone, r.lead, r.state], [false, 'red', 'Your redline adds it', 'not yet sent']);
@@ -56,7 +56,7 @@ test('f1341 (1) one reading: Redlined until both sides agree, then Agreed', () =
   assert.match(W.pd2MetIcon(a), /pd2-rn-tick/);
 });
 
-test('f1341 (2) the Clean paper: a missing standard our redline adds is no longer "Not in the contract"', () => {
+test('f1342 (2) the Clean paper: a missing standard our redline adds is no longer "Not in the contract"', () => {
   const W = world();
   const N = W.pd2StdNotes(contract('pending'));
   const box = N.find(n => n.tone === 'miss');
@@ -73,7 +73,7 @@ test('f1341 (2) the Clean paper: a missing standard our redline adds is no longe
   assert.match(turned.find(n => n.tone === 'miss').k, /Payment terms/, 'turned down: missing again');
 });
 
-test('f1341 (3) the Clean paper\'s group: ring and Redlined, tick and Agreed', () => {
+test('f1342 (3) the Clean paper\'s group: ring and Redlined, tick and Agreed', () => {
   const W = world();
   const met = s => W.pd2MetOf({ id: 'p1', status: s }, true, new Set());
   const g = s => ({ at: 3, cid: 'k', label: 'Data protection', items: [{ tone: 'fact', met: met(s), kind: s === 'accepted' ? 'done' : 'red', k: 'Data protection · our position' }] });
@@ -88,7 +88,7 @@ test('f1341 (3) the Clean paper\'s group: ring and Redlined, tick and Agreed', (
   assert.ok(H.includes('.pd2-rn-ring{'));
 });
 
-test('f1341 (4) a note on a whole inserted clause belongs to that clause\'s row, not the row before', () => {
+test('f1342 (4) a note on a whole inserted clause belongs to that clause\'s row, not the row before', () => {
   const W = world();
   /* rows: 0 Payment terms heading (inside section A), 1 Data protection heading (inside section B) */
   const mk = () => ({ contains(n){ return n === this; }, compareDocumentPosition(){ return 0; } });
@@ -102,7 +102,7 @@ test('f1341 (4) a note on a whole inserted clause belongs to that clause\'s row,
   assert.match(fn(PD, 'pd2RedBlocks'), /const rowOf = node => pd2RowOfNode\(rows, node\);/);
 });
 
-test('f1341 (5) the redlined paper and the Clauses tab say the same', () => {
+test('f1342 (5) the redlined paper and the Clauses tab say the same', () => {
   assert.match(fn(PD, 'pd2RedStdAnswers'), /const metBy = pd2StdRedlineOf\(c\);/);
   assert.match(fn(PD, 'pd2RedGroupHtml'), /g\.items\.some\(x => x\.tone === 'red'\) \? 'red' : 'done'/);
   assert.match(PD, /const isOpen = n => n\.tone !== 'done' && n\.tone !== 'red';/);

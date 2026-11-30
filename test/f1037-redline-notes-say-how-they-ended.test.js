@@ -83,7 +83,7 @@ const need = S => assert.deepEqual(S.missing || [], [], 'the readers exist');
 const byTitle = (L, re) => L.find(n => re.test(n.k));
 
 describe('f1037 (1) a note our redline answers', () => {
-  /* RE-POINTED 30 Nov 2026 (REDLINED IS NOT AGREED, f1300): a redline of ours not yet agreed is "Redlined", steel, no tick */
+  /* RE-POINTED 30 Nov 2026 (REDLINED IS NOT AGREED, f1342): a redline of ours not yet agreed is "Redlined", steel, no tick */
   test('Redlined, "not sent yet", our new words quoted, no link, by that change\'s section', async () => {
     const S = await stage(); need(S);
     const cv = S.cv();
