@@ -158,7 +158,7 @@ const LS_READ = {
       /* the timeline looks three months ahead, or as far as the decisions shown reach (never past ~18 months) */
       span: Math.min(LS_RN_SPAN_MAX, Math.max(LS_RN_SPAN, ...days.slice(0, LS_ROWS).filter(d => d != null).map(d => Math.ceil((d + 5) / 30) * 30))),
       dots: all.map(x => ({ d: _lnDays(x.d), day: String(x.d).slice(0, 10) })).filter(x => x.d != null && x.d <= LS_RN_SPAN_MAX),
-      more: all.length - rows.length, head: ['ls_h_agreement', 'ls_h_renews', 'ls_h_decide'], rows: rows.map((x, i) => {
+      more: all.length - rows.length, allIds: _lnIds(all.map(x => x.c)), head: ['ls_h_agreement', 'ls_h_renews', 'ls_h_decide'], rows: rows.map((x, i) => {
         const self = typeof contractRenewsItself === 'function' && contractRenewsItself(x.c);
         return { k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)], d: _lnDays(x.d), self, party: x.c.counterparty || '',
           stream: x.c.folder || '', quote: _lnRenewQuote(x.c),
@@ -182,7 +182,7 @@ const LS_READ = {
       const w = ch && typeof ngnAskWords === 'function' ? ngnAskWords(ch) : '';
       return w ? { sec: typeof ngnSecOf === 'function' ? ngnSecOf(ch) : '', words: w } : null; } catch (_){ return null; } };
     const known = all.map(x => x.d).filter(v => v != null);
-    return { type: 'table', waits: true, more: all.length - rows.length, total: all.length, oldest: known.length ? Math.max(...known) : null,
+    return { type: 'table', waits: true, more: all.length - rows.length, allIds: _lnIds(all.map(x => x.c)), total: all.length, oldest: known.length ? Math.max(...known) : null,
       tk: 'waiting_days', head: ['ls_h_waits', 'ls_h_days_waiting'], rows: rows.map(x => ({ k: x.c.id, names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
         party: x.c.counterparty || '', what: what(x.c), ask: ask(x.c), d: x.d,
         cells: [{ t: _lnName(x.c) }, { t: x.c.counterparty || _lnT('ls_no_party') }, { v: x.d == null ? '—' : x.d }] })) };
@@ -248,7 +248,7 @@ const LS_READ = {
     const why = c => { let f = []; try { f = (typeof openFindings === 'function') ? (openFindings(c) || []) : []; } catch (_){ f = []; }
       const w = f.slice().sort((a, b) => (sevW[a.sev] ?? 3) - (sevW[b.sev] ?? 3))[0]; return w && w.title ? String(w.title) : ''; };
     const rows = all.slice(0, LS_ROWS);
-    return { type: 'table', more: all.length - rows.length, bar, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_risk'], rows: rows.map(x => ({ k: x.c.id, stream: x.c.folder || '', names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
+    return { type: 'table', more: all.length - rows.length, allIds: _lnIds(all.map(x => x.c)), bar, head: ['ls_h_agreement', 'ls_h_party', 'ls_h_risk'], rows: rows.map(x => ({ k: x.c.id, stream: x.c.folder || '', names: [x.c.id, _lnRef(x.c), _lnName(x.c)],
       cells: [{ t: _lnName(x.c), sub: why(x.c) }, { t: x.c.counterparty || '' }, { lk: x.r >= 70 ? 'ls_high' : 'ls_medium', light: x.r >= 70 ? 'r' : 'a' }] })) };
   },
   signed_months(X){
@@ -316,7 +316,7 @@ const LS_READ = {
     const all = X.live.slice().sort(money ? ((a, b) => val(b) - val(a)) : ((a, b) => (_lnStageOrder[a.status] ?? 9) - (_lnStageOrder[b.status] ?? 9) || _lnName(a).localeCompare(_lnName(b))));
     const rows = all.slice(0, LS_ROWS + 2);
     acc.left = 0;
-    return { type: 'table', more: all.length - rows.length, money, head: ['ls_h_agreement', 'ls_h_stage', money ? 'ls_h_value' : 'ls_h_ends'],
+    return { type: 'table', more: all.length - rows.length, allIds: _lnIds(all), money, head: ['ls_h_agreement', 'ls_h_stage', money ? 'ls_h_value' : 'ls_h_ends'],
       rows: rows.map(x => { const e = _lnExpiry(x); return { k: x.id, stream: x.folder || '', names: [x.id, _lnRef(x), _lnName(x), x.counterparty],
         cells: [{ t: _lnName(x), sub: x.counterparty || '' }, { st: x.status, lk: LS_STAGE_WORD[x.status] || '' }, money ? { money: val(x) } : (e ? { day: String(e).slice(0, 10) } : { t: '—' })] }; }), left: acc.left };
   },
@@ -328,7 +328,7 @@ const LS_READ = {
     const all = W ? W.yours.filter(r => r && r.c && !r.done && X.ids.has(r.c.id)) : [];
     if (!all.length) return null;
     const rows = all.slice(0, LS_ROWS);
-    return { type: 'table', more: all.length - rows.length, head: ['ls_h_agreement', 'ls_h_kind', 'ls_h_waited'], rows: rows.map((r, i) => ({ k: r.c.id, names: [r.c.id, _lnRef(r.c), _lnName(r.c)],
+    return { type: 'table', more: all.length - rows.length, allIds: _lnIds(all.map(r => r.c)), head: ['ls_h_agreement', 'ls_h_kind', 'ls_h_waited'], rows: rows.map((r, i) => ({ k: r.c.id, names: [r.c.id, _lnRef(r.c), _lnName(r.c)],
       cells: [{ t: _lnName(r.c) }, { lk: r.type === 'signature' ? 'ls_signature' : 'ls_approval' }, { lk: 'ls_days', vars: { n: Number(r.idle) || 0 } }], hot: i === 0 })) };
   },
   pay_days(){
@@ -644,9 +644,12 @@ const _lnStreamOf = (X, id) => { const c = ((X && X.cs) || []).find(x => String(
 /* what a card leaves out is said in it: rows past the first few, sums missing a currency's contracts */
 function _lnFootHtml(b){
   const bits = [];
-  if (b.more > 0) bits.push(_lnT('ls_more', { n: b.more }));
-  if (b.left > 0) bits.push(_lnT('ls_left_out', { n: b.left }));
-  return bits.length ? `<div class="lsn-foot">${bits.map(_lnE).join(' · ')}</div>` : '';
+  /* "and N more" opens the WHOLE list on Contracts (owner, 30 Nov 2026: a line saying more exists, with no way to it,
+     was a dead end) — a door only where the list is of contracts this reader can open; otherwise plain words */
+  const moreGo = b.more > 0 && Array.isArray(b.allIds) && b.allIds.length;
+  if (b.more > 0) bits.push(moreGo ? `<button type="button" class="ui-link lsn-more-go" data-lsn-act="go" data-lsn-go="all:0">${_lnE(_lnT('ls_more_open', { n: b.more, all: b.allIds.length }))}</button>` : _lnE(_lnT('ls_more', { n: b.more })));
+  if (b.left > 0) bits.push(_lnE(_lnT('ls_left_out', { n: b.left })));
+  return bits.length ? `<div class="lsn-foot">${bits.join(' · ')}</div>` : '';
 }
 /* a counted item is a press only where it names the contracts it counts (never a figure of duties, never empty) */
 function _lnGoAttrs(x, kind, j, b){
@@ -907,16 +910,27 @@ function lessonEchoItems(b, names){
   if (!b || !names || !names.length) return [];
   const hit = (k, label, extra) => { const words = [k, label].concat(extra || []).map(_lnN).filter(Boolean);
     return names.some(n => { const w = _lnN(n), sy = LS_SYN[w] || w; return words.includes(sy) || words.includes(w) || (w.length > 3 && words.some(x => x.includes(w))); }); };
-  if (b.type === 'table') return (b.rows || []).filter(r => hit(r.k, _lnCellWord(r.cells[0] || {}), r.names))
-    .map(r => ({ label: _lnCellWord(r.cells[0] || {}), fig: _lnCellWord(r.cells[r.cells.length - 1] || {}) }));
-  const list = b.items || b.parts || b.cols || [];
-  return list.filter(x => hit(x.k, _lnLabel(x))).map(x => ({ label: _lnLabel(x), fig: x.n != null ? _lnFig(x.n, b) : '' }));
+  if (b.type === 'table') return (b.rows || []).map((r, j) => ({ r, j })).filter(({ r }) => hit(r.k, _lnCellWord(r.cells[0] || {}), r.names))
+    .map(({ r, j }) => ({ label: _lnCellWord(r.cells[0] || {}), fig: _lnCellWord(r.cells[r.cells.length - 1] || {}), k: r.k, go: _lnRowGo(r, j) ? 'rows:' + j : '' }));
+  const kind = b.items ? 'items' : b.parts ? 'parts' : b.cols ? 'cols' : '';
+  const list = (kind && b[kind]) || [];
+  return list.map((x, j) => ({ x, j })).filter(({ x }) => hit(x.k, _lnLabel(x)))
+    .map(({ x, j }) => ({ label: _lnLabel(x), fig: x.n != null ? _lnFig(x.n, b) : '', k: x.k, go: Array.isArray(x.ids) && x.ids.length && !x.quietGo ? kind + ':' + j : '' }));
 }
 function lessonEchoHtml(L, i, start, el){
   const s = L.steps[i]; let k = i - 1; while (k >= 0 && !L.steps[k].board) k--;
-  const items = lessonEchoItems(k >= 0 ? L.steps[k].board : null, s.op.names).slice(0, 6);
+  /* NEVER THE SAME ROWS TWICE (owner, 30 Nov 2026): a row an earlier step of this walk already echoed is not said again */
+  const said = new Set();
+  for (let p = 0; p < i; p++){ const sp = L.steps[p]; if (!sp || !sp.op || !sp.op.names) continue; let q = p - 1; while (q >= 0 && !L.steps[q].board) q--;
+    if (q === k) lessonEchoItems(L.steps[q].board, sp.op.names).forEach(x => said.add(String(x.k || x.label))); }
+  const items = lessonEchoItems(k >= 0 ? L.steps[k].board : null, s.op.names).filter(x => !said.has(String(x.k || x.label))).slice(0, 6);
   if (!items.length) return '';
-  return `<div class="lsn-echo">${items.map((x, j) => `<span class="lsn-ec" ${_lnD(start + j * 90, el)}><b>${_lnE(x.label)}</b>${x.fig ? `<span>${_lnE(x.fig)}</span>` : ''}</span>`).join('')}</div>`;
+  /* A PILL IS A DOOR (owner, 30 Nov 2026: "why i am getting them if i cant press"): each opens what it names — the
+     contract, or the contracts a bar counts — through the drawing's own door (lessonGo); one that names nothing this
+     reader can open is plain words, never a pill */
+  return `<div class="lsn-echo">${items.map((x, j) => x.go
+    ? `<button type="button" class="lsn-ec is-go" data-lsn-act="go" data-lsn-go="${_lnE(x.go)}" data-lsn-at="${k}" ${_lnD(start + j * 90, el)}><b>${_lnE(x.label)}</b>${x.fig ? `<span>${_lnE(x.fig)}</span>` : ''}<i aria-hidden="true">›</i></button>`
+    : `<span class="lsn-ec is-word" ${_lnD(start + j * 90, el)}><b>${_lnE(x.label)}</b>${x.fig ? `<span>${_lnE(x.fig)}</span>` : ''}</span>`).join('')}</div>`;
 }
 function lessonCtlHtml(L, R){
   const n = L.steps.length, dots = L.steps.map((_, i) => `<i class="${i < R.shown ? 'on' : ''}"></i>`).join('');
@@ -1058,7 +1072,8 @@ if (typeof document !== 'undefined' && !document._lnWired){
     else if (act === 'save') lessonSave(L);
     else if (act === 'board'){ const st = L.steps[Number(b.getAttribute('data-lsn-step-i'))]; const q = st && lessonBoardAsk(st.board); if (q && typeof boardShowGo === 'function') boardShowGo(q); }
     else if (act === 'askadmin' && typeof stAskFrom === 'function') stAskFrom('directory', _lnT('ls_money_ask'));
-    else if (act === 'go'){ const st = b.closest('[data-lsn-step]'); lessonGo(L, st ? Number(st.getAttribute('data-lsn-step')) : -1, b.getAttribute('data-lsn-go')); }
+    else if (act === 'go'){ const at = b.getAttribute('data-lsn-at'); const st = b.closest('[data-lsn-step]');
+      lessonGo(L, at != null ? Number(at) : (st ? Number(st.getAttribute('data-lsn-step')) : -1), b.getAttribute('data-lsn-go')); }
     else if (act === 'tgt') lessonTargetOpen(b.getAttribute('data-lsn-tk'));
     else if (act === 'pic') lessonPictureCopy(L, Number(b.getAttribute('data-lsn-step-i')));
     else if (act === 'weekskip') lessonWeekMark(L, 'skip').then(ok => { if (ok){ if (typeof toast === 'function') toast(_lnT('ls_week_skipped'), 'ok'); lessonPatch(K, L); } });
@@ -1076,6 +1091,7 @@ function lessonGo(L, i, ref){
     /* a negotiation waiting on us opens where its work is: the negotiation itself, by the one door */
     if (r && r.k && typeof openRedlineWorkbench === 'function'){ openRedlineWorkbench(r.k); return true; } x = r ? { ids: [r.k], t: r.cells[0].t } : null; }
   else if (kind === 'rows'){ const r = (b.rows || [])[j]; x = r ? { ids: [r.k], t: (r.cells && r.cells[0] && (r.cells[0].t || '')) || r.k } : null; }
+  else if (kind === 'all'){ x = Array.isArray(b.allIds) && b.allIds.length ? { ids: b.allIds, lk: 'ls_go_all_label' } : null; }
   else if (kind === 'bar'){ const ids = b.bar && b.bar[jj]; x = ids && ids.length ? { ids, lk: { high: 'ls_high', medium: 'ls_medium', low: 'ls_low' }[jj] } : null; }
   else x = (b[kind] || [])[j] || null;
   if (!x || !Array.isArray(x.ids) || !x.ids.length || typeof regShowOnly !== 'function') return false;
@@ -1330,6 +1346,11 @@ const LS_CSS = `
 .lsn-ec{ display:inline-flex; align-items:baseline; gap:8px; max-width:100%; padding:5px 10px; border-radius:8px; background:var(--row-chosen); font-size:12.5px; opacity:0; animation:lsn-rise .35s ease-out forwards; }
 .lsn-ec b{ font-weight:var(--w-strong); min-width:0; overflow-wrap:anywhere; }
 .lsn-ec span{ color:var(--color-quiet); white-space:nowrap; }
+.lsn-ec.is-go{ border:0; cursor:pointer; font:inherit; font-size:12.5px; color:inherit; text-align:left; }
+.lsn-ec.is-go:hover{ background:var(--row-hover); }
+.lsn-ec.is-go i{ font-style:normal; color:var(--color-accent-700, var(--color-quiet)); }
+.lsn-ec.is-word{ background:none; padding:0 2px; }
+.lsn-more-go{ font-size:inherit; }
 .lsn-sub{ display:block; color:var(--color-quiet); font-size:11.5px; }
 .lsn-ring{ display:block; }
 .lsn-ring-pic{ display:flex; justify-content:center; padding:12px 12px 10px; }

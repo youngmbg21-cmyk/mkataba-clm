@@ -42036,3 +42036,14 @@ DEEP CHECK ROUND 29, FRESH EYES (separate reviewer, 30 Nov 2026, auto pilot). Th
 
 ## THE NOTEBOOK
 DEEP CHECK ROUND 30, FRESH EYES (separate reviewer, 30 Nov 2026, auto pilot). Given the promises and not the round's findings. Two new, both fixed (f1347). FE30-1: round 30 left "Jambo's prompts read the UTC day" as round 23's area; it was the same fault — the Board's analyst (boardAnalyst prompt), the graph's filter (graphAskHandler), "which contract to start from", the draft from a sentence and the metadata reading (aiExtractCall) were each told `new Date().toISOString().slice(0, 10)`, and the chat's fallback day (chatTodayLine with no day sent) the host's own clock, while the fact sheets, the brief's number check (numbersOutside with aiToday) and every overnight count keep the workspace's day: between midnight and 03:00 in Nairobi Jambo was told yesterday, and the date he repeated was a number "he was never shown". Now each reads aiToday() (the planner already takes the page's day). FE30-2: none of the Notebook's, My notes' or the planner's refusals (Only an admin adds to the Company shelf…, A note needs some words., An event ends after it starts., Not found, …) was in srvMsg's table, so a Swedish screen got them in English; twenty sentences added to SRV_MSG with new keys in both books (srv_not_found, srv_unknown_kind, srv_mine_*, srv_plan_*, srv_nb_*). Left for the owner: the admin's Jambo log (GET /api/ai/log) keeps every person's question and answer verbatim, so an answer that quoted a person's private note or a Mine document is readable by an admin — an audit trail by design, so not changed.
+
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL — every pill a door (owner, 30 Nov 2026)
+From two photos of "walk me through the status of our drafted contracts": "I am then given information with a list of
+contracts which i can press on either and I am not sure from a design point of view why i am getting them if i cant
+press." Three faults, fixed: (1) the highlight step's pills (f1295, 29 Nov) wore a button's clothes with no button —
+now each opens what it names through the drawing's own door (lessonGo, `data-lsn-at` names the drawing's step), and a
+row this reader cannot open is plain words; (2) "and 88 more not shown" was a dead end — every contract list now
+carries `allIds` and the line opens the whole list on Contracts (`all:0`, regShowOnly); (3) two steps re-listed the
+same three contracts — a row an earlier step already echoed is not echoed again. The fourth point the owner raised —
+the drafts question answered with the stage chart (Drafting 96 · In review 0 · Executed 0) — is a missing reading,
+drawn four ways for the owner's pick, not built here.

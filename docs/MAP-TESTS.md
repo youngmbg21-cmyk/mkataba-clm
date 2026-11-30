@@ -1331,6 +1331,7 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - f1247-pop-ups-over-the-page; re-pointed f1101 (2).
 
 ## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL (26 Nov 2026)
+- (30 Nov 2026) f1303-walk-pills-are-doors (red at the parent, 4 of 4): a highlight pill is a button that opens what it names (a row nobody may open is plain words); "and N more" opens the whole list on Contracts; no row echoed twice in a walk; every contract list carries `allIds`.
 - f1248-walk-me-through-it (the plan's check, walkAsked, one tool on both hosts, no drawn number from the AI, money only with money rights, both books); browser test/chromium/walk-through-verify.js (GitHub: arrives, Board's counts, Next/Replay/Save, no stutter, reload, no money, ordinary question, three screens). f705 (8) and f804 pins kept: the two parts stand after 'listask'.
 - f1248 (7) every drawing is a table (card, head row, one figure column); **bold** drawn bold, the full stop kept with its word.
 - f1248 (8)–(13): narrowing and its head, periods, the same drawing twice, every number in a sentence on a drawing, the one send-back and plain words, findings only for the paper on screen, waiting = the list's count, money left out said, and the question bank (25 lesson questions, 16 that are not, 12 narrowings counted against a plain filter). Browser: walk-through-verify 9a–9d (one folder asked; a wrong number sent back).

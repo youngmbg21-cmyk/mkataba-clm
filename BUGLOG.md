@@ -24109,3 +24109,8 @@ Tests: f1346 (new, 5 of 5 red on origin/main 6fabcf26e, green now), f110, f119, 
 ## Deep Check: waiting for the owner's decision (round 30, fresh eyes)
 - The admin-only Jambo log keeps every person's question and answer word for word, so an answer that quoted someone's private note or Mine notebook document can be read by an admin. It is the auditor's trail, so it was left as it is. Options: leave it, or hide the words of such a turn from every admin but the person who asked.
 Tests: f1347 (new, 26 of 28 red on origin/main e14ea0906, green now); f735 re-pointed (stricter: a missing day is the workspace's); f148, f603, f641, f677, f694, f798, f904, f937, f938, f1198, f1237, f1293, f1332, f1333, f1346 green. Lint 0 errors.
+
+- Fixed (30 Nov 2026, owner's photos of a walk-through): the pills under a walk step looked like buttons but did
+  nothing; "and 88 more not shown" gave no way to see them; and later steps repeated the same contracts. Each pill now
+  opens what it names (or is plain words where nothing can be opened), the "more" line opens the whole list on
+  Contracts, and no step repeats rows already shown. Test f1303.
