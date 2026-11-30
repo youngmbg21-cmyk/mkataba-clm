@@ -108,7 +108,7 @@ A slip here can show one client's data to the wrong person.
 |---|---|---|---|---|
 | 9 | The Send screen | "Sent" means sent; first send clean; the note; reminders; mail reply-to | THE SEND SCREEN; "SENT" MUST MEAN SENT | ☑ 29 Nov 2026 (auto pilot, PR #1101) |
 | 10 | Guest links and codes | The code check, link kinds, links landing on the right thing, staff mail never carries secrets | A NAMED GUEST'S LINK; A LINK LANDS ON WHAT YOU CAME TO DO | ☑ 30 Nov 2026 (auto pilot, PR #1104) |
-| 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☐ |
+| 11 | The other side's page | Their tabs, their edits, their notes, their duty ticks, what they may and may not see | THE COUNTERPARTY'S PAGE; WHERE THE DEAL STANDS (theirs) | ☑ 30 Nov 2026 (auto pilot, PR #N) |
 
 ### Group 4 — Negotiation
 
@@ -373,7 +373,7 @@ Fresh eyes found R10-1 … R10-5 again on their own (the chase too) and added R1
   · R10-7 — a guest who proved the code to open signs with that proof (no second code); where the server no longer knows it, a fresh code is asked as before. Other option: always a fresh code to sign (stricter, but clears the opening proof). Undo: drop the `held` branch in portalSubmit's sign path.
 
 
-### Round 11 — The other side's page (found 30 Nov 2026, ◐)
+### Round 11 — The other side's page (found 30 Nov 2026, ☑ fixed 30 Nov 2026)
 Found R11-1 … R11-5. Tests in test/ as f1305-deep-check-r11-*, each failing on today's code. Details in BUGLOG.md, "Deep Check round 11 — found, not yet fixed".
 THE PROMISES: their page shows them only what every party may see (the overlap) and their own room — never our desk (held, suggested, unsent), never an adviser's notes, never another party's room, never another link's key; each side answers only for itself, as a company (the link's party, never the body's); a read-only link (view, history, status) writes nothing, not even "read" or "typing"; their writes (answers, notes, Done, likes, duty ticks) are walled on the server whatever the page does; a refusal says why and where to go, in both languages.
 How it was hunted: every public route their page calls (the contract, notes, Done, likes, read, live, beats, duties, answers, the form, the reading copy, the agreed file) tried from the wrong room — the other side on an adviser's note, an adviser on theirs, one party on another's, a reading copy on the guest's — and Who does what read against what the link was actually sent; the refusals read in Svenska.
@@ -384,3 +384,8 @@ How it was hunted: every public route their page calls (the contract, notes, Don
 - R11-5 Small — Who does what's refusals have no Swedish.
 Fresh eyes: no separate helper agent could be started in this session (no such tool here); a second pass by the same worker, reading the routes in a different order (by what each returns rather than what it checks), found R11-4's typing half and nothing else. This is said plainly: the round had no independent second reader.
 Not proved / for the owner: while a contract is on hold, their answers (changes, decisions, accept) are still taken by the link and wait unfiled until the hold is lifted — read as intended (a hold freezes our record, not their right to answer), not decided by anyone; a note's author is the name typed on their page (the page asks it, so one link can be used by several people on their side), by design.
+- FIXED 30 Nov 2026 ("Deep Check: fix round 11", auto pilot): R11-1 … R11-5. Tests in the passing set as f1305-deep-check-r11-*. On the way: f904 red since round 10 (three server sentences with an escaped apostrophe), fixed.
+- Fresh eyes on the fixes (the same worker, no separate helper available): checked the Done answer's new shape against every page that reads it (they read only the room list), the team-room ping after the shape change (liveRoomOfRow now reads `partyId` too — fixed in the same change), a link with no parties on the record (one empty room, unchanged), our own Done and duty answers (unchanged).
+- Deep Check: decided by Claude's recommendation, for the owner to check:
+  · R11-3 — each outside party's duty answer is its own; our page keeps drawing the counterparty of record's answer, another party's is on the record and in History under its name. Other option: a column per party on our page (new — needs the owner). Undo: srvDutyViewOf returns theirs 'theirs' for every link.
+  · R11-2 — "argued" on their page means a change their own link was sent, or one from their side. Other option: every pending change (leaks our desk). Undo: the `sent` line in dutyOpenNums.

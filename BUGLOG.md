@@ -23495,3 +23495,13 @@ The other side's page. Each finding has a test in test/ (f1305-deep-check-r11-*)
 - R11-3 (Medium): with two outside parties, both links write the one "theirs" answer — one party's answer shows on the other's page as its own, and the other's Agree or Undo wipes it ("Both agree" over a "not how we read it"). Fix: each party's answer kept as its own. (r11-3-duties-one-party-for-another)
 - R11-4 (Small): a reading copy (a view link anyone can be handed) stamps "Read" on our notes and is passed to our side as typing — the read and beat doors skip the read-only wall. Fix: the write wall on both. (r11-4-reading-copy-stamps-read)
 - R11-5 (Small): Who does what's refusals are said in English to a Swedish reader, on their page and ours. Fix: srvMsg lines. (r11-5-duty-refusals-svenska)
+## Deep Check round 11 — fixed (30 Nov 2026, "Deep Check: fix round 11", auto pilot)
+- Fixed R11-1: a link's "Done" touches only its own room (an adviser's link only its own notes; a party's link never an adviser's note nor another party's); the answer is the note in the shape every other note route answers in, never a link token. Our seat's Done answers in the same shape.
+- Fixed R11-2: their Who does what counts as argued only the changes their link was sent (and their own side's); a change on our desk no longer shows or refuses their Agree.
+- Fixed R11-3: each outside party's duty answer is its own; another party's answer can neither be seen as theirs nor wiped by them.
+- Fixed R11-4: a reading copy (and any read-only link) can no longer stamp "Read" on our notes or show as typing.
+- Fixed R11-5: Who does what's refusals read in Svenska, on their page and ours.
+- Fixed (found on the way): f904 had been red since round 10 — three server sentences were written with an escaped apostrophe its lookup could not match; written in double quotes now, same words.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 11)
+- R11-3: our page's Who does what keeps showing the counterparty of record's answer; a second outside party's answer is kept on the record and named in History, not drawn as a column of its own. Other option: draw every party's answer on our page (new part of the page — needs the owner). Undo: srvDutyViewOf returns theirs: 'theirs' for every link (back to one shared answer).
+- R11-2: "argued" on their page = a change their own link was sent, or one from their side. Other option: every pending change (today's, which leaks our desk). Undo: drop the `sent` line in dutyOpenNums.
