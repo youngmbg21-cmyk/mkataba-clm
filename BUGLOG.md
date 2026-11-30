@@ -23764,3 +23764,17 @@ Upload and reading the paper. Each has a test in test/f1323-deep-check-r20-uploa
 - R20-5: when the file cannot be stored on the server, the upload is refused (nothing filed) rather than filed with the file kept inside the record. Other option: file it with the bytes inline as before, and say storage is full. Undo: in submitUpload, put back the empty catch after api('files','POST').
 - R20-3: a contract delete leaves a file that another contract still names (it can be cleared later by the admin's orphan sweep once nothing names it). Other option: refuse the delete. Undo: drop the fileHeldElsewhere filter in the delete route and the demo clear.
 - R20-1: the re-read is shut from the FIRST signature (and the hand-over), not only once signed, because the server freezes the file from then. Other option: shut it only once signed. Undo: in rereadFrozen, drop the negoWordingFrozen and signatures halves.
+
+## Deep Check round 20 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE20-1 (Serious): an uploaded file's name was put on the page as markup in six places (the "cannot preview" card, the full-screen reader, the outside-signed record, the print, the upload pop-up's refusal), so a file named like a piece of web code ran it as HaTi. Every one now shows the name as plain words.
+- Fixed FE20-2 (Serious): a web-page file (.html, .svg) dropped in was opened in the reader as a live page inside HaTi. A file is now shown only as a PDF, a picture or plain text; anything else can only be downloaded.
+- Fixed FE20-3 (Medium): the parts of HaTi that only read a contract's saved wording (to find its blanks, clauses or text) read it in a live part of the page, where hidden code in saved wording could run. They now read it in a sealed-off copy that runs nothing.
+- Fixed FE20-4 (Small): a file named only ".pdf" filed a contract with no name. It is now named ".pdf" and can be renamed; an emailed attachment named that way is still named by the email's subject.
+- Fixed FE20-5 (Small): opening the signed copy filed on the outside signing route showed an empty frame. It now opens the file.
+
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 20, fresh eyes)
+- FE20-2: a web-page file is still accepted, and shown as plain text (or only downloaded). Other option: refuse any dropped file that is not a PDF, Word, text or picture file. Undo: in docFileUrl use the file's own type again.
+- FE20-4: a file named only ".pdf" files as ".pdf". Other option: "Untitled contract". Undo: remove the one line in fileTitleOf and srvFileTitleOf.
+
+## Deep Check: waiting for the owner's decision (round 20, fresh eyes)
+- Should the server also clean a contract's formatted wording when it is saved? Today every screen cleans it when it shows it, and (FE20-3) every reader now reads it sealed off. Cleaning on save changes how stored records are kept and can move change fingerprints, so it waits for your yes.

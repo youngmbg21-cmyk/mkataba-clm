@@ -203,9 +203,7 @@ function ownMadeOnOf(c){
 }
 function ownBlankHost(c){
   if(typeof document === 'undefined') return null;
-  const host = document.createElement('div');
-  try{ host.innerHTML = String(c.redlineText || ''); }catch(_){ return null; }
-  return host;
+  try{ return (typeof htmlHost === 'function' ? htmlHost((c.redlineText || '')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((c.redlineText || '') == null ? '' : (c.redlineText || '')); return d; })()); }catch(_){ return null; }   /* inert (FE20-3) */
 }
 function ownBlanksRead(c){
   if(!ownBlanksOn(c)) return [];

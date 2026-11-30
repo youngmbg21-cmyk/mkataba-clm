@@ -1133,7 +1133,11 @@ window.REMOTE=null; // {org, me, users} when a HaTi server is present
    A stored name is never rewritten: this is read where a file BECOMES a name,
    at the upload and the import. */
 function fileTitleOf(name){
-  let s=String(name||'').replace(/\.[^.\/\\]+$/,'');
+  const whole=String(name||'');
+  let s=whole.replace(/\.[^.\/\\]+$/,'');
+  /* A NAME THAT IS ONLY ITS EXTENSION KEEPS ITSELF (Deep Check round 20, fresh eyes FE20-4): ".pdf" went to nothing and
+     filed a contract with no name at all; it is filed as ".pdf", the file's own name, and can be renamed */
+  if(!s.replace(/[_\s]+/g,'')) s=whole;
   if(/%[0-9a-f]{2}/i.test(s)){ try{ s=decodeURIComponent(s); }catch(_){ /* not an encoded name: keep it */ } }
   return s.replace(/_+/g,' ').replace(/\s+/g,' ').trim();
 }
@@ -4750,7 +4754,7 @@ function freezeContractHtml(c){
   });
   return tmp.innerHTML;
 }
-const normText = html => { const d=document.createElement('div'); d.innerHTML=html||''; return (d.textContent||'').replace(/\s+/g,' ').trim(); };
+const normText = html => { const d=(typeof htmlHost === 'function' ? htmlHost((html||'')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((html||'') == null ? '' : (html||'')); return d; })()); return (d.textContent||'').replace(/\s+/g,' ').trim(); };   /* inert (FE20-3) */
 
 /* The exact string a frozen document is hashed over. VERSION-GATED, because
    every contract sealed before rich content existed was hashed with normText()

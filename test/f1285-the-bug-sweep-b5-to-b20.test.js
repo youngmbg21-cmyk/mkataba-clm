@@ -92,6 +92,7 @@ test('f1285 B-19 a plain-text contract keeps the empty line between its clauses 
   const N = read('js/negotiation.js');
   assert.match(fn(N, 'negoCommitBody'), /text = negoTextKeepsGaps\(c\.redlineText, body, text\);/);
   const doc = { createElement: () => { const el = { set innerHTML(h){ el._h = h; }, querySelectorAll: () => [...String(el._h).matchAll(/<h2 data-clause-id="[^"]+">([^<]+)<\/h2>/g)].map(m => ({ textContent: m[1] })) }; return el; } };
+  doc.implementation = { createHTMLDocument: () => doc };   /* the reader parses inertly (FE20-3, 30 Nov 2026): the same stand-in */
   const f = new Function('document', fn(N, 'negoTextKeepsGaps') + '; return negoTextKeepsGaps;')(doc);
   const was = '1. Supply\nThe Supplier [Name] supplies.\n\n2. Payment\nPays in 30 days.';
   const body = '<h2 data-clause-id="a">1. Supply</h2><p>x</p><h2 data-clause-id="b">2. Payment</h2><p>y</p>';

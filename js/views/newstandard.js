@@ -546,7 +546,7 @@ const nsLgStreamName = fid => { const f = fid && typeof FOLDERS === 'object' ? F
 /* the first sentence of a paper that reads as wording (over 24 letters), never guessed */
 function nsLgFirstLine(html) {
   if (!html || typeof document === 'undefined') return '';
-  const t = document.createElement('div'); t.innerHTML = String(html).replace(/<br\s*\/?>/gi, ' ');
+  const t = (typeof htmlHost === 'function' ? htmlHost(String(html).replace(/<br\s*\/?>/gi, ' ')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(String(html).replace(/<br\s*\/?>/gi, ' ') == null ? '' : String(html).replace(/<br\s*\/?>/gi, ' ')); return d; })());   /* inert (FE20-3) */
   /* a sentence of wording (over 40 letters), its blanks shown as … rather than their keys */
   const p = [...t.querySelectorAll('p, li')].map(e => String(e.textContent || '').replace(/\{\{[^}]*\}\}/g, '…').replace(/\s+/g, ' ').trim()).find(x => x.length > 40);
   return p ? p.slice(0, 160) : '';

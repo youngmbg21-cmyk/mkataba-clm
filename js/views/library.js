@@ -3311,7 +3311,7 @@ function tplnQuote(c){
   } catch (_){ html = ''; }
   let q = '';
   if (html && typeof document !== 'undefined'){
-    const t = document.createElement('div'); t.innerHTML = html;
+    const t = (typeof htmlHost === 'function' ? htmlHost(html) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(html == null ? '' : html); return d; })());   /* inert (FE20-3) */
     const p = [...t.querySelectorAll('p, li')].map(e => String(e.textContent || '').replace(/\s+/g, ' ').trim()).find(x => x.length > 24);
     q = p ? p.slice(0, 140) : '';
   }
@@ -3321,7 +3321,7 @@ function tplnQuote(c){
     let body = ''; try { const t = (typeof customTemplates === 'function' ? customTemplates() : []).find(x => String(x.id) === String(c.id)); body = t ? String(t.body || '') : ''; } catch (_){ body = ''; }
     if (body){
       let lines;
-      if (/<[a-z][\s\S]*>/i.test(body) && typeof document !== 'undefined'){ const t = document.createElement('div'); t.innerHTML = body; lines = [...t.querySelectorAll('p, li, div')].map(e => String(e.textContent || '')); }
+      if (/<[a-z][\s\S]*>/i.test(body) && typeof document !== 'undefined'){ const t = (typeof htmlHost === 'function' ? htmlHost(body) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(body == null ? '' : body); return d; })()); lines = [...t.querySelectorAll('p, li, div')].map(e => String(e.textContent || '')); }
       else lines = body.split(/\n\s*\n|\n/);
       /* the first real line: a title in capitals is the paper's name, not its opening words */
       const p = lines.map(x => x.replace(/\s+/g, ' ').trim()).find(x => x.length > 24 && x !== x.toUpperCase());

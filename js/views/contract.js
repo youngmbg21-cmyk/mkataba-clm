@@ -1078,14 +1078,26 @@ function dataUrlBytes(dataUrl){
    preview showed Chrome's "This content is blocked" panel. A blob: URL carries
    the same bytes, is same-document, and is what frame-src allows. */
 const _docBlobUrls=new Map();   // "<contract id>:<file hash>" → object URL
+/* ---- A FILE IS SHOWN, NEVER RUN (Deep Check round 20, fresh eyes FE20-2, 30 Nov 2026) ----
+   A blob made here belongs to HaTi's own address, so a file opened in the reader (the full-screen view, the "as it
+   came" signing paper) as a WEB PAGE ran its script as HaTi — a dropped .html or .svg file, or a record naming one,
+   read every contract the viewer may see. The type the bytes are shown under is ONE list: a PDF and a picture as
+   themselves, any text as plain text, anything else only as a download. */
+function docSafeMime(mime){
+  const m=String(mime||'').toLowerCase().split(';')[0].trim();
+  if(m==='application/pdf') return m;
+  if(/^image\/(png|jpe?g|gif|webp|bmp)$/.test(m)) return m;
+  if(/^text\//.test(m)) return 'text/plain;charset=utf-8';
+  return 'application/octet-stream';
+}
 function docFileUrl(c){
   const u=(c&&c.upload)||{};
   if(!u.dataUrl) return '';
   const key=c.id+':'+(u.fileHash||u.fileName||'');
   const hit=_docBlobUrls.get(key); if(hit) return hit;
   let url;
-  try{ url=URL.createObjectURL(new Blob([dataUrlBytes(u.dataUrl)],{type:u.mime||'application/octet-stream'})); }
-  catch(e){ return u.dataUrl; }
+  try{ url=URL.createObjectURL(new Blob([dataUrlBytes(u.dataUrl)],{type:docSafeMime(u.mime)})); }
+  catch(e){ return ''; }
   // a session only ever reads a handful of documents; drop the oldest but never
   // the one being rendered right now
   if(_docBlobUrls.size>16){
@@ -1345,7 +1357,7 @@ function docPlainToRich(text){
      negotiation's STORED baseline, and widening it would change what every
      existing contract's baseline segments into. */
   let host=null;
-  try{ host=document.createElement('div'); host.innerHTML=lifted; }catch(_){ return lifted; }
+  try{ host=(typeof htmlHost === 'function' ? htmlHost(lifted) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String(lifted == null ? '' : lifted); return d; })()); }catch(_){ return lifted; }   /* inert (FE20-3) */
   const ruled=el=>{
     if(!el||el.tagName!=='P') return false;
     const t=String(el.textContent||'');
@@ -1969,7 +1981,7 @@ async function runUploadPipeline(file, pre){
     toast(msg,'err');
     const steps=document.getElementById('up-steps');
     if(steps){ steps.classList.remove('hidden');
-      steps.innerHTML=`<div style="border:1px solid var(--st-ruby-line);background:var(--st-ruby-bg);color:var(--st-ruby-fg);border-radius:var(--radius);padding:10px var(--s-3);font-size:var(--t-meta);line-height:1.55">${msg}</div>`; }
+      steps.innerHTML=`<div style="border:1px solid var(--st-ruby-line);background:var(--st-ruby-bg);color:var(--st-ruby-fg);border-radius:var(--radius);padding:10px var(--s-3);font-size:var(--t-meta);line-height:1.55">${esc(msg)}</div>`; }
     revive();
   };
   const rd=pre||await uploadReadFile(file,{ step:renderUploadSteps });
@@ -2416,7 +2428,7 @@ const _docTopNorm=t=>String(t||'').replace(/\s+/g,' ').trim().toLowerCase();
 const DOC_TOP_BLOCKS=4;
 function docBodyCarriesTop(html, c){
   try{
-    const d=document.createElement('div'); d.innerHTML=String(html||'');
+    const d=(typeof htmlHost === 'function' ? htmlHost((html||'')) : (() => { const d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = String((html||'') == null ? '' : (html||'')); return d; })());   /* inert (FE20-3) */
     const doc=d.querySelector('.hati-doc')||d;
     const first=doc.firstElementChild;
     if(first&&first.tagName==='H1') return true;
@@ -2693,7 +2705,7 @@ function uploadDocBody(c){
     ? ''
     : `<div class="rounded-xl border border-dashed border-brand-200 bg-brand-50/40 p-10 text-center">
          <div class="text-brand-300 mb-2 flex justify-center">${icon('file','w-8 h-8')}</div>
-         <div class="text-sm font-600 text-brand-800/80">${u.fileName||'Document'}</div>
+         <div class="text-sm font-600 text-brand-800/80">${esc(u.fileName||'Document')}</div>
          <div class="text-xs text-brand-800/65 mt-1">${i18t('ct_cant_preview')}</div>
        </div>`);
   const sizeKB = u.size?Math.round(u.size/1024):0;
@@ -2826,7 +2838,7 @@ function uploadDocBody(c){
             esc(i18tn('ct_struct_unnumbered', bad, {n:bad}))}</span>`:''}`;
       })()}
       <span style="flex:1 1 auto"></span>
-      <a href="${fileUrl}" download="${(u.fileName||'contract').replace(/"/g,'')}" class="ui-btn" style="font-size:var(--t-label);padding:var(--s-1) 9px;display:inline-flex;align-items:center;gap:5px;flex:none">${icon('download','w-3.5 h-3.5')} Download original</a>
+      <a href="${fileUrl}" download="${esc(u.fileName||'contract')}" class="ui-btn" style="font-size:var(--t-label);padding:var(--s-1) 9px;display:inline-flex;align-items:center;gap:5px;flex:none">${icon('download','w-3.5 h-3.5')} Download original</a>
       ${canEdit()?(()=>{
         /* GREY WITH ITS REASON ONCE THE WORDING IS SOMEBODY'S (9 Oct 2026
            review): a re-read never replaces redlined wording, so on a record
@@ -3038,8 +3050,8 @@ function openDocReader(url, name, mime){
   // the url may be a blob: handle, which carries no type — trust the stored mime
   const isImg=mime?/^image\//.test(mime):/^data:image\//.test(url);
   const body=isImg
-    ? `<div class="flex-1 min-h-0 overflow-auto bg-docbg grid place-items-start p-4"><img src="${url}" class="max-w-full mx-auto" alt="${(name||'Document').replace(/"/g,'')}"/></div>`
-    : `<iframe src="${url}" class="flex-1 min-h-0 w-full bg-white" title="${(name||'Document').replace(/"/g,'')}"></iframe>`;
+    ? `<div class="flex-1 min-h-0 overflow-auto bg-docbg grid place-items-start p-4"><img src="${url}" class="max-w-full mx-auto" alt="${esc(name||'Document')}"/></div>`
+    : `<iframe src="${url}" class="flex-1 min-h-0 w-full bg-white" title="${esc(name||'Document')}"></iframe>`;
   const ov=document.createElement('div');
   ov.id='doc-reader';
   ov.className='fixed inset-0 z-[80] bg-ink/60 backdrop-blur-sm flex flex-col p-3 sm:p-6';
@@ -3049,10 +3061,10 @@ function openDocReader(url, name, mime){
       <div class="shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-b border-hair">
         <div class="min-w-0 flex items-center gap-2.5">
           <span class="h-8 w-8 grid place-items-center rounded-lg bg-brand-50 text-brand-600 shrink-0">${icon('file','w-4 h-4')}</span>
-          <div class="min-w-0"><div class="text-sm font-700 text-brand-900 truncate">${name||'Document'}</div><div class="text-[11px] text-brand-800/60">${i18t('ct_received_fullscreen')}</div></div>
+          <div class="min-w-0"><div class="text-sm font-700 text-brand-900 truncate">${esc(name||'Document')}</div><div class="text-[11px] text-brand-800/60">${i18t('ct_received_fullscreen')}</div></div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <a href="${url}" download="${(name||'contract').replace(/"/g,'')}" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 py-2 text-xs font-600 text-brand-700 hover:bg-brand-50 transition">${icon('download','w-3.5 h-3.5')} Download</a>
+          <a href="${url}" download="${esc(name||'contract')}" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 py-2 text-xs font-600 text-brand-700 hover:bg-brand-50 transition">${icon('download','w-3.5 h-3.5')} Download</a>
           <button type="button" data-close-reader class="ui-btn ui-btn-primary">${icon('close','w-3.5 h-3.5')} ${i18t('ct_close')}</button>
         </div>
       </div>
@@ -4076,8 +4088,8 @@ function externalExecutionBlock(c){
           </div>
           <div class="mt-3 rounded-lg bg-brand-900 p-3 font-mono text-[11px] leading-relaxed">
             <div class="flex items-center gap-1.5 text-gold-400 mb-1">${icon('hash','w-3 h-3')} ${i18t('sgx_orig_fp')}</div>
-            <div class="text-brand-100 break-all">${u.fileHash||'—'}</div>
-            <div class="text-brand-300 mt-1.5">${u.fileName||i18t('sgx_orig_doc')}</div>
+            <div class="text-brand-100 break-all">${esc(u.fileHash||'—')}</div>
+            <div class="text-brand-300 mt-1.5">${esc(u.fileName||i18t('sgx_orig_doc'))}</div>
           </div>
           <div class="mt-2 text-[10px] text-brand-800/60 leading-snug">${i18t('sgx_migrated_note')}</div>
         </div>
@@ -19858,7 +19870,7 @@ Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold
   docSealedCopy,docCopyOf,docSignBodyHtml,docSignPaperParts,docSheetHtml,docRepaintSheet,docPaginate,docPaperAnswersHtml,docAnswersWire,
   signCopySheetHtml,signCopyWatch,signCopyFit,signCopyTheirs,signCopyRunning,SC_ZOOMS,SC_ZOOM_KEY,scZoomPref,scZoomSet,scZoomFit,scZoomNow,
   scApplyZoom,scZoomStep,scPaintPage,scPageGo,scControlsHtml,scWireControls,
-  wordHistoryFile,wordTrackedFile,bytesToBase64,signCheckCardHtml,signLandOn,signCheckAccept,signCheckOpenClause,signCheckKeep,runSignCheck,signCheckStamp,ktTriageStripHtml,obTileOpensReview,paintKtTriage,ktTriageReread,triageRepaintSurfaces,triageAndPaint,roomChecksHtml,wireRoomChecks,applyDocZoom,exportWordTracked,renderDiscussSection,discussPointsSectionHtml,loadDiscussion,attachPaperSignature,openPaperSignatureModal,WORD_REFUSAL,WORD_REFUSAL_SHORT,detectWordBytes,detectWordFile,extractWordText,trackedNote,bytesToLatin,actionBarHtml,applyMetadata,captureSignature,dataUrlBytes,signSpots,signSpotsPaint,signSpotsCardHtml,signSpotHtml,signWalkHtml,signWalkGo,signWalkNext,SIGN_SPOT_CUE,signSpotClauses,signSpotProposals,signSpotSeat,signSpotsLive,signSpotsStale,signSpotsMine,signSpotsLeft,signSpotIsMine,signSpotAdd,signSpotRemove,signSpotFill,signSpotClear,signSpotBlocker,distributeExecuted,distributionPanelHtml,copiesNotOut,COPY_NOT_OUT,docBody,docBodyStructured,templateClauseTitles,docBodyHtml,docPaperFrontHtml,docPlainToRich,docFileUrl,docTermSpan,docTermLength,DOC_TERM_IN_CLAUSE,DOC_SHARED_CLAUSES,DOC_SHARED_SKIP,docSharedSkip,docLibWording,documentTextHtml,externalExecutionBlock,templateProvenanceHtml,extractDocText,extractPdfText,fillKeyTermsFromDocument,finalizeExecution,findingsFromText,focusKeyTerms,KT_FIELD_HOME,KT_FOCUS_TRIES,frozenDocBody,inflateBytes,docxHasStructure,keyTermsProgress,notifyNextSigner,signBlockers,signBlockMessage,READINESS_FIELD_KEYS,openDocReader,openEditDocModal,openUploadModal,uploadStepShow,uploadStepAt,_docReadHeadNum,DOC_READ_HEAD_NUM,docReadMark,DOC_DUTY_HEAD,DOC_DUTY_VERB,DOC_DUTY_STATE,DOC_DUTY_RE,DOC_DUTY_KEY,docDutyOn,docDutySet,docDutyMark,docDutyCount,DOC_DUTY_PAPER_MAX,DOC_DUTY_PAPER_CLASS,DOC_DUTY_PAPER_SKIP,docDutyPaperClear,docDutyPaperPaint,pdfRunsToText,pdfRunsToLines,pdfLinesToText,pdfLineGapMedian,pdfParaBreak,docPdfStructure,pdfReadPages,pdfPagesText,readPdfStructured,PDF_NUM_LINE,PDF_HEAD_MAX,pdfNumCapsHead,pdfStringsFrom,pdfTextRuns,pdfLatin,pdfStreamIsCompressed,looksLikeText,pdfIndexObjects,pdfExpandObjStreams,pdfPageObjects,pdfPageFonts,pdfStreamBytes,pdfRef,pdfDictVal,pdfFontWidths,base14Widths,pdfRunWidth,pdfArray,pdfNum,pdfKeyIndex,pdfFontStyle,redlineDocBody,renderActionBar,issueSigningAct,rereadUploadText,rereadShutWhy,rereadFrozen,uploadCutText,uploadCutLine,syncKeyTermsUI,wireActionBar,wireKeyTerms,ktFolderMove,sealPrepOf,sealPrepStamp,sealOnServer,distributionLine,
+  wordHistoryFile,wordTrackedFile,bytesToBase64,signCheckCardHtml,signLandOn,signCheckAccept,signCheckOpenClause,signCheckKeep,runSignCheck,signCheckStamp,ktTriageStripHtml,obTileOpensReview,paintKtTriage,ktTriageReread,triageRepaintSurfaces,triageAndPaint,roomChecksHtml,wireRoomChecks,applyDocZoom,exportWordTracked,renderDiscussSection,discussPointsSectionHtml,loadDiscussion,attachPaperSignature,openPaperSignatureModal,WORD_REFUSAL,WORD_REFUSAL_SHORT,detectWordBytes,detectWordFile,extractWordText,trackedNote,bytesToLatin,actionBarHtml,applyMetadata,captureSignature,dataUrlBytes,signSpots,signSpotsPaint,signSpotsCardHtml,signSpotHtml,signWalkHtml,signWalkGo,signWalkNext,SIGN_SPOT_CUE,signSpotClauses,signSpotProposals,signSpotSeat,signSpotsLive,signSpotsStale,signSpotsMine,signSpotsLeft,signSpotIsMine,signSpotAdd,signSpotRemove,signSpotFill,signSpotClear,signSpotBlocker,distributeExecuted,distributionPanelHtml,copiesNotOut,COPY_NOT_OUT,docBody,docBodyStructured,templateClauseTitles,docBodyHtml,docPaperFrontHtml,docPlainToRich,docFileUrl,docTermSpan,docTermLength,DOC_TERM_IN_CLAUSE,DOC_SHARED_CLAUSES,DOC_SHARED_SKIP,docSharedSkip,docLibWording,documentTextHtml,externalExecutionBlock,templateProvenanceHtml,extractDocText,extractPdfText,fillKeyTermsFromDocument,finalizeExecution,findingsFromText,focusKeyTerms,KT_FIELD_HOME,KT_FOCUS_TRIES,frozenDocBody,inflateBytes,docxHasStructure,keyTermsProgress,notifyNextSigner,signBlockers,signBlockMessage,READINESS_FIELD_KEYS,openDocReader,openEditDocModal,openUploadModal,uploadStepShow,uploadStepAt,_docReadHeadNum,DOC_READ_HEAD_NUM,docReadMark,DOC_DUTY_HEAD,DOC_DUTY_VERB,DOC_DUTY_STATE,DOC_DUTY_RE,DOC_DUTY_KEY,docDutyOn,docDutySet,docDutyMark,docDutyCount,DOC_DUTY_PAPER_MAX,DOC_DUTY_PAPER_CLASS,DOC_DUTY_PAPER_SKIP,docDutyPaperClear,docDutyPaperPaint,pdfRunsToText,pdfRunsToLines,pdfLinesToText,pdfLineGapMedian,pdfParaBreak,docPdfStructure,pdfReadPages,pdfPagesText,readPdfStructured,PDF_NUM_LINE,PDF_HEAD_MAX,pdfNumCapsHead,pdfStringsFrom,pdfTextRuns,pdfLatin,pdfStreamIsCompressed,looksLikeText,pdfIndexObjects,pdfExpandObjStreams,pdfPageObjects,pdfPageFonts,pdfStreamBytes,pdfRef,pdfDictVal,pdfFontWidths,base14Widths,pdfRunWidth,pdfArray,pdfNum,pdfKeyIndex,pdfFontStyle,redlineDocBody,renderActionBar,issueSigningAct,docSafeMime,rereadUploadText,rereadShutWhy,rereadFrozen,uploadCutText,uploadCutLine,syncKeyTermsUI,wireActionBar,wireKeyTerms,ktFolderMove,sealPrepOf,sealPrepStamp,sealOnServer,distributionLine,
   /* ---- THE ROWS WERE NOT CLICKABLE IN A REAL BROWSER ----
      Key terms became read-first, edit-on-click, and the binder for that never
      reached the window. This file's globals are not automatic; the assign
