@@ -396,7 +396,7 @@ describe('f305 phase 8 — get_obligations and get_contract_history, read-only, 
     assert.equal(r.obligations[0].id, 'o1'); assert.equal(r.obligations[0].state, 'overdue'); assert.equal(r.obligations[0].amount, 500);
     assert.equal(r.obligations[1].id, 'o2'); assert.equal(r.obligations[1].band, 'waiting'); assert.equal(r.obligations[1].heldBehind, 'o1');
     assert.equal(r.obligations[1].whose, 'theirs'); assert.equal(r.obligations[1].owner, 'Kabras Sugar');
-    assert.equal(r.obligations[2].completedBy, 'Amina');
+    assert.equal(r.obligations[2].completedBy, 'Amina Otieno', 'the completion in the name of who saved it (Deep Check R17-7)');
   });
   test('server: across the book, filtered by state and side; the money wall; folder scope', async () => {
     const { result: book } = await tool(W.admin, 'get_obligations', { state: 'overdue' });

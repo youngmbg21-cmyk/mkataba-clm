@@ -252,8 +252,10 @@ function deskItems(list){
        had not happened yet was offered for chasing on Home's desk and on the
        Copilot's work page. The guard existed and never once fired — the
        always-false costume of this codebase's commonest fault. */
-    for(const o of (Array.isArray(c.obligations) ? c.obligations : [])){
-      if(!o || o.chasedAt) continue;
+    /* ONE READING OF "ALREADY CHASED", THE ROUTE'S (Deep Check R17-2): a first letter that LEFT (obChaseFirm), never the
+       person's stamp alone; and a contract on hold for a dispute chases nobody (R17-6, the route refuses it) */
+    for(const o of ((c.hold && c.hold.at) ? [] : Array.isArray(c.obligations) ? c.obligations : [])){
+      if(!o || (typeof obChaseFirm === 'function' ? obChaseFirm(o) : o.chasedAt)) continue;
       if(typeof obligationIsTheirs === 'function' && !obligationIsTheirs(o)) continue;
       if(typeof obState === 'function' ? obState(o) !== 'overdue' : true) continue;
       if(typeof obligationBlocked === 'function' && obligationBlocked(o, c)) continue;

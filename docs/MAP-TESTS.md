@@ -258,6 +258,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - f151, f183, f247, f267, f290–f299, f305, f321, f338, f392, f394, f424–f438, f441, f457, f459 (A), f539, f919; insights-*, portfolio-frame, obligations-report, friction-fits-the-screen, explorer-*, imported-on-the-map, analyze-on-the-graph, map-asked-bubbles, owners-fifteen, fold-every-view verify.
 
 ## OBLIGATIONS
+- test/f1316-deep-check-r17-duties.test.js (Deep Check round 17, 30 Nov 2026): a save never writes Chased; Late promises and the desk ask whether a first letter left; Late promises asks the stream; reminders recorded and counted only once sent; our duties' reminders on the timeline; no chase or reminder on a held/archived/declined deal; a completion in the saver's name, never after today. Re-pointed: f413 3a/3c, f399, f274 3, f305 phase 8.
 - test/f1301-chased-only-when-sent.test.js: a duty is Chased only when the chase email left (owner, 30 Nov 2026); a refused or address-less chase says so in History, the duty unchased.
 - THE DUTIES CARD (23 Nov 2026): f1184-the-duties-card; test/chromium/duties-card-verify.js (GitHub). f1163 (4) loosened to let the card sit between Where the deal stands and the facts.
 - f1181 a duty owed to us says who is reminded, as runReminders sends it (obTheirsPlan; 22 Nov 2026; red at the parent).

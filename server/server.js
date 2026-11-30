@@ -6535,6 +6535,7 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   /* WHICH CHASE LETTER LEFT IS THE CHASE ROUTE'S ALONE (Deep Check R9-15, fresh eyes on the fix): the stored stamps
      win on every duty, so a copy opened before the chase cannot wipe one and a page cannot write one */
   srvKeepChaseMailed(prev, c);
+  srvStampCompletions(prev, c, req.user);
   /* the asks for a new link are POST /api/shares/:token/ask-new's alone (round 8): the stored list wins */
   if (prev && Array.isArray(prev.linkAsks)) c.linkAsks = prev.linkAsks; else delete c.linkAsks;
   /* ---- AND WHICH POINTS A PERSON MARKED REVIEWED (21 Oct 2026) ----
@@ -20127,11 +20128,10 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
 
 /* ---- CHASING THE OTHER SIDE FOR SOMETHING THEY OWE (J-2.3) ----
 
-   THE RECORD IS THE BROWSER'S; THIS IS ONLY THE KNOCK ON THE DOOR. `chasedAt`
-   and `chasedBy` are written on the contract through the ordinary save, so a
-   mail provider that is down, misconfigured or absent loses a message and
-   never the fact that somebody chased — which is the half that pays off at
-   renewal, and the reason the "sent must mean sent" rule applies whole here.
+   "CHASED" IS WRITTEN HERE, ONLY WHEN THE EMAIL LEFT (owner, 30 Nov 2026,
+   replacing 29 Aug's "the record is the browser's, whatever the mail does"):
+   `chasedAt`/`chasedBy` are stamped by this route once the provider took the
+   mail, and a save never writes them (Deep Check R17-1, srvKeepChaseMailed).
 
    THE ADDRESS IS OURS TO DECIDE. A route that emailed whatever the client sent
    would be an open relay with this workspace's name on the envelope, which is
@@ -20167,6 +20167,16 @@ function srvChaseTo(c, contactId) {
   }
   const em = String((c && c.counterpartyEmail) || '').trim();
   return /.+@.+\..+/.test(em) ? { to: em, name: '', named: false } : null;
+}
+/* A DEAL THAT IS OVER OR IN DISPUTE CHASES NOBODY (Deep Check R17-6): the press, the preview and the morning's reminders
+   to them ask the same as a link's reminder (srvNudgeRefusal, R9-3) — declined, archived, on hold. Its words are that
+   route's own, so the page says them in both books. Returns the reason, or null. */
+function srvChaseShutWhy(c) {
+  if (!c) return 'This contract is no longer on file, so no reminder goes.';
+  if (c.status === 'Declined') return 'This contract was declined, so no reminder goes.';
+  if (c.archived) return 'This contract is archived, so no reminder goes.';
+  if (c.hold && c.hold.at) return 'This contract is on hold, so no reminder goes.';
+  return null;
 }
 /* A NOTE WRITTEN ON THE SEND SCREEN rides the letter as its own paragraph, under the greeting (600 characters, the
    share note's own ceiling, never a silent cut: the screen counts them) */
@@ -20243,6 +20253,7 @@ app.get('/api/contracts/:id/chase-preview', auth, (req, res) => {
   const q = req.query || {};
   const o = (c.obligations || []).find(x => x && String(x.id) === String(q.obligationId || ''));
   if (!o) return res.status(404).json({ error: 'That obligation is no longer on the contract.' });
+  { const shut = srvChaseShutWhy(c); if (shut) return res.status(409).json({ error: shut, reason: 'shut' }); }
   if (String(o.party) !== 'theirs') return res.status(409).json({ error: 'That obligation is ours, not theirs — there is nobody to chase about it.', reason: 'ours' });
   if (o.status === 'done') return res.status(409).json({ error: 'That obligation is already complete.', reason: 'done' });
   const who = srvChaseTo(c, q.contactId);
@@ -20262,6 +20273,7 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
   let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { c = {}; }
   const o = (c.obligations || []).find(x => x && String(x.id) === String(b.obligationId || ''));
   if (!o) return res.status(404).json({ error: 'That obligation is no longer on the contract.' });
+  { const shut = srvChaseShutWhy(c); if (shut) return res.status(409).json({ error: shut, reason: 'shut' }); }
   if (String(o.party) !== 'theirs')
     return res.status(409).json({ error: 'That obligation is ours, not theirs — there is nobody to chase about it.', reason: 'ours' });
   if (o.status === 'done')
@@ -25640,7 +25652,10 @@ app.post('/api/shares/:token/resend', auth, editor, rlShareSend, async (req, res
   res.json({ ok: true, link, channel: s.channel || 'link', emailSent, emailConfigured: EMAIL_ON(), emailError,
     trailLine: trailLine || undefined });
 });
-const CHASE_MAILED_KEYS = ['chaseMailedAt', 'chaseFirmMailedAt'];
+/* …AND "CHASED" ITSELF IS THE CHASE ROUTE'S TOO (Deep Check R17-1, 30 Nov 2026): the owner's rule is that a duty is
+   Chased only when the chase email left, and the route alone knows that — a save carrying chasedAt, chasedBy or the
+   firmer chase's stamps for a duty that was never chased is kept as stored (none), on a new duty and an old one. */
+const CHASE_MAILED_KEYS = ['chaseMailedAt', 'chaseFirmMailedAt', 'chasedAt', 'chasedBy', 'chaseAuto', 'chaseFirmAt', 'chaseFirmBy'];
 function srvKeepChaseMailed(prev, c) {
   if (!c || !Array.isArray(c.obligations)) return;
   const was = new Map(((prev && Array.isArray(prev.obligations)) ? prev.obligations : []).filter(o => o && o.id != null).map(o => [String(o.id), o]));
@@ -25648,6 +25663,27 @@ function srvKeepChaseMailed(prev, c) {
     if (!o || typeof o !== 'object') continue;
     const p = o.id != null ? was.get(String(o.id)) : null;
     for (const k of CHASE_MAILED_KEYS) { if (p && p[k]) o[k] = p[k]; else delete o[k]; }
+  }
+}
+/* A DUTY DONE IS DONE BY WHOEVER SAID SO, NEVER AFTER TODAY (Deep Check R17-7): the page writes the completion
+   (obligationMarkDone: the caller's name, a day moved back but never forward), and the server held neither — a save
+   could mark a duty done in a colleague's name, or on a day nobody has reached. A completion that is new or changed
+   against the STORED duty is stamped with the caller and held to today (the later of the workspace's day and the
+   server's, so no time zone moves a true "today" back); one carried unchanged keeps who did it; an open duty carries
+   no "done by". */
+function srvStampCompletions(prev, c, user) {
+  if (!c || !Array.isArray(c.obligations)) return;
+  const was = new Map(((prev && Array.isArray(prev.obligations)) ? prev.obligations : []).filter(o => o && o.id != null).map(o => [String(o.id), o]));
+  const today = [aiToday(), now().slice(0, 10)].sort().pop();
+  const by = String((user && user.name) || '');
+  for (const o of c.obligations) {
+    if (!o || typeof o !== 'object') continue;
+    const p = o.id != null ? was.get(String(o.id)) : null;
+    if (p && String(p.completedAt || '') === String(o.completedAt || '') && String(p.completedBy || '') === String(o.completedBy || '')) continue;
+    if (!o.completedAt) { delete o.completedBy; continue; }
+    o.completedBy = by;
+    const d = dateOnly(o.completedAt);
+    if (d && d > today) o.completedAt = today;
   }
 }
 /* ONE LINE ON A CONTRACT'S HISTORY, written by the server; returns { action, detail } so the page can add the same */
@@ -25901,8 +25937,8 @@ app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: cou
     const moves = r.action === 'changes' || many(r.negoProposed) || many(r.negoDecisions)
       || (typeof r.proposedText === 'string' && r.proposedText.trim() !== '');
     if (st && moves && anySignatureRow(st)) return res.status(409).json({ signedFreeze: true,
-      error: 'This contract has already been signed by one party, so its wording can no longer be changed or answered '
-        + 'from this link. If something has to change, ask the sender to restart the signing.' }); }
+      /* one string, whole: the page's Swedish lookup (SRV_MSG) finds a sentence the server says character for character (f904) */
+      error: 'This contract has already been signed by one party, so its wording can no longer be changed or answered from this link. If something has to change, ask the sender to restart the signing.' }); }
   if (!sigImageOk(r.signatureImage))
     return res.status(400).json({ error: 'The signature image could not be read — draw or type your signature again.' });
   if (r.signatureForm != null && !SIG_FORMS.includes(r.signatureForm)) r.signatureForm = null;
@@ -27332,13 +27368,18 @@ function runReminders() {
          own switch, o.remindTheirs, on the Send screen and its panel). 7 days before and on the day, the chase letter
          (srvChaseSend, the one the Send screen's Chase now sends) to their person named on the obligation (o.remindTo,
          a contact's id, looked up on the stored record), else the contract's address. Once per day mark (reminders). */
-      if (srvRemindTheirsOn() && o.remindTheirs === true && (od === 7 || od === 0)) {
+      /* …NEVER ON A DEAL IN DISPUTE (R17-6: srvChaseShutWhy), AND "SENT" MEANS SENT (R17-4): the day's mark is taken
+         first, so two runs never send twice, and given back where the provider refused the letter — the next run sends
+         it; the timeline's record (ob_reminds) is written only once the letter left or waits in the outbox. */
+      if (srvRemindTheirsOn() && o.remindTheirs === true && (od === 7 || od === 0) && !srvChaseShutWhy({ ...full, status: c.status })) {
         const dest = srvChaseTo(full, o.remindTo);
         const rk = `${c.id}:ob:${okey}:them${od}`;
         if (dest && !db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rk)) {
           db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rk, now());
-          obRemindLog(c.id, okey, 'them' + od, dest.name || '', 'theirs');
-          Promise.resolve().then(() => srvChaseSend(null, full.id ? full : { ...full, id: c.id }, o, dest.to, {})).catch(e => console.warn('[hati] their reminder failed: ' + (e && e.message)));
+          const giveBack = () => { try { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rk); } catch (_) {} };
+          Promise.resolve().then(() => srvChaseSend(null, full.id ? full : { ...full, id: c.id }, o, dest.to, {}))
+            .then(r => { if (r && (r.sent || r.provider === 'outbox')) obRemindLog(c.id, okey, 'them' + od, dest.name || '', 'theirs'); else giveBack(); })
+            .catch(e => { giveBack(); console.warn('[hati] their reminder failed: ' + (e && e.message)); });
           queued++;
         }
       }
@@ -27689,7 +27730,7 @@ function runDailyBriefs() {
         if (!o || o.status === 'done') continue;
         const due = dateOnly(o.due); if (!due) continue;
         const od = daysTo(due);
-        const who = obligationRecipient(o.assignee);
+        const who = obligationRecipient(o.assignee, r.folder);   /* the contract's stream asked, as every reminder asks it (R17-3) */
         const mineOb = who && String(who.email).toLowerCase() === uEmail;
         // the -30 floor keeps a years-old dead item from renting a line forever
         if (mineOb && od <= 7 && od >= -30)
@@ -28094,14 +28135,15 @@ async function runLateChases() {
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
   const today = aiToday();
   const tell = new Map();          // person email → { who, rows }
-  const ownerOf = c => {
+  const ownerOf = (c, folder) => {
     const oid = c && c.owner && c.owner.id;
     if (!oid) return null;
     const u = db.prepare('SELECT * FROM users WHERE id=?').get(String(oid));
     if (u && !srvMayAct(u)) return null;   /* work goes only to who can do it (owner, 20 Nov 2026) */
+    if (u && !inScope(folderScopeFor(u), folder)) return null;   /* nor to somebody outside its stream (R17-3) */
     return u && /.+@.+\..+/.test(String(u.email || '')) ? { email: u.email, name: u.name || '', lang: u.lang || null } : null;
   };
-  for (const r of db.prepare("SELECT id,json FROM contracts WHERE status!='Declined'").all()) {
+  for (const r of db.prepare("SELECT id,json,folder FROM contracts WHERE status!='Declined'").all()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
     if (!c || c.archived || (c.hold && c.hold.at)) continue;
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
@@ -28113,8 +28155,11 @@ async function runLateChases() {
       if (srvObligationBlocked(c, o)) { bump('earlierStep'); continue; }
       out.looked++;
       let stage = 'first', since = due;
-      if (o.chasedAt) {
-        const last = dateOnly(o.chaseFirmAt) || dateOnly(o.chasedAt);
+      /* THE FIRMER CHASE ONLY AFTER A FIRST LETTER THAT LEFT — the chase route's own question (R9-15), never the
+         person's stamp alone (Deep Check R17-2): the owner was told "a firmer chase is ready" and the press sent the
+         first letter again */
+      if (o.chaseMailedAt) {
+        const last = dateOnly(o.chaseFirmMailedAt) || dateOnly(o.chaseMailedAt);
         if (!last || lateDays(today, last) < (Number(cfg.secondAfter) || 7)) continue;
         stage = 'firm'; since = last; out.firm++;
       }
@@ -28123,10 +28168,12 @@ async function runLateChases() {
       if (!hasTo) bump('noAddress');
       const rkey = `latechase:${stage}:${c.id}:${o.id}:${since}`;
       if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) { bump('toldBefore'); continue; }
-      const person = obligationRecipient(o.assignee) || ownerOf(c);
+      /* NOBODY WHO CANNOT OPEN THE CONTRACT'S STREAM IS TOLD (Deep Check R17-3): the named person and the owner are
+         asked the contract's own folder, as every other reminder asks it */
+      const person = obligationRecipient(o.assignee, r.folder) || ownerOf(c, r.folder);
       if (!person) { bump('nobodyToTell'); continue; }
       const L = (person.lang && I18N_STRINGS[person.lang]) ? person.lang : I18N_DEFAULT;
-      const facts = { name: c.name || contractRef(c), desc: o.desc || '', days: late, first: String(o.chasedAt || '').slice(0, 10) };
+      const facts = { name: c.name || contractRef(c), desc: o.desc || '', days: late, first: String(o.chaseMailedAt || o.chasedAt || '').slice(0, 10) };
       const k = String(person.email).toLowerCase();
       if (!tell.has(k)) tell.set(k, { who: person, rows: [] });
       tell.get(k).rows.push({ rkey, cid: c.id, ob: o.id, line: tFor(L, !hasTo ? 'mail_lc_noaddr' : stage === 'firm' ? 'mail_lc_firm' : 'mail_lc_first', facts) });
@@ -28175,12 +28222,19 @@ async function runOurPromises() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   const MILESTONE = { 7: 'soon', 0: 'today', [-1]: 'overdue' };
-  const once = async (rkey, addrs, mk, tag) => {
+  const once = async (rkey, addrs, mk, tag, remind) => {
     if (!addrs.length) { bump('nobodyToTell'); return false; }
     if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) { bump('toldBefore'); return false; }
     db.prepare('INSERT INTO reminders (rkey,created_at) VALUES (?,?)').run(rkey, now());
-    for (const a of addrs) { const m = mk(a); await sendEmail(a, m.subject, m.body, tag); }
+    /* "SENT" MEANS SENT (Deep Check R17-4): a reminder the provider refused to every address is not a reminder — its
+       mark is given back so the next run sends it, and it is not counted (the late promises' own rule, outbox = went) */
+    let went = 0;
+    for (const a of addrs) { const m = mk(a); const r = await sendEmail(a, m.subject, m.body, tag); if (r && (r.sent || r.provider === 'outbox')) went++; }
+    if (!went) { db.prepare('DELETE FROM reminders WHERE rkey=?').run(rkey); bump('mailFailed'); return false; }
     out.reminded++;
+    /* WHO WAS REMINDED, ON THE DUTY'S TIMELINE (Deep Check R17-5): the record the panel reads (ob_reminds), written
+       where the reminder is sent, as their side's reminders are */
+    { const mo = /^(.+):ob:([^:]+):([a-z]+)$/.exec(rkey); if (mo && remind) obRemindLog(mo[1], mo[2], mo[3], remind, 'ours'); }
     /* ONE PIECE PER PROMISE, however many reminders it took: it is used when
        the promise is marked done (agentRecordSettle). */
     const mo = /^(.+):ob:([^:]+):/.exec(rkey);
@@ -28237,7 +28291,7 @@ async function runOurPromises() {
             + tFor(L, `mail_ob_${key}_line`, vars)
             + `\n\n${tFor(L, 'mail_ob_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}` };
       };
-      if (await once(`${c.id}:ob:${okey}:${stage}`, [who.email], mk, `obligation ${stage}: ${c.name}`) && stage === 'today') {
+      if (await once(`${c.id}:ob:${okey}:${stage}`, [who.email], mk, `obligation ${stage}: ${c.name}`, who.name || o.assignee || who.email) && stage === 'today') {
         // W2-3: rides the mail's OWN dedupe, so an outside system is told
         // exactly as often as the person is — once
         webhookQueue('obligation.due', () => ({ contractId: c.id, obligationId: String(okey).slice(0, 64), due }));

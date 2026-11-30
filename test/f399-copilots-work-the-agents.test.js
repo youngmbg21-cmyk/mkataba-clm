@@ -173,7 +173,7 @@ async function staged(){
   /* A late promise of theirs, and one we already chased last week. */
   const late = supplyContract({ id: 'MK-SUP-3', counterparty: 'Kabras Sugar', status: 'Signed', counterpartyEmail: 'ops@kabras.example',
     obligations: [{ id: 'ob1', desc: 'Deliver the Q3 stock report', due: day(-6), party: 'theirs' },
-                  { id: 'ob2', desc: 'Send the insurance certificate', due: day(-20), party: 'theirs', chasedAt: day(-2), chasedBy: 'Young Mbagaya' }] });
+                  { id: 'ob2', desc: 'Send the insurance certificate', due: day(-20), party: 'theirs', chasedAt: day(-2), chasedBy: 'Young Mbagaya', chaseMailedAt: day(-2) }] });   /* its letter left: the route stamps both (Deep Check R17-2) */
   /* Paper HaTi read and nobody acknowledged; and one read and already seen. */
   const paper = supplyContract({ id: 'MK-SUP-4', counterparty: 'PwC Kenya',
     triage: { at: iso(-2), by: 'Young Mbagaya', steps: { playbook: { ok: true, dev: 2, miss: 1, cats: ['Payment'] }, oblig: { ok: true, found: [{ desc: 'x' }] } } } });
