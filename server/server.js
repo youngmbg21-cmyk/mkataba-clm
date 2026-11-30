@@ -1687,6 +1687,11 @@ function srvViewerHandOn(target, by, opts = {}) {
   db.prepare("UPDATE away_rules SET ended_at=?, ended_how=? WHERE deputy_id=? AND ended_at IS NULL AND d_to>=?").run(at, removed ? 'stand-in removed' : 'stand-in made a Viewer', id, awayToday());
   if (removed) db.prepare("UPDATE away_rules SET ended_at=?, ended_how='removed' WHERE user_id=? AND ended_at IS NULL AND d_to>=?").run(at, id, awayToday());
   const reqs = db.prepare("UPDATE intake_requests SET assignee_id=NULL, assignee_name=NULL, taken_at=NULL, updated_at=? WHERE assignee_id=? AND status IN ('open','accepted','drafted')").run(at, id).changes;
+  /* THEIR OPEN "ASK AN ADMIN" CLOSES WITH THEM (Deep Check round 28, fresh eyes): left open it sat in every admin's
+     Needs you, was mailed again every three days, and its answer would have mailed nobody. Closed as declined, with
+     the reason, by the admin who removed them (a Viewer keeps theirs: they can still be answered). */
+  const asksClosed = removed ? db.prepare("UPDATE settings_asks SET status='declined', note=?, answered_by=?, answered_at=?, seen_at=? WHERE by_id=? AND status='open'")
+    .run('Closed: they were removed from the workspace', String((by && (by.name || by.email)) || ''), at, at, id).changes : 0;
   let held = 0;
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Signed' AND status!='Declined'").all()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
@@ -1700,6 +1705,7 @@ function srvViewerHandOn(target, by, opts = {}) {
   if (rules) parts.push(`${rules} approval rule${rules === 1 ? '' : 's'} naming them now go${rules === 1 ? 'es' : ''} to the admins`);
   if (covered.length) parts.push(`no longer stands in while ${covered.join(', ')} ${covered.length === 1 ? 'is' : 'are'} away — that cover has ended`);
   if (reqs) parts.push(`${reqs} request${reqs === 1 ? '' : 's'} they held went back to the queue`);
+  if (asksClosed) parts.push(`${asksClosed} open ask${asksClosed === 1 ? '' : 's'} to the admins closed`);
   if (held) parts.push(`still owns, leads or is named to sign on ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`);
   try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
   return parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '';
@@ -4498,7 +4504,11 @@ const auth = (req, res, next) => {
    admin knows that credential, so anything done under it — above all a
    signature — is not attributable to the member it names. ASKED BY EVERY ROUTE THAT ACTS ON A SHARED RECORD (Deep Check
    R28-2): editor and admin ask it; a route that is only `auth` names it itself — a look change's second admin's yes
-   was given under a temporary password the resetting admin knew. f1341 lists the few writes open before it. */
+   was given under a temporary password the resetting admin knew. f1341 lists the few writes open before it.
+   A ROLE GATE OF ITS OWN ASKS IT TOO, and so does SPENDING JAMBO'S ALLOWANCE (Deep Check round 28, fresh eyes):
+   templateManager never asked it (the filing lists and the template list were written on a temporary password), and
+   chat, search, the graph, the Board's analyst, plan and settings-why spent the company's AI money under a credential
+   the member had not chosen. */
 const passwordCurrent = (req, res, next) => {
   if (userPrefs(req.user).mustChangePassword)
     return res.status(403).json({ error: 'Set your own password before making changes', mustChangePassword: true });
@@ -5571,7 +5581,7 @@ app.get('/api/hati-search', auth, (req, res) => {
 });
 
 // E6-T2: Copilot semantic search — answer a portfolio question with quoted evidence.
-app.post('/api/ai/search', auth, rlAiLight, aiFeature('search'), aiBudgetGuard, capAiInput, scopeAiPortfolio, async (req, res) => {
+app.post('/api/ai/search', auth, passwordCurrent, rlAiLight, aiFeature('search'), aiBudgetGuard, capAiInput, scopeAiPortfolio, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const { question, candidates } = req.body || {};
@@ -8613,6 +8623,8 @@ app.put('/api/settings/folder-access', auth, admin, (req, res) => {
   if (folders == null) delete s.folderAccess[id];
   else s.folderAccess[id] = folders.map(String);
   setSetting('appSettings', s);
+  const fu = db.prepare('SELECT id, name, email FROM users WHERE id=?').get(id);
+  if (fu) acctRecord(req.user, fu, 'streams', folders == null ? 'every stream' : `limited to ${folders.length} stream${folders.length === 1 ? '' : 's'}`);
   res.json({ ok: true, folderAccess: id in s.folderAccess ? s.folderAccess[id] : null });
 });
 /* ---- A PRIVATE STREAM'S OWN ROUTES (owner picked "Stream page — the SAP
@@ -8907,7 +8919,7 @@ const filingRows = (v, keys) => (Array.isArray(v) ? v : []).slice(0, FILING_MAX)
     return out;
   })
   .filter(Boolean);
-app.put('/api/settings/filing', auth, templateManager, (req, res) => {
+app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, res) => {
   const b = req.body || {};
   if (b.valueStreams != null && !Array.isArray(b.valueStreams))
     return res.status(400).json({ error: 'valueStreams must be an array' });
@@ -8931,7 +8943,7 @@ function tplListKeepHidden(incoming, stored, u) {
   const hidden = (Array.isArray(stored) ? stored : []).filter(t => t && !tplRecOpenTo(t, u));
   return incoming.filter(t => tplRecOpenTo(t, u)).concat(hidden);
 }
-app.put('/api/settings/templates', auth, templateManager, (req, res) => {
+app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req, res) => {
   const list = req.body && req.body.customTemplates;
   if (!Array.isArray(list)) return res.status(400).json({ error: 'customTemplates must be an array' });
   const s = getSetting('appSettings') || {};
@@ -9925,7 +9937,7 @@ ${onBoard ? '' : `- CHANGE ONLY WHAT THE REQUEST ASKS. Everything under "The map
       ...aiNotice(req, resp) }, onBoard && !graphMapAsked(query)));
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 };
-app.post('/api/ai/graph', auth, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, scopeAiPortfolio, graphAskHandler);
+app.post('/api/ai/graph', auth, passwordCurrent, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, scopeAiPortfolio, graphAskHandler);
 /* ON THE BOARD THE MAP'S FIELDS DO NOT LEAVE THE SERVER (the one-build work
    order A5, 7 Oct 2026; THE SERVER IS THE WALL — the browser's hbBoardNoMap
    is the second line): asked on the board, a reply loses the map's grouping
@@ -10051,7 +10063,7 @@ const boardAnalystHandler = async (req, res) => {
     res.json({ step: { name, input }, steps: steps.length, max: maxSteps, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 };
-app.post('/api/board/analyst', auth, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, boardAnalystHandler);
+app.post('/api/board/analyst', auth, passwordCurrent, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, boardAnalystHandler);
 
 /* ---------- OCR: read scanned paper ----------
    The client rasterizes each page (pdf.js, ~200 DPI, JPEG) and posts it here;
@@ -16995,7 +17007,7 @@ function logCopilotTurn(req, row) {
   } catch (e) { console.warn('[copilot-log] failed to record a chat turn: ' + e.message); }
 }
 
-app.post('/api/ai/chat', auth, rlAiLight, aiFeature('chat'), aiBudgetGuard, capAiInput, async (req, res) => {
+app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const { messages, context } = req.body || {};
@@ -17358,7 +17370,7 @@ function copilotProgressLabel(name, input) {
   return 'Working…';
 }
 
-app.post('/api/ai/chat/stream', auth, rlAiLight, aiFeature('chat'), aiBudgetGuard, capAiInput, async (req, res) => {
+app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('chat'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const { messages, context } = req.body || {};
@@ -18393,6 +18405,14 @@ ACCT_KINDS.role = 'Role changed';
 ACCT_KINDS.pwreset = 'Password reset';
 ACCT_KINDS.removed = 'Member removed';
 ACCT_KINDS['viewer-hand-on'] = 'Made a Viewer';
+/* THE REST OF AN ADMIN'S PEOPLE ACTS (Deep Check round 28, fresh eyes): a member added, the invitation sent again, a
+   grant changed (PATCH /api/users/:id), their streams changed (PUT /api/settings/folder-access), their two-step
+   cleared. Words only: what moved to what, never a password, never a stream's name. */
+ACCT_KINDS.added = 'Member added';
+ACCT_KINDS.invite = 'Invitation sent again';
+ACCT_KINDS.grants = 'Grants changed';
+ACCT_KINDS.streams = 'Streams changed';
+ACCT_KINDS.twostep = 'Two-step sign-in cleared';
 const acLast = () => { const r = db.prepare(`SELECT at, by_name FROM account_acts WHERE kind='accesscheck' ORDER BY id DESC LIMIT 1`).get();
   return r ? { at: r.at, by: String(r.by_name || '') } : null; };
 app.get('/api/access-check', auth, admin, (req, res) => { res.json({ last: acLast() }); });
@@ -21554,6 +21574,7 @@ app.post('/api/users', auth, admin, async (req, res) => {
     prefs: JSON.stringify({ mustChangePassword: true }), role_by: String(req.user.name || req.user.email || '') };
   db.prepare('INSERT INTO users (id,name,email,role,title,salt,hash,created_at,prefs,role_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .run(u.id, u.name, u.email, u.role, u.title, u.salt, u.hash, u.created_at, u.prefs, u.role_by);
+  acctRecord(req.user, u, 'added', `as ${srvRolePlain(u.role)}, on a temporary password`);
   /* "SENT" USED TO MEAN "WE HAVE A KEY". This answered emailSent: EMAIL_ON()
      without waiting to see what the provider did with it, so an admin whose
      sending domain is not verified — the commonest real mail failure there is —
@@ -21591,6 +21612,7 @@ app.post('/api/users/:id/invite', auth, admin, async (req, res) => {
   const mailed = await welcomeMail(u, req, 'invite again');
   prefs.invitedAgainAt = now();
   db.prepare('UPDATE users SET prefs=? WHERE id=?').run(JSON.stringify(prefs), u.id);
+  acctRecord(req.user, u, 'invite', 'the welcome mail, which never carries a password');
   res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)), ...mailReport(mailed) });
 });
 
@@ -22240,6 +22262,25 @@ app.patch('/api/users/:id', auth, (req, res) => {
       if (role === 'viewer' && b.newPaper)
         return no(400, { error: 'A Viewer cannot write paper at all. Change the role first.' });
       db.prepare('UPDATE users SET new_paper=? WHERE id=?').run(b.newPaper ? 1 : 0, req.params.id);
+    }
+    /* ON THE TRAIL (Deep Check round 28, fresh eyes): an admin's change of a colleague's grants, said as what it set */
+    if (req.user.role === 'admin' && !self) {
+      const yn = v => v ? 'yes' : 'no';
+      const nm = x => { const r = x ? db.prepare('SELECT name, email FROM users WHERE id=?').get(String(x)) : null; return r ? (r.name || r.email || 'someone') : 'nobody'; };
+      const said = [];
+      if (hasValues) said.push(`sees values: ${yn(b.canViewValues)}`);
+      if (hasCap) said.push(`signing limit: ${b.signCap === null || b.signCap === '' ? 'the company default' : String(b.signCap)}`);
+      if (hasChecked) said.push(`work checked: ${b.reviewChecked == null ? 'the company default' : yn(b.reviewChecked)}`);
+      if (hasReviewer) said.push(`reviewer: ${nm(b.reviewerId)}`);
+      if (hasOverseer) said.push(`approver before signing: ${nm(b.overseerId)}`);
+      if (hasSa) said.push('approval before signing changed');
+      if (hasPaper) said.push(`may make new paper: ${yn(b.newPaper)}`);
+      if (hasReFile) said.push(`may re-file: ${yn(b.reFile)}`);
+      if (hasHold) said.push(`may hold contracts: ${yn(b.holdContracts)}`);
+      if (hasStd) said.push(`decides the playbook: ${yn(b.decideStandards)}`);
+      if (hasTitle) said.push(`title: ${clean(b.title).slice(0, 60) || 'none'}`);
+      if (said.length) acctRecord(req.user, target, 'grants', said.join('; '));
+      if (hasClear2) acctRecord(req.user, target, 'twostep', 'they enrol again at their next sign-in');
     }
     });
   } catch (e) { if (refused) return res.status(refused.status).json(refused.body); throw e; }
@@ -31439,7 +31480,7 @@ function settingsWhyContract(user, q){
   const signers = (Array.isArray(c.signerPlan) ? c.signerPlan : []).map(x => x && (x.name || x.email)).filter(Boolean).slice(0, 6);
   return { name: row.name, text: `"${row.name}" with ${row.counterparty || 'the other party'}: status ${row.status || 'unknown'}; value ${money}; stream ${row.folder || 'none'}; signers named: ${signers.length ? signers.join(', ') : 'none yet'}.` };
 }
-app.post('/api/ai/settings-why', auth, rlAiDeep, aiFeature('settings'), aiBudgetGuard, capAiInput, async (req, res) => {
+app.post('/api/ai/settings-why', auth, passwordCurrent, rlAiDeep, aiFeature('settings'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const q = myText((req.body || {}).q, 400);
@@ -31523,7 +31564,7 @@ function myCalLevel(userId){
     return MY_CAL_LEVELS.includes(j.copilotLevel) ? j.copilotLevel : 'ask';
   } catch (_) { return 'ask'; }
 }
-app.post('/api/ai/plan', auth, rlAiDeep, aiFeature('plan'), aiBudgetGuard, capAiInput, async (req, res) => {
+app.post('/api/ai/plan', auth, passwordCurrent, rlAiDeep, aiFeature('plan'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const b = req.body || {};

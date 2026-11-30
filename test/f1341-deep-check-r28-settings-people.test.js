@@ -81,15 +81,16 @@ test('R28-2 an account on its temporary password cannot give the second admin\'s
     }
     /* THE ONLY WRITES OPEN BEFORE ONE'S OWN PASSWORD: the account's own security and sign-out, one's own private
        things, reading aids and Jambo readings. A new route that acts on a shared record asks passwordCurrent (or
-       editor/admin, which ask it); one that truly belongs here is added to this list on purpose. */
+       editor/admin, which ask it); one that truly belongs here is added to this list on purpose. Jambo's paid readings
+       left the list, and a role gate of its own (templateManager) is no exemption (Deep Check round 28, fresh eyes). */
     const OPEN = ['/api/me/totp/start', '/api/me/totp/verify', '/api/me/totp/disable', '/api/me/totp/recovery', '/api/sessions/:id',
-      '/api/logout', '/api/ai/search', '/api/contracts/:id/here', '/api/me/lang', '/api/board/feedback', '/api/private-streams/:fid/seen',
-      '/api/ai/graph', '/api/board/analyst', '/api/ai/brief', '/api/columns/answers', '/api/ai/chat', '/api/ai/chat/stream', '/api/me/email',
+      '/api/logout', '/api/contracts/:id/here', '/api/me/lang', '/api/board/feedback', '/api/private-streams/:fid/seen',
+      '/api/ai/brief', '/api/columns/answers', '/api/me/email',
       '/api/sign-meta', '/api/jambo/unplaced', '/api/findings/sends/:id', '/api/users/:id', '/api/live/beat', '/api/me/prefs',
       '/api/home/gifts/:id/seen', '/api/home/gifts/:id/dismiss', '/api/home/gifts/:id', '/api/home/kept', '/api/home/moved',
       '/api/password/change', '/api/push/subscribe', '/api/push/unsubscribe', '/api/me/items', '/api/me/items/:id', '/api/me/watches',
-      '/api/me/watches/:id', '/api/ai/settings-why', '/api/ai/plan'];
-    const loose = lines.filter(l => /^app\.(put|post|patch|delete)\(/.test(l) && /, auth\b/.test(l) && !/passwordCurrent|, editor|, admin\b|templateManager/.test(l))
+      '/api/me/watches/:id'];
+    const loose = lines.filter(l => /^app\.(put|post|patch|delete)\(/.test(l) && /, auth\b/.test(l) && !/passwordCurrent|, editor|, admin\b/.test(l))
       .map(l => (l.match(/^app\.\w+\('([^']+)'/) || [])[1]).filter(p => !OPEN.includes(p));
     assert.deepEqual(loose, [], 'a write route acts before the person has their own password');
   } finally { await h.stop(); }
