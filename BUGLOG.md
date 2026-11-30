@@ -23900,3 +23900,11 @@ Tests: f1334 green. Re-pointed: f1265 (4) (its harness loads caCmdLocalDay).
 - Nothing needed a ruling: each fix keeps the stricter wall that already stood elsewhere (the outbox's wall; throw-away's owner rule).
 ## Deep Check: waiting for the owner's decision (round 24)
 - Nothing.
+## Deep Check round 24 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+- Fixed FE24-1 (Serious): Discover's two by-contract reads (the company facts on one contract, and "unusual for you") gave a confidential deal's answers — the quoted wording and the other side's name in it — to anyone in its stream outside the code name's list, admins too. The code-name front door now reads those two paths as it reads /contracts/:id, and Discover's one contract reader (colContract) treats a deal the reader is outside of as not found.
+- Fixed FE24-2 (Medium): a watch over the whole book (a company fact at risk, a renewal, a duty) kept showing its last hit — for a company fact, the answer and the quoted wording — after that contract left the person's streams or became a confidential deal they are outside of. The hit is now read through today's walls: not shown and not rung, the watch itself kept.
+Tests: test/f1335-deep-check-r24-fresh-eyes.test.js (both red on origin/main 6fc822eb8, green after). Round 24's four findings re-checked: all four stand as real and fixed.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 24 fresh eyes)
+- FE24-2: a hit on a contract the person may no longer read is hidden, and the watch stays (so they can still stop or keep it). The other option was to hide the whole watch, as a watch on one contract that left their streams already is. To undo: in server/server.js watchRow, remove the "WHAT IT LAST TOLD IS READ THROUGH TODAY'S WALLS" block.
+## Deep Check: waiting for the owner's decision (round 24 fresh eyes)
+- Nothing.

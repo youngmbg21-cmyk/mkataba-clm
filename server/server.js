@@ -4586,7 +4586,9 @@ function cnMask(body, out) {
 /* the ids a request is about */
 function cnRequestIds(req) {
   const ids = new Set(), add = v => { if (typeof v === 'string' && v) ids.add(v); };
-  const m = /^\/contracts\/([^/?#]+)/.exec(req.path || '');
+  /* a contract named in the path: /contracts/:id, and Discover's two by-contract reads (/columns/facts/:cid,
+     /columns/unusual/:cid — Deep Check R24 fresh eyes: they served a confidential deal's answers and quotes to an outsider) */
+  const m = /^\/(?:contracts|columns\/(?:facts|unusual))\/([^/?#]+)/.exec(req.path || '');
   if (m) { try { add(decodeURIComponent(m[1])); } catch (_) { add(m[1]); } }
   const b = req.body && typeof req.body === 'object' ? req.body : {}, q = req.query || {};
   [b.id, b.contractId, b.contract && b.contract.id, b.payload && b.payload.contract && b.payload.contract.id, q.id, q.contractId].forEach(add);
@@ -11946,6 +11948,8 @@ const colTexts = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}
 function colContract(req, id) {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(String(id));
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return null;
+  /* a confidential deal this reader is outside of reads as not found here too (Deep Check R24 fresh eyes) */
+  try { if (cnOutsideFor(req.user).has(String(id))) return null; } catch (_) {}
   try { return JSON.parse(row.json) || {}; } catch (_) { return null; }
 }
 const colIds = v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x).map(String))];
@@ -30924,7 +30928,17 @@ function watchRow(r, user) {
   const out = { id: r.id, kind: r.kind, params: watchJson(r.params), contractId: r.contract_id || null, createdAt: r.created_at,
     paused: !!r.paused, lastFiredAt: r.last_fired_at || null, fired: f, seenAt: r.seen_at || null, endedAt: r.ended_at || null,
     unseen: !!(r.last_fired_at && (!r.seen_at || r.seen_at < r.last_fired_at)) };
-  return r.kind === 'question' ? watchQuestionOut(out, user) : out;
+  if (r.kind === 'question') return watchQuestionOut(out, user);
+  /* WHAT IT LAST TOLD IS READ THROUGH TODAY'S WALLS (Deep Check R24 fresh eyes): a book-wide watch's last hit names a
+     contract — for a company fact, its answer and the quoted wording. Once that contract has left the person's streams,
+     or become a confidential deal they are outside of, the hit is not shown (nor rung), as a watch on one contract that
+     left their streams is not shown at all (watchesOf) */
+  if (user && f && f.cid) {
+    let may = false;
+    try { may = idInScope(folderScopeFor(user), f.cid) && !cnOutsideFor(user).has(String(f.cid)); } catch (_) { may = false; }
+    if (!may) { out.fired = null; out.unseen = false; }
+  }
+  return out;
 }
 /* the words the trail keeps: the kind and its day or window, never a contract's name */
 const watchTrailWords = w => w.kind === 'question' ? `a new contract answering the question "${((db.prepare('SELECT name FROM column_asks WHERE id=?').get(String((w.params || {}).askId || '')) || {}).name) || ''}"`
