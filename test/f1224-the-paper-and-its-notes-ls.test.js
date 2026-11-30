@@ -50,6 +50,7 @@ test('f1224 (3) the controls stay put: the dock holds them, the hand-held pinnin
 });
 
 test('f1224 (4) a redline note\'s head says Outstanding or Resolved, a soft badge', () => {
-  assert.match(fnSrc(PD, 'pd2RedGroupHtml'), /<span class="pd2-rn-bd is-\$\{tone\}">\$\{E\(_pdT\(tone === 'done' \? 'pd2_rn_chip_done' : 'pd2_rn_chip_open'\)\)\}<\/span>/);
+  /* RE-POINTED 30 Nov 2026 (f1300, REDLINED IS NOT AGREED): Outstanding · Redlined · Agreed */
+  assert.match(fnSrc(PD, 'pd2RedGroupHtml'), /<span class="pd2-rn-bd is-\$\{tone\}">\$\{E\(_pdT\(tone === 'done' \? 'pd2_rn_bd_agreed' : tone === 'red' \? 'pd2_rn_bd_red' : 'pd2_rn_chip_open'\)\)\}<\/span>/);
   assert.match(H, /#pd2-notes \.pd2-rn-bd\.is-done\{background:var\(--st-green-bg\);color:var\(--st-green-fg\)\}/);
 });

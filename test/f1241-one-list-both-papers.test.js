@@ -18,11 +18,12 @@ test('f1241 (1) the redlined paper carries Jambo\'s findings beside the risks an
   const f = fn('pd2RedPointAnswers');
   assert.match(f, /P = pd2ClausePoints\(c, cv\)/, 'the same reading the clean paper draws');
   assert.match(f, /const ch = answerOf\(p, el\);/);
-  assert.match(f, /tone: 'done', red: true, point: true/);
+  assert.match(f, /const met = pd2MetOf\(ch, !!p\.missing, unsent\);\s*out\.push\(\{ tone: met\.tone, red: true, point: true, met/);     /* RE-POINTED 30 Nov 2026 (f1300) */
   assert.match(f, /tone: 'owe', red: true, point: true, k, state: word \+ ' · ' \+ _pdT\('pd2_rn_none'\)/);
 });
 test('f1241 (2) the clean paper says the same: one check, green when met', () => {
-  assert.match(fn('pd2Groups'), /const answerOf = pd2PointRedlineOf\(c\);[\s\S]*answerOf\(p, rows\[at\]\.el\) \? get\(at\)\.items\.push\(\{ tone: 'fact', kind: 'done', clause: true, word: _pdT\('pd2_rn_answered'\)/);
+  /* RE-POINTED 30 Nov 2026 (f1300): met = Redlined (kind red) until agreed (kind done) */
+  assert.match(fn('pd2Groups'), /const answerOf = pd2PointRedlineOf\(c\), unsent = pd2UnsentOf\(c\);[\s\S]*const ch = answerOf\(p, rows\[at\]\.el\); return ch \? get\(at\)\.items\.push\(\{ tone: 'fact', kind: ch\.status === 'accepted' \? 'done' : 'red', clause: true, met: pd2MetOf\(ch, !!p\.missing, unsent\)/);
   assert.ok(H.includes('.pd2-mg-i.k-done .pd2-mn-dot{background:var(--st-green-dot)}'));
   assert.match(RK, /riskCoverOf, riskCoverCtx: _rkCoverCtx,/, 'the risks\' own matcher and its context are shared');
 });

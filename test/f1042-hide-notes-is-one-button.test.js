@@ -37,7 +37,7 @@ const said = k => [...I18N.matchAll(new RegExp('\\n\\s+' + k + ": '([^']*)'", 'g
 describe('f1042 (1) the words', () => {
   const want = {
     /* RE-POINTED 24 Nov 2026 (the paper and its notes, L+S, owner's pick): the first tab says All; Hide is short on the row */
-    pd2_rn_chip_all: 'All', pd2_notes_hide_s: 'Hide', pd2_rn_chip_open: 'Outstanding', pd2_rn_chip_done: 'Resolved',
+    pd2_rn_chip_all: 'All', pd2_notes_hide_s: 'Hide', pd2_rn_chip_open: 'Outstanding', pd2_rn_chip_done: 'Redlined',     /* RE-POINTED 30 Nov 2026 (f1300): the kind a redline of ours met */
     pd2_rn_answered: 'Resolved by your redline', pd2_rn_unsent: 'not yet sent', pd2_rn_sent: 'sent, awaiting their response',
     pd2_rn_none: 'not yet addressed', pd2_rn_agreed: 'agreed; pending re-check', pd2_notes_hide: 'Hide notes', pd2_notes_show: 'Show notes' };
   for (const [k, en] of Object.entries(want)) test(k + ' says "' + en + '", and has a Swedish twin', () => {

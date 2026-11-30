@@ -12232,6 +12232,8 @@
   .pd-th .stk-mk.is-done{color:var(--st-green-fg);font-weight:var(--w-label)}
   .pd-th .stk-ring{display:inline-block;flex:none;width:12px;height:12px;box-sizing:border-box;border-radius:50%;border:1px solid var(--rule-strong);background:var(--color-surface)}
   .pd-th .stk-ring.is-on{background:var(--st-green-dot);border-color:var(--st-green-dot)}
+  .pd-th .stk-mk.is-done.is-red{color:var(--st-steel-fg)}
+  .pd-th .stk-mk.is-done.is-red .stk-ring{border-color:var(--st-steel-dot)}
   /* WHAT THE CONTRACT DOES NOT SAY, IN PLACE: a row after its clause, its indent and its grey label */
   /* NO DOTTED LINES IN THE CLAUSES (the owner, 21 Oct 2026): the dashed box
      and the "Other points" solid box are both gone — a border-style with no
@@ -18968,6 +18970,18 @@
   /* ONE LIST, BOTH PAPERS (owner, 26 Nov 2026): a finding our redline meets is green on the clean paper too, as on Redline */
   html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-i.k-done .pd2-mn-dot{background:var(--st-green-dot)}
   html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-i.k-done .pd2-mg-l > b{color:var(--st-green-fg)}
+  /* REDLINED IS NOT AGREED (owner, 30 Nov 2026): a note our redline meets wears steel while it is only ours (a hollow ring,
+     "Redlined"), green with the tick only once both sides agreed ("Agreed"); the same on the Clean and the redlined paper */
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mn.is-red::after,html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mn.is-red::before{background:var(--st-steel-dot)}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mn.pd2-mg.is-done::after,html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mn.pd2-mg.is-done::before{background:var(--st-green-dot)}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-rn-ring{display:inline-block;width:13px;height:13px;margin-right:4px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--st-steel-dot);vertical-align:-2px}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-i.is-met .pd2-mg-l{font-weight:var(--w-label);color:var(--color-text)}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-i.is-red .pd2-rn-ans{color:var(--st-steel-fg)}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-h.is-met{display:flex;align-items:center;gap:6px}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-h.is-met .pd2-mg-ht{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-rn-bd{flex:none;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:var(--w-label);letter-spacing:0;text-transform:none;background:var(--st-amber-bg);color:var(--st-amber-fg)}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-rn-bd.is-done{background:var(--st-green-bg);color:var(--st-green-fg)}
+  html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-rn-bd.is-red{background:var(--st-steel-bg);color:var(--st-steel-fg)}
   html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-i.is-risk .pd2-mn-dot{background:var(--st-brown-dot,var(--st-amber-fg))}
   /* a standard the paper does not have at all: red, as drawn ("Beside the paper", 6 Nov 2026) */
   html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mn.is-miss .pd2-mn-dot,html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mn.is-miss::after,html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mn.is-miss::before,html.lg-new :is(#pd2-notes, .pd2-notes.is-peek) .pd2-mg-i.is-miss .pd2-mn-dot{background:var(--st-ruby-dot)}
@@ -28275,6 +28289,8 @@
   html.lg-new #ig-paper-scroll .paper-zc.is-ctl-pinned{z-index:7;animation:none}
   html.lg-new #pd2-notes .pd2-mn.pd2-rn{border-left:2px solid var(--st-amber-dot, var(--st-amber-fg));padding-left:10px}
   html.lg-new #pd2-notes .pd2-mn.pd2-rn.is-done{border-left-color:var(--st-green-dot)}
+  html.lg-new #pd2-notes .pd2-mn.pd2-rn.is-red{border-left-color:var(--st-steel-dot)}
+  html.lg-new #pd2-notes .pd2-rn-bd.is-red{background:var(--st-steel-bg);color:var(--st-steel-fg)}
   html.lg-new #pd2-notes .pd2-mn.pd2-rn::before,html.lg-new #pd2-notes .pd2-mn.pd2-rn::after{display:none}
   html.lg-new #pd2-notes .pd2-rn .pd2-mg-h{display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:12px;font-weight:400;color:var(--color-neutral-400)}
   html.lg-new #pd2-notes .pd2-rn .pd2-mg-ht{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

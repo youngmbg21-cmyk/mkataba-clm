@@ -56,7 +56,7 @@ test('f1285 B-12 the Clauses tab\'s one reading answers a finding our redline me
   assert.match(rv, /!ctx\.keepMet && c && typeof window\.pd2PointRedlineOf === 'function'/);
   assert.match(rv, /p\.done = \{ met: true/);
   assert.match(fn(PD, 'pd2ClausePoints'), /keepMet: true/);
-  assert.match(fn(BD, 'stkCardHtml'), /p\.done && p\.done\.met\) \? `<span class="stk-mk is-done">/);
+  assert.match(fn(BD, 'stkCardHtml'), /p\.done && p\.done\.met\) \? `<span class="stk-mk is-done\$\{p\.done\.agreed \? '' : ' is-red'\}">/);     /* RE-POINTED 30 Nov 2026 (f1300) */
   assert.match(PD, /Object\.assign\(window, \{[^\n]*\bpd2PointRedlineOf\b/);
 });
 

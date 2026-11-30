@@ -23995,3 +23995,9 @@ Tests: f1340 green (each red on origin/main 40a0548ed); f1339, f998, f983, f1053
 - FE27-3: the "Need you" figure keeps its count; its press shows exactly those contracts. Other option: let the figure count the whole Needs you list. Undo: put back `R.view=k==='need'?'needs':null` in the figures' press.
 ## Deep Check: waiting for the owner's decision (round 27, fresh eyes)
 - None. Noted, not changed: the landing's "Contracts" figure counts archived contracts on the shelf, while the All list it opens shows none archived (the P-31 drawing says the figure counts the shelf).
+## Redlined is not agreed — the notes beside the Clean and Redline papers (owner, 30 Nov 2026: "build it and merge to main")
+- Built: a note our redline meets says "Redlined" (a hollow ring, steel, whether it was sent) until the other side agrees it; only then does it turn green with a tick and say "Agreed — Agreed by both sides". The same on the Clean paper, the Redline paper and the Clauses tab. The Redline filter chip that said "Resolved" now says "Redlined".
+- Fixed: the Clean paper's "Not in the contract · Add our clauses" box never asked whether our redline already added those clauses, so it kept saying they were missing (and offered to draft them again) while the Redline paper said they were done. It now asks the same one check the Redline paper asks (pd2StdRedlineOf); a standard we only differ from was the same and is fixed too.
+- Fixed: a note standing on a whole inserted clause was put under the heading of the clause before it (the Data protection note under "PAYMENT TERMS"); both papers' grouping now gives it its own clause's row (pd2RowOfNode).
+- Fixed: the "Notes · N outstanding" pill counted the Clean paper's met-only groups as outstanding.
+Tests: f1341 green (all 5 red on origin/main fb64b7e); f1037, f1042, f1224, f1241, f1285 re-pointed to the new words, green; f1225, f1199 and the other note tests green. Lint 0 errors.
