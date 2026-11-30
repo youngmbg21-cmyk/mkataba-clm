@@ -7114,6 +7114,12 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
       if (!p || !inScope(scope, p.folder))
         return res.status(404).json({ error: `${to} does not exist, or is not one you can see.` });
       let pj = null; try { pj = JSON.parse(p.json); } catch (_) { pj = null; }
+      /* A HELD AGREEMENT TAKES NOTHING NEW UNDER IT (Deep Check R18 fresh eyes, 30 Nov 2026): the hold freezes its
+         wording, negotiation and signing, and a signed amendment filed under it changes the deal as surely — the
+         page's amendmentShutWhy says so on every Amend door; this is the same refusal for a save that skips the page. */
+      if (pj && pj.hold && pj.hold.at)
+        return res.status(409).json({ heldFreeze: true,
+          error: `${to} is on hold for a dispute, so nothing new is filed under it. Release the hold first.` });
       if (pj && pj.parentId)
         return res.status(400).json({
           error: `${to} is itself filed under ${pj.parentId}. File this under the master agreement instead `

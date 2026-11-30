@@ -30,6 +30,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - Deep Check round 18 (30 Nov 2026): f1318-deep-check-r18-amendments (red at the parent 5 of 5) — the creator asks amendmentShutWhy, the currency carried and the amended value in it, a served notice server-stamped, one notice-as-amended reading (page and the five server sweeps); with f324, f901, f544, f320, f219, f587, f943.
 - Tell Jambo the change (23 Nov 2026): f1187 (1–7); dossier-and-amend-ls-verify 2 (the pop-up first), 2b (steps in order), 8a–8f (the Jambo way, a stand-in answer); re-pointed in place menu-and-amend 5b (the manual link), round5-new-look 7 (`pdAmendOpen(id,{manual:true})`).
 
+- Deep Check R18 fresh eyes (30 Nov 2026): f1319 (5) — a held agreement refuses an amendment or renewal (page + server 409), the notice as amended on the Dossier's facts, phone, My notes and Explorer, an archived signed amendment is "Amended by".
 ## THE UPLOAD
 - (29 Nov 2026) f1300-email-names-as-words (red at the parent): a real reminder email says "Fuel Supply Agreement", not "Fuel%20Supply…"; the stored name is untouched.
 - (29 Nov 2026) f1298-a-link-spelled-name-shows-as-words (red at the parent, 3 of 3): a list page and one record arrive with "%20" names shown as words, a lone % kept; the save puts the stored spelling back unless renamed; other routes untouched.

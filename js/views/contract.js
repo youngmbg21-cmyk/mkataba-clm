@@ -6058,7 +6058,10 @@ function ktFactReads(c){
     effDate: d(c.fields&&c.fields.effDate),
     expiry: d(exAm?exAm.date:c.expiry),
     expiryFrom: exAm?esc(window.contractRef?contractRef(exAm.from):exAm.from.id):'',
-    notice: noticeDays>0?esc(i18tn('ct_notice_n_days',noticeDays,{n:noticeDays})):'',
+    /* THE NOTICE AS AMENDED (Deep Check R18 fresh eyes): printed beside the amended end date, so it is read the same way
+       (renewalNoticeOf = effectiveNotice); `noticeDays` stays the agreement's own figure — what its edit box writes */
+    notice: (()=>{ const n=(typeof window.renewalNoticeOf==='function')?(Number(window.renewalNoticeOf(c))||0):noticeDays;
+      return n>0?esc(i18tn('ct_notice_n_days',n,{n})):''; })(),
     template: tmpl?esc(tmpl):'',
     /* THE STREAM'S NAME IS THE REGISTER'S OWN, so the cell here and the cell
        on the Contracts table cannot drift. Asked through window: this file is

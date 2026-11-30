@@ -3825,7 +3825,7 @@ function graphCopilotCard(c){
     side:(typeof paySide==='function'?paySide(c):null)||'',
     currency:(typeof contractCurrency==='function')?contractCurrency(c):'',
     expiry:_gExpiryDay(c)||'', signedAt:_gSignedDay(c)||'', createdAt:_gCreatedDay(c)||'',
-    decisionDate:dec?String(dec).slice(0,10):'', noticeDays:(m.noticePeriodDays!=null&&m.noticePeriodDays!=='')?Number(m.noticePeriodDays):null, effDate:m.effectiveDate?String(m.effectiveDate).slice(0,10):'',
+    decisionDate:dec?String(dec).slice(0,10):'', noticeDays:(()=>{ const n=(typeof renewalNoticeOf==='function')?Number(renewalNoticeOf(c))||0:0; return n>0?n:((m.noticePeriodDays!=null&&m.noticePeriodDays!=='')?Number(m.noticePeriodDays):null); })(), effDate:m.effectiveDate?String(m.effectiveDate).slice(0,10):'',
     payTermsDays:(pay==null||isNaN(pay))?null:Number(pay),
     parentId:c.parentId||'', relation:c.relation||'',
     move, live, overdue:f.overdue, nextDue:graphNextDue(c)||'',
@@ -5105,7 +5105,7 @@ function igbAxes(G, hubs, order){
      guessed; a decided renewal has no decision date and no tail */
   kids.forEach(n=>{ n._tail=null;
     if(tKey!=='decision'&&tKey!=='expiry') return;
-    const nd=Number(n.c&&n.c.metadata&&n.c.metadata.noticePeriodDays); if(!(nd>0)) return;
+    const nd=(typeof renewalNoticeOf==='function')?Number(renewalNoticeOf(n.c)):Number(n.c&&n.c.metadata&&n.c.metadata.noticePeriodDays); if(!(nd>0)) return;   /* as amended (R18 fresh eyes) */
     const a=graphDecisionOf(n.c).date, b=_gExpiryDay(n.c); if(!a||!b) return;
     const other=Date.parse(String(tKey==='decision'?b:a).slice(0,10)+'T00:00:00'); if(!isNaN(other)) n._tail=tx(other); });
   /* A crowd on one date is a crowd, not one dot: a contract that would land on
@@ -8883,7 +8883,8 @@ const EXPOSURE_KINDS = [
     /* A window under a month is the one that goes past unnoticed. An absent
        notice period is NOT counted: "we do not know" is the last row's
        business, not this one's. */
-    hit: c => { const m=_expMeta(c); const n=Number(m.noticePeriodDays);
+    /* the notice AS AMENDED (renewalNoticeOf; R18 fresh eyes): a signed amendment that lengthened it ends the exposure */
+    hit: c => { const m=_expMeta(c); const n=(typeof renewalNoticeOf==='function')?Number(renewalNoticeOf(c)):Number(m.noticePeriodDays);
       return m.renewalType === 'auto-renew' && isFinite(n) && n > 0 && n < EXPOSURE_NOTICE_DAYS; } },
   { k:'lockin',
     get title(){ return i18t('int_exp_lockin'); },

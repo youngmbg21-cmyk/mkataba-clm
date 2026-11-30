@@ -517,7 +517,9 @@ function mTermsHtml(c){
       return [{ get label(){ return i18t('nda_f_dir'); }, value:(N.dir&&typeof ndaDirWords==='function')?ndaDirWords(N.dir):'' },
         { get label(){ return i18t('nda_f_ends'); }, value:until&&!N.confirmed?`${until} · ${i18t('nda_unconfirmed')}`:until }]; })(),
     { get label(){ return i18t('mc_payment_terms'); }, value:md.paymentTerms },
-    { get label(){ return i18t('mc_notice_period'); }, value:md.noticePeriodDays?i18tn('ct_notice_n_days',Number(md.noticePeriodDays)||0,{n:md.noticePeriodDays}):'' },
+    /* the notice AS AMENDED, beside the amended end date above (renewalNoticeOf, the computer's one reading; R18 fresh eyes) */
+    ...(()=>{ const n=(typeof renewalNoticeOf==='function')?(Number(renewalNoticeOf(c))||0):(Number(md.noticePeriodDays)||0);
+      return [{ get label(){ return i18t('mc_notice_period'); }, value:n>0?i18tn('ct_notice_n_days',n,{n}):'' }]; })(),
     { get label(){ return i18t('mc_renewal'); }, value:[(typeof metaOptLabel==='function'&&md.renewalType)?metaOptLabel(md.renewalType):md.renewalType,
       (md.renewalType==='auto-renew'&&typeof renewalTermText==='function')?renewalTermText(c):''].filter(Boolean).join(' · ') },
     { get label(){ return i18t('me_category'); }, value:(typeof metaOptLabel==='function'&&md.category)?metaOptLabel(md.category):md.category },
