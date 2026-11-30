@@ -24084,3 +24084,9 @@ Tests: f1345 (new, 6 of 6 red on origin/main 51e593802, green now), f242 (re-poi
 ## Deep Check: waiting for the owner's decision (round 29, fresh eyes)
 - The phone's Home still leaves out the Needs you rows that are about no one contract (your own notes falling due, requests, the company's admin row, a look change to approve, the week ahead): a design ruling of the phone's round 8 ("a row about no one contract is left to the computer"). Drawing them would need a phone door for each; asked, not built.
 Tests: f1345-deep-check-fe-r29-phone (new, 11 of 11 red on origin/main 0ca858907, green now), f631 (re-pointed), every test naming the phone files green. Lint 0 errors.
+
+## Deep Check round 30 — found, not yet fixed (30 Nov 2026, everything else: Notebook, My notes, Handbook, two languages, printing, pop-ups, auto pilot)
+- R30-1 (Medium): the handover form's "they confirmed by email on …" refused "today" between midnight and 3am in Nairobi, because the server counted the day in UTC while the page offers the reader's day; on a workspace west of UTC, a day still to come there was taken. Test f1346.
+- R30-2 (Small): the Notebook's "Check due" (the list, the bell and Jambo's search hits) came up to three hours late (or early) because it counted from the UTC day, not the workspace's. Test f1346.
+- R30-3 (Small): a private note that names a contract its writer can no longer open could not be marked reviewed, snoozed or edited — the save re-asked about the stored contract and refused the whole note. Test f1346.
+- R30-4 (Small): the computer's "numbering has a gap" notice, its "still refers to a deleted clause" line, the renumber preview and its confirmation were in English only on a Swedish screen, and the confirmation was a silent toast that printed nothing. Test f1346.
