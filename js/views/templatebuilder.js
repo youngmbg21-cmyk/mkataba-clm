@@ -1245,6 +1245,10 @@ async function tbWholeWrite(o = {}) {
           text, asked: w.said, read: _tb.reads, before: tbSectionText(sec), rests: tbRestsLine(sec, null) } });
         it.st = 'done';
         if (d && d.truncated) it.cut = true;
+        /* ITS NOTEBOOK, SAID (Deep Check R21-F4, fresh eyes): a section proposed from a Notebook document the reader may
+           not see, or whose sections were not found, was written without it; one cut short was read in part */
+        if (nbOf && d && d.nbUnseen) it.nbMiss = true;
+        else if (nbOf && d && d.notebook && d.notebook.cut) it.nbCut = true;
       }
     } catch (e) {
       if (_tb !== me || _tb.whole !== w) return;
@@ -1309,7 +1313,7 @@ function tbWholeLaneHtml() {
       : it.st === 'fail' ? bdg('red', i18t('tb_w_failed')) : it.st === 'stopped' ? bdg('gray', i18t('tb_w_stopped'))
       : a && a.applied ? bdg('green', i18t('tb_applied')) : a && a.discarded ? bdg('gray', i18t('tb_w_discarded')) : bdg('violet', i18t('tb_w_drafted'));
     const acts = w.phase === 'ready' && p ? `<span class="tb-w-acts"><button type="button" class="tb-w-link" data-tb-use="${it.k}:${p.i}">${E(i18t('tb_pb_apply'))}</button><button type="button" class="tb-w-link is-q" data-tb-discard="${it.k}:${p.i}">${E(i18t('tb_discard'))}</button></span>` : st;
-    return `<tr data-tb-wrow="${it.k}"${it.st === 'busy' ? ' class="is-sel"' : ''}><td class="n">${E(no || '·')}</td><td><span class="h">${E((sec && sec.head) || i18t('tb_untitled'))}</span>${it.why ? `<span class="w">${E(it.why)}</span>` : it.cut ? `<span class="w">${E(i18t('tb_w_cut'))}</span>` : ''}</td><td class="r">${acts}</td></tr>`; };
+    return `<tr data-tb-wrow="${it.k}"${it.st === 'busy' ? ' class="is-sel"' : ''}><td class="n">${E(no || '·')}</td><td><span class="h">${E((sec && sec.head) || i18t('tb_untitled'))}</span>${it.why ? `<span class="w">${E(it.why)}</span>` : it.cut ? `<span class="w">${E(i18t('tb_w_cut'))}</span>` : it.nbMiss ? `<span class="w">${E(i18t('tb_w_nb_miss'))}</span>` : it.nbCut ? `<span class="w">${E(i18t('tb_w_nb_cut'))}</span>` : ''}</td><td class="r">${acts}</td></tr>`; };
   const table = `<table class="tb-w-tbl"><tbody>${w.items.map(row).join('')}</tbody></table>`;
   if (w.phase === 'writing') {
     return `<div class="tb-w">${said}${done}${head(i18t('tb_w_writing_t'), bdg('violet', i18t('tb_w_n_of', { n: drafted, m: n })))}
