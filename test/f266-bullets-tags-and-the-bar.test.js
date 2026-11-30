@@ -346,8 +346,14 @@ describe('f266 (7) — the person tagged is told', () => {
     /* RE-POINTED 11 Sep 2026: the note window was the second caller and is
        retired — every note, pinned or replied, lands through the drawer's one
        send, so there is one caller and it is that send. */
-    assert.equal((NEG.match(/negoNotifyMentions\(c, ch, msg\)\)/g) || []).length, 1,
-      'the drawer’s one send');
+    /* RE-POINTED 30 Nov 2026 (Deep Check round 15, fresh eyes FE15-1): still the drawer's one send, which tells an
+       Internal note's people at once and the other side's only once the note has crossed on the channel. */
+    assert.equal((NEG.match(/negoNotifyMentions\(c, ch, msg\)\)/g) || []).length, 2,
+      'the drawer’s one send, two moments');
+    const send = NEG.match(/async function rlNotesSend\([\s\S]*?\n\}/)[0];
+    assert.equal((send.match(/negoNotifyMentions\(c, ch, msg\)\)/g) || []).length, 2, 'both in the drawer’s send');
+    assert.ok(send.indexOf('negoPostToChannel(c, home, msg)') < send.lastIndexOf('negoNotifyMentions(c, ch, msg)'),
+      'the other side is told after the channel took the note');
     const fn = NEG.match(/async function negoNotifyMentions\([\s\S]*?\n\}/)[0];
     assert.ok(!/email|address/i.test(fn.replace(/\/\*[\s\S]*?\*\//g, '')),
       'it sends KEYS, never addresses');

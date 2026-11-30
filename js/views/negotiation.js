@@ -16881,7 +16881,8 @@ async function negoNotifyMentions(c, ch, msg){
   if (!people.length) return null;
   try {
     return await api('contracts/' + c.id + '/mention', 'POST',
-      { people, changeId: ch ? ch.id : '', note: String((msg && msg.text) || '').slice(0, 600) });
+      /* the note's id: the other side is mailed only the words of the shared note that crossed (Deep Check FE15-1) */
+      { people, changeId: ch ? ch.id : '', noteId: (msg && msg.id) || '', note: String((msg && msg.text) || '').slice(0, 600) });
   } catch (e){ return { ok: false, told: [], skipped: [], why: (e && e.message) || '' }; }
 }
 /* What the one toast says about it — a clause, never a second box. Silent where
@@ -18682,7 +18683,10 @@ async function rlNotesSend(host, c, ch, opts, room, extra = {}){
      "sent means sent" — a cheerful toast over a mail that never left is the
      fault this rulebook records four times — and it can only ever ADD a clause:
      with nobody named, or on a stage with no route, negoMentionLine is ''. */
-  const atLine = negoMentionLine(await negoNotifyMentions(c, ch, msg));
+  /* A NOTE TO THE OTHER SIDE TELLS ITS NAMED PEOPLE ONCE IT HAS CROSSED (Deep Check round 15, fresh eyes FE15-1): the
+     server mails them only the channel copy of a shared note, so the tag waits for the channel below; a note that
+     never crossed mails nobody outside. */
+  let atLine = ext ? '' : negoMentionLine(await negoNotifyMentions(c, ch, msg));
   /* THE CHANNEL IS THE ONLY WAY OUT, so an internal note simply does not take
      it: there is no filter downstream that could later be got wrong. */
   if (ext){
@@ -18695,6 +18699,7 @@ async function rlNotesSend(host, c, ch, opts, room, extra = {}){
         ? await opts.onComment(c, home, msg, { confirms: true }).then(r => (r && r.ok === false) ? r : { ok: true })
         : await negoPostToChannel(c, home, msg);
       if (sent && sent.ok) msg.sentAt = (window.nowISO ? window.nowISO() : new Date().toISOString());
+      if (sent && sent.ok) atLine = negoMentionLine(await negoNotifyMentions(c, ch, msg));
       if (sent && sent.ok && opts.persist !== false && window.persist) persist(c);
       if (window.toast && sent && sent.ok)
         toast((home ? i18t('ng_np_sent', { who: other, id: home.id })

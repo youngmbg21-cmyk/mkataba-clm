@@ -25,7 +25,9 @@ const toPeter = () => h.mail.sent.filter(m => /peter@client/.test(m.to));
 test('FE-R10 a note that tags Peter does not mail him Grace\'s link', async () => {
   const { graceTok, peterTok } = await twoGuests('MK-R10M');
   h.mail.sent.length = 0;
-  const r = await W.unrestricted.raw('/api/contracts/MK-R10M/mention', { method: 'POST', body: { people: [{ id: 'cp2', name: 'Peter Mwangi' }], note: 'See clause 2' } });
+  /* RE-POINTED 30 Nov 2026 (Deep Check round 15, fresh eyes FE15-1): the other side is mailed only a shared note that crossed */
+  await W.unrestricted.raw('/api/contracts/' + 'MK-R10M' + '/messages', { method: 'POST', body: { topic: 'contract', body: 'See clause 2', meta: { id: 'r10m-n1' } } });
+  const r = await W.unrestricted.raw('/api/contracts/MK-R10M/mention', { method: 'POST', body: { people: [{ id: 'cp2', name: 'Peter Mwangi' }], noteId: 'r10m-n1', note: 'See clause 2' } });
   assert.equal(r.status, 200, r.text.slice(0, 200));
   const mails = toPeter();
   assert.equal(mails.length, 1, 'Peter is mailed (the check can see the mail)');

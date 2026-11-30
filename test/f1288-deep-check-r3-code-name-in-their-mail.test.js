@@ -52,7 +52,9 @@ test('the public status page names the code, not the deal', async () => {
 });
 test('a tag in a note mailed to their contact names the code, not the deal', async () => {
   h.mail.reset();
-  const r = await W.admin.raw('/api/contracts/MK-A2/mention', { method: 'POST', body: { people: [{ name: 'Ola Nordmann' }], note: 'See clause 4' } });
+  /* RE-POINTED 30 Nov 2026 (Deep Check round 15, fresh eyes FE15-1): the other side is mailed only a shared note that crossed */
+  await W.admin.raw('/api/contracts/' + 'MK-A2' + '/messages', { method: 'POST', body: { topic: 'contract', body: 'See clause 4', meta: { id: 'r3-n1' } } });
+  const r = await W.admin.raw('/api/contracts/MK-A2/mention', { method: 'POST', body: { people: [{ name: 'Ola Nordmann' }], noteId: 'r3-n1', note: 'See clause 4' } });
   assert.equal(r.status, 200, r.text.slice(0, 200));
   const m = h.mail.sent.find(x => x.to === 'ola@nandi.co.ke');
   assert.ok(m, 'the tag mail went to their contact');

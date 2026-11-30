@@ -20319,6 +20319,14 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
     .map(r2 => [String(r2.name).trim().toLowerCase(), r2]));
   const cpName = String(c.counterpartyName || '').trim().toLowerCase();
   const deskNo = !!srvDeskShareNoteRefusal(req.params.id, req.user);
+  /* THE OTHER SIDE IS MAILED ONLY A NOTE THAT CROSSED (Deep Check round 15, fresh eyes FE15-1, 30 Nov 2026): the words
+     they read in the mail are the channel copy of the shared note named by `noteId` — never the body's words, never an
+     internal note's — and only a person of that note's own party's room is told. */
+  const noteId = clean(b.noteId).slice(0, MSG_META_MAX);
+  const scope = srvMsgScope(req.params.id, null);
+  const crossed = noteId ? db.prepare('SELECT side, party_id, body, meta FROM share_messages WHERE contract_id=? ORDER BY id DESC').all(req.params.id)
+    .find(r0 => r0.side === 'owner' && String((msgMetaRead(r0.meta) || {}).id || '') === noteId) : null;
+  const crossedRoom = crossed ? String(crossed.party_id || scope.firstPartyId || '') : null;
   const told = [], skipped = [];
   for (const p of people){
     if (p.id && String(p.id) === String(req.user.id)) continue;   /* nobody is told about their own note */
@@ -20328,6 +20336,8 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
       if (!inScope(folderScopeFor(u), row.folder)){
         skipped.push({ id: p.id, name: u.name, why: 'no-access' }); continue;
       }
+      /* a Viewer is mailed no work, a tag included — the page's picker offers none (FE15-3) */
+      if (!srvMayAct(u)) { skipped.push({ id: p.id, name: u.name, why: 'viewer' }); continue; }
       to = String(u.email || '').trim(); name = u.name || p.name;
     } else {
       /* somebody on the other side is reached by the desk's lead or an admin alone (R15-2) */
@@ -20341,23 +20351,33 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
       const own = srvTheirLinkFor(req.params.id, to);
       link = own ? shareUrl(req, own.token) : ''; inside = false;
       if (!r2 && key !== cpName){ skipped.push({ id: p.id, name: p.name, why: 'unknown' }); continue; }
+      if (!crossed) { skipped.push({ id: p.id, name, why: 'not-shared' }); continue; }
+      const theirRoom = String((r2 && r2.partyId) || scope.firstPartyId || '');
+      if (theirRoom !== crossedRoom) { skipped.push({ id: p.id, name, why: 'other-party' }); continue; }
     }
     if (!/.+@.+\..+/.test(to)){ skipped.push({ id: p.id, name, why: 'no-address' }); continue; }
     const L = langForEmail(to);
     /* the other side reads a code-named deal by its code (R3-7) */
     const nm = inside ? cName : (srvTheirNameOf(req.params.id, cName) || cName);
     const where = chId ? `${chId} — ${nm}` : nm;
+    const said = inside ? note : clean(crossed.body).slice(0, 600);
     const r3 = await sendEmail(to,
       tFor(L, 'mail_at_subject', { who: req.user.name, name: nm }),
       `${tFor(L, 'mail_hello')} ${name},\n\n`
         + tFor(L, 'mail_at_line', { who: req.user.name, where })
-        + (note ? `\n\n"${note}"\n` : '\n')
+        + (said ? `\n\n"${said}"\n` : '\n')
         + (link ? `\n${tFor(L, inside ? 'mail_at_open' : 'mail_ob_chase_open')}\n${link}\n` : '')
         + `\n${tFor(L, 'mail_automated_notice')}`,
       `mention: ${req.params.id} -> ${to}`,
       /* f1021: somebody on the other side who presses Reply reaches the colleague who tagged them (mailReplyFor). */
       inside ? {} : { replyTo: mailReplyFor(req, null, c) });
     told.push({ id: p.id, name, to, ...mailReport(r3) });
+    /* EVERY MAIL TO THE OTHER SIDE IS SAID IN HISTORY, sent or not (FE15-2) — as the chase route says its own */
+    if (!inside) {
+      const rep = mailReport(r3);
+      srvTrailAdd(req.params.id, req.user && req.user.name, 'Note', rep.emailSent
+        ? `Told ${name} of a note — emailed to ${to}` : `Note tag NOT sent to ${name}: ${rep.emailError || 'the email did not go'}`);
+    }
   }
   res.json({ ok: true, told, skipped, emailConfigured: EMAIL_ON() });
 });
@@ -24848,14 +24868,23 @@ function liveUserMay(conn, cid) {
   if (!conn || conn.kind !== 'user' || !conn.user) return false;
   const s = db.prepare('SELECT expires_at FROM sessions WHERE token=?').get(conn.token);
   if (!s || (s.expires_at && Date.parse(s.expires_at) < Date.now())) return false;
-  try { return idInScope(folderScopeFor(conn.user), cid); } catch (_) { return false; }
+  /* WHO THEY ARE NOW, not as the stream opened (Deep Check round 15, fresh eyes FE15-4): a role or access changed
+     while the tab stayed open is asked at every ping, as every request asks it */
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(conn.user.id);
+  if (!u) return false;
+  try { return idInScope(folderScopeFor(u), cid); } catch (_) { return false; }
+}
+/* a link's stream hears only while the link still opens (FE15-5): withdrawn or run out, it hears nothing more */
+function liveShareMay(conn) {
+  const s = conn && conn.shareToken ? db.prepare('SELECT * FROM shares WHERE token=?').get(conn.shareToken) : null;
+  return !!s && !s.revoked_at && !shareExpired(s);
 }
 /* the ping: contract, room, what kind of move — never words */
 function livePing(cid, room, kind) {
   const data = { c: String(cid || ''), room: String(room || ''), kind: String(kind || 'note') };
   for (const conn of LIVE_CONNS.values()) {
     if (conn.kind === 'user') { if (!String(data.room || '').startsWith('team:') && data.room !== 'team' && liveUserMay(conn, data.c)) liveSend(conn, 'notes', data); continue; }
-    if (conn.kind === 'share' && conn.contractId === data.c) {
+    if (conn.kind === 'share' && conn.contractId === data.c && liveShareMay(conn)) {
       if (data.room === 'p:' + conn.partyId || (data.room === 'team:' + conn.partyId)) liveSend(conn, 'notes', { c: data.c, room: data.room, kind: data.kind });
     }
   }
@@ -25125,13 +25154,15 @@ app.get('/api/live', auth, (req, res) => {
 app.get('/api/shares/:token/live', rlShareLive, (req, res) => {
   const s = liveShareOf(req, res); if (!s) return;
   const sc = srvMsgScope(s.contract_id, s);
-  liveOpen(req, res, { kind: 'share', contractId: String(s.contract_id), partyId: String(sc.partyId || ''), shareId: s.id });
+  liveOpen(req, res, { kind: 'share', contractId: String(s.contract_id), partyId: String(sc.partyId || ''), shareToken: s.token });
 });
 /* a beat from our side: typing or "here", on one conversation (t) of one room; checked, sent on, never stored */
 app.post('/api/live/beat', auth, (req, res) => {
   const b = req.body || {};
   const cid = String(b.c || '');
   if (!cid || !idInScope(folderScopeFor(req.user), cid)) return res.status(404).json({ error: 'Contract not found' });
+  /* a Viewer writes in no room, so types in none: no "is typing" in their name (Deep Check round 15, fresh eyes FE15-6) */
+  if (!srvMayAct(req.user)) return res.status(403).json({ error: 'A Viewer reads the notes and writes in none.' });
   const room = String(b.room || '');
   const okRoom = room === 'internal' || (room.slice(0, 2) === 'p:' && srvPartyIdOn(cid, room.slice(2)) === room.slice(2));
   if (!okRoom || !LIVE_T_RE.test(String(b.k || ''))) return res.status(400).json({ error: 'That beat could not be read.' });
