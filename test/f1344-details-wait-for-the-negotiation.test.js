@@ -1,5 +1,5 @@
 'use strict';
-/* f1343 — THE PAPER'S BLANKS WAIT FOR THE NEGOTIATION (owner, 30 Nov 2026: "should we have the fill in appear only after
+/* f1344 — THE PAPER'S BLANKS WAIT FOR THE NEGOTIATION (owner, 30 Nov 2026: "should we have the fill in appear only after
    the negotiation has been complete? currently it is a lot of noise on the tab"; the drawing; "build it and merge").
    (1) While a change is open (pd2FillHeldWhy 'open') the Dossier's Details card draws the paper's blanks as ONE quiet
        line — "N to fill in · after the negotiation" — with no Fill in buttons and no list.
@@ -24,7 +24,7 @@ function draw(items, held, may = true){
 }
 const blanks = n => Array.from({ length: n }, (_, i) => ({ key: 'b' + i, label: 'Blank ' + i, open: true, kind: 'blank' }));
 
-test('f1343 (1) while a change is open: one quiet line, no buttons, no list', () => {
+test('f1344 (1) while a change is open: one quiet line, no buttons, no list', () => {
   const h = draw(blanks(13), 'open');
   assert.match(h, /13 to fill in · after the negotiation/);
   assert.match(h, /The blanks are filled once every change is settled\./);
@@ -33,7 +33,7 @@ test('f1343 (1) while a change is open: one quiet line, no buttons, no list', ()
   assert.doesNotMatch(h, /and \d+ more/);
   assert.ok(H.includes('#ig-dock .pd2-fd-wait{margin:0;font-size:var(--t-body);color:var(--color-quiet)}'));
 });
-test('f1343 (2) the deal\'s own details stay fillable; a Viewer gets no button', () => {
+test('f1344 (2) the deal\'s own details stay fillable; a Viewer gets no button', () => {
   const items = blanks(3).concat([{ key: 'value', label: 'Value', open: true, kind: 'kt' }, { key: 'ndaDir', label: 'Who keeps it secret', open: true, kind: 'nda' }]);
   const h = draw(items, 'open');
   assert.match(h, /3 to fill in · after the negotiation/);
@@ -41,12 +41,12 @@ test('f1343 (2) the deal\'s own details stay fillable; a Viewer gets no button',
   assert.doesNotMatch(h, /data-pd-fill-key="b0"/);
   assert.doesNotMatch(draw(items, 'open', false), /data-pd-fill-key/, 'a Viewer: the rows, no Fill in');
 });
-test('f1343 (3) settled, or held for another reason: the list as before', () => {
+test('f1344 (3) settled, or held for another reason: the list as before', () => {
   const h = draw(blanks(8), '');
   assert.match(h, /8 to fill in/); assert.doesNotMatch(h, /after the negotiation/);
   assert.match(h, /data-pd-fill-key="b0"/); assert.match(h, /and 2 more on the paper/);
   assert.doesNotMatch(draw(blanks(2), 'theirs'), /after the negotiation/, 'their paper is not ours to fill: not this line');
 });
-test('f1343 (4) the words are in both books', () => {
+test('f1344 (4) the words are in both books', () => {
   for (const k of ['pd2_dx_after_one', 'pd2_dx_after_other', 'pd2_dx_after_w']) assert.equal((I18N.match(new RegExp('\\n\\s+' + k + ':', 'g')) || []).length, 2, k);
 });
