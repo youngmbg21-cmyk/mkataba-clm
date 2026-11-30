@@ -247,7 +247,8 @@ describe('f452 (7) — the browser carries the ticket; it never decides', () => 
   });
 
   test('a stale ticket is dropped rather than argued with', () => {
-    assert.match(PORTAL, /status===401 && d && d\.needsCode\)\{ portalTicketPut\(token, ''\)/,
+    /* re-pointed (Deep Check R10-7, 30 Nov 2026): the page also notes the link asks a code at the door */
+    assert.match(PORTAL, /status===401 && d && d\.needsCode\)\{ (?:PT_DOOR_CODED\.add\(token\); )?portalTicketPut\(token, ''\)/,
       'the ticket the server just refused is the one thing we know is no good');
   });
 

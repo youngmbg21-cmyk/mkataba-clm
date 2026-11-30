@@ -27,10 +27,16 @@ async function api(path, method='GET', body, opts){
      it raw in a red alert. This is the one place a request becomes an Error,
      so the plain sentence is given here; `network` says what kind it was. */
   const _say=(key,fallback,vars)=>{ try{ if(typeof window!=='undefined'&&typeof window.i18t==='function'){ const v=window.i18t(key,vars); if(v&&v!==key) return v; } }catch(_){ } return fallback; };
+  /* THE GUEST'S PROOF RIDES EVERY CALL TO THEIR LINK (Deep Check R10-1 … R10-4, 30 Nov 2026): where the company asks
+     a code, every route on a link asks it — the contract, notes, answers, the form, a reading copy — so the ticket the
+     code earned (portalTicket, their page's) goes with each call to shares/<token>/…, here, in one place */
+  let _ticket='';
+  try{ const tm=/^shares\/([^/?]+)/.exec(String(path)); if(tm&&typeof window!=='undefined'&&typeof window.portalTicket==='function') _ticket=window.portalTicket(decodeURIComponent(tm[1]))||''; }catch(_){ _ticket=''; }
+  const _headers={ ...(body?{'Content-Type':'application/json'}:{}), ...(_ticket?{'X-Hati-Ticket':_ticket}:{}) };
   let res;
   try{
     res=await fetch('api/'+path,{ method,
-      headers:body?{'Content-Type':'application/json'}:undefined,
+      headers:Object.keys(_headers).length?_headers:undefined,
       body:body?JSON.stringify(body):undefined, credentials:'same-origin',
       ...(opts&&opts.keepalive?{keepalive:true}:{}) });
   }catch(e){

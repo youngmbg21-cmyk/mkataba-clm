@@ -3150,6 +3150,8 @@ function portalMaskAddress(email){
   const u=e.slice(0,at);
   return (u.length<=2?u[0]:u.slice(0,2))+'…@'+e.slice(at+1);
 }
+/* the links on this page that asked a code at the door (R10-7): a code proved later to sign is their proof too */
+const PT_DOOR_CODED=new Set();
 function portalTicket(token){
   try{ return sessionStorage.getItem(PT_TICKET_KEY(token)) || ''; }catch(_){ return ''; }
 }
@@ -3244,7 +3246,7 @@ async function portalEntry(encoded){
          on this screen to be skipped past: the page cannot show the contract
          because it has not been given it. A stale ticket is dropped here
          rather than argued with. */
-      if(status===401 && d && d.needsCode){ portalTicketPut(token, ''); portalCodeScreen(token, d); return; }
+      if(status===401 && d && d.needsCode){ PT_DOOR_CODED.add(token); portalTicketPut(token, ''); portalCodeScreen(token, d); return; }
       if(!ok) throw new Error(d?.error||'not found');
       /* A dormant bound link (W7): show the waiting page AND start polling —
          the poll is what turns it into the signing page when the earlier
@@ -5550,7 +5552,8 @@ function portalCodeScreen(token, d){
       const r=await fetch('api/shares/'+encodeURIComponent(token)+'/otp',{ method:'POST',
         headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ for:'open' }) });
       const j=await r.json().catch(()=>null);
-      if(!r.ok) return say((j&&j.error)||i18t('po_code_send_failed'));
+      /* the server's sentence in the reader's language (Deep Check R10-8): this screen reads the route itself, not api() */
+      if(!r.ok) return say((j&&j.error&&window.srvMsg?srvMsg(j.error):j&&j.error)||i18t('po_code_send_failed'));
       markSent();
       const sub=document.getElementById('pt-code-sub');
       const to=(j&&j.sentTo)?portalMaskAddress(j.sentTo):'';
@@ -5573,7 +5576,7 @@ function portalCodeScreen(token, d){
       const r=await fetch('api/shares/'+encodeURIComponent(token)+'/verify-otp',{ method:'POST',
         headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ code }) });
       const j=await r.json().catch(()=>null);
-      if(!r.ok||!j||!j.verify) return say((j&&j.error)||i18t('po_code_wrong'));
+      if(!r.ok||!j||!j.verify) return say((j&&j.error&&window.srvMsg?srvMsg(j.error):j&&j.error)||i18t('po_code_wrong'));
       portalTicketPut(token, j.verify);
       say(i18t('po_code_ok'), true);
       await portalEntry('t:'+token);
@@ -6314,6 +6317,10 @@ async function portalRespond(p, action, extra){
      leaving them to discover it as a failure. */
   if(action==='sign' && PORTAL_OPTS.token){
     if(PORTAL_OPTS.emailConfigured===false) return portalSignUnverified(p, {name,title,email,comment,sig});
+    /* ONE CODE, ONE PROOF, TWO GATES (Deep Check R10-7): a guest who proved their inbox to open the link signs with
+       that proof; a second code would be mailed, and asking for it would clear the proof they opened with */
+    const held=portalTicket(PORTAL_OPTS.token);
+    if(held){ PT_DOOR_CODED.add(PORTAL_OPTS.token); return portalVerifyAndSign(p, {name,title,email,comment,sig}, { verify:held }); }
     return portalStartOtp(p, {name,title,email,comment,sig});
   }
   // E2: a redline is a change request carrying proposed edited text + its base.
@@ -6748,9 +6755,10 @@ async function portalStartOtp(p, info){
   });
   document.getElementById('pt-otp').focus();
 }
-async function portalVerifyAndSign(p, info){
-  const codeVal=fval('pt-otp');
-  if(!/^\d{6}$/.test(codeVal)){ toast(i18t('po_enter_6_digit'),'err'); return; }
+async function portalVerifyAndSign(p, info, opts){
+  const held=(opts&&opts.verify)||'';
+  const codeVal=held?'':fval('pt-otp');
+  if(!held && !/^\d{6}$/.test(codeVal)){ toast(i18t('po_enter_6_digit'),'err'); return; }
   /* ONE PRESS AT A TIME, from the moment the code is sent to be checked (see
      PORTAL_ACTIONS). A wrong code gives the buttons back. */
   const _otpBtn=document.getElementById('pt-otp-go');
@@ -6759,8 +6767,14 @@ async function portalVerifyAndSign(p, info){
   let verify;
   // no email in the body: the server verified the address IT chose (W8), and
   // possession of the code is the whole proof
-  try{ const v=await api('shares/'+PORTAL_OPTS.token+'/verify-otp','POST',{ code:codeVal }); verify=v.verify; }
-  catch(e){ portalSetIdle(); toast(portalErrText(e),'err'); return; }
+  if(held) verify=held;
+  else{
+    try{ const v=await api('shares/'+PORTAL_OPTS.token+'/verify-otp','POST',{ code:codeVal }); verify=v.verify; }
+    catch(e){ portalSetIdle(); toast(portalErrText(e),'err'); return; }
+    /* the new proof is the one the link now knows: kept where the link asks a code at the door, so the page's next
+       look does not ask for a code again (R10-7) */
+    if(PT_DOOR_CODED.has(PORTAL_OPTS.token)) portalTicketPut(PORTAL_OPTS.token, verify);
+  }
   const response={ v:1, kind:'hati-response', id:p.contract.id, docHash:p.docHash, action:'sign',
     name:info.name, title:info.title, email:info.email, comment:info.comment, verify, at:nowISO(),
     templateValues:portalTemplateValues(p),
@@ -6786,6 +6800,8 @@ async function portalVerifyAndSign(p, info){
           <p style="font-size:var(--t-label);color:var(--color-neutral-700);margin:0;">${i18t('po_verified_delivered',{who:esc(p.sharedBy),org:esc(p.org)})}</p>
         </div>`;
     }catch(e){
+      /* a held proof the link no longer knows (a newer code was asked since): the code is asked, as before (R10-7) */
+      if(held && (e.status===401||e.status===403)){ PT_DOOR_CODED.add(PORTAL_OPTS.token); portalTicketPut(PORTAL_OPTS.token, ''); portalSetIdle(); return portalStartOtp(p, info); }
       const out=document.getElementById('portal-result');
       if(out){
         out.innerHTML=`
