@@ -6490,6 +6490,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      a colleague arrived would echo back a map without them — taking somebody
      out of a room they are sitting in. The STORED map wins, always. */
   if (prev && prev.here) c.here = prev.here; else delete c.here;
+  /* A NOTE IS ITS WRITER'S, AND ONCE IT HAS GONE IT IS NOBODY'S (Deep Check R15-1, 30 Nov 2026) */
+  const noteRefusal = srvNoteWordsRefusal(prev, c, req.user);
+  if (noteRefusal) return res.status(403).json({ noteWall: true, error: noteRefusal });
   srvKeepNoteReactions(prev, c);
   /* WHICH CHASE LETTER LEFT IS THE CHASE ROUTE'S ALONE (Deep Check R9-15, fresh eyes on the fix): the stored stamps
      win on every duty, so a copy opened before the chase cannot wipe one and a page cannot write one */
@@ -20315,6 +20318,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
   const byName = new Map(rows.filter(r2 => r2.name)
     .map(r2 => [String(r2.name).trim().toLowerCase(), r2]));
   const cpName = String(c.counterpartyName || '').trim().toLowerCase();
+  const deskNo = !!srvDeskShareNoteRefusal(req.params.id, req.user);
   const told = [], skipped = [];
   for (const p of people){
     if (p.id && String(p.id) === String(req.user.id)) continue;   /* nobody is told about their own note */
@@ -20326,6 +20330,8 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
       }
       to = String(u.email || '').trim(); name = u.name || p.name;
     } else {
+      /* somebody on the other side is reached by the desk's lead or an admin alone (R15-2) */
+      if (deskNo) { skipped.push({ id: p.id, name: p.name, why: 'desk' }); continue; }
       const key = p.name.toLowerCase();
       const r2 = (p.id && byId.get(String(p.id))) || byName.get(key) || null;
       to = String((r2 && r2.email) || '').trim();
@@ -24630,6 +24636,64 @@ function srvKeepNoteReactions(prev, next) {
   }
 }
 const msgMetaRead = s => { if (!s) return null; try { return msgMeta(JSON.parse(s), true); } catch (_) { return null; } };
+/* ---- A NOTE IS ITS WRITER'S, AND ONCE IT HAS GONE IT IS NOBODY'S (Deep Check R15-1, 30 Nov 2026) ----
+   The page's own walls (negoEditNote, negoDeleteNote: "your own words only … an admin gets no exception"; "a note that
+   has gone is not yours any more") asked as a DIFFERENCE against the stored record, so a save cannot do what the page
+   refuses. A note's WORDS are who wrote it, when, for which room and what it says; a stored note whose words moved, or
+   that is gone from a thread still on the record, must be the saver's own (id first, name second — negoNoteAuthoredBy)
+   and not yet delivered (the stored `sentAt`, or its copy already on the channel). The delivered mark is never taken
+   off. A new note of ours is filed in the saver's own name. What a note carries beside its words — done, given, seen,
+   decided — stays open to every editor, as on the page. A change no longer on the record is not asked about here. */
+const NOTE_WORD_KEYS = ['who', 'byId', 'side', 'visibility', 'partyId', 'at', 'text', 'anchor', 'replyTo', 'mentions'];
+const srvNoteKey = m => String((m && (m.id || ((m.at || '') + '|' + (m.who || '')))) || '');
+const srvNoteWords = m => JSON.stringify(NOTE_WORD_KEYS.map(k => (m && m[k] != null) ? m[k] : null));
+function srvNoteAuthoredBy(m, user) {
+  if (!m || !user || (m.side || 'owner') !== 'owner') return false;
+  if (m.byId && user.id) return String(m.byId) === String(user.id);
+  const a = String(m.who || '').trim().toLowerCase();
+  return !!a && a === String(user.name || '').trim().toLowerCase();
+}
+function srvNoteWordsRefusal(prev, next, user) {
+  if (!prev || !next) return null;
+  const hostsOf = c => { const out = new Map(); out.set('', c && c.thread);
+    (Array.isArray(c && c.changes) ? c.changes : []).forEach(ch => { if (ch && ch.id) out.set(String(ch.id), ch.thread); });
+    return out; };
+  const before = hostsOf(prev), after = hostsOf(next);
+  let chanIds = null;
+  const onChannel = m => {
+    if (!m || !m.id) return false;
+    if (!chanIds) { chanIds = new Set(); try { for (const r of db.prepare('SELECT side, meta FROM share_messages WHERE contract_id=?').all(String(prev.id || next.id || ''))) {
+      const id = r.side === 'owner' ? (msgMetaRead(r.meta) || {}).id : null; if (id) chanIds.add(String(id)); } } catch (_) {} }
+    return chanIds.has(String(m.id));
+  };
+  const said = m => `“${String((m && m.text) || '').replace(/\s+/g, ' ').trim().slice(0, 60)}”`;
+  for (const [host, list] of before) {
+    if (!after.has(host) || !Array.isArray(list) || !list.length) continue;
+    const now = new Map((Array.isArray(after.get(host)) ? after.get(host) : []).filter(m => m && typeof m === 'object').map(m => [srvNoteKey(m), m]));
+    for (const m of list) {
+      if (!m || typeof m !== 'object') continue;
+      const n = now.get(srvNoteKey(m));
+      const gone = m.sentAt || onChannel(m);
+      if (n && srvNoteWords(n) === srvNoteWords(m)) {
+        if (m.sentAt && !n.sentAt) return `The note ${said(m)} has already gone to the other side, so it stays marked as sent.`;
+        continue;
+      }
+      if (gone) return `The note ${said(m)} has already gone to the other side, so it cannot be changed or taken away here.`;
+      if (!srvNoteAuthoredBy(m, user)) return `The note ${said(m)} is ${m.who || 'a colleague'}'s, so only they can change or remove it.`;
+    }
+  }
+  for (const [host, list] of after) {
+    const was = new Set((Array.isArray(before.get(host)) ? before.get(host) : []).filter(Boolean).map(srvNoteKey));
+    for (const m of (Array.isArray(list) ? list : [])) {
+      if (!m || typeof m !== 'object' || was.has(srvNoteKey(m)) || (m.side || 'owner') !== 'owner') continue;
+      /* another member's id, or (with no id) another member's name: a colleague's name is never borrowed */
+      const otherMember = () => { try { return !!db.prepare('SELECT 1 FROM users WHERE lower(name)=lower(?) AND id<>?').get(String(m.who || '').trim(), String((user && user.id) || '')); } catch (_) { return false; } };
+      if ((m.byId && String(m.byId) !== String(user && user.id)) || (!m.byId && m.who && !srvNoteAuthoredBy(m, user) && otherMember()))
+        return `A new note is filed in your own name, not ${m.who || 'a colleague'}'s.`;
+    }
+  }
+  return null;
+}
 /* ---- NOTHING AN ADVISER WRITES IS EVER VISIBLE TO THE COUNTERPARTY ----
    (upgrade 9, 18 Sep 2026, and it is the promise printed on the link's own
    sentence.) An adviser posts through the same share-message route the
@@ -24938,6 +25002,13 @@ app.get('/api/contracts/:id/messages', auth, (req, res) => {
   res.json({ messages: contractMessages(req.params.id, { adviser: true }) });
 });
 
+/* R15-2: with the desk rule on, only the lead (or an admin) writes to the other side; null where they may */
+function srvDeskShareNoteRefusal(cid, user) {
+  if (!deskRuleOn() || !user || user.role === 'admin') return null;
+  const c = srvStoredContract(cid);
+  if (!c || !deskIsClaimed(c) || deskSeatOf(c, user) === 'lead') return null;
+  return `Only ${deskLeadName(c)}, who leads this negotiation, or an admin writes to the other side. Your notes in Internal stay open.`;
+}
 /* The owner's half. A question that can only be asked in one direction is not a
    conversation — it is a suggestion box. */
 app.post('/api/contracts/:id/messages', auth, editor, async (req, res) => {
@@ -24950,6 +25021,10 @@ app.post('/api/contracts/:id/messages', auth, editor, async (req, res) => {
      same trust the response-code import already extends, and the audit trail
      records the import that carried it. */
   const viaWord = b.viaWordComment === true;
+  /* A NOTE TO THE OTHER SIDE IS THE LEAD'S WITH THE DESK RULE ON (Deep Check R15-2, 30 Nov 2026; Claude's
+     recommendation, for the owner to check): every row of ours on this channel reaches them, so it is the lead's or an
+     admin's to write. Their words lifted from a returned Word file are theirs, not a note of ours. */
+  if (!viaWord) { const why = srvDeskShareNoteRefusal(req.params.id, req.user); if (why) return res.status(403).json({ desk: 'not-the-lead', error: why }); }
   const wordAuthor = viaWord ? (String(b.author || '').trim() || 'Counterparty') + ' · via Word comment' : null;
   const m = addMessage({ contractId: req.params.id, token: null,
     side: viaWord ? 'counterparty' : 'owner',

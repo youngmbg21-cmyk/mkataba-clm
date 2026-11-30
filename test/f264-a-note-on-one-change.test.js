@@ -624,9 +624,12 @@ describe('f264 (8) — Chat is the whole contract’s conversation', () => {
       'and the same tag picker — one function, both composers');
     assert.match(fn, /data-rl-chat-send/,
       'its own send attribute, because it carries no change id');
-    assert.match(fn, /notesMayWrite\(c, opts\)/,
+    /* RE-POINTED 30 Nov 2026 (Deep Check R15-2): the reading is asked of the room too — with the desk rule on, the
+       other side's room is the lead's — and the refusal says the reason for this room (notesNoWriteWhy) */
+    assert.match(fn, /notesMayWrite\(c, opts, room\)/,
       'and a viewer is refused by the product\'s own reading, in the panel\'s '
       + 'own words');
+    assert.match(fn, /notesNoWriteWhy\(c, opts, room\)/, 'the refusal says why, for this room');
   });
 
   test('and it writes on the CONTRACT, through the one writer', () => {

@@ -5378,6 +5378,8 @@ function wireNegotiationTab(c, opts = {}){
         .find(el => el.getAttribute('data-for') === id);
       const visibility = visBtn ? visBtn.getAttribute('data-nego-vis') : 'shared';
       const msg = negoPostComment(c, id, text, { side, author: opts.author, visibility });
+      /* nothing filed is nothing sent: the writer said why (R15-2), and "Comment sent" would be a lie */
+      if (!msg) return;
       _negoThreads[id] = true;
       _negoActive = id;
       negoMarkThreadSeen(seenScope, id);   // answering is reading
@@ -14274,7 +14276,7 @@ function rlCardBodyNotesHtml(c, ch, opts = {}, side = 'owner'){
   const list = notes.length
     ? notes.map(m => rlNpNoteHtml(m, room, side, other)).join('')
     : `<p class="rl-cb-none">${i18t(ext ? 'ng_np_none_ext' : 'ng_np_none_int')}</p>`;
-  const foot = notesMayWrite(c, opts)
+  const foot = notesMayWrite(c, opts, room)
     ? `<div class="rl-np-foot${ext ? ' out' : ''}">
         <textarea class="chat-field rl-np-in" rows="2"
           placeholder="${_nea(ext ? i18t('ng_np_ph_ext', { who: other }) : i18t('ng_card_note_ph'))}"
@@ -14285,7 +14287,7 @@ function rlCardBodyNotesHtml(c, ch, opts = {}, side = 'owner'){
             data-room="${room}">${i18t('ng_card_note_add')}</button>
         </div>
       </div>`
-    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${i18t('ng_np_viewer')}</span></div>`;
+    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${_ne(notesNoWriteWhy(c, opts, room))}</span></div>`;
   return `<div class="rl-cb-notes rl-np" data-rl-np="${_nea(ch.id)}">
     ${tabs}
     ${tabbed ? '' : rlNpSeatTabHtml(other, notes.length, ext)}
@@ -16813,8 +16815,12 @@ function negoNoteCounts(c, ch, opts = {}, side = 'owner'){
    would make a note stricter than the door that already sends one.
    THE COUNTERPARTY'S SEAT ANSWERS FOR ITSELF: their page is the only channel
    they have, so it passes its own canComment and never reaches canEdit. */
-function notesMayWrite(c, opts = {}){
+function notesMayWrite(c, opts = {}, room){
   if (opts.readonly) return false;
+  /* THE OTHER SIDE'S ROOM IS THE LEAD'S WITH THE DESK RULE ON (Deep Check R15-2): asked of OUR seat only, and only
+     where the room is an outside party's — Internal stays open to everybody who may edit. */
+  if (room != null && negoRoomIsExternal(room) && opts.canComment == null && opts.side !== 'counterparty'
+    && typeof window !== 'undefined' && typeof window.deskMayShareNote === 'function' && !window.deskMayShareNote(c)) return false;
   /* THE COUNTERPARTY'S SEAT ANSWERS FIRST AND FOR ITSELF. Their page passes its
      own canComment — it is the only channel they have, and canEdit is not a
      question that can be asked there at all. */
@@ -16827,6 +16833,15 @@ function notesMayWrite(c, opts = {}){
      reporting it. */
   if (typeof window === 'undefined' || typeof window.canEdit !== 'function') return true;
   return !!window.canEdit();
+}
+/* Why the box is not drawn, in one line: the desk's lead writes in their room (R15-2), else the Viewer's line. */
+function notesNoWriteWhy(c, opts = {}, room){
+  if (room != null && negoRoomIsExternal(room) && opts.canComment == null && opts.side !== 'counterparty'
+    && typeof window !== 'undefined' && typeof window.deskShareNoteBlock === 'function'){
+    const why = window.deskShareNoteBlock(c);
+    if (why) return why;
+  }
+  return i18t('ng_np_viewer');
 }
 /* ---- THE CHANNEL, NAMED ONCE ----
    A note in the external room travels on the discussion channel, which is the
@@ -17468,7 +17483,7 @@ function rlNpReplyBoxHtml(root, ctx){
    `data-rl-np-home` names the change the thread lives on ('' for the
    contract), which is what the delegated acts read to find the record. */
 function rlNpThreadHtml(c, ch, th, room, side, other, opts = {}){
-  const mayWrite = notesMayWrite(c, opts);
+  const mayWrite = notesMayWrite(c, opts, room);
   const key = negoNoteKey(th.root);
   const ctx = { c, ch, acts: true, mayWrite, ext: negoRoomIsExternal(room), day: opts.day || '', refHtml: opts.refHtml || '', stripe: !!opts.stripe };
   const under = k => _rlNpReplyTo === key && (_rlNpReplyUnder || key) === k;
@@ -17619,7 +17634,7 @@ function rlNotesPanelHtml(c, ch, opts = {}){
   const other = side === 'counterparty' ? us : them;
   const notes = negoRoomNotes(c, ch, room, opts, side);
   const n = negoNoteCounts(c, ch, opts, side);
-  const mayWrite = notesMayWrite(c, opts);
+  const mayWrite = notesMayWrite(c, opts, room);
   const ext = negoRoomIsExternal(room);
   const tabs = tabbed ? rlNpRoomsHtml(c, room, n, opts, side) : '';
   const list = notes.length
@@ -17637,7 +17652,7 @@ function rlNotesPanelHtml(c, ch, opts = {}){
         ph: ext ? i18t('ng_np_ph_ext', { who: other }) : i18t('ng_card_note_ph'),
         aria: i18t('ng_start_thread_aria', { id: ch.id }), draft: pin ? (pin.drafts[room] || '') : '',
         tags: rlNpTagMenuHtml(c, room, opts), send: `data-rl-np-send="${_ne(ch.id)}"` })}`
-    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${i18t('ng_np_viewer')}</span></div>`;
+    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${_ne(notesNoWriteWhy(c, opts, room))}</span></div>`;
   return `<div class="rl-np" data-rl-np="${_nea(ch.id)}">
     ${''/* WHICH CHANGE THIS BELONGS TO, and a way back to the clause it is
            about — the same act the row's Go to clause performs, because the
@@ -17958,7 +17973,7 @@ function rlNpOpenHtml(c, ch, th, room, side, other, opts){
   const S = rlNpSecOf(rlNpLabelOf(c, ch, th));
   const msgs = [th.root].concat(th.replies), who = [...new Set(msgs.map(m => String(m.who || '').trim()).filter(Boolean))];
   const cid = (th.root.anchor && th.root.anchor.clauseId) || (ch && ch.clauseId) || '';
-  const key = negoNoteKey(th.root), mayWrite = notesMayWrite(c, opts);
+  const key = negoNoteKey(th.root), mayWrite = notesMayWrite(c, opts, room);
   /* "their change": a pending change of the other side's on this clause, with the way to it */
   const theirCh = (cid && window.negoNoteHomeFor) ? negoNoteHomeFor(c, cid) : null;
   const tc = theirCh && theirCh.side === 'counterparty' && side === 'owner' ? (() => { const q = rlNpChangeQuote(theirCh); return ` <span class="rl-lv-tc">· ${_ne(i18t('ng_lv_their_change', { what: q.length > 40 ? q.slice(0, 39) + '…' : q }))} · <button type="button" class="ui-link" data-rl-notes="${_nea(theirCh.id)}">${_ne(i18t('ng_lv_see_it'))}</button></span>`; })() : '';
@@ -17980,7 +17995,7 @@ function rlNpOpenHtml(c, ch, th, room, side, other, opts){
     </div>
     <div class="rl-lv-conv" data-rl-np-home="${_nea(ch ? ch.id : '')}" data-rl-np-root="${_nea(key)}">
       <div class="rl-lv-msgs">${body}${pin}${rlNpSumHtml(c, room, key)}<div class="rl-lv-typing" data-rl-lv-typing="${_nea(c.id + '|' + room + '|' + key)}" aria-live="polite"></div></div>
-      ${mayWrite ? rlNpAiRowHtml(c, room, key, side) + rlNpConvBoxHtml(key, room, side, other) + rlNpWallHtml(c, room, side, other, (msgs.filter(m => rlNpWhoKind(m, side) === 'them').pop() || {}).who) : `<div class="rl-np-no">${RL_NP_LOCK}<span>${i18t('ng_np_viewer')}</span></div>`}
+      ${mayWrite ? rlNpAiRowHtml(c, room, key, side) + rlNpConvBoxHtml(key, room, side, other) + rlNpWallHtml(c, room, side, other, (msgs.filter(m => rlNpWhoKind(m, side) === 'them').pop() || {}).who) : `<div class="rl-np-no">${RL_NP_LOCK}<span>${_ne(notesNoWriteWhy(c, opts, room))}</span></div>`}
     </div>`;
 }
 /* A NEW CONVERSATION FROM THE PAPER: the words highlighted, pinned; the box focused; the wall said under it */
@@ -18041,14 +18056,14 @@ function rlChatPanelHtml(c, opts = {}){
      this record, and an external one goes down the discussion channel exactly
      as a redline note does — and is then no longer its writer's to edit, which
      is negoNoteDelivered's rule and needs no exception here. */
-  const mayWrite = notesMayWrite(c, opts);
+  const mayWrite = notesMayWrite(c, opts, room);
   const pin = rlNpPinFor(c, null);
   const foot = mayWrite
     ? `${rlNpPinHtml(c, null, opts, side)}${rlNpBoxHtml({ ext, room, key: 'contract',
         ph: ext ? i18t('ng_np_ph_ext', { who: other }) : i18t('ng_np_write_stripe_ph'), stripe: true,
         aria: i18t('ng_chat_write_aria'), draft: pin ? (pin.drafts[room] || '') : '',
         tags: rlNpTagMenuHtml(c, room, opts), send: 'data-rl-chat-send="1"' })}`
-    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${i18t('ng_np_viewer')}</span></div>`;
+    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${_ne(notesNoWriteWhy(c, opts, room))}</span></div>`;
   /* ONE LIST OF THREADS, open first and Done folded at the foot — the same
      list rule the per-change panel draws, at contract scope. */
   const threads = rlChatThreads(c, opts, room);
@@ -19599,7 +19614,8 @@ function rlOnTheirPage(){
 function rlNoteRoomActs(c, opts = {}){
   const side = opts.side === 'counterparty' ? 'counterparty' : 'owner';
   if (side !== 'owner' || !c) return [];
-  return negoNoteRoomList(c, opts, side).map(r => ({ id: 'note:' + r.key, room: r.key, ext: !!r.external,
+  /* a room this reader may not write in is not offered (R15-2: the other side's, with the desk rule on, is the lead's) */
+  return negoNoteRoomList(c, opts, side).filter(r => notesMayWrite(c, opts, r.key)).map(r => ({ id: 'note:' + r.key, room: r.key, ext: !!r.external,
     label: r.external ? (r.name || i18t('ng_np_tab_ext')) : i18t('ng_np_tab_int'), full: r.external ? (r.name || '') : i18t('ng_np_tab_int') }));
 }
 function rlNoteFromSelection(c, sel, opts = {}){
@@ -23347,7 +23363,7 @@ function rlFaceNotesHtml(c, opts = {}){
   const tabs = rooms.map(r => `<button type="button" role="tab" class="rl-fn-tab${r.key === room ? ' on' : ''}${r.external ? ' is-ext' : ''}"
       data-rl-fn-room="${_nea(r.key)}" aria-selected="${r.key === room}" title="${_nea(r.external
         ? i18t('ng_np_room_t_ext', { who: r.name || '' }) : i18t('ng_np_room_t_int'))}">${r.external ? '' : RL_NP_LOCK}<span class="rl-fn-tab-w">${_ne(roomName(r))}</span><b>${byRoom[r.key] || 0}</b></button>`).join('');
-  const mayWrite = notesMayWrite(c, opts);
+  const mayWrite = notesMayWrite(c, opts, room);
   const threads = rlChatThreads(c, opts, room).filter(mine);
   const openT = threads.filter(x => !x.th.done), doneT = threads.filter(x => x.th.done);
   const one = ({ ch, th }) => {
@@ -23373,7 +23389,7 @@ function rlFaceNotesHtml(c, opts = {}){
         ${rlNpTagMenuHtml(c, room, opts)}
         <button type="button" class="ui-btn ui-btn-sm ui-btn-primary rl-fn-post" data-rl-fn-post="${_nea(room)}">${_ne(i18t('ng_fn_post'))}</button>
       </div>`
-    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${i18t('ng_np_viewer')}</span></div>`;
+    : `<div class="rl-np-no">${RL_NP_LOCK}<span>${_ne(notesNoWriteWhy(c, opts, room))}</span></div>`;
   /* which change the view is narrowed to, as its row names it, with the way
      to every note (a label of what is shown, not a band) */
   const onlyHtml = only ? (() => {

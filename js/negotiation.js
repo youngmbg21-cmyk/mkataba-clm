@@ -3968,6 +3968,12 @@ function negoPostComment(c, id, text, opts = {}){
      the field, or passes something misspelt, keeps the note at home; the
      opposite default would publish a colleague's aside to the counterparty. */
   const visibility = opts.visibility === 'shared' ? 'shared' : 'internal';
+  /* A NOTE TO THE OTHER SIDE IS THE LEAD'S WITH THE DESK RULE ON (Deep Check R15-2): refused here, the one writer,
+     so every door that files a shared note of ours is held; said once, with who writes to them. */
+  if (visibility === 'shared' && side === 'owner' && typeof window !== 'undefined' && typeof window.deskShareNoteBlock === 'function'){
+    const why = deskShareNoteBlock(c);
+    if (why){ if (window.toast && !opts.quiet) toast(why, 'err'); return null; }
+  }
   /* ---- AND WHICH OUTSIDE PARTY IT IS FOR (Young ruled 3 Oct 2026) ----
      Only ever on a SHARED note: on an internal one there is no outside party
      in the question and a stored id would be a fact about nothing.
