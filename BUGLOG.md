@@ -24084,3 +24084,22 @@ Tests: f1345 (new, 6 of 6 red on origin/main 51e593802, green now), f242 (re-poi
 ## Deep Check: waiting for the owner's decision (round 29, fresh eyes)
 - The phone's Home still leaves out the Needs you rows that are about no one contract (your own notes falling due, requests, the company's admin row, a look change to approve, the week ahead): a design ruling of the phone's round 8 ("a row about no one contract is left to the computer"). Drawing them would need a phone door for each; asked, not built.
 Tests: f1345-deep-check-fe-r29-phone (new, 11 of 11 red on origin/main 0ca858907, green now), f631 (re-pointed), every test naming the phone files green. Lint 0 errors.
+
+## Deep Check round 30 — found, not yet fixed (30 Nov 2026, everything else: Notebook, My notes, Handbook, two languages, printing, pop-ups, auto pilot)
+- R30-1 (Medium): the handover form's "they confirmed by email on …" refused "today" between midnight and 3am in Nairobi, because the server counted the day in UTC while the page offers the reader's day; on a workspace west of UTC, a day still to come there was taken. Test f1346.
+- R30-2 (Small): the Notebook's "Check due" (the list, the bell and Jambo's search hits) came up to three hours late (or early) because it counted from the UTC day, not the workspace's. Test f1346.
+- R30-3 (Small): a private note that names a contract its writer can no longer open could not be marked reviewed, snoozed or edited — the save re-asked about the stored contract and refused the whole note. Test f1346.
+- R30-4 (Small): the computer's "numbering has a gap" notice, its "still refers to a deleted clause" line, the renumber preview and its confirmation were in English only on a Swedish screen, and the confirmation was a silent toast that printed nothing. Test f1346.
+
+## Deep Check round 30 — fixed (30 Nov 2026, "Deep Check: fix round 30", auto pilot)
+- Fixed R30-1 (Medium): the handover's "they confirmed by email on …" is judged on the workspace's day (Nairobi by default), the day every overnight count keeps, so "today" is taken after midnight and a day still to come is refused, for one party and for each party. Test f1346.
+- Fixed R30-2 (Small): the Notebook's "Check due" — in the list, the bell and Jambo's search hits — counts from the workspace's day, and the day a check was made is read on the workspace's day too. Test f1346.
+- Fixed R30-3 (Small): your own private note keeps the contract it already names, so you can still mark it reviewed, snooze it or edit it after you lost that contract's stream; naming a NEW contract you cannot open is still refused. Test f1346.
+- Fixed R30-4 (Small): the computer's numbering notice, its "still refers to a deleted clause" lines, the renumber preview and its confirmation are now in both languages, and the confirmation is said (it was a silent toast). Test f1346.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 30)
+- R30-1: the workspace's day decides, not the reader's own or the UTC day. Other option: take any day up to the later of the UTC day and the workspace's day (more lenient). Undo: put back `new Date().toISOString().slice(0, 10)` in hoToday.
+- R30-3: a note keeps the contract it already names after its writer loses the stream (nothing new is shown — the note was always theirs; the contract itself stays closed to them). Other option: drop the contract from the note on its next save. Undo: remove the `kept` line in myItemClean.
+- R30-4: "Renumbered" is now a short green confirmation, as on the phone. Other option: keep it silent (the screen repaints). Undo: drop the `'ok'` argument on that toast in negoRenumberOpen.
+## Deep Check: waiting for the owner's decision (round 30)
+- None.
+Tests: f1346 (new, 5 of 5 red on origin/main 6fabcf26e, green now), f110, f119, f124, f148, f904, f934, f1198, f1230, f1271, f1273, f1288, f1292, f1341, f1345 (both), f641, f793, f866, f867, f905 green. Lint 0 errors. A separate fresh-eyes reviewer follows after the merge.

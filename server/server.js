@@ -20067,7 +20067,10 @@ const HO_ACTS = ['hand', 'send', 'chase', 'check', 'partial', 'sendback', 'live'
 const HO_NOTE_MAX = 1000;
 const HO_FILE_B64_MAX = 20 * 1024 * 1024;
 const HO_KEEP = 20;                         // sends, chases and checks kept on one handover
-const hoToday = () => new Date().toISOString().slice(0, 10);
+/* THE WORKSPACE'S DAY (Deep Check R30-1, 30 Nov 2026): "they confirmed by email on …" is refused only for a day that has
+   not come yet in the workspace (aiToday, AI_DAY_TZ — the day every overnight count keeps, FE19-1), never the UTC day:
+   between midnight and 03:00 in Nairobi the form's own "today" was refused */
+const hoToday = () => aiToday();
 app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   const b = req.body || {};
   const act = String(b.act || '');
@@ -30733,7 +30736,10 @@ function myContractOk(user, id){
 /* THE ONE CLEANER per kind: what is stored is only these fields. */
 function myItemClean(kind, b, user, prev){
   const o = b || {};
-  const cid = myContractOk(user, o.contractId);
+  /* A NOTE KEEPS THE CONTRACT IT ALREADY NAMES (Deep Check R30-3, 30 Nov 2026): the writer who has since lost that
+     contract's stream may still review, snooze, edit or delete their own note — only a NEW contract is asked about */
+  const kept = prev && o.contractId && String(o.contractId) === String(prev.contractId || '');
+  const cid = kept ? String(prev.contractId) : myContractOk(user, o.contractId);
   if (cid === null) return { error: 'That contract is not one you can see.' };
   if (kind === 'event'){
     const date = myDay(o.date); if (!date) return { error: 'An event needs a day (yyyy-mm-dd).' };
@@ -30813,7 +30819,11 @@ const nbGone = r => { try { return !!(JSON.parse(r.json) || {}).deletedAt; } cat
 const nbSees = (u, r) => !!u && !nbGone(r) && (r.shelf === 'company' || String(r.owner_id) === String(u.id));
 /* may this reader change it: the company's by an admin, theirs by its writer */
 const nbMayWrite = (u, r) => !!u && (r.shelf === 'company' ? u.role === 'admin' : String(r.owner_id) === String(u.id));
-const nbToday = () => new Date().toISOString().slice(0, 10);
+/* THE NOTEBOOK'S "CHECK DUE" ON THE WORKSPACE'S DAY (Deep Check R30-2, 30 Nov 2026): today is the workspace's (aiToday),
+   and the day a check was made is the workspace's day of its instant — a bare day is kept as it is said */
+const nbToday = () => aiToday();
+const nbCheckDay = d => { const at = String((d && d.checkedAt) || ''); return at.length > 10 && !isNaN(Date.parse(at)) ? srvDayOf(Date.parse(at)) : at.slice(0, 10); };
+const nbStatusNow = d => NB.nbStatusOf({ ...(d || {}), checkedAt: nbCheckDay(d) }, nbToday());
 /* where it was quoted last, said only as far as the reader may see that contract */
 function nbLastFor(user, last) {
   if (!last) return null;
@@ -30829,7 +30839,7 @@ function nbLight(user, d) {
   return { id: d.id, shelf: d.shelf, mine: d.shelf === 'mine', name: d.name, kind: d.kind, inForce: d.inForce || '',
     fileName: d.fileName || '', addedBy: d.addedBy || '', addedAt: d.addedAt || '', checkedBy: d.checkedBy || '', checkedAt: d.checkedAt || '',
     sections: Array.isArray(d.sections) ? d.sections.length : 0, chars: d.chars || 0, cut: !!d.cut, quoted: Number(d.quoted) || 0,
-    bySec: d.bySec && typeof d.bySec === 'object' ? d.bySec : {}, last: nbLastFor(user, d.last), status: NB.nbStatusOf(d, nbToday()) };
+    bySec: d.bySec && typeof d.bySec === 'object' ? d.bySec : {}, last: nbLastFor(user, d.last), status: nbStatusNow(d) };
 }
 /* THE ONE CLEANER: what is stored is only these fields; the wording is cut here and nowhere else */
 function nbClean(b, prev, user) {
@@ -32223,7 +32233,7 @@ function hatiSearch(ctx, q, opts) {
     if (kind === 'notebook') {
       const d = nbDocs().get(meta.doc);
       if (d) { h.quote = meta.quote || ''; h.notebook = { doc: meta.doc, n: meta.n || '', name: d.name || '', kind: d.kind || '', shelf: d.shelf,
-        status: NB.nbStatusOf(d, nbToday()), checkedAt: String(d.checkedAt || '').slice(0, 10), inForce: d.inForce || '' }; }
+        status: nbStatusNow(d), checkedAt: nbCheckDay(d), inForce: d.inForce || '' }; }
     }
     if (r.kind === 'mine') { h.mine = true; if (meta.contractId) h.contractId = meta.contractId; }
     if (kind === 'request') h.status = reqs.get(r.ref).status;
