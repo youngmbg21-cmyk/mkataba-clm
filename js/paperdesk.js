@@ -10375,7 +10375,9 @@ function pd2StdGo(c){
       if (typeof landOn === 'function') landOn(at.closest('.pd2-mg') || at, { block: 'center' }); else (at.closest('.pd2-mg') || at).scrollIntoView({ block: 'center' });
       return; }
     if (typeof toast !== 'function' || !has(live)) return;
-    if (!off) toast(_pdT('pd2_std_all_met'), 'ok');
+    /* "every position is met" only of a check that ASKED every standard (Deep Check FE16-7; the Dossier's own row reads
+       sm.complete): a cut-short or partial check with nothing found says so */
+    if (!off) toast(sm && sm.complete === true ? _pdT('pd2_std_all_met') : _pdT('ca_ap_why_part'), sm && sm.complete === true ? 'ok' : 'warn');
     else toast(_pdTn('pd2_std_not_shown', off, { n: off }), 'warn');
   };
   /* the run and its keeping are the standards page's own Check again (sdCheckAgain: asks first where it costs a call,

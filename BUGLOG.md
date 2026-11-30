@@ -23633,3 +23633,18 @@ Playbook, standards and risks. Each has a test in test/ (f1314-deep-check-r16-*)
 - R16-4: approvals already given for a whole template (before today) no longer match and will be asked again, because they did not record the wording. Other option: let old approvals keep matching by topic. Undo: drop the wording part of the template approval key (sgTplKey).
 - R16-7: a check that missed some standards and found nothing wrong is shown as "Not checked". Other option: a new "Partly checked" label. Undo: return 'met' at the end of hbStdStateOf.
 - R16-2: anyone who may edit can still take a refusal back (the departure then waits for a decision again). Other option: only deciders take it back. Undo: remove refOf in srvCheckFactsGuard.
+
+## Deep Check round 16 — fresh eyes (separate reviewer, 30 Nov 2026, auto pilot)
+Found and fixed in the same change. Tests test/f1315-deep-check-fe-r16-server and -page, each red on main.
+- Fixed FE16-1 (Small): a change to a standard could be proposed with no reason through the server; now refused.
+- Fixed FE16-2 (Small): a change to one standard could move it onto another standard's topic, leaving two standards for one topic; now refused.
+- Fixed FE16-3 (Medium): any editor could accept an escalated departure through the server, which took it off the deciders' list; now only an admin, a named decider or the colleague asked.
+- Fixed FE16-4 (Medium): re-running the check renamed a colleague's acceptance as the person who ran it, and an acceptance of old words could be carried onto new words as settled; now it keeps who gave it and the server marks moved words itself.
+- Fixed FE16-5 (Small): a departure could be refused with no reason through the server; now refused.
+- Fixed FE16-6 (Medium): an acceptance given on old words, or by someone not allowed, took a departure off the Playbook list and Approvals while signing still held it; now the list reads signing's own rule.
+- Fixed FE16-7 (Small): the Dossier's Standards door said "Every position is met" after a partial check; now only after a check that asked every standard.
+- Fixed FE16-8 (Small): the Approvals door's "waiting on you" number left out the departures and standard changes listed under Mine; now it counts them.
+- Fixed FE16-9 (decided): the automatic check on first open spent an AI call and wrote onto a signed contract; now never on a signed one.
+## Deep Check: decided by Claude's recommendation, for the owner to check (round 16 fresh eyes)
+- FE16-9: no automatic check on a signed contract. Other option: let it run once on an unchecked signed one. Undo: remove the signed line in pbOpenCheckMay.
+- FE16-3: an acceptance by someone not allowed is dropped rather than kept and refused at signing. Other option: keep it as before. Undo: remove the mayDecideIt line in accOf.

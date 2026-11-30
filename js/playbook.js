@@ -1090,6 +1090,9 @@ const _pbOpenTried = new Set();
 const _pbOpenState = new Map();
 function pbOpenCheckMay(c){
   if (!c || !c.id || c.playbook) return false;
+  /* NEVER ON A SIGNED CONTRACT (Deep Check FE16-9, decided by Claude's recommendation): no AI call is spent and nothing is
+     written onto a signed record, the overnight checks' own rule (the server's isExecutedRow). Undo: remove this line. */
+  if (c.status === 'Signed' || c.hash || (c.execution && c.execution.at)) return false;
   if (typeof window !== 'undefined' && window.PORTAL_MODE === true) return false;
   if (!(typeof API_MODE === 'function' && API_MODE() && typeof state === 'object' && state && state.aiConfigured)) return false;
   if (typeof canEdit === 'function' && !canEdit()) return false;

@@ -531,3 +531,19 @@ Not proved / left for later: a proposal's starting book can still carry differen
   · R16-7 — a partial check with nothing off is drawn as "Not checked" (no new word). Other option: a fourth bucket "Partly checked" (a new word in both books). Undo: return 'met' again at the end of hbStdStateOf.
   · R16-2 — taking a refusal back stays open to every editor (it only returns the departure to the deciders' pile). Other option: only who may decide takes it back. Undo: remove `refOf` and its two calls in srvCheckFactsGuard.
 - Waiting for the owner: nothing.
+- Fresh eyes (separate reviewer, 30 Nov 2026): R16-1 … R16-8 each stand (none a false alarm). Nine more found, each proved by a test red on main (test/f1315-deep-check-fe-r16-server, -page), all FIXED in the same change (auto pilot):
+  · FE16-1 Small — the proposal route took a change to a standard with no reason (the page asks one). Fixed: 400.
+  · FE16-2 Small — a change to one standard could move it onto a topic another standard holds (R16-6 caught only NEW standards): two standards for one topic. Fixed: `stdTopicTaken` at propose and decide (409).
+  · FE16-3 Medium — any editor's save could accept an escalated departure (R16-2 guarded only the refusal); signing still held it, but the acceptance took it off the deciders' pile. Fixed: `accOf` keeps an escalated acceptance only from an admin, a named decider or the colleague asked.
+  · FE16-4 Medium — a new check that carried a colleague's acceptance (pbCarryDecisions marks it stale when the words moved) was re-stamped with whoever ran the check, and a carry with the stale mark left off was believed on moved words. Fixed: a carried acceptance keeps its giver; the server marks moved words stale itself.
+  · FE16-5 Small — a refusal of a departure with no reason was kept. Fixed: refused (what stood is kept).
+  · FE16-6 Medium — the Playbook page, its counts and Approvals' pile took ANY acceptance as settled, so a stale or wrongly given one left the list while signing still held it. Fixed: `ldSettled` reads signing's own sgDepartureSettled.
+  · FE16-7 Small — the Dossier's Standards door (pd2StdGo) said "Every position is met on this wording" of a partial or cut-short check (R16-7's fault in another place). Fixed: only when the check asked every standard; else "The Playbook check did not ask every position".
+  · FE16-8 Small — the Approvals door's "N waiting on you" left out the departures and standard changes Mine lists and counts. Fixed: approvalsDoorCount counts them.
+  · FE16-9 (decided) — the check on first open (pbCheckOnOpen) spent an AI call and wrote onto a signed contract. Fixed: pbOpenCheckMay refuses a signed one.
+  Checked and holding: the phone (reads the same functions), Jambo's "Check against" (reads the stored contract behind the wall, quotes checked, writes nothing), the risk scan's Edit path (clauseEditorRefusal refuses a signed paper; the funnel files; the provenance note never travels), the share allow-list (no risks, check or scan leave).
+  Not proved: a whole-template approval given from a contract whose own clause was already redlined covers those redlined words, not the template's own (the server holds no copy of a built-in template's words to compare).
+- Deep Check: decided by Claude's recommendation, for the owner to check (fresh eyes):
+  · FE16-9 — the check on first open never runs on a signed contract (no AI call, nothing written), as the overnight checks. Other option: let it run once on an unchecked signed contract. Undo: remove the signed line in pbOpenCheckMay.
+  · FE16-3 — an acceptance of an escalated departure by somebody not allowed is dropped (what stood is kept), as the refusal is. Other option: keep it stamped and let signing refuse it (the old way). Undo: remove the `mayDecideIt` line in `accOf` (srvCheckFactsGuard).
+- Waiting for the owner (fresh eyes): nothing.

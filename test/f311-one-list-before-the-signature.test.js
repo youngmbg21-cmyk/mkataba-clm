@@ -380,8 +380,11 @@ describe('f311 (6) — the server is the wall', () => {
       const pb = { ...seen.playbook, verdicts: seen.playbook.verdicts.map(v => ({ ...v, accepted: { by: 'anyone', role: 'admin', at: new Date().toISOString(), why: 'fine' } })) };
       return put(client, { playbook: pb }); };
     await accept(W.restricted);
-    assert.match(String(await refused(() => put(W.admin, { signatures: sig() }))), /not escalated to/i,
-      'the role the page claimed ("admin") is not believed: the server stamped Restricted Legal, a legal member');
+    /* RE-POINTED 30 Nov 2026 (Deep Check FE16-3): the acceptance of somebody not asked is no longer kept at all (it was
+       kept, stamped, and refused at signing as "not escalated to"); signing still holds the departure */
+    assert.equal(((await W.admin.json('/api/contracts/' + ID)).playbook.verdicts[0] || {}).accepted, undefined,
+      'the role the page claimed ("admin") is not believed: Restricted Legal, a legal member not asked, may not accept it');
+    assert.match(String(await refused(() => put(W.admin, { signatures: sig() }))), /escalated/i, 'signing still holds it');
     await accept(W.unrestricted);
     assert.ok(!(await put(W.admin, { signatures: sig() })).error, 'the colleague asked settles it');
     await put(W.admin, { signatures: [] });
