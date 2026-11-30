@@ -32,7 +32,8 @@ test('f1022 (3) one sentence to Jambo: the box takes it, the one fill route read
   /* the desk asks through Jambo's own file: the desk never calls a route itself (f563) */
   assert.match(P, /await aiFillSaid\(c, text, blanks/);
   assert.match(stripCom(read('js/ai.js')), /api\('ai\/fill', 'POST', \{ id: c\.id, text: '', said: String\(said \|\| ''\), blanks:/);
-  assert.match(P, /el\.dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\);\s*const td = el\.closest\('td\.pd-og-v'\);/);
+  /* RE-POINTED 30 Nov 2026: the line goes under the BOX it fills (a signer's row holds two), right after it — f1355 (3f) */
+  assert.match(P, /el\.dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\);\s*(?:\/\*[\s\S]*?\*\/\s*)?const at = pd2FormBySlot\(el\)/);
   /* RE-POINTED 30 Nov 2026 (owner's decision: Jambo's quote of the person's words, grey, under the box; "from your
      note" only where no words of theirs say it — f1355 (3)) */
   assert.match(P, /t\.className = q \? 'pd2-fm-by is-quote' : 'pd2-fm-by';/, 'the quote, else: Jambo: from your note');

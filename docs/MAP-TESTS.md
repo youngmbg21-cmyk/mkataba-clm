@@ -1444,4 +1444,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - f1349-jambo-log-keeps-private-words (new; 3 of 5 red on origin/main 4f0c531a0): a turn that read the asker's private note or Mine document shows another admin only that it happened (`privateRead`, `withheld`); the asker reads their own words; a turn with nothing private unchanged; non-admin and Viewer 403. With f132 (F-C), f134, f1198, f1287-deep-check-r2-admin-logs-see-private.
 
 ## THE DETAILS TAB — Jambo's quote under the box he filled (owner's decision 3, 30 Nov 2026)
-- f1355 (3) (`pd2FormQuoteOf`, `pd2FormPut`, `pd2_fmj_quote` both books); f1022 (3) re-pointed; browser form-the-legora-way-verify unchanged (its stand-in sends no quote, so the old line).
+- f1355 (3) (`pd2FormQuoteOf`, `pd2FormPut`, `pd2FormBySlot` — one line under EACH box, the signer's name and email apart (3f), `pd2_fmj_quote` both books); f1022 (3) re-pointed; browser form-the-legora-way-verify unchanged (its stand-in sends no quote, so the old line).

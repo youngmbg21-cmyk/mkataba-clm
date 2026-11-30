@@ -27,8 +27,9 @@ const twice = k => I18N.split('\n    ' + k + ':').length - 1;
 /* ---------------------------------------------------------------- (3) */
 function formStage(){
   const dom = new JSDOM(`<!doctype html><html><body><div data-pd-mid="form:MK-1"><table id="pd-og" class="is-form"><tbody>
-      <tr class="pd-fm-row" data-pd-og-row="effDate" data-pd2-owed="1"><td class="pd-og-f"><b>Start day</b></td><td class="pd-og-v"><input type="date"></td></tr>
+      <tr class="pd-fm-row" data-pd-og-row="effDate" data-pd2-owed="1"><td class="pd-og-f"><b>Start day</b></td><td class="pd-og-v"><input type="date" hidden><span class="dp-face">the dressed date</span></td></tr>
       <tr class="pd-fm-row" data-pd-og-row="goods" data-pd2-owed="1"><td class="pd-og-f"><b>Goods</b></td><td class="pd-og-v"><input type="text"></td></tr>
+      <tr class="pd-fm-row" data-pd-og-kind="signer" data-pd2-owed="1"><td class="pd-og-f"><b>Their signer</b></td><td class="pd-og-v"><span class="pd-og-ml">Name</span><div class="pd-og-sb"><input type="text" data-pd-og-sg="tname"></div><span class="pd-og-ml">Email</span><input type="email" data-pd-og-sg="temail"></td></tr>
     </tbody></table></div></body></html>`, { runScripts: 'outside-only', url: 'https://hati.test/' });
   const w = dom.window;
   if (!w.CSS) w.CSS = { escape: x => String(x) };
@@ -36,7 +37,7 @@ function formStage(){
   const fn = name => { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name + ' stands'); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
   const has = src.indexOf('function pd2FormQuoteOf(') >= 0;
   w.eval(`const _pdT = (k, p) => k + (p ? ' ' + JSON.stringify(p) : '');\n`
-    + (has ? 'const PD2_FM_QUOTE_MAX = 80;\n' + fn('pd2FormQuoteOf') : '') + fn('pd2FormPut')
+    + (has ? 'const PD2_FM_QUOTE_MAX = 80;\n' + fn('pd2FormQuoteOf') : '') + (src.indexOf('function pd2FormBySlot(') >= 0 ? fn('pd2FormBySlot') : '') + fn('pd2FormPut')
     + '\nwindow.pd2FormPut = pd2FormPut;' + (has ? ' window.pd2FormQuoteOf = pd2FormQuoteOf;' : ''));
   return w;
 }
@@ -66,6 +67,19 @@ describe('f1355 (3) the Details form quotes the words Jambo read each answer fro
     const by = w.document.querySelector('tr[data-pd-og-row="effDate"] .pd2-fm-by');
     assert.ok(by && !by.classList.contains('is-quote'));
     assert.match(by.textContent, /^✓ pd2_fmj_by$/);
+    assert.ok(by.previousElementSibling.classList.contains('dp-face'), 'under the box as it is drawn (a dressed date), never above it');
+  });
+  test('3f a signer\'s row holds two boxes: each says its own words, right under it', () => {
+    const said = 'Their signer is Lars Berg, lars@nordfrakt.se';
+    const w = formStage();
+    w.pd2FormPut({ key: 'signer:name', value: 'Lars Berg', quote: w.pd2FormQuoteOf('Lars Berg', said) });
+    w.pd2FormPut({ key: 'signer:email', value: 'lars@nordfrakt.se', quote: w.pd2FormQuoteOf('lars@nordfrakt.se', said) });
+    const bys = [...w.document.querySelectorAll('tr[data-pd-og-kind="signer"] .pd2-fm-by')];
+    assert.equal(bys.length, 2, 'one line under each box');
+    assert.ok(bys[0].previousElementSibling.classList.contains('pd-og-sb'), 'the name\'s words under the name box');
+    assert.match(bys[0].textContent, /Lars Berg/);
+    assert.equal(bys[1].previousElementSibling.getAttribute('data-pd-og-sg'), 'temail', 'the email\'s under the email box');
+    assert.match(bys[1].textContent, /lars@nordfrakt\.se/);
   });
   test('3d a long quote is cut short with …', () => {
     const w = formStage();
