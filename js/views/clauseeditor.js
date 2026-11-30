@@ -168,6 +168,11 @@ let _ceSpellFor = null;
    passage card, the Playbook scan, the highlight's Ask — is drawn or reached. */
 const ceSide = () => (_ceOpts && _ceOpts.side === 'counterparty') ? 'counterparty' : 'owner';
 const ceNoAi = () => ceSide() === 'counterparty' || !!(_ceOpts && _ceOpts.noAi);
+/* ---- WHO MAY ANSWER THE ASK ON THIS CLAUSE (Deep Check R14-6, fresh eyes, 30 Nov 2026) ----
+   The editor opens for anyone who may redline, and with the desk rule on that is a contributor too; answering the
+   other side is the lead's (negoMayAnswer — the column and the notes beside the paper ask it). So the editor's own
+   Accept · Reject are drawn, and pressed, only where it says yes; what they asked is still shown to everyone. */
+const ceMayAnswer = () => { try { return typeof window.negoMayAnswer !== 'function' || !!window.negoMayAnswer(_ceC); } catch (_){ return true; } };
 /* ---- WHERE EDIT LANDS FROM A REDLINES ROW (round 9's gaps, second pass, 18
    Oct 2026 — the picked drawing's "E · Where Edit lands") ----
    Counter or Edit pressed on a row of the Redlines column (fromRow) opens this
@@ -5158,7 +5163,7 @@ function ceLadderCardHtml(){
         : `<div class="acts"><button type="button" class="ui-btn ui-btn-primary" data-ce-act="ladder-apply">${_cee(_cet('ce_lc_apply'))}</button>
         <button type="button" class="ui-btn" data-ce-act="ladder-note">${_cee(_cet('ce_lc_keep_note'))}</button></div>`;
     }
-  } else if (acceptable && theirs){
+  } else if (acceptable && theirs && ceMayAnswer()){
     replyHtml = `<div class="k">${_cee(_cet('ce_lc_reply'))}</div><div>${_cee(_cet('ce_lc_accept_line'))}</div>`;
     acts = `<div class="acts"><button type="button" class="ui-btn ui-btn-primary" data-ce-act="ladder-accept" data-id="${_ceea(theirs.id)}">${_cee(_cet('ce_lc_accept', { n: theirs.n }))}</button></div>`;
   }
@@ -7968,11 +7973,13 @@ function ceWirePage(page){
         if (_ceLadderReply && _ceLadderReply.note){ _ceHeldNote = _ceLadderReply.note; ceSay(_cet('ce_lc_kept'), 'ok'); }
         break; }
       case 'theirs-reject': {
+        if (!ceMayAnswer()) break;
         const rid = act.getAttribute('data-id'); const on = rid ? ceOnTable().find(x => String(x.id) === String(rid)) : null;
         if (on) ceRejectTheirs(on);
         break; }
       case 'ladder-accept': {
         /* THE CARD'S OWN ACCEPT, pressed on the page behind: one door. */
+        if (!ceMayAnswer()) break;
         const aid = act.getAttribute('data-id');
         const btn = aid ? document.querySelector(`.redline-page [data-nego-accept="${CSS.escape(aid)}"]`) : null;
         ceLeaveGuard(() => { rlCloseClauseEditor(); if (btn) btn.click(); });
@@ -8386,7 +8393,7 @@ function ceTabPaint(){
   let theirs = null; try { theirs = ceOnTable().find(x => x && x.authorSide === 'counterparty' && x.status === 'pending') || null; } catch (_){ theirs = null; }
   const ah = theirs ? `<div class="ce-sh"><span>${_cee(them ? _cet('ce_tab_asked', { who: them }) : _cet('ce_tab_asked_x'))}</span></div>
     <div class="ce-tquote">${ceRedlineHtml(theirs.oldText != null ? theirs.oldText : _ceBase, theirs.newText != null ? theirs.newText : ceWords(theirs.text))}</div>
-    <div class="ce-tchips"><button type="button" class="ce-tchip" data-ce-act="ladder-accept" data-id="${_ceea(theirs.id)}">${_cee(_cet('ng_accept'))}</button><button type="button" class="ce-tchip" data-ce-act="theirs-reject" data-id="${_ceea(theirs.id)}">${_cee(_cet('ng_reject'))}</button></div>`
+    ${ceMayAnswer() ? `<div class="ce-tchips"><button type="button" class="ce-tchip" data-ce-act="ladder-accept" data-id="${_ceea(theirs.id)}">${_cee(_cet('ng_accept'))}</button><button type="button" class="ce-tchip" data-ce-act="theirs-reject" data-id="${_ceea(theirs.id)}">${_cee(_cet('ng_reject'))}</button></div>` : ''}`
     /* YOUR ANSWER: once a counter is typed, the paper's words marked against what they asked */
     + (liveNow ? (() => { let now = null; try { now = ceBoxNow(); } catch (_){ now = null; } const words = ceWords(now ? now.text : _ceText);
       return `<div class="ce-tansb"><div class="ce-sh ce-tans-h"><span>${_cee(_cet('ce_tab_answer'))}</span></div><div class="ce-tquote is-ours">${ceRedlineHtml(theirs.newText != null ? theirs.newText : ceWords(theirs.text), words)}</div></div>`; })() : '') : '';

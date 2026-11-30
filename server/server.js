@@ -1696,6 +1696,17 @@ function srvChangesMovedSince(prev, next) {
   };
   const a = all(prev), b = all(next);
   for (const [id, stamp] of b) if (!a.has(id) || a.get(id) !== stamp) return true;
+  /* …and a let-go ask put back on the table (Deep Check R14-7, fresh eyes): it reopens a disagreement about signed
+     words. Letting an ask go stays open (a withdrawal settles, as their link's route allows). */
+  const let_go = c => {
+    const s = new Set();
+    const take = list => { for (const x of (Array.isArray(list) ? list : [])) if (x && x.id != null && x.withdrawn) s.add(String(x.id)); };
+    take(c && c.changes);
+    for (const r of ((c && c.negotiation && Array.isArray(c.negotiation.rounds)) ? c.negotiation.rounds : [])) take(r && r.changes);
+    return s;
+  };
+  const was = let_go(prev), now = let_go(next);
+  for (const id of was) if (!now.has(id) && b.has(id)) return true;
   return false;
 }
 function ourChangesTouched(prev, next) {

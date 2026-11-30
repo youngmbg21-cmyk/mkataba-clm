@@ -453,6 +453,15 @@ function _rkWalkOf(c){ const w = _rk.walk; return (w && c && w.cid === String(c.
    not asked while it waits. */
 const _rkWaiting = (w, key) => !!(w && w.choose && w.choose[key] && !(w.picked && w.picked[key]));
 function _rkForget(key){ delete _rk.words[key]; delete _rk.advice[key]; delete _rk.err[key]; delete _rk.say[key]; }
+/* ---- THE WALK ASKS BEFORE IT LEAVES A DRAFT (Deep Check R14-5, fresh eyes, 30 Nov 2026) ----
+   Every press below that moves the open editor to another risk or clause closes it and opens it again, which throws
+   away wording typed and not filed. The editor's own guard is asked first (ceLeaveGuard: nothing typed, no question),
+   and only a yes moves the walk — so staying leaves the walk where it was. */
+function _rkLeaveThen(go){
+  const open = typeof clauseEditorOpen === 'function' && clauseEditorOpen();
+  if (open && typeof window.ceLeaveGuard === 'function'){ window.ceLeaveGuard(go); return; }
+  go();
+}
 function _rkEditorOpen(c, key, t){
   const w = _rkWalkOf(c); if (!w) return false;
   if (!w.choose) w.choose = {};
@@ -625,20 +634,21 @@ function riskWherePick(c, value){
   if (!it) return false;
   const choosing = !!(w.choose && w.choose[key]);
   const first = choosing && !(w.picked && w.picked[key]);
-  if (choosing) w.picked[key] = true;
+  const pick = () => { if (choosing) w.picked[key] = true; };
+  /* a reopen asks the editor's leave question first (R14-5); a yes picks and opens, a no leaves everything as it was */
+  const reopen = t => { let out = true; _rkLeaveThen(() => { pick(); _rkForget(key); out = _rkEditorOpen(c, key, t); }); return out; };
   if (v.startsWith('chg:')){
     const cl = _rkClauses(c).find(x => String(x.clauseId) === v.slice(4));
     if (!cl) return false;
-    _rkForget(key);
-    return _rkEditorOpen(c, key, _rkOnClause(c, cl));
+    return reopen(_rkOnClause(c, cl));
   }
   if (w.isNew && typeof ceSetNewPlace === 'function'){
+    pick();
     ceSetNewPlace(v);
     if (first){ _rkForget(key); riskEditorDraft(c, key, ''); }
     return true;
   }
-  _rkForget(key);
-  return _rkEditorOpen(c, key, { newClause: true, afterClauseId: v, heading: _rkHeadingFrom(it), label: _rkHeadingFrom(it), clauseId: '', changeId: null });
+  return reopen({ newClause: true, afterClauseId: v, heading: _rkHeadingFrom(it), label: _rkHeadingFrom(it), clauseId: '', changeId: null });
 }
 /* WHAT COPILOT ANSWERED FOR THE RISK IN FRONT OF THE READER, read by the
    editor, which draws it with its own card (the clothes follow the builder). */
@@ -732,10 +742,10 @@ function riskWhereHtml(c){ return _rkWhereHtml(c); }
 /* The presses the rail hands over (the window's own Save stays the window's). */
 function riskWalkPress(c, act, typed){
   if (!c) return;
-  if (act === 'start'){ const first = riskOpenOf(c)[0]; if (first) riskEditStart(c, first.key); return; }
-  if (act === 'back'){ riskWalkEnd(c); return; }
-  if (act === 'prev'){ riskWalkStep(c, 'prev'); return; }
-  if (act === 'skip'){ riskWalkStep(c, 'skip'); return; }
+  if (act === 'start'){ const first = riskOpenOf(c)[0]; if (first) _rkLeaveThen(() => riskEditStart(c, first.key)); return; }
+  if (act === 'back'){ _rkLeaveThen(() => riskWalkEnd(c)); return; }
+  if (act === 'prev'){ _rkLeaveThen(() => riskWalkStep(c, 'prev')); return; }
+  if (act === 'skip'){ _rkLeaveThen(() => riskWalkStep(c, 'skip')); return; }
   const w = _rkWalkOf(c); if (!w || !w.key) return;
   if (act === 'send'){
     const said = String(typed || '').trim();

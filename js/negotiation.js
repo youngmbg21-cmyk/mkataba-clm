@@ -3450,6 +3450,14 @@ function negoUnwithdraw(c, id, opts = {}){
   if (!ch || !ch.withdrawn) return null;
   const side = opts.side === 'counterparty' ? 'counterparty' : 'owner';
   if (side !== ch.authorSide) return null;
+  /* ---- NOT ONCE ANYBODY HAS SIGNED (Deep Check R14-7, fresh eyes, 30 Nov 2026) ---- putting a let-go ask back reopens
+     a disagreement about wording one party has already signed, which no door may do (negoWordingFrozen, as negoResolve
+     refuses); the server refuses the same save. Letting an ask go stays open — it settles, it reopens nothing. */
+  if (negoWordingFrozen(c)){
+    const why = negoRefuse(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
+    if (!opts.quiet && window.toast) toast(why, 'err');
+    return null;
+  }
   const who = String(opts.by || (window.currentUser && window.currentUser()?.name) || 'System');
   ch.withdrawn = null;
   if (window.logAudit) logAudit(c, 'Negotiation',
