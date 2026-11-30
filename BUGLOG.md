@@ -23584,3 +23584,8 @@ Redlines and the clause editor. Each has a test in test/ (f1311-deep-check-r14-*
 ## Deep Check: decided by Claude's recommendation, for the owner to check (round 14 fresh eyes)
 - R14-7: only putting an ask back is refused after a signature; withdrawing stays open (round 12's ruling for their link). Other option: refuse withdrawing too. Undo: remove the freeze check in negoUnwithdraw and the put-back loop in srvChangesMovedSince.
 - R14-6: what they asked stays visible to every seat; only the buttons are held back. Undo: drop ceMayAnswer() in the editor.
+
+## Deep Check round 15 — found, not yet fixed (30 Nov 2026, auto pilot)
+Notes and live conversations. Each has a test in test/ (f1312-deep-check-r15-*) that fails on main.
+- R15-1 (Medium): a colleague could change or delete another person's note, change or delete a note the other side already has, take the "sent" mark off a note, or add a note under a colleague's name, by sending a save straight to the server. The page refuses all of these; the server did not. Fix: the server compares the notes on the saved record with the stored ones and refuses these.
+- R15-2 (Medium; decided by Claude's recommendation): with the desk rule on, anyone who may edit could write to the other side in their notes room, or email them by naming them in a note. Fix: only the desk's lead or an admin writes in the other side's room; Internal notes stay open to everyone who edits.
