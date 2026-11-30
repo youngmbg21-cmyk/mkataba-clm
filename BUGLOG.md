@@ -23884,3 +23884,9 @@ Tests: test/f1332-deep-check-r23-jambo-honesty.test.js, red on origin/main 41c82
 - FE23-D: "Leave it to me" stops the preparing and the spending, not only the showing. Other option: keep preparing on the server and hide it on the page. Undo: remove the 'mine' line at the top of runAgent. A person's own "Leave it to me" still only hides the work for them (what is prepared is shared with colleagues).
 ## Deep Check: waiting for the owner's decision (round 23, fresh eyes)
 - Nothing.
+## Deep Check round 24 — found, not yet fixed (30 Nov 2026, Jambo's ways around HaTi, auto pilot)
+- R24-1 Medium: What Jambo could not place (an admin's list) showed an admin the words and contract number a colleague typed on a private stream's contract that admin is not named on. Fix: the same wall as the outbox and Jambo's question log.
+- R24-2 Medium: a Discover read's record could be written into, or marked stopped, by another person; throwing that read away then deleted the other person's answers. Fix: a read's record is its starter's.
+- R24-3 Small: "What's changed today" (and yesterday, this week, since Monday, the date box) used the world's clock day, not the reader's; after midnight in Nairobi "today" read from yesterday. Fix: the reader's own day.
+- R24-4 Small: Prepare my call showed a Viewer a live "Share with a colleague" that only said a Viewer reads. Fix: grey, with the reason.
+Tests: test/f1334-deep-check-r24-jambo-ways.test.js (all four red on origin/main bfb0c60c0).
