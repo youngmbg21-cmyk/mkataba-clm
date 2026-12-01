@@ -11641,7 +11641,9 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
     const isPlanPt = p => { const n = Math.round(Number(p && p.plan)); return n >= 1 && n <= plan.length; };
     const allPts = (Array.isArray(block.input.points) ? block.input.points : []).filter(p => p && p.title && (p.stake || isPlanPt(p)));
     let worst = 0, asked = 0;
-    const rawPts = allPts.filter(p => isPlanPt(p) ? (++asked <= plan.length * 2) : (++worst <= BREAKDOWN_POINTS_MAX));   /* the model's own order kept: links count in it */
+    const rawPts = allPts.filter(p => isPlanPt(p) ? (++asked <= plan.length * 2) : (++worst <= BREAKDOWN_POINTS_MAX));   /* the model's own order kept */
+    /* the model's number of each point (1-based, its whole list) → its number among those kept */
+    const linkAt = new Map(); (Array.isArray(block.input.points) ? block.input.points : []).forEach((p, i) => { const k = rawPts.indexOf(p); if (k >= 0) linkAt.set(i + 1, k + 1); });
     const points = rawPts.map(p => {
       let quote = raw(p.quote, 600);
       if (quote && !hay.includes(amendNorm(quote))) { dropped++; quote = ''; }
@@ -11659,7 +11661,8 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
         trade: (Array.isArray(p.trade) ? p.trade : []).filter(t => t && t.give && t.get).slice(0, 3).map(t => ({ give: str(t.give, 160), get: str(t.get, 160) })),
         ask: str(p.ask, 900), quote,
         ...(Math.round(Number(p.plan)) >= 1 && Math.round(Number(p.plan)) <= plan.length ? { plan: Math.round(Number(p.plan)) } : {}),
-        links: (Array.isArray(p.links) ? p.links : []).map(n => Math.round(Number(n))).filter(n => n >= 1 && n <= rawPts.length).slice(0, 3) };
+        /* a link numbers the MODEL's list; kept points are renumbered, and a link to one left out is dropped (review, 1 Dec 2026) */
+        links: (Array.isArray(p.links) ? p.links : []).map(n => linkAt.get(Math.round(Number(n)))).filter(n => n >= 1).slice(0, 3) };
     });
     /* `lang`: the language it was written in, kept on the reading so a reader in another language is not served it (js/views/breakdown.js bdOf) */
     res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, ...aiNotice(req, resp) });
@@ -23423,8 +23426,11 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
         ORDER BY created_at DESC LIMIT 1`).get(contractId, String(next.id));
     if (!ns || shareExpired(ns) || ns.sent_at) return;   // no link to release, or it already went
     if (!/.+@.+\..+/.test(String(ns.recipient_email || ''))) return;
-    /* a link made earlier goes only while one person still signs for one side (f1365): the route may have moved since */
-    if (srvSidesClashOf(srvStoredContract(contractId))) return;
+    /* a link made earlier goes only while one person still signs for one side (f1365): the route may have moved since —
+       held, and SAID on the signing card as not sent with the way forward (sent means sent) */
+    if (srvSidesClashOf(srvStoredContract(contractId))) {
+      try { db.prepare('UPDATE shares SET send_error=? WHERE token=?').run('One person signs for one side only — fix the signing route, then send again.', ns.token); } catch (_) {}
+      return; }
     let p = {}; try { p = JSON.parse(ns.payload) || {}; } catch (_) {}
     const mail = signerTurnEmail({ signer: next, plan: rt.plan, payload: p,
       link: shareUrl(req, ns.token), expiresAt: ns.expires_at,

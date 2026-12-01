@@ -36,7 +36,7 @@ describe('f1365 one person, one side', () => {
   });
   test('(1b) the route says it at Save, not only at Send', () => {
     assert.match(read('js/approvals.js'), /function signerPlanRefusal\(c, rows\)\{[\s\S]*?const x=sidesClashOf\(Object\.assign\(\{\}, c, \{ signerPlan:rows\|\|\[\] \}\)\);/);
-    assert.match(read('server/server.js'), /if \(srvSidesClashOf\(srvStoredContract\(contractId\)\)\) return;/, 'a link made earlier is not mailed over a clash');
+    assert.match(read('server/server.js'), /if \(srvSidesClashOf\(srvStoredContract\(contractId\)\)\) \{\s*try \{ db\.prepare\('UPDATE shares SET send_error=\? WHERE token=\?'\)/, 'a link made earlier is not mailed over a clash, and says so');
   });
 
   test('(2) every send door asks it, said in both books', () => {

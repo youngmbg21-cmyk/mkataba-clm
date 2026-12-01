@@ -57,7 +57,17 @@ describe('f1195 (1) the server', () => {
     const kept = keep(['q1', 'q2'], { input: { points: worst.slice(0, 6).concat([answers[0]], worst.slice(6), [answers[1]]) } }, 10);
     assert.equal(kept.filter(p => !p.plan).length, 10, 'the ten worst');
     assert.deepEqual(kept.filter(p => p.plan).map(p => p.title), ['a1', 'a2'], 'every answer kept, a stake not needed');
-    assert.equal(kept.indexOf(answers[0]), 6, 'in the model\'s own order (links count in it)');
+    assert.equal(kept.indexOf(answers[0]), 6, 'in the model\'s own order');
+    /* review, 1 Dec 2026: a link numbers the model's list — renumbered to the kept list, a link to a point left out dropped */
+    const m2 = body.match(/const isPlanPt = [\s\S]*?const linkAt = [^\n]*/);
+    assert.ok(m2, 'the renumbering is there');
+    const at = new Function('plan', 'block', 'BREAKDOWN_POINTS_MAX', m2[0] + '; return linkAt;');
+    const model = worst.slice(0, 6).concat([answers[0]], worst.slice(6), [answers[1]]);
+    const linkAt = at(['q1', 'q2'], { input: { points: model } }, 10);
+    assert.equal(linkAt.get(7), 7, 'the first answer keeps its place');
+    assert.equal(linkAt.get(13), undefined, 'a worst point past the ten is left out, its links dropped');
+    assert.equal(linkAt.get(14), 12, 'the last answer, after the cut, renumbered');
+    assert.match(body, /links: \(Array\.isArray\(p\.links\) \? p\.links : \[\]\)\.map\(n => linkAt\.get\(Math\.round\(Number\(n\)\)\)\)\.filter\(n => n >= 1\)/);
   });
 });
 
