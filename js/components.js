@@ -899,17 +899,20 @@ function tabsFitOne(row){
     if (row.scrollWidth > row.clientWidth + 1) return false;
     /* the editor's copy is drawn tight on purpose (its own 7px): there only a real overflow folds */
     const pad = row.classList.contains('ce-dtabs') ? 0 : TABS_FIT_PAD;
-    return L.every(t => t.getBoundingClientRect().width + 0.5 >= tabsContentW(t) + 2 * pad); };
+    /* More itself is sized to its own words (flex:0 0 auto), never asked for the tabs' room */
+    return L.every(t => t.hasAttribute('data-tabs-more') || t.getBoundingClientRect().width + 0.5 >= tabsContentW(t) + 2 * pad); };
   if (!row.offsetParent || fits()){ row._tabsSig = tabsSigOf(row); return; }
   const more = document.createElement('button');
   more.type = 'button'; more.className = 'pd-tab pd-tab-more'; more.setAttribute('data-tabs-more', '');
   more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
-  more.innerHTML = `<span class="pd-tab-w">${esc(i18t('tabs_more'))} ▾</span>`;
+  /* a drawn chevron, never a typed ▾ (DRAWN ICONS ONLY, compact-ladder-verify 8a) */
+  more.innerHTML = `<span class="pd-tab-w">${esc(i18t('tabs_more'))}</span>${icon('chevD', 'w-3 h-3')}`;
   const fold = document.createElement('span'); fold.className = 'tabs-fold'; fold.hidden = true;
   const L0 = tabs(); L0[L0.length - 1].after(more); more.after(fold);
   for (let guard = 0; guard < 12 && !fits(); guard++){
     const L = tabs().filter(t => t !== more);
-    const free = L.slice(1).filter(t => !t.classList.contains('on') && t.getAttribute('aria-selected') !== 'true');
+    /* never the open tab, the first, nor a face's way back (the Dossier beside Before you sign / Amend, data-pd-back) */
+    const free = L.slice(1).filter(t => !t.classList.contains('on') && t.getAttribute('aria-selected') !== 'true' && !t.hasAttribute('data-pd-back'));
     /* the tabs used least go first (TABS_FOLD_FIRST: the Editor, then the Plan), then from the row's end */
     const cand = TABS_FOLD_FIRST.map(sel => free.find(t => t.matches(sel))).find(Boolean) || free.reverse()[0];
     if (!cand) break;
@@ -1856,8 +1859,20 @@ function jamboTurnHtml(m, i, H, host){
   const press = P ? ((P.doors && P.doors.length ? `<div class="jb-press">${P.doors.map((d, k) => `<button type="button" class="ui-btn ui-btn-sm${k === 0 ? ' ui-btn-primary' : ''}" data-jb-go="${String(d.key).replace(/[^\w-]/g, '')}">${E(d.label)}</button>`).join('')}</div>` : '')
     + (P.next && P.next.length ? `<div class="jb-next">${P.next.map(t => `<button type="button" class="jb-next-chip" data-jb-ask="${E(t)}">${E(t)}</button>`).join('')}</div>` : '')) : '';
   const long = jamboTurnLong(m, born);
-  const body = long ? `<div class="jb-clip" data-jb-clip>${inner}</div><button type="button" class="ui-link jb-more" data-jb-more aria-expanded="false">${E(T('jb_show_more', 'Show more'))}</button>` : inner;
-  return `<div class="jb-turn${long ? ' is-long' : ''}" data-jb-turn="${i}" data-jb-born="${born}" data-jb-host="${host}"${seen ? ' data-jb-seen' : ''}>${body}${press}${go}${read}</div>`;
+  /* A REDRAW KEEPS YOUR PLACE (new-changes check G4, 1 Dec 2026): an answer opened with Show more stays open when the
+     hosts draw the conversation again — the opening rides the message itself (jamboTurnOpenId), as the arrival mark does */
+  const mid = long ? jamboTurnOpenId(m) : 0, opened = !!mid && JB_OPENED.has(mid);
+  const body = long ? `<div class="jb-clip" data-jb-clip>${inner}</div><button type="button" class="ui-link jb-more" data-jb-more aria-expanded="${opened}">${E(opened ? T('jb_show_less', 'Show less') : T('jb_show_more', 'Show more'))}</button>` : inner;
+  return `<div class="jb-turn${long ? ' is-long' : ''}${opened ? ' is-open' : ''}" data-jb-turn="${i}"${mid ? ` data-jb-mid="${mid}"` : ''} data-jb-born="${born}" data-jb-host="${host}"${seen ? ' data-jb-seen' : ''}>${body}${press}${go}${read}</div>`;
+}
+/* the answers opened with Show more, by a number each message carries for the sitting (never stored) */
+var JB_OPENED = new Set();
+function jamboTurnOpenId(m){
+  if (!m || typeof m !== 'object') return 0;
+  const W = jamboTurnOpenId._w || (jamboTurnOpenId._w = (typeof WeakMap === 'function') ? new WeakMap() : null);
+  if (!W) return 0;
+  if (!W.has(m)) W.set(m, (jamboTurnOpenId._n = (jamboTurnOpenId._n || 0) + 1));
+  return W.get(m);
 }
 /* an answer long enough to fold: its words, not a lesson, a chart, a card that waits or a table (JB_LONG_CHARS) */
 var JB_LONG_CHARS = 360;
@@ -1873,6 +1888,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const more = e.target && e.target.closest ? e.target.closest('[data-jb-more]') : null;
     if (more){ e.preventDefault(); const t = more.closest('.jb-turn'); if (!t) return;
       const open = t.classList.toggle('is-open'); more.setAttribute('aria-expanded', String(open));
+      const mid = Number(t.getAttribute('data-jb-mid') || 0); if (mid){ if (open) JB_OPENED.add(mid); else JB_OPENED.delete(mid); }
       more.textContent = (typeof window.i18t === 'function') ? window.i18t(open ? 'jb_show_less' : 'jb_show_more') : (open ? 'Show less' : 'Show more'); return; }
     const ask = e.target && e.target.closest ? e.target.closest('[data-jb-ask]') : null; if (!ask) return;
     e.preventDefault(); e.stopPropagation();

@@ -151,7 +151,10 @@ async function login(b, base, email, pass, errs){
     /* 1 the panel's row */
     const row = await page.evaluate(() => {
       const head = document.querySelector('#ig-dock .igd-head') || document.querySelector('#ig-dock');
-      const tabs = [...head.querySelectorAll('[data-pd-tab]')].map(t => t.getAttribute('data-pd-tab'));
+      /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): a tab with no room waits in the row's More menu — still the
+         row's, read in the order the row was drawn (data-tabs-i) */
+      const tabs = [...head.querySelectorAll('[data-pd-tab]')].map((t, i) => [t, t.hasAttribute('data-tabs-i') ? Number(t.getAttribute('data-tabs-i')) : i])
+        .sort((x, y) => x[1] - y[1]).map(x => x[0].getAttribute('data-pd-tab'));
       /* RE-POINTED 19 Oct 2026 (ONE TRAIL, owner): the face's word and its one
          back are the trail line's, under the tabs, which stay */
       const trail = document.querySelector('#ig-dock > .pd-trail');

@@ -892,7 +892,15 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
           press: async () => { if (!(await waitFor(page, i => !!document.querySelector(`#pd-glance[data-pd-glance-for="${i}"]`), 6000, gid))) return false;
             /* RE-POINTED 20 Oct 2026 (the dossier): Still owed's Fill in › is each empty box's own door */
             /* A WAIT ASKS FOR THE STATE (24 Nov 2026): the risks door comes with Jambo's remark, a moment after the card */
-            if (k === 'redline') await waitFor(page, () => !!document.querySelector('#pd-glance [data-pd-gl-risks]'), 8000);
+            if (k === 'redline' && !(await waitFor(page, () => !!document.querySelector('#pd-glance [data-pd-gl-risks]'), 8000))) {
+              /* a door that never came says WHY (new-changes check G4, 1 Dec 2026): the gate's own reading, the risks, the read */
+              console.log('  the risks door is missing: ' + await page.evaluate(i => { const c = getContract(i) || {}; let may = null, risks = null, owed = null, line = '';
+                try { may = negoMayStart(c); } catch (e) { may = 'threw ' + e.message; }
+                try { risks = riskOpenOf(c).length; } catch (e) { risks = 'threw ' + e.message; }
+                try { owed = contractReadOwed(c); } catch (e) { owed = 'threw ' + e.message; }
+                try { line = negoMayStartLine(c); } catch (_) { line = '?'; }
+                return JSON.stringify({ may, line, risks, owed, triaging: !!c._triaging, triage: c.triage ? { at: !!c.triage.at, readBefore: c.triage.readBefore, steps: Object.keys(c.triage.steps || {}) } : null, breakdown: !!(c.breakdown && c.breakdown.ok), glance: !!document.querySelector('#pd-glance'), turn: !!document.querySelector('#pd-glance [data-pd2-turn]') }); }, gid));
+            }
             return domClick(k === 'redline' ? '#pd-glance [data-pd-gl-risks]' : k === 'fill' ? '#pd-glance [data-pd-ds-fill]' : `#pd-glance [data-pd-glance="${k}"]`); },
           expect: GL[k][0], says: GL[k][1] });
     } else record(D, 'the glance\'s buttons', false, 'no dropped contract to read', 'missing');

@@ -162,6 +162,9 @@ const PROBE = () => {
        is the thing a customer photographed and sent in. */
     /* the calendar opens on this week and five more since round 16 (18 Oct 2026); this check is about the month, so it asks for it */
     await page.evaluate(() => { window.setView('calendar'); calSetView('month'); });
+    /* A WAIT ASKS FOR THE STATE, BOUNDED (CLAUDE.md; 1 Dec 2026: a fixed 600 ms found "no grid" on the first, slowest
+       machine): the month's grid drawn, then the room settles as before */
+    await page.waitForFunction(() => !!document.getElementById('cal-grid') && document.getElementById('cal-grid').getClientRects().length > 0, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(600);
     const cal = await page.evaluate(() => {
       const g = document.getElementById('cal-grid');

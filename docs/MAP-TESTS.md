@@ -626,6 +626,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - Round 3 of Jambo's journey (22 Oct 2026), the web search on the other side: f864 (red at the parent 3e97026, every test; three that first passed there vacuously now prove the route, the record and the offer exist first), test/chromium/jambo-looks-them-up-verify (25 checks: the Dossier's On the web line and its pop-up, the press waiting, facts with their source links, the uncited line left out and counted, only the name sent, his first words' offer and answer, the owner's three screens).
 - Round 4 of Jambo's journey (22 Oct 2026), alerts on your phone: f865 (red at the parent b60d16c, every test), test/chromium/alerts-on-your-phone-verify (15 checks: the Settings row and switch, the helper registered at /sw.js, the first alert received by a stand-in push service and opened with the device's key, the helper showing an alert and opening only HaTi's own address, the phone's sheet turning it off, the three screens); f780 5b re-pointed (the new row).
 - Jambo speaks first on an upload (22 Oct 2026): f922 (red at the parent ff908e4, 18 of 18), test/chromium/jambo-speaks-first-verify (20 checks: a real drop, the real reading, every press, once across a refresh, the three screens).
+- A read contract is never unread again (1 Dec 2026): f1364 (1b) (red at the parent: readBefore absent); every-door-lands-on-home-verify D (the glance's risks door after an edit).
 
 ## OVERVIEW 2 — THE TIME MACHINE (js/views/overview2.js)
 - f558.
@@ -1485,3 +1486,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## Tests built on the host's own day (1 Dec 2026)
 - `wsDay(n)` in test/helpers.js: the workspace's day (AI_DAY_TZ). f216, f667, f1105, f1316, f1317 build their dates with
   it (red every evening after 21:00 UTC since FE19-1).
+## COPILOT READS A CONTRACT ON ARRIVAL, AND FILLS ITS BLANKS — Read again (new-changes check G4, 1 Dec 2026)
+- f1375 (new; 5 of 5 red on origin/main 1a7ddae11): (1) a Read again asks `fresh` (the brief too) and the clause read; a plain read forces nothing; (2) the Read again card lapses once any read lands (`pd2AgainStamp`); (3) the read line says a read on request (`pd2ReadSayKey`, `pd2_read_again_asked` both books; triageRun stamps `again`); (4) c.readPlan has one writer (readPlanSet, `{ clear }`); (5) the grey link says why. Re-pointed f1356 (1)(3), f1195 (2), f1008 (7).
+- f1376 (new; 4 of 4 red on claude/newcheck-g4 c82ff094a): `pd2PlanRead` asks `pd2PlanMay` where the read starts (signed → `ro_signed_no_again`, Viewer → `viewer_reads_only`, nothing read, no plan written); `readOnce {again}` refuses a signed paper, a first read of a signed upload untouched; both books.

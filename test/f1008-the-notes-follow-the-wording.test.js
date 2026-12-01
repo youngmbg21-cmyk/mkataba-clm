@@ -132,7 +132,8 @@ describe('f1008 — the notes follow the wording', () => {
     const tri = strip(read('js/triage.js'));
     assert.match(tri, /if \(opts\.agreed\) t\.agreed = true;/);
     assert.match(strip(read('js/views/contract.js')), /triageRun\(c,\{[^}]*agreed:!!\(opts&&opts\.agreed\)/);
-    assert.match(strip(read('js/paperdesk.js')), /c\.triage && c\.triage\.agreed\) \? 'pd2_read_agreed' : 'pd2_read_once'/);
+    /* RE-POINTED 1 Dec 2026 (f1375 G4-3): the read line's words are one reading, pd2ReadSayKey, which says a read on request too */
+    assert.match(strip(read('js/paperdesk.js')), /t\.agreed \? 'pd2_read_agreed' : t\.again \? 'pd2_read_again_asked' : 'pd2_read_once'/);
     assert.equal((read('js/i18n.js').match(/^\s*pd2_read_agreed:/gm) || []).length, 2, 'English and Swedish');
   });
 });

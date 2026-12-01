@@ -359,6 +359,12 @@ const readRow = page => page.evaluate(() => {
     check('5b the Overview\'s value reads as unanswered, not "Non-monetary"', valueCell === '—', valueCell);
     /* RE-POINTED IN PLACE 1 Oct 2026: the sheet's one Edit (Read Down). */
     /* RE-POINTED 12 Oct 2026: the boxes are on the Details tab (owner). */
+    /* RE-POINTED 1 Dec 2026 (#1175, owner: "never skip a process"): a new agreement is read before it is filled in, so the
+       Details form opens once Jambo's read stands — stored as the arrival reading with a step that answered
+       (contractReadDone), as the read leaves it; the question (the value box open, Non-monetary unticked) is unchanged */
+    await page.evaluate(async id => { const c = getContract(id);
+      c.triage = { at: new Date().toISOString(), by: 'Jambo', steps: { brief: { ok: true } } };
+      persist(c); if (typeof flushSaves === 'function') await flushSaves(); }, made.id);
     await page.evaluate(id => roomGoTab(getContract(id), 'details'), made.id);
     await page.waitForTimeout(900);
     const box = await page.evaluate(() => { const v = document.querySelector('#pd-og [data-kt="value"]'); const n = document.querySelector('#pd-og [data-kt="nonmonetary"]');

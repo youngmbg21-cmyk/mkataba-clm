@@ -48,7 +48,7 @@ const shot = async (page, name) => { if (!OUT) return; try { await page.screensh
       const vis = el => !!el && !el.closest('[hidden]') && el.getBoundingClientRect().height > 0;
       const box = id => vis(document.getElementById(id));
       const notes = [...document.querySelectorAll('#st-dbody [data-tm-for="admin"]')].filter(vis).length;
-      return { values: box('tm-values'), paper: box('tm-paper'), refile: box('tm-refile'), hold: box('tm-hold'), std: box('tm-stddec'), notes };
+      return { values: box('tm-values'), paper: box('tm-paper'), refile: box('tm-refile'), hold: box('tm-hold'), std: box('tm-stddec'), copy: box('tm-copy'), notes };
     });
     const pickRole = r => page.evaluate(k => { const el = document.querySelector(`[name="tm-role-r"][value="${k}"]`);
       if (el) { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); } return !!el; }, r);
@@ -77,13 +77,13 @@ const shot = async (page, name) => { if (!OUT) return; try { await page.screensh
     const v = await until(() => document.getElementById('tm-values') ? true : null);
     check('1a the new-person form draws the values tick', !!v);
     const s1 = await shown();
-    check('1b a Viewer is asked about values only', s1.values && !s1.paper && !s1.refile && !s1.hold && !s1.std && s1.notes === 0, JSON.stringify(s1));
+    check('1b a Viewer is asked about values and the copy only', s1.values && s1.copy && !s1.paper && !s1.refile && !s1.hold && !s1.std && s1.notes === 0, JSON.stringify(s1));
 
     console.log('\n2 · an Editor');
     await pickRole('legal');
     const s2 = await shown();
     /* RE-POINTED 17 Nov 2026: a fifth, who decides on our standards */
-    check('2a an Editor is asked all five', s2.values && s2.paper && s2.refile && s2.hold && s2.std && s2.notes === 0, JSON.stringify(s2));
+    check('2a an Editor is asked all six', s2.values && s2.copy && s2.paper && s2.refile && s2.hold && s2.std && s2.notes === 0, JSON.stringify(s2));
     const words = await page.evaluate(() => {
       const nm = id => (document.getElementById(id).closest('label').querySelector('.st-role-name') || {}).textContent;
       const before = nm('tm-paper');
@@ -96,7 +96,9 @@ const shot = async (page, name) => { if (!OUT) return; try { await page.screensh
     console.log('\n3 · an Admin');
     await pickRole('admin');
     const s3 = await shown();
-    check('3a an Admin reads four sentences, no ticks', !s3.values && !s3.paper && !s3.refile && !s3.hold && !s3.std && s3.notes === 4, JSON.stringify(s3));
+    /* RE-POINTED 1 Dec 2026 (deb620e74, "a copy of your data is taken by permission"): a sixth grant, the copy — ticked
+       for a Viewer and an Editor, a fifth sentence for an Admin (admins always may) */
+    check('3a an Admin reads five sentences, no ticks', !s3.values && !s3.paper && !s3.refile && !s3.hold && !s3.std && !s3.copy && s3.notes === 5, JSON.stringify(s3));
 
     console.log('\n4 · saved as an Editor');
     await pickRole('legal');
