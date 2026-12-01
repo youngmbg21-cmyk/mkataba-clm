@@ -27001,13 +27001,13 @@
   html.lg-new #clause-editor.is-tabbed .ce-dtabs .pd-tab:first-child{padding-left:8px}
   /* TABS NEVER SQUEEZE (owner, 1 Dec 2026; tabsFitAll): the folded tabs wait in the row's "More ▾" (a tab like the others,
      its words whole) and its menu floats under it, a quiet white list, a folded tab's count beside its name */
-  .tabs-fold{display:none}
-  .pd-tab.pd-tab-more .pd-tab-w{white-space:nowrap}
-  #tabs-more-menu{position:fixed;z-index:var(--z-toast);min-width:160px;padding:4px;background:var(--color-surface);border:1px solid var(--color-divider);border-radius:var(--radius);box-shadow:var(--shadow-md);display:flex;flex-direction:column}
-  #tabs-more-menu > button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:var(--ctl-h);padding:0 12px;border:0;border-radius:var(--radius);background:transparent;color:var(--color-text);font-size:var(--t-body);text-align:left;cursor:pointer;white-space:nowrap}
-  #tabs-more-menu > button:hover{background:var(--row-hover)}
-  #tabs-more-menu > button[aria-disabled="true"]{color:var(--color-quiet)}
-  #tabs-more-menu > button > b{font-weight:var(--w-strong);color:var(--accent-ink)}
+  html.lg-new .tabs-fold{display:none}
+  html.lg-new .pd-tab.pd-tab-more .pd-tab-w{white-space:nowrap}
+  html.lg-new #tabs-more-menu{position:fixed;z-index:var(--z-toast);min-width:160px;padding:4px;background:var(--color-surface);border:1px solid var(--color-divider);border-radius:var(--radius);box-shadow:var(--shadow-md);display:flex;flex-direction:column}
+  html.lg-new #tabs-more-menu > button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:var(--ctl-h);padding:0 12px;border:0;border-radius:var(--radius);background:transparent;color:var(--color-text);font-size:var(--t-body);text-align:left;cursor:pointer;white-space:nowrap}
+  html.lg-new #tabs-more-menu > button:hover{background:var(--row-hover)}
+  html.lg-new #tabs-more-menu > button[aria-disabled="true"]{color:var(--color-quiet)}
+  html.lg-new #tabs-more-menu > button > b{font-weight:var(--w-strong);color:var(--accent-ink)}
   html.lg-new #clause-editor.is-tabbed .ce-tabtop{padding-top:12px}
   /* THE BAR EDGE ON EDGE WITH THE PAPER (ceTabBarPlace sets its width to the sheet's): its empty slots take no gap, its tools
      stand in its middle, and at the 720px sheet its own width is the sheet's */

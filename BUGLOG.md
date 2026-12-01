@@ -24229,3 +24229,4 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed: f694 looked for the amendment prompt by its old first words (it became one of two this morning); f537 counted five Copilot cards in the editor where the whole-contract redline card made six. Both re-pointed; both were red on main.
 ## Changed (1 Dec 2026, owner: "discover should be the lighter green and draft should be the solid green")
 - The Board's greeting row: Draft agreement is now the solid green button, Discover the light green one (the two swapped). f1049, f1055 re-pointed.
+- Fixed: f977 was red on main after "tabs never squeeze": its seven rules sat in the new look's block without the html.lg-new prefix every rule there carries. Prefixed; nothing changes on screen (the new look is the only look).
