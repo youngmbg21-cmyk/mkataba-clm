@@ -44,6 +44,21 @@ describe('f1195 (1) the server', () => {
     assert.match(body, /Math\.round\(Number\(p\.plan\)\) >= 1 && Math\.round\(Number\(p\.plan\)\) <= plan\.length \? \{ plan:/);
     assert.match(body, /lang: readLangOf\(req\), plan,/);
   });
+  /* the in-house counsel test, 1 Dec 2026: "0 of 4 found" while the read found twelve points — the answers had to fit
+     inside the same ten as the worst points and were the ones cut. AT THE PARENT this fails. */
+  test('the reader\'s own questions have room of their own: the ten worst, plus their answers, in the model\'s order', () => {
+    const i = SRV.indexOf("app.post('/api/ai/breakdown',"); const body = SRV.slice(i, SRV.indexOf('\n});', i));
+    assert.match(body, /points: \{ type: 'array', maxItems: BREAKDOWN_POINTS_MAX \+ plan\.length,/, 'the model may answer every question');
+    const m = body.match(/const isPlanPt = [\s\S]*?const rawPts = [^\n]*/);
+    assert.ok(m, 'the keeper is there');
+    const keep = new Function('plan', 'block', 'BREAKDOWN_POINTS_MAX', m[0] + '; return rawPts;');
+    const worst = Array.from({ length: 12 }, (_, k) => ({ title: 'w' + k, stake: 's' }));
+    const answers = [{ title: 'a1', plan: 1 }, { title: 'a2', plan: 2, missing: true }];
+    const kept = keep(['q1', 'q2'], { input: { points: worst.slice(0, 6).concat([answers[0]], worst.slice(6), [answers[1]]) } }, 10);
+    assert.equal(kept.filter(p => !p.plan).length, 10, 'the ten worst');
+    assert.deepEqual(kept.filter(p => p.plan).map(p => p.title), ['a1', 'a2'], 'every answer kept, a stake not needed');
+    assert.equal(kept.indexOf(answers[0]), 6, 'in the model\'s own order (links count in it)');
+  });
 });
 
 describe('f1195 (2) the page', () => {

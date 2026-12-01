@@ -11588,7 +11588,10 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
           ref: { type: 'string', description: 'The clause or schedule number as printed.' },
         }, required: ['ref'] } },
       }, required: ['name', 'status', 'items'] } },
-      points: { type: 'array', maxItems: BREAKDOWN_POINTS_MAX, description: 'The points that matter most to the company, worst first.', items: { type: 'object', properties: {
+      /* THE READER'S OWN QUESTIONS HAVE ROOM OF THEIR OWN (the in-house counsel test, 1 Dec 2026: a plan of four said
+         "0 of 4 found" while the read found twelve points — the answers had to fit inside the same ten as the worst
+         points, and were the ones left out): the ten, plus one per question asked */
+      points: { type: 'array', maxItems: BREAKDOWN_POINTS_MAX + plan.length, description: 'The points that matter most to the company, worst first' + (plan.length ? ', then one point for each of the reader\'s own questions (THE READER ASKED) that is not already answered above.' : '.'), items: { type: 'object', properties: {
         clause: { type: 'string', description: 'The clause number as printed, e.g. "5" or "5.2". Empty when the point is something MISSING from the contract. Give the number even where the clause is in the contract but has no wording under it, and set blank.' },
         after: { type: 'string', description: 'Only for a missing point: the clause number it would sit after.' },
         region: { type: 'number', description: '1-based number of the section it belongs to.' },
@@ -11634,7 +11637,11 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
     if (!regions.length) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before it could cut the contract into regions. Try again.' : 'Jambo could not split this wording into clauses this time.' });
     const links = (Array.isArray(block.input.links) ? block.input.links : []).map(l => ({ a: Math.round(Number(l && l.a)), b: Math.round(Number(l && l.b)), why: str(l && l.why, 120) }))
       .filter(l => l.a >= 1 && l.b >= 1 && l.a <= regions.length && l.b <= regions.length && l.a !== l.b && l.why).slice(0, 6);
-    const rawPts = (Array.isArray(block.input.points) ? block.input.points : []).filter(p => p && p.title && p.stake).slice(0, BREAKDOWN_POINTS_MAX);
+    /* the ten worst, and every answer to one of the reader's own questions besides (a question's answer needs no stake) */
+    const isPlanPt = p => { const n = Math.round(Number(p && p.plan)); return n >= 1 && n <= plan.length; };
+    const allPts = (Array.isArray(block.input.points) ? block.input.points : []).filter(p => p && p.title && (p.stake || isPlanPt(p)));
+    let worst = 0, asked = 0;
+    const rawPts = allPts.filter(p => isPlanPt(p) ? (++asked <= plan.length * 2) : (++worst <= BREAKDOWN_POINTS_MAX));   /* the model's own order kept: links count in it */
     const points = rawPts.map(p => {
       let quote = raw(p.quote, 600);
       if (quote && !hay.includes(amendNorm(quote))) { dropped++; quote = ''; }
