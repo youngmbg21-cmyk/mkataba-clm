@@ -20,7 +20,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const H = require('./helpers');
-const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+/* counted from the WORKSPACE'S day (AI_DAY_TZ, Africa/Nairobi — srvDayStart), never the host's UTC: after 21:00 UTC a
+   UTC day sits one short of the overnight run's count, and a test whose answer depends on the hour it runs is worse than none */
+const WS_DAY = new Date().toLocaleDateString('en-CA', { timeZone: process.env.AI_DAY_TZ || 'Africa/Nairobi' });
+const day = n => new Date(Date.parse(WS_DAY + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
