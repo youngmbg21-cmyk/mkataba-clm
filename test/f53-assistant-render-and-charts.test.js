@@ -19,6 +19,9 @@ const assert = require('node:assert/strict');
 const { buildWorld } = require('./world');
 
 const W = () => buildWorld({}).win;
+/* A day `m` months from today, ISO — the expiries stay inside "the next twelve" whatever day the suite runs
+   (fixed 2026 days fell out of the window on 1 Dec 2026). */
+const monthsOn = m => { const d = new Date(); d.setUTCDate(15); d.setUTCMonth(d.getUTCMonth() + m); return d.toISOString().slice(0, 10); };
 
 describe('a reply cannot inject markup', () => {
   const w = W();
@@ -193,9 +196,9 @@ describe('charts are built from state, never from the reply', () => {
     const w = W();
     w.state = { contracts: [
       { id:'MK-1', name:'Supply', counterparty:'Naivas', status:'Signed', folder:'proc',
-        value:4000000, expiry:'2026-09-30', signedAt:'2026-02-01', audit:[] },
+        value:4000000, expiry:monthsOn(3), signedAt:monthsOn(-10), audit:[] },
       { id:'MK-2', name:'3PL', counterparty:'Siginon', status:'Under Review', folder:'dist',
-        value:2500000, expiry:'2026-11-15', audit:[] },
+        value:2500000, expiry:monthsOn(5), audit:[] },
       { id:'MK-3', name:'Lease', counterparty:'Britam', status:'Draft', folder:'corp',
         value:1200000, audit:[] },
     ] };
