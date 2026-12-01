@@ -188,16 +188,14 @@ describe('the tone markers never leave their braces on the page', () => {
   });
 });
 
-/* expiries a few months ahead of whatever day the suite runs (a fixed day passes, and the chart has no months: 1 Dec 2026) */
-const monthsAhead = n => { const d = new Date(); d.setDate(15); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 describe('charts are built from state, never from the reply', () => {
   function seeded(){
     const w = W();
     w.state = { contracts: [
       { id:'MK-1', name:'Supply', counterparty:'Naivas', status:'Signed', folder:'proc',
-        value:4000000, expiry:monthsAhead(2), signedAt:'2026-02-01', audit:[] },
+        value:4000000, expiry:'2026-09-30', signedAt:'2026-02-01', audit:[] },
       { id:'MK-2', name:'3PL', counterparty:'Siginon', status:'Under Review', folder:'dist',
-        value:2500000, expiry:monthsAhead(4), audit:[] },
+        value:2500000, expiry:'2026-11-15', audit:[] },
       { id:'MK-3', name:'Lease', counterparty:'Britam', status:'Draft', folder:'corp',
         value:1200000, audit:[] },
     ] };
