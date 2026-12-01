@@ -1468,3 +1468,5 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
   member's Revert keeps a template in its private stream, an admin's brings the old stream back (THE TEMPLATES PAGE, item 2).
 - f1385 (fresh reviewer): the Board's duties story, the Key terms map, a party's history and the hand-over sheet (page and
   server, GET /api/users/:id/holdings) leave held deals' duties and held-back steps out of "late" (OBLIGATIONS, item 9).
+## RISKS TO LOOK AT — new-changes check G2 (1 Dec 2026)
+- f1365 (G2-1 `stkGroupHtml` foot: Redlined/Agreed, no Undo for met points, Undo only the person-reviewed ids; G2-2 `pd2StdRedlineOf` asks only pending/accepted redlines; G2-3 the dock paints Redlined steel + hollow ring, Agreed green, on both cards); with f1342, f1344, f1005, f1037, f1241.
