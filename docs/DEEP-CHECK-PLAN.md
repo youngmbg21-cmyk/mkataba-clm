@@ -1088,3 +1088,9 @@ about no one contract, read-only; (9) a held deal's duties read "On hold" and le
   (PATCH, both list saves; version routes change no stream), items 3–7 against R13, R21, R25, R27, R29.
 - Not proved / not reachable: the Insights page's duties tab (`intelObligationsData`) also counts held deals' duties as
   overdue, but the Insights page is gone (`setView('intel')` → Board) and that tab is not drawn anywhere; left alone.
+- Fresh reviewer (1 Dec 2026), G6-3 to G6-6 (Medium, fixed): four more late counts item 9 missed — the Board's duties
+  story (`hbStoryData` 'obligations'), the deal's Key terms map (`ovMapData`; the map lives in the old room's Key terms,
+  drawn only where that room still is), a party's history (`partyHistoryOf`), and the hand-over sheet's badge (server
+  `srvHoldingsOf` now says `held`/`waits`, `whItemHtml` reads On hold). Plus the sheet's Status column cut "Late since
+  27 Nov"; widened. f1385. Checked again, nothing more: every PATCH/PUT that can move a template's stream; the page's
+  three template stream choices (editor, library sheet, Revert).

@@ -6941,10 +6941,12 @@ const OV_MAP_TONES=[['var(--accent-fill)','var(--color-accent-100)','var(--accen
    pages never disagree about the same duty on the same day. */
 const OV_MAP_SOON_DAYS=21;
 /* A DUTY'S STATE ON TODAY: done, late, due within 21 days, or later. */
-function ovMapDutyState(o,today){
+function ovMapDutyState(o,today,c){
   if(o.status==='done') return 'g';
   const due=ovIsoDay(o.due); if(due==null||today==null) return 's';
-  if(due<today) return 'r';
+  /* a step held back by an earlier one, or a duty of a deal on hold, is not late (owner, 30 Nov 2026; obligationWaits,
+     the one question every late count asks — New-changes check G6-4): it waits, in steel */
+  if(due<today) return (c&&typeof obligationWaits==='function'&&obligationWaits(o,c))?'s':'r';
   return (due-today)<=OV_MAP_SOON_DAYS*OV_DAY_MS?'a':'s';
 }
 function ovMapWorst(list){ return list.some(x=>x.st==='r')?'r':list.some(x=>x.st==='a')?'a':list.some(x=>x.st==='s')?'s':'g'; }
@@ -6984,7 +6986,9 @@ function ovMapData(c){
   (Array.isArray(c.obligations)?c.obligations:[]).forEach(o=>{ if(!o) return;
     const side=o.party==='theirs'?'theirs':'ours';
     const amt=(typeof obligationAmount==='function')?obligationAmount(o):null;
-    duties[side].push({ id:o.id, t:String(o.desc||'').trim()||i18t('ov_tm_duty'), due:o.due||'', st:ovMapDutyState(o,today),
+    /* its deal on hold reads "On hold", never late nor "later" (owner, 30 Nov 2026) */
+    const held=o.status!=='done'&&typeof obligationOnHold==='function'&&!!obligationOnHold(o,c);
+    duties[side].push({ id:o.id, t:String(o.desc||'').trim()||i18t('ov_tm_duty'), due:o.due||'', st:held?'s':ovMapDutyState(o,today,c), ...(held?{held:true}:{}),
       cl:String(o.clause||'').trim(), amt:(amt!=null&&amt>0)?amt:0 }); });
   const ord={r:0,a:1,s:2,g:3};
   ['ours','theirs'].forEach(k=>duties[k].sort((a,b)=>ord[a.st]-ord[b.st]||String(a.due).localeCompare(String(b.due))));
@@ -7050,7 +7054,7 @@ function ovMapSvg(D){
   const any=ours.length+theirs.length>0;
   const ST_WORD={ g:'ov_map_t_g', a:'ov_map_t_a', r:'ov_map_t_r', s:'ov_map_t_s' };
   const motes=(list,pid,dur)=>list.map((x,i)=>{ const b=f1(-dur*i/list.length);
-    return `<circle r="5" class="ov-map-mote is-${x.st}" data-ov-duty="${esc(String(x.id||''))}"><title>${esc(x.t+' · '+i18t(ST_WORD[x.st]))}</title>`
+    return `<circle r="5" class="ov-map-mote is-${x.st}" data-ov-duty="${esc(String(x.id||''))}"><title>${esc(x.t+' · '+i18t(x.held?'ob_w_held':ST_WORD[x.st]))}</title>`
       +`<animateMotion dur="${dur}s" begin="${b}s" repeatCount="indefinite" calcMode="linear"><mpath href="#${pid}"/></animateMotion>`
       +`<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="${dur}s" begin="${b}s" repeatCount="indefinite"/></circle>`; }).join('');
   let s=`<svg class="ov-map-svg" viewBox="0 0 600 310" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${esc(i18t('ov_map_aria_duties',{ us:us.name, them:th.name, ours:ours.length, theirs:theirs.length, late }))}">`;
@@ -7107,7 +7111,7 @@ const OV_MAP_PILL={ g:'green', a:'amber', r:'ruby', s:'steel' };
 const OV_MAP_ST_WORD={ r:'ov_map_l_late', a:'ov_map_l_soon', s:'ov_map_l_later', g:'ov_map_done_h' };
 function ovMapDutyRow(x,D){
   const day=x.due?ovDay(x.due):i18t('ob_no_date');
-  const sub=[esc(i18t(OV_MAP_ST_WORD[x.st]||'ov_map_l_later')), x.cl?esc(x.cl):'',
+  const sub=[esc(i18t(x.held?'ob_w_held':(OV_MAP_ST_WORD[x.st]||'ov_map_l_later'))), x.cl?esc(x.cl):'',
     x.amt&&D&&D.money?`<span class="ov-map-amt">${esc(ovMapMoney(D,x.amt))}</span>`:''].filter(Boolean).join(' · ');
   return `<div class="ov-map-ob is-${x.st}" data-ov-duty="${esc(String(x.id||''))}"><span class="ov-map-tick" aria-hidden="true">${x.st==='g'?'✓':'○'}</span><div><span class="ov-map-obt" title="${esc(x.t)}">${esc(x.t)}</span><small>${sub}</small></div><span class="ov-map-obd">${esc(day)}</span></div>`;
 }

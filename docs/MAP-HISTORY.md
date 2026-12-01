@@ -42134,3 +42134,8 @@ Photographed at the three screens (the picture 1038 px wide, up from 190). Some 
   admin, out of a private stream, the server refused the whole list save, and the page showed the move and the revert
   anyway until a reload. The stream now stays (`tplStreamMoveShut` asked in `openTemplateVersions`), and the question
   before the revert says why. f1385.
+- OBLIGATIONS, fresh reviewer: four more late counts item 9 had not reached, each now asking the one question — the
+  Board's duties story (`hbStoryData` 'obligations': `obligationLateOf`), the deal's Key terms map (`ovMapData`: a held
+  deal's duty `held`, steel, worded `ob_w_held`; `ovMapDutyState(o,today,c)` a waiting step never 'r'), the party's
+  history (`partyHistoryOf`: `obligationWaits`), and the hand-over sheet (server `srvHoldingsOf` sends `held`/`waits`,
+  `whItemHtml` badges On hold). The sheet's Status column widened (130 → 160px) so "Late since 27 Nov" is never cut. f1385.

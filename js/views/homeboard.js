@@ -7329,7 +7329,9 @@ function hbStoryData(sid, lens){
     const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const today = hbToday(), soon = (() => { const d = new Date(today + 'T00:00:00'); d.setMonth(d.getMonth() + 3); return iso(d); })();
     const duties = []; live.forEach(c => (Array.isArray(c.obligations) ? c.obligations : []).forEach(o => { if (_hbObOpen(o)) duties.push({ c, o, due: _hbObDue(o) }); }));
-    const late = duties.filter(d => d.due && d.due < today), coming = duties.filter(d => d.due && d.due >= today && d.due <= soon);
+    /* late is late now: a step held back by an earlier one, or a duty of a deal on hold, is not (obligationLateOf, the one
+       question every late count asks; owner, 30 Nov 2026 — New-changes check G6-3) */
+    const late = duties.filter(d => d.due && d.due < today && (typeof obligationLateOf === 'function' ? obligationLateOf(d.o, d.c) : true)), coming = duties.filter(d => d.due && d.due >= today && d.due <= soon);
     const group = (list, keyOf) => { const m = new Map(); list.forEach(d => { const k = keyOf(d); const r = m.get(k) || { label: k, ids: [], n: 0 }; r.ids.push(d.c.id); r.n++; m.set(k, r); }); return [...m.values()]; };
     const who = d => String((d.o && d.o.assignee) || ((typeof contractOwnerName === 'function') ? contractOwnerName(d.c) : '') || i18t('hb_sy_nobody'));
     ch('c1', { pic: 'ring', split: { by: 'overdue' }, measure: 'count' }, live);

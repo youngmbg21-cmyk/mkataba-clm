@@ -11,7 +11,7 @@
         admin, a version filed in another stream moved the template out of its private stream on the page; the server
         refused the whole save (403), so the page showed a move and a revert that never happened. Now the wording comes
         back and the stream stays, said in the question before the revert. */
-const { test } = require('node:test');
+const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -105,4 +105,101 @@ test('G6-2 control: an admin\'s revert brings the old version\'s stream back too
   const { t, asked } = await revert(true);
   assert.equal(t.folder, 'open');
   assert.doesNotMatch(asked, /Only an admin/);
+});
+
+/* ═══ FRESH REVIEWER (1 Dec 2026): four more late counts item 9 did not reach ═══
+   G6-3 the Board's duties story ("Overdue duties, by counterparty", "… by who owns them", hbStoryData 'obligations');
+   G6-4 the Key terms map of the deal (ovMapData: a held deal's duty drawn and worded "Late", the arc red);
+   G6-5 the party's history ("late N times", partyHistoryOf → the arrival prep) counted a held deal's open duty;
+   G6-6 the hand-over sheet (whItemHtml over GET /api/users/:id/holdings) badged a held deal's duty "Late". */
+test('G6-3 the Board\'s duties story counts only what is late now (red before: the held deal\'s and the waiting step\'s duties)', () => {
+  const win = buildWorld({ obligations: true }).win;
+  win.todayISO = () => day(0); win.daysUntil = until;
+  const cs = [free(), held(), chain()];
+  win.state = { contracts: cs, settings: {}, view: 'dashboard' };
+  win.getContract = id => cs.find(c => c.id === id);
+  const body = fnSrc(R('js/views/homeboard.js'), 'hbStoryData');
+  const at = body.indexOf('const late = duties.filter');
+  assert.ok(at > 0, 'the story counts its late duties');
+  const stmt = body.slice(at, body.indexOf(', coming', at)) + ';';
+  win.__cs = cs;
+  const n = win.eval(`(()=>{ const today=todayISO(); const duties=[]; window.__cs.forEach(c=>c.obligations.forEach(o=>duties.push({ c, o, due:o.due }))); ${stmt} return late.map(d=>d.o.id).join(','); })()`);
+  assert.equal(n, 'f1,c1', 'the fuel and the first tranche only');
+});
+
+function ovMap(c){
+  const win = buildWorld({ contractView: true, obligations: true }).win;
+  win.todayISO = () => day(0); win.daysUntil = until;
+  win.state = { contracts: [c], settings: {}, view: 'dashboard' };
+  win.getContract = id => (id === c.id ? c : null);
+  win.contractParties = () => [{ id: 'p0', name: 'Us Ltd' }, { id: 'p1', name: c.counterparty }];
+  return win;
+}
+test('G6-4 the Key terms map reads a held deal\'s duties "On hold", never late (red before: Late, the arc red)', () => {
+  const c = held(), win = ovMap(c), D = win.ovMapData(c);
+  const all = D.duties.ours.concat(D.duties.theirs);
+  assert.ok(all.length === 2 && all.every(x => x.st !== 'r' && x.held), JSON.stringify(all));
+  assert.ok(D.parties.every(p => p.worst !== 'r'), 'no side drawn late');
+  const pane = String(win.ovMapPane(c, D, 'ours') || '');
+  assert.match(pane, /Pay the instalment[\s\S]*?<small>On hold/, 'the row says On hold');
+  assert.doesNotMatch(pane, /<small>Late/);
+  const svg = win.ovMapSvg(D);
+  assert.match(svg, /Pay the instalment · On hold/, 'the moving dot says On hold');
+  assert.doesNotMatch(svg, /· Late</);
+});
+test('G6-4 a step held back by an earlier one is not drawn late; the earlier one is (red before: both late)', () => {
+  const c = chain(), D = ovMap(c).ovMapData(c);
+  const st = Object.fromEntries(D.duties.ours.map(x => [x.id, x.st]));
+  assert.equal(st.c1, 'r'); assert.equal(st.c2, 's');
+});
+
+test('G6-5 the party\'s history does not count a held deal\'s open duty as late (red before: 1)', () => {
+  const win = buildWorld({ obligations: true }).win;
+  win.todayISO = () => day(0); win.daysUntil = until;
+  win.eval(R('js/views/customers.js'));
+  const h = held(); h.obligations.forEach(o => { o.party = 'theirs'; });
+  const now = { id: 'MK-N', name: 'New one', status: 'Draft', counterparty: 'Eldoret', metadata: {}, obligations: [] };
+  const free2 = { ...free(), id: 'MK-F2', counterparty: 'Eldoret' };
+  win.state = { contracts: [now, h, free2], settings: {}, view: 'dashboard' };
+  win.getContract = id => win.state.contracts.find(c => c.id === id);
+  win.cuBook = () => win.state.contracts;
+  const hist = win.partyHistoryOf(now);
+  assert.equal(hist.n, 2);
+  assert.equal(hist.late, 1, 'only the free deal\'s late delivery');
+});
+
+test('G6-6 the hand-over sheet badges a held deal\'s duty "On hold", not Late (red before: Late)', () => {
+  const S = R('js/views/settings.js');
+  const body = fnSrc(S, 'whItemHtml');
+  assert.match(body, /it\.kind === 'duty' && it\.held \? \['is-quiet', i18t\('ob_w_held'\)\]/, 'the badge asks the server\'s held');
+  assert.match(body, /const late = !it\.waits && it\.due/, 'a waiting step is not late');
+  const SRV = R('server/server.js').replace(/\/\*[\s\S]*?\*\//g, '');
+  const ho = fnSrc(SRV, 'srvHoldingsOf');
+  assert.match(ho, /const held = srvObligationOnHold\(c, o\), waits = held \|\| srvObligationBlocked\(c, o\);/);
+  assert.match(ho, /\.\.\.\(held \? \{ held: true \} : \{\}\), \.\.\.\(waits \? \{ waits: true \} : \{\}\)/);
+});
+
+describe('G6-6 on the server: the holdings say which duty is on hold or waits', () => {
+  let h, W;
+  before(async () => {
+    const { startHati, seedWorkspace } = require('./helpers');
+    h = await startHati({ HATI_AGENTS_AUTO: 'off' }); W = await seedWorkspace(h, { approvalRules: [] });
+    const U = W.users.unrestricted;
+    const c = await W.admin.json('/api/contracts/MK-A2'); const v = c._v; delete c._v;
+    c.obligations = [{ id: 'ob1', desc: 'Send the report', due: day(-3), party: 'us', assignee: U.name }];
+    c.hold = { at: new Date().toISOString(), by: 'Admin', why: 'In dispute' };
+    await W.admin.json('/api/contracts/MK-A2', { method: 'PUT', body: { contract: c, baseVersion: v } });
+    const b = await W.admin.json('/api/contracts/MK-B2'); const bv = b._v; delete b._v;
+    b.obligations = [{ id: 'b1', desc: 'First', due: day(-9), party: 'us', assignee: U.name },
+      { id: 'b2', desc: 'Second', due: day(-2), party: 'us', assignee: U.name, after: 'b1' }];
+    await W.admin.json('/api/contracts/MK-B2', { method: 'PUT', body: { contract: b, baseVersion: bv } });
+  });
+  after(async () => { if (h) await h.stop(); });
+  test('a held deal\'s duty is held, a step behind an earlier one waits, a free late one neither (red before: none marked)', async () => {
+    const H = await W.admin.json('/api/users/' + W.users.unrestricted.id + '/holdings');
+    const by = Object.fromEntries(H.items.filter(x => x.kind === 'duty').map(x => [x.ref, x]));
+    assert.ok(by['MK-A2:ob1'] && by['MK-A2:ob1'].held && by['MK-A2:ob1'].waits, JSON.stringify(H.items));
+    assert.ok(by['MK-B2:b2'] && !by['MK-B2:b2'].held && by['MK-B2:b2'].waits, JSON.stringify(by['MK-B2:b2']));
+    assert.ok(by['MK-B2:b1'] && !by['MK-B2:b1'].held && !by['MK-B2:b1'].waits, JSON.stringify(by['MK-B2:b1']));
+  });
 });
