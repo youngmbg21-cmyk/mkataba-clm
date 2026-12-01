@@ -4212,7 +4212,10 @@ function portalLandingTab(p){
      "Open the redlines" had to be guessed as "read the contract"). The first visit, and a visit with something new from
      us, open on Redlines — the paper with our changes marked; Where we are stays one tab away. A link that can only be
      read still opens on Where we are. */
-  const land=portalReadOnly()?'where':(p&&p.purpose==='sign')?'signing':'redlines';
+  /* ON A PHONE they still land on Where we are: their Redlines at a phone's width draws the changes but not the paper
+     (an open item for the owner, 1 Dec 2026), so the contract-first landing waits for that layout */
+  let phone=false; try{ phone=!!(window.matchMedia && window.matchMedia('screen and (max-width:767px)').matches); }catch(_){ phone=false; }
+  const land=portalReadOnly()||phone?'where':(p&&p.purpose==='sign')?'signing':'redlines';
   if(!st) return land;
   if(st.sig!==portalNewsSig(p)) return land;
   return PT_TABS.includes(st.tab)?st.tab:'redlines';

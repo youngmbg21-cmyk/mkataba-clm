@@ -115,9 +115,13 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
       codes: /\bCHG-\d+/.test((document.getElementById('pt-notes') || {}).innerText + ' ' + (document.getElementById('toast-root') || {}).innerText) }));
     check('3 · Counter opens our clause page with our trail and no Jambo; Save asks nothing, and their Notes has two rooms; no change code',
       /* RE-POINTED 22 Nov 2026 (P-44 review, as drawn: the rooms read "With Highland · Your team", the other side's first;
-         the drawer still lands on their own team's room, the 3 Oct ruling — 4 below writes there) */
+         since 1 Dec 2026 the drawer lands in the room shared with us; 4 below chooses their team's room first) */
       up && /Redlines/.test(trail) && !/Jambo/.test(trail) && open && D.tabs.length === 2 && D.tabs.some(t => /your team/i.test(t)) && !D.codes, { trail, D });
-    /* 4 · their team's note */
+    /* 4 · their team's note — RE-POINTED 1 Dec 2026 (beta test: their first note had gone to their own team, never to
+       us): the drawer now lands in the room shared with us, so a note for their team is written after choosing
+       "Your team only" */
+    await p.evaluate(() => { const b = [...document.querySelectorAll('#pt-notes [data-rl-np-room]')].find(x => /team only/i.test(x.textContent)); if (b) b.click(); });
+    await p.waitForTimeout(300);
     const ta = await p.$('#pt-notes .rl-np-in');
     if (ta){ await ta.fill('Sofia, I have countered at seven.'); await p.click('#pt-notes .rl-np-send, #pt-notes [data-rl-chat-send]'); await p.waitForTimeout(1500); }
     const mine = await p.evaluate(async t => { const r = await fetch('api/shares/' + t); const j = await r.json(); return (j.messages || []).map(m => m.side + ':' + m.body); }, tok);

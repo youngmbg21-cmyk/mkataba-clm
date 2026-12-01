@@ -22968,6 +22968,15 @@
   html.lg-out .pol-send:disabled{background:var(--surface-2);color:var(--color-quiet);cursor:default}
   html.lg-out .pol-send.is-waiting{background:var(--surface-2);color:var(--color-quiet)}
   html.lg-out .pol-ft-say.is-why{color:var(--st-amber-fg)}
+  /* ON A PHONE THE FOOT WRAPS (beta test, 1 Dec 2026: Ask {org} a question made the row 114px wider than a phone): the line
+     takes its own row, the three presses the next; nothing leaves the side */
+  @media screen and (max-width:767px){
+    html.lg-out #pw-page[data-pt-tab="redlines"] .pw-mount > .pol-foot{flex-wrap:wrap;row-gap:8px;padding:8px 16px}
+    html.lg-out .pol-foot .pol-ft-say{flex:1 1 100%}
+    /* …and the changes panel is never wider than the phone (its 493px made Redlines 114px wider than the screen; unseen
+       while their link landed on Where we are) */
+    html.lg-out #pw-page{--pol-side-w:min(493px, 100%)}
+  }
   /* P-44 REVIEW (22 Nov 2026), THEIR PAGE AS DRAWN — the bell on the black bar with its red count; ONE right panel under
      the bar with Alerts · Notes as tabs, its x, no scrim (the page stays lit); the alerts' chips, bar and rows with their
      own button */
