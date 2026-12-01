@@ -24149,3 +24149,10 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## New-changes check G1, 1 Dec 2026 (names and the list: #1100, #1102, #1158; auto pilot)
+- Fixed (Serious, who must not see): since the page shows a link-spelled contract name as words (#1100), a line the page writes — Share the calendar's — carried a code-named deal's real name in words ("Acquisition of Falcon"), and the email mask only knew the stored spelling ("Acquisition%20of%20Falcon"), so a colleague outside the deal's list was mailed its real name. The code-name wall now knows both spellings, for every reply and every email. f1360 (1).
+- Fixed (Medium): the search box could not find a link-spelled contract by the words on the screen ("harbour cranes" only matched by luck of one word) and its results said "Harbour%20Cranes%20Lease". It is indexed and said as words now; the stored spelling still finds it; the index is read again once. f1360 (2).
+- Fixed (Small): the other side's status page and the name every letter to them calls the deal said the link spelling; words now (srvTheirNameOf). f1360 (3).
+- Fixed (Small): the phone's Contracts list still put the party before the contract number; it now reads "MK-177 · Mkataba Logistics", as the computer's does since #1158. f1361.
+- Left as #1100 left it: Jambo's own answers may repeat a stored link spelling he read; not proved without a model.

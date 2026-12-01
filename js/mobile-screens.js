@@ -399,7 +399,7 @@ function mContractsHtml(){
             <span style="flex:1;min-width:0;font-size:16px;font-weight:var(--w-strong);line-height:1.3">${mEsc(c.name||(window.contractRef?contractRef(c):c.id))}</span>
             ${mPill(c)}
           </span>
-          <span class="m-row-sub">${mEsc((typeof cParty==='function'?cParty(c):c.counterparty)||i18t('home_no_counterparty_yet'))}${window.refHtml?' · '+refHtml(c):''}</span>
+          <span class="m-row-sub">${window.refHtml?refHtml(c)+' · ':''}${mEsc((typeof cParty==='function'?cParty(c):c.counterparty)||i18t('home_no_counterparty_yet'))}</span>
           <span style="display:flex;gap:10px;margin-top:5px;font-size:var(--t-card)">
             <span style="font-weight:var(--w-strong)">${mEsc(mMoney(c))}</span>
             ${''/* ROUND 6: no date, no dash */}${(e=>e&&e!=='\u2014'?`<span style="color:var(--color-neutral-600)">${mEsc(e)}</span>`:'')(mExpiry(c))}
