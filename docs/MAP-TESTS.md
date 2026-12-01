@@ -1470,6 +1470,21 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
   server, GET /api/users/:id/holdings) leave held deals' duties and held-back steps out of "late" (OBLIGATIONS, item 9).
 ## RISKS TO LOOK AT — new-changes check G2 (1 Dec 2026)
 - f1365 (G2-1 `stkGroupHtml` foot: Redlined/Agreed, no Undo for met points, Undo only the person-reviewed ids; G2-2 `pd2StdRedlineOf` asks only pending/accepted redlines; G2-3 the dock paints Redlined steel + hollow ring, Agreed green, on both cards); with f1342, f1344, f1005, f1037, f1241.
+## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS — one sentence, one press (1 Dec 2026)
+- f1388 (1–3, 5): a drafting sentence opens the one form from any Jambo box (`jamboDraftGo`, intelAsk `draftAsk`), a Viewer
+  the wall; KSh/shillings read as KES; Jambo reads the stream (`draftStreamFor`: words, party, paper, only one; two alike;
+  no access named; private never; the party's name says who); Filed in and Who else under the other company; a freight
+  paper's plan is a service. Browser: one-sheet-as-drawn-verify 11/12, new-agreement-verify 8b (re-pointed).
+## LOOKS: TOKENS, TYPE, BUTTONS, DIALOGS, POP-UPS — an owed box is amber, every box a hint (1 Dec 2026)
+- f1388 (4): the four drawn sheets mark what their main button refuses (`data-need`, `needAny`), date faces `data-ph`,
+  hintless boxes only shrink (`test/hint-known.json` via `test/hint-scan.js`); f754 1c re-pointed (data-ph allowed).
+## THE SHELL — RAIL, BAR, PANELS — a short answer, then the presses (1 Dec 2026)
+- f1388 (6): deliver_answer offers `doors`/`next`, each door checked as a goto (another stream's contract no door), three
+  at most, a label or none; `AI_PRESSES_RULE` word for word both hosts; `jamboTurnHtml` draws the first black, chips ask.
+  f927 and f962/f1248 (rule order) re-pointed.
+## Tests built on the host's own day (1 Dec 2026)
+- `wsDay(n)` in test/helpers.js: the workspace's day (AI_DAY_TZ). f216, f667, f1105, f1316, f1317 build their dates with
+  it (red every evening after 21:00 UTC since FE19-1).
 ## COPILOT READS A CONTRACT ON ARRIVAL, AND FILLS ITS BLANKS — Read again (new-changes check G4, 1 Dec 2026)
 - f1375 (new; 5 of 5 red on origin/main 1a7ddae11): (1) a Read again asks `fresh` (the brief too) and the clause read; a plain read forces nothing; (2) the Read again card lapses once any read lands (`pd2AgainStamp`); (3) the read line says a read on request (`pd2ReadSayKey`, `pd2_read_again_asked` both books; triageRun stamps `again`); (4) c.readPlan has one writer (readPlanSet, `{ clear }`); (5) the grey link says why. Re-pointed f1356 (1)(3), f1195 (2), f1008 (7).
 - f1376 (new; 4 of 4 red on claude/newcheck-g4 c82ff094a): `pd2PlanRead` asks `pd2PlanMay` where the read starts (signed → `ro_signed_no_again`, Viewer → `viewer_reads_only`, nothing read, no plan written); `readOnce {again}` refuses a signed paper, a first read of a signed upload untouched; both books.
