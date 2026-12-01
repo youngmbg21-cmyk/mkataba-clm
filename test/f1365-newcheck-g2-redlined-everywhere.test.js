@@ -38,7 +38,7 @@ test('f1365 G2-1 a group met only by our redline says Redlined, never "All revie
 });
 test('f1365 G2-1 every point agreed by both sides: the foot says Agreed with the green ring', () => {
   const h = group([pt('a', { met: true, agreed: true }), pt('b', { met: true, agreed: true })]);
-  assert.match(h, /stk-mk is-done"><i class="stk-ring is-on"[^>]*><\/i>Agreed/);
+  assert.match(h, /stk-mk is-done is-agreed"><i class="stk-ring is-on"[^>]*><\/i>Agreed/);
   assert.doesNotMatch(h, /All reviewed|data-stk-unreview-all/);
 });
 test('f1365 G2-1 reviewed by a person and met by a redline: All reviewed, Undo takes back only the reviewed one', () => {
@@ -67,4 +67,24 @@ test('f1365 G2-2 a turned-down first redline does not hide the pending second on
   assert.equal((stdCheck()(c2)(v) || {}).id, 'p2');
   /* only a turned-down one: nothing meets it */
   assert.equal(stdCheck()({ changes: [c.changes[0]] })(v), null);
+});
+
+/* G2-3 (fresh reviewer, 1 Dec 2026) THE CLAUSES TAB NEVER PAINTED #1141's LOOK: in the dock the quiet marquee rules hide
+   every mark's ring and grey its word, so "Redlined" (hollow ring, steel) and "Agreed" (green ring) drew as plain grey
+   words on the one-point card and the group's foot alike. Won by scope after the quiet rules; Reviewed by stays quiet. */
+test('f1365 G2-3 the dock paints Redlined steel with its hollow ring and Agreed green, on both cards', () => {
+  const H = R('index.html');
+  const D = 'html.lg-new #ig-dock .pd-th .doc-th-row .stk-card.is-mq';
+  const hide = H.indexOf(D + ' .stk-mk .stk-ring{display:none}');
+  assert.ok(hide >= 0, 'the quiet rule this fight is with');
+  const show = H.indexOf(D + ' .stk-mks .stk-mk.is-done:is(.is-red, .is-agreed) .stk-ring{display:inline-block}');
+  assert.ok(show > hide, 'the ring comes back for a met mark, after (and more specific than) the rule hiding it');
+  assert.ok(H.indexOf(D + ' .stk-mks .stk-mk.is-done.is-red{color:var(--st-steel-fg)}') > hide, 'Redlined in steel');
+  assert.ok(H.indexOf(D + ' .stk-mks .stk-mk.is-done.is-agreed{color:var(--st-green-fg)}') > hide, 'Agreed in green');
+  assert.ok(H.includes('.pd-th .stk-mk.is-done.is-red .stk-ring{border-color:var(--st-steel-dot)}'), 'the hollow ring is steel-edged');
+  /* the marks carry the class on both cards */
+  assert.match(fn(BD, 'stkCardHtml'), /p\.done\.agreed \? ' is-agreed' : ' is-red'/);
+  assert.match(fn(BD, 'stkGroupHtml'), /agreed \? ' is-agreed' : ' is-red'/);
+  const one = group([pt('a', { met: true, agreed: false }), pt('b', { met: true, agreed: false })]);
+  assert.match(one, /class="stk-mk is-done is-red"/);
 });

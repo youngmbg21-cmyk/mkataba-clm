@@ -1460,4 +1460,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - f1358: holdings and handover admin-only; a Viewer/self/nobody refused; the stream wall; a forged item ignored; trails; the sheet as drawn; Remove asks first.
 
 ## RISKS TO LOOK AT — new-changes check G2 (1 Dec 2026)
-- f1365 (G2-1 `stkGroupHtml` foot: Redlined/Agreed, no Undo for met points, Undo only the person-reviewed ids; G2-2 `pd2StdRedlineOf` asks only pending/accepted redlines); with f1342, f1344, f1005, f1037, f1241.
+- f1365 (G2-1 `stkGroupHtml` foot: Redlined/Agreed, no Undo for met points, Undo only the person-reviewed ids; G2-2 `pd2StdRedlineOf` asks only pending/accepted redlines; G2-3 the dock paints Redlined steel + hollow ring, Agreed green, on both cards); with f1342, f1344, f1005, f1037, f1241.

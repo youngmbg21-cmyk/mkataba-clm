@@ -507,7 +507,7 @@ function stkCardHtml(c, p, i, redWhy){
   const markWhy = stkReviewWhy(), busy = !!_stk.marking[p.key];
   const dis = why => why ? ` disabled aria-disabled="true" title="${_bdE(why)}"` : '';
   /* REDLINED IS NOT AGREED (owner, 30 Nov 2026): the words the papers' notes say — Redlined while it is our redline, Agreed once both sides agreed */
-  const mark = (p.done && p.done.met) ? `<span class="stk-mk is-done${p.done.agreed ? '' : ' is-red'}"><i class="stk-ring${p.done.agreed ? ' is-on' : ''}" aria-hidden="true"></i>${_bdE(i18t(p.done.agreed ? 'pd2_rn_bd_agreed' : 'pd2_rn_bd_red'))}</span>`
+  const mark = (p.done && p.done.met) ? `<span class="stk-mk is-done${p.done.agreed ? ' is-agreed' : ' is-red'}"><i class="stk-ring${p.done.agreed ? ' is-on' : ''}" aria-hidden="true"></i>${_bdE(i18t(p.done.agreed ? 'pd2_rn_bd_agreed' : 'pd2_rn_bd_red'))}</span>`
     : p.done
     ? `<span class="stk-mk is-done"><i class="stk-ring is-on" aria-hidden="true"></i>${_bdE(i18t('stk_reviewed_by', { who: String(p.done.name || '').trim().split(/\s+/)[0] || i18t('stk_someone') }))}</span><button type="button" class="stk-a stk-undo" data-stk-unreview="${i}"${dis(markWhy)}${busy ? ' disabled' : ''}>${_bdE(i18t('stk_review_undo'))}</button>`
     : `<button type="button" class="stk-a stk-mk" data-stk-review="${i}"${dis(markWhy)}${busy ? ' disabled' : ''}><i class="stk-ring" aria-hidden="true"></i>${_bdE(i18t('stk_mark_reviewed'))}</button>`;
@@ -553,7 +553,7 @@ function stkGroupHtml(c, ids, shown, redWhy){
   const mark = open.length
     ? `<button type="button" class="stk-a stk-mk" data-stk-review-all="${open.join(',')}"${dis(markWhy)}${busy ? ' disabled' : ''}><i class="stk-ring" aria-hidden="true"></i>${_bdE(i18t('stk_mark_all'))}</button>`
     : !byHand.length
-    ? `<span class="stk-mk is-done${agreed ? '' : ' is-red'}"><i class="stk-ring${agreed ? ' is-on' : ''}" aria-hidden="true"></i>${_bdE(i18t(agreed ? 'pd2_rn_bd_agreed' : 'pd2_rn_bd_red'))}</span>`
+    ? `<span class="stk-mk is-done${agreed ? ' is-agreed' : ' is-red'}"><i class="stk-ring${agreed ? ' is-on' : ''}" aria-hidden="true"></i>${_bdE(i18t(agreed ? 'pd2_rn_bd_agreed' : 'pd2_rn_bd_red'))}</span>`
     : `<span class="stk-mk is-done"><i class="stk-ring is-on" aria-hidden="true"></i>${_bdE(i18t('stk_all_reviewed'))}</span><button type="button" class="stk-a stk-undo" data-stk-unreview-all="${byHand.join(',')}"${dis(markWhy)}${busy ? ' disabled' : ''}>${_bdE(i18t('stk_review_undo'))}</button>`;
   return `<div class="stk-line stk-card is-mq stk-group is-${worst}${open.length ? '' : ' is-done'}" data-stk-keys="${_bdE(ps.map(p => p.key).join(' '))}">
     <p class="stk-st stk-ghead"><b class="stk-watch">${_bdE(i18t('stk_watch_h'))}</b> · ${_bdE(i18tn('stk_watch_n', ps.length, { n: ps.length }))}</p>
