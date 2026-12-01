@@ -24210,3 +24210,6 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Handbook 7.1, 7.2 and 7.3 say who may take a copy, in both books.
 ## Fixed (1 Dec 2026, owner's photo: History open, then Your account — "the pages consume each other")
 - Fixed: a Settings drawer (Your account from the avatar, and every other settings drawer) opened while a page stood in the middle (History, Duties, Key terms, Where the deal stands…) was half hidden under that page. Root cause: the rule that lifts pop-ups over the open drawer lifted the whole pop-up layer, pages included. Now only a pop-up is lifted; a page stays under the drawer and is still there when the drawer closes. f1386.
+
+## Built (1 Dec 2026, owner: "the buttons are never squeezed … why doesn't HaTi have that?" — "Yes, build it and merge")
+- Fixed: the Dossier's tab row (and the editor's copy) pressed five tabs into a narrow panel (about 62px each, words touching) — the row had a rule to share the width but none for when it ran out. Each tab now keeps comfortable room; what does not fit folds into "More ▾" (Editor and Plan first, never the open tab nor the first), its menu presses the tab itself, and a wider panel brings them back in their own order. f1387; f1224 re-pointed.
