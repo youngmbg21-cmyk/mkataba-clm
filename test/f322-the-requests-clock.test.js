@@ -143,10 +143,11 @@ describe('f322 (3) the promise is a promise, never a prediction', () => {
   });
   test('3f the median is over what actually FINISHED this month, and refuses to be one', () => {
     const w = world([]);
-    const one = [REQ({ id:'a', status:'done', createdAt: ago(2880), decidedAt: ago(1440) })];
+    /* finished NOW, so always this month — a day ago was last month on the 1st (1 Dec 2026) */
+    const one = [REQ({ id:'a', status:'done', createdAt: ago(1440), decidedAt: ago(0) })];
     assert.equal(w.intakeMedianDays(one), null, 'a middle value of one is a number dressed as a statistic');
     assert.equal(w.IK_MEDIAN_MIN, 2);
-    const two = one.concat([REQ({ id:'b', status:'done', createdAt: ago(2880), decidedAt: ago(1440) })]);
+    const two = one.concat([REQ({ id:'b', status:'done', createdAt: ago(1440), decidedAt: ago(0) })]);
     assert.equal(w.intakeMedianDays(two), 1);
     const open = [REQ({ id:'c', createdAt: ago(99999) }), REQ({ id:'d', createdAt: ago(99999) })];
     assert.equal(w.intakeMedianDays(open), null, 'nothing has finished');

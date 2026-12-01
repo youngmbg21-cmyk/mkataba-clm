@@ -21723,7 +21723,7 @@ function srvHoldingsOf(target, reader) {
     }
     if (!mine.length) continue;
     if (!hoScopeSees(scope, c.folder)) { hidden += mine.length; continue; }
-    for (const m of mine) out.push(Object.assign({ cid: String(c.id), no: contractRef(c), name: c.name || '', folder: c.folder || null }, m));
+    for (const m of mine) out.push(Object.assign({ cid: String(c.id), no: contractRef(c), name: c.name ? mailNameDecoded(c.name) : '', folder: c.folder || null }, m));
   }
   const st = getSetting('appSettings') || {};
   for (const r of (Array.isArray(st.approvalRules) ? st.approvalRules : [])) {

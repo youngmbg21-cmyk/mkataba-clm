@@ -57,6 +57,14 @@ describe('f1362 — the streamed answer keeps the code name; files and alerts sa
     assert.match(r.text, /Harbour Cranes Lease/);
   });
 
+  test('(2b) Hand over their work lists a link-spelled contract in words', async () => {
+    const me = (await W.admin.json('/api/bootstrap')).me;
+    const H2 = await W.admin.json('/api/users/' + me.id + '/holdings');
+    const it = (H2.items || []).find(x => x.kind === 'contract' && x.ref === 'LNK-2');
+    assert.ok(it, 'the contract they hold: ' + JSON.stringify(H2).slice(0, 300));
+    assert.equal(it.name, 'Harbour Cranes Lease');
+  });
+
   test('(3) the phone\'s alert names the contract in words', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'server/server.js'), 'utf8');
     const a = src.indexOf('function pushAbout(c)');
