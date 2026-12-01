@@ -5204,7 +5204,7 @@ function pdOgBoxHtml(c, f){
     if (f.pay) return `<button type="button" class="pd-go ds-go" data-pd-og-pay="${E(c.id)}">${E(_pdT('bs_pay_edit'))}</button>`;
     if (f.key === 'value') return `<input type="text" inputmode="numeric" class="${PD_OG_INP}" data-kt="value" value="" placeholder="${E(_pdT('og_ph_value'))}" aria-label="${E(f.label)}">`
       + `<label class="pd-og-nm"><input type="checkbox" data-kt="nonmonetary"${c.valueType === 'none' ? ' checked' : ''}> ${E(_pdT('og_no_money'))}</label>`;
-    if (f.key === 'effDate') return `<input type="date" class="${PD_OG_INP}" data-kt="effDate" value="" aria-label="${E(f.label)}">`;
+    if (f.key === 'effDate') return `<input type="date" class="${PD_OG_INP} need-empty" data-need="1" data-kt="effDate" value="" data-ph="${E(_pdT('hint_eff_date'))}" aria-label="${E(f.label)}">`;
     return `<input type="text" class="${PD_OG_INP}" data-kt="${E(f.key)}" value="" placeholder=" " aria-label="${E(f.label)}">`;
   }
   if (f.kind === 'nda'){
@@ -8917,6 +8917,9 @@ function pd2ReadOwed(c){ return !!c && !!c.readFirst && !!(typeof window !== 'un
 function pd2PlanFirst(c){ return !!c && pd2ReadOwed(c) && !pd2ReadBusy(c) && pd2PlanTabOn(c); }
 /* HaTi's usual questions for a kind of contract, when no plan of the same kind was kept before (no AI, both books) */
 const PD2_PLAN_USUAL = [['nda', /\b(?:nda|non[- ]?disclosure|confidential)/], ['supply', /supply|procure|purchas|raw material|vendor|supplier/],
+  /* FREIGHT, TRANSPORT AND STORAGE ARE A SERVICE WE BUY (fix, 1 Dec 2026): "Freight & Distribution Agreement" read as
+     a sale through its "distribution" and was offered "When and how are we paid?" — read first as a service */
+  ['service', /freight|logistic|transport|carrier|haul|courier|warehous|storage/],
   ['sales', /sale|distribut|resell|listing|retail|trade/], ['employ', /employ|staff|hire|contractor agreement/], ['lease', /lease|rent|tenan|premises/],
   ['service', /service|consult|saas|software|licen[cs]e|subscription/]];
 function pd2PlanUsual(c){

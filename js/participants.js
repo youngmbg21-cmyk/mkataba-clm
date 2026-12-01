@@ -963,9 +963,10 @@ function _pcSheet(v){
     return { id: 'pc-form', attr: 'data-pc-step="1"', title: head, steps, jambo: _pc.jambo ? i18t('pc_jambo_filled') : '',
       sub: newOne ? '' : i18t('pc_edit_sub', { party: short }),
       rows: [
-        { k: i18t('ppl_name'), id: 'pc-name', value: d.name, max: 120, from: f('name') },
-        { k: i18t('ppl_title_job'), id: 'pc-title', value: d.title, max: 80, from: f('title') },
-        { k: i18t('ppl_email'), id: 'pc-email', type: 'email', value: d.email, max: 160, from: f('email') },
+        /* a name OR an email is needed (pc_need): both amber while both are empty, an example in each (item 2) */
+        { k: i18t('ppl_name'), id: 'pc-name', value: d.name, max: 120, from: f('name'), ph: i18t('hint_person_name'), needAny: 'pc' },
+        { k: i18t('ppl_title_job'), id: 'pc-title', value: d.title, max: 80, from: f('title'), ph: i18t('hint_job_title') },
+        { k: i18t('ppl_email'), id: 'pc-email', type: 'email', value: d.email, max: 160, from: f('email'), ph: i18t('hint_email'), needAny: 'pc' },
         { k: i18t('ppl_phone'), id: 'pc-phone', type: 'tel', value: d.phone, max: 40, ph: i18t('pc_phone_ph'), from: f('phone') },
         { k: i18t('ppl_role'), id: 'pc-role', type: 'select', value: d.role, opts: PC_THEIR_ROLES.map(k => ({ v: k, t: participantRoleLabel(k) })), from: f('role') },
         { k: i18t('ppl_access'), id: 'pc-access', type: 'select', value: d.access, opts: PARTY_ACCESS.map(a => ({ v: a.k, t: a.label })) }],

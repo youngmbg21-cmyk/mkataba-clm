@@ -356,6 +356,15 @@ function needAttrs(f, value){
 function needMark(el){
   if (!el || !el.getAttribute) return;
   const k = el.getAttribute('data-need'); if (!k) return;
+  /* a group where one answer is enough (a name OR an email): amber on all while all are empty */
+  const g = el.getAttribute('data-need-any');
+  if (g && el.ownerDocument){
+    const all = [...el.ownerDocument.querySelectorAll('[data-need-any="' + g.replace(/["\\]/g, '') + '"]')];
+    const none = all.every(x => needIsEmpty(x.getAttribute('data-need') || '1', x.value));
+    all.forEach(x => { x.classList.toggle('need-empty', none); x.removeAttribute('data-need-on'); });
+    return;
+  }
+  el.removeAttribute('data-need-on');
   const e = needIsEmpty(k, el.value);
   el.classList.toggle('need-empty', e);
   const face = el.nextElementSibling;
@@ -1832,7 +1841,41 @@ function jamboTurnHtml(m, i, H, host){
   const seen = jamboTurnSeen(m);
   /* STAY ON THE ANSWER (owner, 20 Nov 2026): a place the answer named is a link under it, gone to on a press (jbGoPress) */
   const go = (m && m.goTo) ? `<div class="ig-go-said jb-go-said"><button type="button" class="ui-link" data-jb-go="${String(m.goTo).replace(/[^\w-]/g, '')}">${(typeof window.i18t === 'function' ? window.i18t('jb_go_there') : 'Take me there ›').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</button></div>` : '';
-  return `<div class="jb-turn" data-jb-turn="${i}" data-jb-born="${born}" data-jb-host="${host}"${seen ? ' data-jb-seen' : ''}>${inner}${go}${read}</div>`;
+  /* A SHORT ANSWER, THEN THE PRESSES (owner's pick "The Legora + Stripe way", 1 Dec 2026): a long answer folds after
+     three lines under Show more; under it, the doors it is acted on (aiPressesOf — the first black, the others grey,
+     each gone to only on a press through jbGoPress) and the questions to ask next as soft chips */
+  const P = m && m.presses;
+  const E = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const T = (k, d) => (typeof window.i18t === 'function' ? window.i18t(k) : d);
+  const press = P ? ((P.doors && P.doors.length ? `<div class="jb-press">${P.doors.map((d, k) => `<button type="button" class="ui-btn ui-btn-sm${k === 0 ? ' ui-btn-primary' : ''}" data-jb-go="${String(d.key).replace(/[^\w-]/g, '')}">${E(d.label)}</button>`).join('')}</div>` : '')
+    + (P.next && P.next.length ? `<div class="jb-next">${P.next.map(t => `<button type="button" class="jb-next-chip" data-jb-ask="${E(t)}">${E(t)}</button>`).join('')}</div>` : '')) : '';
+  const long = jamboTurnLong(m, born);
+  const body = long ? `<div class="jb-clip" data-jb-clip>${inner}</div><button type="button" class="ui-link jb-more" data-jb-more aria-expanded="false">${E(T('jb_show_more', 'Show more'))}</button>` : inner;
+  return `<div class="jb-turn${long ? ' is-long' : ''}" data-jb-turn="${i}" data-jb-born="${born}" data-jb-host="${host}"${seen ? ' data-jb-seen' : ''}>${body}${press}${go}${read}</div>`;
+}
+/* an answer long enough to fold: its words, not a lesson, a chart, a card that waits or a table (JB_LONG_CHARS) */
+var JB_LONG_CHARS = 360;
+function jamboTurnLong(m, born){
+  if (!m || m.role !== 'assistant' || m.lesson || m.act || m.compare || (m.blocks && m.blocks.length) || born === 'st') return false;
+  const words = String(m.text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return words.length > JB_LONG_CHARS;
+}
+/* Show more · Show less, and an Ask next chip asked through the box of the host it is drawn in */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._jbPressWired){
+  document._jbPressWired = true;
+  document.addEventListener('click', e => {
+    const more = e.target && e.target.closest ? e.target.closest('[data-jb-more]') : null;
+    if (more){ e.preventDefault(); const t = more.closest('.jb-turn'); if (!t) return;
+      const open = t.classList.toggle('is-open'); more.setAttribute('aria-expanded', String(open));
+      more.textContent = (typeof window.i18t === 'function') ? window.i18t(open ? 'jb_show_less' : 'jb_show_more') : (open ? 'Show less' : 'Show more'); return; }
+    const ask = e.target && e.target.closest ? e.target.closest('[data-jb-ask]') : null; if (!ask) return;
+    e.preventDefault(); e.stopPropagation();
+    const q = ask.getAttribute('data-jb-ask') || '', host = (ask.closest('.jb-turn') || {}).getAttribute ? ask.closest('.jb-turn').getAttribute('data-jb-host') : '';
+    if (!q) return;
+    if (host === 'ig' && typeof window.intelAsk === 'function') window.intelAsk(q, { typed: true });
+    else if (host === 'st' && typeof window.stJbAsk === 'function') window.stJbAsk(q);
+    else if (typeof window.aiAskWords === 'function') window.aiAskWords(q);
+  }, true);
 }
 /* true when this message has been drawn before; the first ask marks it */
 function jamboTurnSeen(m){
@@ -2124,7 +2167,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (typeof fn === 'function'){ e.preventDefault(); try { fn(); } catch (err){ if (typeof toast === 'function') toast((err && err.message) || String(err), 'err'); } }
   });
 }
-Object.assign(window,{jamboOverviewFiveHtml,JOV5_TONES,jov5Signed,jov5Money,jov5Open,jov5ShowList,jov5ContractRow,jamboThinkingHtml,JB_STATUS,JB_STILL_MS,JB_STEP_KEYS,jamboStatusWords,jamboStatusStill,jamboStatusBegin,jamboStatusSet,jamboStepSay,jamboStopOn,jamboStopGone,jamboStop,jamboStatusPatch,jamboDoorHtml,jamboFwdHtml,jamboTalkFwdHost,JT_FWD,jamboTalkLabelHtml, jamboHeadCtxOf, jamboHeadCtxHtml, jamboHeadCtxSync,jamboDoorSync,jamboBinHtml,jamboBinSync,jamboBinPress,jamboOverviewHtml,jamboOverviewOf,jamboAskOf,jamboHelloHtml,jamboConvo,jamboBornOf,jamboReadStamp,jamboTurnHtml,jamboTurnSeen,JB_TURN_HOSTS,jamboTurnsTake,jamboTurnsAfter,jamboPressKey,jamboForeignPress,JAMBO_LAND_GLYPH,jamboTalkTabInner,JT_BACK,jamboTalkHost,jamboTalkUp,jamboTalkLand,jamboTalkKey,jamboTalkShows,jamboScrollKeep,jamboScrollPut,jamboTalkOpen,jamboTalkClose, jamboTalkLeave,jamboTalkBack,jamboTrailHtml,jamboTalkTrailHtml});
+Object.assign(window,{jamboOverviewFiveHtml,JOV5_TONES,jov5Signed,jov5Money,jov5Open,jov5ShowList,jov5ContractRow,jamboThinkingHtml,JB_STATUS,JB_STILL_MS,JB_STEP_KEYS,jamboStatusWords,jamboStatusStill,jamboStatusBegin,jamboStatusSet,jamboStepSay,jamboStopOn,jamboStopGone,jamboStop,jamboStatusPatch,jamboDoorHtml,jamboFwdHtml,jamboTalkFwdHost,JT_FWD,jamboTalkLabelHtml, jamboHeadCtxOf, jamboHeadCtxHtml, jamboHeadCtxSync,jamboDoorSync,jamboBinHtml,jamboBinSync,jamboBinPress,jamboOverviewHtml,jamboOverviewOf,jamboAskOf,jamboHelloHtml,jamboConvo,jamboBornOf,jamboReadStamp,jamboTurnHtml, JB_LONG_CHARS, jamboTurnLong,jamboTurnSeen,JB_TURN_HOSTS,jamboTurnsTake,jamboTurnsAfter,jamboPressKey,jamboForeignPress,JAMBO_LAND_GLYPH,jamboTalkTabInner,JT_BACK,jamboTalkHost,jamboTalkUp,jamboTalkLand,jamboTalkKey,jamboTalkShows,jamboScrollKeep,jamboScrollPut,jamboTalkOpen,jamboTalkClose, jamboTalkLeave,jamboTalkBack,jamboTrailHtml,jamboTalkTrailHtml});
 
 /* ---- JAMBO'S SAY-CARD: HIS WORDS, IMPOSSIBLE TO MISS ----
    (The owner picked "Jambo's card", 26 Oct 2026, of the approver's "In plain
@@ -2475,11 +2518,14 @@ function _lgpT(k, v){ return (typeof i18t === 'function') ? i18t(k, v) : k; }
 function lgpRowHtml(r){
   const E = esc, id = r.id ? ` id="${E(r.id)}" name="${E(r.id)}"` : '', ph = r.ph ? ` placeholder="${E(r.ph)}"` : '';
   const max = r.max ? ` maxlength="${Number(r.max)}"` : '';
+  /* AN OWED BOX IS AMBER (owner, 1 Dec 2026, item 2, option A): `need` marks a box the sheet's main button refuses
+     without; `needAny` names a group where one answer is enough (a name OR an email) — amber while all are empty */
+  const nk = r.need || r.needAny ? ` data-need="1"${r.needAny ? ` data-need-any="${E(r.needAny)}"` : ''}${String(r.value == null ? '' : r.value).trim() ? '' : ' data-need-on="1"'}` : '';
   let ctl;
   if (r.type === 'select') ctl = `<select class="lgp-in"${id}>${(r.opts || []).map(o => `<option value="${E(o.v)}"${String(o.v) === String(r.value == null ? '' : r.value) ? ' selected' : ''}>${E(o.t)}</option>`).join('')}</select>`;
-  else if (r.type === 'area') ctl = `<textarea class="lgp-in is-area" rows="3"${id}${ph}${max}>${E(r.value || '')}</textarea>`;
+  else if (r.type === 'area') ctl = `<textarea class="lgp-in is-area" rows="3"${id}${ph}${max}${nk}>${E(r.value || '')}</textarea>`;
   else if (r.type === 'html') ctl = `<span class="lgp-in is-read">${r.valueHtml || ''}</span>`;
-  else ctl = `<input class="lgp-in" type="${E(r.type || 'text')}" autocomplete="off"${id}${ph}${max} value="${E(r.value == null ? '' : r.value)}">`;
+  else ctl = `<input class="lgp-in" type="${E(r.type || 'text')}" autocomplete="off"${id}${ph}${max}${nk} value="${E(r.value == null ? '' : r.value)}">`;
   const from = r.from ? `<span class="lgp-from">${E(_lgpT('lgp_from_words'))}</span>` : '';
   const q = r.quote && r.quote.words ? `<p class="lgp-quote">${E(r.quote.cite || '')}${r.quote.cite ? ': ' : ''}<q>${E(r.quote.words)}</q>${
     r.quote.use ? ` <button type="button" class="lgp-use" ${r.quote.use.attr || ''}>${E(r.quote.use.label)}</button>` : ''}</p>` : '';

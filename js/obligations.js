@@ -892,8 +892,8 @@ function openObligationForm(c, seed, opts){
         </span>${over&&opts.read?`<span class="dts-jb"><i class="dts-spark" aria-hidden="true"></i><span>${E(opts.readSay||'')}</span><button type="button" class="dts-use" data-of-use="${E(opts.read)}">${E(i18t('dts_use',{ w:obWhoseBtn(opts.read==='ours'?'us':opts.read==='theirs'?'them':'both') }))}</button></span>`:''}</span></div>
       ${''/* THE DESCRIPTION WRAPS (Young, 10 Aug 2026): an obligation read out of a clause is a sentence, so it is a
               text area. Ampersand FIRST, then the angle bracket. */}
-      ${line(i18t('ob_what_done'),`<textarea id="of-desc" rows="3" class="lgp-in is-area of-desc">${(seed.desc||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>`,{ tall:true })}
-      ${line(i18t('ob_due_date'),`<input id="of-due" type="date" class="lgp-in" value="${seed.due||''}"/>`)}
+      ${line(i18t('ob_what_done'),`<textarea id="of-desc" rows="3" class="lgp-in is-area of-desc${(seed.desc||'').trim()?'':' need-empty'}" data-need="1" placeholder="${E(i18t('hint_duty_desc'))}">${(seed.desc||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>`,{ tall:true })}
+      ${line(i18t('ob_due_date'),`<input id="of-due" type="date" class="lgp-in" data-ph="${E(i18t('hint_duty_due'))}" value="${seed.due||''}"/>`)}
       ${over&&opts.dueFrom?`<p class="dts-from" id="of-due-from">${E(opts.dueFrom)}</p>`:''}
       ${line(i18t('ob_recurring'),`<select id="of-recur" class="lgp-in">${OBLIG_RECUR.map(([k])=>`<option value="${k}" ${seed.recurring===k?'selected':''}>${E(obRecurLabel(k))}</option>`).join('')}</select>`)}
       ${''/* COMES AFTER: THE ONE DOOR ONTO THE ORDER (L-5). It offers its siblings and never itself; drawn only where

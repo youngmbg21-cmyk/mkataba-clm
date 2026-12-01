@@ -89,9 +89,11 @@ describe('f754 (1) our standard, named for the kind; an example in an owed box',
     assert.doesNotMatch(PD, /pdFillExample|PD_FF_EG_/);
     for (const l of ['en', 'sv']) { assert.ok(!('pd_ff_eg' in BOOKS[l]), 'pd_ff_eg ' + l); assert.ok(!('pd_ff_eg_num' in BOOKS[l]), 'pd_ff_eg_num ' + l); }
   });
-  test('1c a date face says "Pick a date" while empty — no caller\'s example (data-ph)', () => {
-    assert.match(CORE, /\$\{\(w\|\|i18t\('dp_pick'\)\)\.replace/);
-    assert.doesNotMatch(CORE, /data-ph/);
+  /* RE-POINTED 1 Dec 2026 (owner's yes to the drawing "Amber owed boxes", item 2 option A — every empty box a hint,
+     "e.g." examples in owed boxes; REVERSES the 18 Oct answer (5) "no e.g. example text"): an empty date face says the
+     caller's own words (data-ph, e.g. "Pick the day it takes effect"), else "Pick a date" */
+  test('1c a date face says its caller\'s words while empty (data-ph), else "Pick a date"', () => {
+    assert.match(CORE, /\$\{\(w\|\|inp\.getAttribute\('data-ph'\)\|\|i18t\('dp_pick'\)\)\.replace/);
     assert.match(CORE, /attributeFilter:\['disabled'\]/);
   });
 });
