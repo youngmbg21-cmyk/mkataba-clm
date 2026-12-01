@@ -21789,6 +21789,9 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
     }
     if (p.it.kind === 'rule') {
       const r = (Array.isArray(st.approvalRules) ? st.approvalRules : []).find(x => x && String(x.id) === p.it.ref && srvRuleNamesMember(x, t));
+      /* A RULE KEPT TO ONE STREAM GOES ONLY TO WHO CAN SEE IT (new-changes check G5-8, fresh reviewer): its contracts
+         would ask a person who can never open them, and the step could never be answered */
+      if (r && r.cond && r.cond.type === 'folder' && !inScope(folderScopeFor(u), String(r.cond.value || ''))) { refused.push({ kind: 'rule', ref: p.it.ref, why: `${u.name || u.email} cannot see that rule's stream` }); continue; }
       if (r) { r.approver = { kind: 'member', id: String(u.id), name: u.name || u.email || '' }; rulesMoved = true; moved.push({ kind: 'rule', ref: p.it.ref, to: u.name || u.email, toId: String(u.id) }); }
       continue;
     }

@@ -104,6 +104,19 @@ describe('f1380 group 5 on the server', () => {
     await W.admin.raw('/api/private-streams/sales', { method: 'PUT', body: { on: false, ids: [String(U().id)] } });
   });
 
+  /* G5-8 (fresh reviewer): an approval rule kept to one stream went to a colleague who cannot open that stream — its
+     contracts would then ask a person who can never see them, and the step could never be answered */
+  test('G5-8 a rule kept to one stream goes only to a colleague who can see that stream', async () => {
+    await W.admin.json('/api/settings', { method: 'PUT', body: { approvalRules: [
+      { id: 'rule-g58', order: 1, name: 'Sales deals', on: true, cond: { type: 'folder', value: H.FOLDER_B }, approver: { kind: 'member', id: String(U().id), name: U().name } }] } });
+    const r = await W.admin.raw('/api/users/' + U().id + '/handover', { method: 'POST', body: { items: [{ kind: 'rule', ref: 'rule-g58', to: W.users.restricted.id }] } });
+    const boot = await W.admin.json('/api/bootstrap');
+    const rule = (((boot.settings || {}).appSettings || boot.settings || {}).approvalRules || []).find(x => x.id === 'rule-g58');
+    assert.equal(String(rule.approver.id), String(U().id), 'Restricted Legal cannot see the sales stream, so the rule stays: ' + r.text);
+    assert.match(r.text, /cannot see that rule's stream/);
+    await W.admin.json('/api/settings', { method: 'PUT', body: { approvalRules: [] } });
+  });
+
   test('G5-6 made a Viewer: the duties of ours they watch are said, so the admin can hand them on', async () => {
     await plant('MK-G56', { obligations: [{ id: 'd1', desc: 'Send the quarterly stock report', party: 'us', due: day(40), status: 'open', assignee: W.users.novalues.name }] });
     const r = await W.admin.json('/api/users/' + W.users.novalues.id, { method: 'PATCH', body: { role: 'viewer' } });

@@ -24159,3 +24159,4 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 - Fixed: making someone a Viewer (or removing them) never said the duties of ours they still watch. Now said. f1380 G5-6.
 - Fixed: a price duty's "Next:" reminder date named the 7-days-before mail instead of the 60-days-ahead one, in all four places it is said. f1380 G5-7; f390 1g re-pointed.
 - Waiting for the owner: should "make Viewer" offer the handover first, as Remove does? Should the handover also hand on signer seats?
+- Fixed (fresh reviewer): an approval rule kept to one stream could be handed over to a colleague who cannot open that stream, so its contracts would wait on someone who can never see them. Now refused with the reason. f1380 G5-8.
