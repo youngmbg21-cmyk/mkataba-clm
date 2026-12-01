@@ -77,12 +77,13 @@ describe('f874 (2) the Board', () => {
 
 describe('f874 (3) Contracts', () => {
   const REG = R('js/views/register.js');
-  test('3a the company leads, "agreement · ref" under it; its column sorts by what it says', () => {
+  test('3a the company leads, "ref · agreement" under it; its column sorts by what it says', () => {
     /* RE-POINTED 10 Nov 2026 (owner: the company or counterparty name on top, "agreement type · number" the smaller
        line; reverses Part 8's title-over-party): the title leads only with no company yet, or where the party is a
        column of its own (regHomeWide). Negotiations keeps "party · agreement" (28 Oct 2026) */
     assert.match(REG, /\$\{coded\?regTitleOf\(c\):placeRows\?esc\(spreadOn\|\|!cpName\?regShortTitle\(c\):cpName\):\(neg&&insOn\)\?`\$\{esc\(cpName\)\}<span class="reg-t-dot"> · <\/span>\$\{esc\(regShortTitle\(c\)\)\}`:esc\(cpName\)\}/);
-    assert.match(REG, /<span class="reg-sub">\$\{placeRows\?`\$\{coded\?esc\(i18t\('igw_kept_list'\)\)\+' · ':cpName\?esc\(regShortTitle\(c\)\)\+' · ':''\}\$\{refLine\}\$\{regStageLineHtml\(c\)\}\$\{stageMove\}\$\{lives\}`/);
+    /* RE-POINTED 1 Dec 2026 (owner: "switch it so that the contract number comes first"): "ref · agreement" under the company */
+    assert.match(REG, /<span class="reg-sub">\$\{placeRows\?`\$\{refLine\}\$\{coded\?' · '\+esc\(i18t\('igw_kept_list'\)\):cpName\?' · '\+esc\(regShortTitle\(c\)\):''\}\$\{regStageLineHtml\(c\)\}\$\{stageMove\}\$\{lives\}`/);
     assert.match(REG, /title="\$\{placeRows\?`\$\{esc\(pyAll\|\|cpName\)\} · \$\{regTitleOf\(c\)\}`/, 'the hover names the company first');
     assert.match(REG, /const lead=x=>byName&&\(regHomeWide\(\)\|\|!x\.counterparty\)\?regShortTitle\(x\):\(x\.counterparty\|\|''\);/, 'the sort reads the company');
   });
