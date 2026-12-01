@@ -1082,7 +1082,8 @@ function lessonActRun(L, i){
     const id = L.cid;
     if (a.door === 'sign' && typeof pdSignOpen === 'function'){ pdSignOpen(id); return true; }
     if (a.door === 'redline' && typeof openRedlineWorkbench === 'function'){ openRedlineWorkbench(id); return true; }
-    if (a.door === 'duties' && typeof dutiesOpen === 'function'){ dutiesOpen(id); return true; }
+    /* from Jambo's panel on any page: the one door "from another page" (dutiesGo: the paper first, then its Duties page; NC3-2) */
+    if (a.door === 'duties' && typeof dutiesGo === 'function'){ return dutiesGo(id) !== false; }
     if (typeof roomHomeLand === 'function'){ roomHomeLand(id, { open: true }); return true; }
     return false;
   }

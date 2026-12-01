@@ -24156,3 +24156,4 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 - Fixed NC3-3: the arrow keys in the big picture got stuck one press past the first or last step.
 - Fixed NC3-4: a highlight on the drafts pictures accepted any word and lit nothing; their names are now checked and light in English and Swedish.
 Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1248, f1283, f1284, f1287, f1288, f1290, f1295, f1296, f1189, f965, f1122, f1184, f1187, f1285, f707 green; lint 0 errors.
+- Fixed NC3-2 (fresh review, G3 ship): the walk's "Open its duties" and the "/" handover's Duties, pressed from Jambo's panel on another page, opened the Duties page without landing on the contract first; both now use the "from another page" door (`dutiesGo`: the paper first, then its Duties; an id the reader may not see opens nothing). f1370 NC3-2 re-pointed.

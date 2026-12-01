@@ -58,8 +58,12 @@ test('NC3-2 the Duties door takes a contract or its id (the walk\'s button and t
   assert.equal(win.dutiesOpen('nope'), false, 'an unknown id opens nothing');
   assert.equal(opened.length, 2);
   /* both callers that hand an id */
-  assert.match(R('js/lesson.js'), /a\.door === 'duties' && typeof dutiesOpen === 'function'\)\{ dutiesOpen\(id\)/);
-  assert.match(R('js/copilotacts.js'), /window\.dutiesOpen\(c\.id\)/);
+  /* both callers that hand an id, from Jambo's panel on any page: the "from another page" door, the paper first
+     (dutiesGo reads the id through getContract, so an id the reader may not see opens nothing) */
+  assert.match(R('js/lesson.js'), /a\.door === 'duties' && typeof dutiesGo === 'function'\)\{ return dutiesGo\(id\) !== false; \}/);
+  assert.match(R('js/copilotacts.js'), /go === 'duties' && c\)\{ if \(typeof window\.dutiesGo === 'function'\) window\.dutiesGo\(c\.id\)/);
+  const O = R('js/obligations.js'), go = (O.match(/function dutiesGo\(cid\)\{[\s\S]*?\n\}/) || [''])[0];
+  assert.match(go, /getContract\(cid\) : null; if\(!c\) return false;/, 'an unknown or walled id opens nothing');
 });
 
 test('NC3-3 ← → stop at the ends: one press back from past the last is the step before it', () => {

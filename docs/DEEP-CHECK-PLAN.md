@@ -1084,3 +1084,4 @@ Deep Check: decided by Claude's recommendation, for the owner to check: nothing 
 Deep Check: waiting for the owner's decision: the big picture is a pop-up without the wave ribbon (EVERY POP-UP CARRIES THE RIBBON); the owner's pick ("the Stripe way") drew it without one, so it is left as drawn — say if it should carry it.
 Not proved: a Handbook picture file that is missing would show as a broken image in the big card (the walk card hides one); every picture named today exists, so nothing shows it.
 Nothing visible changed, so no photos.
+Fresh review (ship): NC3-2's two callers now use `dutiesGo` (the paper first, then Duties; a walled or unknown id opens nothing) — the documented door from another page. Every `data-top-overlay` layer is removed on close (date picker, questions, duty sheet, menus, big picture), so the page-from-a-page Esc cannot be left standing aside; no browser check presses Esc over such a layer expecting the page to go back.
