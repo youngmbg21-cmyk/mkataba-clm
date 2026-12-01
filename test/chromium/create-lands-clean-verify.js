@@ -151,6 +151,12 @@ const pastFirstWords = async page => {
     /* ===== 5. IN STILL OWED'S GRID, AN OWED DATE IS AMBER TOO ===== */
     /* RE-POINTED 28 Oct 2026 (owner picked "Fill in the contract"): the owed boxes stand in the form the Dossier's one
        Fill in door opens (pdFillOpen), not on the Dossier */
+    /* RE-POINTED 1 Dec 2026 (#1175, owner: "never skip a process"): a new agreement is read before it is filled in, so the
+       one Fill in door opens once Jambo's read stands — stored as the arrival reading with a step that answered
+       (contractReadDone), as the read leaves it; the question (every owed date wears its neighbours' amber) is unchanged */
+    await page.evaluate(async () => { const c = pdContract(); if (!c) return;
+      c.triage = { at: new Date().toISOString(), by: 'Jambo', steps: { brief: { ok: true } } };
+      persist(c); if (typeof flushSaves === 'function') await flushSaves(); });
     await page.evaluate(() => { const c = pdContract(); if (c) pdFillOpen(c.id); });
     await waitFor(page, () => !!document.querySelector('#pd-og .pd-og-row.is-amb .dp-face'), 5000);
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): an owed box is marked by an amber EDGE on a clear box,

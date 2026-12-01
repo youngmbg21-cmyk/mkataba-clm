@@ -200,8 +200,11 @@ const DOC = ['WAREHOUSING AND TRANSPORT AGREEMENT', '', '1. SERVICES', 'The Prov
       return { T: T.slice(-2), choices: box ? [...box.querySelectorAll('button')].map(b => [b.innerText.trim(), b.classList.contains('ui-btn-primary')]) : [] }; }, null, null);
     check(spoke && !!id, '4a his tab: Jambo speaks beside the new paper', id);
     check(!!(said && /^This is our Warehousing & Cold-Chain Agreement with Kilifi Haulage\. A few things are still open: /.test(said.T[0])), '4b what is still open, read off what the paper owes', said && said.T[0]);
-    check(!!(said && /^Fill those in, then send it to Kilifi Haulage so they can mark it up\./.test(said.T[1])), '4c and what comes after', said && said.T[1]);
-    check(!!(said && said.choices.length === 2 && said.choices[0][0] === 'Fill them in' && said.choices[0][1] && !said.choices[1][1] && /^Send it to Kilifi Haulage to mark up$/.test(said.choices[1][0])), '4d Fill them in leads, the one filled button', said && said.choices);
+    /* RE-POINTED 1 Dec 2026 (#1175, owner: "the main black button should immediately ask me to read then follow the
+       reading process. Never skip a process"): a new draft owes Jambo's read, so what comes after is the read first, and
+       his one choice is Read — Fill them in and Send wait for the read (f924 4b-read, f1364) */
+    check(!!(said && /^First I read it\. Then we fill in what is open and send it to Kilifi Haulage\./.test(said.T[1])), '4c and what comes after: the read first', said && said.T[1]);
+    check(!!(said && said.choices.length === 1 && said.choices[0][0] === 'Read' && said.choices[0][1]), '4d Read leads, the one filled button', said && said.choices);
     check((await drive(P, c => getContract(c) && getContract(c).metadata && getContract(c).metadata.category, id, null)) === 'customer', '4e "We pay them" is stored as customer on the record');
     for (const [w, hgt] of SCREENS){
       await P.setViewportSize({ width: w, height: hgt });
@@ -213,9 +216,19 @@ const DOC = ['WAREHOUSING AND TRANSPORT AGREEMENT', '', '1. SERVICES', 'The Prov
     await drive(P, () => renderIntelDock());
     const n1 = await drive(P, () => intel.history.filter(m => m && /A few things are still open/.test(String(m.text || ''))).length, null, -1);
     check(n0 === 1 && n1 === 1, '4g he says it once: a repaint adds nothing', { n0, n1 });
-    await drive(P, () => { const b = [...document.querySelectorAll('#ig-dock .igd-choices button')].find(x => x.innerText.trim() === 'Fill them in'); if (b) b.click(); });
+    /* RE-POINTED 1 Dec 2026 (#1175, "never skip a process"): his Read turns the panel back to the Dossier on the reading's
+       first step, its Plan tab (firstReadPress 'read'); once the read stands — stored as the arrival reading with a step
+       that answered (contractReadDone), as the read leaves it — the Fill in door his words named before (pdFillOpen with
+       the first owed key) lands on the first owed line, the question 4h always asked */
+    await drive(P, () => { const b = [...document.querySelectorAll('#ig-dock .igd-choices button')].find(x => x.innerText.trim() === 'Read'); if (b) b.click(); });
+    const onPlan = await until(P, () => typeof pdTab === 'function' && pdTab() === 'plan' && !document.querySelector('#ig-dock .jb-turn'), null, 8000);
+    check(onPlan, '4h0 Read turns the panel back to the Dossier, on the read\'s first step (the Plan tab)');
+    await drive(P, async cid => { const c = getContract(cid); if (!c) return;
+      c.triage = { at: new Date().toISOString(), by: 'Jambo', steps: { brief: { ok: true } } };
+      persist(c); if (typeof flushSaves === 'function') await flushSaves();
+      const R = firstDraftOf(c); pdFillOpen(cid, { key: (R && R.owed[0] && R.owed[0].key) || '' }); }, id, null);
     const landed = await until(P, () => !!document.querySelector('#pd-og .pd-og-row.is-open'), null, 8000);
-    check(landed && await drive(P, () => !document.querySelector('#ig-dock .jb-turn'), null, false) !== null, '4h Fill them in turns the panel back to the Dossier, the first owed line open');
+    check(landed && await drive(P, () => !document.querySelector('#ig-dock .jb-turn'), null, false) !== null, '4h once read, Fill in turns the panel back to the Dossier, the first owed line open');
     /* the empty Redlines column of a paper not yet sent */
     await drive(P, () => pdRedOpen(pdContract().id));
     await until(P, () => !!document.querySelector('#confirm-overlay button') || !!document.querySelector('#ig-dock .rl-empty-first'), null, 8000);
