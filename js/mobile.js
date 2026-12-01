@@ -906,7 +906,11 @@ function mAccountSheetHtml(){
       <div class="m-note" style="margin-top:var(--s-1)">${i18t('set_three_events')}</div>
     </div>`:''}
 
-    <button class="m-btn m-btn-quiet" style="margin-top:14px" data-m-act="acct-backup">${i18t('set_export_backup')}</button>
+    ${/* A COPY IS TAKEN BY PERMISSION (owner, 1 Dec 2026): on a server the phone takes the same copy the desk does
+         (GET /api/me/copy, asked of the grant); without the grant the button is grey and says why */
+      (!(window.API_MODE&&API_MODE())||!window.mayTakeCopy||mayTakeCopy())
+      ?`<button class="m-btn m-btn-quiet" style="margin-top:14px" data-m-act="acct-backup">${i18t('set_export_backup')}</button>`
+      :`<button class="m-btn m-btn-quiet" style="margin-top:14px" disabled aria-disabled="true">${i18t('set_export_backup')}</button><div class="m-note" style="margin-top:var(--s-1)">${i18t('st_copy_ask_sub')}</div>`}
     <button class="m-btn m-btn-quiet" style="margin-top:var(--s-2)" data-m-act="logout">${i18t('m_log_out')}</button>
     <button class="m-btn m-btn-quiet" style="margin-top:var(--s-2)" data-m-act="close-sheet">${i18t('act_close')}</button>`;
 }
@@ -1406,7 +1410,10 @@ function mWire(){
       if(typeof pushToggle==='function'){ b.disabled=true; pushToggle(_mPush!=='on').then(r=>{ _mPush=r.state; mPushPaint(); }); }
       return;
     }
-    if(k==='acct-backup'){ if(window.settingsExportBackup) settingsExportBackup(); return; }
+    if(k==='acct-backup'){
+      /* on a server, the server's own copy through the grant, never a file made from what this phone holds */
+      if(window.API_MODE&&API_MODE()){ if(window.stMyCopyDownload) stMyCopyDownload(b); return; }
+      if(window.settingsExportBackup) settingsExportBackup(); return; }
     if(k==='leave-redline'){ if(window.setView) setView('workspace'); else mGo('contract'); return; }
     mScreenAct(k, b, e);
   }));

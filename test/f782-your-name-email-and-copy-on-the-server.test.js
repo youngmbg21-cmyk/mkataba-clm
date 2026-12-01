@@ -71,6 +71,19 @@ describe('f782 (2) POST /api/me/email', () => {
 });
 
 describe('f782 (3) GET /api/me/copy', () => {
+  /* RE-POINTED 1 Dec 2026 (owner: "make it by permission" — "build it"): taking the copy is a per-person grant, off by
+     default, an admin's to give; a member cannot give it to themself. Inside the grant the copy is as before. */
+  test('3-0 without the grant: refused, said; a member cannot tick it for themself; an admin can', async () => {
+    const no = await w.restricted.raw('/api/me/copy');
+    assert.equal(no.status, 403, 'refused without the grant');
+    assert.match(no.text, /Ask an admin/, 'with its way forward');
+    const self = await w.restricted.raw('/api/users/' + w.users.restricted.id, { method: 'PATCH', body: { takeCopy: true } });
+    assert.equal(self.status, 403, 'never self-service');
+    for (const u of ['restricted', 'novalues'])
+      await w.admin.json('/api/users/' + w.users[u].id, { method: 'PATCH', body: { takeCopy: true } });
+    const me = await w.restricted.json('/api/bootstrap');
+    assert.equal(me.me.takeCopy, true, 'the grant is on their record');
+  });
   test('3a inside the stream wall: the restricted member gets their stream only; recorded first', async () => {
     const r = await w.restricted.raw('/api/me/copy');
     assert.equal(r.status, 200);

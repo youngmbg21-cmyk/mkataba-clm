@@ -3382,7 +3382,10 @@
      drawer, so "Add rule" painted behind it with Save covered. Scoped to the
      drawer being open: #modal-root becomes one layer over the drawer only
      then, and everywhere else the ladder is untouched. */
-  body:has(> #st-drawer.open) :is(#modal-root,#modal-under){ position:relative; z-index:82; }
+  /* …BUT A PAGE STANDING WHEN THE DRAWER OPENS STAYS UNDER IT (owner, 1 Dec 2026: History open, then the avatar's
+     Your account — "the pages consume each other"): only a pop-up is lifted over the drawer, never a page
+     (data-dlg-page); a page parked under a pop-up (#modal-under) stays beneath too. */
+  body:has(> #st-drawer.open) #modal-root:not(:has([data-dlg-page])){ position:relative; z-index:82; }
   .st-dhead{ position:relative; flex:none; }
   .st-dhead .rvd-head{ padding-right:44px; }
   .st-dx{ position:absolute; top:12px; right:12px; width:var(--ctl-h); height:var(--ctl-h); border-radius:var(--radius);
@@ -15277,7 +15280,7 @@
   .tz-card{width:min(1100px,100%);height:min(860px,100%);background:var(--surface-3);border-radius:14px;box-shadow:0 12px 40px color-mix(in srgb, var(--color-text) 22%, transparent);padding:18px 22px;display:flex;flex-direction:column;gap:12px;min-height:0}
   .tz-head{display:flex;align-items:center;gap:10px;min-width:0}
   .tz-title{font-weight:var(--w-strong);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-  .tz-x{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:var(--surface-2);font-size:18px;line-height:1;cursor:pointer;color:var(--color-text)}
+  .tz-x{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:var(--surface-2);display:grid;place-items:center;padding:0;cursor:pointer;color:var(--color-text)}
   .tz-pic{position:relative;flex:1;min-height:0;display:grid;place-items:center;border:1px solid var(--color-neutral-300);border-radius:10px;overflow:hidden;background:var(--surface-3)}
   .tz-img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;display:block}
   .tz-none{font-size:14px;color:var(--color-quiet);padding:24px;text-align:center}
@@ -20041,6 +20044,12 @@
   html.lg-new #ig-dock .pd-th :is(.doc-th-row .stk-card.is-mq .stk-a:not(.stk-mk), .stk-pre-a .stk-a):disabled{color:var(--color-neutral-500);text-decoration:none;cursor:not-allowed}
   html.lg-new #ig-dock .pd-th .doc-th-row .stk-card.is-mq .stk-mk .stk-ring{display:none}
   html.lg-new #ig-dock .pd-th .doc-th-row .stk-card.is-mq .stk-mks{margin-left:0}
+  /* REDLINED IS NOT AGREED, IN THE DOCK TOO (new-changes check G2-3, 1 Dec 2026): the quiet look above hides every mark's
+     ring and greys its word, so #1141's Redlined (hollow ring, steel) and Agreed (green ring) lost the cascade fight on the
+     Clauses tab - won here by scope, the one-point card and the group's foot alike; Reviewed by stays quiet */
+  html.lg-new #ig-dock .pd-th .doc-th-row .stk-card.is-mq .stk-mks .stk-mk.is-done:is(.is-red, .is-agreed) .stk-ring{display:inline-block}
+  html.lg-new #ig-dock .pd-th .doc-th-row .stk-card.is-mq .stk-mks .stk-mk.is-done.is-red{color:var(--st-steel-fg)}
+  html.lg-new #ig-dock .pd-th .doc-th-row .stk-card.is-mq .stk-mks .stk-mk.is-done.is-agreed{color:var(--st-green-fg)}
   html.lg-new #ig-dock .pd-th .stk-cost-n{font-size:11.5px;color:var(--color-quiet)}
   html.lg-new #ig-dock .pd-th .stk-all{display:flex;align-items:center;gap:10px;margin:8px 0 4px}
   html.lg-new #ig-dock .pd-th .stk-all-b{height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--surface-2);font:inherit;font-size:12.5px;font-weight:var(--w-label);color:var(--color-text);cursor:pointer;white-space:nowrap}
@@ -24590,7 +24599,7 @@
   html.lg-new .wh-to{color:var(--accent-ink);font-weight:var(--w-label)}
   html.lg-new .wh-table{width:100%;border-collapse:collapse;table-layout:fixed}
   html.lg-new .wh-table th{font-size:12px;font-weight:var(--w-label);color:var(--color-quiet);text-align:left;padding:8px 8px;border-bottom:1px solid var(--color-neutral-300)}
-  html.lg-new .wh-table th:nth-child(2){width:130px}
+  html.lg-new .wh-table th:nth-child(2){width:160px}
   html.lg-new .wh-table th:nth-child(3){width:150px}
   html.lg-new .wh-table td{padding:10px 8px;border-bottom:1px solid var(--color-neutral-300);vertical-align:top;font-size:13.5px;min-width:0;overflow-wrap:anywhere}
   html.lg-new .wh-row:hover td{background:var(--row-hover)}
@@ -26959,6 +26968,15 @@
   /* the same ends of the track as the Dossier's row (its width is the Dossier panel's, ceFitSplit): 3px of track and 8px of
      tab make the Dossier's 11px */
   html.lg-new #clause-editor.is-tabbed .ce-dtabs .pd-tab:first-child{padding-left:8px}
+  /* TABS NEVER SQUEEZE (owner, 1 Dec 2026; tabsFitAll): the folded tabs wait in the row's "More ▾" (a tab like the others,
+     its words whole) and its menu floats under it, a quiet white list, a folded tab's count beside its name */
+  .tabs-fold{display:none}
+  .pd-tab.pd-tab-more .pd-tab-w{white-space:nowrap}
+  #tabs-more-menu{position:fixed;z-index:var(--z-toast);min-width:160px;padding:4px;background:var(--color-surface);border:1px solid var(--color-divider);border-radius:var(--radius);box-shadow:var(--shadow-md);display:flex;flex-direction:column}
+  #tabs-more-menu > button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:var(--ctl-h);padding:0 12px;border:0;border-radius:var(--radius);background:transparent;color:var(--color-text);font-size:var(--t-body);text-align:left;cursor:pointer;white-space:nowrap}
+  #tabs-more-menu > button:hover{background:var(--row-hover)}
+  #tabs-more-menu > button[aria-disabled="true"]{color:var(--color-quiet)}
+  #tabs-more-menu > button > b{font-weight:var(--w-strong);color:var(--accent-ink)}
   html.lg-new #clause-editor.is-tabbed .ce-tabtop{padding-top:12px}
   /* THE BAR EDGE ON EDGE WITH THE PAPER (ceTabBarPlace sets its width to the sheet's): its empty slots take no gap, its tools
      stand in its middle, and at the 720px sheet its own width is the sheet's */

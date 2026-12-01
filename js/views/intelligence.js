@@ -3168,6 +3168,10 @@ function igAskBox(){
    the chat and no free reader ever re-reads them. */
 function igAskBrain(q, o){
   q=String(q||'').trim(); if(!q) return false;
+  /* THE ANSWER IS WRITTEN WHERE IT CAN BE SEEN (owner-reported 1 Dec 2026: "Write it for me" in the email did nothing
+     at first, then worked): a press that asks Jambo on the reader's behalf opens his panel when it was folded away —
+     else his draft was written into a closed panel and the press looked dead (intelAskReady does the same) */
+  if(typeof intel==='object'&&intel&&!intel.dockOpen){ intel.dockOpen=true; try{ renderIntelDock(); igSyncDockWidth(); }catch(_){} }
   _igReadyAsk=q; _igReadyNote=!!(o&&o.note);
   intelAsk(q, { typed:true });
   return true;
@@ -7636,7 +7640,9 @@ function igOverviewFive(shown, model){
   const drawnCs=drawnIds.size?cs.filter(c=>drawnIds.has(String(c.id))):cs;
   const parties=new Set(drawnCs.map(c=>String(c.counterparty||'').trim().toLowerCase()).filter(Boolean)).size;
   const today0=typeof todayISO==='function'?todayISO():'';
-  let late=0; drawnCs.forEach(c=>(Array.isArray(c.obligations)?c.obligations:[]).forEach(o=>{ if(!o||o.status==='done') return; const due=String((typeof obligationDue==='function'?obligationDue(o):o.due)||'').slice(0,10); if(due&&today0&&due<today0) late++; }));
+  /* late now: a step held back by an earlier one, or a duty of a deal on hold, is not late (obligationLateOf, the one
+     question every late count asks; owner, 30 Nov 2026 — New-changes check G6-1) */
+  let late=0; drawnCs.forEach(c=>(Array.isArray(c.obligations)?c.obligations:[]).forEach(o=>{ if(!o||o.status==='done') return; if(typeof obligationLateOf==='function'){ if(obligationLateOf(o,c)) late++; return; } const due=String((typeof obligationDue==='function'?obligationDue(o):o.due)||'').slice(0,10); if(due&&today0&&due<today0) late++; }));
   const streams=new Set(cs.map(c=>c.folder).filter(Boolean)).size;
   const tour=i18t('int_tour_ask');
   /* NO MONEY IN THE PANEL (P-40 as drawn: the Grid's rows are "Value streams against liability cap" · "Shade the cells
@@ -11756,7 +11762,12 @@ function igStripActsHtml(c){
   }
   /* before you sign, as drawn: Sign is the area's one filled button, so Share stands grey */
   const signUp=!!(window.newLookOn&&newLookOn()&&window.pdFaceNow&&pdFaceNow()==='signing');
-  const share=nlSend!=null?nlSend:(may&&c.status!=='Declined')?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm${signUp?'':' ui-btn-primary'}" title="${igEsc(i18t(unsent?'pd_send_waiting_title':'ct_share_with_cp'))}" aria-label="${igEsc(sendWord)}"${unsent?' data-ws-send-all':''}>${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`:'';
+  /* A NEW AGREEMENT NOT READ YET SENDS NOTHING (owner, 1 Dec 2026, "never skip a process"): Share stands grey with why,
+     never the filled button — the read is the one black button (the Dossier's) */
+  const unreadNow=!!(window.contractReadOwed&&contractReadOwed(c));
+  const share=nlSend!=null?nlSend:(may&&c.status!=='Declined')?(unreadNow
+    ?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="${igEsc(i18t('sh_unread'))}" aria-label="${igEsc(sendWord)}">${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`
+    :`<button type="button" id="ws-share" class="ui-btn ui-btn-sm${signUp?'':' ui-btn-primary'}" title="${igEsc(i18t(unsent?'pd_send_waiting_title':'ct_share_with_cp'))}" aria-label="${igEsc(sendWord)}"${unsent?' data-ws-send-all':''}>${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`):'';
   const sealed=!!(window.negoExecuted&&negoExecuted(c));
   let review='';
   if(may&&!sealed&&window.rlReviewDoorState&&window.rlReviewDoor){

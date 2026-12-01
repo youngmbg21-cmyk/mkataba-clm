@@ -357,6 +357,10 @@ function negoMayStart(c){
      reader file a change the save will then refuse. The hold's own reading,
      asked raw so a stage without js/core.js still answers. */
   if (c.hold && c.hold.at) return { ok: false, why: 'held' };
+  /* ---- A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026: "I should never get to negotiate … before the read is
+     completed. Never skip a process") ---- js/triage.js's one reading, through window (loaded beside this file); every
+     door that asks this greys with the reason, and openRedlineWorkbench refuses it once for all of them */
+  if (typeof window !== 'undefined' && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return { ok: false, why: 'unread' };
   return { ok: true, why: '' };
 }
 /* The one sentence a shut door prints, by reason — the hover, the aria-label
@@ -367,6 +371,7 @@ function negoMayStartLine(c){
   const t = (typeof i18t === 'function') ? i18t : k => k;
   return r.why === 'archived' ? t('ng_start_archived')
     : r.why === 'held' ? t('ng_start_held')
+    : r.why === 'unread' ? t('ng_start_unread')
     : r.why === 'handover' ? t('ng_start_handover') : t('ng_start_sealed');
 }
 
@@ -1587,6 +1592,14 @@ async function negoFileChange(c, draft, opts = {}){
        is locked because somebody has signed. */
     const why = negoRefuse(negoExecuted(c) ? 'ne_executed_amend' : negoHandedOver(c) ? 'ne_handed_over' : 'ne_signed_frozen');
     if (!opts.quiet && !opts.refusalQuiet) negoRefusalSpoke(why, 'err');
+    return null;
+  }
+  /* ---- A NEW AGREEMENT NOT READ YET TAKES NO CHANGE (owner, 1 Dec 2026: "never skip a process") ----
+     The doors are shut by negoMayStart; this is the same rule at the funnel, so a change filed by any caller (Jambo's
+     work, the Playbook's drafts, a door added next year) waits for the read too — before negoInit, leaving nothing */
+  if (typeof window !== 'undefined' && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)){
+    const why = negoRefuse('ng_start_unread');
+    if (!opts.quiet && !opts.refusalQuiet) negoRefusalSpoke(why, 'warn');
     return null;
   }
   negoInit(c);

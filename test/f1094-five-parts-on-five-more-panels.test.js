@@ -54,7 +54,10 @@ test('f1094 (1) the builder quotes a row in the paper\'s serif', () => {
 test('f1094 (2a) Read down: the first decision the black button, then three things to look at, no money', () => {
   const W = world();
   const R = { L: [{ id: 'a', counterparty: 'Safaricom' }, { id: 'b', counterparty: 'Safaricom' }], money: v => v ? 'KES 1.08B' : '', total: 1, sig: [], ending: [{ id: 'WS', name: 'Warehousing Services' }],
-    exp: () => '2026-12-31', top: { p: 'Safaricom', cs: [{ id: 'S1' }] }, share: 22, nego: [{}, {}], ours: [{}], late: 1 };
+    exp: () => '2026-12-31', top: { p: 'Safaricom', cs: [{ id: 'S1' }] }, share: 22, nego: [{}, {}], ours: [{}], late: 1,
+    /* RE-POINTED 1 Dec 2026 (owner-reported: the button named a contract with no decision due): the decision is R.decide,
+       hmRenewalDue's reading, never simply the first to end */
+    decide: { c: { id: 'WS', name: 'Warehousing Services' }, dd: '2026-12-01', d: 30 } };
   const f = W.hbRdnPanelFive(R);
   assert.ok(!f.glance || !f.glance.length, 'no tiles');
   const d = draw(W, f, 'f1094rd');
@@ -67,10 +70,19 @@ test('f1094 (2a) Read down: the first decision the black button, then three thin
      in the sentence above it */
   assert.match(txt(d.querySelector('.jov5-go')), /^Decide on the renewal$/, 'the first renewal\'s decision is the black button');
   assert.match(d.textContent, /Warehousing Services/, 'the first renewal named');
-  const none = W.hbRdnPanelFive(Object.assign({}, R, { ending: [], late: 0 }));
+  assert.match(d.textContent, /in 30 days/, 'counted to the decision\'s own day');
+  const none = W.hbRdnPanelFive(Object.assign({}, R, { ending: [], late: 0, decide: null }));
   assert.ok(none.act && none.act.attr === 'data-rd-go="calendar"', 'nothing ending: the calendar, never an empty panel');
+  /* something ends but no decision is due (not signed, or its notice day beyond the window): no Decide button that lands
+     on a page with nothing to decide; the calendar, said plainly */
+  const notDue = W.hbRdnPanelFive(Object.assign({}, R, { decide: null }));
+  assert.ok(notDue.act && notDue.act.attr === 'data-rd-go="calendar"' && !notDue.act.run, 'nothing due: no Decide');
+  assert.equal(notDue.act.say, W.i18t('jov5_rd_act_none_due'), 'and it says no decision is due, not that nothing ends');
   const src = region(read('js/views/homeboard.js'), 'function hbRdnPanelFive(R){', 'function hbRdnBtnHtml');
-  assert.match(src, /needsYouGo\('renewal', f\.id\)/, 'Decide is the renewal\'s own door');
+  assert.match(src, /needsYouGo\('renewal', dc\.id\)/, 'Decide is the renewal\'s own door');
+  const rd = region(read('js/views/homeboard.js'), 'function hbRdnRead(){', 'function hbRdnSentences');
+  assert.match(rd, /hmRenewalDue\(c\)/, 'the decision is the renewal card\'s own question');
+  assert.match(rd, /mayActOn\(c\)/, 'and only one this reader may act on (a Viewer is offered no Decide)');
 });
 
 /* RE-POINTED 21 Nov 2026 (P-32, as drawn): the chosen request's panel is the Legora + Stripe way, no cards and no five

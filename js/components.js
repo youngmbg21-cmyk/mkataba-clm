@@ -671,6 +671,12 @@ function jamboWaysHere(){
 /* A DEAD BUTTON WEARING A LIVE ONE'S CLOTHES IS GREY, WITH ITS REASON (owner, 27 Nov 2026: "grey them out"): on THEIR paper
    (every upload) "fill in" has nothing of ours to fill unless a detail of our record is owed (pdFillGo opens that form) */
 function jamboWayShutWhy(d){
+  /* A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026, "never skip a process"): Fill in, Redline and Share wait, grey
+     with why, until the read is done (js/triage.js's contractReadOwed) */
+  if (d === 'fill' || d === 'redline' || d === 'share') try {
+    const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
+    if (c && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return _jbT(d === 'share' ? 'sh_unread' : 'ng_start_unread');
+  } catch (_){ /* the link stands */ }
   if (d !== 'fill') return '';
   try {
     const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
@@ -846,8 +852,97 @@ function jamboWayCid(){
   const pc = (typeof window.pdOnPaper === 'function' && window.pdOnPaper() && typeof window.pdContract === 'function') ? window.pdContract() : null;
   return pc ? pc.id : null;
 }
+/* ---- TABS NEVER SQUEEZE (owner, 1 Dec 2026: "I see many websites where even if you are in a smaller screen, the buttons
+   are never squeezed … why doesn't HaTi have that?") ----
+   A row of tabs beside a paper (the Dossier's, the editor's copy) keeps each tab at a comfortable width — its words plus
+   TABS_FIT_PAD each side. Where they do not all fit, the last tabs fold into one "More ▾" at the row's end (never the
+   open tab, never the first); its menu presses the folded tab's own button, so every door is the one it was. Fitted in
+   the same moments as the links line (after a repaint, a resize, a panel's width) through jamboWaysQueue. */
+const TABS_FIT_ROWS = '#ig-dock > .igd-head[data-pd-head="paper"], #clause-editor.is-tabbed .ce-dtabs';
+const TABS_FIT_PAD = 10;
+const TABS_FOLD_FIRST = ['[data-pd-ed-tab], [data-ce-dtab="ed"]', '[data-pd-tab="plan"], [data-ce-dtab="plan"]'];
+function tabsContentW(tab){
+  let w = 0; const kids = [...tab.children].filter(k => k.offsetParent !== null || getComputedStyle(k).display !== 'none');
+  kids.forEach(k => { w += k.getBoundingClientRect().width; });
+  const gap = parseFloat(getComputedStyle(tab).columnGap) || 0;
+  return w + Math.max(0, kids.length - 1) * gap;
+}
+/* what the row holds and how wide it is: a fit that finds the same need not move a thing (so its own moves end the loop) */
+function tabsSigOf(row){
+  const all = [...row.querySelectorAll(':scope > .pd-tab:not([data-tabs-more]), :scope > .tabs-fold > .pd-tab')];
+  return Math.round(row.clientWidth) + '|' + all.map(t => (t.classList.contains('on') ? '*' : '') + t.textContent.replace(/\s+/g, ' ').trim()).join('/');
+}
+function tabsFitOne(row){
+  const sig = tabsSigOf(row);
+  if (row._tabsSig === sig) return;
+  /* put the row back whole first: a wider panel unfolds what it folded */
+  const hold = row.querySelector(':scope > .tabs-fold');
+  if (hold) [...hold.children].forEach(t => row.insertBefore(t, hold));
+  row.querySelectorAll(':scope > [data-tabs-more], :scope > .tabs-fold').forEach(n => n.remove());
+  /* …each tab in its own place: the order the row was drawn in, kept on the tab (a fresh row is numbered afresh) */
+  const all = [...row.querySelectorAll(':scope > .pd-tab')];
+  if (all.some(t => !t.hasAttribute('data-tabs-i'))) all.forEach((t, i) => t.setAttribute('data-tabs-i', String(i)));
+  else { const anchor = all[all.length - 1].nextSibling;
+    all.slice().sort((x, y) => Number(x.getAttribute('data-tabs-i')) - Number(y.getAttribute('data-tabs-i'))).forEach(t => row.insertBefore(t, anchor)); }
+  tabsMenuShut();
+  const tabs = () => [...row.querySelectorAll(':scope > .pd-tab')].filter(t => !t.hidden);
+  const fits = () => { const L = tabs(); if (L.length < 2) return true;
+    if (row.scrollWidth > row.clientWidth + 1) return false;
+    /* the editor's copy is drawn tight on purpose (its own 7px): there only a real overflow folds */
+    const pad = row.classList.contains('ce-dtabs') ? 0 : TABS_FIT_PAD;
+    return L.every(t => t.getBoundingClientRect().width + 0.5 >= tabsContentW(t) + 2 * pad); };
+  if (!row.offsetParent || fits()){ row._tabsSig = tabsSigOf(row); return; }
+  const more = document.createElement('button');
+  more.type = 'button'; more.className = 'pd-tab pd-tab-more'; more.setAttribute('data-tabs-more', '');
+  more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
+  more.innerHTML = `<span class="pd-tab-w">${esc(i18t('tabs_more'))} ▾</span>`;
+  const fold = document.createElement('span'); fold.className = 'tabs-fold'; fold.hidden = true;
+  const L0 = tabs(); L0[L0.length - 1].after(more); more.after(fold);
+  for (let guard = 0; guard < 12 && !fits(); guard++){
+    const L = tabs().filter(t => t !== more);
+    const free = L.slice(1).filter(t => !t.classList.contains('on') && t.getAttribute('aria-selected') !== 'true');
+    /* the tabs used least go first (TABS_FOLD_FIRST: the Editor, then the Plan), then from the row's end */
+    const cand = TABS_FOLD_FIRST.map(sel => free.find(t => t.matches(sel))).find(Boolean) || free.reverse()[0];
+    if (!cand) break;
+    fold.insertBefore(cand, fold.firstChild);
+  }
+  if (!fold.children.length){ more.remove(); fold.remove(); }
+  else if ([...fold.children].some(t => t.querySelector('.pd-tab-n'))) more.classList.add('has-n');
+  row._tabsSig = tabsSigOf(row);
+}
+function tabsFitAll(){
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll(TABS_FIT_ROWS).forEach(r => { r.setAttribute('data-tabs-fit', ''); try { tabsFitOne(r); } catch (_){ /* a convenience */ } });
+}
+function tabsMenuShut(){ document.querySelectorAll('#tabs-more-menu').forEach(m => m.remove()); document.querySelectorAll('[data-tabs-more][aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false')); }
+function tabsMenuOpen(more){
+  const fold = more.nextElementSibling && more.nextElementSibling.classList.contains('tabs-fold') ? more.nextElementSibling : null; if (!fold) return;
+  const items = [...fold.children];
+  const m = document.createElement('div'); m.id = 'tabs-more-menu'; m.className = 'tabs-more-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = items.map((t, i) => { const w = t.querySelector('.pd-tab-w'), n = t.querySelector('.pd-tab-n');
+    return `<button type="button" role="menuitem" data-tabs-pick="${i}"${t.getAttribute('aria-disabled') === 'true' ? ' aria-disabled="true"' : ''} title="${esc(t.getAttribute('title') || '')}"><span>${esc((w ? w.textContent : t.textContent).trim())}</span>${n ? `<b>${esc(n.textContent.trim())}</b>` : ''}</button>`; }).join('');
+  document.body.appendChild(m);
+  const r = more.getBoundingClientRect(), mw = m.offsetWidth;
+  m.style.top = Math.round(r.bottom + 6) + 'px';
+  m.style.left = Math.round(Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8))) + 'px';
+  more.setAttribute('aria-expanded', 'true');
+  m._fold = fold;
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'){
+  document.addEventListener('click', e => {
+    const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    const more = t.closest('[data-tabs-more]');
+    /* press it again and it closes; another press anywhere closes it */
+    if (more){ e.preventDefault(); e.stopPropagation(); const open = more.getAttribute('aria-expanded') === 'true'; tabsMenuShut(); if (!open) tabsMenuOpen(more); return; }
+    const pick = t.closest('[data-tabs-pick]');
+    if (pick){ e.preventDefault(); const m = pick.closest('#tabs-more-menu'), fold = m && m._fold, src = fold && fold.children[Number(pick.getAttribute('data-tabs-pick'))];
+      tabsMenuShut(); if (src) src.click(); return; }
+    if (!t.closest('#tabs-more-menu')) tabsMenuShut();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('tabs-more-menu')) tabsMenuShut(); });
+}
 let _jbWaysQueued = false;
-function jamboWaysQueue(){ if (_jbWaysQueued) return; _jbWaysQueued = true; const run = () => { _jbWaysQueued = false; try { jamboWaysSync(); } catch (_){ /* a convenience */ } try { jamboWaysFit(); } catch (_){ /* a convenience */ } };
+function jamboWaysQueue(){ if (_jbWaysQueued) return; _jbWaysQueued = true; const run = () => { _jbWaysQueued = false; try { jamboWaysSync(); } catch (_){ /* a convenience */ } try { jamboWaysFit(); } catch (_){ /* a convenience */ } try { tabsFitAll(); } catch (_){ /* a convenience */ } };
   /* its own small task after the repaint, never inside the frame that drew it (home-speed-verify: a switch's freeze) */
   setTimeout(run, 0); }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'){
@@ -864,7 +959,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   });
   /* kept in step with the page: any repaint queues one sync (bound once, at load) */
   if (typeof MutationObserver === 'function'){
-    const start = () => { if (!document.body) return; new MutationObserver(muts => { for (const m of muts){ if (m.target && m.target.closest && m.target.closest('.jb-ways, [data-ig-chips]')) continue; jamboWaysQueue(); return; } }).observe(document.body, { childList: true, subtree: true }); jamboWaysQueue(); };
+    const start = () => { if (!document.body) return; new MutationObserver(muts => { for (const m of muts){ if (m.target && m.target.closest && m.target.closest('.jb-ways, [data-ig-chips], #tabs-more-menu')) continue; jamboWaysQueue(); return; } }).observe(document.body, { childList: true, subtree: true }); jamboWaysQueue(); };
     /* the window's size changes: fitted again */
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', () => jamboWaysQueue());
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
@@ -872,6 +967,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 Object.assign(window,{ jamboWayShutWhy,JB_SEND_ICON,jamboSendHtml,jamboCardHtml,jamboAddFile,jamboCardGrow});
 Object.assign(window,{JB_WAY_FEET,jamboRemoteBtnHtml,jamboWaysHere,jamboWaysHtml,jamboWaysSync,jamboWayWord,jamboOwnWays,jamboWaysCarry,jamboCarryRow,jamboWaysFit,jamboWaysFitOne,jamboShortOf,JB_FIT_ROWS});
+Object.assign(window,{TABS_FIT_ROWS,TABS_FIT_PAD,TABS_FOLD_FIRST,tabsFitAll,tabsFitOne,tabsMenuOpen,tabsMenuShut,tabsSigOf,tabsContentW});
 
 /* ═══ THE SLIDER — ONE DIVIDER BESIDE EVERY JAMBO PANEL (owner, 19 Oct 2026:
    "all the new jambo panels do not have a slider like in the redline page.

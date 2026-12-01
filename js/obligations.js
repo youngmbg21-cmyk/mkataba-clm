@@ -1546,7 +1546,10 @@ function dutyProofSay(x){
 }
 /* THE ONE DOOR: every way in (the Duties card, the old Obligations doors, Jambo, the Board) lands here */
 function dutiesOpen(c, o){
-  const live = c && ((typeof window.getContract === 'function' && getContract(c.id)) || c);
+  /* a door may hand the contract or its id (NC3-2, 1 Dec 2026: the walk's "Open its duties" and the "/" handover's
+     Duties passed an id, and the page was opened over a string): an id is read to its contract, an unknown one refused */
+  const id = c && typeof c === 'object' ? c.id : c;
+  const live = (typeof window.getContract === 'function' && getContract(id)) || (c && typeof c === 'object' ? c : null);
   if(!live) return false;
   return openDutiesPage(live, dutiesFound(live), o || {});
 }

@@ -110,7 +110,8 @@ describe('f582 (3) a closed deal can be reopened, by the right person, with a re
     assert.match(CORE, /async function contractReopen\(c,why\)\{[\s\S]{0,400}end_reopen_needs_why/);
     assert.match(RG, /\{k:'reopen', ic:'history'[\s\S]{0,200}contractMayReopen\(c\)/);
     assert.match(CV, /id="ws-reopen"/);
-    assert.match(CV, /\(may&&c\.status!=='Declined'\)\?`<button id="ws-share"/);
+    /* re-pointed 1 Dec 2026: Share also stands grey while a new agreement owes its read (f1364); a closed deal still has none */
+    assert.match(CV, /\(may&&c\.status!=='Declined'\)\?\(\(window\.contractReadOwed&&contractReadOwed\(c\)\)\s*\?`<button id="ws-share"/);
     /* a closed deal has nothing to freeze: the door greys its hold answer, Reopen is its way */
     assert.match(CORE, /c\.status === 'Declined' \? 'end_hold_closed'/);
   });
