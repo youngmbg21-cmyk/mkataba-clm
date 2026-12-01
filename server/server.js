@@ -23423,6 +23423,8 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
         ORDER BY created_at DESC LIMIT 1`).get(contractId, String(next.id));
     if (!ns || shareExpired(ns) || ns.sent_at) return;   // no link to release, or it already went
     if (!/.+@.+\..+/.test(String(ns.recipient_email || ''))) return;
+    /* a link made earlier goes only while one person still signs for one side (f1365): the route may have moved since */
+    if (srvSidesClashOf(srvStoredContract(contractId))) return;
     let p = {}; try { p = JSON.parse(ns.payload) || {}; } catch (_) {}
     const mail = signerTurnEmail({ signer: next, plan: rt.plan, payload: p,
       link: shareUrl(req, ns.token), expiresAt: ns.expires_at,
@@ -23580,11 +23582,13 @@ function srvSidesClashOf(stored) {
   const norm = x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
   const plan = (Array.isArray(stored.signerPlan) ? stored.signerPlan : []).filter(x => x && x.name);
   const ours = plan.filter(x => x.party !== 'counterparty'), theirs = plan.filter(x => x.party === 'counterparty');
-  const same = (a, b) => norm(a.name) === norm(b.name) || (!!a.email && !!b.email && norm(a.email) === norm(b.email));
+  /* one person is one address; a name decides only where one is missing, never a placeholder (the browser's own rule) */
+  const ph = x => /^(authori[sz]ed signatory|signatory|tbc|tbd|to be confirmed|director|managing director|ceo|name|signer|n\/a|-+)$/.test(norm(x));
+  const same = (a, b) => (!!a.email && !!b.email) ? norm(a.email) === norm(b.email) : (!ph(a.name) && norm(a.name) === norm(b.name));
   const both = theirs.find(t => ours.some(o => same(o, t)));
   if (both) return { kind: 'person', who: String(both.name) };
   let users = []; try { users = db.prepare('SELECT name, email FROM users').all(); } catch (_) { users = []; }
-  const member = theirs.find(t => users.some(u => (!!t.email && !!u.email && norm(u.email) === norm(t.email)) || (!!u.name && norm(u.name) === norm(t.name))));
+  const member = theirs.find(t => users.some(u => same(u, t)));
   if (member) return { kind: 'member', who: String(member.name) };
   const us = norm(stored.party || ((getSetting('org') || {}).name) || '');
   if (us && us === norm(stored.counterparty)) return { kind: 'entity', who: String(stored.counterparty) };

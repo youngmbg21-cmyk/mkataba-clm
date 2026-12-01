@@ -15,7 +15,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 function clash(users, us){
   const core = read('js/core.js');
-  const m = core.match(/function sidesClashOf\(c\)\{[\s\S]*?\n\}/);
+  const m = core.match(/const SIDES_PLACEHOLDER=[^\n]*\nfunction sidesClashOf\(c\)\{[\s\S]*?\n\}/);
   assert.ok(m, 'sidesClashOf is there');
   return new Function('getUsers', 'contractParty', 'FIRST_PARTY', m[0] + '; return sidesClashOf;')(() => users, () => us, us);
 }
@@ -29,6 +29,14 @@ describe('f1365 one person, one side', () => {
     assert.equal(f(c({ signerPlan: [{ name: 'Young Mbagaya', party: 'counterparty' }] })).kind, 'member', 'one of ours named for them');
     assert.equal(f(c({ signerPlan: [{ name: 'X', email: 'YOUNG@hati.test', party: 'counterparty' }] })).kind, 'member', 'by address too');
     assert.equal(f(c({ counterparty: 'highland corporate ltd' })).kind, 'entity', 'the same company on both sides');
+    /* review, 1 Dec 2026: an address decides where both carry one; a placeholder name never does */
+    assert.equal(f(c({ signerPlan: [{ name: 'John Mwangi', email: 'john@us.test', party: 'internal' }, { name: 'John Mwangi', email: 'john@them.test', party: 'counterparty' }] })), null, 'two people of one name are two people');
+    assert.equal(f(c({ signerPlan: [{ name: 'Authorised Signatory', party: 'internal' }, { name: 'Authorised signatory', party: 'counterparty' }] })), null, 'a placeholder is nobody yet');
+    assert.equal(f(c({ signerPlan: [{ name: 'Young Mbagaya', email: 'young@delta.test', party: 'counterparty' }] })), null, 'a namesake at their company, by address');
+  });
+  test('(1b) the route says it at Save, not only at Send', () => {
+    assert.match(read('js/approvals.js'), /function signerPlanRefusal\(c, rows\)\{[\s\S]*?const x=sidesClashOf\(Object\.assign\(\{\}, c, \{ signerPlan:rows\|\|\[\] \}\)\);/);
+    assert.match(read('server/server.js'), /if \(srvSidesClashOf\(srvStoredContract\(contractId\)\)\) return;/, 'a link made earlier is not mailed over a clash');
   });
 
   test('(2) every send door asks it, said in both books', () => {

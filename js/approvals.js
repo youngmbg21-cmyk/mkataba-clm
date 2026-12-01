@@ -1590,6 +1590,13 @@ function signerPlanRefusal(c, rows){
       return { why:i18t('ap_their_email_ours',{ email:String(s.email).trim(), who, name:String(s.name).trim(),
         them:(q&&q.name)||c.counterparty||i18t('ct_a_counterparty') }), rowId:s.id, field:'email' }; }
   }
+  /* ONE PERSON, ONE SIDE, SAID AT SAVE (1 Dec 2026, f1365): the send's own reading (sidesClashOf) asked of the route being
+     saved, so the clash is fixed here rather than met at Send; the company clash is the agreement's details', not the route's */
+  if(typeof sidesClashOf==='function'){
+    const x=sidesClashOf(Object.assign({}, c, { signerPlan:rows||[] }));
+    if(x && x.kind!=='entity'){ const row=theirs.find(s=>String(s.name)===x.who);
+      return { why:i18t('sl_sides_'+x.kind,{ who:x.who, them:c.counterparty||i18t('ct_a_counterparty') }), rowId:row?row.id:undefined, field:'name' }; }
+  }
   return null;
 }
 /* WHY THIS ROUTE CANNOT BE SAVED, in the words Save uses, or null. The side
