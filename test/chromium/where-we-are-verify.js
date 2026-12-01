@@ -68,10 +68,13 @@ const press = (page, sel) => page.evaluate(s => { const el = document.querySelec
   /* A first visit: nothing remembered for this link. */
   await page.evaluate(() => { try { localStorage.removeItem('hati.ptPlace.harness-token'); } catch (_){} });
   await page.evaluate(() => window.SHOW_COUNTERPARTY({ tab: 'landing', expiresAt: '2026-10-12T21:00:00.000Z' }));
+  /* RE-POINTED 1 Dec 2026 (owner's pick after the beta test): a first visit lands on the CONTRACT (Redlines); Where we
+     are is one press away, and everything below is read after that press */
+  const onPaper = await until(page, () => { const pg = document.getElementById('pw-page'); return !!(pg && pg.dataset.ptTab === 'redlines'); });
+  check('1a a first visit lands on the contract, Where we are one press away', onPaper);
+  await page.evaluate(() => { const t = document.getElementById('pt-tab-where'); if (t) t.click(); });
   const landed = await until(page, () => { const p = document.getElementById('pt-where-pane'); return p && !p.hidden && !!p.querySelector('.pw-where'); });
-
-  /* ---- 1 · the landing ---- */
-  check('1a a first visit lands on Where we are', landed);
+  check('1a2 Where we are opens on its press', landed);
   await page.screenshot({ path: path.join(OUT, '01-where-we-are.png') });
   const l = await page.evaluate(() => {
     const pane = document.getElementById('pt-where-pane');

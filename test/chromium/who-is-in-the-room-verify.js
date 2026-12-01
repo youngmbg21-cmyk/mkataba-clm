@@ -185,6 +185,9 @@ const DEAL = {
     const tp = await theirs.newPage();
     await tp.goto(h.base + '/#share=t:' + shared.token, { waitUntil: 'networkidle' });
     await until(tp, () => !!document.querySelector('#share-root .pw-id, #share-root .ps-page, #pt-nego'), null, 16000);
+    /* RE-POINTED 1 Dec 2026 (their link lands on the contract): the sender is named on Where we are, one press away */
+    await tp.evaluate(() => { const t = document.getElementById('pt-tab-where'); if (t) t.click(); });
+    await until(tp, () => { const p = document.getElementById('pt-where-pane'); return !!(p && !p.hidden && p.textContent.trim()); }, null, 8000);
     /* THE SENDER'S NAME IS NOT A LEAK and never was: a deal has a named
        contact, the payload has always carried it, and the page says "shared by"
        in those words. What must not cross is WHO ELSE on our side is reading —
