@@ -460,8 +460,12 @@ function contractExpired(c){
   /* …AND BEFORE THE OVERNIGHT RUN HAS SAID SO (the in-house counsel test, 1 Dec 2026): a contract that renews itself, with
      no notice served and no decision to let it lapse, has renewed when its date passes — not "Expired"; the run records
      its new end date (runAutoRenewals) */
-  const lapse=!!(c.renewalDecision&&c.renewalDecision.answer==='lapse');
-  if(typeof contractRenewsItself==='function' && contractRenewsItself(c) && !lapse && !(c.notice&&c.notice.servedOn)) return false;
+  /* the decision is read as the overnight run reads it: a "let it lapse" recorded against an older end date is stale
+     (renewalDecisionOf → renewalRecordedOf; a served notice is itself the decision) */
+  let dec=null; try{ dec=(typeof renewalDecisionOf==='function')?renewalDecisionOf(c):null; }catch(_){ dec=null; }
+  const lapse=(typeof renewalDecisionOf==='function')?!!(dec&&dec.answer==='lapse')
+    :!!((c.renewalDecision&&c.renewalDecision.answer==='lapse')||(c.notice&&c.notice.servedOn));
+  if(typeof contractRenewsItself==='function' && contractRenewsItself(c) && !lapse) return false;
   return true;
 }
 /* ---- THE SEAL WITH ONE SIGNATURE ON IT ----
@@ -2141,10 +2145,12 @@ const mayDecideStandards = (u) => { const p=(u===undefined)?currentUser():u;
    grant, off by default, an admin always; the server's mayTakeCopyRow is the wall, this only greys the button */
 /* LIVE MEANS SIGNED AND IN FORCE (the in-house counsel test, 1 Dec 2026: "'Live contracts' includes unsigned drafts";
    owner's pick "Signed only"): executed (signed, sealed or stamped), not ended, not declined, not archived. ONE reading
-   for every "live" count — the Board's figure, Home's slices, the Contracts list. */
-const contractIsLive = c => !!c && !c.archived && c.status !== 'Declined'
+   for every "live" count — the Board's figure, Home's slices, the Contracts list, the phone, the lessons, Jambo's
+   figures. An AMENDMENT is part of its agreement, never a second live contract. The end is read as for a signed paper
+   even where it was executed another way (contractExpired asks status 'Signed'). Server twin: srvContractIsLive. */
+const contractIsLive = c => !!c && !c.archived && !c.parentId && c.status !== 'Declined'
   && (c.status === 'Signed' || !!(typeof negoExecuted === 'function' && negoExecuted(c)))
-  && !(typeof contractExpired === 'function' && contractExpired(c));
+  && !(typeof contractExpired === 'function' && contractExpired(c.status === 'Signed' ? c : Object.assign({}, c, { status: 'Signed' })));
 const mayTakeCopy = (u) => { const p=(u===undefined)?currentUser():u;
   return !!p && (p.role==='admin' || p.takeCopy===true); };
 const mayHoldContract = (u) => { const p=(u===undefined)?currentUser():u;

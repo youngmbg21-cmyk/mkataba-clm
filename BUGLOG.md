@@ -24259,3 +24259,14 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 ## 1 Dec 2026 — In-house counsel test, batch 5: Jambo says what he did not apply (owner's pick)
 - Fixed: drafting from a sentence silently dropped what the chosen template has no box for ("Kenyan law", "30-day payment"). The draft route now returns those words (their own spelling only, at most six), and both the New agreement sheet and the older draft dialog say "Not applied (this paper has no box for it): …". An answer a box could not take (a choice it does not offer, a bad date or number) is listed too. Handbook updated. f1367.
 - Re-pointed f340 5d to the card's new last argument.
+
+## 1 Dec 2026 — batch 4, fresh-eyes review: "live" was still said eleven other ways
+- Fixed: the Contracts list head and foot ("30 live"), the phone's head, Jambo's lesson figures, the Board's packs, the party list's green "Live", Jambo's workspace figure (both hosts), a party's facts and the monthly picture all counted unsigned drafts (some amendments too) as live. All read the one rule now (contractIsLive; server twin srvContractIsLive). f1366 (4)(5).
+- Fixed: contractIsLive counted a signed amendment as a second live contract, and a record executed but not marked Signed never ended. Fixed in the rule.
+- Fixed: the browser trusted a "let it lapse" decided against an older end date (the overnight run ignores it); both now read the decision the same way (renewalDecisionOf). f1366 (4).
+- Fixed: the live-over-time chart and Jambo's "then and now" would have compared old monthly pictures (drafts counted) with today's signed-only count. New pictures keep a separate in-force count; older ones say "not kept" and are never drawn under the new word.
+- Fixed: Home's stage tile, Jambo-coverage figure and the Map's "left out for want of a rate" briefly read signed-only after batch 4 while their totals added every stage; they read the book again (stage tile now says "on the book").
+- Fixed: the chart lines behind "Live" and "Past end date" disagreed with their figures (self-renewers, notice, the signing day read raw). They read the same rules now.
+- Fixed: eight places recognised only one of the three "renews itself" markings (Contracts' renewing-soon tab, calendar, portfolio, weekly review, exposure list, work shape, phone, Board packs).
+- Words: party tab "Live" → "Active"; a party with only unsigned papers says "Not signed yet"; weekly review and Jambo say live = signed and in force beside the book.
+- Re-pointed (pinned the old meaning): f214, f521 (a draft's end date is no longer chased: now a signed fixture), f299, f305, f448, f482, f739, f1284.

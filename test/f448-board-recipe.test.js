@@ -404,12 +404,12 @@ describe('F448 (7) — the monthly picture on the server: one a month, behind th
   test('this month\'s picture, counted for the streams each person may open; money for those who may see it', async () => {
     const month = mon(0).slice(0, 7);
     const a = await w.admin.json('/api/book/snapshots');
-    assert.deepEqual(a.snapshots.map(x => [x.month, x.live]), [[month, 4]], 'the four live fixtures');
+    assert.deepEqual(a.snapshots.map(x => [x.month, x.live]), [[month, 2]], 'the two live fixtures (re-pointed 1 Dec 2026: live is signed and in force, never every paper)');
     assert.ok(a.snapshots[0].value > 0, 'the admin sees the value');
     const r = await w.restricted.json('/api/book/snapshots');
-    assert.deepEqual(r.snapshots.map(x => x.live), [2], 'a member limited to one stream counts only that stream');
+    assert.deepEqual(r.snapshots.map(x => x.live), [1], 'a member limited to one stream counts only that stream (its one signed contract)');
     const n = await w.novalues.json('/api/book/snapshots');
-    assert.equal(n.snapshots[0].live, 4); assert.ok(!('value' in n.snapshots[0]), 'no value for a reader who may not see values');
+    assert.equal(n.snapshots[0].live, 2); assert.ok(!('value' in n.snapshots[0]), 'no value for a reader who may not see values');
     const again = await w.admin.json('/api/book/snapshots');
     assert.equal(again.snapshots.length, 1, 'one picture a month, never retaken');
   });

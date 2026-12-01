@@ -2298,7 +2298,8 @@ function regCtFootHtml(cs){
   /* ONE COUNT, SAID PLAINLY (Round 2, owner's yes 24 Oct 2026): the whole list says "31 contracts · 30 live"
      (live = the head's own reading); "(of N total)" only while the list is narrowed */
   const total=n!==Number(countAll)&&regNarrowed()?` <span class="lh-extra">${i18t('reg_of_total',{n:Number(countAll).toLocaleString(jxLocale())})}</span>`:'';
-  const live=list.filter(c=>!c.archived&&c.status!=='Declined'&&!c.parentId).length;
+  /* "live" is the ONE reading: signed and in force (contractIsLive; owner's pick "Signed only", 1 Dec 2026) */
+  const live=list.filter(c=>((typeof contractIsLive==='function')?contractIsLive(c):(c&&!c.archived&&c.status==='Signed'&&!c.parentId))).length;
   const say=esc(i18tn('reg_foot_n',n,{n:n.toLocaleString(jxLocale())}))+(live!==n&&!regNarrowed()?' · '+esc(i18tn('ngl_n_live',live,{n:live.toLocaleString(jxLocale())})):'');
   const fam=familyCounts(list);
   const famNote=fam.amendments?`<span class="lh-extra"> · ${i18tn('reg_agreements',fam.agreements,{n:B(fam.agreements.toLocaleString(jxLocale()))})} · ${i18t('reg_documents',{n:B(fam.documents.toLocaleString(jxLocale()))})}</span>`:'';
@@ -2419,9 +2420,10 @@ function regHeadFactsHtml(){
     const src=narrowed&&typeof regFiltered==='function' ? (regFiltered({ flat:true })||[]) : state.contracts;
     const r=regFolderRead(src.filter(c=>c&&!c.archived&&c.status!=='Declined'&&!c.parentId&&(narrowed||!inF||c.folder===R0.type)&&!c._codeNamed));
     return [String(r.n), r.val?i18t('ctf_on_paper',{ v:fmtMoneyShort(r.val) }):'', r.noRate?i18t('reg_fx_left_out',{ n:r.noRate }):'', r.signed?i18t('ctf_n_signed',{ n:r.signed }):''].filter(Boolean).map(esc).join(' · '); } }
-  const book=state.contracts.filter(c=>!c.archived&&c.status!=='Declined'&&!c.parentId);
-  const n=(state.serverStats&&state.serverStats.total!=null&&Number(state.serverStats.total)>state.contracts.length)
-    ? Number(state.serverStats.total) : book.length;
+  /* "N live" is the ONE reading, signed and in force (contractIsLive; owner's pick, 1 Dec 2026) — the server's total
+     counts every row, never the live book, so it is not borrowed for this word */
+  const book=state.contracts.filter(c=>((typeof contractIsLive==='function')?contractIsLive(c):(c&&!c.archived&&c.status==='Signed'&&!c.parentId)));
+  const n=book.length;
   /* "29 LIVE", NOT "29 AGREEMENTS" (26 Sep 2026, the list options' floor).
      The head said agreements while the All tab under it said 30, and both
      were right about different things with nothing saying which: this counts
@@ -2688,7 +2690,7 @@ function regFiltered(o){
      is the ONE predicate; the register keeps no copy of the rule. */
   else if(R.view==='autosoon') cs=cs.filter(c=>{
     if(typeof renewalDecided==='function'&&renewalDecided(c)) return false;
-    const dd=renewalDecisionDate(c); return (c.metadata&&c.metadata.renewalType==='auto-renew')&&dd&&daysUntil(dd)>=0&&daysUntil(dd)<=60; });
+    const dd=renewalDecisionDate(c); return ((typeof window.contractRenewsItself==='function')?!!contractRenewsItself(c):((c.metadata&&c.metadata.renewalType)==='auto-renew'))&&dd&&daysUntil(dd)>=0&&daysUntil(dd)<=60; });
   /* late now: held back by an earlier step, or its deal on hold, is not (obligationLateOf; owner, 30 Nov 2026) */
   else if(R.view==='overdueob') cs=cs.filter(c=>(c.obligations||[]).some(o=>typeof obligationLateOf==='function'?obligationLateOf(o,c):obState(o)==='overdue'));
   else if(R.view==='nego') cs=cs.filter(c=>typeof window.negoIsLive==='function'&&negoIsLive(c));

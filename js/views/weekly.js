@@ -30,7 +30,7 @@
    the five, never inside them.
 
    DETERMINISTIC. No model writes a word of this. It is arithmetic over
-   state.contracts, the same live book (everything except Declined) the
+   state.contracts, the same book (everything except Declined; "live" within it is contractIsLive) the
    Portfolio frame and the Copilot snapshot read, printed into a tab.
    ========================================================================= */
 
@@ -109,7 +109,7 @@ function weeklyData(){
       title:'', why:'expired' });
     else if(d!=null&&d<=WK_HORIZON) actions.push({ c, kind:'ending', w:500+Math.min(v/1e6,300),
       title:'', why:'ending' });
-    if((c.metadata||{}).renewalType==='auto-renew' && d!=null && d>=0 && d<=60)
+    if(((typeof window.contractRenewsItself==='function')?!!contractRenewsItself(c):((c.metadata&&c.metadata.renewalType)==='auto-renew')) && d!=null && d>=0 && d<=60)
       actions.push({ c, kind:'autorenew', w:450+Math.min(v/1e6,300), title:'', why:'autorenew' });
     const ret=Number((c.metadata||{}).retentionPct)||0;
     if(ret>0 && exp(c)){
@@ -186,7 +186,7 @@ function buildWeeklyHtml(d){
   /* ---- 1 ---- */
   const s1=`<div class="slot"><h2>${T('wk_s1')}</h2><div class="lead">${
     d.live.length
-      ? i18t('wk_s1_body',{ n:d.live.length,
+      ? i18t('wk_s1_body',{ n:d.live.length, l:d.live.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c):c.status==='Signed').length,
           v:d.canSee?money(d.valueTotal):i18t('wk_values_hidden'),
           f:d.now.findings, e:d.landing.length })
       : T('wk_s1_empty')}</div></div>`;

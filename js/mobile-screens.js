@@ -343,7 +343,7 @@ function mKpiSheetHtml(){
    figures' own total (mSlices), said only to a reader who may see values */
 function mBookLine(){
   const all = state.contracts||[];
-  const live = all.filter(c=>c&&!c.archived&&c.status!=='Declined'&&!c.parentId).length;
+  const live = all.filter(c=>((typeof contractIsLive==='function')?contractIsLive(c):(c&&!c.archived&&c.status==='Signed'&&!c.parentId))).length;   // the ONE reading of live (contractIsLive)
   const D = (typeof mSlices==='function') ? mSlices() : null;
   const value = (D && D.money && typeof fmtMoneyShort==='function') ? fmtMoneyShort(D.m.totalValue) : '';
   return i18tn('ngl_n_live',live,{n:live.toLocaleString(jxLocale())}) + (value ? ' \u00b7 ' + value : '');

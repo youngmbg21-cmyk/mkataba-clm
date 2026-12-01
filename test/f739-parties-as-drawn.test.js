@@ -107,7 +107,7 @@ describe('f739 (1) the head, the Legora way', () => {
     const pg = sb.LH_PAGES.customers;
     assert.equal(pg.tabAttr, 'data-cu-status');
     assert.equal(pg.tabNow(), 'live');
-    assert.deepEqual(Array.from(pg.tabs(), t => t.k + ' ' + t.label + ' ' + t.n), ['all All 14', 'live Live 13', 'ended Ended 1']);
+    assert.deepEqual(Array.from(pg.tabs(), t => t.k + ' ' + t.label + ' ' + t.n), ['all All 14', 'live Active 13', 'ended Ended 1']);   /* re-pointed 1 Dec 2026: a party with work under way is Active; Live is said only of a signed paper in force */
     assert.equal(doc.querySelectorAll('.cu-page .lh-chip').length, 0, 'nothing narrows at rest, so no chip');
     assert.deepEqual([...doc.querySelectorAll('.cu-page [data-lh-add] optgroup')].map(g => g.getAttribute('label')), ['Stream', 'Owner', 'NDA']);
   });

@@ -98,7 +98,7 @@ function wsIsProject(c){
   /* Retention and a defects period only exist on work that gets handed over.
      Either one settles it however the dates read. */
   if (Number(m.retentionPct) > 0 || Number(m.warrantyMonths) > 0) return true;
-  if (m.renewalType === 'auto-renew' || m.renewalType === 'evergreen') return false;
+  if (m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true || m.renewalType === 'evergreen') return false;   // contractRenewsItself's three markings
   const start = wsStartOf(c), end = wsEndOf(c);
   if (!start || !end) return false;
   const days = (Date.parse(end + 'T00:00:00') - Date.parse(start + 'T00:00:00')) / 864e5;
@@ -110,7 +110,7 @@ function wsIsProject(c){
 function wsClassify(c){
   const m = c.metadata || {};
   if (Number(m.retentionPct) > 0 || Number(m.warrantyMonths) > 0) return 'project';
-  if (m.renewalType === 'auto-renew' || m.renewalType === 'evergreen') return 'standing';
+  if (m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true || m.renewalType === 'evergreen') return 'standing';
   const end = wsEndOf(c);
   if (!end) return 'standing';
   if (!wsStartOf(c)) return 'unknown';

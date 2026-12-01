@@ -543,7 +543,7 @@ function mTermsHtml(c){
     ...(()=>{ const n=(typeof renewalNoticeOf==='function')?(Number(renewalNoticeOf(c))||0):(Number(md.noticePeriodDays)||0);
       return [{ get label(){ return i18t('mc_notice_period'); }, value:n>0?i18tn('ct_notice_n_days',n,{n}):'' }]; })(),
     { get label(){ return i18t('mc_renewal'); }, value:[(typeof metaOptLabel==='function'&&md.renewalType)?metaOptLabel(md.renewalType):md.renewalType,
-      (md.renewalType==='auto-renew'&&typeof renewalTermText==='function')?renewalTermText(c):''].filter(Boolean).join(' · ') },
+      ((md.renewalType==='auto-renew'||md.autoRenew===true||md.autoRenewal===true)&&typeof renewalTermText==='function')?renewalTermText(c):''].filter(Boolean).join(' · ') },
     { get label(){ return i18t('me_category'); }, value:(typeof metaOptLabel==='function'&&md.category)?metaOptLabel(md.category):md.category },
     /* The label already carries the unit ("Retention held (%)", "Warranty
        period (months)"), so the value is the bare number. Appending " months"

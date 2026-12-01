@@ -6346,6 +6346,19 @@ function srvRenewalDecision(full, expiry) {
    operation before persist(), so no legitimate save arrives carrying a new
    Signed status against a stored record that was already Signed. */
 const isExecutedRow = c => !!(c && ((c.execution && c.execution.at) || c.hash || c.status === 'Signed'));
+/* LIVE MEANS SIGNED AND IN FORCE (the in-house counsel test, 1 Dec 2026; owner's pick "Signed only") — the browser's
+   contractIsLive, here: executed, not archived, not declined, not an amendment (it is part of its agreement), and not
+   past its end — unless it renews itself and nobody served notice or chose to let it lapse (srvRenewalDecision, the
+   overnight run's own reading). `end` is the end as amended where the caller has it (effExpiryReader). */
+const srvRenewsItself = c => { const m = (c && c.metadata) || {}; return m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true; };
+function srvContractIsLive(c, end, today) {
+  if (!c || c.archived || c.parentId || c.status === 'Declined' || !isExecutedRow(c)) return false;
+  const day = String(end || (c.metadata && c.metadata.expiryDate) || c.expiry || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= String(today || aiToday())) return true;
+  if (!srvRenewsItself(c)) return false;
+  const d = srvRenewalDecision(c, day);
+  return !(d && d.answer === 'lapse');
+}
 /* A NEW AGREEMENT IS READ BEFORE ANYTHING MOVES (owner, 1 Dec 2026: "never skip a process"): the browser's
    contractReadOwed (js/triage.js), read off the STORED record — marked readFirst, not signed, declined or archived, and
    no read that brought something back (an arrival reading with a step that answered, or the clause read). Asked by the
@@ -9623,10 +9636,13 @@ function graphWhereClean(w) {
    THE SERVER IS THE WALL. */
 function portfolioFigures(ctx) {
   const rows = copilotRows(ctx).filter(c => !c.archived);
+  /* the BOOK (not declined) carries the stages and the value on paper; LIVE is signed and in force (srvContractIsLive) */
   const live = rows.filter(c => (c.status || '') !== 'Declined');
+  const effOf = copilotEffExpiryOf(rows), today = aiToday();
+  const inForce = rows.filter(c => srvContractIsLive(c, effOf(c), today)).length;
   const byStatus = {};
   live.forEach(c => { const k = c.status || 'Draft'; byStatus[k] = (byStatus[k] || 0) + 1; });
-  const out = { total: rows.length, live: live.length, byStatus };
+  const out = { total: rows.length, book: live.length, live: inForce, byStatus };
   if (ctx.money) {
     out.homeCurrency = orgJx().currency;
     /* counted once, at its value as amended (Deep Check R18), the family read over the readable book */
@@ -9642,10 +9658,10 @@ function portfolioFigures(ctx) {
 function portfolioSays(f) {
   if (!f) return '';
   const stages = Object.keys(f.byStatus || {}).map(k => `${f.byStatus[k]} ${String(k).toLowerCase()}`).join(', ');
-  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (not declined, not archived${stages ? `: ${stages}` : ''}) of ${f.total} on file.`;
+  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (signed and in force) of ${f.total} on file; ${f.book} on the book (not declined, not archived${stages ? `: ${stages}` : ''}).`;
   if (f.homeCurrency) {
     const left = Object.keys(f.valueLeftOut || {});
-    t += ` Value on paper across the live agreements, each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
+    t += ` Value on paper across the book (every stage), each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
     t += left.length ? ` Left out for want of a rate: ${left.map(k => `${f.valueLeftOut[k]} in ${k}`).join(', ')} — say so.` : ' Nothing left out.';
   }
   return t;
@@ -12813,7 +12829,7 @@ function partyFactsFor(req, name) {
   const endOf = new Map(agreements.map(r => [r.id, eff(r) || null]));
   const ags = agreements.map(r => parsed.get(r.id));
   const ref = f => contractRef(f);
-  const live = ags.filter(f => f.status !== 'Declined' && !(endOf.get(f.id) && endOf.get(f.id) < today));
+  const live = ags.filter(f => srvContractIsLive(f, endOf.get(f.id), today));   // the ONE reading of live
   const ends = ags.filter(f => /^\d{4}-\d{2}-\d{2}/.test(String(endOf.get(f.id) || '')) && endOf.get(f.id) >= today)
     .sort((a, b) => String(endOf.get(a.id)).localeCompare(String(endOf.get(b.id)))).slice(0, 3).map(f => ({ ref: ref(f), name: f.name || '', day: endOf.get(f.id) }));
   const value = {};
@@ -27432,11 +27448,16 @@ function bookSnapshotTake(now) {
   const recs = rows.map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18) */
   const views = srvValueViews(recs.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
+  const { eff: effOfSnap } = effExpiryReader(rows, new Map(recs.map(({ r, c }) => [r.id, c])));
+  const snapDay = isoDay(now || new Date());
   for (const { r, c } of recs) {
     if (c.archived || r.status === 'Declined') continue;
     const f = String(r.folder || ''); const h = fxCounted(views.get(r.id));
-    const row = byFolder[f] || (byFolder[f] = { live: 0, value: 0 });
+    const row = byFolder[f] || (byFolder[f] = { live: 0, value: 0, inForce: 0 });
     row.live++; row.value += h.missing ? 0 : (Number(h.v) || 0);
+    /* signed and in force, the ONE reading of live (owner, 1 Dec 2026); a picture taken before has none, and is never
+       read as if it had (the route says null) */
+    if (srvContractIsLive({ ...c, status: r.status, parentId: c.parentId || r.parent_id || null }, effOfSnap(r), snapDay)) row.inForce++;
   }
   db.prepare('INSERT OR IGNORE INTO book_snapshots (month, taken_at, by_folder) VALUES (?,?,?)').run(month, new Date().toISOString(), JSON.stringify(byFolder));
   return true;
@@ -27450,10 +27471,15 @@ app.get('/api/book/snapshots', auth, (req, res) => {
   const rows = db.prepare('SELECT * FROM book_snapshots ORDER BY month DESC LIMIT ?').all(BOOK_SNAPSHOTS_SHOWN).reverse();
   res.json({ snapshots: rows.map(r => {
     let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) {}
-    let live = 0, value = 0; const byFolder = {};
-    for (const [folder, x] of Object.entries(f)) { if (!inScope(scope, folder)) continue; live += Number(x.live) || 0; value += Number(x.value) || 0;
+    /* LIVE IS SIGNED AND IN FORCE (owner, 1 Dec 2026): a picture taken before that count was kept has none, so it says
+       null rather than its old count (drafts counted) under the new word */
+    const kept = Object.values(f).some(x => x && Object.prototype.hasOwnProperty.call(x, 'inForce'));
+    let live = kept ? 0 : null, value = 0; const byFolder = {};
+    for (const [folder, x0] of Object.entries(f)) { if (!inScope(scope, folder)) continue;
+      const x = { live: kept ? (Number(x0.inForce) || 0) : null, value: Number(x0.value) || 0 };
+      if (kept) live += x.live; value += x.value;
       /* THEN AND NOW (owner, 28 Nov 2026): each stream this person may open, as the picture kept it — never another's */
-      byFolder[folder] = money ? { live: Number(x.live) || 0, value: Number(x.value) || 0 } : { live: Number(x.live) || 0 }; }
+      byFolder[folder] = money ? { live: x.live, value: x.value } : { live: x.live }; }
     const out = { month: r.month, takenAt: r.taken_at, live, byFolder };
     if (money) out.value = value;
     return out;
@@ -27849,7 +27875,7 @@ function runAutoRenewals(nowMs) {
   for (const row of rows) {
     const c = parsed.get(row.id); if (!c || c.archived) continue;
     const m = c.metadata || {};
-    if (!(m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true)) continue;
+    if (!srvRenewsItself({ metadata: m })) continue;   // the browser's contractRenewsItself, one reading
     /* a renewal whose email the provider refused is told again on this run (FE19-2) */
     for (const x of (Array.isArray(c.autoRenewed) ? c.autoRenewed : [])) if (x && x.told === false) srvAutoRenewTell(row.id, x.from);
     const end = eff(all.find(r => r.id === row.id) || { id: row.id });

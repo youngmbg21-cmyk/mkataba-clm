@@ -358,9 +358,10 @@ function hbOverdue(cs){
   return rows.filter(o => o && ids.has(o.cid) && (typeof obligationLateNow === 'function' ? obligationLateNow(o) : (o.days != null && o.days < 0)));
 }
 /* THE SIX FIGURES AND THE STAGE BAR, for a lens. With the whole book this is
-   Home's own reading (hmDashSlices counts the same predicates: live is not
-   Declined, the ninety days are effectiveExpiry's across agreements, past is
-   contractExpired's) — f447 pins the two equal. */
+   Home's own reading (hmDashSlices counts the same predicates: live is
+   contractIsLive — signed and in force, owner's pick 1 Dec 2026 — the ninety
+   days are effectiveExpiry's across agreements, past is contractExpired's) —
+   f447 pins the two equal. */
 function hbBookData(lens, opts){
   const cs = (opts && opts.whole) ? hbBook(lens || 'all') : hbCounted(lens || 'all');
   const live = cs.filter(c => c.status !== 'Declined');
@@ -505,16 +506,24 @@ function hbFigSeries(k, d){
   const agr = ((typeof agreementsIn === 'function') ? agreementsIn(cs) : cs).filter(c => c.status !== 'Declined');
   const ids = new Set(cs.map(c => c.id));
   const obs = (typeof allObligations === 'function' ? (allObligations() || []) : []).filter(o => o && ids.has(o.cid));
+  /* the ONE signing day (contractSignedAt), else the start: never a raw legacy string */
+  const signedDay = c => { let v = null; try { v = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt; } catch (_){ v = c.signedAt; } return day(v) || born(c); };
+  /* a contract that renews itself has not ended unless notice was served or it was let lapse (contractExpired's rule) */
+  const rolls = c => { if (!(typeof contractRenewsItself === 'function' && contractRenewsItself(c))) return false;
+    let d = null; try { d = (typeof renewalDecisionOf === 'function') ? renewalDecisionOf(c) : null; } catch (_){ d = null; } return !(d && d.answer === 'lapse'); };
   const plus90 = iso => { const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + 90); return hbIsoLocal(t); };   /* the reader's own day, never UTC's (R25-6) */
   const at = iso => {
     const lv = live.filter(c => { const b = born(c); return !b || b <= iso; });
     /* "Live" on that day: signed by then and not yet ended (contractIsLive's own reading, back in time; owner, 1 Dec 2026) */
-    if (k === 'live') return lv.filter(c => { if (c.status !== 'Signed') return false; const sd = day(c.signedAt) || born(c);
-      const e = endOf(c); return (!sd || sd <= iso) && !(e && e < iso && !(typeof contractRenewsItself === 'function' && contractRenewsItself(c))); }).length;
+    /* "Live" on that day: signed by then and not yet ended — the figure's own reading (contractIsLive), back in time:
+       today's live set, less what was signed after that day, plus what has ended since (its end after that day) */
+    if (k === 'live') return agr.filter(c => { if (!(c.status === 'Signed' || (typeof negoExecuted === 'function' && negoExecuted(c))) || c.archived) return false;
+      const sd = signedDay(c); if (sd && sd > iso) return false;
+      const e = endOf(c); return !(e && e < iso && !rolls(c)); }).length;
     if (k === 'value') return lv.reduce((a, c) => a + hbValueOfOne(c), 0);
     if (k === 'ending'){ const hi = plus90(iso); return agr.filter(c => { const e = endOf(c), b = born(c); return e && e >= iso && e <= hi && (!b || b <= iso); }).length; }
-    if (k === 'past') return agr.filter(c => { const e = endOf(c); return c.status === 'Signed' && e && e < iso; }).length;
-    const signedOn = c => c.status === 'Signed' ? (day(c.signedAt) || born(c) || '0000-01-01') : null;
+    if (k === 'past') return agr.filter(c => { const e = endOf(c); return c.status === 'Signed' && e && e < iso && !rolls(c); }).length;
+    const signedOn = c => c.status === 'Signed' ? (signedDay(c) || '0000-01-01') : null;
     const signedBy = c => { const sd = signedOn(c); return !!sd && sd <= iso; };
     const firstMove = c => { const xs = (Array.isArray(c.changes) ? c.changes : []).map(x => day(x && x.createdAt)).filter(Boolean).sort(); return xs[0] || null; };
     const inReviewBy = c => { const f = firstMove(c); return f ? f <= iso : (c.status === 'Under Review' || c.status === 'Signed'); };
@@ -3335,7 +3344,7 @@ function hbSnapsLoad(){
 /* the pictures as they stand, asking for them once if nobody has (a lesson's Then and now reads them: null = not yet) */
 function hbSnapsNow(){ if (_hbSnaps == null) hbSnapsLoad(); return _hbSnaps; }
 /* the pictures as the server last gave them (null: not asked yet) */
-function hbSnapsSet(list){ _hbSnaps = Array.isArray(list) ? list.filter(x => x && /^\d{4}-\d{2}$/.test(x.month)) : null; _hbSnapsAsked = _hbSnaps != null; }
+function hbSnapsSet(list){ _hbSnaps = Array.isArray(list) ? list.filter(x => x && /^\d{4}-\d{2}$/.test(x.month) && x.live != null) : null; _hbSnapsAsked = _hbSnaps != null; }   /* a picture kept before "live" meant signed and in force says null: never drawn under the new word */
 function hbLiveSvg(D, P){
   if (_hbSnaps == null){ hbSnapsLoad(); return { body: `<div class="hb-quiet">${_hbE(i18t('hb_snap_loading'))}</div>`, by: '', note: '' }; }
   const snaps = _hbSnaps.slice().sort((a, b) => a.month < b.month ? -1 : 1).slice(-HB_COLS_MAX);
@@ -5269,7 +5278,7 @@ function hbBoardNow(){
   const plain = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
   const out = [];
   const B = hbBookData(s.lens), money = B.money, F = B.figs;
-  out.push(`Your book (the six figures at the top): ${F.live.n} live contracts${money ? `; ${_hbM(F.value.v)} value under contract (all live contracts, every stage)` : ''}; ${F.ending.n} ending in 90 days; ${F.past.n} past their end date; ${F.overdue.n} obligations overdue; ${F.us.n} waiting on us. By stage: ${B.stages.map(x => `${x.k} ${x.n}${money ? ' (' + _hbM(x.v || 0) + ')' : ''}`).join(', ')}.`);
+  out.push(`Your book (the six figures at the top): ${F.live.n} live contracts (signed and in force)${money ? `; ${_hbM(F.value.v)} value on paper (every contract on the book, every stage)` : ''}; ${F.ending.n} ending in 90 days; ${F.past.n} past their end date; ${F.overdue.n} obligations overdue; ${F.us.n} waiting on us. By stage: ${B.stages.map(x => `${x.k} ${x.n}${money ? ' (' + _hbM(x.v || 0) + ')' : ''}`).join(', ')}.`);
   if (s.lens !== 'all') out.push(`Side shown: ${i18t('hb_lens_' + s.lens)}.`);
   const lab = hbCountLabel(s.lens); if (lab) out.push(`The board is counting only: ${lab}.`);
   const path = s.path || [], key = path[path.length - 1];
@@ -6769,8 +6778,10 @@ const _hbPackMemo = new Map();
 /* the dates a pack reads, as days from today */
 function _hbDaysAhead(iso){ return iso ? hbDaysTo(String(iso).slice(0, 10)) : null; }
 function _hbActBy(c){ try { return (typeof renewalDecisionDate === 'function') ? renewalDecisionDate(c) : hbDateOf(c, 'decision'); } catch (_){ return null; } }
-function _hbAuto(c){ return !!(c && c.metadata && c.metadata.renewalType === 'auto-renew'); }
-function _hbLive(c){ return c && c.status !== 'Declined' && c.status !== 'Draft' && !(typeof contractExpired === 'function' && contractExpired(c)); }
+/* "renews itself" and "live" are the product's ONE readings (contractRenewsItself, contractIsLive; owner's pick "Signed
+   only", 1 Dec 2026) — a pack never says a paper still in review is live, or ending */
+function _hbAuto(c){ return (typeof contractRenewsItself === 'function') ? !!(c && contractRenewsItself(c)) : !!(c && c.metadata && c.metadata.renewalType === 'auto-renew'); }
+function _hbLive(c){ return (typeof contractIsLive === 'function') ? !!contractIsLive(c) : !!(c && c.status === 'Signed' && !(typeof contractExpired === 'function' && contractExpired(c))); }
 /* THE PACK, worked out once per paint: what it counts, ranks and says */
 function hbPackData(name, lens){
   const memoKey = name + '|' + (lens || 'all') + '|' + ((window.state && state.contracts) ? state.contracts.length : 0);

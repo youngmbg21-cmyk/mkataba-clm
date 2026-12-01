@@ -1927,7 +1927,7 @@ function aiAnswer(qRaw){
       const v=folderContracts(f.id).filter(c=>c.status!=='Declined'&&!c.archived).reduce((s,c)=>s+aiAddable(c),0);
       return `<div class="flex items-center justify-between text-xs py-1.5 border-b border-brand-100/60 last:border-0"><span class="text-brand-800/70">${f.name}</span><span class="font-mono font-medium text-brand-900">${fmtMoneyShort(v)}</span></div>`;
     }).join('');
-    return { text:`Your active portfolio is worth <strong>${fmtMoney(m.totalValue)}</strong> across ${cs.filter(c=>c.status!=='Declined'&&!c.archived).length} live agreements. Breakdown by folder:`,
+    return { text:`Your active portfolio is worth <strong>${fmtMoney(m.totalValue)}</strong> across ${cs.filter(c=>c.status!=='Declined'&&!c.archived).length} agreements on the book (${cs.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c):(c.status==='Signed'&&!c.archived)).length} live: signed and in force). Breakdown by folder:`,
       cards:`<div class="rounded-xl border border-brand-100 bg-white px-3.5 py-1.5">${byFolder}</div>` };
   }
   // 7) highest / largest
@@ -3327,7 +3327,8 @@ function aiPortfolioFigures(){
   const live=rows.filter(c=>(c.status||'')!=='Declined');
   const byStatus={};
   live.forEach(c=>{ const k=c.status||'Draft'; byStatus[k]=(byStatus[k]||0)+1; });
-  const out={ total:rows.length, live:live.length, byStatus };
+  /* the BOOK (not declined) carries the stages and the value on paper; LIVE is signed and in force (contractIsLive) */
+  const out={ total:rows.length, book:live.length, live:rows.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c):(c.status==='Signed'&&!c.parentId)).length, byStatus };
   const money=(typeof canViewValues!=='function')||canViewValues();
   if(money){
     out.homeCurrency=jxCurrency();
@@ -3339,10 +3340,10 @@ function aiPortfolioFigures(){
 function aiPortfolioSays(f){
   if (!f) return '';
   const stages = Object.keys(f.byStatus || {}).map(k => `${f.byStatus[k]} ${String(k).toLowerCase()}`).join(', ');
-  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (not declined, not archived${stages ? `: ${stages}` : ''}) of ${f.total} on file.`;
+  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (signed and in force) of ${f.total} on file; ${f.book} on the book (not declined, not archived${stages ? `: ${stages}` : ''}).`;
   if (f.homeCurrency) {
     const left = Object.keys(f.valueLeftOut || {});
-    t += ` Value on paper across the live agreements, each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
+    t += ` Value on paper across the book (every stage), each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
     t += left.length ? ` Left out for want of a rate: ${left.map(k => `${f.valueLeftOut[k]} in ${k}`).join(', ')} — say so.` : ' Nothing left out.';
   }
   return t;
