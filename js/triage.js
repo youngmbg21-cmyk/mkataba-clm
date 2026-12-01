@@ -514,6 +514,28 @@ const triageReadAnything = c => {
   const s = t.steps || {};
   return TRIAGE_STEPS.some(k => s[k] && s[k].ok);
 };
+/* ---- A NEW AGREEMENT IS READ BEFORE ANYTHING MOVES (owner, 1 Dec 2026: "when I am drafting a new agreement, I should
+   never get to negotiate or the negotiate ball should never be black before the read is completed … the main black
+   button should immediately ask me to read then follow the reading process. Never skip a process" — our paper and
+   theirs, wait while Jambo cannot read, new agreements only) ----
+   ONE READING, asked by the Dossier's stage line and black button, every negotiate door (negoMayStart), the Send screen,
+   and — its twin srvReadOwed — the server. READ means a read that brought something back: the arrival reading with a
+   step that answered (a run that read nothing is not a read: the person waits and tries again), or the clause read.
+   Raw on the record, never through a language or a hash, so a read is not lost by changing language. OWED only on a
+   contract marked readFirst (new agreements, since 27 Nov 2026), never on their page, never on a signed paper. */
+function contractReadDone(c){
+  if (!c) return false;
+  if (c.triage && c.triage.at && !c._triaging && triageReadAnything(c)) return true;
+  const b = c.breakdown;
+  return !!(b && b.ok && Array.isArray(b.points));
+}
+function contractReadOwed(c){
+  if (!c || !c.readFirst || !TRIAGE_READ_FIRST) return false;
+  if (typeof window !== 'undefined' && window.PORTAL_MODE) return false;
+  if (c.status === 'Signed' || c.status === 'Declined' || c.archived) return false;
+  if (typeof window !== 'undefined' && typeof window.negoExecuted === 'function' && window.negoExecuted(c)) return false;
+  return !contractReadDone(c);
+}
 
 /* ---- THE RUN ----
    SEQUENTIAL, NEVER PARALLEL. This codebase already records what concurrent
@@ -1179,6 +1201,9 @@ function firstDraftTurns(c, R){
     : _frT('fr_draft_whole', { paper: R.paper, party });
   const two = R.owed.length ? _frT('fr_draft_next', { party }) : _frT('fr_draft_done', { party });
   const send = { label: _frT('fr_draft_send', { party }), fr: 'dsend', cid };
+  /* READ FIRST (owner, 1 Dec 2026, "never skip a process"): while the read is owed his first words offer the read alone */
+  if (contractReadOwed(c)) return [{ role: 'assistant', text: `<p>${_frE(one)}</p>`, firstRead: cid },
+    { role: 'assistant', text: `<p>${_frE(_frT('fr_draft_read_first', { party }))}</p>`, choices: [{ label: _frT('dos_go_read'), fr: 'read', cid, lead: true }], firstRead: cid }];
   const choices = R.owed.length ? [{ label: _frT('fr_draft_fill'), fr: 'fill', cid, key: R.owed[0].key, lead: true }, send] : [Object.assign({ lead: true }, send)];
   return [{ role: 'assistant', text: `<p>${_frE(one)}</p>`, firstRead: cid },
     { role: 'assistant', text: `<p>${_frE(two)}</p>`, choices, firstRead: cid }];
@@ -1257,6 +1282,12 @@ function firstReadPress(ch, m){
     if (typeof pdFillOpen === 'function') try { pdFillOpen(c.id, { key: ch.key || '' }); } catch (_){}
     return true;
   }
+  /* his Read: the reading's first step, the Plan tab beside this paper (else the read itself) */
+  if (ch.fr === 'read'){
+    if (typeof pdTalkBack === 'function') try { pdTalkBack(); } catch (_){}
+    if (typeof pdSetTab === 'function') try { pdSetTab('plan'); if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){}
+    return true;
+  }
   if (ch.fr === 'dsend'){
     if (typeof openShareModal === 'function') try { openShareModal(c, { purpose: 'negotiate' }); } catch (_){}
     return true;
@@ -1273,7 +1304,7 @@ function firstReadPress(ch, m){
   return false;
 }
 
-Object.assign(window, { TRIAGE_MOVED_MS, triageWordingMoved, triageMovedRun, triageMovedDue, triageMovedMay, FIRST_READ_SHOW, firstReadOf, firstReadTurns, firstReadOwe, firstReadDue, firstReadPress, firstDraftOwe, firstDraftOwed, firstDraftDrop, firstDraftOf, firstDraftList, firstDraftTurns, TRIAGE_STEPS, TRIAGE_HEADS, TRIAGE_STALE_KEYS, triageReadingStale, triageBusy, triageAbsent, triageNoText, triageApplies, triageOf, triageSeen, triageCards,
+Object.assign(window, { contractReadDone, contractReadOwed, TRIAGE_MOVED_MS, triageWordingMoved, triageMovedRun, triageMovedDue, triageMovedMay, FIRST_READ_SHOW, firstReadOf, firstReadTurns, firstReadOwe, firstReadDue, firstReadPress, firstDraftOwe, firstDraftOwed, firstDraftDrop, firstDraftOf, firstDraftList, firstDraftTurns, TRIAGE_STEPS, TRIAGE_HEADS, TRIAGE_STALE_KEYS, triageReadingStale, triageBusy, triageAbsent, triageNoText, triageApplies, triageOf, triageSeen, triageCards,
   triageWordingHash, triageNeedsRead, contractArrived,
   triageTiles, triageFiledLine, triageLine, triageReadAnything, triageRun, triageBriefLine,
   triageWhy, triageFail,
