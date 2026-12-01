@@ -1298,11 +1298,16 @@ function openTemplateVersions(tid){
   document.querySelectorAll('[data-tv-revert]').forEach(b=>b.addEventListener('click',async()=>{
     const v=all.find(x=>String(x.n)===b.getAttribute('data-tv-revert')); if(!v) return;
     const u=templateUsage(tid);
+    /* out of a private stream only by an admin (owner, 30 Nov 2026; New-changes check G6-2): an older version filed in
+       another stream brings its wording back, never its stream, for anyone else — the server refuses the move, and the
+       whole save with it, so the page kept a move and a revert that never happened */
+    const rvShut=(typeof tplStreamMoveShut==='function')?tplStreamMoveShut(rec.folder):'';
+    const rvKeep=!!rvShut&&String(v.folder||'')!==String(rec.folder||'');
     if(!await confirmDialog({ title:`Revert “${rec.name}” to v${v.n}?`,
-      message:`This copies v${v.n}'s wording, blanks, name and value stream forward as v${templateVersionNo(rec)+1}. Nothing is erased — v${templateVersionNo(rec)} stays in the history.\n\nThe ${u.count?templateUsageLabel(u).replace(/^used by /,''):'contracts'} already created from this template are not affected.`,
+      message:`This copies v${v.n}'s wording, blanks, name and value stream forward as v${templateVersionNo(rec)+1}. Nothing is erased — v${templateVersionNo(rec)} stays in the history.\n\nThe ${u.count?templateUsageLabel(u).replace(/^used by /,''):'contracts'} already created from this template are not affected.${rvKeep?'\n\n'+rvShut:''}`,
       confirmLabel:`Revert to v${v.n}` })) return;
     const text=(v.format==='rich'?richToText(v.body):v.body);
-    const next=saveTemplateVersion(tid, { name:v.name, folder:v.folder, body:v.body, text:v.body,
+    const next=saveTemplateVersion(tid, { name:v.name, folder:rvKeep?rec.folder:v.folder, body:v.body, text:v.body,
       format:v.format, fields:(v.fields||[]).map(f=>({...f})), chars:text.length }, `Reverted to v${v.n}`);
     closeModal();
     toast(`Reverted to v${v.n} — saved as v${templateVersionNo(next)}`);

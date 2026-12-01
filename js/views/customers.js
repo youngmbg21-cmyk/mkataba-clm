@@ -1979,7 +1979,9 @@ function partyHistoryOf(c){
     if (!o || o.party !== 'theirs') return;
     const due = String(o.due || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return;
     if (o.status === 'done'){ const at = String(o.completedAt || '').slice(0, 10); if (at && at > due) late++; else kept++; }
-    else if (due < today) late++;
+    /* still open past its day counts late only when nobody waits on anything: a step held back, or a duty of a deal on
+       hold, is not (obligationWaits; owner, 30 Nov 2026 — New-changes check G6-5) */
+    else if (due < today && !(typeof obligationWaits === 'function' && obligationWaits(o, x))) late++;
   }));
   /* what they pushed on most, said by the precedent's own sentence */
   let pushed = '';
