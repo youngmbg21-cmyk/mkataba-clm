@@ -77,7 +77,7 @@ test('f1224 (3) fitted in one place, again on a repaint, a resize and a panel\'s
   assert.match(C, /try \{ jamboWaysSync\(\); \} catch \(_\)\{ \/\* a convenience \*\/ \} try \{ jamboWaysFit\(\); \}/, 'after every sync');
   assert.match(C, /window\.addEventListener\('resize', \(\) => jamboWaysQueue\(\)\)/, 'on a resize');
   assert.match(C, /new ResizeObserver\(\(\) => \{ const w = el\.clientWidth; if \(w === last\) return; last = w; jamboWaysQueue\(\); \}\)\.observe\(el\)/, 'on a panel\'s width change');
-  assert.match(C, /closest\('\.jb-ways, \[data-ig-chips\]'\)\) continue;/, 'its own writes wake nothing');
+  assert.match(C, /closest\('\.jb-ways, \[data-ig-chips\][^']*'\)\) continue;/, 'its own writes wake nothing (RE-POINTED 1 Dec 2026, f1387: the tabs\' More menu too)');
   assert.match(read('CLAUDE.md'), /THE LINKS LINE SHARES ONE ROW WITH "Jambo ›" \/ "‹ Overview"/);
   assert.match(read('docs/PARKING-LOT.md'), /### P-18[^\n]*\n- \*\*Added:\*\* 17 Nov 2026 · \*\*Status:\*\* Done/);
 });
