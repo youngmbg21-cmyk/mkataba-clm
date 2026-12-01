@@ -42,3 +42,12 @@ test('f1360 (3) a sent note is not asked about again', () => {
   const src = region(read('js/core.js'), 'const went=_shSent;', 'if(lbl) lbl.textContent=\'Sent');
   assert.match(src, /_shNoteTyped=false;/, 'the note that went is forgotten by the leave question');
 });
+
+/* (4) owner-reported 1 Dec 2026: "Write it for me" in the email did nothing at first, then worked — with Jambo's panel
+   folded away, his draft was written into a closed panel. The press opens the panel first. */
+test('f1360 (4) a press that asks Jambo opens his panel when it was folded', () => {
+  const src = region(read('js/views/intelligence.js'), 'function igAskBrain(q, o){', 'function intelAskReady');
+  const open = src.indexOf('!intel.dockOpen){ intel.dockOpen=true;'), ask = src.indexOf('intelAsk(q');
+  assert.ok(open >= 0 && open < ask, 'the panel opens before the question is asked');
+  assert.match(read('js/core.js'), /data-sh-nl-write[\s\S]{0,900}igAskBrain\(i18t\('sh_nl_write_q'/, 'Write it for me asks through it');
+});
