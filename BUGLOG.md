@@ -24270,3 +24270,8 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed: eight places recognised only one of the three "renews itself" markings (Contracts' renewing-soon tab, calendar, portfolio, weekly review, exposure list, work shape, phone, Board packs).
 - Words: party tab "Live" → "Active"; a party with only unsigned papers says "Not signed yet"; weekly review and Jambo say live = signed and in force beside the book.
 - Re-pointed (pinned the old meaning): f214, f521 (a draft's end date is no longer chased: now a signed fixture), f299, f305, f448, f482, f739, f1284.
+
+## 1 Dec 2026 — In-house counsel test, batch 6: Jambo reads from our side, and says which (owner's pick)
+- Fixed: Jambo's deep read and every playbook check (the press, Jambo's chat, the overnight prep, the send-back) were never told which side we are on, so an NDA we RECEIVE was reviewed as if we disclosed. The record's two answers (Who pays whom; the NDA's direction) now go with every read (ourSideOf → readRoleClean → readRoleSays); none on record is said to the model as "do not guess". f1368.
+- New line, owner-picked: What was found's first line says "Read as …", or "Read without our side on record" with one door (Who pays whom on Key terms, or the NDA's direction), and says when the side changed since the read. Handbook updated.
+- Re-pointed f1194, f1195, f372, f962 (the read's body and the route's answer carry the side).

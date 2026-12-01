@@ -253,7 +253,7 @@ describe('f372 (9) — the server asks for one verdict each, with room for all',
     assert.match(fn, /EXACTLY ONE verdict/);
   });
   test('and the route says when the answer was cut short, as a fact', () => {
-    assert.match(SERVER, /res\.json\(\{ verdicts: r\.verdicts, truncated: !!\(r\.resp && r\.resp\.truncated\)/);
+    assert.match(SERVER, /res\.json\(\{ verdicts: r\.verdicts, role, truncated: !!\(r\.resp && r\.resp\.truncated\)/);
   });
 });
 

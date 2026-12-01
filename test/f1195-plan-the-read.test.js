@@ -98,7 +98,7 @@ describe('f1195 (2) the page', () => {
     assert.equal((PD.match(/\.readPlan = /g) || []).length, 0, 'the desk never writes the plan');
     assert.equal((BD.match(/c\.readPlan = \{/g) || []).length, 1, 'one writer');
     assert.match(strip(fnSrc(PD, 'pd2PlanApply')), /window\.readPlanSet\(c, \{ ask: P\.ask, items: P\.items\.slice\(\)/);
-    assert.match(strip(fnSrc(BD, 'bdRun')), /api\('ai\/breakdown', 'POST', plan\.length \? \{ text, plan \} : \{ text \}/);
+    assert.match(strip(fnSrc(BD, 'bdRun')), /api\('ai\/breakdown', 'POST', Object\.assign\(\{ text \}, plan\.length \? \{ plan \} : \{\}, role \? \{ role \} : \{\}\)/);
     assert.match(strip(fnSrc(BD, 'bdRun')), /plan: Array\.isArray\(r\.plan\) \? r\.plan : \[\]/);
   });
   test('the pop-up is the one Legora sheet, and offers a kept plan without applying it', () => {

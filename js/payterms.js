@@ -105,6 +105,20 @@ function payClampDays(n, isMonths){
 /* ---- ONE READING PER CONTRACT ---- */
 const payDays = c => payParseDays(c && c.metadata && c.metadata.paymentTerms);
 const paySide = c => PAY_SIDES[(c && c.metadata && c.metadata.category) || ''] || null;
+/* OUR SIDE, AS THE RECORD SAYS IT (the in-house counsel test, 1 Dec 2026; owner's pick: reuse Who pays whom and the NDA's
+   direction): what every read is told and what its result says it was read as. Never guessed: '' where nothing is set.
+   The server allow-lists the same two (readRoleClean) and says them to the model (readRoleSays). */
+const OUR_SIDE_NDA = ['mutual', 'ours', 'theirs'];
+const ourSideOf = c => ({ pays: paySide(c) || '', nda: (c && c.nda && OUR_SIDE_NDA.includes(c.nda.dir)) ? c.nda.dir : '' });
+const ourSideSame = (a, b) => !!a && !!b && String(a.pays || '') === String(b.pays || '') && String(a.nda || '') === String(b.nda || '');
+/* in words: "the customer (we pay them) · NDA: we keep theirs secret"; '' where nothing is on record */
+function ourSideWords(r){
+  if (!r) return '';
+  const t = (k) => (typeof i18t === 'function') ? i18t(k) : k;
+  const parts = [r.pays === 'customer' ? t('side_we_customer') : r.pays === 'supplier' ? t('side_we_supplier') : '',
+    r.nda ? t('side_nda_' + r.nda) : ''].filter(Boolean);
+  return parts.join(' \u00b7 ');
+}
 
 /* WHERE MONEY DOES NOT PASS, PAYMENT TERMS ARE NOT A FACT ABOUT THE CONTRACT.
    isMonetary is the product's ONE answer to that and every money surface asks
@@ -398,7 +412,7 @@ function payOverStandard(){
 
 Object.assign(window, {
   PAY_STD_FALLBACK, PAY_BUCKETS, PAY_SIDES,
-  payParseDays, payClampDays, payDays, paySide, payInScope, payLiveBook,
+  payParseDays, payClampDays, payDays, paySide, OUR_SIDE_NDA, ourSideOf, ourSideSame, ourSideWords, payInScope, payLiveBook,
   payTargetDays, payTargets,
   payStandardFor, payOver, payWeight, payBucketOf, payStandardSplit,
   payTermsData, payOverStandard,

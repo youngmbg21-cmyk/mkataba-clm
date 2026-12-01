@@ -67,12 +67,14 @@ async function bdRun(c){
     if (!(typeof API_MODE === 'function' && API_MODE() && state.aiConfigured)) throw new Error(i18t('bd_no_key'));
     /* THE READER'S PLAN goes with the read (the Dossier L+S, step 2): each line answered by a point carrying its number */
     const plan = (typeof window.pd2PlanItems === 'function') ? window.pd2PlanItems(live) : [];
-    const r = await api('ai/breakdown', 'POST', plan.length ? { text, plan } : { text }, { quiet: true });
+    /* OUR SIDE goes with the read, as the record says it (ourSideOf); the read keeps the side it was read as */
+    const role = (typeof window.ourSideOf === 'function') ? window.ourSideOf(live) : null;
+    const r = await api('ai/breakdown', 'POST', Object.assign({ text }, plan.length ? { plan } : {}, role ? { role } : {}), { quiet: true });
     if (!r || !Array.isArray(r.regions) || !r.regions.length) throw new Error((r && r.error) || i18t('bd_failed'));
     live.breakdown = { ok: true, hash: bdHash(live), lang: r.lang || 'en', at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(),
       head: r.head || '', sub: r.sub || '', regions: r.regions, links: Array.isArray(r.links) ? r.links : [],
       points: Array.isArray(r.points) ? r.points : [], plan: Array.isArray(r.plan) ? r.plan : [],
-      dropped: Number(r.dropped) || 0, truncated: !!r.truncated };
+      dropped: Number(r.dropped) || 0, truncated: !!r.truncated, role: (r.role && typeof r.role === 'object') ? { pays: String(r.role.pays || ''), nda: String(r.role.nda || '') } : null };
     if (typeof persist === 'function') persist(live);
     /* the reading in one language replaced the other's: that language may read
        again on its next opening (a switch there and back in one sitting). By

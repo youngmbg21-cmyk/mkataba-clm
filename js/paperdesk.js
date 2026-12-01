@@ -8598,6 +8598,19 @@ function pd2Facts(c, D){
    lands on those words on the paper (igQuoteGo, presses nothing), "All N in Clauses ›" is the tab's own door. Reviewed
    points count nowhere. Nothing read, nothing drawn. */
 const PD2_FD_ROWS = 3;
+/* OUR SIDE, SAID AT THE TOP OF THE REVIEW (owner's pick, 1 Dec 2026): the side this read was read as (c.breakdown.role,
+   the record's ourSideOf when it ran) — none on record is said, with its one door (Who pays whom, on Key terms); a side
+   set since the read is said, so the reader knows to read again. One quiet line under the head, never a band. */
+function pd2FoundSideHtml(c){
+  const E = _pdE, bd = c && c.breakdown, was = bd && bd.role, now = (typeof ourSideOf === 'function') ? ourSideOf(c) : null;
+  if (!bd || !bd.ok) return '';
+  const said = (typeof ourSideWords === 'function') ? ourSideWords(was) : '';
+  const may = typeof mayActOn !== 'function' || mayActOn(c);
+  const nda = typeof bsIsNda === 'function' && (() => { try { return !!bsIsNda(c); } catch (_){ return false; } })();
+  const door = may ? ` <button type="button" class="ui-link" data-pd2-side-go="${nda ? 'nda' : 'pays'}">${E(_pdT('pd2_fd_side_set'))} ›</button>` : '';
+  if (!said) return `<p class="pd2-fd-side is-none">${E(_pdT('pd2_fd_side_none'))}${(now && (now.pays || now.nda)) ? ' ' + E(_pdT('pd2_fd_side_moved')) : door}</p>`;
+  return `<p class="pd2-fd-side">${E(_pdT('pd2_fd_side', { side: said }))}${now && was && !(typeof ourSideSame === 'function' && ourSideSame(was, now)) ? ' ' + E(_pdT('pd2_fd_side_moved')) : ''}</p>`;
+}
 function pd2FoundHtml(c, D){
   if (!c || !(D && D.read && D.read.read) || typeof window.stkLivePoints !== 'function') return '';
   let L = null; try { L = window.stkLivePoints(c); } catch (_){ L = null; }
@@ -8605,7 +8618,7 @@ function pd2FoundHtml(c, D){
   const E = _pdE, live = L.filter(p => p && !p.done && !p.blank), n = { need: 0, look: 0, pb: 0, plan: 0, note: 0 };
   live.forEach(p => { const k = pd2PointKind(p); if (k in n) n[k]++; });
   const tot = n.need + n.look + n.pb + n.plan + n.note;
-  if (!tot) return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdT('pd2_fd_none'))}</span></div></section>`;
+  if (!tot) return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdT('pd2_fd_none'))}</span></div>${pd2FoundSideHtml(c)}</section>`;
   const K = ['need', 'look', 'pb', 'plan', 'note'].filter(k => n[k]);
   const kWord = k => _pdT(k === 'pb' ? 'pd2_fd_k_pb' : k === 'plan' ? 'pd2_fd_k_plan' : 'bd_st_' + k);
   const bar = `<span class="pd2-fd-bar" aria-hidden="true">${K.map((k, i) => `<i class="is-${k}" style="flex:${n[k]};--i:${i}"></i>`).join('')}</span>`;
@@ -8614,7 +8627,7 @@ function pd2FoundHtml(c, D){
   const row = p => { const q = String(p.quote || '').replace(/\s+/g, ' ').trim(), sec = String(p.clause || '').trim();
     const inner = `<span class="pd2-fd-n">${E(sec ? (/^\d/.test(sec) ? '§ ' + sec : sec) : '')}</span><span class="pd2-fd-w"><b>${E(String(p.title || ''))}</b>${q ? `<span class="pd2-fd-q">“${E(q.length > 90 ? q.slice(0, 88).replace(/\s\S*$/, '') + '…' : q)}”</span>` : ''}</span><span class="pd2-badge k-${pd2PointKind(p)}"><i aria-hidden="true"></i>${E(kWord(pd2PointKind(p)))}</span>`;
     return q ? `<button type="button" class="pd2-fd-row" data-pd2-fd-quote="${E(q.slice(0, 80))}">${inner}</button>` : `<div class="pd2-fd-row">${inner}</div>`; };
-  return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdTn('pd2_fd_n', tot, { n: tot }))}</span></div>${bar}${lgd}${rows.map(row).join('')}<p class="pd2-fd-all"><button type="button" class="ui-link" data-pd-tab="doc">${E(_pdTn('pd2_fd_all', tot, { n: tot }))} ›</button></p></section>`;
+  return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdTn('pd2_fd_n', tot, { n: tot }))}</span></div>${pd2FoundSideHtml(c)}${bar}${lgd}${rows.map(row).join('')}<p class="pd2-fd-all"><button type="button" class="ui-link" data-pd-tab="doc">${E(_pdTn('pd2_fd_all', tot, { n: tot }))} ›</button></p></section>`;
 }
 function pd2TurnHtml(c){
   let L = []; try { L = (typeof riskOpenOf === 'function') ? riskOpenOf(c) : []; } catch (_){ L = []; }
@@ -8644,6 +8657,12 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
     const fq = t.closest('#pd-glance [data-pd2-fd-quote]');
     if (fq){ e.preventDefault(); if (typeof window.igQuoteGo === 'function') window.igQuoteGo(fq.getAttribute('data-pd2-fd-quote') || ''); return; }
+    /* OUR SIDE: its one door, the Key terms' category box (pdKtFocus lands ready on it, presses nothing) */
+    const sg = t.closest('#pd-glance [data-pd2-side-go]');
+    if (sg){ e.preventDefault(); const g = sg.closest('#pd-glance'), id = g && g.getAttribute('data-pd-glance-for');
+      if (!id) return;
+      if (sg.getAttribute('data-pd2-side-go') === 'nda' && typeof ndaEditOpen === 'function'){ ndaEditOpen(id); return; }
+      if (typeof pdKtFocus === 'function') pdKtFocus(id, 'category'); return; }
     const ap = t.closest('#pd-glance [data-pd-ap-go]'), fk = t.closest('#pd-glance [data-pd-fill-key]'); if (!ap && !fk) return;
     e.preventDefault();
     const g = (ap || fk).closest('#pd-glance'), id = g && g.getAttribute('data-pd-glance-for'), c = id && typeof getContract === 'function' ? getContract(id) : null; if (!c) return;
@@ -12589,7 +12608,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, { pd2FoundSideHtml, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });

@@ -11600,6 +11600,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
   /* THE READER'S PLAN (the Dossier L+S, step 2, owner 23 Nov 2026): what the reader asked this read to look for, each
      answered with a point carrying its number (plan), or none — never invented; at most READ_PLAN_MAX, plain lines */
   const plan = readPlanClean(req.body && req.body.plan);
+  const role = readRoleClean(req.body && req.body.role);
   /* TWO STEPS (owner, 13 Oct 2026: "the loading is taking too long and ruining
      the user experience"): opening Clauses asks only for the LIST — the
      sections and, per point, its title, severity, section and one line — on
@@ -11640,7 +11641,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
       }, required: ['title', 'stake', 'status'] } },
     }, required: ['regions'] } };
   const mine = side === 'theirs' ? 'the other party' : 'our side (the party using this system)';
-  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}\n\nCONTRACT:\n${aiDocText(req, text)}`;
+  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.\n\n${side === 'theirs' ? '' : readRoleSays(role)}${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'break_down' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -11692,7 +11693,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
         links: (Array.isArray(p.links) ? p.links : []).map(n => linkAt.get(Math.round(Number(n)))).filter(n => n >= 1).slice(0, 3) };
     });
     /* `lang`: the language it was written in, kept on the reading so a reader in another language is not served it (js/views/breakdown.js bdOf) */
-    res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, ...aiNotice(req, resp) });
+    res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, role, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -11702,6 +11703,28 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
    written to the contract (the page keeps what the reader applies). The contract's wording is not sent: the plan is the
    reader's ask, read against the paper later by the read itself. */
 const READ_PLAN_MAX = 8;
+/* OUR SIDE, SAID TO EVERY READ (the in-house counsel test, 1 Dec 2026: "Jambo reviewed the NDA as if we were the
+   discloser — we were receiving"; owner's pick: reuse Who pays whom and the NDA's direction, and Jambo states our side
+   at the top of each review). The browser sends what the RECORD says (ourSideOf: metadata.category, nda.dir); this is
+   the allow-list, never the model's guess. Read by POST /api/ai/breakdown and POST /api/ai/playbook alike. */
+const READ_ROLE_PAYS = ['customer', 'supplier'], READ_ROLE_NDA = ['mutual', 'ours', 'theirs'];
+function readRoleClean(v) {
+  const o = (v && typeof v === 'object') ? v : {};
+  return { pays: READ_ROLE_PAYS.includes(o.pays) ? o.pays : '', nda: READ_ROLE_NDA.includes(o.nda) ? o.nda : '' };
+}
+/* the side a STORED record says (the browser's ourSideOf): what a server-side check passes to the same sentence */
+const srvOurSideOf = c => readRoleClean({ pays: ((c && c.metadata) || {}).category, nda: (c && c.nda && c.nda.dir) || '' });
+function readRoleSays(role) {
+  const r = readRoleClean(role);
+  const pays = r.pays === 'customer' ? 'we are the CUSTOMER: we pay the other party for what they deliver'
+    : r.pays === 'supplier' ? 'we are the SUPPLIER: the other party pays us for what we deliver' : '';
+  const nda = r.nda === 'mutual' ? 'this NDA is MUTUAL: both sides share and both keep the other\'s information secret'
+    : r.nda === 'ours' ? 'this NDA is ONE-WAY and WE DISCLOSE: the other side keeps OUR information secret, so we want their duties strict and long'
+    : r.nda === 'theirs' ? 'this NDA is ONE-WAY and WE RECEIVE: WE keep THEIR information secret, so we want our duties narrow, clear and time-limited' : '';
+  const known = [pays, nda].filter(Boolean);
+  if (known.length) return `OUR SIDE (from the record, not to be second-guessed): ${known.join('; ')}. Judge every clause from that side — what exposes us, what hands the other side an edge — and never from the other party's seat.`;
+  return 'OUR SIDE IS NOT ON THE RECORD: do not guess which party we are from the order of the names or the wording. Where a point turns on which side we are, say so in its line ("if we are the one paying…") rather than assuming.';
+}
 function readPlanClean(v){
   return (Array.isArray(v) ? v : []).map(t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, READ_PLAN_MAX);
 }
@@ -15134,7 +15157,7 @@ function srvInParentVerdicts(c, verdicts){
   if (!Array.isArray(verdicts) || !(c && c.parentId && c.relation)) return verdicts;
   return verdicts.map(v => (v && v.status === 'missing') ? { ...v, status: 'na', inParent: true, escalate: false } : v);
 }
-async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before }, meter) {
+async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before, role }, meter) {
   /* Read BEFORE the tool, because the redline rule names the jurisdiction. */
   const J = orgJx();
   const tool = {
@@ -15164,7 +15187,7 @@ async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before }, m
      and the route says when it was cut short anyway. */
   const asked = (Array.isArray(playbook && playbook.positions) ? playbook.positions.length : 0)
     + (Array.isArray(playbook && playbook.ranges) ? playbook.ranges.length : 0);
-  const prompt = `You are a contracts reviewer practising under ${J.adjective} law. Judge the DOCUMENT against the PLAYBOOK for a ${kind || 'contract'}. For every playbook position and range, return EXACTLY ONE verdict, in the order given, with its category copied word for word (aligned / deviation / missing / na) with a verbatim quote where present — one continuous run of text copied exactly, never two passages joined with "..." — the preferred position, and — for deviations or missing items — a suggested redline in the preferred wording.${AI_REDLINE_RULE(J.adjective)} A position that carries a range is judged against that figure; a position that carries a standard wording is judged against that wording. Use na only where the standard has no occasion in this kind of document at all; a standard the document simply leaves out is missing. Mark escalate=true where the playbook flags Legal approval. Return via playbook_review.${sendBackPrompt(note, before)}${note ? '\n\n' + AI_GOVERNANCE_RULE : ''}\n\nPLAYBOOK:\n${JSON.stringify(playbook || {})}\n\nDOCUMENT:\n${aiDocText(null, text)}`;
+  const prompt = `You are a contracts reviewer practising under ${J.adjective} law. Judge the DOCUMENT against the PLAYBOOK for a ${kind || 'contract'}. For every playbook position and range, return EXACTLY ONE verdict, in the order given, with its category copied word for word (aligned / deviation / missing / na) with a verbatim quote where present — one continuous run of text copied exactly, never two passages joined with "..." — the preferred position, and — for deviations or missing items — a suggested redline in the preferred wording.${AI_REDLINE_RULE(J.adjective)} A position that carries a range is judged against that figure; a position that carries a standard wording is judged against that wording. Use na only where the standard has no occasion in this kind of document at all; a standard the document simply leaves out is missing. Mark escalate=true where the playbook flags Legal approval. Return via playbook_review.\n\n${readRoleSays(role)}${sendBackPrompt(note, before)}${note ? '\n\n' + AI_GOVERNANCE_RULE : ''}\n\nPLAYBOOK:\n${JSON.stringify(playbook || {})}\n\nDOCUMENT:\n${aiDocText(null, text)}`;
   const resp = await anthropicMessages(key, 'deep', { max_tokens: pbReviewTokens(asked), tools: [tool], tool_choice: { type: 'tool', name: 'playbook_review' }, messages: [{ role: 'user', content: prompt }] }, { feature: (meter && meter.feature) || 'playbook', who: (meter && meter.who) || null });
   if (!resp.ok) return { ok: false, resp };
   const block = (resp.data.content || []).find(b => b.type === 'tool_use');
@@ -15189,8 +15212,9 @@ app.post('/api/ai/playbook', auth, editor, rlAiDeep, aiFeature('playbook'), aiBu
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const { text, playbook, kind } = req.body || {};
   if (!text || typeof text !== 'string') return res.status(400).json({ error: 'text is required' });
+  const role = readRoleClean(req.body && req.body.role);
   try {
-    const r = await aiPlaybookVerdicts(key, { text, playbook, kind }, { feature: 'playbook', who: aiWho(req) });
+    const r = await aiPlaybookVerdicts(key, { text, playbook, kind, role }, { feature: 'playbook', who: aiWho(req) });
     if (!r.ok) {
       if (r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
       return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
@@ -15198,7 +15222,7 @@ app.post('/api/ai/playbook', auth, editor, rlAiDeep, aiFeature('playbook'), aiBu
     /* `truncated` is the FACT beside the notice's sentence: the browser saves
        no check that was cut short (fix 3), so it has to be told, not left to
        read a notice. */
-    res.json({ verdicts: r.verdicts, truncated: !!(r.resp && r.resp.truncated), ...aiNotice(req, r.resp) });
+    res.json({ verdicts: r.verdicts, role, truncated: !!(r.resp && r.resp.truncated), ...aiNotice(req, r.resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -15858,7 +15882,7 @@ async function copilotPlaybookCheck(ctx, id, key, who) {
         + 'this contract as meeting every standard, and do not offer to run the check '
         + 'again until the document can be read.' };
   const r = await aiPlaybookVerdicts(key,
-    { text: wording, playbook: resolved, kind: resolved.label },
+    { text: wording, playbook: resolved, kind: resolved.label, role: srvOurSideOf(c) },
     { feature: 'chat', who: who || null });
   if (!r.ok) return { error: 'playbook review failed' + (r.resp && r.resp.status ? ' (provider ' + r.resp.status + ')' : '') };
   /* ---- AND AN EMPTY CHECK SAYS SO ---- (owner-reported 10 Sep 2026: Copilot
@@ -28869,7 +28893,7 @@ async function runPlaybookPrep() {
     const stop = agentMaySpend('paper');
     if (stop) { out[stop] = true; break; }
     try {
-      const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c) },
+      const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c), role: srvOurSideOf(c) },
         { feature: 'playbook', who: { id: String(owner.id), name: owner.name || String(owner.id) } });
       if (!res.ok) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } continue; }
       streak = 0;
@@ -29577,7 +29601,7 @@ async function runImportQueue() {
       const stop2 = useAllowance ? null : agentMaySpend('import');
       if (resolved && !stop2 && q.text.length >= COPILOT_PB_TEXT_MIN) {
         try {
-          const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, q.text), playbook: resolved, kind: copilotContractKind(probe) },
+          const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, q.text), playbook: resolved, kind: copilotContractKind(probe), role: srvOurSideOf(probe) },
             { feature: 'playbook', who });
           if (v.ok && !v.resp.truncated && Array.isArray(v.verdicts))
             standards = { key: pkey, label: resolved.label, verdicts: v.verdicts, source: 'ai', overnight: true, at: now() };
@@ -29737,7 +29761,7 @@ async function paperRedo(cid, note, who, drawn) {
   if (wording.length < COPILOT_PB_TEXT_MIN) return { noText: true };
   const before = (c0.playbook && Array.isArray(c0.playbook.verdicts))
     ? c0.playbook.verdicts.map(v => ({ category: v.category, status: v.status })) : null;
-  const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c0), note, before },
+  const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c0), note, before, role: srvOurSideOf(c0) },
     { feature: 'playbook', who });
   if (!v.ok || v.resp.truncated || !Array.isArray(v.verdicts)) return { failed: true };
   /* Read back and written in one synchronous step, as a new version — the
@@ -30349,7 +30373,7 @@ async function runBookReading() {
     if (needCheck) {
       const stop = agentMaySpend('book'); if (stop) { out[stop] = true; break; }
       try {
-        const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c) }, { feature: 'playbook', who });
+        const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c), role: srvOurSideOf(c) }, { feature: 'playbook', who });
         if (!res.ok || res.resp.truncated || !Array.isArray(res.verdicts)) { bump('failed'); if (!res.ok && ++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } continue; }
         streak = 0;
         const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(r.id);

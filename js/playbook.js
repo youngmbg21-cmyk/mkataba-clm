@@ -1064,7 +1064,7 @@ async function runPlaybookReview(c,opts={}){
       // back, which is worse than not checking at all. Ceiling: aiDocChars.
       r=await api('ai/playbook','POST',{ text,
         playbook:{ label:std.label, positions:pbStandardsSent(std.standards), ranges:[] },
-        kind:cKind(c) }, { quiet:!!opts.quiet });
+        kind:cKind(c), role:(typeof ourSideOf==='function')?ourSideOf(c):undefined }, { quiet:!!opts.quiet });
     }catch(e){ if(!opts.quiet) toast(i18t('pb_review_unavailable'),'warn'); }
     if(r&&r.notice) opts.notice=r.notice;
     if(r){
@@ -1072,6 +1072,8 @@ async function runPlaybookReview(c,opts={}){
       const got=pbAlignVerdicts(std.standards, r.verdicts||[]);
       if(!got.verdicts.length) return refuse('pb_came_back_empty');
       return stamp({ key:std.key, label:std.label, verdicts:got.verdicts, source:'ai',
+        /* the side it was read as (the record's, ourSideOf; the server echoes what it allowed) */
+        role:(r.role&&typeof r.role==='object')?{ pays:String(r.role.pays||''), nda:String(r.role.nda||'') }:null,
         standards:std.standards.length, checked:got.checked,
         categories:std.standards.map(x=>x.category) });
     }
