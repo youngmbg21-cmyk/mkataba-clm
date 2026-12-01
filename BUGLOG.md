@@ -24149,3 +24149,7 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## Fixed (1 Dec 2026, owner: "where is this renewal supposed to send me … There is a bug")
+- Fixed: Read down's "The first decision · Decide on the renewal" named simply the first contract to END within a year — even one still in review, or one whose notice day was months away — and its press landed on the Duties page with no decision card (the card only draws for a renewal that is due). It now names the soonest renewal that is actually due (the decision card's own question: in force, not answered, notice day inside 90 days), counts "in N days" to that notice day, and only one the reader may act on (a Viewer gets no Decide). With none due it says "No renewal decision is due from you in the next 90 days" and offers the calendar. f1094 re-pointed.
+- Fixed, same root, second place: Needs you, the bell and the Board's renewal rows (hmRenewalDue) also offered a renewal decision on contracts not yet signed (in review, drafts, amendments); they now ask the same gate as the card (renewalWindow), so no renewal row lands on a page with nothing to decide. f395 3a.

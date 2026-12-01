@@ -1341,6 +1341,9 @@ function triageSubHead(c){
    so a light row answers this as well as a whole one. */
 function hmRenewalDue(c){
   if(!c||c.status==='Declined') return null;
+  /* ONLY WHERE THE CARD WOULD ASK IT (owner-reported 1 Dec 2026): renewalWindow is the decision card's own gate — in
+     force, not a draft, not an amendment, not archived — so a row here never lands on a page with nothing to decide */
+  if(typeof window.renewalWindow==='function' && !renewalWindow(c)) return null;
   const decided=window.renewalDecided||(()=>false);
   if(decided(c)) return null;
   const rdd=window.renewalDecisionDate||(()=>null);
