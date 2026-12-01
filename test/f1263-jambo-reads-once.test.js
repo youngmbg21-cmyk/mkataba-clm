@@ -108,6 +108,13 @@ describe('f1263 (3) it opens on Plan, and the notes wait', () => {
     assert.equal(ctx.owed({ id: 'A', readFirst: true, triage: { at: 'x' } }), false, 'read: they stand');
     assert.equal(ctx.owed({ id: 'A', readFirst: true, triage: { at: 'x' }, _triaging: true }), true, 'still reading: they wait');
     assert.equal(ctx.owed({ id: 'A' }), false, 'a contract that arrived before this keeps its notes');
+    /* RE-POINTED 1 Dec 2026 (owner: "never skip a process" — "wait" while Jambo cannot read): with js/triage.js's one
+       reading on the page, a run that read nothing is not a read — the notes, and everything else, keep waiting */
+    const tri = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/triage.js'), 'utf8');
+    const done = tri.match(/function contractReadDone\(c\)\{[\s\S]*?\n\}/)[0];
+    ctx.window.contractReadDone = new Function('triageReadAnything', done + '; return contractReadDone;')(c => !!(c.triage && Object.values(c.triage.steps || {}).some(x => x && x.ok)));
+    assert.equal(ctx.owed({ id: 'A', readFirst: true, triage: { at: 'x', steps: {} } }), true, 'a read that brought nothing back: still waiting');
+    assert.equal(ctx.owed({ id: 'A', readFirst: true, triage: { at: 'x', steps: { brief: { ok: true } } } }), false, 'a read that answered');
   });
   test('the Plan tab: reading face while the read runs, the before face while unread with no plan', () => {
     const f = fnSrc(PD, 'pd2PlanTabHtml');

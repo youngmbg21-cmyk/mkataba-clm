@@ -680,6 +680,12 @@ function jamboWaysHere(){
 /* A DEAD BUTTON WEARING A LIVE ONE'S CLOTHES IS GREY, WITH ITS REASON (owner, 27 Nov 2026: "grey them out"): on THEIR paper
    (every upload) "fill in" has nothing of ours to fill unless a detail of our record is owed (pdFillGo opens that form) */
 function jamboWayShutWhy(d){
+  /* A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026, "never skip a process"): Fill in, Redline and Share wait, grey
+     with why, until the read is done (js/triage.js's contractReadOwed) */
+  if (d === 'fill' || d === 'redline' || d === 'share') try {
+    const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
+    if (c && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return _jbT(d === 'share' ? 'sh_unread' : 'ng_start_unread');
+  } catch (_){ /* the link stands */ }
   if (d !== 'fill') return '';
   try {
     const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;

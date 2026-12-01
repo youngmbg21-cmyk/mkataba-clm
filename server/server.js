@@ -6346,6 +6346,17 @@ function srvRenewalDecision(full, expiry) {
    operation before persist(), so no legitimate save arrives carrying a new
    Signed status against a stored record that was already Signed. */
 const isExecutedRow = c => !!(c && ((c.execution && c.execution.at) || c.hash || c.status === 'Signed'));
+/* A NEW AGREEMENT IS READ BEFORE ANYTHING MOVES (owner, 1 Dec 2026: "never skip a process"): the browser's
+   contractReadOwed (js/triage.js), read off the STORED record — marked readFirst, not signed, declined or archived, and
+   no read that brought something back (an arrival reading with a step that answered, or the clause read). Asked by the
+   save (no new change filed) and the send (nothing goes out). */
+function srvReadOwed(c) {
+  if (!c || !c.readFirst || isExecutedRow(c) || c.status === 'Declined' || c.archived) return false;
+  const t = c.triage, steps = (t && t.steps && typeof t.steps === 'object') ? t.steps : {};
+  if (t && t.at && Object.values(steps).some(x => x && x.ok)) return false;
+  const b = c.breakdown;
+  return !(b && b.ok && Array.isArray(b.points));
+}
 
 /* ---------- ONE SIGNATURE IS ENOUGH TO STOP THE WORDING ----------
    The server's twin of negoAnySignature (js/negotiation.js), and it reads the
@@ -6933,6 +6944,14 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
         immutable: moved, heldFreeze: true,
       });
     }
+  }
+  /* A NEW AGREEMENT NOT READ YET FILES NO CHANGE (owner, 1 Dec 2026): a difference against the stored record — a change
+     id it does not hold — is refused while the stored record still owes its read */
+  if (prev && srvReadOwed(prev)) {
+    const had = new Set((Array.isArray(prev.changes) ? prev.changes : []).map(x => x && String(x.id)));
+    const added = (Array.isArray(c.changes) ? c.changes : []).filter(x => x && !had.has(String(x.id)));
+    if (added.length) return res.status(409).json({
+      error: `${req.params.id} is a new agreement Jambo has not read yet. Read it first, then negotiate.`, readFirst: true });
   }
   if (prev && isExecutedRow(prev)) {
     /* ---- THE IMPORT REVIEW OF PAPER SIGNED ELSEWHERE (the owner's list,
@@ -23718,6 +23737,8 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
      address under our name with no check asked and no line on any record. Refused before anything is stored or mailed. */
   if (!shareId) return res.status(400).json({ error: 'A send names the contract it is about.' });
   if (!idInScope(folderScopeFor(req.user), shareId) || !srvStoredContract(shareId)) return res.status(404).json({ error: 'Contract not found' });
+  /* a new agreement not read yet goes out to nobody (owner, 1 Dec 2026, "never skip a process") */
+  if (srvReadOwed(srvStoredContract(shareId))) return res.status(409).json({ error: 'Jambo reads a new agreement before it is sent. Read it first.', readFirst: true });
   /* ---- WHICH PARTY, AND THE SERVER IS THE WALL (22 Sep 2026) ----
      Read off the STORED contract, never taken on the body's word: the id has
      to name a party this contract really has, and a party recorded as SIGNS

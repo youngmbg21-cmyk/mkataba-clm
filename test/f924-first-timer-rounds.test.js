@@ -169,7 +169,9 @@ describe('f924 (4) Jambo speaks first on a draft', () => {
   const stage = (owed) => {
     const ctx = { window: {}, _frT: (k, v) => k + (v ? ' ' + JSON.stringify(v) : ''), _frE: s => String(s), isUpload: c => !!c.upload,
       detailsOf: () => ({ items: owed.map(([key, label]) => ({ key, label, open: true })).concat([{ key: 'party', label: 'Our party', open: false }]) }),
-      TEMPLATES: { WH: { name: 'Warehousing & Cold-Chain Agreement' } }, langLocale: () => 'en-GB' };
+      TEMPLATES: { WH: { name: 'Warehousing & Cold-Chain Agreement' } }, langLocale: () => 'en-GB',
+      /* js/triage.js's one reading of an owed read (f1364), stood in by its mark: a draft here owes it only when marked */
+      contractReadOwed: c => !!(c && c.readFirst) };
     vm.createContext(ctx);
     vm.runInContext(['_frDraftOwed', 'firstDraftOwe', 'firstDraftOwed', 'firstDraftOf', 'firstDraftList', 'firstDraftTurns'].map(n => decl(TR, n)).join('\n')
       + ';this.owe=firstDraftOwe;this.owed=firstDraftOwed;this.turns=firstDraftTurns;', ctx);
@@ -189,6 +191,12 @@ describe('f924 (4) Jambo speaks first on a draft', () => {
     assert.match(T2[0].text, /fr_draft_open .*"paper":"Warehousing & Cold-Chain Agreement".*"party":"Kilifi Haulage".*"list":"contract value and warehouse \/ site"/);
     assert.match(T2[1].text, /fr_draft_next/);
     assert.deepEqual(JSON.parse(JSON.stringify(T2[1].choices.map(c => [c.fr, !!c.lead, c.key || '']))), [['fill', true, 'value'], ['dsend', false, '']]);
+  });
+  /* owner, 1 Dec 2026: "the main black button should immediately ask me to read … Never skip a process" */
+  test('4b-read a draft not read yet: his first words offer the read alone', () => {
+    const T2 = stage([['value', 'Contract value']]).turns({ id: 'A', status: 'Draft', template: 'WH', counterparty: 'Kilifi Haulage', readFirst: true });
+    assert.match(T2[1].text, /fr_draft_read_first/);
+    assert.deepEqual(JSON.parse(JSON.stringify(T2[1].choices.map(c => [c.fr, !!c.lead]))), [['read', true]]);
   });
   test('4c nothing owed: it is complete, and Send leads', () => {
     const T2 = stage([]).turns({ id: 'A', status: 'Draft', template: 'WH', counterparty: 'Kilifi Haulage' });

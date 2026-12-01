@@ -173,7 +173,8 @@ test('f977 fix 1 · it scrolls where you are: the Contracts wall takes the room 
 });
 test('f977 fix 3 · the Send letter always stands beside Jambo: from any page it lands on Home\'s paper first', () => {
   const core = read('js/core.js');
-  const open = core.match(/async function openShareModal\(c, opts=\{\}\)\{[\s\S]{0,1400}/)[0];
+  /* the window widened 1 Dec 2026: the read-first wait (f1364) stands at the door before the landing */
+  const open = core.match(/async function openShareModal\(c, opts=\{\}\)\{[\s\S]{0,2400}/)[0];
   assert.match(open, /if\(c && !shareBesideJambo\(\) && [\s\S]*?state\.view!=='dashboard'[\s\S]*?window\.roomHomeLand\(c\.id\)/);
   assert.match(open, /for\(let i=0;i<40 && !shareBesideJambo\(\);i\+\+\)/, 'the wait is bounded');
 });
