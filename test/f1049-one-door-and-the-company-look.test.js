@@ -27,7 +27,8 @@ test('f1049 (1) the Board: Draft agreement green and the size of its neighbours;
   const HB = read('js/views/homeboard.js');
   assert.match(body(HB, 'hbDraftBtnHtml'), /class="hb-btn is-sm hb-draft-go"/);
   assert.doesNotMatch(body(HB, 'hbDraftBtnHtml'), /is-primary/, 'not the black button');
-  assert.match(CSS, /\.hb-btn\.hb-draft-go\{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;background:var\(--st-green-bg\);color:var\(--accent-ink\)/);
+  /* RE-POINTED 1 Dec 2026 (owner: "discover should be the lighter green and draft should be the solid green") */
+  assert.match(CSS, /\.hb-btn\.hb-draft-go\{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;background:var\(--accent-ink\);color:var\(--color-surface\)/);
   assert.match(read('js/flowmap.js'), /k: 'board'[\s\S]{0,400}d: \['draft', 'ourpaper', 'contracts', 'explorer', 'calendar'\]/);
 });
 
