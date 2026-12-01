@@ -372,7 +372,7 @@ function teachZoomHtml(k, i){
     return Q ? `<button type="button" class="tz-thumb${on ? ' is-on' : ''}" data-teach-zoom-go="${j + 1}" aria-label="${_thE(_thT('teach_step_of', { i: j + 1, n }))}"${on ? ' aria-current="true"' : ''}><img src="${_thE(Q.src)}" alt=""></button>`
       : `<button type="button" class="tz-thumb is-empty${on ? ' is-on' : ''}" data-teach-zoom-go="${j + 1}"${on ? ' aria-current="true"' : ''}>${_thE(_thT('teach_zoom_none', { n: j + 1 }))}</button>`; }).join('');
   return `<div class="tz-card" role="dialog" aria-modal="true" aria-label="${_thE(teachStepShort(steps[i - 1]))}">`
-    + `<div class="tz-head"><span class="teach-badge">${_thE(_thT('teach_step_of', { i, n }))}</span><b class="tz-title">${_thE(teachStepShort(steps[i - 1]))}</b><button type="button" class="tz-x" data-teach-zoom-x aria-label="${_thE(_thT('teach_zoom_close'))}">${(typeof window !== 'undefined' && typeof window.icon === 'function') ? window.icon('x', 'w-4 h-4') : '&times;'}</button></div>`
+    + `<div class="tz-head"><span class="teach-badge">${_thE(_thT('teach_step_of', { i, n }))}</span><b class="tz-title">${_thE(teachStepShort(steps[i - 1]))}</b><button type="button" class="tz-x" data-teach-zoom-x aria-label="${_thE(_thT('teach_zoom_close'))}">×</button></div>`
     + `<div class="tz-pic">${big}</div>`
     + `<div class="tz-foot"><div class="tz-strip">${strip}</div><span class="tz-grow"></span>`
     + `<button type="button" class="tz-prev" data-teach-zoom-go="${i - 1}"${i <= 1 ? ' disabled' : ''}>‹ ${_thE(_thT('teach_zoom_prev'))}</button>`
