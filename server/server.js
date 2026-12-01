@@ -17005,7 +17005,8 @@ function answerTrim(s) {
      (the browser's twin, aiAnswerTrim) */
   t = t.replace(/(["\u201d'])\s*\/?>\s*$/, '$1').trimEnd();
   /* …and a JSON closing brace or bracket after it (the in-house counsel test, 1 Dec 2026; the browser's twin, aiAnswerTrim) */
-  t = t.replace(/(["\u201d])\s*[\u007d\]]+\s*$/, '$1').trimEnd();
+  t = t.replace(/(["\u201d])\s*[\u007d\]]+\s*$/, (m, q) => { const n = re => (t.match(re) || []).length;
+    return (n(/\u007d/g) > n(/\u007b/g) || n(/\]/g) > n(/\[/g)) ? q : m; }).trimEnd();
   for (let i = 0; i < 2; i++) {
     if (/"$/.test(t) && ((t.match(/"/g) || []).length % 2 === 1)) { t = t.slice(0, -1).trimEnd(); continue; }
     if (/\u201d$/.test(t) && (t.match(/\u201d/g) || []).length > (t.match(/\u201c/g) || []).length) { t = t.slice(0, -1).trimEnd(); continue; }
@@ -23464,9 +23465,9 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
    are asked of a sealed record as this route always asked them; on one there
    is nothing unsent for them to find. */
 const SRV_LINK_ASKS = Object.freeze({
-  sign:      ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours'],
-  negotiate: ['hold', 'desk', 'reviewer', 'reviewgate', 'ours'],
-  view:      ['hold', 'desk', 'reviewer', 'reviewgate', 'ours'],
+  sign:      ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours', 'sides'],
+  negotiate: ['hold', 'desk', 'reviewer', 'reviewgate', 'ours', 'sides'],
+  view:      ['hold', 'desk', 'reviewer', 'reviewgate', 'ours', 'sides'],
   history:   ['hold', 'desk', 'reviewer', 'reviewgate'],
   status:    ['hold', 'desk', 'reviewer'],
   advise:    ['hold'],
@@ -23525,6 +23526,15 @@ function srvLinkRefusal(req, rvStored, purpose, opts) {
       `${String(o.email).trim()} belongs to ${who}, on our own side. A link for ${rvStored.counterparty || 'the other side'}`
       + ` has to go to someone at ${rvStored.counterparty || 'the other side'} — change their email and send again.` } };
   }
+  /* ONE PERSON, ONE SIDE (the in-house counsel test, 1 Dec 2026) — sidesClashOf's twin, off the STORED record */
+  if (asks.has('sides') && !sealed) {
+    const x = srvSidesClashOf(rvStored);
+    const them = rvStored.counterparty || 'the other side';
+    if (x) return { status: 409, body: { sidesClash: x.kind, error: x.kind === 'person'
+      ? `${x.who} is named to sign for both sides. One person signs for one side only — fix the signing route, then send.`
+      : x.kind === 'member' ? `${x.who} is one of ours, but is named to sign for ${them}. Their signer has to be someone at ${them} — fix the signing route, then send.`
+      : `This agreement names ${x.who} as both our company and the other side. Set our company on the agreement's details, then send.` } };
+  }
   /* A POINT STILL OPEN WITH THEM (B2, 8 Oct 2026): a signing link over one
      of our asks leaves them a page that cannot answer it and a negotiation
      link that has closed. Refused at the mint, named by clause, with the way
@@ -23557,6 +23567,22 @@ function srvLinkRefusal(req, rvStored, purpose, opts) {
 }
 /* WHOSE ON OUR SIDE IS THIS ADDRESS: a member of this workspace, or a
    signer for our side on the stored route — by name, or null. */
+/* the browser's sidesClashOf, off the stored record and the workspace's own people (one person, one side, 1 Dec 2026) */
+function srvSidesClashOf(stored) {
+  if (!stored) return null;
+  const norm = x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const plan = (Array.isArray(stored.signerPlan) ? stored.signerPlan : []).filter(x => x && x.name);
+  const ours = plan.filter(x => x.party !== 'counterparty'), theirs = plan.filter(x => x.party === 'counterparty');
+  const same = (a, b) => norm(a.name) === norm(b.name) || (!!a.email && !!b.email && norm(a.email) === norm(b.email));
+  const both = theirs.find(t => ours.some(o => same(o, t)));
+  if (both) return { kind: 'person', who: String(both.name) };
+  let users = []; try { users = db.prepare('SELECT name, email FROM users').all(); } catch (_) { users = []; }
+  const member = theirs.find(t => users.some(u => (!!t.email && !!u.email && norm(u.email) === norm(t.email)) || (!!u.name && norm(u.name) === norm(t.name))));
+  if (member) return { kind: 'member', who: String(member.name) };
+  const us = norm(stored.party || ((getSetting('org') || {}).name) || '');
+  if (us && us === norm(stored.counterparty)) return { kind: 'entity', who: String(stored.counterparty) };
+  return null;
+}
 function srvOurSideAddressOf(stored, email) {
   const e = String(email || '').trim().toLowerCase();
   if (!/.+@.+\..+/.test(e)) return null;
@@ -27998,7 +28024,7 @@ async function runReminders() {
     /* ONLY AN AGREEMENT IN FORCE IS UP FOR RENEWAL — the browser's renewalInForce (owner-reported 20 Aug 2026), here too
        (owner, 1 Dec 2026: a Draft was mailed "Renewal in 60 days"): a paper still drafted, in review or declined is
        mailed nothing about renewing */
-    if (!isExecutedRow(full) || full.status === 'Declined') continue;
+    const inForce = isExecutedRow({ ...full, status: c.status });
     const meta = full.metadata || {};
     // an amendment does not fire its own renewal reminder — its parent does,
     // using the term the amendment set
@@ -28007,7 +28033,8 @@ async function runReminders() {
        own walls give; each group is told its own date, under its own once-only key. */
     const who = c.parent_id ? null : ownerOf(full, c.folder);
     const groups = new Map();
-    if (!c.parent_id) for (const a of [...new Set([who && who.email, ...admins].filter(Boolean))]) {
+    /* renewal mail only for a paper in force (above); its duties are reminded whatever its stage, as before */
+    if (!c.parent_id && inForce) for (const a of [...new Set([who && who.email, ...admins].filter(Boolean))]) {
       const u = userByMail(a);
       const sc = u ? folderScopeFor(u) : ADMIN_SCOPE;
       const e = effExpiry(c, k => inScope(sc, k.folder));
@@ -28530,7 +28557,8 @@ async function runDailyBriefs() {
       if (isAdminU) {
         /* only the amendments this member may open set the term they are told (R2-1) */
         const seesKid = k => inScope(scope, k.folder);
-        const expiry = r.parent_id ? null : effExpiry(r, seesKid);
+        /* only an agreement in force ends or owes notice (1 Dec 2026, runReminders' own rule): a draft is not "expiring" */
+        const expiry = (r.parent_id || !isExecutedRow({ ...(parsed.get(r.id) || {}), status: r.status })) ? null : effExpiry(r, seesKid);
         if (expiry) {
           const d = daysTo(expiry);
           if (d >= 0 && d <= 30) S.exp.push({ line: `"${r.name}" — ${expiry} (${d}d)`, id: r.id });

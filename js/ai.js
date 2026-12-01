@@ -2729,7 +2729,8 @@ function aiAnswerTrim(s){
      closing quote at the very end is the leftover of markup, never prose — taken off, then the quote rule below */
   t=t.replace(/(["\u201d'])\s*\/?>\s*$/,'$1').trimEnd();
   /* …and a JSON closing brace or bracket after it (the in-house counsel test, 1 Dec 2026) */
-  t=t.replace(/(["\u201d])\s*[\u007d\]]+\s*$/,'$1').trimEnd();
+  t=t.replace(/(["\u201d])\s*[\u007d\]]+\s*$/,(m,q)=>{ const n=re=>(t.match(re)||[]).length;
+    return (n(/\u007d/g)>n(/\u007b/g)||n(/\]/g)>n(/\[/g))?q:m; }).trimEnd();
   for(let i=0;i<2;i++){
     if(/"$/.test(t)&&((t.match(/"/g)||[]).length%2===1)){ t=t.slice(0,-1).trimEnd(); continue; }
     if(/\u201d$/.test(t)&&(t.match(/\u201d/g)||[]).length>(t.match(/\u201c/g)||[]).length){ t=t.slice(0,-1).trimEnd(); continue; }

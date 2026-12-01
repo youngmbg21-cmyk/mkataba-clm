@@ -174,7 +174,8 @@ describe('F457 (5) — a file\'s name read as a title, never "%20" (item 9)', ()
     assert.match(read('js/views/contract.js'), /const fileBase=ext\?_ctFileTitle\(ext\.file\.name\)/);
     /* RE-POINTED 15 Oct 2026 (the overnight build, step 4): Jambo's drop area
        has no name box, so its file is named from the file alone (A, the drop) */
-    assert.match(read('js/views/contract.js'), /\(A\?'':fval\('up-name'\)\)\|\|_ctFileTitle\(file\.name\)/);
+    /* RE-POINTED 1 Dec 2026 (the in-house counsel test): the paper's own title first, the file's name where it says none */
+    assert.match(read('js/views/contract.js'), /\(A\?'':fval\('up-name'\)\)\|\|_ctDocTitle\(wordHtml, extractedText\)\|\|_ctFileTitle\(file\.name\)/);
     assert.match(read('js/views/contract.js'), /function _ctFileTitle\(n\)\{ return \(typeof fileTitleOf==='function'\)\?fileTitleOf\(n\)/);
     assert.match(read('js/views/migration.js'), /fileTitleOf\(file\.name\)/);
     /* a file named only by its extension says nothing and falls to the subject (Deep Check R22-8); every other one reads by the one reader */

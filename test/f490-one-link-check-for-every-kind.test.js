@@ -64,8 +64,9 @@ describe('f490 (1) one table, both hosts', () => {
     for (const k of ['sign', 'negotiate', 'view', 'history', 'status']) assert.ok(T[k].includes('desk'), `${k} asks the desk`);
     assert.deepEqual(T.advise, ['hold'], 'an adviser link asks the hold alone');
     assert.ok(!T.status.includes('reviewgate'), 'a status page carries no wording for the gate to hold');
-    assert.deepEqual(T.sign, ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours'],
-      'the sign row is the list signLinkRefusal always asked, in its order — and, since 8 Oct 2026 (B2), our asks still open with them; since 9 Oct, an address of ours; since 29 Nov (Deep Check R6-7), the value owed');
+    assert.deepEqual(T.sign, ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours', 'sides'],
+      'the sign row is the list signLinkRefusal always asked, in its order — and, since 8 Oct 2026 (B2), our asks still open with them; since 9 Oct, an address of ours; since 29 Nov (Deep Check R6-7), the value owed; since 1 Dec (f1365), one person, one side');
+    for (const k of ['sign', 'negotiate', 'view']) assert.ok(T[k].includes('sides'), `${k}: one person signs for one side only (f1365)`);
     for (const k of ['sign', 'negotiate', 'view']) assert.ok(T[k].includes('ours'), `${k}: their link never goes to one of us`);
     for (const k of ['history', 'status', 'advise']) assert.ok(!T[k].includes('ours'), `${k} may go to a colleague`);
   });

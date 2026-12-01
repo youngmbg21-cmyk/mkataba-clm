@@ -90,7 +90,8 @@ describe('F65 — the reminder sweep survives a date a person typed', () => {
   });
 
   test('an obligation whose due date a person typed still goes overdue', async () => {
-    await put('MK-OBL', { obligations: [{ id: 'ob_1', desc: 'Pay the quarterly minimum',
+    /* a paper in review is still reminded of its duties (only renewal mail asks for a paper in force) */
+    await put('MK-OBL', { status: 'Under Review', obligations: [{ id: 'ob_1', desc: 'Pay the quarterly minimum',
       due: humanDay(-1), status: 'open' }] });
     assert.equal((await run()).status, 200);
     assert.ok((await subjects()).some(s => /Obligation overdue: .*MK-OBL/.test(s)),

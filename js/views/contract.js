@@ -1673,9 +1673,12 @@ function _ctFileTitle(n){ return (typeof fileTitleOf==='function')?fileTitleOf(n
    file's name, not the agreement's): the paper's title as the clause model reads it (its front title), else the first
    short line that names a kind of agreement; '' when the paper says none, and the file's name stands. Read, never typed
    over: a name the person typed wins. */
-const CT_TITLE_WORD=/\b(agreement|contract|terms|lease|licen[cs]e|memorandum|addendum|amendment|deed|nda|non-disclosure|avtal|kontrakt|villkor)\b/i;
+/* a title names a kind of agreement (Swedish compounds too: LEVERANSAVTAL), is short, and is no sentence */
+const CT_TITLE_WORD=/\b(agreement|contract|lease|licen[cs]e|memorandum|addendum|amendment|deed|nda|non-disclosure)\b|(avtal|kontrakt)\b/i;
+const CT_TITLE_NOT=/[.,;:]$|\b(made|dated|between|entered|hereby|whereas)\b|^\s*(general\s+)?terms(\s+and\s+conditions)?\s*$/i;
 function _ctDocTitle(html, text){
-  const ok=t=>{ t=String(t||'').replace(/\s+/g,' ').trim(); return (t.length>=6&&t.length<=120&&CT_TITLE_WORD.test(t))?t:''; };
+  const ok=t=>{ t=String(t||'').replace(/\s+/g,' ').trim();
+    return (t.length>=6&&t.length<=120&&t.split(' ').length<=12&&CT_TITLE_WORD.test(t)&&!CT_TITLE_NOT.test(t))?t:''; };
   try{ if(html&&typeof clauseFrontClause==='function'){ const f=clauseFrontClause(html); const t=ok(f&&f.titleText); if(t) return _ctTitleCase(t); } }catch(_){ /* the next reading */ }
   const first=String(text||'').split(/\n+/).map(l=>l.trim()).filter(Boolean).slice(0,6).map(ok).find(Boolean);
   return first?_ctTitleCase(first):'';
@@ -1707,7 +1710,9 @@ function uploadConfirmHtml(ext, meta){
   };
   const fileBase=ext?_ctFileTitle(ext.file.name):'';
   const nameFromDoc=has('contractType')&&has('counterparty');
-  const suggestedName=nameFromDoc?`${m.contractType} — ${m.counterparty}`:fileBase;
+  /* the paper's own title before its file's name (the in-house counsel test, 1 Dec 2026) */
+  const docTitle=(!nameFromDoc&&ext)?_ctDocTitle(ext.wordHtml, ext.extractedText):'';
+  const suggestedName=nameFromDoc?`${m.contractType} — ${m.counterparty}`:(docTitle||fileBase);
   const readCount=['counterparty','value','expiryDate'].filter(has).length;
   const intro=!ext?'':meta
     ? `Everything marked <b style="color:var(--accent-ink-700)">✦</b> was read out of the document — confirm or correct it. What the machine could not find is left for you.`
@@ -1736,7 +1741,7 @@ function uploadConfirmHtml(ext, meta){
   return pane(0, i18t('up_step_who'), `
       ${intro?`<p class="lgp-small" style="margin:6px 0 4px">${intro}</p>`:''}
       ${ext&&isOcrText(ext.textSource)?`<p class="lgp-small" style="color:var(--st-amber-fg)">${esc2(ocrProvenanceLine(ext.upload))} ${i18t('ct_capped_at')} <b>${i18t('ct_medium')}</b> ${i18t('ct_confidence_until')}</p>`:''}
-      ${fld('up-name','Contract name',{value:suggestedName, ph:'e.g. Supply Agreement — Acme', read:nameFromDoc, sub:(ext&&!nameFromDoc)?'from the file name — rename it to what it is':''})}
+      ${fld('up-name','Contract name',{value:suggestedName, ph:'e.g. Supply Agreement — Acme', read:nameFromDoc, sub:(ext&&!nameFromDoc&&!docTitle)?'from the file name — rename it to what it is':''})}
       ${fld('up-party',i18t('tf_our_party'),{value:(typeof window!=='undefined'&&window.FIRST_PARTY)||'', ph:i18t('tf_our_party_ph'), list:'up-party-list', sub:i18t('tf_our_party_hint')})}
       <datalist id="up-party-list">${uploadPartyOptions().map(p=>`<option value="${attr(p)}"></option>`).join('')}</datalist>
       ${fld('up-cp','Received from (counterparty)',{value:has('counterparty')?m.counterparty:'', ph:'e.g. Acme Ltd', read:has('counterparty'), foundKey:'counterparty'})}
