@@ -381,10 +381,14 @@ function teachZoomHtml(k, i){
 function teachZoomOpen(k, i){
   if (typeof document === 'undefined') return false;
   const html = teachZoomHtml(k, i); if (!html) return false;
+  /* THE TOP LAYER (new-changes check NC3-1, 1 Dec 2026): it says so the product's one way (data-top-overlay), so the
+     page's own Esc and "a press outside closes" stand aside while it is up; gone on close, so nothing stale says it */
   let el = document.getElementById('teach-zoom');
-  if (!el){ el = document.createElement('div'); el.id = 'teach-zoom'; el.className = 'tz-layer'; document.body.appendChild(el); }
+  if (!el){ el = document.createElement('div'); el.id = 'teach-zoom'; el.className = 'tz-layer'; el.setAttribute('data-top-overlay', '1'); document.body.appendChild(el); }
   const back = _thZoom ? _thZoom.back : document.activeElement;
-  _thZoom = { k, i: Number(i) || 1, back };
+  /* the step shown is the step kept (NC3-3): ← → past an end stay on it, never a step nobody sees */
+  const n = teachWalkSteps(teachChapter(k)).length;
+  _thZoom = { k, i: Math.max(1, Math.min(n, Number(i) | 0 || 1)), back };
   el.innerHTML = html; el.hidden = false;
   try { const f = el.querySelector('.tz-next:not([disabled])') || el.querySelector('.tz-x'); if (f) f.focus({ preventScroll: true }); } catch (_){}
   return true;
@@ -392,7 +396,7 @@ function teachZoomOpen(k, i){
 function teachZoomClose(){
   const el = typeof document !== 'undefined' ? document.getElementById('teach-zoom') : null;
   if (!el || el.hidden) return false;
-  el.hidden = true; el.innerHTML = '';
+  el.remove();
   const back = _thZoom && _thZoom.back; _thZoom = null;
   try { if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); } catch (_){}
   return true;

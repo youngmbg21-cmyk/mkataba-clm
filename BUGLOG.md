@@ -24149,3 +24149,10 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## New-changes check G3, 1 Dec 2026 (Walk me through: #1155, #1160; auto pilot)
+- Fixed NC3-1: the walk's big picture did not say it was the top layer, so Esc over a page opened from another page went back under it and a press on it reached the page's "press outside" handlers; it now says so (data-top-overlay) and is removed when closed, and that page's Esc stands aside for any top layer.
+- Fixed NC3-2: the walk's "Open its duties" button and the "/" handover's Duties opened the Duties page with a contract number instead of the contract; the Duties door now takes either.
+- Fixed NC3-3: the arrow keys in the big picture got stuck one press past the first or last step.
+- Fixed NC3-4: a highlight on the drafts pictures accepted any word and lit nothing; their names are now checked and light in English and Swedish.
+Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1248, f1283, f1284, f1287, f1288, f1290, f1295, f1296, f1189, f965, f1122, f1184, f1187, f1285, f707 green; lint 0 errors.

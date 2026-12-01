@@ -42126,3 +42126,6 @@ step's name, the picture as large as the window, a strip of the chapter's steps 
 the one shown outlined in the accent, ‹ Previous · Next ›; Esc, × or a press outside close it, focus back where it was.
 Photographed at the three screens (the picture 1038 px wide, up from 190). Some Handbook pictures were taken small
 (2.2-1 is 560 px), so they stay a little soft until the pictures are retaken.
+
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL — new-changes check G3 (1 Dec 2026)
+The deep check of #1155 and #1160 (auto pilot). NC3-1: the big picture (`teachZoomOpen`) carries `data-top-overlay` and is removed on close (`teachZoomClose`); paperdesk's window Esc for a page opened from another page (`pdMidFrom` → `deskGoBack`) stands aside for any top layer. NC3-2: `dutiesOpen` takes a contract or its id (the walk's `lessonActRun` duties door and copilotacts' handover passed an id). NC3-3: `teachZoomOpen` keeps the clamped step. NC3-4: `WALK_FIXED_NAMES` readiness · missing · age, and `LS_SYN` maps their English names to the part's key. Red at the parent: f1370 4 of 4 on origin/main 1a7ddae11. Waiting on the owner: whether the big picture should carry the pop-up ribbon (the pick drew none).
