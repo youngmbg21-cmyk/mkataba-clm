@@ -21677,6 +21677,146 @@ function tempPassword(n = 12){
   for (let i = 0; i < n; i++) out += PW_TEMP_ALPHABET[bytes[i] % PW_TEMP_ALPHABET.length];
   return out;
 }
+/* ============================================================
+   HAND OVER THEIR WORK (owner, 1 Dec 2026: "Build the Legora + Stripe way" — the drawing "Two gaps, drawn", gap 2)
+   ============================================================
+   EVERYTHING A PERSON HOLDS, READ ON THE SERVER (srvHoldingsOf): the contracts they own, the negotiations they lead,
+   the duties of ours they watch, the approval rules that name them, the colleagues they approve or review for, and
+   the requests they took. ONE WRITER (POST /api/users/:id/handover), ADMINS ONLY, each item to the colleague chosen
+   for it (a request may go back to the queue). THE SERVER IS THE WALL: the items are read again here, never taken
+   from the body; a Viewer, the person themself or nobody is refused as the one who takes over; a contract goes only
+   to someone who can see its stream (a private stream's named people); what the admin cannot see is never listed,
+   only counted. Both are told by mail; the company trail keeps who handed what to whom; each contract's trail too. */
+ACCT_KINDS.handover = 'Work handed over';
+const HO_REQ_STATES = ['open', 'accepted', 'drafted'];
+const hoScopeSees = (scope, folder) => scopeIsAll(scope) ? true
+  : scopeBut(scope) ? !scope.but.includes(String(folder || '')) : (folder != null && scope.includes(String(folder)));
+const hoSame = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+/* the items, each { kind, ref, title, sub, cid, no, folder, due, status } — what `reader` may see; the rest counted */
+function srvHoldingsOf(target, reader) {
+  const id = String(target.id), out = [], scope = folderScopeFor(reader);
+  let hidden = 0;
+  for (const r of db.prepare("SELECT json FROM contracts").all()) {
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    if (!c || c.archived || c.status === 'Declined') continue;
+    const d = c.desk || {}, open = c.status !== 'Signed';
+    const mine = [];
+    if (c.owner && String(c.owner.id) === id) mine.push({ kind: 'contract', ref: String(c.id), status: c.status || '' });
+    if (open && d.leadId && String(d.leadId) === id && !d.closedAt) mine.push({ kind: 'lead', ref: String(c.id), status: c.status || '' });
+    for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
+      if (!o || o.completedAt || String(o.party) === 'theirs' || o.party === 'them') continue;
+      if (!(hoSame(o.assignee, target.name) || hoSame(o.assignee, target.email))) continue;
+      mine.push({ kind: 'duty', ref: String(c.id) + ':' + String(o.id), title: String(o.desc || ''), due: o.due || null, clause: o.clause || '' });
+    }
+    if (!mine.length) continue;
+    if (!hoScopeSees(scope, c.folder)) { hidden += mine.length; continue; }
+    for (const m of mine) out.push(Object.assign({ cid: String(c.id), no: contractRef(c), name: c.name || '', folder: c.folder || null }, m));
+  }
+  const st = getSetting('appSettings') || {};
+  for (const r of (Array.isArray(st.approvalRules) ? st.approvalRules : [])) {
+    const a = r && r.approver;
+    if (a && a.kind === 'member' && String(a.id || '') === id) out.push({ kind: 'rule', ref: String(r.id), title: String(r.name || '') });
+  }
+  for (const [col, k] of [['overseer_id', 'approver'], ['overseer_backup_id', 'backup'], ['reviewer_id', 'reviewer']])
+    for (const u of db.prepare(`SELECT id, name, email FROM users WHERE ${col}=?`).all(id))
+      out.push({ kind: 'person', ref: String(u.id) + ':' + k, title: String(u.name || u.email || ''), sub: k });
+  for (const q of db.prepare(`SELECT id, title, status FROM intake_requests WHERE assignee_id=? AND status IN (${HO_REQ_STATES.map(() => '?').join(',')})`).all(id, ...HO_REQ_STATES))
+    out.push({ kind: 'request', ref: String(q.id), title: String(q.title || ''), status: q.status });
+  return { items: out, hidden };
+}
+app.get('/api/users/:id/holdings', auth, admin, (req, res) => {
+  const t = db.prepare('SELECT * FROM users WHERE id=?').get(String(req.params.id || ''));
+  if (!t) return res.status(404).json({ error: 'No such member' });
+  res.json(srvHoldingsOf(t, req.user));
+});
+app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
+  const t = db.prepare('SELECT * FROM users WHERE id=?').get(String(req.params.id || ''));
+  if (!t) return res.status(404).json({ error: 'No such member' });
+  const b = req.body || {};
+  const users = new Map(db.prepare('SELECT * FROM users').all().map(u => [String(u.id), u]));
+  /* who may take over: a member who edits, not the person themself; a request may also go back to the queue */
+  const takerWhy = (to, kind) => {
+    if (to === 'queue') return kind === 'request' ? '' : 'Only a request can go back to the queue';
+    const u = users.get(String(to || ''));
+    if (!u) return 'Choose who takes over';
+    if (String(u.id) === String(t.id)) return 'Choose someone other than the person handing over';
+    if (!srvMayAct(u)) return `${u.name || u.email} is a Viewer and cannot take over work. Choose a member who edits.`;
+    return '';
+  };
+  const H = srvHoldingsOf(t, req.user);
+  const pick = new Map((Array.isArray(b.items) ? b.items : []).filter(x => x && x.ref != null).map(x => [String(x.kind) + '|' + String(x.ref), String(x.to || '')]));
+  const all = String(b.to || '');
+  const plan = H.items.map(it => ({ it, to: pick.get(it.kind + '|' + it.ref) || all })).filter(p => p.to);
+  if (!plan.length) return res.status(400).json({ error: 'Nothing to hand over' });
+  const refused = [], moved = [], byContract = new Map(), at = now(), by = req.user.name || req.user.email || '';
+  const st = getSetting('appSettings') || {};
+  let rulesMoved = false;
+  for (const p of plan) {
+    const why = takerWhy(p.to, p.it.kind);
+    if (why) { refused.push({ kind: p.it.kind, ref: p.it.ref, why }); continue; }
+    const u = p.to === 'queue' ? null : users.get(p.to);
+    if (p.it.cid) {
+      const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(p.it.cid);
+      let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
+      if (!c) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: 'That contract is gone' }); continue; }
+      if (!hoScopeSees(folderScopeFor(u), c.folder)) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} cannot see that contract's stream` }); continue; }
+      const cur = byContract.get(p.it.cid) || c; byContract.set(p.it.cid, cur);
+      const who = { id: String(u.id), name: u.name || u.email || '' };
+      if (p.it.kind === 'contract') { cur.owner = who; cur.audit = (Array.isArray(cur.audit) ? cur.audit : []).concat([{ at, user: by, action: 'Owner', detail: `Handed over from ${t.name || t.email} to ${who.name}` }]); }
+      else if (p.it.kind === 'lead') { cur.desk = Object.assign({}, cur.desk || {}, { leadId: who.id, leadName: who.name, leadEmail: u.email || '' }); cur.audit = (Array.isArray(cur.audit) ? cur.audit : []).concat([{ at, user: by, action: 'Desk', detail: `Lead handed over from ${t.name || t.email} to ${who.name}` }]); }
+      else if (p.it.kind === 'duty') {
+        const oid = p.it.ref.slice(p.it.cid.length + 1);
+        const o = (Array.isArray(cur.obligations) ? cur.obligations : []).find(x => x && String(x.id) === oid);
+        if (!o) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: 'That duty is gone' }); continue; }
+        o.assignee = who.name;
+        cur.audit = (Array.isArray(cur.audit) ? cur.audit : []).concat([{ at, user: by, action: 'Obligation', detail: `"${String(o.desc || '').slice(0, 80)}" handed over from ${t.name || t.email} to ${who.name}` }]);
+      }
+      moved.push({ kind: p.it.kind, ref: p.it.ref, to: who.name, toId: who.id });
+      continue;
+    }
+    if (p.it.kind === 'rule') {
+      const r = (Array.isArray(st.approvalRules) ? st.approvalRules : []).find(x => x && String(x.id) === p.it.ref);
+      if (r) { r.approver = { kind: 'member', id: String(u.id), name: u.name || u.email || '' }; rulesMoved = true; moved.push({ kind: 'rule', ref: p.it.ref, to: u.name || u.email, toId: String(u.id) }); }
+      continue;
+    }
+    if (p.it.kind === 'person') {
+      const [uid, k] = p.it.ref.split(':'), col = { approver: 'overseer_id', backup: 'overseer_backup_id', reviewer: 'reviewer_id' }[k];
+      if (!col || String(uid) === String(u.id)) { refused.push({ kind: 'person', ref: p.it.ref, why: 'Nobody approves or reviews for themself' }); continue; }
+      db.prepare(`UPDATE users SET ${col}=? WHERE id=? AND ${col}=?`).run(String(u.id), uid, String(t.id));
+      moved.push({ kind: 'person', ref: p.it.ref, to: u.name || u.email, toId: String(u.id) });
+      continue;
+    }
+    if (p.it.kind === 'request') {
+      db.prepare('UPDATE intake_requests SET assignee_id=?, assignee_name=?, taken_at=?, updated_at=? WHERE id=? AND assignee_id=?')
+        .run(u ? String(u.id) : null, u ? (u.name || u.email || '') : null, u ? at : null, at, p.it.ref, String(t.id));
+      moved.push({ kind: 'request', ref: p.it.ref, to: u ? (u.name || u.email) : 'the queue', toId: u ? String(u.id) : null });
+    }
+  }
+  for (const [cid, c] of byContract) db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(c), at, cid);
+  if (rulesMoved) setSetting('appSettings', st);
+  if (moved.length) {
+    const counts = {}; for (const m of moved) counts[m.kind] = (counts[m.kind] || 0) + 1;
+    const said = Object.entries(counts).map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(', ');
+    try { acctRecord(req.user, t, 'handover', `${said} handed over`); } catch (_) {}
+    /* BOTH ARE TOLD: each who takes over, what came to them; the person handing over, where it went */
+    const told = [];
+    const byTaker = new Map(); for (const m of moved) if (m.toId) byTaker.set(m.toId, (byTaker.get(m.toId) || 0) + 1);
+    const link = (APP_URL() || '') + '/';
+    for (const [uid, n] of byTaker) {
+      const u = users.get(uid); if (!u || !u.email) continue;
+      const L = langForEmail(u.email), vars = { n, from: t.name || t.email, by };
+      try { const r = await sendEmail(u.email, tFor(L, 'mail_wh_to_subject', vars), `${tFor(L, 'mail_hello')} ${u.name || ''},\n\n${tFor(L, 'mail_wh_to_line', vars)}\n\n${link}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
+        if (mailReport(r).emailSent) told.push(u.name || u.email); } catch (_) {}
+    }
+    if (t.email) {
+      const L = langForEmail(t.email), vars = { n: moved.length, by };
+      try { const r = await sendEmail(t.email, tFor(L, 'mail_wh_from_subject', vars), `${tFor(L, 'mail_hello')} ${t.name || ''},\n\n${tFor(L, 'mail_wh_from_line', vars)}\n\n${tFor(L, 'mail_automated_notice')}`, 'handover');
+        if (mailReport(r).emailSent) told.push(t.name || t.email); } catch (_) {}
+    }
+    return res.json({ ok: true, moved, refused, hidden: H.hidden, told });
+  }
+  res.status(400).json({ error: (refused[0] && refused[0].why) || 'Nothing was handed over', refused });
+});
 app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   const id = String(req.params.id || '');
   if (id === req.user.id) return res.status(400).json({ error: 'Change your own password under You — this resets a colleague\'s' });

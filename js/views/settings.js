@@ -5806,7 +5806,7 @@ function settingsPersonDrawer(idOrNew){
   /* RESET PASSWORD · REMOVE, UNDER THE NAME (owner's pick, 25 Nov 2026: "Top, under their name"): an admin's two acts on
      a colleague's account, always in sight; Remove moved up from the sheet's foot. Not on yourself, not on a new person;
      Reset needs the server (a temporary password, settingsResetPassword). */
-  const acctActs=(!isNew && isAdmin() && !isMe)?`<div class="st-acct-acts">${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-reset-pw">${icon('lock','w-3.5 h-3.5')} ${esc(i18t('st_pw_reset'))}</button>`:''}<button type="button" id="tm-remove" style="${ST_BTN_DANGER}">${icon('ban','w-3.5 h-3.5')} ${i18t('act_remove')}</button></div>`:'';
+  const acctActs=(!isNew && isAdmin() && !isMe)?`<div class="st-acct-acts">${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-reset-pw">${icon('lock','w-3.5 h-3.5')} ${esc(i18t('st_pw_reset'))}</button>`:''}${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-handover">${icon('users','w-3.5 h-3.5')} ${esc(i18t('wh_btn'))}</button>`:''}<button type="button" id="tm-remove" style="${ST_BTN_DANGER}">${icon('ban','w-3.5 h-3.5')} ${i18t('act_remove')}</button></div>`:'';
   const body=`
     ${acctActs}
     ${isNew?'':stPersonSumHtml(u)}
@@ -5986,6 +5986,7 @@ function settingsPersonDrawer(idOrNew){
       stBzWire(u,isNew);
       if(bzDraft&&bzDraft.pass){ const pw=document.getElementById('tm-pass'); if(pw) pw.value=bzDraft.pass; }
       document.getElementById('tm-remove')?.addEventListener('click',()=>settingsRemoveMember(u));
+      document.getElementById('tm-handover')?.addEventListener('click',()=>stHoldLeaveThen(()=>settingsHandoverOpen(u)));
       document.getElementById('tm-reset-pw')?.addEventListener('click',()=>settingsResetPassword(u));
       /* W2-5a: the rescue. It COSTS this person their second step, so it asks
          first and says what it costs — they sign in on their password alone
@@ -6305,6 +6306,90 @@ function settingsResetPassword(u){
   };
   open('',pwSuggest());
 }
+/* ---- HAND OVER THEIR WORK (owner, 1 Dec 2026: "Build the Legora + Stripe way" — the drawing "Two gaps, drawn", gap 2)
+   The person's sheet's third act, beside Reset password and Remove (admins, a colleague, never oneself, the server only).
+   The same drawer turns to the handover, its way back the person's name: tabs with their counts (All · Contracts ·
+   Duties · Approvals · Requests), "Everything to" one colleague, and one calm table — each item, why they hold it and
+   its status as a soft badge, its new holder changeable in the row (a request may go back to the queue). Hand over N
+   writes through the one route (POST /api/users/:id/handover), which reads the items again itself; what is refused is
+   said in the drawer, by name. What the admin cannot see is never listed, only counted. Remove asks for this first. */
+let _wh = null;
+const WH_TABS = { contracts: ['contract', 'lead'], duties: ['duty'], approvals: ['rule', 'person'], requests: ['request'] };
+const whTabOf = k => Object.keys(WH_TABS).find(t => WH_TABS[t].includes(k)) || 'contracts';
+/* who may take over: a member who edits, not the person handing over */
+const whTakers = u => (getUsers() || []).filter(x => x && x.id !== u.id && x.role !== 'viewer');
+function whItemHtml(it, i){
+  const S = _wh, to = S.to[i] || S.all;
+  const sub = it.kind === 'contract' ? i18t('wh_why_owner') : it.kind === 'lead' ? i18t('wh_why_lead')
+    : it.kind === 'duty' ? i18t('wh_why_duty') + (it.clause ? ' · §' + String(it.clause).replace(/^§\s*/, '') : '')
+    : it.kind === 'rule' ? i18t('wh_why_rule') : it.kind === 'person' ? i18t('wh_why_person_' + (it.sub || 'approver')) : i18t('wh_why_request');
+  const title = it.cid ? (it.kind === 'duty' ? it.title : it.name) : it.title;
+  const no = it.cid ? `<span class="wh-no">${esc(it.no || '')}</span>` : '';
+  const late = it.due && typeof todayISO === 'function' && String(it.due) < todayISO();
+  const badge = it.kind === 'duty' ? (it.due ? [late ? 'is-late' : 'is-due', i18t(late ? 'wh_b_late' : 'wh_b_due', { d: (() => { try { return new Date(String(it.due).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ return it.due; } })() })] : ['is-quiet', i18t('wh_b_nodate')])
+    : it.kind === 'request' ? ['is-due', i18t('wh_b_req_' + (it.status || 'open'))]
+    : it.kind === 'rule' || it.kind === 'person' ? ['is-now', i18t('wh_b_approves')]
+    : [it.status === 'Signed' ? 'is-quiet' : 'is-due', it.status || ''];
+  const opts = (it.kind === 'request' ? [['queue', i18t('wh_to_queue')]] : []).concat(whTakers(S.u).map(x => [x.id, stNameOf(x)]));
+  return `<tr class="wh-row" data-wh-i="${i}"><td><b>${esc(title || '')}</b> ${no}<div class="wh-sub">${esc(sub)}</div></td>`
+    + `<td><span class="wh-badge ${badge[0]}">${esc(badge[1])}</span></td>`
+    + `<td><select class="wh-to" data-wh-to="${i}" aria-label="${PB_ATTR(i18t('wh_goes_to'))}">${opts.map(([v, w]) => `<option value="${PB_ATTR(v)}"${String(v) === String(to) ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></td></tr>`;
+}
+function whBodyHtml(){
+  const S = _wh, L = S.items;
+  if (!L.length) return `<p class="wh-none">${esc(i18t('wh_none', { who: stNameOf(S.u) }))}</p>${S.hidden ? `<p class="wh-hidden">${esc(i18tn('wh_hidden', S.hidden, { n: S.hidden }))}</p>` : ''}`;
+  const n = k => k === 'all' ? L.length : L.filter(x => whTabOf(x.kind) === k).length;
+  const tab = k => (k !== 'all' && !n(k)) ? '' : `<button type="button" class="wh-tab${S.tab === k ? ' on' : ''}" data-wh-tab="${k}" aria-pressed="${S.tab === k}">${esc(i18t('wh_tab_' + k))} <span>${n(k)}</span></button>`;
+  const rows = L.map((it, i) => (S.tab === 'all' || whTabOf(it.kind) === S.tab) ? whItemHtml(it, i) : '').join('');
+  const takers = whTakers(S.u);
+  return `<div class="wh-tabs" role="group">${['all', 'contracts', 'duties', 'approvals', 'requests'].map(tab).join('')}</div>`
+    + `<div class="wh-all"><span>${esc(i18t('wh_all_to'))}</span><select id="wh-all" aria-label="${PB_ATTR(i18t('wh_all_to'))}">${takers.map(x => `<option value="${PB_ATTR(x.id)}"${String(x.id) === String(S.all) ? ' selected' : ''}>${esc(stNameOf(x))}</option>`).join('')}</select><span class="wh-hint">${esc(i18t('wh_all_hint'))}</span></div>`
+    + `<table class="wh-table"><thead><tr><th>${esc(i18t('wh_col_item'))}</th><th>${esc(i18t('wh_col_status'))}</th><th>${esc(i18t('wh_goes_to'))}</th></tr></thead><tbody>${rows}</tbody></table>`
+    + (S.hidden ? `<p class="wh-hidden">${esc(i18tn('wh_hidden', S.hidden, { n: S.hidden }))}</p>` : '')
+    + `<p class="wh-told">${esc(i18t('wh_told'))}</p>`;
+}
+function whPaintBody(){
+  const host = document.getElementById('wh-body'); if (host){ host.innerHTML = whBodyHtml(); if (typeof window.popupControlsDress === 'function') try { popupControlsDress(host); } catch (_){} }
+  const b = document.getElementById('st-dsave'); if (b) { b.textContent = i18tn('wh_go', _wh.items.length, { n: _wh.items.length }); b.disabled = !_wh.items.length || !whTakers(_wh.u).length; }
+}
+async function settingsHandoverOpen(u, opts){
+  if (!u || typeof isAdmin !== 'function' || !isAdmin() || !API_MODE()) return false;
+  let H = null; try { H = await api('users/' + encodeURIComponent(u.id) + '/holdings'); } catch (e) { stDrawerRefuse(e.message); return false; }
+  const takers = whTakers(u);
+  _wh = { u, items: Array.isArray(H && H.items) ? H.items : [], hidden: Number(H && H.hidden) || 0, tab: 'all', all: takers[0] ? takers[0].id : '', to: {}, then: (opts && opts.then) || null };
+  stDrawerPaint({ title: i18t('wh_title'), sub: stNameOf(u), back: { key: 'person:' + u.id, label: stNameOf(u) },
+    body: `<div id="wh-body" class="wh">${whBodyHtml()}</div>`, foot: 'save', save: whRun,
+    wire: () => { whPaintBody(); } });
+  return true;
+}
+async function whRun(){
+  const S = _wh; if (!S || !S.items.length) return;
+  const items = S.items.map((it, i) => ({ kind: it.kind, ref: it.ref, to: String(S.to[i] || S.all || '') }));
+  let r = null;
+  try { r = await api('users/' + encodeURIComponent(S.u.id) + '/handover', 'POST', { to: S.all, items }); }
+  catch (e) { stDrawerRefuse(e.message); return; }
+  const moved = (r && r.moved) || [], refused = (r && r.refused) || [];
+  if (typeof window.loadBootstrap === 'function') try { await window.loadBootstrap(); } catch (_) {}
+  toast(i18tn('wh_done', moved.length, { n: moved.length, who: stNameOf(S.u) }), 'ok');
+  if (refused.length){ await settingsHandoverOpen(S.u, { then: S.then }); stDrawerRefuse(refused.map(x => x.why).filter((w, i, a) => a.indexOf(w) === i).join(' · ')); return; }
+  const then = S.then; _wh = null;
+  if (typeof then === 'function') { then(); return; }
+  stDrawerOpen('person:' + S.u.id);
+  if (typeof renderTeam === 'function') renderTeam();
+}
+/* one listener for the drawer's handover presses (bound once: the drawer is redrawn) */
+if (typeof document !== 'undefined' && !window._whWired){
+  window._whWired = true;
+  document.addEventListener('click', e => {
+    const t = e.target && e.target.closest ? e.target.closest('[data-wh-tab]') : null;
+    if (t && _wh){ _wh.tab = t.getAttribute('data-wh-tab'); whPaintBody(); }
+  });
+  document.addEventListener('change', e => {
+    const el = e.target; if (!_wh || !el) return;
+    if (el.id === 'wh-all'){ _wh.all = el.value; _wh.to = {}; whPaintBody(); return; }
+    if (el.hasAttribute && el.hasAttribute('data-wh-to')) _wh.to[Number(el.getAttribute('data-wh-to'))] = el.value;
+  });
+}
 async function settingsRemoveMember(u){
   const us=getUsers(); const t=us.find(x=>x.id===u.id); if(!t) return;
   /* ---- SOMEBODY WHO APPROVES FOR OTHERS TAKES THAT ROLE WITH THEM ----
@@ -6327,6 +6412,16 @@ async function settingsRemoveMember(u){
     if(led.length) leads=`\n\n${i18t('dk_leaver_title',{who:t.name,n:led.length})} — `
       +led.slice(0,5).map(c=>c.name).join(', ')+(led.length>5?`, +${led.length-5}`:'')
       +`\n${i18t('dk_leaver_sub')}`;
+  }
+  /* REMOVE ASKS FOR THE HANDOVER FIRST (owner, 1 Dec 2026, as drawn): while they still hold work, the handover comes
+     first, Remove after it; "Remove anyway" keeps the old way (what is left falls as it always did) */
+  if(API_MODE() && isAdmin() && !(u&&u._handed)){
+    let H=null; try{ H=await api('users/'+encodeURIComponent(t.id)+'/holdings'); }catch(_){ H=null; }
+    const n=H&&Array.isArray(H.items)?H.items.length:0;
+    if(n){
+      const first=await confirmDialog({title:i18t('wh_first_q',{who:t.name}), message:i18tn('wh_first_msg',n,{who:t.name,n}), confirmLabel:i18t('wh_first_go'), cancelLabel:i18t('wh_first_skip')});
+      if(first){ settingsHandoverOpen(t,{ then:()=>settingsRemoveMember(Object.assign({},t,{_handed:true})) }); return; }
+    }
   }
   if(!await confirmDialog({title:i18t('st_remove_member_q',{who:t.name}), message:`${i18t('st_remove_member_msg',{who:t.name})}${oversees}${leads}`, confirmLabel:i18t('st_remove_member_go'), danger:true})) return;
   if(API_MODE()){
@@ -11245,7 +11340,7 @@ async function loadSessions(){
    the else branch and nobody catches it — the lesson rlPaperFootHtml taught
    this codebase for a year. openMyAccount and openSettingsAt are the two doors
    the shell calls; SET_PANELS and the readers beside it are what the tests read. */
-Object.assign(window,{acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
+Object.assign(window,{settingsHandoverOpen,whRun,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
   renderPlaybookView,openPlaybookEditor,stdPositionOpen,pbRemoveType,pbResetPlaybook,stdRemoveClause,stdDraftSetOpen,
   renderApprovalRules,openApprovalRuleEditor,renderReviewGatePanel,renderDeskRulePanel,condLabel,loadSessions,
   stRulesRows,stPaintRules,stPaintSignFolders,

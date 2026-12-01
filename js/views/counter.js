@@ -793,6 +793,8 @@ function ndAlCovered(a, rows, P, admin){
   const kinds = ends ? [] : (ND_AL_ROWS[a.kind] || []), pk = ends ? [] : (ND_AL_PIECES[a.kind] || []);
   if (rows.some(y => y.k === 'c' && String(y.x.c.id) === cid && kinds.includes(y.x.it.kind))) return true;
   if (P.some(p => String(_ndCid(p.it)) === cid && (pk.includes(p.it.kind) || (a.kind === 'link' && p.agent === 'link')))) return true;
+  /* A PRICE RISE KEEPS ITS OWN ROW (owner, 1 Dec 2026): its chip, its badge and its acts are its own, never folded into the week's piece */
+  if (a.kind === 'obligation' && a.price) return false;
   /* a duty or an ending this week is in the week's piece (agWeekItems, the Calendar's own reading) */
   const wk = P.find(p => p.it.kind === 'week'), evs = (wk && Array.isArray(wk.it.evs)) ? wk.it.evs : [];
   if (a.kind === 'obligation' && a.obId) return evs.some(e => e && e.type === 'obligation' && String(e.obId) === String(a.obId));
@@ -1240,8 +1242,10 @@ function ndPriceOf(r){
 }
 const ndIsPrice = r => !!ndPriceOf(r);
 /* the badge a price row wears: the last day to object while it is ahead, else how far the new price is */
+/* a badge's day is short (2 Dec): the badge never cuts its own words */
+const ndPrDay = d => { try { return new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ return d; } };
 function ndPriceBadge(X){
-  const P = X.P, day = d => ((typeof window.fmtDocDate === 'function' && window.fmtDocDate(d)) || d);
+  const P = X.P, day = ndPrDay;
   if (P.objectBy && P.days != null && P.days >= 0) return { cls: 'is-pr-object', w: _cnT('nd_pr_object', { d: day(P.objectBy) }) };
   return { cls: 'is-pr-in', w: P.effDays != null && P.effDays >= 0 ? _cnTn('nd_pr_in', P.effDays, { n: P.effDays }) : _cnT('nd_pr_taken') };
 }
@@ -1588,8 +1592,8 @@ if (typeof document !== 'undefined' && !window._cnWired){
     if ((el = t.closest('[data-nd-pr-check]'))){ step(); ndPriceGo(el.getAttribute('data-nd-pr-check'), 'check'); return; }
     if ((el = t.closest('[data-nd-pr-accept]'))){ ndPriceGo(el.getAttribute('data-nd-pr-accept'), 'accept'); return; }
     /* on the Price rises chip a row CHOOSES (the panel reads it); its acts open */
-    if (_nd.tab === 'price' && !inPanel && !t.closest('button, a, input') && (el = t.closest('#hm-agents [data-nd-row].is-price'))){ _nd = { ..._nd, prPick: el.getAttribute('data-nd-row') }; ndBoardRepaint(); return; }
-    if ((el = t.closest('[data-nd-tab]'))){ _nd = { ..._nd, tab: el.getAttribute('data-nd-tab'), more: 0 }; ndBoardRepaint(); return; }
+    if (_nd.tab === 'price' && !inPanel && !t.closest('button, a, input') && (el = t.closest('#hm-agents [data-nd-row].is-price'))){ _nd = { ..._nd, prPick: el.getAttribute('data-nd-row') }; ndBoardRepaint(); if (typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} return; }
+    if ((el = t.closest('[data-nd-tab]'))){ const was = _nd.tab; _nd = { ..._nd, tab: el.getAttribute('data-nd-tab'), more: 0 }; ndBoardRepaint(); if ((was === 'price' || _nd.tab === 'price') && typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} return; }
     if ((el = t.closest('[data-nd-kind]'))){ _nd = { ..._nd, kind: el.getAttribute('data-nd-kind'), more: 0 }; ndBoardRepaint(); return; }
     if ((el = t.closest('[data-nd-more]'))){ _nd = { ..._nd, more: (_nd.more || 0) + 1 }; ndRowsRepaint(); return; }
     /* a row of your move on the Board's card or in the bell's panel presses its own door (Home is gone, 10 Nov 2026) */

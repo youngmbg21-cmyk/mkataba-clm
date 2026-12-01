@@ -24532,24 +24532,50 @@
      words of the paper, its two acts in the row, the chosen row light green, and the panel's card beside the Board */
   html.lg-new .nd-st.is-pr-object{background:var(--st-amber-bg);color:var(--st-amber-fg)}
   html.lg-new .nd-st.is-pr-in{background:var(--st-steel-bg);color:var(--st-steel-fg)}
-  .nd-pr-mark{background:var(--st-amber-bg);color:var(--st-amber-fg);font-weight:var(--w-strong);border-radius:3px;padding:0 3px}
-  .nd-pr-acts{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
-  .nd-pr-acts > i{font-style:normal;color:var(--color-quiet)}
-  .nd-br.is-price.is-chosen{background:var(--row-chosen)}
-  .nd-br.is-price:not(.is-chosen):hover{background:var(--row-hover)}
-  .nd-pr-panel{display:flex;flex-direction:column;gap:12px;padding:8px 16px 16px}
-  .nd-pr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-  .nd-pr-top b{font-weight:var(--w-strong);min-width:0}
-  .nd-pr-quote{border-left:2px solid var(--accent-ink);padding-left:10px;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
-  .nd-pr-quote q{quotes:"\201C" "\201D"}
-  .nd-pr-tl{list-style:none;margin:0;padding:0}
-  .nd-pr-tl li{display:flex;gap:10px;font-size:13px;line-height:1.5;padding:4px 0;position:relative}
-  .nd-pr-tl li:not(:last-child)::before{content:"";position:absolute;left:5px;top:18px;bottom:-6px;width:1px;background:var(--color-neutral-300)}
-  .nd-pr-tl i{flex:none;width:11px;height:11px;margin-top:4px;border-radius:50%;background:var(--surface-3);border:2px solid var(--color-neutral-300);position:relative}
-  .nd-pr-tl i.done{background:var(--accent-ink);border-color:var(--accent-ink)}
-  .nd-pr-tl i.now{background:var(--st-amber-dot);border-color:var(--st-amber-dot)}
-  .nd-pr-tl b{font-weight:var(--w-strong)}
-  .nd-pr-btns{display:flex;gap:8px;flex-wrap:wrap}
+  html.lg-new .nd-pr-mark{background:var(--st-amber-bg);color:var(--st-amber-fg);font-weight:var(--w-strong);border-radius:3px;padding:0 3px}
+  html.lg-new .nd-pr-acts{display:inline-flex;flex-direction:column;gap:2px;align-items:flex-end;white-space:nowrap;font-size:13px;max-width:100%}
+  html.lg-new .nd-pr-acts .ui-link{font-size:13px}
+  html.lg-new .nd-pr-acts > i{display:none}
+  html.lg-new .nd-br.is-price.is-chosen{background:var(--row-chosen)}
+  html.lg-new .nd-br.is-price:not(.is-chosen):hover{background:var(--row-hover)}
+  html.lg-new .nd-pr-panel{display:flex;flex-direction:column;gap:12px;padding:56px 16px 16px}
+  html.lg-new .nd-pr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  html.lg-new .nd-pr-top b{font-weight:var(--w-strong);min-width:0}
+  html.lg-new .nd-pr-quote{border-left:2px solid var(--accent-ink);padding-left:10px;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
+  html.lg-new .nd-pr-quote q{quotes:"\201C" "\201D"}
+  html.lg-new .nd-pr-tl{list-style:none;margin:0;padding:0}
+  html.lg-new .nd-pr-tl li{display:flex;gap:10px;font-size:13px;line-height:1.5;padding:4px 0;position:relative}
+  html.lg-new .nd-pr-tl li:not(:last-child)::before{content:"";position:absolute;left:5px;top:18px;bottom:-6px;width:1px;background:var(--color-neutral-300)}
+  html.lg-new .nd-pr-tl i{flex:none;width:11px;height:11px;margin-top:4px;border-radius:50%;background:var(--surface-3);border:2px solid var(--color-neutral-300);position:relative}
+  html.lg-new .nd-pr-tl i.done{background:var(--accent-ink);border-color:var(--accent-ink)}
+  html.lg-new .nd-pr-tl i.now{background:var(--st-amber-dot);border-color:var(--st-amber-dot)}
+  html.lg-new .nd-pr-tl b{font-weight:var(--w-strong)}
+  html.lg-new .nd-pr-btns{display:flex;gap:8px;flex-wrap:wrap}
+  /* HAND OVER THEIR WORK (owner, 1 Dec 2026, the Legora + Stripe way): tabs with counts, one "Everything to", one calm
+     table — the item and why they hold it, a soft status badge, its new holder in the row */
+  html.lg-new .wh{display:flex;flex-direction:column;gap:12px;min-width:0}
+  html.lg-new .wh-tabs{display:flex;gap:16px;border-bottom:1px solid var(--color-neutral-300);flex-wrap:wrap}
+  html.lg-new .wh-tab{background:none;border:0;padding:0 0 8px;font:inherit;font-size:14px;color:var(--color-quiet);cursor:pointer;white-space:nowrap}
+  html.lg-new .wh-tab span{font-variant-numeric:tabular-nums}
+  html.lg-new .wh-tab.on{color:var(--color-text);font-weight:var(--w-strong);border-bottom:2px solid var(--color-text);margin-bottom:-1px}
+  html.lg-new .wh-all{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--color-quiet)}
+  html.lg-new .wh-all select,html.lg-new .wh-to{font:inherit;font-size:13.5px;color:var(--color-text);border:0;border-bottom:1px solid var(--color-neutral-300);background:transparent;padding:2px 2px 3px;max-width:180px}
+  html.lg-new .wh-to{color:var(--accent-ink);font-weight:var(--w-label)}
+  html.lg-new .wh-table{width:100%;border-collapse:collapse;table-layout:fixed}
+  html.lg-new .wh-table th{font-size:12px;font-weight:var(--w-label);color:var(--color-quiet);text-align:left;padding:8px 8px;border-bottom:1px solid var(--color-neutral-300)}
+  html.lg-new .wh-table th:nth-child(2){width:130px}
+  html.lg-new .wh-table th:nth-child(3){width:150px}
+  html.lg-new .wh-table td{padding:10px 8px;border-bottom:1px solid var(--color-neutral-300);vertical-align:top;font-size:13.5px;min-width:0;overflow-wrap:anywhere}
+  html.lg-new .wh-row:hover td{background:var(--row-hover)}
+  html.lg-new .wh-table b{font-weight:var(--w-strong)}
+  html.lg-new .wh-no{font-size:12px;color:var(--color-quiet);white-space:nowrap}
+  html.lg-new .wh-sub{font-size:12px;color:var(--color-quiet);margin-top:2px}
+  html.lg-new .wh-badge{display:inline-block;font-size:12px;font-weight:var(--w-strong);border-radius:999px;padding:1px 8px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  html.lg-new .wh-badge.is-due{background:var(--st-steel-bg);color:var(--st-steel-fg)}
+  html.lg-new .wh-badge.is-late{background:var(--st-ruby-bg);color:var(--st-ruby-fg)}
+  html.lg-new .wh-badge.is-now{background:var(--st-green-bg);color:var(--st-green-fg)}
+  html.lg-new .wh-badge.is-quiet{background:var(--st-gray-bg);color:var(--st-gray-fg)}
+  html.lg-new .wh-hidden,html.lg-new .wh-told,html.lg-new .wh-none{font-size:12.5px;color:var(--color-quiet);margin:0}
   html.lg-new .nd-st.is-jambo{background:var(--st-violet-bg);color:var(--st-violet-fg)}
   html.lg-new .nd-what-w{display:flex;flex-direction:column;min-width:0;gap:1px}
   html.lg-new .nd-what-w b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

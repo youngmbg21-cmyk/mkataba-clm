@@ -1452,3 +1452,9 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE DETAILS TAB — Jambo's quote under the box he filled (owner's decision 3, 30 Nov 2026)
 - f1355 (3) (`pd2FormQuoteOf`, `pd2FormPut`, `pd2FormBySlot` — one line under EACH box, the signer's name and email apart (3f), `pd2_fmj_quote` both books); f1022 (3) re-pointed; browser form-the-legora-way-verify unchanged (its stand-in sends no quote, so the old line).
+
+## OBLIGATIONS — price rise
+- f1357: the reading (never guessed), the proposal, Needs you chip/badge/marks/acts/panel, 60 days, a Viewer cannot Accept, the server's 60-day mail.
+
+## STREAM ACCESS, PEOPLE, RE-FILING — handover
+- f1358: holdings and handover admin-only; a Viewer/self/nobody refused; the stream wall; a forged item ignored; trails; the sheet as drawn; Remove asks first.
