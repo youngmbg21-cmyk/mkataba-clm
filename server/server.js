@@ -404,6 +404,8 @@ const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role,
   holdContracts: !!u.hold_contracts,
   /* WHO DECIDES ON OUR STANDARDS besides the admins (owner, 17 Nov 2026: "admins plus named people") */
   decideStandards: !!u.decide_standards,
+  /* WHO MAY DOWNLOAD A COPY OF WHAT THEY CAN SEE (owner, 1 Dec 2026: "make it by permission" — "build it") */
+  takeCopy: !!u.take_copy,
   overseerId: u.overseer_id || null,
   /* The stored answers, never the resolved rule — saRuleOf reads them on both
      hosts, and a server that pre-resolved them would be a second place the
@@ -419,7 +421,7 @@ const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role,
    and nobody else's. Stripped from every colleague's copy at the bootstrap —
    see the note there. A new per-person setting belongs on this list the day it
    is added; f202 fails if one of these ever reaches a non-admin again. */
-const ADMIN_ONLY_USER_FIELDS = ['folderAccess', 'signCap', 'reviewChecked', 'reviewerId', 'overseerId', 'overseerOn', 'overseerBackupId', 'overseerWhen', 'twoStep', 'newPaper', 'reFile', 'pwAt', 'roleBy', 'holdContracts', 'decideStandards'];
+const ADMIN_ONLY_USER_FIELDS = ['folderAccess', 'signCap', 'reviewChecked', 'reviewerId', 'overseerId', 'overseerOn', 'overseerBackupId', 'overseerWhen', 'twoStep', 'newPaper', 'reFile', 'pwAt', 'roleBy', 'holdContracts', 'decideStandards', 'takeCopy'];
 
 /* ---------- per-contract storage (scales to large portfolios) ----------
    Each contract is its own row with its own version. Lists return a light
@@ -1183,6 +1185,7 @@ addColumnIfMissing('users', 'new_paper', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('users', 're_file', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('users', 'hold_contracts', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('users', 'decide_standards', 'INTEGER NOT NULL DEFAULT 0');
+addColumnIfMissing('users', 'take_copy', 'INTEGER NOT NULL DEFAULT 0');
 /* A member's JOB TITLE — "COO", "Finance Director" — which is a different
    thing from their `role` ("admin"/"legal"/"viewer"). `role` is a permission
    level: what they may do in the software. `title` is the capacity they sign
@@ -8847,6 +8850,11 @@ const mayReFileRow = u => !!u && (u.role === 'admin' || Number(u.re_file || 0) !
    never lock itself out of releasing what it froze. */
 const mayHoldRow = u => !!u && u.role !== 'viewer'
   && (u.role === 'admin' || Number(u.hold_contracts || 0) !== 0);
+/* WHO MAY TAKE A COPY OF WHAT THEY CAN SEE (owner, 1 Dec 2026: "is this the right thing to allow people to download
+   without permission … make it by permission" — "build it"). A per-person grant read off the STORED row, OFF BY
+   DEFAULT; an admin always holds it. Reading is not taking: every contract a person may open, they still open — only
+   the one-file copy of all of them (GET /api/me/copy) asks this. The browser's mayTakeCopy only greys the button. */
+const mayTakeCopyRow = u => !!u && (u.role === 'admin' || Number(u.take_copy || 0) !== 0);
 const paperMaker = (req, res, next) => {
   if (req.user.role !== 'admin' && req.user.role !== 'legal')
     return res.status(403).json({ error: 'Admin or Editor access required' });
@@ -18512,6 +18520,7 @@ app.post('/api/me/email', rlAuth, auth, (req, res) => {
   res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)) });
 });
 app.get('/api/me/copy', auth, (req, res) => {
+  if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: 'Your admin decides who may download a copy of their data. Ask an admin to allow it.', takeCopy: false });
   const f = scopeFrag(folderScopeFor(req.user));
   const contracts = [];
   for (const r of db.prepare(`SELECT id, folder, json FROM contracts ${whereOf(f.sql)} ORDER BY seq`).all(...f.args)) {
@@ -22284,7 +22293,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
   /* RE-FILE AND HOLD ARE GRANTS OF THEIR OWN (9 Oct 2026). They were written
      only inside the new-paper block and this check never counted them, so a
      tick on either alone was refused "Nothing to change". */
-  const hasReFile = b.reFile !== undefined, hasHold = b.holdContracts !== undefined, hasStd = b.decideStandards !== undefined;
+  const hasReFile = b.reFile !== undefined, hasHold = b.holdContracts !== undefined, hasStd = b.decideStandards !== undefined, hasCopy = b.takeCopy !== undefined;
   /* A NAME IS AN ADMIN'S TO CHANGE (9 Oct 2026): the browser said "Saved" and
      kept it in its own memory only, so a refresh brought the old name back. */
   const hasName = b.name !== undefined;
@@ -22292,7 +22301,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
      admin's fields by hand and left out decideStandards, so an Editor ticked their own grant by sending it with
      their title. Both checks now read this one list: a field added here is an admin's unless it is a title or name. */
   const asked = { role: hasRole, values: hasValues, title: hasTitle, cap: hasCap, checked: hasChecked, reviewer: hasReviewer,
-    overseer: hasOverseer, sa: hasSa, clear2: hasClear2, paper: hasPaper, reFile: hasReFile, hold: hasHold, std: hasStd, name: hasName };
+    overseer: hasOverseer, sa: hasSa, clear2: hasClear2, paper: hasPaper, reFile: hasReFile, hold: hasHold, std: hasStd, copy: hasCopy, name: hasName };
   const SELF_FIELDS = ['title', 'name'];
   const askedAny = Object.values(asked).some(Boolean);
   const askedAdminOnly = Object.keys(asked).some(k => asked[k] && !SELF_FIELDS.includes(k));
@@ -22448,6 +22457,12 @@ app.patch('/api/users/:id', auth, (req, res) => {
         return no(400, { error: 'A viewer cannot decide on our playbook.' });
       db.prepare('UPDATE users SET decide_standards=? WHERE id=?').run(b.decideStandards ? 1 : 0, req.params.id);
     }
+    if (hasCopy) {
+      const role = hasRole ? b.role : target.role;
+      if (role === 'admin' && !b.takeCopy)
+        return no(400, { error: 'An admin may always download a copy — the tick cannot be removed from them.' });
+      db.prepare('UPDATE users SET take_copy=? WHERE id=?').run(b.takeCopy ? 1 : 0, req.params.id);
+    }
     if (hasHold || hasReFile) {
       const role = hasRole ? b.role : target.role;
       /* The re-filing grant, on the same terms as the one above it: an admin's
@@ -22495,6 +22510,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
       if (hasReFile) said.push(`may re-file: ${yn(b.reFile)}`);
       if (hasHold) said.push(`may hold contracts: ${yn(b.holdContracts)}`);
       if (hasStd) said.push(`decides the playbook: ${yn(b.decideStandards)}`);
+      if (hasCopy) said.push(`may download a copy of their data: ${yn(b.takeCopy)}`);
       if (hasTitle) said.push(`title: ${clean(b.title).slice(0, 60) || 'none'}`);
       if (said.length) acctRecord(req.user, target, 'grants', said.join('; '));
       if (hasClear2) acctRecord(req.user, target, 'twostep', 'they enrol again at their next sign-in');

@@ -171,7 +171,9 @@ const OLD_PAGE = [
 const NON_ADMIN_COULD = [
   { name: 'edit their own job title', home: 'account', me: 'who', has: ['acct-title', 'acct-title-save'] },
   { name: 'set their sidebar preference', home: 'closed', closure: 'sidebar' },   /* 18 Oct 2026, owner's yes */
-  { name: 'export their own backup', home: 'account', sel: '[data-st-mycopy]' },   /* round 24 as drawn, 18 Oct 2026 */
+  /* RE-POINTED 1 Dec 2026 (owner: "make it by permission"): the copy is a per-person grant now; without it the same
+     row carries Ask an admin — the door is still there, never closed quietly */
+  { name: 'export their own backup', home: 'account', sel: '[data-st-mycopy], [data-st-ask-head="copy"]' },   /* round 24 as drawn, 18 Oct 2026 */
   { name: 'see and revoke their own sessions', home: 'account', me: 'safety', has: ['sessions-list'] },
   { name: 'read what HaTi emails them', home: 'account', me: 'told', textKey: 'set_still_emailed' },
   /* the company look is an admin's now (owner, 14 Nov 2026): Settings, How our contracts look */

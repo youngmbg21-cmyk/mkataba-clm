@@ -18,16 +18,16 @@ test('f1362 (1) the Handbook says who may take a copy, both halves, in both book
   const c73 = ch('7.3'), c72 = ch('7.2');
   const step = c73.how.find(s => /\{ui:st_you_data\}/.test(s.en));
   assert.ok(step, '7.3 has the step for Your data');
-  assert.match(step.en, /Anyone signed in may take it, Viewers and editors too/, 'everyone, said');
+  assert.match(step.en, /It is by permission: an admin ticks/, 'by permission, said (owner, 1 Dec 2026: "make it by permission")');
   assert.match(step.en, /admins\\?' only/, 'and the company backup and trail are the admins\'');
-  assert.match(step.sv, /läsare och redigerare också/, 'in Swedish too');
+  assert.match(step.sv, /Det kräver tillåtelse/, 'in Swedish too');
   assert.ok(c73.words.en.includes('backup') && c73.words.en.includes('export'), 'found by the words people ask with');
   const s72 = c72.how.map(s => s.en).join(' ');
   assert.match(s72, /Data & backup \(admins only\)/, '7.2 says its half is the admins\'');
-  assert.match(s72, /You › Your data \(chapter 7\.3\)/, 'and points to the other half');
+  assert.match(s72, /Anyone an admin allows takes a copy[^']*You › Your data \(chapter 7\.3\)/, 'and points to the other half');
   /* what the book says is what the server does: Your data is any signed-in person's, the backup and trail admins' */
   const srv = read('server/server.js');
-  assert.match(srv, /app\.get\('\/api\/me\/copy', auth, \(req, res\) => \{/, 'Your data asks only that you are signed in');
+  assert.match(srv, /app\.get\('\/api\/me\/copy', auth, \(req, res\) => \{\n  if \(!mayTakeCopyRow\(req\.user\)\) return res\.status\(403\)/, 'Your data asks the grant first');
   assert.match(srv, /app\.get\('\/api\/trail\/export', auth, admin,/, 'the trail is admins\'');
 });
 
