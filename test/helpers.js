@@ -54,6 +54,10 @@ class Client {
 /* THE WORKSPACE'S DAY, OFF BY n (1 Dec 2026): the server counts every overnight day in the workspace's zone (AI_DAY_TZ,
    Africa/Nairobi by default; srvDayOf, FE19-1) — a test that builds "due yesterday" on the host's own clock is a day out
    every evening after 21:00 UTC (A TEST WHOSE ANSWER DEPENDS ON THE DAY IT RUNS). Noon-anchored, so a day is a day. */
+/* ONE ZONE FOR THE SERVER AND THE TESTS (1 Dec 2026): unless a run names one, the workspace's day is the test machine's own
+   — set here, once, so the server (it inherits process.env) and wsDay read the same zone, and a test that builds its
+   dates on its own clock ("in 90 days") agrees with the server at every hour. A test about the zone itself names one. */
+if (!process.env.AI_DAY_TZ) { try { process.env.AI_DAY_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_){ process.env.AI_DAY_TZ = 'UTC'; } }
 function wsDay(n = 0) {
   const tz = process.env.AI_DAY_TZ || 'Africa/Nairobi';
   const today = new Date().toLocaleDateString('en-CA', { timeZone: tz });
@@ -371,11 +375,6 @@ async function startHati(env = {}) {
          test they wait to be asked (Run now, or a test that turns them on),
          so no stage changes under its own assertions. */
       HATI_AGENTS_AUTO: 'off',
-      /* THE WORKSPACE'S DAY IS THE TEST'S DAY (1 Dec 2026): the server counts days in AI_DAY_TZ (Africa/Nairobi by
-         default) while a test builds its dates on its own clock — between 21:00 and 24:00 UTC the two were a day apart
-         and every "in 90 days" check failed at that hour only (a test whose answer depends on the hour it runs). A test
-         about the zone itself still names one (f1322, f1346). */
-      AI_DAY_TZ: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_){ return 'UTC'; } })(),
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],

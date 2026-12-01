@@ -263,7 +263,7 @@ describe('F459 (D) — today\'s insights', () => {
 });
 
 describe('F459 (D) — the daily brief carries your kept views', () => {
-  const { startHatiWithMail, seedWorkspace, FOLDER_A } = require('./helpers');
+  const { startHatiWithMail, seedWorkspace, FOLDER_A } = require('./helpers'); const H = require('./helpers');
   let h, W, mail;
   const isoDay = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -277,8 +277,10 @@ describe('F459 (D) — the daily brief carries your kept views', () => {
     const ok = await W.admin.json('/api/home/kept', { method: 'PUT', body: { views: [{ title: 'Payment days by month signed', say: '30 days → 55 days over 6 months', at: isoDay(0) }] } });
     assert.equal(ok.ok, true);
     /* something the admin must hear about today, so a brief goes */
-    await W.admin.json('/api/contracts/MK-KV-1', { method: 'PUT', body: { contract: { id: 'MK-KV-1', name: 'Cold store lease', counterparty: 'Savannah Ltd',
-      folder: FOLDER_A, status: 'Draft', fields: {}, metadata: { expiryDate: isoDay(20) }, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+    /* RE-POINTED 1 Dec 2026: only an agreement in force is "expiring" in the brief (a draft is not) — planted signed, a
+       status no PUT may set */
+    await H.plantRecord(h, { id: 'MK-KV-1', name: 'Cold store lease', counterparty: 'Savannah Ltd',
+      folder: FOLDER_A, status: 'Signed', fields: {}, metadata: { expiryDate: isoDay(20) }, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] });
     await W.admin.raw('/api/daily-brief/run', { method: 'POST', body: {} });
     const t0 = Date.now(); let m = null;
     while (Date.now() - t0 < 3000 && !(m = mail.sent.find(x => x.to === 'admin@example.co.ke' && /kept views/i.test(x.text || x.body || '')))) await new Promise(r => setTimeout(r, 50));
