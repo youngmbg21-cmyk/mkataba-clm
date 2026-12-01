@@ -42127,6 +42127,9 @@ the one shown outlined in the accent, ‹ Previous · Next ›; Esc, × or a pre
 Photographed at the three screens (the picture 1038 px wide, up from 190). Some Handbook pictures were taken small
 (2.2-1 is 560 px), so they stay a little soft until the pictures are retaken.
 
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL — new-changes check G3 (1 Dec 2026)
+The deep check of #1155 and #1160 (auto pilot). NC3-1: the big picture (`teachZoomOpen`) carries `data-top-overlay` and is removed on close (`teachZoomClose`); paperdesk's window Esc for a page opened from another page (`pdMidFrom` → `deskGoBack`) stands aside for any top layer. NC3-2: `dutiesOpen` takes a contract or its id (the walk's `lessonActRun` duties door and copilotacts' handover passed an id). NC3-3: `teachZoomOpen` keeps the clamped step. NC3-4: `WALK_FIXED_NAMES` readiness · missing · age, and `LS_SYN` maps their English names to the part's key. Red at the parent: f1370 4 of 4 on origin/main 1a7ddae11. Waiting on the owner: whether the big picture should carry the pop-up ribbon (the pick drew none).
+Fresh review (G3 ship, 1 Dec 2026): the two id-handing callers (`lessonActRun`'s duties door, the "/" handover's Duties) now go through `dutiesGo` (lands on the paper, then the Duties page), not `dutiesOpen` straight over whatever page Jambo's panel sits on; `dutiesOpen` still reads an id as a safety net. Checked: every `data-top-overlay` layer is removed on close, so paperdesk's stand-aside cannot stick.
 ## New-changes check G6, 1 Dec 2026 (the owner's decisions of 30 Nov, read again)
 - OBLIGATIONS: Explorer's panel line "N overdue" (`igOverviewFive`) was the one late count item 9 missed: it read the raw
   date, so a held deal's duties and a chain's held-back step counted late. It now asks `obligationLateOf`. f1385.

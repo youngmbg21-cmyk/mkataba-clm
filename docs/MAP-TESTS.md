@@ -1459,6 +1459,8 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## STREAM ACCESS, PEOPLE, RE-FILING — handover
 - f1358: holdings and handover admin-only; a Viewer/self/nobody refused; the stream wall; a forged item ignored; trails; the sheet as drawn; Remove asks first.
 
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL (new-changes check G3, 1 Dec 2026)
+- f1370-newcheck-g3-walk-me-through (red at the parent, 4 of 4): the big picture is a top layer and leaves nothing on close, the page-from-a-page Esc stands aside (jsdom + source region); dutiesOpen takes an id; ← → stop at the ends; a drafts highlight is checked and lights in either book. Also run f1359, f1304, f1187 (dutiesOpen's region), f1184.
 ## New-changes check G6 (1 Dec 2026)
 - f1385: Explorer's panel leaves held deals' duties and held-back steps out of "N overdue" (OBLIGATIONS, item 9); a
   member's Revert keeps a template in its private stream, an admin's brings the old stream back (THE TEMPLATES PAGE, item 2).

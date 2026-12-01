@@ -10272,6 +10272,9 @@ async function openShareModal(c, opts={}){
          — and a confirmation says what went and what stayed. Every other
          outcome keeps its box on the letter with its way forward. */
       const went=_shSent;
+      /* THE NOTE WENT WITH IT (1 Dec 2026, the same fault as New agreement's Create): a screen left standing after a
+         send no longer asks "Leave without sending?" about a note that was sent */
+      _shNoteTyped=false;
       /* a colleague's email: the screen goes, the toast says what went, and the
          turn in Jambo's conversation that opened it is told (caScreenSent) */
       if(went && went.colleague){

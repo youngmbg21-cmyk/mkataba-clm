@@ -3168,6 +3168,10 @@ function igAskBox(){
    the chat and no free reader ever re-reads them. */
 function igAskBrain(q, o){
   q=String(q||'').trim(); if(!q) return false;
+  /* THE ANSWER IS WRITTEN WHERE IT CAN BE SEEN (owner-reported 1 Dec 2026: "Write it for me" in the email did nothing
+     at first, then worked): a press that asks Jambo on the reader's behalf opens his panel when it was folded away —
+     else his draft was written into a closed panel and the press looked dead (intelAskReady does the same) */
+  if(typeof intel==='object'&&intel&&!intel.dockOpen){ intel.dockOpen=true; try{ renderIntelDock(); igSyncDockWidth(); }catch(_){} }
   _igReadyAsk=q; _igReadyNote=!!(o&&o.note);
   intelAsk(q, { typed:true });
   return true;

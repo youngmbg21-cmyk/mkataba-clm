@@ -7401,6 +7401,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 /* Esc on a page opened from another page goes back there, as ‹ does (never to the paper) */
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || !pdMidFrom() || typeof deskGoBack !== 'function') return;
+  /* a layer above the page owns this Esc (the product's one reading, data-top-overlay: a question, the walk's big
+     picture): this listener runs first of all (window, capture), so it must stand aside, never go back under it (NC3-1) */
+  if (document.querySelector('[data-top-overlay]')) return;
   const ds = document.querySelectorAll('#modal-root [role="dialog"]'), top = ds[ds.length - 1];
   if (!top || !(top.matches('[data-pd-mid]') || top.closest('[data-pd-mid]') || top.querySelector('[data-pd-mid]'))) return;
   if (document.getElementById('cmd-palette')) return;
