@@ -89,7 +89,7 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
         acts: v ? [...v.querySelectorAll('[data-sh-ns]')].map(b => b.dataset.shNs) : [], folded: getComputedStyle(document.getElementById('sh-result')).display === 'none',
         btn: (document.getElementById('share-send') || {}).textContent || '' }; });
     check('4 Before you send says Not sent and why, the four rows and both doors; the box under the form folds; the button says see beside', S.ns && /Not sent/.test(S.h) && /did not answer within 30 seconds/.test(S.why)
-      && S.rows.join('|') === 'Tried|Their link|Record|Mail health' && S.acts.join() === 'again,hand' && S.folded && /see beside/.test(S.btn), S);
+      && S.rows.join('|') === 'Tried|Their link|Record|Mail health' /* RE-POINTED 1 Dec 2026: Open in my email beside Copy (beta test) */ && S.acts.join() === 'again,hand,mail' && S.folded && /see beside/.test(S.btn), S);
   } catch (e) { check('4 not sent', false, String(e).slice(0, 200)); }
 
   /* 5 · copying the link is today's hand-over */

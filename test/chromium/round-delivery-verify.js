@@ -545,14 +545,16 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
       let res = null, lblSeen = '';
       for (let i = 0; i < 120 && !(res && lblSeen); i++){
         await new Promise(r => setTimeout(r, 100));
-        const l = (document.getElementById('sh-send-lbl') || {}).textContent || ''; if (/Sent/.test(l)) lblSeen = l;
+        /* RE-POINTED 1 Dec 2026 (beta test: "Sent ✓" was said when no email went): with no mail provider the letter
+           lands on the link they already hold, and the button says exactly that */
+        const l = (document.getElementById('sh-send-lbl') || {}).textContent || ''; if (/Updated on their link|Sent/.test(l)) lblSeen = l;
         const m = document.getElementById('modal-root'); const t = m ? m.innerText.replace(/\s+/g, ' ') : '';
         if (/already had a link/.test(t)) res = t;
       }
       return { pressed: true, letter, res, lblSeen };
     });
     check('9 the round really went, from the column\'s own act through the letter',
-      sent.pressed && sent.letter && /Sent/.test(sent.lblSeen || ''), `${sent.letter ? 'the letter' : 'no letter'} — button "${sent.lblSeen}"`);
+      sent.pressed && sent.letter && /Updated on their link · not emailed/.test(sent.lblSeen || ''), `${sent.letter ? 'the letter' : 'no letter'} — button "${sent.lblSeen}"`);
     check('9 the letter says it is on the link they already have, and hands over no second one',
       /already had a link to this contract, so that link now shows this version/.test(sent.res || '') && /No second link was created/.test(sent.res || ''),
       (sent.res || '').slice(0, 300));
