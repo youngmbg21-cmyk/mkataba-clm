@@ -356,6 +356,8 @@ async function main(){
     } catch (e){ summary = '(The summary could not be written: ' + e.message + ')'; }
     fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ results, aiSpend }, null, 2));
     fs.writeFileSync(path.join(OUT, 'report.md'), reportMd(results, summary));
+    /* the whole report in the run's log too: the log is the one place it can always be read (owner, 1 Dec 2026) */
+    console.log('\n===== BETA REPORT START =====\n' + reportMd(results, summary) + '\n===== BETA REPORT END =====');
     console.log('\nReport: ' + path.join(OUT, 'report.md'));
   } catch (e){
     console.log('The beta test stopped early: ' + (e.stack || e));
