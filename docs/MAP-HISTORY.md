@@ -42126,3 +42126,24 @@ step's name, the picture as large as the window, a strip of the chapter's steps 
 the one shown outlined in the accent, ‹ Previous · Next ›; Esc, × or a press outside close it, focus back where it was.
 Photographed at the three screens (the picture 1038 px wide, up from 190). Some Handbook pictures were taken small
 (2.2-1 is 560 px), so they stay a little soft until the pictures are retaken.
+
+## WALK ME THROUGH IT — LESSONS IN JAMBO'S PANEL — new-changes check G3 (1 Dec 2026)
+The deep check of #1155 and #1160 (auto pilot). NC3-1: the big picture (`teachZoomOpen`) carries `data-top-overlay` and is removed on close (`teachZoomClose`); paperdesk's window Esc for a page opened from another page (`pdMidFrom` → `deskGoBack`) stands aside for any top layer. NC3-2: `dutiesOpen` takes a contract or its id (the walk's `lessonActRun` duties door and copilotacts' handover passed an id). NC3-3: `teachZoomOpen` keeps the clamped step. NC3-4: `WALK_FIXED_NAMES` readiness · missing · age, and `LS_SYN` maps their English names to the part's key. Red at the parent: f1370 4 of 4 on origin/main 1a7ddae11. Waiting on the owner: whether the big picture should carry the pop-up ribbon (the pick drew none).
+Fresh review (G3 ship, 1 Dec 2026): the two id-handing callers (`lessonActRun`'s duties door, the "/" handover's Duties) now go through `dutiesGo` (lands on the paper, then the Duties page), not `dutiesOpen` straight over whatever page Jambo's panel sits on; `dutiesOpen` still reads an id as a safety net. Checked: every `data-top-overlay` layer is removed on close, so paperdesk's stand-aside cannot stick.
+## New-changes check G6, 1 Dec 2026 (the owner's decisions of 30 Nov, read again)
+- OBLIGATIONS: Explorer's panel line "N overdue" (`igOverviewFive`) was the one late count item 9 missed: it read the raw
+  date, so a held deal's duties and a chain's held-back step counted late. It now asks `obligationLateOf`. f1385.
+- THE TEMPLATES PAGE: the version history's Revert carried the old version's stream forward. For a member who is not an
+  admin, out of a private stream, the server refused the whole list save, and the page showed the move and the revert
+  anyway until a reload. The stream now stays (`tplStreamMoveShut` asked in `openTemplateVersions`), and the question
+  before the revert says why. f1385.
+- OBLIGATIONS, fresh reviewer: four more late counts item 9 had not reached, each now asking the one question — the
+  Board's duties story (`hbStoryData` 'obligations': `obligationLateOf`), the deal's Key terms map (`ovMapData`: a held
+  deal's duty `held`, steel, worded `ob_w_held`; `ovMapDutyState(o,today,c)` a waiting step never 'r'), the party's
+  history (`partyHistoryOf`: `obligationWaits`), and the hand-over sheet (server `srvHoldingsOf` sends `held`/`waits`,
+  `whItemHtml` badges On hold). The sheet's Status column widened (130 → 160px) so "Late since 27 Nov" is never cut. f1385.
+## THE UPLOAD
+- NEW-CHANGES CHECK G1 (1 Dec 2026, auto pilot): #1100 showed a link-spelled name ("Acquisition%20of%20Falcon") as words on the page and #1102 in every email; three doors still read the stored spelling only. (1) THE CODE-NAME WALL (`cnMap` `real`) knew a confidential deal's real name only as stored, so a line the page now writes in words (Share the calendar) carried "Acquisition of Falcon" past `cnMailMask` to a colleague outside the list — measured red at the parent; the wall now knows every spelling the name is shown in (`cnSpellings`, both cnMask and cnMailMask). (2) THE ONE SEARCH indexed "Harbour%20Cranes" (FTS read "20cranes") and its hits said the link spelling; indexed and said as words now (`hsIndexContract` title, `h.contractName`), the stored spelling kept in the body so either spelling finds it; an index built before is read again once (`HS_BUILD` 2 on `hsBuilt`). (3) THE NAME A LETTER OR THE STATUS PAGE CALLS THE DEAL (`srvTheirNameOf`) said "%20" on /deal/:token; words now. #1158 (number first on the Contracts list) was a renderer's change; the phone draws its own list and still read "party · MK-n" — now "MK-n · party" (`mContractsHtml`, photographed at 390×844). Left as #1100 left it: Jambo's own answers may echo a stored link spelling he read (not proved without a model). Tests f1360, f1361.
+
+## THE UPLOAD
+- NEW-CHANGES CHECK G1, FRESH EYES (1 Dec 2026): the wall's two streamed doors — Jambo's chat stream and Discover's column stream — wrote events by res.write, past cnFrontDoor's res.json mask; an outsider's streamed answer could name a code-named deal (red at the finder's commit). Each event now passes `cnStreamMasked(req, data)` = cnMask with req.cnOut. The Contracts spreadsheet (/api/export/contracts.csv), the trail's Name column (`trailLines`) and the phone alert (`pushAbout`) say a link-spelled name as words (`mailNameDecoded`); the workspace backup zip keeps the stored record as stored. f1362.

@@ -6325,8 +6325,9 @@ function whItemHtml(it, i){
     : it.kind === 'rule' ? i18t('wh_why_rule') : it.kind === 'person' ? i18t('wh_why_person_' + (it.sub || 'approver')) : i18t('wh_why_request');
   const title = it.cid ? (it.kind === 'duty' ? it.title : it.name) : it.title;
   const no = it.cid ? `<span class="wh-no">${esc(it.no || '')}</span>` : '';
-  const late = it.due && typeof todayISO === 'function' && String(it.due) < todayISO();
-  const badge = it.kind === 'duty' ? (it.due ? [late ? 'is-late' : 'is-due', i18t(late ? 'wh_b_late' : 'wh_b_due', { d: (() => { try { return new Date(String(it.due).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ return it.due; } })() })] : ['is-quiet', i18t('wh_b_nodate')])
+  /* a duty of a deal on hold reads "On hold", a step held back is not late (the server's srvHoldingsOf says which) */
+  const late = !it.waits && it.due && typeof todayISO === 'function' && String(it.due) < todayISO();
+  const badge = it.kind === 'duty' && it.held ? ['is-quiet', i18t('ob_w_held')] : it.kind === 'duty' ? (it.due ? [late ? 'is-late' : 'is-due', i18t(late ? 'wh_b_late' : 'wh_b_due', { d: (() => { try { return new Date(String(it.due).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ return it.due; } })() })] : ['is-quiet', i18t('wh_b_nodate')])
     : it.kind === 'request' ? ['is-due', i18t('wh_b_req_' + (it.status || 'open'))]
     : it.kind === 'rule' || it.kind === 'person' ? ['is-now', i18t('wh_b_approves')]
     : [it.status === 'Signed' ? 'is-quiet' : 'is-due', it.status || ''];

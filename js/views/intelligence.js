@@ -7640,7 +7640,9 @@ function igOverviewFive(shown, model){
   const drawnCs=drawnIds.size?cs.filter(c=>drawnIds.has(String(c.id))):cs;
   const parties=new Set(drawnCs.map(c=>String(c.counterparty||'').trim().toLowerCase()).filter(Boolean)).size;
   const today0=typeof todayISO==='function'?todayISO():'';
-  let late=0; drawnCs.forEach(c=>(Array.isArray(c.obligations)?c.obligations:[]).forEach(o=>{ if(!o||o.status==='done') return; const due=String((typeof obligationDue==='function'?obligationDue(o):o.due)||'').slice(0,10); if(due&&today0&&due<today0) late++; }));
+  /* late now: a step held back by an earlier one, or a duty of a deal on hold, is not late (obligationLateOf, the one
+     question every late count asks; owner, 30 Nov 2026 — New-changes check G6-1) */
+  let late=0; drawnCs.forEach(c=>(Array.isArray(c.obligations)?c.obligations:[]).forEach(o=>{ if(!o||o.status==='done') return; if(typeof obligationLateOf==='function'){ if(obligationLateOf(o,c)) late++; return; } const due=String((typeof obligationDue==='function'?obligationDue(o):o.due)||'').slice(0,10); if(due&&today0&&due<today0) late++; }));
   const streams=new Set(cs.map(c=>c.folder).filter(Boolean)).size;
   const tour=i18t('int_tour_ask');
   /* NO MONEY IN THE PANEL (P-40 as drawn: the Grid's rows are "Value streams against liability cap" · "Shade the cells

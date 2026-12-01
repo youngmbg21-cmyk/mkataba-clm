@@ -1069,3 +1069,55 @@ WAITING FOR THE OWNER (left unfixed):
   · 3 (R21) Details form: under each box Jambo filled from the person's sentence, his quote of their own words in grey ("“starts on 1 December 2026”", cut at 80 with …), in place of "✓ Jambo: from your note"; the browser checks the quote is a piece of what was said, as the route does (`pd2FormQuoteOf`); no quote → the old line. Both books (`pd2_fmj_quote`). f1022 (3) re-pointed.
   · 6 (R13) Desk "Reading" notice only while the admin's desk rule is on — the computer (`deskNoticeHtml`) and the phone (`mDeskNoticeHtml`); the phone now asks the seat as the computer does (`deskHasSeat`: a named reviewer is not told to ask to join). f166 re-pointed (rule off: no band; on: the band, as before); browser banner-and-answer-top-verify 1 turns the rule on in the page.
   · 7 (R29 fresh eyes) Phone Home: a Needs-you row about no one contract (my note due, a request, the company's row, a look change to approve, the week ahead, a watch) is drawn read-only — no button, no door — with "Open on the computer" (`mNlLooseRowOf`, `m_nl_on_computer`); the sentence counts what is drawn; walls are ndRead's (a Viewer sees only their own note and watch). No new phone pages. Browser round8-phone-verify 3 presses a row with a door.
+
+## New-changes check, 1 Dec 2026
+- Green-up 2 (main red after #1147–#1160): node f177 ×2, f322 (3), "charts are built from state" were tests pinned to fixed 2026 days that left "this month" / "the next twelve" on 1 Dec 2026 — dates now built from today; f148, f400 (5): #1159's Hand over and price rise came without Swedish-same and brain words; f687 (2): #1158 put the number first, re-pointed; home-speed-verify: #1159 read every contract's whole paper for a price rise on each Board ⇄ Paper switch, now each contract's reading is remembered until its paper moves. Details: BUGLOG "Green-up 2, 1 Dec 2026".
+
+### G3 — Walk me through (#1155 the Legora + Stripe frame, #1160 the walk's picture opens big)
+THE PROMISES: (1) every data-walk step has a strip of the steps, a number, one line of why it matters and one button to the work it shows, and the four drafts pictures count off `detailsOf` (no value owed without money rights, only the reader's own book, a Viewer offered Open never Fill in); (2) a highlight lights what it names on the drawing before it, and the plan's check refuses a name the drawing does not draw; (3) a walk step's picture opens big in a calm card over the page — Esc, × or a press outside close it, ← → and Previous · Next step through, and it only shows (nothing pressed, written or moved underneath).
+Found and fixed (auto pilot), tests in test/f1370-newcheck-g3-walk-me-through.test.js, 4 of 4 red on origin/main 1a7ddae11:
+- NC3-1 Medium — the big picture was not a top layer: no `data-top-overlay`, so with it open over a page opened from another page, Esc went back UNDER it (paperdesk's window listener runs before every other and stopped teach's), and a press on it reached the page's "press outside" handlers; its emptied layer also stayed in the page. Fix: the layer carries `data-top-overlay` and is removed on close; paperdesk's page-from-a-page Esc stands aside for any top layer (the same fault for a question raised over such a page).
+- NC3-2 Medium — "Open its duties ›" under a contract walk's duties step, and the "/" handover's Duties, handed `dutiesOpen` an id; the door read only a contract and opened the Duties page over a string. Fix at the door: `dutiesOpen` reads an id to its contract (an unknown id opens nothing).
+- NC3-3 Small — ← → past either end of the big picture kept a step nobody saw, so the next press back did nothing. Fix: `teachZoomOpen` keeps the step it shows.
+- NC3-4 Small — a highlight on drafts_ready / drafts_missing / drafts_age was never checked (no fixed names), so any word passed and lit nothing. Fix: `WALK_FIXED_NAMES` readiness · missing · age (both hosts read js/walkplan.js) and `LS_SYN` maps their English words to each part's own key, so the part lights in either book.
+Checked and sound: who must not (money rights through `detailsOf`, the reader's own `hbBook`, a Viewer's Open, the door re-checks `lsMayAct`); both books (every new key in en and sv, plurals in both); the Handbook lines (9d) for the strip, the button and the big picture; no new page, so no Flow map row (9e); no band; f965 green; the phone draws the walk the same way.
+Deep Check: decided by Claude's recommendation, for the owner to check: nothing (each fix restores what the change promised).
+Deep Check: waiting for the owner's decision: the big picture is a pop-up without the wave ribbon (EVERY POP-UP CARRIES THE RIBBON); the owner's pick ("the Stripe way") drew it without one, so it is left as drawn — say if it should carry it.
+Not proved: a Handbook picture file that is missing would show as a broken image in the big card (the walk card hides one); every picture named today exists, so nothing shows it.
+Nothing visible changed, so no photos.
+Fresh review (ship): NC3-2's two callers now use `dutiesGo` (the paper first, then Duties; a walled or unknown id opens nothing) — the documented door from another page. Every `data-top-overlay` layer is removed on close (date picker, questions, duty sheet, menus, big picture), so the page-from-a-page Esc cannot be left standing aside; no browser check presses Esc over such a layer expecting the page to go back.
+
+### G6 — the owner's decisions built on 30 Nov 2026 (#1152, #1153, #1154)
+Promises checked: (2) only an admin moves a template out of a private stream, everyone named is told, the page greys the
+choice; (8) the admin's Jambo log keeps a turn's words that read the asker's private note or Mine document; (3) Jambo's
+quote under each box he filled; (4) the greeting's late / prepared counts open their list one for one; (5) the Contracts
+landing's number is the All list; (6) the desk "Reading" notice only with the rule on; (7) the phone's Home lists work
+about no one contract, read-only; (9) a held deal's duties read "On hold" and leave every late count.
+- G6-1 (Medium, fixed): Explorer's panel ("N overdue" under the ring of the drawn contracts, `igOverviewFive`) counted a
+  held deal's duties — and a payment chain's held-back step — as overdue by the raw date. Now `obligationLateOf`. f1385.
+- G6-2 (Medium, fixed): Revert on a saved template's version history copied the old version's value stream forward; for a
+  member who is not an admin a version filed elsewhere moved the template out of its private stream on the page, the
+  server refused the whole save (403), and the page kept a move and a revert that never happened. Now the wording comes
+  back and the stream stays, said in the question (`tpl_move_admin_only`). An admin's revert is unchanged. f1385.
+- Checked, nothing found: item 8 (every log writer and the one reader; no page reads the log), item 2's server routes
+  (PATCH, both list saves; version routes change no stream), items 3–7 against R13, R21, R25, R27, R29.
+- Not proved / not reachable: the Insights page's duties tab (`intelObligationsData`) also counts held deals' duties as
+  overdue, but the Insights page is gone (`setView('intel')` → Board) and that tab is not drawn anywhere; left alone.
+- Fresh reviewer (1 Dec 2026), G6-3 to G6-6 (Medium, fixed): four more late counts item 9 missed — the Board's duties
+  story (`hbStoryData` 'obligations'), the deal's Key terms map (`ovMapData`; the map lives in the old room's Key terms,
+  drawn only where that room still is), a party's history (`partyHistoryOf`), and the hand-over sheet's badge (server
+  `srvHoldingsOf` now says `held`/`waits`, `whItemHtml` reads On hold). Plus the sheet's Status column cut "Late since
+  27 Nov"; widened. f1385. Checked again, nothing more: every PATCH/PUT that can move a template's stream; the page's
+  three template stream choices (editor, library sheet, Revert).
+
+### G1 — names and the list (#1100, #1102, #1158)
+Promises: a contract name stored with web-link spelling is shown as words on every screen and in every email, and the stored name is never rewritten (#1100, #1102); the Contracts list's line under the company starts with the contract number (#1158).
+- G1-1 (Serious, fixed): the code-name wall knew a confidential deal's real name only in its stored spelling; the page now writes the name as words, so Share the calendar mailed a colleague outside the list "Acquisition of Falcon". `cnMap` now carries every spelling (`cnSpellings`). f1363 (1), red at the parent.
+- G1-2 (Medium, fixed): the one search indexed and said the stored spelling — the shown name could not be found by its words, hits read "%20". Indexed and said as words, stored spelling in the body; index rebuilt once (`HS_BUILD`). f1363 (2), red at the parent.
+- G1-3 (Small, fixed): the status page /deal/:token and every letter's name (`srvTheirNameOf`) said "%20". f1363 (3), red at the parent.
+- G1-4 (Small, fixed): the phone's Contracts list kept "party · MK-n" after #1158. f1361, red at the parent.
+- Not proved: Jambo's own answers repeating a stored link spelling (needs a model to show); server-made files (trail PDF, sealed copy titles) still carry the stored spelling — not a screen or an email, left as #1100 left it.
+- Who must not: the code-name wall now holds for both spellings (G1-1); search walls unchanged (stream, private stream, code name, money); nothing new is shown to anyone. No new band, no money, both books unchanged (no new words), Handbook and Flow map unchanged (no door moved).
+- Decided by Claude's recommendation, for the owner to check: the phone's Contracts list follows the computer's "number first" (the ruling named the Contracts list; the phone draws its own). Other option: leave the phone as "party · number". To undo: swap the two pieces of the phone row's grey line back and drop f1361.
+- Fresh eyes (ship): G1-5 (Serious, fixed): the code-name wall masks every JSON answer, but Jambo's streamed answer (/api/ai/chat/stream, the one the page uses) and Discover's streamed reads leave by res.write, unmasked — a deal's real name in the answer, in either spelling, reached a colleague outside its list. Each event is masked now (`cnStreamMasked`). f1362 (1), red at the finder's commit. G1-6 (Small, fixed): the Contracts spreadsheet and the trail's Name column, and the phone's alert (`pushAbout`), said the stored "%20" spelling; words now (stored name kept). f1362 (2)(3). Checked and sound: emails (mask before words, both spellings), Share the calendar, the one search and Jambo's search tools (walled by id), the status page, the phone's list. Still not proved: Jambo repeating a stored spelling an insider's tool read gave him.
+- Fresh eyes (ship), more: G1-7 (Small, fixed): Hand over their work (#1159) listed a link-spelled contract as "%20"; the holdings route now names it in words. f1362 (2b).
