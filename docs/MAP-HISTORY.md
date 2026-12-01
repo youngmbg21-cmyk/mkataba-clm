@@ -42202,3 +42202,15 @@ draft's wording, triageAndPaint reads again, and triageRun replaced c.triage wit
 server's srvReadOwed) said "not read" and negoMayStart shut every door for the length of the second reading. triageRun now
 asks contractReadDone BEFORE it marks itself running and stamps the new run `readBefore`; both readers honour it. A first
 reading in flight is still not a read. f1364 (1b).
+## STREAM ACCESS, PEOPLE, RE-FILING / OBLIGATIONS — new-changes check G5 (1 Dec 2026, auto pilot)
+PR #1159 (a price rise warned; hand over their work) checked against Deep Check R28's hand-on (`srvViewerHandOn`). Found and fixed:
+- G5-1 the 60-day price mail rode only runReminders (duties of THEIRS); runOurPromises stopped at 7 days, so a price duty of ours was never mailed ahead. Now `stageOf` in runOurPromises sends 'price' at PRICE_WARN_DAYS, once; both runs log ob_reminds kind 'price'.
+- G5-2 the handover wrote contracts with `UPDATE … SET json` and left `version`: a tab holding the old copy saved the old duty holder back with no conflict. Now `version=version+1` and `livePing(cid,'internal','save')`. (The owner field was already guarded by PUT's ownerMove wall.)
+- G5-3 a code-named deal was listed (masked) and handed over by an admin outside it (the front door reads no `items[].ref`), and to a colleague outside it. Now `cnOutsideFor` in `srvHoldingsOf` (hidden, counted) and in the route (refused).
+- G5-4 `srvRuleNamesMember` — one reading for the handover and the hand-on (a rule naming them by name with no id).
+- G5-5 requests: listed whatever their stream (a private stream's request title reached an un-named admin), and handed to a colleague who cannot see the stream. Now hidden/counted and refused; the duplicate wall `hoScopeSees` replaced by `inScope`.
+- G5-6 `srvDutiesWatchedBy` — the hand-on now says "watches N open duties of ours — hand them on".
+- G5-7 `obPriceSteps` — the "Next:" reminder date on a price duty names the 60-day mail (four readers).
+Checked and holding: no double hand-on (a handover then Remove finds nothing left to move; the hand-on and the handover now read rules and duties the same way); admin-only and passwordCurrent (the `admin` gate asks it); a Viewer never takes over; the trail kind 'handover'; both books for every new word.
+Waiting for the owner: (a) making someone a Viewer does not ask for the handover first (Remove does) — the hand-on moves their rules to the admins and their requests to the queue before an admin can choose a colleague; (b) a signer seat is counted by the hand-on ("named to sign … hand them on") but the handover cannot hand it on.
+Fresh reviewer: G5-8 a rule kept to one stream (`cond.type 'folder'`) is handed only to a colleague `inScope` of that stream — handed elsewhere, the step could never be answered on its contracts (the R2-10 fault `psStepsNobodyAnswers` names). Red on cc3231ef0, green after.
