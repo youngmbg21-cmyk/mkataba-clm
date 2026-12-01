@@ -354,6 +354,49 @@ const TEACH_CLAMP_AT = 200;
 const TEACH_CHEV = '<svg class="teach-chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
 const TEACH_WHERE = { marked: ['teach_b_here', 'is-g', 'teach_marked'], opener: ['teach_b_opener', 'is-g', 'teach_opener'], go: ['teach_b_away', 'is-a', ''], not: ['teach_b_nothere', 'is-a', 'teach_not_here_short'] };
 /* the chapter's picture that numbers this step (its red box carries the step's number), or none */
+/* ---------- THE PICTURE, BIG (owner's pick by name, 1 Dec 2026: "Build the Stripe way") ----------
+   A walk step's picture was about 190 px wide and pressing it did nothing. Pressed now (a magnifying glass says it can be),
+   it opens in a calm card over a dimmed page: a soft "Step i of n" badge and the step's name, the picture as big as the
+   window allows, and a strip of the chapter's steps underneath (each step's picture, or "Step n · no picture"), the one
+   being looked at in the accent; ‹ Previous · Next › step through them. Esc, the × or a press outside close it, back to
+   the walk exactly where it stood. It only shows: nothing is pressed, written or moved. */
+const TEACH_MAG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11h6"/></svg>';
+let _thZoom = null;
+function teachZoomHtml(k, i){
+  const c = teachChapter(k), steps = teachWalkSteps(c), n = steps.length; if (!n) return '';
+  i = Math.max(1, Math.min(n, i | 0 || 1));
+  const P = teachPicOf(c, i);
+  const big = P ? `<img class="tz-img" src="${_thE(P.src)}" alt="${_thE(teachStepShort(steps[i - 1]))}">`
+    : `<div class="tz-none">${_thE(_thT('teach_zoom_nopic'))}</div>`;
+  const strip = steps.map((st, j) => { const Q = teachPicOf(c, j + 1), on = j + 1 === i;
+    return Q ? `<button type="button" class="tz-thumb${on ? ' is-on' : ''}" data-teach-zoom-go="${j + 1}" aria-label="${_thE(_thT('teach_step_of', { i: j + 1, n }))}"${on ? ' aria-current="true"' : ''}><img src="${_thE(Q.src)}" alt=""></button>`
+      : `<button type="button" class="tz-thumb is-empty${on ? ' is-on' : ''}" data-teach-zoom-go="${j + 1}"${on ? ' aria-current="true"' : ''}>${_thE(_thT('teach_zoom_none', { n: j + 1 }))}</button>`; }).join('');
+  return `<div class="tz-card" role="dialog" aria-modal="true" aria-label="${_thE(teachStepShort(steps[i - 1]))}">`
+    + `<div class="tz-head"><span class="teach-badge">${_thE(_thT('teach_step_of', { i, n }))}</span><b class="tz-title">${_thE(teachStepShort(steps[i - 1]))}</b><button type="button" class="tz-x" data-teach-zoom-x aria-label="${_thE(_thT('teach_zoom_close'))}">×</button></div>`
+    + `<div class="tz-pic">${big}</div>`
+    + `<div class="tz-foot"><div class="tz-strip">${strip}</div><span class="tz-grow"></span>`
+    + `<button type="button" class="tz-prev" data-teach-zoom-go="${i - 1}"${i <= 1 ? ' disabled' : ''}>‹ ${_thE(_thT('teach_zoom_prev'))}</button>`
+    + `<button type="button" class="tz-next" data-teach-zoom-go="${i + 1}"${i >= n ? ' disabled' : ''}>${_thE(_thT('teach_zoom_next'))} ›</button></div></div>`;
+}
+function teachZoomOpen(k, i){
+  if (typeof document === 'undefined') return false;
+  const html = teachZoomHtml(k, i); if (!html) return false;
+  let el = document.getElementById('teach-zoom');
+  if (!el){ el = document.createElement('div'); el.id = 'teach-zoom'; el.className = 'tz-layer'; document.body.appendChild(el); }
+  const back = _thZoom ? _thZoom.back : document.activeElement;
+  _thZoom = { k, i: Number(i) || 1, back };
+  el.innerHTML = html; el.hidden = false;
+  try { const f = el.querySelector('.tz-next:not([disabled])') || el.querySelector('.tz-x'); if (f) f.focus({ preventScroll: true }); } catch (_){}
+  return true;
+}
+function teachZoomClose(){
+  const el = typeof document !== 'undefined' ? document.getElementById('teach-zoom') : null;
+  if (!el || el.hidden) return false;
+  el.hidden = true; el.innerHTML = '';
+  const back = _thZoom && _thZoom.back; _thZoom = null;
+  try { if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); } catch (_){}
+  return true;
+}
 function teachPicOf(c, i){
   const shots = (c && c.shots) || [];
   for (let j = 0; j < shots.length; j++){
@@ -372,7 +415,7 @@ function teachStepHtml(c, i, steps, where){
   const whereHtml = W ? `<div class="teach-where"><span class="teach-wb ${W[1]}">${_thE(_thT(W[0]))}</span>${W[2] ? `<span>${_thE(_thT(W[2]))}</span>` : ''}${go}</div>`
     : (w.say ? `<div class="teach-where">${TEACH_PIN}<span>${_thE(w.say)}</span></div>` : '');
   const pic = teachPicOf(c, i);
-  const picHtml = pic ? `<figure class="teach-pic"><img src="${_thE(pic.src)}" alt="${_thE(teachStepShort(st))}" loading="lazy" data-teach-pic>`
+  const picHtml = pic ? `<figure class="teach-pic"><button type="button" class="teach-pic-zoom" data-teach-zoom="${_thE(c.k)}:${i}" aria-label="${_thE(_thT('teach_zoom_open'))}" title="${_thE(_thT('teach_zoom_open'))}"><img src="${_thE(pic.src)}" alt="${_thE(teachStepShort(st))}" loading="lazy" data-teach-pic><span class="teach-pic-mag" aria-hidden="true">${TEACH_MAG}</span></button>`
     + `<figcaption><span>${_thE(_thT('teach_pic_where', { n: pic.n }))}</span><button type="button" class="jb-way" data-teach-ch="${_thE(c.k)}">${_thE(_thT('teach_pic_ch'))} ›</button></figcaption></figure>` : '';
   return `<div class="teach-step" data-teach-step="${_thE(c.k)}:${i}">`
     + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_step_of', { i, n }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span>`
@@ -549,8 +592,23 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document._teachWired = true;
   /* a picture the Handbook has not taken yet is left out, never a broken image */
   document.addEventListener('error', e => { const im = e.target; if (im && im.matches && im.matches('img[data-teach-pic]')){ const f = im.closest('.teach-pic'); if (f) f.hidden = true; } }, true);
+  /* Esc closes the big picture first (before any page's own Esc); ← → step through it */
+  document.addEventListener('keydown', e => {
+    if (!_thZoom) return;
+    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); teachZoomClose(); return; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); teachZoomOpen(_thZoom.k, _thZoom.i + (e.key === 'ArrowRight' ? 1 : -1)); }
+  }, true);
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    /* the picture, big: open from the walk card; inside, a step, the ×, or a press on the dimmed page */
+    const z = t.closest('[data-teach-zoom]');
+    if (z){ e.preventDefault(); const [zk, zi] = String(z.getAttribute('data-teach-zoom')).split(':'); teachZoomOpen(zk, Number(zi)); return; }
+    if (t.closest('#teach-zoom')){
+      const g = t.closest('[data-teach-zoom-go]');
+      if (g && !g.disabled && _thZoom){ e.preventDefault(); teachZoomOpen(_thZoom.k, Number(g.getAttribute('data-teach-zoom-go'))); return; }
+      if (t.closest('[data-teach-zoom-x]') || !t.closest('.tz-card')){ e.preventDefault(); teachZoomClose(); }
+      return;
+    }
     const w = t.closest('[data-teach-walk]');
     if (w){ e.preventDefault(); teachPush(teachStepTurn(w.getAttribute('data-teach-walk'), 1)); return; }
     const row = t.closest('[data-teach-task]');
@@ -616,7 +674,7 @@ function teachTasksGroup(){
 
 const TEACH_API = { TEACH_HINT_DAYS, TEACH_STATES, TEACH_STEPS, teachNorm, teachRead, teachState, teachOn, teachSeat, teachChoices, teachTurn, teachSet, teachSay, teachTakes, teachHintOn, teachPh, teachHintSweep,
   TEACH_WORDS, teachWordOf, teachWordTurn, TEACH_HERE_RE, teachHereAsked, teachHereChapters, teachHereTurn,
-  TEACH_FN_DOORS, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, teachPicOf, teachFadeIn, teachClampSync, TEACH_WHERE, TEACH_CLAMP_AT, TEACH_WPM, TEACH_STEP_S, teachMinutes, teachTlItemHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
+  TEACH_FN_DOORS, TEACH_MAG, teachZoomHtml, teachZoomOpen, teachZoomClose, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, teachPicOf, teachFadeIn, teachClampSync, TEACH_WHERE, TEACH_CLAMP_AT, TEACH_WPM, TEACH_STEP_S, teachMinutes, teachTlItemHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
   TEACH_TASKS, TEACH_DONE_KEYS, teachDoneSet, teachTasks, teachDid, teachTasksGroup };
 if (typeof window !== 'undefined') Object.assign(window, TEACH_API);
 if (typeof module !== 'undefined' && module.exports) module.exports = TEACH_API;

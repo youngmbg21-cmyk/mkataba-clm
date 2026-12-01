@@ -42116,3 +42116,13 @@ chosen, refusing a Viewer, the person themself, nobody, and a contract to someon
 cannot see (a private stream not naming them) is counted, never listed. Both are mailed; the company trail and each
 contract's history record it. Remove asks for the handover first. NOT BUILT AS DRAWN: signers named on a route are not
 handed over (a route has its own rules); the list shows every item rather than "+ N more below".
+
+## JAMBO THE INSTRUCTOR (1 Dec 2026, the walk's picture, big)
+
+The owner: "when you show images in the walk me through feature in jambo, I am unable to press on the image to enlarge it
+… they are very tiny." Drawn four ways on today's walk ("Bigger walk pictures"); the owner picked "the Stripe way":
+the picture is a button with a magnifying glass; pressed, a calm card over a dimmed page with a soft step badge and the
+step's name, the picture as large as the window, a strip of the chapter's steps (its picture, or "Step n · no picture"),
+the one shown outlined in the accent, ‹ Previous · Next ›; Esc, × or a press outside close it, focus back where it was.
+Photographed at the three screens (the picture 1038 px wide, up from 190). Some Handbook pictures were taken small
+(2.2-1 is 560 px), so they stay a little soft until the pictures are retaken.
