@@ -6430,7 +6430,15 @@ function hbRdnRead(){
   const qs = new Map(); L.forEach(c => { const e = exp(c); if (!e || e < today) return; const y = e.slice(0, 4), q = Math.floor((Number(e.slice(5, 7)) - 1) / 3);
     const k = y + '-' + q; const r = qs.get(k) || { k, y, q, v: 0, n: 0, signed: false }; r.v += val(c); r.n++; r.signed = r.signed || signed(c); qs.set(k, r); });
   const quarters = [...qs.values()].sort((a, b) => a.k.localeCompare(b.k)).slice(0, 6);
-  return { L, see, money, total, sig, sigV, ending, autoEnd, streams, top, share, nego, ours, late, week, pay, lateQ, quarters, exp };
+  /* THE FIRST DECISION IS ONE THAT IS DUE (owner-reported 1 Dec 2026: "Decide on the renewal" named a contract with no
+     decision due and landed on a Duties page with nothing to decide): the renewal card's own question (hmRenewalDue —
+     in force, not answered, its notice day inside the window), soonest notice day first, and only one this reader may
+     act on (mayActOn); the first to END stays the fact it is in Look closer */
+  const due = L.map(c => { let r = null; try { r = typeof hmRenewalDue === 'function' ? hmRenewalDue(c) : null; } catch (_){ r = null; }
+    return r && (typeof mayActOn !== 'function' || mayActOn(c)) ? r : null; }).filter(Boolean)
+    .sort((a, b) => String(a.dd).localeCompare(String(b.dd)));
+  const decide = due[0] || null;
+  return { L, see, money, total, sig, sigV, ending, autoEnd, streams, top, share, nego, ours, late, week, pay, lateQ, quarters, exp, decide };
 }
 /* READ DOWN, THE LEGORA + STRIPE WAY (P-41, owner 20 Nov 2026: "L+S and merge it"): the five sentences are COUNTED, NEVER
    MONEY (MONEY IS NEVER A BIG PART OF A PAGE); each a calm row with a small graphic of its own count, where it was read and
@@ -6570,8 +6578,8 @@ function hbRdnPanelFive(R){
   /* THE LEGORA + STRIPE WAY (P-41): NO MONEY, no tiles. "The first decision" (a red "in N days", what, the act, black),
      then "Look closer", each row by a door the page already has. The same reading as the page; no AI. */
   const f = R.ending[0];
-  const today = typeof todayISO === 'function' ? todayISO() : '';
-  const days = f && today ? Math.round((new Date(R.exp(f) + 'T12:00:00') - new Date(today + 'T12:00:00')) / 864e5) : null;
+  /* the decision is the one due (R.decide, hbRdnRead), counted to its notice day — never simply the first to end */
+  const dc = R.decide && R.decide.c, days = R.decide ? R.decide.d : null;
   const rows = [];
   if (f) rows.push({ mark: 'calendar', tone: 'green', t: i18t('rd_p_first_ends', { name: f.name || '' }), s: hbRdnDayShort(R.exp(f)), attr: 'data-rd-go="calendar"' });
   const byN = new Map(); R.L.forEach(c => { const p = String(c.counterparty || '').trim(); if (!p) return; const e = byN.get(p) || { p, cs: [] }; e.cs.push(c); byN.set(p, e); });
@@ -6580,11 +6588,11 @@ function hbRdnPanelFive(R){
   if (R.late) rows.push({ mark: 'alert', tone: 'red', t: i18tn('rd_late', R.late, { n: R.late }), s: i18t('jov5_rd_late_s'), attr: 'data-rd-go="oblig"' });
   else rows.push({ mark: 'file', t: i18tn('rd_p_nego', R.nego.length, { n: R.nego.length }), s: R.ours.length ? i18tn('jov5_rd_nego_s', R.ours.length, { n: R.ours.length }) : i18t('jov5_rd_nego_none'), attr: 'data-rd-go="negotiations"' });
   /* AS DRAWN (P-41): "The first decision", a red "in N days" badge beside "Renew X or not", the term's own words, the act */
-  const tq = f ? hbRdnTermQuote(f) : null;
-  const act = f ? { head: i18t('rd_p_first_head'), sayHtml: `${days != null ? `<span class="rd-p-in">${_hbE(i18tn('rd_p_in_days', days, { n: days }))}</span> ` : ''}${_hbE(i18t('rd_p_renew_or_not', { name: f.name || '' }))}`,
-      q: tq ? '“' + tq.w + '”' + (tq.sec ? ' ' + tq.sec : '') : '', label: i18t('jov5_rd_act_b', { name: f.name || '' }),
-      run: () => { _hbRdn = false; if (typeof needsYouGo === 'function') needsYouGo('renewal', f.id); } }
-    : { say: i18t('jov5_rd_act_none'), label: i18t('jov5_rd_act_cal'), attr: 'data-rd-go="calendar"' };
+  const tq = dc ? hbRdnTermQuote(dc) : null;
+  const act = dc ? { head: i18t('rd_p_first_head'), sayHtml: `${days != null ? `<span class="rd-p-in">${_hbE(i18tn('rd_p_in_days', days, { n: days }))}</span> ` : ''}${_hbE(i18t('rd_p_renew_or_not', { name: dc.name || '' }))}`,
+      q: tq ? '“' + tq.w + '”' + (tq.sec ? ' ' + tq.sec : '') : '', label: i18t('jov5_rd_act_b', { name: dc.name || '' }),
+      run: () => { _hbRdn = false; if (typeof needsYouGo === 'function') needsYouGo('renewal', dc.id); } }
+    : { say: i18t(f ? 'jov5_rd_act_none_due' : 'jov5_rd_act_none'), label: i18t('jov5_rd_act_cal'), attr: 'data-rd-go="calendar"' };
   let time = ''; try { time = new Date().toLocaleTimeString(langLocale(), { hour: '2-digit', minute: '2-digit' }); } catch (_){ time = ''; }
   return { eyebrow: i18t('jov5_rd_eb'), title: i18t('jov5_rd_t'), sub: i18t('rd_p_sub_now', { time }),
     act, actFirst: true,

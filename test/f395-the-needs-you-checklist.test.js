@@ -221,6 +221,10 @@ describe('f395 (3) — one contract\'s renewal decision', () => {
     assert.equal(win.hmRenewalDue(at(300, 30)), null, 'too far away');
     assert.equal(win.hmRenewalDue(at(10, 30)), null, 'the notice deadline has passed');
     assert.equal(win.hmRenewalDue(at(64, 30, { status: 'Declined' })), null, 'a declined contract');
+    /* owner-reported 1 Dec 2026: a contract still in review is not up for renewal — the decision card (renewalWindow)
+       draws nothing for it, so no row may send anyone there */
+    assert.equal(win.hmRenewalDue(at(64, 30, { status: 'In review' })), null, 'a contract not in force');
+    assert.equal(win.hmRenewalDue(at(64, 30, { status: 'Draft' })), null, 'a draft');
     /* A decision counts only for the question it answered (renewalDecisionOf):
        the same expiry and notice, stamped. */
     const asked = at(64, 30);
