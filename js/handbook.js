@@ -270,7 +270,7 @@ const HANDBOOK_CHAPTERS = [
     words: { en: ['new agreement', 'new contract', 'draft a contract', 'start a contract', 'create a contract', 'draft from a sentence'], sv: ['nytt avtal', 'skapa avtal', 'skriv ett avtal', 'börja ett avtal'] },
     shots: [
       { go: [{ place: 'board' }, { fn: 'openNewAgreement' }], boxes: [{ sel: '#dr-say', step: 1 }, { sel: '#na-closest', step: 1 }], cap: { en: 'Say it in a sentence; the three closest papers are offered (1).', sv: 'Säg det i en mening; de tre närmaste papperen erbjuds (1).' } },
-      { go: [{ place: 'board' }, { fn: 'openNewAgreement' }, { click: '[data-wz-tid="ND"]' }], boxes: [{ sel: '#na-card-name', step: 2 }, { sel: '#na-form .na-kt-grid', step: 2 }], cap: { en: 'A paper chosen: each detail on one line, what it says and where it came from (2).', sv: 'Ett papper valt: varje uppgift på en rad, vad den säger och var den kom ifrån (2).' } },
+      { go: [{ place: 'board' }, { fn: 'openNewAgreement' }, { click: '[data-wz-tid="ND"]' }], boxes: [{ sel: '#na-card-name', step: 2 }, { sel: '#na-form .na-kt-r', step: 2 }], cap: { en: 'A paper chosen: each detail on one line, what it says and where it came from (2).', sv: 'Ett papper valt: varje uppgift på en rad, vad den säger och var den kom ifrån (2).' } },
       { go: [{ place: 'board' }, { fn: 'openNewAgreement' }], boxes: [{ sel: '#na-file-seg', step: 3 }, { sel: '#na-file .na-file-l', step: 3 }], cap: { en: 'Pick a stream; Create waits until there is one (3).', sv: 'Välj en ström; Skapa väntar tills det finns en (3).' } }] },
 
   { k: '2.2', part: 'draft', round: 1,

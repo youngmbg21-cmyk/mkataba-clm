@@ -188,9 +188,14 @@ const pastFirstWords = async page => {
       cp: (document.querySelector('#na-form input[id$="-counterparty"]') || {}).value || '',
       create: !document.getElementById('na-create').disabled, why: document.getElementById('na-create').title,
       stream: (naStreamBox(document.getElementById('na-form')) || {}).value,
-      pressed: document.querySelectorAll('#na-file-seg [aria-pressed="true"]').length }));
+      pressed: document.querySelectorAll('#na-file-seg [aria-pressed="true"]').length, jb: ((document.getElementById('na-jb-why') || {}).textContent || '').trim() }));
     check('3c the paper picked brings its questions, Volvo already in its box', !!f1.lit && f1.cp === 'Volvo', f1);
-    check('3c2 the stream is asked, not taken: none chosen, Create grey with "Choose a stream first."', f1.stream === '' && f1.pressed === 0 && !f1.create && /Choose a stream first/.test(f1.why || ''), f1);
+    /* RE-POINTED 1 Dec 2026 (#1177, owner: "jambo should already be highlighting or recommending which folder"; the one
+       reading draftStreamFor — the words, the party's last, the paper's own, the only one): a stream READ for the person
+       stands chosen, ONE pressed, with Jambo's badge and why beside it (#na-jb-why), and Create wakes; nothing read, none
+       is chosen and Create stays grey with "Choose a stream first." (as before). Never one taken without saying why. */
+    check('3c2 the stream is read and said, never taken silently: Jambo\'s pick with his why, else none chosen and Create grey with "Choose a stream first."',
+      f1.stream ? (f1.pressed === 1 && !!f1.jb && f1.create) : (f1.pressed === 0 && !f1.create && /Choose a stream first/.test(f1.why || '')), f1);
     await shoot('3-the-one-form');
     const picked = await page.locator('#na-file-seg [data-na-stream="mktg"]').count() > 0 && (await page.click('#na-file-seg [data-na-stream="mktg"]'), true);
     const gate = await page.evaluate(() => { const b = document.getElementById('na-create'); return { dis: b.disabled, why: b.title, stream: naStreamBox(document.getElementById('na-form')).value }; });

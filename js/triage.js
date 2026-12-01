@@ -525,7 +525,7 @@ const triageReadAnything = c => {
    contract marked readFirst (new agreements, since 27 Nov 2026), never on their page, never on a signed paper. */
 function contractReadDone(c){
   if (!c) return false;
-  if (c.triage && c.triage.at && !c._triaging && triageReadAnything(c)) return true;
+  if (c.triage && c.triage.at && (c.triage.readBefore === true || (!c._triaging && triageReadAnything(c)))) return true;
   const b = c.breakdown;
   return !!(b && b.ok && Array.isArray(b.points));
 }
@@ -553,11 +553,17 @@ async function triageRun(c, opts = {}){
   /* Not twice at once. A second press while the first is in flight would pay
      for every reading again and race two writers onto one record. */
   if (c._triaging) return null;
+  /* A READ CONTRACT IS NEVER UNREAD AGAIN (fix, 1 Dec 2026): a reading run again over a contract already read (its
+     blanks filled, an agreed change, Read again) keeps the fact that it was read, so no door it opened (negotiate, send,
+     Fill in) shuts again "until Jambo has read it" while the new run reads, nor if that run brings nothing back.
+     Asked BEFORE this run marks itself as running. contractReadDone and the server's srvReadOwed read it. */
+  const wasRead = contractReadDone(c);
   c._triaging = true;
   const paint = () => { try{ if (opts.onStep) opts.onStep(c); }catch(_){ } };
   const t = { at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(),
     by: (typeof currentUser === 'function' && currentUser()) ? currentUser().name : '',
     steps: {}, seenAt: null };
+  if (wasRead) t.readBefore = true;
   /* read again because an agreed change moved the wording (triageWordingMoved): the Dossier says so instead of "once on arrival" */
   if (opts.agreed) t.agreed = true;
   /* read again because a person asked (the Dossier's Read again; new-changes check G4): never "once on arrival" */

@@ -6353,7 +6353,8 @@ const isExecutedRow = c => !!(c && ((c.execution && c.execution.at) || c.hash ||
 function srvReadOwed(c) {
   if (!c || !c.readFirst || isExecutedRow(c) || c.status === 'Declined' || c.archived) return false;
   const t = c.triage, steps = (t && t.steps && typeof t.steps === 'object') ? t.steps : {};
-  if (t && t.at && Object.values(steps).some(x => x && x.ok)) return false;
+  /* read before, and being read again (js/triage.js triageRun's readBefore): never owed again */
+  if (t && t.at && (t.readBefore === true || Object.values(steps).some(x => x && x.ok))) return false;
   const b = c.breakdown;
   return !(b && b.ok && Array.isArray(b.points));
 }
