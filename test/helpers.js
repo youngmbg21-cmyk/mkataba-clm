@@ -362,6 +362,11 @@ async function startHati(env = {}) {
          test they wait to be asked (Run now, or a test that turns them on),
          so no stage changes under its own assertions. */
       HATI_AGENTS_AUTO: 'off',
+      /* THE WORKSPACE'S DAY IS THE TEST'S DAY (1 Dec 2026): the overnight counts keep AI_DAY_TZ (Africa/Nairobi by
+         default, FE19-1), while a test writes its dates as the host's UTC day (toISOString). From 21:00 UTC Nairobi is
+         already tomorrow and every "due in 7 days" fell one short — thirty checks red each evening. A test that keeps
+         Nairobi's day names it itself (f1322, f1346: AI_DAY_TZ). */
+      AI_DAY_TZ: 'UTC',
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
