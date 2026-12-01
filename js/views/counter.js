@@ -793,6 +793,8 @@ function ndAlCovered(a, rows, P, admin){
   const kinds = ends ? [] : (ND_AL_ROWS[a.kind] || []), pk = ends ? [] : (ND_AL_PIECES[a.kind] || []);
   if (rows.some(y => y.k === 'c' && String(y.x.c.id) === cid && kinds.includes(y.x.it.kind))) return true;
   if (P.some(p => String(_ndCid(p.it)) === cid && (pk.includes(p.it.kind) || (a.kind === 'link' && p.agent === 'link')))) return true;
+  /* A PRICE RISE KEEPS ITS OWN ROW (owner, 1 Dec 2026): its chip, its badge and its acts are its own, never folded into the week's piece */
+  if (a.kind === 'obligation' && a.price) return false;
   /* a duty or an ending this week is in the week's piece (agWeekItems, the Calendar's own reading) */
   const wk = P.find(p => p.it.kind === 'week'), evs = (wk && Array.isArray(wk.it.evs)) ? wk.it.evs : [];
   if (a.kind === 'obligation' && a.obId) return evs.some(e => e && e.type === 'obligation' && String(e.obId) === String(a.obId));
@@ -1228,7 +1230,36 @@ function ndOnBoard(D){ const you = D.you.filter(r => !r.setup); return { jambo: 
    on the Board as in the bell, so the number on each door is the list behind it */
 const ndIsAlertHit = r => !!(r && r.y && r.y.k === 'watch' && r.y.hit);
 const ndYourMove = B => B.you.filter(r => !r.late && !ndIsAlertHit(r));
-function ndInTab(D){ const B = ndOnBoard(D); return _nd.tab === 'jambo' ? B.jambo : _nd.tab === 'late' ? B.jambo.concat(B.you).filter(r => r.late) : _nd.tab === 'you' ? ndYourMove(B) : B.jambo.concat(B.you); }
+/* A PRICE RISE IS WARNED BEFORE IT TAKES EFFECT (owner, 1 Dec 2026, as drawn the Legora + Stripe way; js/pricerise.js): a
+   confirmed price duty's row reads its own price reading — its badge (Object by … / In N days), the paper's words with
+   what moves marked, and its acts (Check the price · Accept); its own chip, "Price rises", counts only them */
+function ndPriceOf(r){
+  const a = r && r.al; if (!a || a.kind !== 'obligation' || a.obId == null || typeof priceDutyOf !== 'function') return null;
+  const c = (a.id && typeof getContract === 'function') ? getContract(a.id) : null; if (!c) return null;
+  const o = (Array.isArray(c.obligations) ? c.obligations : []).find(x => x && String(x.id) === String(a.obId)); if (!o) return null;
+  const P = priceDutyOf(o, typeof todayISO === 'function' ? todayISO() : undefined);
+  return P ? { c, o, P } : null;
+}
+const ndIsPrice = r => !!ndPriceOf(r);
+/* the badge a price row wears: the last day to object while it is ahead, else how far the new price is */
+/* a badge's day is short (2 Dec): the badge never cuts its own words */
+const ndPrDay = d => { try { return new Date(String(d).slice(0, 10) + 'T00:00:00Z').toLocaleDateString(typeof langLocale === 'function' ? langLocale() : undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (_){ return d; } };
+function ndPriceBadge(X){
+  const P = X.P, day = ndPrDay;
+  if (P.objectBy && P.days != null && P.days >= 0) return { cls: 'is-pr-object', w: _cnT('nd_pr_object', { d: day(P.objectBy) }) };
+  return { cls: 'is-pr-in', w: P.effDays != null && P.effDays >= 0 ? _cnTn('nd_pr_in', P.effDays, { n: P.effDays }) : _cnT('nd_pr_taken') };
+}
+/* the paper's words with what moves marked (escaped first, then the one marked run) */
+function ndPriceQuoteHtml(X){
+  const o = X.o, sec = o.clause ? '§' + String(o.clause).replace(/^§\s*/, '') : '';
+  let q = _cnE(String(o.quote || '').replace(/\s+/g, ' ').trim()), m = _cnE(X.P.mark || '');
+  if (m && q.includes(m)) q = q.replace(m, `<mark class="nd-pr-mark">${m}</mark>`);
+  return q ? `${sec ? `<b class="cn2-sec">${_cnE(sec)}</b> ` : ''}<q class="cn2-src">${q}</q>` : '';
+}
+function ndPriceActsHtml(r){
+  return `<span class="nd-pr-acts"><button type="button" class="ui-link" data-nd-pr-check="${_cnE(r.key)}">${_cnE(_cnT('nd_pr_check'))}</button><i aria-hidden="true">·</i><button type="button" class="ui-link" data-nd-pr-accept="${_cnE(r.key)}">${_cnE(_cnT('nd_pr_accept'))}</button></span>`;
+}
+function ndInTab(D){ const B = ndOnBoard(D); if (_nd.tab === 'price') return B.jambo.concat(B.you).filter(ndIsPrice); return _nd.tab === 'jambo' ? B.jambo : _nd.tab === 'late' ? B.jambo.concat(B.you).filter(r => r.late) : _nd.tab === 'you' ? ndYourMove(B) : B.jambo.concat(B.you); }
 /* the row's status, as its soft badge says it: Late, Your move, Jambo prepared */
 function ndStatusOf(r){ return r.late ? 'late' : r.g === 'jambo' ? 'jambo' : 'you'; }
 /* ONE COUNT OF WHAT WAITS, EVERYWHERE IT IS SAID (review of the merged pages, 22 Nov 2026: the panel's ring said "3
@@ -1238,7 +1269,7 @@ function ndStatusOf(r){ return r.late ? 'late' : r.g === 'jambo' ? 'jambo' : 'yo
    is the list behind it. A late piece is counted under Late and under Jambo: both lists hold it. */
 function ndWaitCounts(D){
   const B = ndOnBoard(D || ndRead()), all = B.jambo.concat(B.you);
-  return { all: ndRowsN(all), late: ndRowsN(all.filter(r => r.late)), you: ndRowsN(ndYourMove(B)), jambo: ndRowsN(B.jambo) };
+  return { all: ndRowsN(all), late: ndRowsN(all.filter(r => r.late)), price: ndRowsN(all.filter(ndIsPrice)), you: ndRowsN(ndYourMove(B)), jambo: ndRowsN(B.jambo) };
 }
 function ndBoardList(D){
   let L = ndInTab(D);
@@ -1252,17 +1283,18 @@ function ndBoardList(D){
 function ndBoardRowHtml(r, opts){
   const P = ndParts(r);
   const piece = r.g === 'jambo';
+  const PR = piece ? null : ndPriceOf(r), prB = PR ? ndPriceBadge(PR) : null, prOn = !!PR && _nd.tab === 'price' && ndPricePickKey() === r.key;
   const look = piece && opts && typeof opts.look === 'function' ? opts.look(r.it) : '';
   const btn = piece
     ? `<button type="button" class="ui-btn ui-btn-sm nd-btn${look ? ' is-on' : ''}" data-hb-ag-look="${_cnE(r.it.key)}" aria-expanded="${!!look}">${_cnE(_cnT('nd_btn_look'))}</button>`
     /* the row's act as drawn (P-39: Look · Decide · Open · Approve · Fill in): the word without its "…" (the phone's own
        reading, mNlRowOf), so a small pill never cuts it */
-    : _ndBtnHtml(P).replace(/\u2026<\/button>$/, '</button>');
-  return `<div class="nd-br${look ? ' is-look' : ''}${P.good ? ' nd-good' : ''}${P.news ? ' nd-news' : ''}" data-nd-row="${_cnE(r.key)}"${piece ? ` data-hb-ag-item="${_cnE(r.it.key)}" data-nd-agent="${_cnE(r.agent)}"` : ''}>`
+    : PR ? ndPriceActsHtml(r) : _ndBtnHtml(P).replace(/\u2026<\/button>$/, '</button>');
+  return `<div class="nd-br${PR ? ' is-price' : ''}${prOn ? ' is-chosen' : ''}${look ? ' is-look' : ''}${P.good ? ' nd-good' : ''}${P.news ? ' nd-news' : ''}" data-nd-row="${_cnE(r.key)}"${piece ? ` data-hb-ag-item="${_cnE(r.it.key)}" data-nd-agent="${_cnE(r.agent)}"` : ''}>`
     /* THE LEGORA + STRIPE WAY (P-39): what waits, and under it the paper's words where they are known (cn2QuoteHtml); a
        soft status badge; the agreement and its number, NEVER MONEY */
-    + `<span class="nd-c nd-c-what"${piece && P.line ? ` title="${_cnE(P.line)}"` : ''}>${typeof listSapOn === 'function' && listSapOn() ? ndSapMarkHtml(r, P) : ''}<span class="nd-what-w"><b>${_cnE(P.title)}</b>${(() => { const q = (typeof cn2QuoteHtml === 'function' ? cn2QuoteHtml(r) : '').replace(/^ · /, ''); return q ? `<span class="nd-q">${q}</span>` : (r.company && P.line ? `<span class="nd-sub" title="${_cnE(P.line)}">${_cnE(P.line)}</span>` : ''); })()}</span>${_ndTagHtml(P)}${P.priv}</span>`
-    + `<span class="nd-c nd-c-st"><span class="nd-st is-${ndStatusOf(r)}">${_cnE(_cnT('ndb_g_' + ndStatusOf(r)))}</span></span>`
+    + `<span class="nd-c nd-c-what"${piece && P.line ? ` title="${_cnE(P.line)}"` : ''}>${typeof listSapOn === 'function' && listSapOn() ? ndSapMarkHtml(r, P) : ''}<span class="nd-what-w"><b>${_cnE(P.title)}</b>${(() => { const q = PR ? ndPriceQuoteHtml(PR) : (typeof cn2QuoteHtml === 'function' ? cn2QuoteHtml(r) : '').replace(/^ · /, ''); return q ? `<span class="nd-q">${q}</span>` : (r.company && P.line ? `<span class="nd-sub" title="${_cnE(P.line)}">${_cnE(P.line)}</span>` : ''); })()}</span>${_ndTagHtml(P)}${P.priv}</span>`
+    + (prB ? `<span class="nd-c nd-c-st"><span class="nd-st ${prB.cls}">${_cnE(prB.w)}</span></span>` : `<span class="nd-c nd-c-st"><span class="nd-st is-${ndStatusOf(r)}">${_cnE(_cnT('ndb_g_' + ndStatusOf(r)))}</span></span>`)
     /* the number first and never cut; the name gives way with "…" (owner, 23 Oct 2026) */
     /* AS DRAWN (P-39, owner 21 Nov 2026): the agreement's name, then its number — "Office Lease 2023 · MK-201"; the
        name gives way with "…", the number is never cut (reverses 23 Oct's number-first) */
@@ -1304,12 +1336,48 @@ function ndBoardHtml(opts){
   const arrow = typeof window.newLookOn === 'function' && newLookOn();
   const folded = ndFolded();
   return `<section class="hb-card nd-card${folded ? ' is-folded' : ''}" id="hm-agents"><header class="hb-ch"><span class="hb-ct">${_cnE(_cnT('hb_ny_title'))}</span><span class="hb-cs">${_cnE(sum)}</span><span class="hb-grow"></span>${arrow ? ndFoldArrowHtml(folded) : ndFoldBtnHtml(folded)}</header>`
-    + `<div class="nd-main" id="nd-main"${folded ? ' hidden' : ''}><div class="nd-bar"><div class="nd-tabs">${tab('all', W.all)}${tab('late', W.late)}${tab('you', W.you)}${tab('jambo', W.jambo)}</div>`
+    + `<div class="nd-main" id="nd-main"${folded ? ' hidden' : ''}><div class="nd-bar"><div class="nd-tabs">${tab('all', W.all)}${tab('late', W.late)}${tab('price', W.price)}${tab('you', W.you)}${tab('jambo', W.jambo)}</div>`
     + `<input type="search" id="nd-q" class="nd-find" autocomplete="off" placeholder="${_cnE(_cnT('nd_find_ph'))}" aria-label="${_cnE(_cnT('nd_find_label'))}" value="${_cnE(_nd.q)}"></div>`
     + (kinds.length > 1 ? `<div class="nd-chips">${chip('any', null)}${kinds.map(x => chip(x.k, x.n)).join('')}</div>` : '')
     + (jamboOn && o.chase ? o.chase : '')
     + `<div class="nd-cols"><span>${_cnE(_cnT('nd_col_what'))}</span><span>${_cnE(_cnT('nd_col_status'))}</span><span>${_cnE(_cnT('nd_col_deal'))}</span><span>${_cnE(_cnT('nd_col_when'))}</span><span aria-label="${_cnE(_cnT('nd_col_next'))}"></span></div>`
     + `<div class="nd-rows" id="nd-rows">${ndBoardRowsHtml(D, o)}</div>${o.foot || ''}</div></section>`;
+}
+/* the price row chosen on the Price rises chip (the first until one is pressed): the panel beside the Board reads it */
+function ndPricePickKey(){
+  if (_nd.tab !== 'price') return null;
+  let L = []; try { L = ndBoardList(ndRead()); } catch (_){ L = []; }
+  const hit = L.find(r => r.key === _nd.prPick) || L[0];
+  return hit ? hit.key : null;
+}
+/* THE PANEL, AS DRAWN: the badge and the agreement, the paper's words with what moves marked, a timeline from "found" to
+   "takes effect", and the acts. Only on the Price rises chip; nothing new is stored. */
+function ndPricePanelHtml(){
+  if (_nd.tab !== 'price') return '';
+  const k = ndPricePickKey(); if (!k) return '';
+  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === k) || null; } catch (_){ r = null; }
+  const X = r ? ndPriceOf(r) : null; if (!X) return '';
+  const B = ndPriceBadge(X), day = d => ((typeof window.fmtDocDate === 'function' && window.fmtDocDate(d)) || d), o = X.o, P = X.P;
+  const at = d => { const v = String(d || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? ' · ' + day(v) : ''; };
+  const step = (cls, w) => `<li><i class="${cls}" aria-hidden="true"></i><span>${w}</span></li>`;
+  const tl = [step('done', _cnE(_cnT('nd_pr_found')) + _cnE(at(o.readAt))), step('done', _cnE(_cnT('nd_pr_confirmed')) + _cnE(at(o.addedAt || o.createdAt)))];
+  if (P.objectBy) tl.push(step(P.days != null && P.days >= 0 ? 'now' : 'done', `<b>${_cnE(_cnT('nd_pr_last'))} · ${_cnE(day(P.objectBy))}</b>`));
+  tl.push(step('', _cnE(_cnT('nd_pr_takes')) + ' · ' + _cnE(day(P.effective))));
+  return `<div class="nd-pr-panel" data-nd-pr-panel="${_cnE(k)}"><div class="nd-pr-top"><span class="nd-st ${B.cls}">${_cnE(B.w)}</span><b>${_cnE(X.c.name || '')}</b></div>`
+    + `<div class="nd-pr-quote">${ndPriceQuoteHtml(X)}</div><ul class="nd-pr-tl">${tl.join('')}</ul>`
+    + `<div class="nd-pr-btns"><button type="button" class="ui-btn ui-btn-primary ui-btn-sm" data-nd-pr-check="${_cnE(k)}">${_cnE(_cnT('nd_pr_check'))}</button><button type="button" class="ui-btn ui-btn-sm" data-nd-pr-accept="${_cnE(k)}">${_cnE(_cnT('nd_pr_accept'))}</button></div></div>`;
+}
+/* Check the price: the duty's own door (its contract's Duties page); Accept: the duty is done, by its one writer */
+function ndPriceGo(key, act){
+  let r = null; try { const D = ndRead(); r = D.jambo.concat(D.you).find(x => x.key === key) || null; } catch (_){ r = null; }
+  const X = r ? ndPriceOf(r) : null; if (!X) return false;
+  if (act === 'accept'){
+    if (typeof mayActOn === 'function' && !mayActOn(X.c)){ if (typeof toast === 'function') toast(_cnT('viewer_reads_only'), 'warn'); return false; }
+    if (typeof toggleObligationById === 'function') toggleObligationById(X.c.id, X.o.id);
+    ndBoardRepaint(); return true;
+  }
+  if (r.al && typeof r.al.go === 'function'){ r.al.go(); return true; }
+  return false;
 }
 /* ---- THE CARD FOLDS TO ITS HEAD (owner, 25 Oct 2026: "add the ability for the needs you card to be able to be
    minimized") ----
@@ -1343,7 +1411,7 @@ function ndBoardRepaint(){ if (typeof hbPaintBoard === 'function') try { hbPaint
 function ndShow(tab, key){
   /* a door onto the card lands on its rows: a folded card is opened first */
   if (ndFolded()) ndFoldSet(false);
-  _nd = { tab: ['all', 'late', 'you', 'jambo'].includes(tab) ? tab : 'all', kind: 'any', q: '', more: 0 };
+  _nd = { tab: ['all', 'late', 'price', 'you', 'jambo'].includes(tab) ? tab : 'all', kind: 'any', q: '', more: 0 };
   if (key){ const L = ndBoardList(ndRead()); const i = L.findIndex(r => r.key === key || (r.it && r.it.key === key)); if (i >= ND_PAGE) _nd.more = Math.floor(i / ND_PAGE); }
 }
 function ndOpenBoard(tab, key){
@@ -1355,7 +1423,7 @@ function ndOpenBoard(tab, key){
 function ndPlace(){ return { tab: _nd.tab, kind: _nd.kind, q: _nd.q }; }
 function ndPlacePut(p){
   if (!p || typeof p !== 'object') return;
-  _nd = { tab: ['all', 'late', 'you', 'jambo'].includes(p.tab) ? p.tab : 'all', kind: ND_KINDS.includes(p.kind) ? p.kind : 'any', q: String(p.q || '').slice(0, 120), more: 0 };
+  _nd = { tab: ['all', 'late', 'price', 'you', 'jambo'].includes(p.tab) ? p.tab : 'all', kind: ND_KINDS.includes(p.kind) ? p.kind : 'any', q: String(p.q || '').slice(0, 120), more: 0 };
 }
 /* the bundled details: the very contracts the row counted, on the Contracts list */
 function ndBundleGo(){
@@ -1521,7 +1589,11 @@ if (typeof document !== 'undefined' && !window._cnWired){
       if (r && r.al && typeof r.al.go === 'function') r.al.go(); return; }
     if (t.closest('[data-nd-fold]')){ ndFoldApply(!ndFolded()); return; }
     if ((el = t.closest('[data-ndb-chip]'))){ _ndbChip = el.getAttribute('data-ndb-chip') || 'all'; if (typeof renderContextPanel === 'function') renderContextPanel(); return; }
-    if ((el = t.closest('[data-nd-tab]'))){ _nd = { ..._nd, tab: el.getAttribute('data-nd-tab'), more: 0 }; ndBoardRepaint(); return; }
+    if ((el = t.closest('[data-nd-pr-check]'))){ step(); ndPriceGo(el.getAttribute('data-nd-pr-check'), 'check'); return; }
+    if ((el = t.closest('[data-nd-pr-accept]'))){ ndPriceGo(el.getAttribute('data-nd-pr-accept'), 'accept'); return; }
+    /* on the Price rises chip a row CHOOSES (the panel reads it); its acts open */
+    if (_nd.tab === 'price' && !inPanel && !t.closest('button, a, input') && (el = t.closest('#hm-agents [data-nd-row].is-price'))){ _nd = { ..._nd, prPick: el.getAttribute('data-nd-row') }; ndBoardRepaint(); if (typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} return; }
+    if ((el = t.closest('[data-nd-tab]'))){ const was = _nd.tab; _nd = { ..._nd, tab: el.getAttribute('data-nd-tab'), more: 0 }; ndBoardRepaint(); if ((was === 'price' || _nd.tab === 'price') && typeof window.renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} return; }
     if ((el = t.closest('[data-nd-kind]'))){ _nd = { ..._nd, kind: el.getAttribute('data-nd-kind'), more: 0 }; ndBoardRepaint(); return; }
     if ((el = t.closest('[data-nd-more]'))){ _nd = { ..._nd, more: (_nd.more || 0) + 1 }; ndRowsRepaint(); return; }
     /* a row of your move on the Board's card or in the bell's panel presses its own door (Home is gone, 10 Nov 2026) */
@@ -1565,4 +1637,4 @@ if (typeof document !== 'undefined' && !window._cnWired){
 Object.assign(window, { dkTrailNow, DK_MID_OPEN, DK_MID_WORD, dkMidSplit, deskTrailKeyNow, dkTrailDropMid, dkMidReopen, ndAlAge, ND_AL_WAITS, dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
   deskShellOn, DK_KEY, DK_RECENT, DK_SETTLE_MS, deskKeyNow, deskTabLabel, deskPageName, deskSheetUp, deskSheetFrom, deskSheetBackTo, deskTabsSync, deskRecentRows, deskRecentHtml, deskBarPaint, deskRecentToggle, deskBackTarget, deskGoBack, deskTabOpen, deskTabClose, deskGoCounter, dkHomeHere, DK_HOME_KEY,
   ndRowGo, cnCompanyGo, ND_PAGE, ND_BUNDLE_MIN, ND_MERGE, ND_KINDS, ND_NEWS, ndIsNews, ndAlerts, ndAlCovered, ndPieces, ndJamboFor, ndRead, ndOnBoard, ndWaitCounts, ndParts, ndSumWords, ndAvHtml, ndSapKeyOf, ndSapMarkHtml, ndKindOfRow, ndKindHtml, CN2_RANK, cn2Rows, cn2Say, cn2Greet, cn2Name, cn2QuoteOf, cn2QuoteHtml, ndWaitedDays, ndPanelHtml, ndBellNlHtml, ndTintOf, ndBoardHtml, ndBoardRowsHtml, ndRowsRepaint, ndShow, ndOpenBoard, ndPlace, ndPlacePut, ndBundleGo, ndFolded, ndFoldSet, ndFoldArrowHtml, ndFoldBtnHtml, ndFoldApply,
-  CN_ROWS, counterNeedsCount });
+  CN_ROWS, counterNeedsCount, ndPriceOf, ndIsPrice, ndPriceBadge, ndPriceQuoteHtml, ndPricePickKey, ndPricePanelHtml, ndPriceGo });

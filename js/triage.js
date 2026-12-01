@@ -1023,6 +1023,8 @@ function triageHeldObligations(c){
   const read = (o && o.ok && Array.isArray(o.found)) ? o.found : [];
   /* AND WHAT OUR OWN TEMPLATE PROMISES (owner, 23 Nov 2026): proposals beside Jambo's, decided one at a time the same way */
   let tpl = []; try { tpl = (typeof window !== 'undefined' && typeof window.templateDutyProposals === 'function') ? (window.templateDutyProposals(c) || []) : []; } catch (_){ tpl = []; }
+  /* AND A PRICE RISE THE PAPER SETS (owner, 1 Dec 2026; js/pricerise.js): proposed the same way, with its day and the last day to object */
+  try { if (typeof window !== 'undefined' && typeof window.priceRiseProposals === 'function') tpl = tpl.concat(window.priceRiseProposals(c, typeof todayISO === 'function' ? todayISO() : undefined) || []); } catch (_){}
   const seen = new Set(read.map(x => String((x && x.desc) || '').replace(/\s+/g, ' ').trim().toLowerCase()));
   const found = read.concat(tpl.filter(x => !seen.has(String(x.desc || '').replace(/\s+/g, ' ').trim().toLowerCase())));
   if (!found.length) return [];

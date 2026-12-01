@@ -1740,7 +1740,7 @@ function openDutiesPage(c, found, o){
   const decide = k => {
     const x = L()[k]; if(!x || dec(x) || !may()) return;
     if(!S.run) S.run = { total: todo().length, done: 0 };
-    const meta = [x.clause ? '§' + x.clause : '', i18t(x.origin === 'template' ? 'dts_from_tpl' : 'dts_from_jambo')].filter(Boolean).join(' · ');
+    const meta = [x.clause ? '§' + x.clause : '', i18t(x.origin === 'template' ? 'dts_from_tpl' : x.origin === 'price' ? 'dts_from_price' : 'dts_from_jambo')].filter(Boolean).join(' · ');
     const seed = { desc: x.desc || '', due: x.due || '', recurring: x.recurring || 'none', assignee: '', quote: x.quote || '', amount: Number(x.amount) > 0 ? Number(x.amount) : '', party: '' };
     if(x.doc === true) seed.doc = {};
     const tr = traces.get(_obKey(x.desc));
@@ -1757,6 +1757,7 @@ function openDutiesPage(c, found, o){
       watchFrom: watch ? watch.say : '', proofFrom: dutyProofSay(x),
       onSaved: rec => {
         if(rec){ if(x.clause) rec.clause = String(x.clause).slice(0, 20); rec.readAt = String((c.triage && c.triage.at) || new Date().toISOString()).slice(0, 10);
+          if(x.origin === 'price' && x.price){ rec.origin = 'price'; rec.price = Object.assign({}, x.price); }
           if(x.origin === 'template'){ rec.origin = 'template'; if(x.tplKey){ const m = new Set(Array.isArray(c.tplObMinted) ? c.tplObMinted.map(String) : []); m.add(String(x.tplKey)); c.tplObMinted = [...m]; } } }
         obReviewMark(c, x, 'added'); if(tr && window.aiTraceTaken) try { aiTraceTaken(c, tr); } catch (_){}
         persist(c); onward(); },

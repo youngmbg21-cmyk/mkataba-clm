@@ -42095,3 +42095,24 @@ Round 29's fresh eyes left it for the owner: the phone's Home dropped Needs-you 
 ## COPILOT READS A CONTRACT ON ARRIVAL, AND FILLS ITS BLANKS — Read again on a press (1 Dec 2026)
 The owner, with a photo of MK-469's Dossier ("Jambo read the paper once on arrival · nothing filed", Watch the read · The brief): "how do i read this contract again?" Answer: no door unless the wording changed (dos_read_again on a stale read) or the plan changed. Owner: "Yes, add Read again and merge to main". pd2ReadAgainHtml on both card feet; readOnce(c,{again:true}) passes triageAndPaint `again` and forces stkRun. Measured on MK-A2: the link stands as "Watch the read | Read again"; a press called triageAndPaint {asked:true, again:true}. f1356.
 Read again through the plan (1 Dec 2026, owner: "why would you create a read again and not offer the plan part?" … "Yes, build it and merge to main"): the link opens the Plan tab (sitting-only `_pd2Again`); with a plan: Read again with this plan · Change the plan · Read without a plan; with none: HaTi's suggestion (pd2PlanSuggest) · Change it · Read without a plan. Measured on MK-A2 at three screens: the press read nothing; "Read without a plan" took the plan away and read with again; the suggested plan's press stored it and read with again.
+
+## OBLIGATIONS (1 Dec 2026, a price rise is warned before it takes effect)
+
+The owner asked whether HaTi addresses a list of contract pain points; two gaps were drawn four ways ("Two gaps, drawn")
+and the owner said "Build the Legora + Stripe way for both". Gap 1: a price-rise clause (CPI or a fixed %) is read off
+the paper by rule (js/pricerise.js), its day worked out from the contract's own dates and the last day to object from
+its notice; it is proposed as a duty on the Duties page, and once added joins Needs you 60 days ahead with its own row
+(a price rise is never folded into Jambo's week piece), a Price rises chip, a soft badge (Object by 2 Dec / In 48 days),
+the paper's words with what moves marked, Check the price · Accept, and a panel card with a timeline. Mailed 60 days
+ahead. NOT BUILT AS DRAWN: "Ask for a review" (no door writes to the other side about our own duty yet — asked);
+Needs you keeps its existing columns, the paper's words under the title rather than in their own column; Your move stays.
+
+## STREAM ACCESS, PEOPLE, RE-FILING (1 Dec 2026, hand over their work)
+
+Gap 2 of the same drawing: a person's sheet gains Hand over their work beside Reset password and Remove. The server
+reads everything the person holds (contracts owned, negotiations led, our duties watched, approval rules naming them,
+the colleagues they approve or review for, requests taken) and one admin-only route hands each item to the colleague
+chosen, refusing a Viewer, the person themself, nobody, and a contract to someone outside its stream; what the admin
+cannot see (a private stream not naming them) is counted, never listed. Both are mailed; the company trail and each
+contract's history record it. Remove asks for the handover first. NOT BUILT AS DRAWN: signers named on a route are not
+handed over (a route has its own rules); the list shows every item rather than "+ N more below".

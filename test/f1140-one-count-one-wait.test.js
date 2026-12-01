@@ -72,10 +72,11 @@ describe('f1140 (1) an approval waits the same on every load', () => {
 describe('f1140 (2) one count of what waits', () => {
   test('2a ndWaitCounts: Jambo is every piece, Late the late of both, Your move yours not late', () => {
     const c = { window: null }; c.window = c; vm.createContext(c);
-    vm.runInContext('const newLookOn = () => true;\nconst ndRowsN = L => (L || []).length;\n' + fnBody(CN, 'ndOnBoard') + fnBody(CN, 'ndWaitCounts'), c);
-    const D = { jambo: [{ late: 1 }, { late: 1 }, { late: 0 }, { late: 0 }, { late: 0 }], you: [{ late: 1 }, { late: 1 }, { late: 0 }, { late: 0 }, { late: 0 }, { late: 0 }, { late: 0 }, { late: 0 }] };
+    vm.runInContext('const newLookOn = () => true;\nconst ndRowsN = L => (L || []).length;\nconst ndIsPrice = r => !!(r && r.price);\n' + fnBody(CN, 'ndOnBoard') + fnBody(CN, 'ndWaitCounts'), c);
+    const D = { jambo: [{ late: 1 }, { late: 1 }, { late: 0 }, { late: 0 }, { late: 0 }], you: [{ late: 1 }, { late: 1 }, { late: 0, price: 1 }, { late: 0 }, { late: 0 }, { late: 0 }, { late: 0 }, { late: 0 }] };
     const W = c.ndWaitCounts(D);
-    assert.deepEqual({ ...W }, { all: 13, late: 4, you: 6, jambo: 5 });
+    /* Price rises (owner, 1 Dec 2026): the price rows of both groups, a chip of their own */
+    assert.deepEqual({ ...W }, { all: 13, late: 4, price: 1, you: 6, jambo: 5 });
   });
   test('2b the Board\'s chips, the panel\'s ring and headline, and the bell\'s chips all read it', () => {
     assert.match(strip(fnBody(CN, 'ndBoardHtml')), /const W = ndWaitCounts\(D\);[\s\S]*tab\('jambo', W\.jambo\)/);
