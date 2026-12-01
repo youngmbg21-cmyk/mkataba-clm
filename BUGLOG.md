@@ -24156,3 +24156,7 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 - Fixed (Small): the other side's status page and the name every letter to them calls the deal said the link spelling; words now (srvTheirNameOf). f1360 (3).
 - Fixed (Small): the phone's Contracts list still put the party before the contract number; it now reads "MK-177 · Mkataba Logistics", as the computer's does since #1158. f1361.
 - Left as #1100 left it: Jambo's own answers may repeat a stored link spelling he read; not proved without a model.
+
+## New-changes check G1, fresh eyes before shipping, 1 Dec 2026
+- Fixed (Serious, who must not see): Jambo's answer as the page receives it (streamed, piece by piece) and Discover's streamed reads skipped the code-name wall that every other answer passes, so a colleague outside a confidential deal's list could read its real name in Jambo's answer. Every streamed piece is masked now. f1362 (1).
+- Fixed (Small): the Contracts spreadsheet download, the trail's Name column and the phone's alert said a link-spelled name with "%20"; they say it as words now (the stored name is untouched). f1362 (2)(3).

@@ -4623,6 +4623,12 @@ function cnMask(body, out) {
   };
   return walk(body, 0);
 }
+/* AN EVENT STREAM IS AN ANSWER TOO (new-changes check G1, fresh eyes, 1 Dec 2026): the front door masks res.json, but
+   Jambo's streamed answer and Discover's streamed reads leave by res.write — a deal's real name in them reached a
+   reader outside its list. Each event is masked as a JSON answer is. */
+function cnStreamMasked(req, data) {
+  return req && req.cnOut && req.cnOut.size ? cnMask(data, req.cnOut) : data;
+}
 /* the ids a request is about */
 function cnRequestIds(req) {
   const ids = new Set(), add = v => { if (typeof v === 'string' && v) ids.add(v); };
@@ -12443,7 +12449,7 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
   /* STOP MEANS STOP (the owner, 28 Oct 2026: "when it is running and I press stop it does not work"): a reader
      who presses Stop or goes away ends the stream and NO FURTHER read is started. The few already with Jambo
      finish here and are kept per wording — paid for once, free on Carry on — rather than cancelled half-spent */
-  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {} };
+  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
   const answersOf = id => Object.fromEntries(asks.filter(a => byAsk[a.id][id]).map(a => [a.id, byAsk[a.id][id]]));
   if (stream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -17464,7 +17470,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
   // From here on the response is an event stream — errors travel as events.
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
-  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {} };
+  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
   /* The user closing the panel or navigating away aborts the in-flight
      provider call; whatever usage was received (or a conservative estimate)
      is booked by the stream reader, and the turn is still logged. */
@@ -18630,7 +18636,7 @@ function trailLines(rows, ask) {
   const out = ask.cnOut || new Map(), cn = c => c && out.get(String(c.id));
   /* …and on its own lines, the party it is with */
   const cpHide = (r, t) => { const cp = cn(r.c) && String(r.c.counterparty || ''); return cp && cp.length >= 3 ? String(t || '').split(cp).join('—') : t; };
-  const lines = rows.map(r => [r.at, r.who, r.what, cpHide(r, r.detail), r.c ? contractRef(r.c) : '', r.c ? (cn(r.c) ? cn(r.c).code : String(r.c.name || '')) : '',
+  const lines = rows.map(r => [r.at, r.who, r.what, cpHide(r, r.detail), r.c ? contractRef(r.c) : '', r.c ? (cn(r.c) ? cn(r.c).code : mailNameDecoded(r.c.name || '')) : '',
     r.c && !cn(r.c) ? String(r.c.counterparty || '') : '', r.c ? stream(r.c.folder) : '']);
   return out.size ? cnMask(lines, out) : lines;
 }
@@ -18765,7 +18771,7 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
     if (e) { lines.push([c0.id, e.code, '', c0.folder || '', ...(money ? ['', ''] : []), c0.status || '', '', ''].map(CSV_CELL).join(',')); continue; }
     const a = effVal(famRows[i], seesKid);
     const c = a ? { ...c0, value: a.value, metadata: a.currency ? { ...(c0.metadata || {}), currency: a.currency } : c0.metadata } : c0;
-    lines.push([c.id, c.name || '', c.counterparty || '', c.folder || '', ...moneyCells(c),
+    lines.push([c.id, c.name ? mailNameDecoded(c.name) : '', c.counterparty || '', c.folder || '', ...moneyCells(c),   /* the name as words (G1) */
       c.status || '', c.lastAction || '', effEnd(famRows[i], seesKid) || c.expiry || ''].map(CSV_CELL).join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -28278,7 +28284,7 @@ async function pushTell(user, make) {
 }
 const pushUserByEmail = email => email ? db.prepare('SELECT * FROM users WHERE lower(email)=lower(?)').get(String(email)) : null;
 /* the contract as an alert names it: its printed ref and its name, nothing of its wording */
-function pushAbout(c) { return `${String((c && c.name) || '').slice(0, 80)} (${contractRef(c || {})})`; }
+function pushAbout(c) { return `${mailNameDecoded((c && c.name) || '').slice(0, 80)} (${contractRef(c || {})})`; }   /* the name as words (G1) */
 function pushUrgent(user, kind, c, url) {
   if (!srvMayAct(user)) return Promise.resolve({ sent: 0 });   // an urgent alert is work; a Viewer gets none (Round A)
   return pushTell(user, L => ({ kind, urgent: true, cid: c && c.id, tag: `${kind}:${c && c.id}`, url,
