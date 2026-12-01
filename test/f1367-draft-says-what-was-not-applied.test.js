@@ -1,0 +1,42 @@
+'use strict';
+/* f1367 — WHAT JAMBO DID NOT APPLY IS SAID (the in-house counsel test, 1 Dec 2026: "I asked for Kenyan law and a 30-day
+   payment term; the draft silently had neither"; owner's pick "say what Jambo didn't apply").
+   (1) POST /api/ai/draft asks the model for the parts of the sentence the chosen template has no box for, and returns
+       only THEIR words (a substring of what they typed), at most DRAFT_NOT_APPLIED_MAX
+   (2) the New agreement sheet says them on Jambo's own line, with any answer a box could not take
+   (3) the older draft dialog says them on its card; both books carry the words; the Handbook says it
+   AT THE PARENT every test here fails. */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+test('f1367 (1) the route returns what was not applied, their words only', async () => {
+  const srv = read('server/server.js');
+  assert.match(srv, /const DRAFT_NOT_APPLIED_MAX = \d+;/);
+  assert.match(srv, /not_applied: \{ type: 'array', maxItems: DRAFT_NOT_APPLIED_MAX/);
+  const body = srv.slice(srv.indexOf("app.post('/api/ai/draft'"), srv.indexOf('Copilot: fill this contract'));
+  const m = body.match(/const notApplied = \[\];[\s\S]*?\}\); *\n/);
+  assert.ok(m, 'the route keeps a notApplied list');
+  const run = new Function('out', 'said', 'DRAFT_NOT_APPLIED_MAX', m[0] + 'return notApplied;');
+  const said = 'NDA with Acme, governed by Kenyan law, 30-day payment terms';
+  assert.deepEqual(run({ not_applied: ['governed by kenyan law', 'a cap of 1M', 'Governed by Kenyan law', '30-day payment terms'] }, said, 6),
+    ['governed by Kenyan law', '30-day payment terms'], 'their spelling, no paraphrase, no repeat');
+  assert.deepEqual(run({}, said, 6), []);
+  assert.match(body, /res\.json\(\{ templateId: chosen\.id,[^\n]*notApplied/);
+});
+
+test('f1367 (2) the New agreement sheet says it on Jambo\'s line, with what a box could not take', () => {
+  const wz = read('js/wizard.js');
+  const fn = wz.slice(wz.indexOf('async function naJamboFill'), wz.indexOf('a needed box filled while typing'));
+  assert.match(fn, /r\.notApplied/);
+  assert.match(fn, /return void refused\.push\(k\)/);
+  assert.match(fn, /i18t\('na_jb_not_applied'/);
+});
+
+test('f1367 (3) the draft dialog says it; both books; the Handbook', () => {
+  assert.match(read('js/draft.js'), /id="dr-not-applied"[\s\S]{0,200}na_jb_not_applied/);
+  assert.equal((read('js/i18n.js').match(/na_jb_not_applied:/g) || []).length, 2);
+  assert.match(read('js/handbook.js'), /listed under the box as not applied/);
+});

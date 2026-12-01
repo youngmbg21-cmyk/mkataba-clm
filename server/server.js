@@ -10302,6 +10302,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
 const DRAFT_SENTENCE_MAX = 2000;
 const DRAFT_CANDIDATES_MAX = 40;
 const DRAFT_FIELDS_MAX = 16;
+const DRAFT_NOT_APPLIED_MAX = 6;   // what a draft sentence asked for that the template has no box for, named back (f1367)
 /* The three shelves a template can come off, in the order the prompt below
    ranks them. Mirrors DRAFT_BUCKETS in js/draft.js — the browser sorts the
    list and this names it, and f270 pins the two as one set. */
@@ -10367,6 +10368,9 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
              beside the answer, so every fact Jambo fills shows where it came from, as the free reading's do */
           quote: { type: 'string', description: 'The exact words of what they typed that this answer was read from, copied character for character. Empty when no words of theirs say it.' },
         }, required: ['key', 'value'] } },
+        /* WHAT WAS NOT APPLIED IS SAID (the in-house counsel test, 1 Dec 2026; owner's pick): a part of the sentence
+           asking for something the chosen template has no question for is named, never dropped in silence */
+        not_applied: { type: 'array', maxItems: DRAFT_NOT_APPLIED_MAX, description: 'Each part of what they typed that asks for a term, a figure or a condition the chosen template has NO question for (a governing law, a non-compete, a payment period, a cap...), so it was not put into the draft. Copy their words exactly. Empty when everything they asked for has a box.', items: { type: 'string' } },
       },
       required: ['templateId', 'why', 'fields'],
     },
@@ -10413,7 +10417,14 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       .map(f => { const q = typeof f.quote === 'string' ? f.quote.trim().slice(0, 200) : '';
         const at = q ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
         return { key: f.key, value: String(f.value).trim().slice(0, 300), quote: at >= 0 ? said.slice(at, at + q.length) : '' }; });
-    res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, ...aiNotice(req, resp) });
+    /* only THEIR words are named back (a substring of the sentence, as typed); a model's paraphrase is dropped */
+    const notApplied = [];
+    (Array.isArray(out.not_applied) ? out.not_applied : []).forEach(w => {
+      const q = typeof w === 'string' ? w.trim().slice(0, 160) : '';
+      const at = q ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
+      if (at >= 0 && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
+        if (!notApplied.some(x => x.toLowerCase() === t.toLowerCase())) notApplied.push(t); } });
+    res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 

@@ -24255,3 +24255,7 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed: a contract that renews itself showed "past end date" / Expired between its date passing and the overnight run. It now stays in force unless notice was served or the owner let it lapse. f1366.
 - Fixed: the overnight renewal run only rolled `renewalType:'auto-renew'`; contracts marked `autoRenew`/`autoRenewal` (which the screens call self-renewing) were never rolled. Now all three. f1366.
 - Re-pointed f447, f448, f482, f719 to the signed-only count.
+
+## 1 Dec 2026 — In-house counsel test, batch 5: Jambo says what he did not apply (owner's pick)
+- Fixed: drafting from a sentence silently dropped what the chosen template has no box for ("Kenyan law", "30-day payment"). The draft route now returns those words (their own spelling only, at most six), and both the New agreement sheet and the older draft dialog say "Not applied (this paper has no box for it): …". An answer a box could not take (a choice it does not offer, a bad date or number) is listed too. Handbook updated. f1367.
+- Re-pointed f340 5d to the card's new last argument.

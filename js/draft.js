@@ -239,7 +239,7 @@ async function draftRead(given){
     const prefill={};
     for(const f of (Array.isArray(r.fields)?r.fields:[]))
       if(f && keys.has(f.key) && String(f.value||'').trim()) prefill[f.key]=String(f.value).trim();
-    draftOffer(pick, prefill, String((r&&r.why)||''), cands);
+    draftOffer(pick, prefill, String((r&&r.why)||''), cands, Array.isArray(r&&r.notApplied)?r.notApplied:[]);
   }catch(e){
     /* A refusal SAYS which — no key, a provider that said no, a rate limit —
        where the reader is looking, and leaves the sentence they typed alone. */
@@ -327,7 +327,7 @@ function draftSay(out, msg){
   out.innerHTML=`<p id="dr-note" style="font-size:var(--t-meta);color:var(--color-neutral-600);margin:0;line-height:1.55">${esc(msg)}</p>`;
 }
 /* What it found, and the one press that takes it. */
-function draftOffer(pick, prefill, why, all){
+function draftOffer(pick, prefill, why, all, notApplied){
   const out=document.getElementById('dr-out'); if(!out) return;
   const esc=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
   const filled=draftFilledLabels(pick.fields, prefill);
@@ -352,6 +352,9 @@ function draftOffer(pick, prefill, why, all){
     ${filled.length?`<p id="dr-filled" style="font-size:var(--t-label);color:var(--color-neutral-600);margin:8px 0 0;line-height:1.5">${
       esc(i18tn('dr_also_filled', filled.length, { list: filled.join(', ') }))}</p>`
       :`<p id="dr-filled" style="font-size:var(--t-label);color:var(--color-neutral-600);margin:8px 0 0;line-height:1.5">${i18t('dr_filled_none')}</p>`}
+    ${''/* WHAT WAS NOT APPLIED IS SAID (owner's pick, 1 Dec 2026; f1367): their words this paper has no box for */}
+    ${(notApplied||[]).length?`<p id="dr-not-applied" style="font-size:var(--t-label);color:var(--st-amber-fg);margin:6px 0 0;line-height:1.5">${
+      esc(i18t('na_jb_not_applied',{ list:(notApplied||[]).slice(0,6).map(w=>'\u201c'+String(w)+'\u201d').join(' \u00b7 ') }))}</p>`:''}
     <div style="margin-top:10px"><button id="dr-go" class="ui-btn ui-btn-primary">${i18t('dr_use_it')}</button></div>
   </div>`;
   document.getElementById('dr-go').addEventListener('click',()=>draftHandOff(pick, prefill));

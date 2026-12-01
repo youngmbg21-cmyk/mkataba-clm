@@ -1703,16 +1703,23 @@ function openNewAgreement(o){
     }
     const host=document.getElementById('na-form');
     const boxes=host?[...host.querySelectorAll(NA_CARRY_SEL+',select[id]')]:[];
+    const refused=[];
     Object.entries(facts).forEach(([k,f])=>{ const b=boxes.find(x=>naCarryKey(x.id)===k); if(!b) return;
       const v=String(b.value||'').trim();
       /* a box already answered (the free reading, the paper, the reader) keeps its answer */
       if(v&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
-      if(b.tagName==='SELECT'&&![...b.options].some(op=>op.value===f.val)) return;
-      if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return;
-      if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)) return;
+      if(b.tagName==='SELECT'&&![...b.options].some(op=>op.value===f.val)) return void refused.push(k);
+      if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return void refused.push(k);
+      if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)) return void refused.push(k);
       if(v!==f.val){ b.value=f.val; b.dispatchEvent(new Event('input',{ bubbles:true })); b.dispatchEvent(new Event('change',{ bubbles:true })); }
       naJb.facts[k]=f; });
-    naJb.state='done'; line(''); repaint();
+    /* WHAT WAS NOT APPLIED IS SAID (owner's pick, 1 Dec 2026): his words the template has no box for, and an answer
+       a box could not take (a choice it does not offer, a date or number it cannot hold), on the line he speaks on */
+    const labelOf=k=>{ const f=(c.fields||[]).find(x=>x.key===k); return String((f&&(f.label||f.key))||k); };
+    const left=(Array.isArray(r.notApplied)?r.notApplied:[]).map(w=>'\u201c'+String(w)+'\u201d');
+    refused.forEach(k=>left.push(labelOf(k)+': '+facts[k].val));
+    naJb.notApplied=left.slice(0,6);
+    naJb.state='done'; line(left.length?esc(i18t('na_jb_not_applied',{ list:left.slice(0,6).join(' \u00b7 ') })):'', 'quiet'); repaint();
   }
   /* a needed box filled while typing wakes the panel too (light's own key; nothing is drawn where nothing moved) */
   document.getElementById('na-form')?.addEventListener('input',()=>{ clearTimeout(root._naPT); root._naPT=setTimeout(()=>{ if(document.body.contains(root)) light(); },250); });
