@@ -3382,7 +3382,10 @@
      drawer, so "Add rule" painted behind it with Save covered. Scoped to the
      drawer being open: #modal-root becomes one layer over the drawer only
      then, and everywhere else the ladder is untouched. */
-  body:has(> #st-drawer.open) :is(#modal-root,#modal-under){ position:relative; z-index:82; }
+  /* …BUT A PAGE STANDING WHEN THE DRAWER OPENS STAYS UNDER IT (owner, 1 Dec 2026: History open, then the avatar's
+     Your account — "the pages consume each other"): only a pop-up is lifted over the drawer, never a page
+     (data-dlg-page); a page parked under a pop-up (#modal-under) stays beneath too. */
+  body:has(> #st-drawer.open) #modal-root:not(:has([data-dlg-page])){ position:relative; z-index:82; }
   .st-dhead{ position:relative; flex:none; }
   .st-dhead .rvd-head{ padding-right:44px; }
   .st-dx{ position:absolute; top:12px; right:12px; width:var(--ctl-h); height:var(--ctl-h); border-radius:var(--radius);
