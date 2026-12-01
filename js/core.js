@@ -1108,7 +1108,7 @@ async function sha256(str){
 }
 const generatePseudo = seed => { let h=0; for(const ch of seed) h=(h*33+ch.charCodeAt(0))>>>0; return h.toString(16).padStart(60,'0').slice(0,60); };
 
-Object.assign(window,{toastAbout,toastWhere,NAV_EARN_AT,navShowEverything,navSetShowEverything,navEarned,navSeen,navMarkSeen,STATUS_META,SHARE_META,RISK_PAL,STREAM_SHORT,UPLOAD_MAX,UPLOAD_MAX_API,uploadMax,uploadMaxLabel,uploadTooBigMsg,EXTRACT_MAX_CHARS,approvalLabel,cIcon,cKind,cParty,cPrimary,cSecondary,contractRisk,folderContracts,generatePseudo,getContract,isMonetary,isUpload,mk,nextId,ownerInitials,riskBand,riskPal,riskChip,seedComments,sha256,sha256IsReal,shareChip,shareDot,shareDotStyle,shareLinkCell,shareLegendHtml,SHARE_LEGEND,state,statusChip,statusLabel,streamLabel,toast,uid});
+Object.assign(window,{shareSentLabel,shareMailOpen,toastAbout,toastWhere,NAV_EARN_AT,navShowEverything,navSetShowEverything,navEarned,navSeen,navMarkSeen,STATUS_META,SHARE_META,RISK_PAL,STREAM_SHORT,UPLOAD_MAX,UPLOAD_MAX_API,uploadMax,uploadMaxLabel,uploadTooBigMsg,EXTRACT_MAX_CHARS,approvalLabel,cIcon,cKind,cParty,cPrimary,cSecondary,contractRisk,folderContracts,generatePseudo,getContract,isMonetary,isUpload,mk,nextId,ownerInitials,riskBand,riskPal,riskChip,seedComments,sha256,sha256IsReal,shareChip,shareDot,shareDotStyle,shareLinkCell,shareLegendHtml,SHARE_LEGEND,state,statusChip,statusLabel,streamLabel,toast,uid});
 /* ============================================================
    PLATFORM CORE — persistence · auth · audit · sharing · export
    MVP runs fully client-side (localStorage) so it deploys as a
@@ -2677,10 +2677,15 @@ function renderMustChangePassword(){
     try{
       await api('password/change','POST',{ current:cur, password:nw });
       if(REMOTE&&REMOTE.me&&REMOTE.me.prefs) delete REMOTE.me.prefs.mustChangePassword;
-      toast(i18t('co_password_changed'));
+      /* YOU'RE ALL SET, SAID (beta test, 1 Dec 2026: a first-day user did not know the account was ready). The line was
+         always written but a bare toast prints nothing (TOAST_KINDS): it now carries its kind. */
+      toast(i18t('co_password_changed'),'ok');
       window._cnSignedIn=true; startApp();
     }catch(e){ fail(e.message); }
   });
+  /* ENTER SETS IT, as Enter signs in on the sign-in screen (beta test, 1 Dec 2026: Enter after the new password did
+     nothing) */
+  authRoot.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('cp-go').click(); } }));
 }
 function startApp(){
   /* Armed once, on the body, before anything is painted: the wire is
@@ -6535,6 +6540,16 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
    tried; their link — made and safe, as today (the owner's answer: no change to sending); what the history says;
    how the mail has gone lately (emailHealth). Two buttons press today's OWN doors: Try again is #share-send, Copy the
    link to send yourself is #share-by-hand (the hand-over HaTi records). Nothing here sends or files by itself. */
+/* "SENT" MEANS SENT, ON THE BUTTON TOO (beta test, 1 Dec 2026: the button said "Sent ✓" when no email went out — the
+   link was copied, or their standing link was updated). The words follow what happened: emailed → Sent; a copied link →
+   Link copied; WhatsApp → Opened in WhatsApp; their existing link updated without mail → Updated on their link. */
+function shareSentLabel(went){
+  if(!went || went.mailed) return i18t('co_sent_btn');
+  if(went.ch==='link') return i18t('co_sent_btn_link');
+  if(went.ch==='whatsapp') return i18t('co_sent_btn_wa');
+  if(went.held) return i18t('co_sent_btn_held');
+  return i18t('co_sent_btn');
+}
 let _shNotSent = null;
 function shareNotSentSet(c, o){ _shNotSent = c && o ? Object.assign({ cid: c.id }, o) : null; }
 function shareNotSentHtml(c){
@@ -6549,16 +6564,29 @@ function shareNotSentHtml(c){
       ${row(i18t('sh_ns_record'), i18t('sh_ns_record_v'), i18t('sh_ns_src_trail'))}
       ${row(i18t('sh_ns_health'), health, i18t('sh_ns_src_settings'))}</div>
     <div class="sh-ns-acts"><button type="button" class="sh-ns-go" data-sh-ns="again">${esc(i18t('sh_ns_again'))}</button>${
-      N.link ? `<button type="button" class="sh-ns-pill" data-sh-ns="hand">${esc(i18t('sh_ns_hand'))}</button>` : ''}</div>
+      N.link ? `<button type="button" class="sh-ns-pill" data-sh-ns="hand">${esc(i18t('sh_ns_hand'))}</button>` : ''}${
+      /* OPEN IN MY EMAIL (beta test, 1 Dec 2026): the same hand-over as Copy (it copies the link and the record says
+         "sent by hand"), then the reader's own email program opens with their address and the link in it */
+      N.link && N.email && N.url ? `<button type="button" class="sh-ns-pill" data-sh-ns="mail">${esc(i18t('sh_ns_mail'))}</button>` : ''}</div>
     ${N.link ? `<p class="sh-ns-note">${esc(i18t('sh_ns_hand_note'))}</p>` : ''}`;
 }
 if (typeof document !== 'undefined' && !document._shNsWired){ document._shNsWired = true;
   document.addEventListener('click', ev => {
     const b = ev.target && ev.target.closest && ev.target.closest('[data-sh-ns]'); if (!b) return;
     ev.preventDefault();
-    const t = document.getElementById(b.getAttribute('data-sh-ns') === 'hand' ? 'share-by-hand' : 'share-send');
+    const k = b.getAttribute('data-sh-ns');
+    const t = document.getElementById(k === 'hand' || k === 'mail' ? 'share-by-hand' : 'share-send');
     if (t && !t.disabled) t.click();
+    if (k === 'mail') shareMailOpen(_shNotSent);
   });
+}
+/* the reader's own email program, opened on a new message to them with the link the server made for this send */
+function shareMailOpen(N){
+  if(!N || !N.email) return;
+  const link=/^https?:\/\//.test(N.url||'') ? N.url : '';
+  const subj=encodeURIComponent(N.subject||'');
+  const body=encodeURIComponent(link ? i18t('sh_ns_mail_body', { link }) : '');
+  try{ window.location.href=`mailto:${encodeURIComponent(N.email)}?subject=${subj}&body=${body}`; }catch(_){}
 }
 function shareVerdictPaint(c, st){
   const v=document.getElementById('sh-lt-verdict'); if(!v || !c) return;
@@ -10191,7 +10219,7 @@ async function openShareModal(c, opts={}){
         /* "Copy the link" copies it: the link channel puts the made link in the reader's hands (Round 3) */
         if(ch==='link'&&r.link){ try{ await navigator.clipboard.writeText(r.link); }catch(_){} }
         /* what the confirmation after Send says (round 11's gaps, second pass) */
-        _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt) };
+        _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt), held:!!held };
         /* a new link's line is the route's own, word for word, so History holds one line a send (R9-1) */
         await handOver((!reuse && r.trailLine) ? r.trailLine.detail
           : `${reuse?`Published to ${rcptLabel}'s existing link`:`Sent to ${rcptLabel}`}${addr} via ${ch==='link'?'link':ch}${purposeSel==='sign'?' (signing link)':''}${msg?' with a message':''}`);
@@ -10224,7 +10252,7 @@ async function openShareModal(c, opts={}){
       /* the new look says it in Before you send, as drawn; the result box folds (its by-hand button stays the door) */
       if(typeof newLookOn==='function' && newLookOn()){
         let at=''; try{ at=new Date().toLocaleTimeString(langLocale(),{ hour:'2-digit', minute:'2-digit' }); }catch(_){ at=''; }
-        shareNotSentSet(c, { queued, why:r.emailError||'', link:!!(canHand && document.getElementById('share-by-hand')), at });
+        shareNotSentSet(c, { queued, why:r.emailError||'', link:!!(canHand && document.getElementById('share-by-hand')), at, email:(ch==='email'?email:''), subject:c.name||'', url:r.link||'' });
         if(host) host.classList.add('is-ns-folded');
         try{ shareVerdictPaint(c, { purpose:payloadObj.purpose }); }catch(_){}
       }
@@ -10300,7 +10328,7 @@ async function openShareModal(c, opts={}){
         if(typeof toast==='function') toast(words,'ok');
         return;
       }
-      if(lbl) lbl.textContent='Sent ✓';
+      if(lbl) lbl.textContent=shareSentLabel(went);
       setTimeout(()=>{ if(lbl) lbl.textContent=was;
         shareSendBtn.disabled=false; shareSendBtn.style.opacity='1'; delete shareSendBtn.dataset.busy; },2500);
     } else {
@@ -10319,7 +10347,7 @@ async function openShareModal(c, opts={}){
       b.textContent=i18t(ok==='queued'?'co_send_queued_btn':(typeof newLookOn==='function'&&newLookOn()?'co_send_failed_beside':'co_send_failed_btn')); b.style.opacity='1';
       if(ok==='failed') setTimeout(()=>{ b.disabled=false; },2500);
     } else if(ok){
-      b.innerHTML=`${icon('check2','w-3.5 h-3.5')} Sent`;
+      b.innerHTML=`${icon('check2','w-3.5 h-3.5')} ${esc(shareSentLabel(_shSent).replace(/\s*✓$/,''))}`;
       const cxl=document.getElementById('qs-cancel'); if(cxl) cxl.textContent='Close';
       const det=document.getElementById('qs-details'); if(det) det.remove();
     } else { b.disabled=false; b.style.opacity='1'; }

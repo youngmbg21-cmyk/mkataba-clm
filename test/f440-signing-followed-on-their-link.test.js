@@ -141,9 +141,11 @@ describe('f440 (4) — their page follows the signing', () => {
     const v = theirPage(ORDER(false));
     /* the shared sheet's journey (4 Oct 2026), told by their link that signing is under way */
     /* RE-POINTED 22 Nov 2026 (P-44 review, as drawn): the page's four stops and its own line */
+    v.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     const steps = [...v.d.querySelectorAll('#pt-where-pane .pol-stops li')];
     assert.ok(steps[2].classList.contains('is-done'), 'wording agreed');
     assert.match(steps[3].textContent, /Under way/);
+    v.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.ok(v.$('#pt-where-pane .pol-w-line button[data-pt-where-row]'), 'and the door onto the Signing tab is on their own line');
   });
 });

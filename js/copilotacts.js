@@ -4428,6 +4428,10 @@ function caLeavesFor(q, box){
   let u = null; try { u = caUnderstand(q, { box: box || 'editor' }); } catch (_){ u = null; }
   if (!u || u.kind !== 'go' || u.missing || u.narrowOff || u.here || caIsCardWord(u.place)) return null;
   let t = String(q || ''); try { t = caRefFix(t); } catch (_){}
+  /* A DUTY OR A REQUEST NAMED BY ITS WORDS IS A SURE PLACE too (beta test, 1 Dec 2026: "mark the deposit payment to
+     Kabras done", asked in the clause editor, was read as about the clause on screen). The nav reader found the one
+     duty; the trip lands on its row, its Done ready, and presses nothing. */
+  if (u.place === 'nav' && u.nav && (u.nav.k === 'duty' || u.nav.k === 'request')) return u;
   return (CA_GO_LEAD.test(t) || /#?\b[A-Za-z]{2,4}-[A-Za-z0-9]*\d/.test(t)) ? u : null;
 }
 /* the line Jambo says for what he read (caGoSay for a move; the rest here) */

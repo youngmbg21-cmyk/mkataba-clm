@@ -16644,17 +16644,19 @@ function rlNpRoomsHtml(c, room, counts, opts = {}, side = 'owner'){
   /* THE STRIPE WAY (P-38, as drawn): "Room", then a pill a room — Internal, then each outside party by name; the chosen
      one filled in ink. The same rooms and the same press (data-rl-np-room). */
   /* THEIR PAGE, AS DRAWN (P-44 review, 22 Nov 2026): "With", the other side first, then "Your team" — the same rooms and
-     the same press; their team's room is still where they land (rlNpRoomNow), the quiet one */
+     the same press; since the beta test (1 Dec 2026) they land in the room shared with us until they choose (rlNpRoomNow) */
   const theirSeat = side !== 'owner' && PORTAL_MODE;
   const shown = theirSeat ? rooms.filter(r => r.external).concat(rooms.filter(r => !r.external)) : rooms;
   /* LIVE NOTES A, AS DRAWN: Internal with a lock and its count; the other side's room with an eye, its name ending in
      "…" in its own space (never wrapped; the whole name on hover), its count, and a green dot while it holds unread */
   if (opts.stripe){
     const by = (counts && counts.byRoom) || {}, un = (counts && counts.unread) || {};
-    return `<div class="rl-np-tabs rl-np-rooms is-live" role="tablist"><span class="rl-np-rooms-k">${_ne(i18t(theirSeat ? 'ng_np_room_with' : 'ng_np_room_label'))}</span>${shown.map(r => {
-      const nm = r.external ? (r.name || i18t('ng_np_tab_ext'))
+    /* THEIR SEAT SAYS WHO READS IT IN WORDS (beta test, 1 Dec 2026: the eye and the lock alone did not tell them): "Who
+       reads it", then "To {org}" and "Your team only" */
+    return `<div class="rl-np-tabs rl-np-rooms is-live" role="tablist"><span class="rl-np-rooms-k">${_ne(i18t(theirSeat ? 'ng_np_room_who' : 'ng_np_room_label'))}</span>${shown.map(r => {
+      const nm = r.external ? (theirSeat ? i18t('ng_np_room_to', { org: r.name || i18t('ng_np_tab_ext') }) : (r.name || i18t('ng_np_tab_ext')))
         /* on their own pages their team's room is "Your team" (P-44 review, as drawn); on ours it is "Internal" */
-        : theirSeat ? i18t('ng_np_room_your_team') : (PORTAL_MODE && r.name) ? i18t('ng_np_room_us', { org: r.name }) : i18t('ng_np_tab_int');
+        : theirSeat ? i18t('ng_np_room_team_only') : (PORTAL_MODE && r.name) ? i18t('ng_np_room_us', { org: r.name }) : i18t('ng_np_tab_int');
       return `<button type="button" role="tab" class="rl-np-tab rl-np-room${r.key === room ? ' on' : ''}${r.external ? ' is-ext' : ''}" data-rl-np-room="${_nea(r.key)}" aria-selected="${r.key === room}" title="${_nea(r.external
         ? (r.name || '') + ' · ' + i18t('ng_np_room_t_ext', { who: r.name || '' }) : i18t('ng_np_room_t_int'))}">${r.external ? RL_NP_EYE : RL_NP_LOCK}<span class="rl-np-nm">${_ne(nm)}</span><i>${by[r.key] || 0}</i>${un[r.key] && r.key !== room ? '<span class="rl-lv-dot" aria-hidden="true"></span>' : ''}</button>`;
     }).join('')}</div>`;
@@ -16937,9 +16939,12 @@ let _rlNpRoom = 'internal';
    INTERNAL IS STILL WHERE YOU LAND: the quiet room is the default and reaching
    any outside party is always a deliberate press. */
 const rlNpRoom = () => _rlNpRoom;
+/* a room the reader chose this sitting (their seat lands on the shared room until they choose; beta test, 1 Dec 2026) */
+let _rlNpRoomPicked = false;
 function rlNpSetRoom(r){
   const k = String(r || '');
   _rlNpRoom = negoRoomKey(k);
+  _rlNpRoomPicked = true;
 }
 /* The room actually showing, resolved against THIS contract: a stored
    'external' (or a party that has since left the record) becomes the first
@@ -16950,6 +16955,10 @@ function rlNpRoomNow(c, opts = {}, side = 'owner'){
   const rooms = negoNoteRoomList(c, opts, side);
   /* The seat is the caller's here too — see negoNoteRoomList. */
   if (side !== 'owner' && !(opts && opts.theirTeam)) return rooms[0] ? rooms[0].key : 'external';
+  /* THEIR SEAT LANDS WITH US (beta test, 1 Dec 2026: the other side's first note went to their own team's room, so it
+     never reached us). Until they choose a room this sitting, the room shared with us is the one they write in; their
+     team's private room is a deliberate press. Our seat still lands on Internal. */
+  if (side !== 'owner' && !_rlNpRoomPicked){ const ext0 = rooms.find(r => r.external); if (ext0) return ext0.key; }
   const want = rlNpRoom();
   if (rooms.some(r => r.key === want)) return want;
   if (want === 'internal') return 'internal';

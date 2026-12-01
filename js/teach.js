@@ -263,7 +263,8 @@ function teachWalkSteps(c){ if (!c) return []; const how = Array.isArray(c.how) 
    the picture's recipe pressed to get there (`pre`: its clicks, and the door a pop-up opener stands for), so a step
    inside a card that is not open yet outlines the button that opens it */
 const TEACH_FN_DOORS = {
-  pdDropDoor: ['[data-jb-way="upload"]', '[data-ca-chip="upload"]'],
+  /* the Contracts page's own Upload first (beta test, 1 Dec 2026: the walk landed on Contracts with nothing to press) */
+  pdDropDoor: ['[data-ctf-upload]', '[data-jb-way="upload"]', '[data-ca-chip="upload"]'],
   openNewAgreement: ['[data-hb-draft]', '[data-jb-way="draft"]', '[data-ca-chip="draft"]'],
 };
 function teachMarksOf(c, i){
