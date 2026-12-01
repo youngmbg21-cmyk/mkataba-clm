@@ -182,3 +182,15 @@ describe('f1388 (6) a short answer, then the presses', () => {
     assert.match(strip(fnBody(AI, 'aiPressesOf')), /doors\.push\(\{ label, key:jbGoKeep\(a\) \}\);/, 'kept for a press, never gone to by itself');
   });
 });
+
+/* new-changes check G4, 1 Dec 2026: an answer opened with Show more stays open when the hosts draw the conversation
+   again (A REDRAW KEEPS YOUR PLACE) — panel-watermark 11 found it folded back after a redraw */
+describe('f1388 (G4) an opened answer survives a redraw', () => {
+  test('the opening rides the message, and the turn is drawn open', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'components.js'), 'utf8');
+    const t = strip(fnBody(src, 'jamboTurnHtml'));
+    assert.match(t, /const mid = long \? jamboTurnOpenId\(m\) : 0, opened = !!mid && JB_OPENED\.has\(mid\);/);
+    assert.match(t, /\$\{opened \? ' is-open' : ''\}/, 'drawn open');
+    assert.match(src, /if \(open\) JB_OPENED\.add\(mid\); else JB_OPENED\.delete\(mid\);/, 'the press remembers it, and Show less forgets it');
+  });
+});
