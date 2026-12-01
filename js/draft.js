@@ -244,7 +244,7 @@ async function draftRead(given){
     const left=(Array.isArray(r&&r.notApplied)?r.notApplied:[]).slice();
     for(const f of pick.fields){ const v=prefill[f.key]; if(v==null) continue;
       const opts=Array.isArray(f.opts)?f.opts.map(o=>(o&&typeof o==='object')?String(o.v):String(o)):null;
-      const bad=(opts&&opts.length&&!opts.includes(v))||(f.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))||(f.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(v));
+      const bad=(opts&&opts.length&&!opts.includes(v))||(f.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))||((f.type==='number'||f.type==='num')&&!/^-?\d+(?:\.\d+)?$/.test(v));   // templates say 'num'
       if(bad){ left.push({ box:String(f.label||f.key), v }); delete prefill[f.key]; } }
     draftOffer(pick, prefill, String((r&&r.why)||''), cands, left);
   }catch(e){

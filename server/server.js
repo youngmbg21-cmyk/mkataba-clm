@@ -10439,7 +10439,9 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       const q = typeof w === 'string' ? w.trim().slice(0, 160) : '';
       const at = q ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
       /* words a filled box was read from were applied: never said as not applied too */
-      const usedFor = fields.some(f => f.quote && (f.quote.toLowerCase().includes(q.toLowerCase()) || q.toLowerCase().includes(f.quote.toLowerCase())));
+      /* the SAME words, not a phrase that merely contains a filled box's quote ("Acme" hides nothing of "Acme's parent
+         company guarantee") */
+      const usedFor = fields.some(f => f.quote && f.quote.toLowerCase() === q.toLowerCase());
       if (at >= 0 && !usedFor && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
         if (!notApplied.some(x => x.toLowerCase() === t.toLowerCase())) notApplied.push(t); } });
     res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
@@ -27465,7 +27467,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS book_snapshots (
   month TEXT PRIMARY KEY, taken_at TEXT NOT NULL, by_folder TEXT NOT NULL DEFAULT '{}')`);
 const BOOK_SNAPSHOTS_SHOWN = 36;
 function bookSnapshotTake(now) {
-  const month = isoDay(now || new Date()).slice(0, 7);
+  const month = (now ? isoDay(now) : aiToday()).slice(0, 7);   // the workspace's day, as the count below keeps it
   if (db.prepare('SELECT 1 FROM book_snapshots WHERE month=?').get(month)) return false;
   const rows = db.prepare('SELECT id, folder, status, value, parent_id, json FROM contracts').all();
   /* an empty book is not a picture: a new workspace waits for its contracts */
@@ -27475,7 +27477,7 @@ function bookSnapshotTake(now) {
   /* counted once, at its value as amended (Deep Check R18) */
   const views = srvValueViews(recs.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const { eff: effOfSnap } = effExpiryReader(rows, new Map(recs.map(({ r, c }) => [r.id, c])));
-  const snapDay = now ? isoDay(now) : aiToday();   // the workspace's day, as every other count keeps it
+  const snapDay = now ? isoDay(now) : aiToday();   // the workspace's day, as the month above
   for (const { r, c } of recs) {
     if (c.archived || r.status === 'Declined') continue;
     const f = String(r.folder || ''); const h = fxCounted(views.get(r.id));

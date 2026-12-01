@@ -1714,7 +1714,11 @@ function openNewAgreement(o){
       /* a choice the box does not offer is never applied, whatever it holds now (asked first: a dropdown always holds one) */
       if(b.tagName==='SELECT'&&![...b.options].some(op=>op.value===f.val)) return void refused.push(k);
       /* a dropdown still on the choice it was drawn with is not an answer anybody gave */
-      const drawnWith=b.tagName==='SELECT'&&[...b.options].some(op=>op.defaultSelected&&op.value===v)||(b.tagName==='SELECT'&&b.selectedIndex===0&&![...b.options].some(op=>op.defaultSelected));
+      /* still on the TEMPLATE's own default (never one a reading, the paper or a carried row put there — those are drawn
+         as selected too, so the drawn choice alone cannot tell) */
+      const tf=(c.fields||[]).find(x=>x&&x.key===k);
+      const tplDef=tf?String(tf.def==null?'':tf.def):'';
+      const drawnWith=b.tagName==='SELECT'&&(tplDef?v===tplDef:b.selectedIndex===0);
       /* a box already answered (the free reading, the paper, the reader) keeps its answer */
       if(v&&!drawnWith&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
       if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return void refused.push(k);

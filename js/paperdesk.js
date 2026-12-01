@@ -8998,18 +8998,38 @@ function pd2PlanReadingHtml(c, items){
    with no model (precheckPaper, js/precheck.js) — a skipped clause number, a schedule with nothing under it, blanks still
    open, an NDA's missing core clause — said on the Plan tab before the read and before a read again. Nothing found is
    said too, naming what was checked. It writes nothing and stops nothing: Jambo reads the paper as it is. */
+/* THE PAPER'S TEXT WITH ITS LINES (the checks read a heading as a line of its own): an upload's own words; our paper's
+   wording drawn once and broken at every block — the plain reader (contractPlainText) runs it into one line. Kept per
+   wording, so a Plan tab drawn again does not draw the paper again. */
+const _pd2PreText = new Map();
+function pd2PreTextOf(c){
+  if (!c) return '';
+  if (typeof isUpload === 'function' && isUpload(c)) return (c.upload && c.upload.extractedText) || '';
+  if (typeof docBody !== 'function') return (typeof bdText === 'function') ? bdText(c) : '';
+  let html = ''; try { html = String(docBody(c, { marks: false }) || ''); } catch (_){ return ''; }
+  if (_pd2PreText.has(html)) return _pd2PreText.get(html);
+  const marked = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(?:p|div|h[1-6]|li|tr|section|article|blockquote|table)>/gi, '\n')
+    .replace(/<(?:input)\b[^>]*\bvalue="([^"]*)"[^>]*>/gi, '$1')   /* a filled box keeps its words (the group: the hint scan reads tags, not patterns) */.replace(/<[^>]+>/g, '');
+  let text = marked;
+  try { const t = document.createElement('textarea'); t.innerHTML = marked; text = t.value; } catch (_){ text = marked; }
+  if (_pd2PreText.size > 20) _pd2PreText.clear();
+  _pd2PreText.set(html, text);
+  return text;
+}
 function pd2PreChecksHtml(c){
   if (!c || typeof precheckPaper !== 'function') return '';
-  let text = ''; try { text = (typeof bdText === 'function') ? bdText(c) : ''; } catch (_){ text = ''; }
+  let text = ''; try { text = pd2PreTextOf(c); } catch (_){ text = ''; }
   if (!String(text || '').trim()) return '';
   let blanks = []; try { blanks = (typeof contractBlanks === 'function') ? (contractBlanks(c) || []) : []; } catch (_){ blanks = []; }
   let nda = false; try { nda = typeof ndaIs === 'function' && !!ndaIs(c); } catch (_){ nda = false; }
+  /* their paper: the spaces are said as theirs (Fill in is not ours to press there, uploadBlanksTheirs) */
+  let theirs = false; try { theirs = typeof uploadBlanksTheirs === 'function' && !!uploadBlanksTheirs(c); } catch (_){ theirs = false; }
   const R = precheckPaper(text, { blanks, nda }), E = _pdE, T = _pdT;
   if (!R.checked.length) return '';
   if (!R.found.length) return `<div class="pd2-pc is-clear" data-pd2-pc><p class="pd2-pc-h">${E(T(nda ? 'prc_none_nda' : 'prc_none'))}</p></div>`;
   const say = f => f.k === 'gap' ? T('prc_gap', { n: f.n, a: f.between[0], b: f.between[1] })
     : f.k === 'sched' ? T('prc_sched', { name: f.name })
-    : f.k === 'blanks' ? _pdTn('prc_blanks', f.n, { n: f.n })
+    : f.k === 'blanks' ? _pdTn(theirs ? 'prc_blanks_theirs' : 'prc_blanks', f.n, { n: f.n })
     : T('prc_' + f.k);
   const shown = R.found.slice(0, (typeof PRECHECK_SHOWN === 'number') ? PRECHECK_SHOWN : 6), more = R.found.length - shown.length;
   return `<div class="pd2-pc" data-pd2-pc><p class="pd2-pc-h">${E(T('prc_head'))}</p><ul class="pd2-pc-l">${shown.map(f => `<li data-pc-k="${E(f.k)}"><i aria-hidden="true"></i>${E(say(f))}</li>`).join('')}${more > 0 ? `<li class="is-more">${E(_pdTn('prc_more', more, { n: more }))}</li>` : ''}</ul></div>`;
@@ -12628,7 +12648,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pd2PreChecksHtml, pd2FoundSideHtml, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, { pd2PreTextOf, pd2PreChecksHtml, pd2FoundSideHtml, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });

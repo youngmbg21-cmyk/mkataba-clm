@@ -518,7 +518,7 @@ function hbFigSeries(k, d){
        today's live set, less what was signed after that day, plus what has ended since (its end after that day) */
     if (k === 'live') return agr.filter(c => { if (!(c.status === 'Signed' || (typeof negoExecuted === 'function' && negoExecuted(c))) || c.archived) return false;
       /* the signing day, else the start (never a day after today: a signed paper is signed by today, as the figure counts it) */
-      let sd = signedDay(c); if (sd && sd > hbToday()) sd = null; if (sd && sd > iso) return false;
+      let sd = signedDay(c); if (sd && sd > hbToday()) sd = day(c.createdAt) && day(c.createdAt) <= hbToday() ? day(c.createdAt) : hbToday(); if (sd && sd > iso) return false;
       const e = endOf(c); return !(e && e < iso && !rolls(c)); }).length;
     if (k === 'value') return lv.reduce((a, c) => a + hbValueOfOne(c), 0);
     if (k === 'ending'){ const hi = plus90(iso); return agr.filter(c => { const e = endOf(c), b = born(c); return e && e >= iso && e <= hi && (!b || b <= iso); }).length; }
