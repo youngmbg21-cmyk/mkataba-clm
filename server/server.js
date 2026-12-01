@@ -11745,7 +11745,18 @@ app.post('/api/ai/amend', auth, editor, rlAiDeep, aiFeature('amend'), aiBudgetGu
     }, required: ['items'] },
   };
   const f = facts && typeof facts === 'object' ? facts : {};
-  const prompt = `A signed agreement needs an amendment. The person responsible wrote what should change:
+  /* A CHANGE ACROSS THE WHOLE CONTRACT, AS REDLINES (owner, 1 Dec 2026: "build it" — the clause editor's whole-contract
+     box): the same reading, asked of a contract still being negotiated; each item is ONE clause's redline (the words that
+     change quoted, the words that replace them), no new clause written (what no clause covers is said in notFound), no
+     record facts. The browser files each one only on a person's Apply, through the one funnel. */
+  const redline = req.body && req.body.mode === 'redline';
+  const prompt = redline ? `A contract is being negotiated. The person drafting it for our side wrote what should change across the whole contract:
+
+"${String(ask).slice(0, 2000)}"
+
+Read the WHOLE contract below and propose the smallest set of clause changes that does exactly that and nothing more. Each change is a redline on ONE existing clause: in signed, quote verbatim the CURRENT words that change — at least a whole sentence, never a fragment of one, and never words from two clauses; in amended, give the words that replace them, in the contract's own style (op replace), or use op delete with the words quoted to remove them. Give clauseNumber and clauseLabel as the contract prints them, and say in one short sentence why that clause is the one to change. Do NOT write new clauses (never op insert): any part of the request that no existing clause covers goes in notFound. Do not change anything the person did not ask for. Leave kind and facts empty.
+
+Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nCONTRACT:\n${aiDocText(req, text)}` : `A signed agreement needs an amendment. The person responsible wrote what should change:
 
 "${String(ask).slice(0, 2000)}"
 
@@ -11764,6 +11775,8 @@ Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(
     let dropped = 0;
     const items = (Array.isArray(inp.items) ? inp.items : []).filter(it => {
       if (!it || !['replace', 'insert', 'delete'].includes(it.op)) { dropped++; return false; }
+      /* a redline is on a clause that exists: a new clause is never written from here (counted, as every drop is) */
+      if (redline && it.op === 'insert') { dropped++; return false; }
       if (it.op === 'insert') return !!String(it.amended || '').trim() || (dropped++, false);
       const q = amendNorm(it.signed);
       if (!q || body.indexOf(q) < 0) { dropped++; return false; }
@@ -11774,8 +11787,8 @@ Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(
     if (!items.length && resp.truncated && !(Array.isArray(inp.notFound) && inp.notFound.length)) return res.status(502).json({ error: 'Jambo ran out of room before it could draft the amendment. Try again.' });
     const fx = inp.facts && typeof inp.facts === 'object' ? inp.facts : {};
     const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
-    res.json({ kind: inp.kind || null, items, dropped, truncated: !!resp.truncated,
-      facts: { expiry: isoOk(fx.expiry), value: Number(fx.value) > 0 ? Number(fx.value) : 0, effectiveDate: isoOk(fx.effectiveDate) },
+    res.json({ kind: redline ? null : (inp.kind || null), items, dropped, truncated: !!resp.truncated,
+      facts: redline ? { expiry: '', value: 0, effectiveDate: '' } : { expiry: isoOk(fx.expiry), value: Number(fx.value) > 0 ? Number(fx.value) : 0, effectiveDate: isoOk(fx.effectiveDate) },
       mentions: (Array.isArray(inp.mentions) ? inp.mentions : []).slice(0, 5).map(m => ({ clause: String((m && m.clause) || '').slice(0, 120), why: String((m && m.why) || '').slice(0, 160) })),
       /* WHAT NO CLAUSE COVERS IS SAID, NEVER INVENTED (the owner's "Tell Jambo the change", 23 Nov 2026) */
       notFound: (Array.isArray(inp.notFound) ? inp.notFound : []).slice(0, 6).map(m => ({ what: String((m && m.what) || '').replace(/\s+/g, ' ').trim().slice(0, 160) })).filter(m => m.what),
