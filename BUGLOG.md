@@ -24149,3 +24149,11 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## New-changes check G4 (1 Dec 2026, auto pilot) — Read again (#1156, #1157)
+- Fixed (G4-1, Medium): Read again promised that Jambo reads the whole contract afresh, the summary first, but it handed back the summary he had already written for the same wording (the brief is kept per wording and was not asked again). Read again now asks every reading afresh, the summary too. Other reads still never pay twice for the same wording. f1375 (1); f1356 (3) re-pointed.
+- Fixed (G4-2, Small): after pressing Read again and then reading another way (or walking off), the Plan tab kept its "Read it again" card for the rest of the sitting, over a read that had already landed, instead of the plan's answers. The card now goes away the moment any read lands. f1375 (2).
+- Fixed (G4-3, Small): after a Read again the Dossier's read line still said "Jambo read the paper once on arrival". It now says "Jambo read the paper again on request" (both books), on both card faces. f1375 (3); f1008 (7) re-pointed.
+- Fixed (G4-4, Small): the read's plan had two writers (Read without a plan wrote it on its own), against the rule that the plan has one. Taking the plan away now goes through the plan's one writer, with the same trail line. f1375 (4); f1195 (2) re-pointed to count every write.
+- Fixed (G4-5, Small): Read again went grey while a read ran but said nothing about why. It now says "Jambo is reading…" on the grey link. f1375 (5); f1356 (1) re-pointed.
+Tests: f1375 (new; 5 of 5 red on origin/main 1a7ddae11), f1356, f1195, f1008 re-pointed; f1263 and the area's tests green.

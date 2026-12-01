@@ -71,7 +71,7 @@ describe('f1195 (2) the page', () => {
   });
   test('only Apply writes the plan; the read carries it', () => {
     assert.equal((PD.match(/\.readPlan = /g) || []).length, 0, 'the desk never writes the plan');
-    assert.equal((BD.match(/c\.readPlan = \{/g) || []).length, 1, 'one writer');
+    assert.equal((BD.match(/c\.readPlan = /g) || []).length, 1, 'one writer (RE-POINTED 1 Dec 2026, f1375 G4-4: any assignment, a plan taken away too)');
     assert.match(strip(fnSrc(PD, 'pd2PlanApply')), /window\.readPlanSet\(c, \{ ask: P\.ask, items: P\.items\.slice\(\)/);
     assert.match(strip(fnSrc(BD, 'bdRun')), /api\('ai\/breakdown', 'POST', plan\.length \? \{ text, plan \} : \{ text \}/);
     assert.match(strip(fnSrc(BD, 'bdRun')), /plan: Array\.isArray\(r\.plan\) \? r\.plan : \[\]/);

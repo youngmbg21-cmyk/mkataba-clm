@@ -538,6 +538,8 @@ async function triageRun(c, opts = {}){
     steps: {}, seenAt: null };
   /* read again because an agreed change moved the wording (triageWordingMoved): the Dossier says so instead of "once on arrival" */
   if (opts.agreed) t.agreed = true;
+  /* read again because a person asked (the Dossier's Read again; new-changes check G4): never "once on arrival" */
+  else if (opts.again) t.again = true;
   c.triage = t;
   /* ---- IS THERE A DOCUMENT TO READ AT ALL? ----
      A scanned lease whose text never came out of the file is the commonest
