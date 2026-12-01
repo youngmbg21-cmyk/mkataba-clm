@@ -27,10 +27,8 @@ const { startHatiWithMail, seedWorkspace, FOLDER_A, plantContract } = require('.
 
 const ROOT = path.join(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const isoDay = off => {
-  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+/* RE-POINTED 1 Dec 2026: the workspace's day, as the reminder run counts it (wsDay) */
+const isoDay = off => require('./helpers').wsDay(off);
 
 describe('F216 — the archive shelf, against a real server', () => {
   let h, W, mail;

@@ -15,7 +15,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const H = require('./helpers');
-const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+/* RE-POINTED 1 Dec 2026: the workspace's day, as the reminder run counts it (wsDay) */
+const day = n => require('./helpers').wsDay(n);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');

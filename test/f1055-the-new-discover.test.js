@@ -78,7 +78,8 @@ test('f1055 (4) the Board\'s door: Discover in Jambo\'s green with his spark, be
   assert.match(HB, /\$\{hbExplorerBtnHtml\(\)\}\$\{hbDiscoverBtnHtml\(\)\}\$\{hbDraftBtnHtml\(\)\}/);
   assert.match(fnBody(HB, 'hbDiscoverBtnHtml'), /class="hb-btn is-sm hb-discover-go" data-hb-discover[\s\S]*icon\('sparkle'/);
   assert.match(HB, /on\('\[data-hb-discover\]'\)\)\{ discoverOpen\(\); return; \}/);
-  assert.match(CSS, /\.hb-btn\.hb-discover-go\{[^}]*background:var\(--accent-ink\);color:var\(--color-surface\)/);
+  /* RE-POINTED 1 Dec 2026 (owner: "discover should be the lighter green and draft should be the solid green") */
+  assert.match(CSS, /\.hb-btn\.hb-discover-go\{[^}]*background:var\(--st-green-bg\);color:var\(--accent-ink\)/);
 });
 
 test('f1055 (5) every word in both books; colours only from tokens', () => {
