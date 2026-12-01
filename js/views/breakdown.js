@@ -37,6 +37,15 @@ function bdText(c){
 /* PLAN THE READ'S TWO WRITERS (the Dossier L+S, step 2): the pop-up's Break it down asks the server (a press, nothing
    written), and Apply keeps the plan on the contract — the ONE writer of c.readPlan, its line in the trail */
 async function readPlanFetch(ask, kind){ return api('ai/readplan', 'POST', { ask: String(ask || ''), kind: String(kind || '') }, { quiet: true }); }
+/* READ WITHOUT A PLAN, ON A READ AGAIN (owner, 1 Dec 2026): the plan's one module takes it away, so the read again is
+   answered as asked and the Plan tab never says "the plan changed" over a read that had none */
+function readPlanClear(c){
+  if (!c || !c.readPlan) return !!c;
+  c.readPlan = null;
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', 'Read without a plan');
+  if (typeof persist === 'function') persist(c);
+  return true;
+}
 function readPlanSet(c, plan){
   if (!c || !plan || !Array.isArray(plan.items) || !plan.items.length) return false;
   const me = (typeof currentUser === 'function' && currentUser()) || {};
@@ -1086,7 +1095,7 @@ if (typeof document !== 'undefined' && !document._stkWired){
   });
 }
 
-Object.assign(window, { readOnce, readOnceBusy, readOnceSteps, STK_READ_ONCE, stkNumsOf, stkRedlineGo, stkResume, stkDecorate, stkOf, stkRun, stkDiveOpen, stkDiveClose, bdOf, bdStale, bdRun, _bdBusyFor, readPlanFetch, readPlanSet, stkReview, stkNeedCount, stkLivePoints, stkCounts, stkMarkReviewed, stkPointKey });
+Object.assign(window, { readPlanClear, readOnce, readOnceBusy, readOnceSteps, STK_READ_ONCE, stkNumsOf, stkRedlineGo, stkResume, stkDecorate, stkOf, stkRun, stkDiveOpen, stkDiveClose, bdOf, bdStale, bdRun, _bdBusyFor, readPlanFetch, readPlanSet, stkReview, stkNeedCount, stkLivePoints, stkCounts, stkMarkReviewed, stkPointKey });
 /* the Preamble row's Fill it in: the paper's blanks filled where they stand (the new look's one door for them) */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('[data-stk-pre-fill]') : null; if (!b) return;
