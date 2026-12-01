@@ -17004,6 +17004,8 @@ function answerTrim(s) {
   /* a stray tag closer after a closing quote at the very end (`steps.">`, 1 Dec 2026): markup's leftover, never prose
      (the browser's twin, aiAnswerTrim) */
   t = t.replace(/(["\u201d'])\s*\/?>\s*$/, '$1').trimEnd();
+  /* …and a JSON closing brace or bracket after it (the in-house counsel test, 1 Dec 2026; the browser's twin, aiAnswerTrim) */
+  t = t.replace(/(["\u201d])\s*[\u007d\]]+\s*$/, '$1').trimEnd();
   for (let i = 0; i < 2; i++) {
     if (/"$/.test(t) && ((t.match(/"/g) || []).length % 2 === 1)) { t = t.slice(0, -1).trimEnd(); continue; }
     if (/\u201d$/.test(t) && (t.match(/\u201d/g) || []).length > (t.match(/\u201c/g) || []).length) { t = t.slice(0, -1).trimEnd(); continue; }
@@ -27993,6 +27995,10 @@ async function runReminders() {
        executed amendment still sets its parent's term, because archiving a
        child is filing, not un-signing it. */
     if (full.archived) continue;
+    /* ONLY AN AGREEMENT IN FORCE IS UP FOR RENEWAL — the browser's renewalInForce (owner-reported 20 Aug 2026), here too
+       (owner, 1 Dec 2026: a Draft was mailed "Renewal in 60 days"): a paper still drafted, in review or declined is
+       mailed nothing about renewing */
+    if (!isExecutedRow(full) || full.status === 'Declined') continue;
     const meta = full.metadata || {};
     // an amendment does not fire its own renewal reminder — its parent does,
     // using the term the amendment set

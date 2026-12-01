@@ -1669,6 +1669,22 @@ function uploadPartyOptions(){
 /* a file's name read as a title: core's fileTitleOf where it is loaded (it is,
    on every page), the extension alone cut where it is not */
 function _ctFileTitle(n){ return (typeof fileTitleOf==='function')?fileTitleOf(n):String(n||'').replace(/\.[^.]+$/,''); }
+/* THE PAPER'S OWN TITLE NAMES IT (the in-house counsel test, 1 Dec 2026: an upload was called "Raw Mats Guliz LLC v2", its
+   file's name, not the agreement's): the paper's title as the clause model reads it (its front title), else the first
+   short line that names a kind of agreement; '' when the paper says none, and the file's name stands. Read, never typed
+   over: a name the person typed wins. */
+const CT_TITLE_WORD=/\b(agreement|contract|terms|lease|licen[cs]e|memorandum|addendum|amendment|deed|nda|non-disclosure|avtal|kontrakt|villkor)\b/i;
+function _ctDocTitle(html, text){
+  const ok=t=>{ t=String(t||'').replace(/\s+/g,' ').trim(); return (t.length>=6&&t.length<=120&&CT_TITLE_WORD.test(t))?t:''; };
+  try{ if(html&&typeof clauseFrontClause==='function'){ const f=clauseFrontClause(html); const t=ok(f&&f.titleText); if(t) return _ctTitleCase(t); } }catch(_){ /* the next reading */ }
+  const first=String(text||'').split(/\n+/).map(l=>l.trim()).filter(Boolean).slice(0,6).map(ok).find(Boolean);
+  return first?_ctTitleCase(first):'';
+}
+/* A TITLE IN CAPITALS READS AS WORDS: "RAW MATERIAL SUPPLY AGREEMENT" → "Raw Material Supply Agreement" (mixed case kept) */
+function _ctTitleCase(t){
+  if(t!==t.toUpperCase()) return t;
+  return t.toLowerCase().replace(/(^|[\s(\-\/])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Nda|Llc|Plc)\b/g,w=>w.toUpperCase());
+}
 function uploadConfirmHtml(ext, meta){
   const m=meta||{}, spans=m.sourceSpans||{};
   const esc2=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
@@ -2036,7 +2052,7 @@ async function submitUpload(ans){
   const party=A?'':fval('up-party');
   const cpEmail=A?'':fval('up-cpemail');
   if(cpEmail && !/.+@.+\..+/.test(cpEmail)){ toast(i18t('ct_up_not_email',{ addr:cpEmail }),'err'); return; }
-  const name=(A?'':fval('up-name'))||_ctFileTitle(file.name);
+  const name=(A?'':fval('up-name'))||_ctDocTitle(wordHtml, extractedText)||_ctFileTitle(file.name);
   const folder=A?A.folder:document.getElementById('up-folder').value;
   const vtype=A?'estimated':document.getElementById('up-vtype').value;
   const value=vtype==='none'?0:Number((A?'':fval('up-value'))||0);

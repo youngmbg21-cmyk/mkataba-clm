@@ -24220,3 +24220,12 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 
 ## Changed (1 Dec 2026, owner: "discover should be the lighter green and draft should be the solid green")
 - The Board's greeting row: Draft agreement is now the solid green button, Discover the light green one (the two swapped). f1049, f1055 re-pointed.
+
+## Fixed (1 Dec 2026, the in-house counsel test report + the owner's inbox, auto pilot) — batch 1, the small ones
+- Fixed: the overnight renewal mail ("Renewal in 60 days: … (Draft)") went to papers not in force. runReminders now asks isExecutedRow (the browser's renewalInForce): a draft, a paper in review or a declined one is mailed nothing about renewing. f65 re-pointed (planted signed) + a new case.
+- Fixed: a Jambo answer could end in a JSON closer after a quote (`"}`); the answer clean-up on both hosts (answerTrim / aiAnswerTrim) takes it off, beside the `">` of earlier today. f1362.
+- Fixed: the upload card said "I read it straight away" — untrue since a read is a press; it now says you plan the read, then Jambo reads it (both books).
+- Fixed: an upload was named after its file ("Raw Mats Guliz LLC v2"); the paper's own title now names it (its front title, else the first short line naming a kind of agreement, capitals made words), the file's name only where the paper says none; a typed name still wins. f679 re-pointed.
+- Fixed (tests, pre-existing red at this hour): the server counted days in Nairobi while tests built dates on the machine's clock, so between 21:00 and 24:00 UTC every "in N days" reminder test failed. test/helpers.js startHati now gives the server the test's own zone (a zone test still names its own). Cleared F216, FE17-1, R19-1a/b, f1287 3a and others.
+- Fixed (test): f273 "the server knows nothing about triage" was turned red by this morning's read-first wall (srvReadOwed reads the stored mark); re-pointed to the owner's ruling: the server reads the mark in one place, runs and writes no reading.
+- Could not reproduce: "Create draft moved after I picked a folder" — measured, it stands still through paper and stream on today's sheet.

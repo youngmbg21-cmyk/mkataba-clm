@@ -362,6 +362,11 @@ async function startHati(env = {}) {
          test they wait to be asked (Run now, or a test that turns them on),
          so no stage changes under its own assertions. */
       HATI_AGENTS_AUTO: 'off',
+      /* THE WORKSPACE'S DAY IS THE TEST'S DAY (1 Dec 2026): the server counts days in AI_DAY_TZ (Africa/Nairobi by
+         default) while a test builds its dates on its own clock — between 21:00 and 24:00 UTC the two were a day apart
+         and every "in 90 days" check failed at that hour only (a test whose answer depends on the hour it runs). A test
+         about the zone itself still names one (f1322, f1346). */
+      AI_DAY_TZ: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_){ return 'UTC'; } })(),
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -933,9 +933,14 @@ describe('F273 — auto-triage on upload', () => {
         NEGO.indexOf('function buildSharePayload') + 9000);
       assert.ok(!/triage/i.test(b), 'the payload is an allow-list and this is not on it');
     });
-    test('and the server knows nothing about it', () => {
-      assert.ok(!/triage/i.test(read('server/server.js')),
-        'what a workspace has read is that workspace\'s own business');
+    /* RE-POINTED 1 Dec 2026 (owner: "never skip a process" — a new agreement is read before anything moves, and the
+       server is the wall): the server READS the stored record's mark in ONE place, srvReadOwed, to refuse a change or a
+       send while the read is owed — it runs no reading, writes none and sends none */
+    test('and the server knows nothing about it but whether the read is owed', () => {
+      const srv = read('server/server.js').replace(/\/\*[\s\S]*?\*\//g, '');
+      const hits = srv.split('\n').filter(l => /triage/i.test(l));
+      assert.equal(hits.length, 1, 'one line: ' + hits.join(' | '));
+      assert.match(hits[0], /const t = c\.triage, steps = /, 'srvReadOwed reads the mark, nothing else');
     });
     test('it will not run twice at once', () => {
       assert.match(TRI, /if \(c\._triaging\) return null;/,
