@@ -24252,3 +24252,4 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 ## Changed (1 Dec 2026, owner: "discover should be the lighter green and draft should be the solid green")
 - The Board's greeting row: Draft agreement is now the solid green button, Discover the light green one (the two swapped). f1049, f1055 re-pointed.
 - Fixed: f977 was red on main after "tabs never squeeze": its seven rules sat in the new look's block without the html.lg-new prefix every rule there carries. Prefixed; nothing changes on screen (the new look is the only look).
+- Fixed (1 Dec 2026, new-changes check G4): two fixes of the same evening fault met on main — #1177 taught five tests (f1105, f1316, f1317, f216, f667) to count Nairobi's day (wsDay), while G4 had the test server keep the UTC day; together they disagreed and those five went red after 21:00 UTC. wsDay now reads the harness's own zone (TEST_DAY_TZ), so both count one day.
