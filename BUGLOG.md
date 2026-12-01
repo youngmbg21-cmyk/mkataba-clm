@@ -24149,3 +24149,13 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## New-changes check G5 (1 Dec 2026, auto pilot) — PR #1159, price rise and hand over their work
+- Fixed: a price rise on a duty of ours was never emailed 60 days ahead (the 60-day line sat only in the run for duties of theirs; our run stopped at 7 days). Now sent once, and kept on the duty's timeline. Test f1380 G5-1.
+- Fixed: handing over someone's work did not move the contract's version, so a colleague's open tab could save the old copy back and quietly put a duty back on the old holder. Now the version moves and open tabs are told. f1380 G5-2.
+- Fixed: a confidential (code-named) deal could be listed and handed over by an admin not named on it, and to a colleague not named on it. Now hidden from that admin (counted) and refused for that colleague. f1380 G5-3.
+- Fixed: an approval rule naming the person by name only was missing from the handover, though making them a Viewer or removing them takes it. One reading for both. f1380 G5-4.
+- Fixed: a request in a private stream the admin is not on was listed by its title in the handover, and a request could be given to someone who cannot see its stream. Now counted, not listed, and refused. f1380 G5-5.
+- Fixed: making someone a Viewer (or removing them) never said the duties of ours they still watch. Now said. f1380 G5-6.
+- Fixed: a price duty's "Next:" reminder date named the 7-days-before mail instead of the 60-days-ahead one, in all four places it is said. f1380 G5-7; f390 1g re-pointed.
+- Waiting for the owner: should "make Viewer" offer the handover first, as Remove does? Should the handover also hand on signer seats?

@@ -1458,3 +1458,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## STREAM ACCESS, PEOPLE, RE-FILING — handover
 - f1358: holdings and handover admin-only; a Viewer/self/nobody refused; the stream wall; a forged item ignored; trails; the sheet as drawn; Remove asks first.
+
+## OBLIGATIONS — price rise / STREAM ACCESS, PEOPLE, RE-FILING — handover (new-changes check G5, 1 Dec 2026)
+- f1380-newcheck-g5-price-and-handover (new; 7 of 7 red on origin/main 1a7ddae11): a price duty of ours mailed 60 days ahead, once, on its timeline as 'price'; the handover moves each contract's version (a held copy meets 409); a code-named deal never listed nor handed by an admin outside it, never to a colleague outside it; a rule naming them by name only is offered; a request only to its stream's people, one in a private stream counted not listed; made a Viewer, their duties of ours said; `obPriceSteps` in obligationReminderSay/obTheirsPlan/obligationReminderLine/obligationReminderDay. f390 1g re-pointed.

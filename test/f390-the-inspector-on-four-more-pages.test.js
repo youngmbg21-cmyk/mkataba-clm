@@ -152,7 +152,8 @@ describe('f390 (1) — the Obligations page: seven windows, one population, one 
     const src = fnOf(OB, 'obligationReminderSay');
     /* Re-pointed 27 Sep 2026 (Our promises): seven days before, the day, the
        day after — and no day-four mail to the admins any more. */
-    assert.match(src, /next\(\[\[-7, first\], \[0, first\], \[1, first\]\]\)/,
+    /* Re-pointed 1 Dec 2026 (new-changes check G5-7): a price rise's 60-days-ahead mail leads them (obPriceSteps) */
+    assert.match(src, /next\(obPriceSteps\(o, first\)\.concat\(\[\[-7, first\], \[0, first\], \[1, first\]\]\)\)/,
       'seven days before, the day, the day after — runOurPromises\' own milestones');
     assert.ok(!/\[4, admins\]/.test(src), 'the day-four admin mail is gone from our side');
   });
