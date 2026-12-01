@@ -24150,6 +24150,17 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
 
+## New-changes check G1, 1 Dec 2026 (names and the list: #1100, #1102, #1158; auto pilot)
+- Fixed (Serious, who must not see): since the page shows a link-spelled contract name as words (#1100), a line the page writes — Share the calendar's — carried a code-named deal's real name in words ("Acquisition of Falcon"), and the email mask only knew the stored spelling ("Acquisition%20of%20Falcon"), so a colleague outside the deal's list was mailed its real name. The code-name wall now knows both spellings, for every reply and every email. f1360 (1).
+- Fixed (Medium): the search box could not find a link-spelled contract by the words on the screen ("harbour cranes" only matched by luck of one word) and its results said "Harbour%20Cranes%20Lease". It is indexed and said as words now; the stored spelling still finds it; the index is read again once. f1360 (2).
+- Fixed (Small): the other side's status page and the name every letter to them calls the deal said the link spelling; words now (srvTheirNameOf). f1360 (3).
+- Fixed (Small): the phone's Contracts list still put the party before the contract number; it now reads "MK-177 · Mkataba Logistics", as the computer's does since #1158. f1361.
+- Left as #1100 left it: Jambo's own answers may repeat a stored link spelling he read; not proved without a model.
+
+## New-changes check G1, fresh eyes before shipping, 1 Dec 2026
+- Fixed (Serious, who must not see): Jambo's answer as the page receives it (streamed, piece by piece) and Discover's streamed reads skipped the code-name wall that every other answer passes, so a colleague outside a confidential deal's list could read its real name in Jambo's answer. Every streamed piece is masked now. f1362 (1).
+- Fixed (Small): the Contracts spreadsheet download, the trail's Name column and the phone's alert said a link-spelled name with "%20"; they say it as words now (the stored name is untouched). f1362 (2)(3).
+- Fixed (Small): Hand over their work listed a contract with a link-spelled name as "%20"; it says it in words now. f1362 (2b).
 ## New-changes check G6 (1 Dec 2026) — the owner's decisions of 30 Nov, read again
 - Fixed: Explorer's side panel said "N overdue" counting the duties of a deal on hold (and a payment step still waiting on an earlier one); it now counts only duties that are really late, like every other late count. f1385.
 - Fixed: a member who is not an admin pressing Revert on a template in a private stream could move it out of that stream when the old version was filed elsewhere; the server refused the whole save, but the page showed the move and the revert anyway. Now the wording comes back, the template stays in its private stream, and the question says why. An admin's revert is unchanged. f1385.
@@ -24180,3 +24191,4 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 
 ## Fixed (1 Dec 2026, owner: "write for me in the email section did not work initially for him")
 - Fixed: "Write it for me" on the Send screen (and a steer of his note) asks Jambo, whose draft appears in his side panel; with that panel folded away, nothing opened it, so the draft was written into a closed panel and the press looked dead until the panel was opened. The press now opens Jambo's panel first. The likeliest cause of the editor's report; not provable from his records. f1360 (4).
+- Correction (1 Dec 2026, merging new-changes check G1): G1's test f1360-a-link-spelled-name-every-door is renumbered f1363 — main took f1360 meanwhile (f1360-create-with-answers-typed). Earlier lines naming "f1360 (1)/(2)/(3)" for G1 mean f1363.
