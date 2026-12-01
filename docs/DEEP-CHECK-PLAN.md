@@ -1086,3 +1086,26 @@ Deep Check: waiting for the owner's decision: the big picture is a pop-up withou
 Not proved: a Handbook picture file that is missing would show as a broken image in the big card (the walk card hides one); every picture named today exists, so nothing shows it.
 Nothing visible changed, so no photos.
 Fresh review (ship): NC3-2's two callers now use `dutiesGo` (the paper first, then Duties; a walled or unknown id opens nothing) — the documented door from another page. Every `data-top-overlay` layer is removed on close (date picker, questions, duty sheet, menus, big picture), so the page-from-a-page Esc cannot be left standing aside; no browser check presses Esc over such a layer expecting the page to go back.
+
+### G6 — the owner's decisions built on 30 Nov 2026 (#1152, #1153, #1154)
+Promises checked: (2) only an admin moves a template out of a private stream, everyone named is told, the page greys the
+choice; (8) the admin's Jambo log keeps a turn's words that read the asker's private note or Mine document; (3) Jambo's
+quote under each box he filled; (4) the greeting's late / prepared counts open their list one for one; (5) the Contracts
+landing's number is the All list; (6) the desk "Reading" notice only with the rule on; (7) the phone's Home lists work
+about no one contract, read-only; (9) a held deal's duties read "On hold" and leave every late count.
+- G6-1 (Medium, fixed): Explorer's panel ("N overdue" under the ring of the drawn contracts, `igOverviewFive`) counted a
+  held deal's duties — and a payment chain's held-back step — as overdue by the raw date. Now `obligationLateOf`. f1385.
+- G6-2 (Medium, fixed): Revert on a saved template's version history copied the old version's value stream forward; for a
+  member who is not an admin a version filed elsewhere moved the template out of its private stream on the page, the
+  server refused the whole save (403), and the page kept a move and a revert that never happened. Now the wording comes
+  back and the stream stays, said in the question (`tpl_move_admin_only`). An admin's revert is unchanged. f1385.
+- Checked, nothing found: item 8 (every log writer and the one reader; no page reads the log), item 2's server routes
+  (PATCH, both list saves; version routes change no stream), items 3–7 against R13, R21, R25, R27, R29.
+- Not proved / not reachable: the Insights page's duties tab (`intelObligationsData`) also counts held deals' duties as
+  overdue, but the Insights page is gone (`setView('intel')` → Board) and that tab is not drawn anywhere; left alone.
+- Fresh reviewer (1 Dec 2026), G6-3 to G6-6 (Medium, fixed): four more late counts item 9 missed — the Board's duties
+  story (`hbStoryData` 'obligations'), the deal's Key terms map (`ovMapData`; the map lives in the old room's Key terms,
+  drawn only where that room still is), a party's history (`partyHistoryOf`), and the hand-over sheet's badge (server
+  `srvHoldingsOf` now says `held`/`waits`, `whItemHtml` reads On hold). Plus the sheet's Status column cut "Late since
+  27 Nov"; widened. f1385. Checked again, nothing more: every PATCH/PUT that can move a template's stream; the page's
+  three template stream choices (editor, library sheet, Revert).

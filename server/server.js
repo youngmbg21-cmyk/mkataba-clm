@@ -21706,7 +21706,10 @@ function srvHoldingsOf(target, reader) {
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
       if (!o || o.completedAt || String(o.party) === 'theirs' || o.party === 'them') continue;
       if (!(hoSame(o.assignee, target.name) || hoSame(o.assignee, target.email))) continue;
-      mine.push({ kind: 'duty', ref: String(c.id) + ':' + String(o.id), title: String(o.desc || ''), due: o.due || null, clause: o.clause || '' });
+      /* its deal on hold reads "On hold", and a step held back by an earlier one is not late (owner, 30 Nov 2026;
+         srvObligationWaits — New-changes check G6-6) */
+      const held = srvObligationOnHold(c, o), waits = held || srvObligationBlocked(c, o);
+      mine.push({ kind: 'duty', ref: String(c.id) + ':' + String(o.id), title: String(o.desc || ''), due: o.due || null, clause: o.clause || '', ...(held ? { held: true } : {}), ...(waits ? { waits: true } : {}) });
     }
     if (!mine.length) continue;
     if (!hoScopeSees(scope, c.folder)) { hidden += mine.length; continue; }
