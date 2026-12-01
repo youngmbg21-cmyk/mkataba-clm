@@ -9062,6 +9062,9 @@ function pd2PlanApply(form){
 /* READ WITH THE PLAN: the Clauses read (stkRun → bdRun carries c.readPlan); the Plan tab redraws when it lands */
 async function pd2PlanRead(id, o){
   const c = getContract(id); if (!c || typeof window.stkRun !== 'function') return;
+  /* THE WALL WHERE THE READ STARTS (new-changes check G4, fresh reviewer): a press left on screen after the paper was
+     signed, or after the reader was made a Viewer, reads nothing and writes no plan — and says why */
+  if (!pd2PlanMay(c)){ if (typeof toast === 'function') toast(_pdT(pd2Sealed(c) ? 'ro_signed_no_again' : 'viewer_reads_only'), 'warn'); return; }
   /* a read again (pd2AgainOpen) reads it all afresh, with the plan chosen — or none, taken away by its own module */
   const again = !!(o && o.again) || pd2AgainOn(c);
   if (again){ _pd2Again.delete(String(c.id)); if (o && o.noPlan && typeof window.readPlanClear === 'function') window.readPlanClear(c); }

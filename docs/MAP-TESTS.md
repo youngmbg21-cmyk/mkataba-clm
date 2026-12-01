@@ -1461,3 +1461,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## COPILOT READS A CONTRACT ON ARRIVAL, AND FILLS ITS BLANKS — Read again (new-changes check G4, 1 Dec 2026)
 - f1375 (new; 5 of 5 red on origin/main 1a7ddae11): (1) a Read again asks `fresh` (the brief too) and the clause read; a plain read forces nothing; (2) the Read again card lapses once any read lands (`pd2AgainStamp`); (3) the read line says a read on request (`pd2ReadSayKey`, `pd2_read_again_asked` both books; triageRun stamps `again`); (4) c.readPlan has one writer (readPlanSet, `{ clear }`); (5) the grey link says why. Re-pointed f1356 (1)(3), f1195 (2), f1008 (7).
+- f1376 (new; 4 of 4 red on claude/newcheck-g4 c82ff094a): `pd2PlanRead` asks `pd2PlanMay` where the read starts (signed → `ro_signed_no_again`, Viewer → `viewer_reads_only`, nothing read, no plan written); `readOnce {again}` refuses a signed paper, a first read of a signed upload untouched; both books.

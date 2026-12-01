@@ -948,6 +948,9 @@ async function readOnce(c, o){
   const again = !!(o && o.again);
   if (!c) return null;
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)){ if (typeof toast === 'function') toast(i18t('viewer_reads_only'), 'warn'); return null; }
+  /* a Read again never on a signed paper (new-changes check G4, fresh reviewer); its first read, and a renewal's Decide
+     (triageAndPaint direct), are untouched */
+  if (again && typeof window.pd2Sealed === 'function' && window.pd2Sealed(c)){ if (typeof toast === 'function') toast(i18t('ro_signed_no_again'), 'warn'); return null; }
   const id = String(c.id); if (_ro.has(id)) return _ro.get(id);
   const run = (async () => {
     try { if (c._light && !c._loaded && typeof ensureFull === 'function') await ensureFull(c); } catch (_){}
