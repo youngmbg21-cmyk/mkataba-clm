@@ -24520,6 +24520,9 @@
   html.lg-new .nd-br{min-height:40px;padding-top:6px;padding-bottom:6px}
   /* NEEDS YOU, THE LEGORA + STRIPE WAY (P-39): chips with a dot of their colour, a status column of soft badges, the paper's words under what waits */
   @container ndcard (min-width:641px){ html.lg-new .nd-card :is(.nd-cols,.nd-br){grid-template-columns:minmax(0,1.6fr) 118px minmax(0,1.3fr) 96px 76px;gap:12px} }
+  /* ROOM FOR TWO LINKS (owner, 1 Dec 2026: "Move the status column to the left so there is spacing an then have two links"):
+     What waits gives way, so Status and Agreement sit further left and the last column holds Check price · Accept on one line */
+  @container ndcard (min-width:641px){ html.lg-new #hm-agents.nd-card :is(.nd-cols,.nd-br){grid-template-columns:minmax(0,1.3fr) 118px minmax(0,1.1fr) 84px 172px;gap:12px} }
   html.lg-new .nd-card .nd-tab.is-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--color-neutral-300);background:var(--color-surface)}
   html.lg-new .nd-card .nd-tab.is-chip.on{background:var(--color-text);border-color:var(--color-text);color:var(--color-surface)}
   html.lg-new .nd-card .nd-tab.is-chip.on .nd-tab-n{color:inherit}
@@ -24533,9 +24536,8 @@
   html.lg-new .nd-st.is-pr-object{background:var(--st-amber-bg);color:var(--st-amber-fg)}
   html.lg-new .nd-st.is-pr-in{background:var(--st-steel-bg);color:var(--st-steel-fg)}
   html.lg-new .nd-pr-mark{background:var(--st-amber-bg);color:var(--st-amber-fg);font-weight:var(--w-strong);border-radius:3px;padding:0 3px}
-  html.lg-new .nd-pr-acts{display:inline-flex;flex-direction:column;gap:2px;align-items:flex-end;white-space:nowrap;font-size:13px;max-width:100%}
-  html.lg-new .nd-pr-acts .ui-link{font-size:13px}
-  html.lg-new .nd-pr-acts > i{display:none}
+  html.lg-new .nd-pr-acts{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;justify-content:flex-end}
+  html.lg-new .nd-pr-acts > i{font-style:normal;color:var(--color-quiet)}
   html.lg-new .nd-br.is-price.is-chosen{background:var(--row-chosen)}
   html.lg-new .nd-br.is-price:not(.is-chosen):hover{background:var(--row-hover)}
   html.lg-new .nd-pr-panel{display:flex;flex-direction:column;gap:12px;padding:56px 16px 16px}
