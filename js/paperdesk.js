@@ -7401,6 +7401,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 /* Esc on a page opened from another page goes back there, as ‹ does (never to the paper) */
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || !pdMidFrom() || typeof deskGoBack !== 'function') return;
+  /* a layer above the page owns this Esc (the product's one reading, data-top-overlay: a question, the walk's big
+     picture): this listener runs first of all (window, capture), so it must stand aside, never go back under it (NC3-1) */
+  if (document.querySelector('[data-top-overlay]')) return;
   const ds = document.querySelectorAll('#modal-root [role="dialog"]'), top = ds[ds.length - 1];
   if (!top || !(top.matches('[data-pd-mid]') || top.closest('[data-pd-mid]') || top.querySelector('[data-pd-mid]'))) return;
   if (document.getElementById('cmd-palette')) return;
@@ -9523,7 +9526,9 @@ function pd2UnsentOf(c){
    <category>", Prepare redlines' own note), else one standing on the words the check quoted */
 function pd2StdRedlineOf(c){
   const plain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), norm = t => plain(t).toLowerCase();
-  const ours = (Array.isArray(c && c.changes) ? c.changes : []).filter(ch => ch && ch.authorSide === 'owner' && !ch.withdrawn && !ch.superseded && ch.status !== 'superseded');
+  /* only the redlines that still stand (pending or agreed), asked BEFORE the match — a turned-down first try filed for the
+     same standard must not hide the second (new-changes check G2-2, 1 Dec 2026), as pd2PointRedlineOf asks */
+  const ours = (Array.isArray(c && c.changes) ? c.changes : []).filter(ch => ch && ch.authorSide === 'owner' && !ch.withdrawn && !ch.superseded && (ch.status === 'pending' || ch.status === 'accepted'));
   const forStd = ch => { const m = /^Playbook — ([^:(]+)/.exec(String(ch.note || '')); return m ? norm(m[1]) : ''; };
   return v => {
     if (!v || !ours.length) return null;

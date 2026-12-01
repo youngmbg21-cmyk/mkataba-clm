@@ -535,6 +535,10 @@ function openContractEssentials(opts){
       <span style="display:block;font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-700);margin-bottom:var(--s-1)">${esc(f.label)}</span>
       <select id="ce-${f.key}" style="${ST}">${
         (typeof folderOptionsHtml==='function') ? folderOptionsHtml(f.def||null, false, { reach:true }) : ''}</select></label>`;
+    /* WHO PAYS WHOM, as the three presses every form asks it with (payWhoHtml; owner-reported 1 Dec 2026: a company
+       template's form still drew it as a dropdown); the box Create reads is still #ce-side */
+    if (f.key==='side' && f.maps==='category' && typeof payWhoHtml==='function') return `<div class="pw-field" style="display:block">
+      <span style="display:block;font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-700);margin-bottom:var(--s-1)">${esc(f.label)}</span>${payWhoHtml('ce-side', f.def)}</div>`;
     /* The same control the wizard's answer step draws for a select, so the two
        creation doors ask this question in one shape. */
     if (f.type==='select') return `<label style="display:block">

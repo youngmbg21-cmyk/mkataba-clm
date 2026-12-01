@@ -4562,6 +4562,10 @@ const CN_MAX = 60;
 const cnPeople = s => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (_) { return []; } };
 /* ONE READING: every confidential deal and its family — id → { code, people
    (a Set), real (the names to hide), ref, folder, status, root } */
+function cnSpellings(name) {
+  const raw = String(name), shown = mailNameDecoded(raw);
+  return shown && shown !== raw ? [raw, shown] : [raw];
+}
 function cnMap() {
   const rows = db.prepare(`SELECT k.contract_id, k.code, k.people, c.name, c.contract_no, c.folder, c.status
     FROM code_names k LEFT JOIN contracts c ON c.id = k.contract_id`).all();
@@ -4572,10 +4576,12 @@ function cnMap() {
     if (!kids.has(r.parent_id)) kids.set(r.parent_id, []); kids.get(r.parent_id).push(r);
   }
   for (const r of rows) {
-    const people = new Set(cnPeople(r.people)), real = r.name ? [String(r.name)] : [];
+    /* EVERY SPELLING THE NAME IS SHOWN IN (new-changes check G1, 1 Dec 2026): a stored "Project%20Falcon" is shown and
+       written by the page as "Project Falcon" (js/api.js contractNameShow), so the wall hides both */
+    const people = new Set(cnPeople(r.people)), real = r.name ? cnSpellings(r.name) : [];
     out.set(r.contract_id, { code: r.code, people, real, ref: r.contract_no || r.contract_id, folder: r.folder || '', status: r.status || '', root: r.contract_id });
     const walk = id => { for (const k of (kids.get(id) || [])) if (!out.has(k.id)) {
-      out.set(k.id, { code: r.code, people, real: real.concat(k.name ? [String(k.name)] : []), ref: k.contract_no || k.id, folder: k.folder || '', status: k.status || '', root: r.contract_id });
+      out.set(k.id, { code: r.code, people, real: real.concat(k.name ? cnSpellings(k.name) : []), ref: k.contract_no || k.id, folder: k.folder || '', status: k.status || '', root: r.contract_id });
       walk(k.id); } };
     walk(r.contract_id);
   }
@@ -4616,6 +4622,12 @@ function cnMask(body, out) {
     return o;
   };
   return walk(body, 0);
+}
+/* AN EVENT STREAM IS AN ANSWER TOO (new-changes check G1, fresh eyes, 1 Dec 2026): the front door masks res.json, but
+   Jambo's streamed answer and Discover's streamed reads leave by res.write — a deal's real name in them reached a
+   reader outside its list. Each event is masked as a JSON answer is. */
+function cnStreamMasked(req, data) {
+  return req && req.cnOut && req.cnOut.size ? cnMask(data, req.cnOut) : data;
 }
 /* the ids a request is about */
 function cnRequestIds(req) {
@@ -4676,7 +4688,8 @@ function srvMailCodeOf(id) {
    recommendations"): a code-named deal by its code and number only ("Project Falcon (MK-A2)"), as the link letter
    always did — now every letter to them and the public status page; else its own name. */
 function srvTheirNameOf(id, real) {
-  return shareMailNameOf(srvMailCodeOf(id)) || real || '';
+  /* the stored name as words, never its web-link spelling (new-changes check G1; owner, 29 Nov 2026) */
+  return shareMailNameOf(srvMailCodeOf(id)) || (real ? mailNameDecoded(real) : '') || '';
 }
 /* the text of an email, for the person it goes to */
 /* ---- A NAME THAT CAME FROM A WEB LINK IS WRITTEN AS WORDS IN EVERY EMAIL (owner, 29 Nov 2026: "clean them in emails
@@ -11732,7 +11745,18 @@ app.post('/api/ai/amend', auth, editor, rlAiDeep, aiFeature('amend'), aiBudgetGu
     }, required: ['items'] },
   };
   const f = facts && typeof facts === 'object' ? facts : {};
-  const prompt = `A signed agreement needs an amendment. The person responsible wrote what should change:
+  /* A CHANGE ACROSS THE WHOLE CONTRACT, AS REDLINES (owner, 1 Dec 2026: "build it" — the clause editor's whole-contract
+     box): the same reading, asked of a contract still being negotiated; each item is ONE clause's redline (the words that
+     change quoted, the words that replace them), no new clause written (what no clause covers is said in notFound), no
+     record facts. The browser files each one only on a person's Apply, through the one funnel. */
+  const redline = req.body && req.body.mode === 'redline';
+  const prompt = redline ? `A contract is being negotiated. The person drafting it for our side wrote what should change across the whole contract:
+
+"${String(ask).slice(0, 2000)}"
+
+Read the WHOLE contract below and propose the smallest set of clause changes that does exactly that and nothing more. Each change is a redline on ONE existing clause: in signed, quote verbatim the CURRENT words that change — at least a whole sentence, never a fragment of one, and never words from two clauses; in amended, give the words that replace them, in the contract's own style (op replace), or use op delete with the words quoted to remove them. Give clauseNumber and clauseLabel as the contract prints them, and say in one short sentence why that clause is the one to change. Do NOT write new clauses (never op insert): any part of the request that no existing clause covers goes in notFound. Do not change anything the person did not ask for. Leave kind and facts empty.
+
+Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nCONTRACT:\n${aiDocText(req, text)}` : `A signed agreement needs an amendment. The person responsible wrote what should change:
 
 "${String(ask).slice(0, 2000)}"
 
@@ -11751,6 +11775,8 @@ Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(
     let dropped = 0;
     const items = (Array.isArray(inp.items) ? inp.items : []).filter(it => {
       if (!it || !['replace', 'insert', 'delete'].includes(it.op)) { dropped++; return false; }
+      /* a redline is on a clause that exists: a new clause is never written from here (counted, as every drop is) */
+      if (redline && it.op === 'insert') { dropped++; return false; }
       if (it.op === 'insert') return !!String(it.amended || '').trim() || (dropped++, false);
       const q = amendNorm(it.signed);
       if (!q || body.indexOf(q) < 0) { dropped++; return false; }
@@ -11761,8 +11787,8 @@ Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(
     if (!items.length && resp.truncated && !(Array.isArray(inp.notFound) && inp.notFound.length)) return res.status(502).json({ error: 'Jambo ran out of room before it could draft the amendment. Try again.' });
     const fx = inp.facts && typeof inp.facts === 'object' ? inp.facts : {};
     const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
-    res.json({ kind: inp.kind || null, items, dropped, truncated: !!resp.truncated,
-      facts: { expiry: isoOk(fx.expiry), value: Number(fx.value) > 0 ? Number(fx.value) : 0, effectiveDate: isoOk(fx.effectiveDate) },
+    res.json({ kind: redline ? null : (inp.kind || null), items, dropped, truncated: !!resp.truncated,
+      facts: redline ? { expiry: '', value: 0, effectiveDate: '' } : { expiry: isoOk(fx.expiry), value: Number(fx.value) > 0 ? Number(fx.value) : 0, effectiveDate: isoOk(fx.effectiveDate) },
       mentions: (Array.isArray(inp.mentions) ? inp.mentions : []).slice(0, 5).map(m => ({ clause: String((m && m.clause) || '').slice(0, 120), why: String((m && m.why) || '').slice(0, 160) })),
       /* WHAT NO CLAUSE COVERS IS SAID, NEVER INVENTED (the owner's "Tell Jambo the change", 23 Nov 2026) */
       notFound: (Array.isArray(inp.notFound) ? inp.notFound : []).slice(0, 6).map(m => ({ what: String((m && m.what) || '').replace(/\s+/g, ' ').trim().slice(0, 160) })).filter(m => m.what),
@@ -12436,7 +12462,7 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
   /* STOP MEANS STOP (the owner, 28 Oct 2026: "when it is running and I press stop it does not work"): a reader
      who presses Stop or goes away ends the stream and NO FURTHER read is started. The few already with Jambo
      finish here and are kept per wording — paid for once, free on Carry on — rather than cancelled half-spent */
-  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {} };
+  const send = (event, data) => { if (!stream) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
   const answersOf = id => Object.fromEntries(asks.filter(a => byAsk[a.id][id]).map(a => [a.id, byAsk[a.id][id]]));
   if (stream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -17457,7 +17483,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
   // From here on the response is an event stream — errors travel as events.
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
-  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {} };
+  const send = (event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(cnStreamMasked(req, data))}\n\n`); } catch (_) {} };
   /* The user closing the panel or navigating away aborts the in-flight
      provider call; whatever usage was received (or a conservative estimate)
      is booked by the stream reader, and the turn is still logged. */
@@ -18623,7 +18649,7 @@ function trailLines(rows, ask) {
   const out = ask.cnOut || new Map(), cn = c => c && out.get(String(c.id));
   /* …and on its own lines, the party it is with */
   const cpHide = (r, t) => { const cp = cn(r.c) && String(r.c.counterparty || ''); return cp && cp.length >= 3 ? String(t || '').split(cp).join('—') : t; };
-  const lines = rows.map(r => [r.at, r.who, r.what, cpHide(r, r.detail), r.c ? contractRef(r.c) : '', r.c ? (cn(r.c) ? cn(r.c).code : String(r.c.name || '')) : '',
+  const lines = rows.map(r => [r.at, r.who, r.what, cpHide(r, r.detail), r.c ? contractRef(r.c) : '', r.c ? (cn(r.c) ? cn(r.c).code : mailNameDecoded(r.c.name || '')) : '',
     r.c && !cn(r.c) ? String(r.c.counterparty || '') : '', r.c ? stream(r.c.folder) : '']);
   return out.size ? cnMask(lines, out) : lines;
 }
@@ -18758,7 +18784,7 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
     if (e) { lines.push([c0.id, e.code, '', c0.folder || '', ...(money ? ['', ''] : []), c0.status || '', '', ''].map(CSV_CELL).join(',')); continue; }
     const a = effVal(famRows[i], seesKid);
     const c = a ? { ...c0, value: a.value, metadata: a.currency ? { ...(c0.metadata || {}), currency: a.currency } : c0.metadata } : c0;
-    lines.push([c.id, c.name || '', c.counterparty || '', c.folder || '', ...moneyCells(c),
+    lines.push([c.id, c.name ? mailNameDecoded(c.name) : '', c.counterparty || '', c.folder || '', ...moneyCells(c),   /* the name as words (G1) */
       c.status || '', c.lastAction || '', effEnd(famRows[i], seesKid) || c.expiry || ''].map(CSV_CELL).join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -21706,11 +21732,14 @@ function srvHoldingsOf(target, reader) {
     for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
       if (!o || o.completedAt || String(o.party) === 'theirs' || o.party === 'them') continue;
       if (!(hoSame(o.assignee, target.name) || hoSame(o.assignee, target.email))) continue;
-      mine.push({ kind: 'duty', ref: String(c.id) + ':' + String(o.id), title: String(o.desc || ''), due: o.due || null, clause: o.clause || '' });
+      /* its deal on hold reads "On hold", and a step held back by an earlier one is not late (owner, 30 Nov 2026;
+         srvObligationWaits — New-changes check G6-6) */
+      const held = srvObligationOnHold(c, o), waits = held || srvObligationBlocked(c, o);
+      mine.push({ kind: 'duty', ref: String(c.id) + ':' + String(o.id), title: String(o.desc || ''), due: o.due || null, clause: o.clause || '', ...(held ? { held: true } : {}), ...(waits ? { waits: true } : {}) });
     }
     if (!mine.length) continue;
     if (!hoScopeSees(scope, c.folder)) { hidden += mine.length; continue; }
-    for (const m of mine) out.push(Object.assign({ cid: String(c.id), no: contractRef(c), name: c.name || '', folder: c.folder || null }, m));
+    for (const m of mine) out.push(Object.assign({ cid: String(c.id), no: contractRef(c), name: c.name ? mailNameDecoded(c.name) : '', folder: c.folder || null }, m));
   }
   const st = getSetting('appSettings') || {};
   for (const r of (Array.isArray(st.approvalRules) ? st.approvalRules : [])) {
@@ -28271,7 +28300,7 @@ async function pushTell(user, make) {
 }
 const pushUserByEmail = email => email ? db.prepare('SELECT * FROM users WHERE lower(email)=lower(?)').get(String(email)) : null;
 /* the contract as an alert names it: its printed ref and its name, nothing of its wording */
-function pushAbout(c) { return `${String((c && c.name) || '').slice(0, 80)} (${contractRef(c || {})})`; }
+function pushAbout(c) { return `${mailNameDecoded((c && c.name) || '').slice(0, 80)} (${contractRef(c || {})})`; }   /* the name as words (G1) */
 function pushUrgent(user, kind, c, url) {
   if (!srvMayAct(user)) return Promise.resolve({ sent: 0 });   // an urgent alert is work; a Viewer gets none (Round A)
   return pushTell(user, L => ({ kind, urgent: true, cid: c && c.id, tag: `${kind}:${c && c.id}`, url,
@@ -32149,6 +32178,7 @@ db.exec(`
    the words the book holds one slip away (hsNearest over the index's own
    vocabulary). Search by meaning is Jambo's: he hands several likely words. */
 const HS_SCAN = 800;
+const HS_BUILD = 2;
 const HS_GUIDE_STEPS = 3;   // Handbook chapters handed whole per search; the rest come by title   // candidate rows read past the wall at most; past it the total is said to be partial
 const HS_CONTRACT_KINDS = ['contract', 'clause', 'obligation', 'note', 'history', 'party'];
 let hsOk = true;
@@ -32223,8 +32253,11 @@ function hsIndexContract(id) {
   if (!row) return;
   let c; try { c = JSON.parse(row.json); } catch (_) { return; }
   const ref = c.contractNo || c.id;
-  hsPut('contract', c.id, c.id, null, c.name || ref,
-    [ref, c.id, c.counterparty, c.kind, c.fields ? Object.values(c.fields).join(' ') : '',
+  /* THE NAME AS A PERSON SEES IT (new-changes check G1, 1 Dec 2026): a link-spelled name is indexed and said as words
+     (mailNameDecoded, the page's contractNameShow rule); the stored spelling rides in the body, so either finds it */
+  const shownName = c.name ? mailNameDecoded(c.name) : '';
+  hsPut('contract', c.id, c.id, null, shownName || ref,
+    [ref, c.id, shownName !== c.name ? c.name : '', c.counterparty, c.kind, c.fields ? Object.values(c.fields).join(' ') : '',
       c.metadata ? Object.values(c.metadata).filter(v => typeof v === 'string').join(' ') : ''].filter(Boolean).join('  '));
   if (c.counterparty) hsPut('party', prKeyOf(c.counterparty), c.id, null, c.counterparty, c.counterparty);
   for (const p of hsPassages(hsWordingOf(c)))
@@ -32307,12 +32340,14 @@ function hsIndexKind(k) {
 /* RE-READ WHAT MOVED: the first search ever reads everything; afterwards only what the triggers marked */
 function hsRefresh() {
   if (!hsOk) return;
-  if (!getSetting('hsBuilt')) {
+  /* an index built before names were read as words (HS_BUILD 2, new-changes check G1) is read again whole */
+  const built = getSetting('hsBuilt');
+  if (!built || Number(built.v || 1) < HS_BUILD) {
     txn(() => {
       for (const r of db.prepare('SELECT id FROM contracts').all()) db.prepare('INSERT OR IGNORE INTO hs_dirty(what) VALUES (?)').run('c:' + r.id);
       for (const k of ['request', 'person', 'party', 'mine', 'template', 'standard', 'guide', 'notebook']) db.prepare('INSERT OR IGNORE INTO hs_dirty(what) VALUES (?)').run('k:' + k);
     });
-    setSetting('hsBuilt', { at: now() });
+    setSetting('hsBuilt', { at: now(), v: HS_BUILD });
   }
   for (let round = 0; round < 3; round++) {
     const todo = db.prepare('SELECT what FROM hs_dirty').all().map(r => r.what);
@@ -32414,7 +32449,7 @@ function hatiSearch(ctx, q, opts) {
     const f = r.cid ? folders.get(r.cid) : null;
     const hidden = !!r.cid && !ctx.money && kind !== 'party';
     const h = { kind, ref: r.ref, title: hidden && kind === 'obligation' ? 'An obligation' : (r.title || ''), snippet: hidden ? '' : (r.snip || '') };
-    if (f) { h.contractId = r.cid; h.contractNo = f.contract_no || undefined; h.contractName = f.name || ''; }
+    if (f) { h.contractId = r.cid; h.contractNo = f.contract_no || undefined; h.contractName = f.name ? mailNameDecoded(f.name) : ''; }
     if (kind === 'clause' && !hidden) { h.quote = meta.quote || ''; h.at = meta.at; }
     if (kind === 'obligation' && meta.due) h.due = meta.due;
     if (kind === 'standard') h.book = meta.book;

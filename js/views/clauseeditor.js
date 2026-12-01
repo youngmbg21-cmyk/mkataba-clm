@@ -5378,6 +5378,7 @@ function ceRenderFull(){}
 function ceFullClose(){ return false; }
 function ceTurnHtml(t, i){
   if (t.who === 'you') return `<div class="ce-you"><span>${_cee(t.text)}</span></div>`;
+  if (t.wh) return ceWholeHtml(t, i);
   if (t.greeting) return ceTabbed() ? ceTabGreetingHtml() : ceGreetingHtml();
   /* AN ANSWER, NOT A PROPOSAL: the words it was about, the reading, and the
      one way on — Edit with this. No Apply, no Refine, no vote on wording. */
@@ -6021,6 +6022,141 @@ function ceWholeContext(){
   try{ ctx = (typeof window.buildAssistantContext === 'function') ? buildAssistantContext() : null; }catch(_){ ctx = null; }
   return Object.assign({}, ctx || {}, { wholeDoc: true });
 }
+/* ============================================================================
+   A CHANGE ACROSS THE WHOLE CONTRACT, ONE REDLINE PER CLAUSE (owner, 1 Dec 2026: "let Jambo make changes on the whole
+   contract too … one change per clause, and you press Apply on the ones you want" — "build it")
+   ----------------------------------------------------------------------------------------------------------------------
+   On the whole contract a sentence that ASKS FOR A CHANGE ("make all payment terms 30 days") is read by the amendment's
+   own reader (POST /api/ai/amend, mode 'redline'): the smallest set of clause changes, each the words that change quoted
+   verbatim and the words that replace them. Each is placed on the clause that holds those words NOW (negoClauseNowById)
+   and drawn as the editor's own suggestion card, marked against the clause. NOTHING IS FILED until a person presses
+   Apply on a row, and Apply files that one clause's wording through the one funnel (negoEditClause), so every
+   guard stands: the desk, review, a colleague's lock, a signed paper. A question asked there is still only answered.
+   A row that cannot be placed says so; what no clause covers is said (notFound), never invented. */
+/* does the sentence ask for a change? A question ("…?", "what/where/why…") is not; "can you change…?" is */
+const CE_WHOLE_ASK_RE = /^\s*(?:please\s+|kindly\s+)?(?:make|change|replace|add|insert|remove|delete|strike|cap|set|raise|increase|lower|reduce|extend|shorten|amend|rewrite|redraft|update|rename|substitute|limit|swap|align|harmoni[sz]e|ändra|ersätt|lägg\s+till|ta\s+bort|stryk|höj|sänk|förläng|förkorta|byt|begränsa|skriv\s+om|uppdatera)\b/i;
+const CE_WHOLE_PLEASE_RE = /^\s*(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:make|change|replace|add|insert|remove|delete|strike|cap|set|raise|increase|lower|reduce|extend|shorten|amend|rewrite|redraft|update|rename|substitute|limit|swap|align)\b|^\s*(?:kan|skulle)\s+du\s+(?:ändra|ersätta|lägga\s+till|ta\s+bort|stryka|höja|sänka|förlänga|förkorta|byta|begränsa|skriva\s+om|uppdatera)\b/i;
+function ceWholeIsChange(q){
+  const t = String(q || '').trim(); if (!t) return false;
+  if (CE_WHOLE_PLEASE_RE.test(t)) return true;
+  return !/\?\s*$/.test(t) && CE_WHOLE_ASK_RE.test(t);
+}
+/* who may have a change drafted here: our side, someone who may act on the contract, a paper not yet signed */
+function ceWholeMayChange(){
+  if (!_ceC || ceNoAi() || ceSide() !== 'owner') return false;
+  if (typeof window.mayActOn === 'function' && !window.mayActOn(_ceC)) return false;
+  if (typeof window.negoWordingFrozen === 'function' && window.negoWordingFrozen(_ceC)) return false;
+  return true;
+}
+/* the quoted words, found in the clause as it reads now — spaces and quote marks as the paper has them */
+function ceWholeFind(text, quote){
+  const q = String(quote || '').trim(); if (!q) return null;
+  const words = q.split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['\u2018\u2019]/g, "['\u2018\u2019]").replace(/["\u201c\u201d]/g, '["\u201c\u201d]'));
+  for (const flags of ['', 'i']){
+    let re = null; try { re = new RegExp(words.join('\\s+'), flags); } catch (_){ re = null; }
+    const m = re ? re.exec(String(text || '')) : null;
+    if (m) return [m.index, m.index + m[0].length];
+  }
+  return null;
+}
+/* one item of Jambo's answer, placed on its clause: the clause it is on, its words before and after, and the body to file */
+function ceWholeRow(c, it){
+  const row = { label: String(it.clauseLabel || it.clauseNumber || ''), why: String(it.why || ''), st: 'cant', clauseId: null };
+  const list = (typeof window.negoClauseList === 'function') ? negoClauseList(c) : [];
+  const now = cl => (typeof window.negoClauseNowById === 'function' ? negoClauseNowById(c, cl.clauseId) : cl) || cl;
+  const textOf = cl => String(cl.text != null ? cl.text : (window.richToText ? richToText(cl.bodyHtml || '') : ''));
+  /* the clause its number names first, then any clause that holds the words */
+  const byRef = (it.clauseNumber && typeof window.negoClauseByRef === 'function') ? negoClauseByRef(c, it.clauseNumber) : null;
+  const order = byRef ? [byRef].concat(list.filter(cl => String(cl.clauseId) !== String(byRef.clauseId))) : list;
+  for (const cl0 of order){
+    const cl = now(cl0), text = textOf(cl), at = ceWholeFind(text, it.signed);
+    if (!at) continue;
+    const after = (text.slice(0, at[0]) + (it.op === 'delete' ? '' : String(it.amended || '')) + text.slice(at[1])).replace(/[ \t]{2,}/g, ' ');
+    if (after === text) continue;
+    row.clauseId = String(cl0.clauseId);
+    row.label = (typeof ceClauseLabel === 'function' ? ceClauseLabel(cl0) : '') || row.label;
+    row.before = text; row.after = after;
+    /* REMOVING A WHOLE CLAUSE HAS ITS OWN DOOR (f245 (7): this page changes wording) — said, never filed from here */
+    if (!after.trim()){ row.say = _cet('ce_wh_whole_clause'); return row; }
+    row.html = (window.richFromTextEdit && richFromTextEdit(cl.bodyHtml || '', after)) || (window.textToRich ? textToRich(after) : after);
+    row.st = 'wait';
+    return row;
+  }
+  return row;
+}
+async function ceWholeChange(q, opts = {}){
+  const c = _ceC; if (!c) return;
+  if (!opts.silent) _ceThread.push({ who: 'you', text: q });
+  if (!window.copilotAvailable || !copilotAvailable() || typeof window.api !== 'function'){
+    _ceThread.push({ who: 'ai', text: _cet('ce_not_connected') }); ceRenderLane(); return;
+  }
+  _ceBusy = true; ceRenderLane();
+  let d = null, err = null;
+  try { d = await api('ai/amend', 'POST', { text: ceWholeText(), ask: q, mode: 'redline' }, { quiet: true }); }
+  catch (e){ err = e; }
+  _ceBusy = false;
+  if (!clauseEditorOpen() || _ceC !== c) return;   /* the reader left while it was thinking */
+  if (err || !d){
+    _ceThread.push({ who: 'ai', text: _cet('ce_ask_failed', { why: (err && err.message) || String(err || '') }), retry: q });
+    ceRenderLane(); return;
+  }
+  const rows = (Array.isArray(d.items) ? d.items : []).map(it => ceWholeRow(c, it));
+  const nf = (Array.isArray(d.notFound) ? d.notFound : []).map(m => String((m && m.what) || '')).filter(Boolean);
+  _ceThread.push({ who: 'ai', ai: true, wh: { asked: q, rows, nf, cut: !!d.truncated } });
+  ceRenderLane();
+}
+/* Jambo's changes, drawn as the editor's own suggestion cards: the clause, why, the marks, Apply · Skip */
+function ceWholeHtml(t, i){
+  const W = t.wh, rows = W.rows || [];
+  const placed = rows.filter(r => r.clauseId).length;
+  const head = placed ? _cetn('ce_wh_head', placed, { n: placed }) : _cet('ce_wh_none');
+  const chip = r => r.st === 'filed' ? ['ok', _cet('ce_wh_filed')] : r.st === 'refused' ? ['no', _cet('ce_wh_refused')]
+    : r.st === 'skipped' ? ['', _cet('ce_wh_skipped')] : r.st === 'cant' ? ['no', _cet('ce_wh_not_placed')] : ['wait', _cet('ce_chip_copilot')];
+  const card = (r, k) => { const [tone, word] = chip(r);
+    const marked = r.clauseId && typeof ceRedlineHtml === 'function' ? ceRedlineHtml(r.before || '', r.after || '', { changedOnly: true }) : '';
+    const acts = r.st === 'wait' ? `<button type="button" class="p" data-ce-wh="${i}:${k}:apply">${_cee(_cet('ce_apply'))}</button><button type="button" data-ce-wh="${i}:${k}:skip">${_cee(_cet('ce_wh_skip'))}</button>`
+      : r.st === 'skipped' ? `<button type="button" class="u" data-ce-wh="${i}:${k}:back">${_cee(_cet('ce_sug_undo'))}</button>` : '';
+    return `<div class="ce-card ce-sug ce-wh" data-ce-wh-row="${k}">
+      <div class="n"><span>${_cee(r.label || _cet('ce_wh_clause'))}</span><span class="g"></span><span class="chip ${tone}">${_cee(word)}</span></div>
+      ${r.why ? `<span class="r">${_cee(r.why)}</span>` : ''}
+      ${r.say ? `<span class="l">${_cee(r.say)}</span>` : ''}
+      ${marked ? `<span class="pv">${marked}</span>` : ''}
+      ${acts ? `<div class="av">${acts}</div>` : ''}
+    </div>`; };
+  return `<div class="ce-ai"><p class="t">${_cee(head)}</p>${rows.map(card).join('')}${
+    W.nf && W.nf.length ? `<p class="t">${_cee(_cet('ce_wh_not_found', { what: W.nf.join(' · ') }))}</p>` : ''}${
+    W.cut ? `<p class="t">${_cee(_cet('ce_wh_cut'))}</p>` : ''}${ceAiFootHtml(t)}</div>`;
+}
+/* Apply files THAT clause through the one funnel; Skip sets the row aside (Undo brings it back) */
+async function ceWholePress(key){
+  const [i, k, act] = String(key || '').split(':');
+  const t = _ceThread[Number(i)], r = t && t.wh && t.wh.rows[Number(k)];
+  if (!r || !_ceC) return;
+  if (act === 'skip'){ if (r.st === 'wait'){ r.st = 'skipped'; ceRenderLane(); } return; }
+  if (act === 'back'){ if (r.st === 'skipped'){ r.st = 'wait'; ceRenderLane(); } return; }
+  if (act !== 'apply' || r.st !== 'wait' || _ceBusy) return;
+  const c = _ceC, mine = String(r.clauseId) === String(_ceClauseId);
+  /* the clause open in the box with words typed: those words are the reader's, never written over */
+  if (mine && (_ceText !== _ceBase || _ceHead !== _ceHeadBase)){ r.say = _cet('ce_wh_draft_first'); ceRenderLane(); return; }
+  _ceBusy = true;
+  let ch = null, err = null;
+  const o = { side: ceSide(), why: r.why || undefined, note: _cet('ce_provenance') };
+  try { ch = await negoEditClause(c, r.clauseId, r.html, o); }
+  catch (e){ err = e; }
+  _ceBusy = false;
+  if (!clauseEditorOpen() || _ceC !== c) return;
+  if (!ch){
+    const said = err ? _cet('ce_file_failed', { why: (err && err.message) || String(err) })
+      : (window.negoRefusalSay ? negoRefusalSay(_cet('ng_nothing_changed_no_fp')).said : _cet('ce_nothing_changed'));
+    r.st = 'refused'; r.say = said || _cet('ce_nothing_changed');
+    ceRenderLane(); return;
+  }
+  r.st = 'filed'; r.say = '';
+  if (mine) try { ceSeedDraft(ch.id); } catch (_){}
+  ceFiled(c);
+  if (window.toast) toast(_cet('ce_filed', { id: ceFiledName(ch) }), 'ok');
+  ceRenderLane();
+}
 /* THE ASK BOX GROWS WITH ITS WORDS: one line at rest, at most CE_ASK_LINES,
    then it scrolls inside. Measured off the box's own line height. */
 const CE_ASK_LINES = 6;   /* the two-row card grows to six lines (20 Oct 2026) */
@@ -6084,6 +6220,9 @@ async function ceAsk(question, opts = {}){
      given the whole contract and answers, naming the clause for each point;
      it changes no wording from there. */
   const whole = !scope && _ceWhole;
+  /* …AND A CHANGE ASKED THERE IS DRAFTED AS REDLINES, ONE PER CLAUSE (owner, 1 Dec 2026: "build it"): a sentence that
+     asks for a change (ceWholeIsChange) goes to ceWholeChange; a question is still answered as before */
+  if (whole && !opts.asking && ceWholeIsChange(q) && ceWholeMayChange()) return ceWholeChange(q, opts);
   /* ASK IS A QUESTION (Young, 11 Sep 2026, evening: "ask copilot simply
      allows you to ask a question but not edit"). Under an 'ask' passage the
      prompt asks for an explanation, the answer is drawn as a reading with no
@@ -7741,6 +7880,8 @@ function ceWirePage(page){
     const chip = hit('[data-ce-chip]');
     if (chip){ ev.preventDefault(); if (!ceNoAi()) ceAsk(chip.getAttribute('data-ce-chip')); return; }
 
+    const wh = hit('[data-ce-wh]');
+    if (wh){ ev.preventDefault(); ceWholePress(wh.getAttribute('data-ce-wh')); return; }
     const rt = hit('[data-ce-retry]');
     if (rt){ ev.preventDefault(); const t = _ceThread[Number(rt.getAttribute('data-ce-retry'))];
       if (t && t.retry && !_ceBusy && !ceNoAi()){ const again = t.retry; t.retry = ''; ceAsk(again, { silent: true }); } return; }
@@ -8575,7 +8716,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }, { passive: true });
 }
 
-Object.assign(window, { ceTabOpenFor, ceTabOn, ceTabbed, ceTabNextId, ceTabPointsOf, ceTabGo, ceTabStep, ceTabPaint, ceTabBarPlace,
+Object.assign(window, { ceWholeIsChange, ceWholeMayChange, ceWholeFind, ceWholeRow, ceWholeChange, ceWholeHtml, ceWholePress, ceTabOpenFor, ceTabOn, ceTabbed, ceTabNextId, ceTabPointsOf, ceTabGo, ceTabStep, ceTabPaint, ceTabBarPlace,
   ceApplyZoom, ceLeaveGuard, ceOfferAsk, ceOfferCarried, ceStacksOn, ceTypingRefusal, ceMarkedHtml, ceTwinHtml, ceTwinPaint,
   clauseEditorOpen, clauseEditorClauseId, clauseEditorContract, clauseEditorDirty, ceCanFile, clauseEditorCss,
   clauseEditorLeaveAsk,
