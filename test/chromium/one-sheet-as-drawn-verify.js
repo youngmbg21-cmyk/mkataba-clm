@@ -238,11 +238,13 @@ const SAY = 'NDA with Volvo Cars for a pilot';
       const r = ls.map(l => l.getBoundingClientRect());
       const names = ls.map(l => (l.querySelector('span') || l).textContent.replace(/\s+/g, ' ').trim());
       const head = document.querySelector('#na-form .na-kt-grid > .na-kt-h');
-      const sum = document.querySelector('#na-people > summary'), last = Math.max(...r.map(x => x.bottom));
-      return { n: ls.length, rows: [...new Set(r.map(x => Math.round(x.top)))].length, head: head && head.getClientRects().length ? head.innerText.replace(/\s+/g, ' ').trim() : '', first: names.slice(0, 3), gap: sum ? Math.round(sum.getBoundingClientRect().top - last) : null }; });
-    check('11 step 2: a row each — Term · What it says · Where it came from — who we are, the counterparty, their email first, and "Who else" straight under',
+      /* RE-POINTED 1 Dec 2026 (owner, "move it up"): Filed in and Who else stand straight under the other company's row */
+      const cpRow = ls[1], fileR = document.querySelector('#na-form #na-file.na-up-row'), sum = document.querySelector('#na-form #na-people.na-up-row'), last = cpRow ? cpRow.getBoundingClientRect().bottom : 0;
+      const gapF = fileR && cpRow ? Math.round(fileR.getBoundingClientRect().top - last) : null, gapW = sum && fileR ? Math.round(sum.getBoundingClientRect().top - fileR.getBoundingClientRect().bottom) : null;
+      return { n: ls.length, rows: [...new Set(r.map(x => Math.round(x.top)))].length, head: head && head.getClientRects().length ? head.innerText.replace(/\s+/g, ' ').trim() : '', first: names.slice(0, 3), gap: gapF != null && gapW != null ? Math.max(Math.abs(gapF), Math.abs(gapW)) : null }; });
+    check('11 step 2: a row each — Term · What it says · Where it came from — who we are, the counterparty, their email first; Filed in and Who else straight under the counterparty',
       /* RE-POINTED 21 Nov 2026 (P-36, as drawn): one open line per detail, no column head over them */
-      Q11.n >= 6 && Q11.rows === Q11.n && Q11.head === '' && /^Our party/.test(Q11.first[0]) && /^The other company/.test(Q11.first[1]) && /^Their email/.test(Q11.first[2]) && Q11.gap != null && Q11.gap <= 40, JSON.stringify(Q11));
+      Q11.n >= 6 && Q11.rows === Q11.n && Q11.head === '' && /^Our party/.test(Q11.first[0]) && /^The other company/.test(Q11.first[1]) && /^Their email/.test(Q11.first[2]) && Q11.gap != null && Q11.gap <= 4, JSON.stringify(Q11));
     /* 12 step 3 one row */
     /* RE-POINTED 24 Oct 2026 (the Legora way): "Filed in", the streams and "Needed before Create" on one line, the cost under it */
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762; its TIGHT SHEET): "Needed before Create" stands under its
@@ -252,9 +254,11 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     const R12 = await page.evaluate(() => { const row = document.querySelector('#na-file .na-file-b'), lab = row && row.querySelector('.na-file-l'), seg = row && row.querySelector('.na-seg'), cost = document.getElementById('na-file-cost');
       const r = el => el.getBoundingClientRect();
       const amber = (() => { const d = document.createElement('i'); d.style.color = 'var(--st-amber-fg)'; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; })();
-      return row && lab && seg && cost ? { label: lab.textContent.trim(), amber: getComputedStyle(lab).color === amber, beside: r(lab).right <= r(seg).left + 1 && r(lab).top < r(seg).bottom, costShown: cost.getClientRects().length > 0,
+      return row && lab && seg && cost ? { label: lab.textContent.trim(), amber: getComputedStyle(lab).color === amber, jb: !!document.getElementById('na-jb-why'), beside: r(lab).right <= r(seg).left + 1 && r(lab).top < r(seg).bottom, costShown: cost.getClientRects().length > 0,
         newStream: !!row.querySelector('[data-na-stream="__new__"]') } : null; });
-    check('12 step 3: "Filed in", the streams, "Needed before Create" — the cost under — no "+ New stream"', !!R12 && R12.label === 'Filed in · needed' && R12.amber && R12.beside && !R12.costShown && !R12.newStream, JSON.stringify(R12));
+    /* RE-POINTED 1 Dec 2026 (owner: Jambo picks the stream when clear): "Filed in · needed" in amber until a stream is
+       chosen; picked by Jambo, "Filed in" with his badge and why (#na-jb-why) */
+    check('12 step 3: "Filed in", the streams — owed in amber, or Jambo\'s pick said — no "+ New stream"', !!R12 && ((R12.label === 'Filed in · needed' && R12.amber) || (R12.label === 'Filed in' && R12.jb)) && R12.beside && !R12.costShown && !R12.newStream, JSON.stringify(R12));
     /* 15 (the third pass) the streams are separate buttons, each its own edge, amber while owed */
     const B15 = await page.evaluate(() => { const seg = document.querySelector('#na-file .na-seg'), bs = [...document.querySelectorAll('#na-file .na-seg-b')];
       const cs = el => getComputedStyle(el), edge = el => ['Top', 'Right', 'Bottom', 'Left'].every(k => cs(el)['border' + k + 'Style'] === 'solid' && parseFloat(cs(el)['border' + k + 'Width']) >= 1);

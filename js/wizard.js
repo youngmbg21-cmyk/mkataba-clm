@@ -1152,7 +1152,7 @@ function openNewAgreement(o){
                anything on this screen — an invitation goes with the first
                send, which is the door that has always carried a link. */''}
           <details id="na-people" class="na-people">
-            <summary>${i18t('ppl_title')}${one?`<span class="na-hint na-people-sub"> · ${esc(i18t('ppl_sub_short'))}</span>`:''}<span class="na-people-n" id="na-people-n"></span></summary>
+            <summary>${one?esc(i18t('na_who_else')):i18t('ppl_title')}${one?`<span class="na-hint na-people-sub"> · ${esc(i18t('ppl_sub_short'))}</span>`:''}<span class="na-people-n" id="na-people-n"></span></summary>
             <p class="na-people-s">${i18t('ppl_sub')}</p>
             <div id="na-people-list"></div>
           </details></div>
@@ -1373,7 +1373,49 @@ function openNewAgreement(o){
      last value for a cancelled "+ New value stream", so the box is told of
      its new value the way a press tells it (a change event). */
   let streamPicked='';
+  /* ---- JAMBO READS WHICH STREAM (owner, 1 Dec 2026; draftStreamFor, js/draft.js, the one reading) ----
+     Opened from a sentence (o.streamAsk), the stream is READ once a paper is picked: the words, the party's last
+     stream, the paper's own, the only one. A clear reading is put in the box the way a press puts it (a change
+     event), said with the Jambo badge and why; a close call marks both and picks none; a stream the person may not
+     file in is named with Ask an admin, and another of theirs may still be chosen. A person's own press wins. */
+  let naTplStream='', jbStream=null, jbStreamKey='', jbStreamUsed=false;
+  const naJbStreamRead=()=>{
+    if(!o.streamAsk||paper==='theirs'||typeof draftStreamFor!=='function') return;
+    const sentence=String(o.asked||'');
+    const party=String((o.words&&o.words.who)||(o.prefill&&o.prefill.counterparty)||'');
+    const key=[sentence,party,naTplStream].join('|'); if(key===jbStreamKey) return; jbStreamKey=key;
+    const sb=api?naStreamBox(document.getElementById('na-form')):null;
+    const boxHas=id=>!!sb&&[...sb.options].some(x=>x.value===id&&!x.disabled);
+    const all=(typeof FOLDERS==='object'&&FOLDERS)?Object.values(FOLDERS):[];
+    const streams=all.filter(f=>f&&f.id).map(f=>({ id:f.id, name:f.name,
+      may:sb?boxHas(f.id):((typeof canAccessFolder==='function')?canAccessFolder(f.id):true),
+      priv:(typeof streamIsPrivate==='function')&&streamIsPrivate(f.id) }));
+    jbStream=draftStreamFor(sentence,{ streams, party, lastWith:(typeof draftStreamLastWith==='function')?draftStreamLastWith(party):'', paper:naTplStream });
+    if(jbStream&&jbStream.pick&&!jbStreamUsed&&!streamPicked){
+      jbStreamUsed=true; streamPicked=jbStream.pick;
+      if(sb&&boxHas(streamPicked)){ sb.value=streamPicked; try{ sb.dispatchEvent(new Event('change',{ bubbles:true })); }catch(_){} }
+    }
+  };
+  const naStreamNameOf=id=>(((typeof FOLDERS==='object'&&FOLDERS)||{})[id]||{}).name||String(id||'');
+  /* what Jambo says under the streams: why the one he chose, the two alike, or the stream the person may not use */
+  const naJbStreamHtml=now=>{
+    const r=jbStream; if(!r||paper==='theirs') return '';
+    const badge=`<span class="na-jb-b"><i></i>${esc(i18t('na_jb_badge'))}</span>`;
+    if(r.wall){
+      const asked=(typeof stAskOpenOn==='function')?stAskOpenOn('me:stream:'+r.wall):null;
+      return `<div class="na-jb-why is-wall" id="na-jb-why"><span>${esc(i18t('na_jb_stream_wall_a'))} <b>${esc(naStreamNameOf(r.wall))}</b>${esc(i18t('na_jb_stream_wall_b'))}</span>`
+        +(asked?` <span class="na-jb-asked">${esc(i18t('na_jb_stream_asked'))}</span>`:` <button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-na-stream-ask="${esc(r.wall)}">${esc(i18t('na_jb_stream_ask'))}</button>`)+`</div>`;
+    }
+    if(r.both&&r.both.length&&!now) return `<div class="na-jb-why is-both" id="na-jb-why">${badge}<span>${esc(i18t('na_jb_stream_both',{ w:r.quote }))}</span></div>`;
+    if(r.pick&&now===r.pick){
+      const why=r.why==='words'?i18t('na_jb_stream_words',{ w:r.quote }):r.why==='party'?i18t('na_jb_stream_party'):r.why==='paper'?i18t('na_jb_stream_paper'):i18t('na_jb_stream_only');
+      return `<div class="na-jb-why" id="na-jb-why">${badge}<span>${esc(why)}</span></div>`;
+    }
+    return '';
+  };
   const naStreamAsk=host=>{
+    /* the paper's own stream, before the box is asked again (Jambo's third reading, naJbStreamRead) */
+    { const sb0=naStreamBox(host); naTplStream=(sb0&&sb0.value&&sb0.value!=='__new__')?sb0.value:''; }
     if(!o.streamAsk) return;
     const sb=naStreamBox(host); if(!sb) return;
     const has=v=>[...sb.options].some(x=>x.value===v);
@@ -1391,6 +1433,23 @@ function openNewAgreement(o){
      does (a change event); before a paper is picked the choice waits and the
      box takes it when the form comes (streamPicked, naStreamAsk). A private
      stream wears its lock. The box itself is not drawn a second time. */
+  /* ---- FILED IN AND WHO ELSE STAND UNDER THE OTHER COMPANY (owner, 1 Dec 2026: "move it up") ----
+     The two rows are this sheet's, the paper's rows the form's: before a paper's form is drawn they are parked
+     where they were (the form's host is rewritten), after it they are put straight under the other company's row.
+     Their paper has no such row, so there they stay where they were. */
+  const naAfter=(ref,el)=>{ const p=ref&&ref.parentNode; if(p&&el&&typeof p.insertBefore==='function'&&el!==ref) p.insertBefore(el, ref.nextSibling); };
+  const naRowsPark=()=>{ if(!one) return;
+    const card=document.getElementById('na-card'), f=document.getElementById('na-file'), pp=document.getElementById('na-people');
+    if(!card||typeof card.querySelector!=='function') return; const b=card.querySelector('.na-card-b')||card;
+    if(pp&&pp.parentNode!==b&&typeof b.appendChild==='function') b.appendChild(pp);
+    if(f&&f.parentNode!==card.parentNode) naAfter(card, f); };
+  const naRowsUp=()=>{
+    const host=document.getElementById('na-form'), f=document.getElementById('na-file'), pp=document.getElementById('na-people');
+    if(!host||!one||paper==='theirs'||typeof host.querySelectorAll!=='function') return naRowsPark();
+    const cp=[...host.querySelectorAll('.na-kt-r')].find(r=>{ const bx=r.querySelector('input[id],select[id],textarea[id]'); return bx&&naCarryKey(bx.id)==='counterparty'; });
+    if(!cp) return naRowsPark();
+    if(f&&f.previousElementSibling!==cp){ f.classList.add('na-up-row'); naAfter(cp, f); }
+    const at=f||cp; if(pp&&pp.previousElementSibling!==at){ pp.classList.add('na-up-row'); pp.setAttribute('open',''); naAfter(at, pp); } };
   const naFilePaint=()=>{
     const seg=document.getElementById('na-file-seg'); if(!seg) return;
     const sb=(api&&paper!=='theirs')?naStreamBox(document.getElementById('na-form')):null;
@@ -1402,7 +1461,15 @@ function openNewAgreement(o){
     const lock=id=>(typeof streamIsPrivate==='function'&&streamIsPrivate(id))?icon('lock','na-lock'):'';
     /* AS DRAWN, THE STREAMS ALONE (the gaps, round 4: "Sales · Procurement · HR · Board"):
        a new stream is made where streams are kept (Settings · Contract streams), not here */
-    seg.innerHTML=opts.map(x=>`<button type="button" class="na-seg-b" data-na-stream="${esc(x.id)}" aria-pressed="${x.id===now}">${lock(x.id)}${esc(x.name)}</button>`).join('');
+    naRowsUp();
+    naJbStreamRead();
+    const sug=new Set((jbStream&&!now&&jbStream.both)||[]);
+    /* the stream Jambo reads it belongs in, that the person may not file in: named first, greyed, never pressable */
+    const wallChip=(jbStream&&jbStream.wall&&paper!=='theirs')?`<span class="na-seg-b is-wall" aria-disabled="true">${esc(naStreamNameOf(jbStream.wall))} · ${esc(i18t('na_jb_stream_noaccess'))}</span>`:'';
+    seg.innerHTML=wallChip+opts.map(x=>`<button type="button" class="na-seg-b${sug.has(x.id)?' is-sug':''}" data-na-stream="${esc(x.id)}" aria-pressed="${x.id===now}">${sug.has(x.id)?'<span class="na-jb-spark" aria-hidden="true">✦</span>':''}${lock(x.id)}${esc(x.name)}</button>`).join('');
+    const whyEl=document.getElementById('na-jb-why'), whyHtml=naJbStreamHtml(now);
+    if(whyEl) whyEl.remove();
+    if(whyHtml) seg.closest('.na-file')?.insertAdjacentHTML('beforeend', whyHtml);
     const need=document.getElementById('na-file-need'); if(need) need.hidden=!!now;
     /* P-36, AS DRAWN: "Filed in · needed" in amber on the label's one line while no stream is chosen */
     const lab=document.querySelector('#na-file .na-file-l');
@@ -1421,6 +1488,7 @@ function openNewAgreement(o){
     /* NO PAPER HOST, SO NO PAPER. All three forms ask for one before they
        draw an agreement, so handing them null is the one line that takes it
        off this screen and leaves their own dialogs exactly as they were. */
+    naRowsPark();
     const hostOpts={ host, paperHost:null, root:document.getElementById('na-body') };
     sel={kind,id}; api=null; let name='', ver='', follow=0;
     if(tab!==kind){ tab=kind; paintLists(); }
@@ -1434,6 +1502,7 @@ function openNewAgreement(o){
     dress(host);
     naCarryWrite(host, kept);
     naStreamAsk(host);
+    naRowsUp();
     const nm=document.getElementById('na-card-name'), sb=document.getElementById('na-card-sub');
     if(nm) nm.textContent=name;
     /* A COMPANY STANDARD'S BOXES HERE ARE THE ESSENTIALS, and its own
@@ -1878,7 +1947,14 @@ function openNewAgreement(o){
       /* LAND ON IT (owner, 18 Oct 2026): on Jambo's box, lit by the one lander —
          by its name, since the panel draws its box again once the sheet goes */
       if(typeof landOn==='function') landOn('#igd-input',{ focus:false }).then(put); });
-    document.getElementById('na-file')?.addEventListener('click',e=>{ const b=e.target.closest('[data-na-stream]'); if(!b) return;
+    document.getElementById('na-file')?.addEventListener('click',e=>{
+      /* ASK AN ADMIN for the stream Jambo read it belongs in (the one ask record, stAskDirect; the admin's answer
+         opens this person's sheet, where their streams are set) */
+      const ask=e.target.closest('[data-na-stream-ask]');
+      if(ask){ const id=ask.getAttribute('data-na-stream-ask'); ask.disabled=true;
+        if(typeof stAskDirect==='function') Promise.resolve(stAskDirect('me:stream:'+id, i18t('na_jb_stream_ask_what',{ name:naStreamNameOf(id) }), String(o.asked||''))).then(()=>naFilePaint());
+        return; }
+      const b=e.target.closest('[data-na-stream]'); if(!b) return;
       const v=b.getAttribute('data-na-stream'), sb=api?naStreamBox(document.getElementById('na-form')):null;
       if(v!=='__new__') streamPicked=v;
       if(sb){ sb.value=v; try{ sb.dispatchEvent(new Event('change',{ bubbles:true })); }catch(_){} }
