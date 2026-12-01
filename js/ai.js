@@ -2725,6 +2725,9 @@ const AI_WAY_RE=/\b(how (do|can|would|should) (i|we) (get|go|reach|find)|get to|
 function aiAnswerTrim(s){
   /* a backslash before a quote is a leftover escape, never prose (the server's twin, answerTrim) */
   let t=String(s==null?'':s).replace(/\\+(["'\u201c\u201d])/g,'$1').trim();
+  /* A STRAY TAG CLOSER AFTER IT (owner's screenshot, 1 Dec 2026: an answer ended `steps.">`): `>` or `/>` right after a
+     closing quote at the very end is the leftover of markup, never prose — taken off, then the quote rule below */
+  t=t.replace(/(["\u201d'])\s*\/?>\s*$/,'$1').trimEnd();
   for(let i=0;i<2;i++){
     if(/"$/.test(t)&&((t.match(/"/g)||[]).length%2===1)){ t=t.slice(0,-1).trimEnd(); continue; }
     if(/\u201d$/.test(t)&&(t.match(/\u201d/g)||[]).length>(t.match(/\u201c/g)||[]).length){ t=t.slice(0,-1).trimEnd(); continue; }

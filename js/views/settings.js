@@ -3191,7 +3191,11 @@ function stYouCardHtml(it){
       /* the new look's switch is gone: it is on for everyone (owner, 16 Nov 2026) */
       +'';
   } else if(it.key==='data'){
-    rows=stSrHtml(esc(i18t('st_you_data_line')), sub(esc(i18t(apiOn?'st_you_data_kept':'st_you_data_sub'))), `<button type="button" class="ui-btn ui-btn-sm" data-st-mycopy>${icon('download','w-3.5 h-3.5')} ${esc(i18t('st_you_download'))}</button>`);
+    /* by permission (owner, 1 Dec 2026): grey with its reason, and Ask an admin beside it */
+    const may=!apiOn||stCopyOn(u);
+    rows=stSrHtml(esc(i18t('st_you_data_line')), sub(esc(may?i18t(apiOn?'st_you_data_kept':'st_you_data_sub'):i18t('st_copy_ask_sub'))),
+      may?`<button type="button" class="ui-btn ui-btn-sm" data-st-mycopy>${icon('download','w-3.5 h-3.5')} ${esc(i18t('st_you_download'))}</button>`
+        :`<button type="button" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="${esc(i18t('st_copy_ask_sub'))}">${icon('download','w-3.5 h-3.5')} ${esc(i18t('st_you_download'))}</button> <button type="button" class="ui-link" data-st-ask-head="copy">${esc(i18t('st_copy_ask'))}</button>`);
   } else if(it.key==='design'){
     rows=stSrHtml(esc(i18t('st_acct_design')), sub(esc(i18t('st_acct_design_note'))), door(d('me:design'),i18t('set_edit_design')));
   } else if(it.key==='points'){
@@ -3556,6 +3560,9 @@ async function stEmailSave(){
    server, the browser's own copy, as before (nothing to record it in). */
 async function stMyCopyDownload(btn){
   if(!(typeof API_MODE==='function'&&API_MODE())){ settingsExportBackup(); return; }
+  /* by permission: a press without the grant is said, never sent (the server refuses it too) */
+  const me=(typeof currentUser==='function')?currentUser():null;
+  if(me&&!stCopyOn(me)){ toast(i18t('st_copy_ask_sub'),'warn'); return; }
   const was=btn?btn.innerHTML:'';
   if(btn){ btn.disabled=true; if(typeof busySet==='function') busySet(btn,i18t('st_you_copy_busy')); }
   try{
@@ -4875,7 +4882,7 @@ function stJbFeedRepaint(){
    ask is, waiting in an admin's Needs you, its answer in the asker's bell. */
 function stAskGeneral(about){
   if(stIsAdmin()) return;
-  const t={ id:++_stJbSeq, q:about==='role'?i18t('st_ask_role_words'):'', force:{ say:'', cards:[{ k:'askadmin', panel:about==='role'?'me:role':'', free:true }] } };
+  const t={ id:++_stJbSeq, q:about==='role'?i18t('st_ask_role_words'):about==='copy'?i18t('st_ask_copy_words'):'', force:{ say:'', cards:[{ k:'askadmin', panel:about==='role'?'me:role':'', free:true }] } };
   stJbPush(t);
   /* THE NEW LOOK: Settings' Jambo is the list panel; the ask is put in front of them there, the same card and the same
      Send (stAskSend), drawn in his one conversation (16 Nov 2026, #762: the old side feed is not drawn, so the press
@@ -4962,6 +4969,8 @@ const stReFileOn=u=>(typeof mayReFile==='function')
    two neighbours are, with the same literal fallback for a stage that has not
    loaded js/core.js. */
 /* WHO DECIDES ON OUR STANDARDS (17 Nov 2026), read through the one predicate (js/core.js) */
+/* WHO MAY DOWNLOAD A COPY OF WHAT THEY CAN SEE (owner, 1 Dec 2026: "make it by permission" — "build it") */
+const stCopyOn=u=>(typeof window.mayTakeCopy==='function') ? window.mayTakeCopy(u) : (u.role==='admin'||u.takeCopy===true);
 const stStdDecOn=u=>(typeof window.mayDecideStandards==='function')
   ? window.mayDecideStandards(u) : (u.role==='admin'||u.decideStandards===true);
 const stHoldOn=u=>(typeof mayHoldContract==='function')
@@ -5043,6 +5052,7 @@ function stPersonSays(u){
   if(u.reFile === true) grants.push(say('st_sum_g_refile'));
   if(u.holdContracts === true) grants.push(say('st_sum_g_hold'));
   if(u.decideStandards === true) grants.push(say('st_sum_g_std'));
+  if(u.takeCopy === true) grants.push(say('st_sum_g_copy'));
   out.push(grants.length ? say('st_sum_grants', { list: grants.join(', ') }) : say('st_sum_no_grants'));
   return out;
 }
@@ -5609,7 +5619,9 @@ function stNewGrantRowsHtml(u){
     +row('legal',tick('tm-hold',stHoldOn(u),'st_hold_on','st_hold_off','st_hold_note'))
     +row('admin',note('st_hold_admin'))
     +row('legal',tick('tm-stddec',stStdDecOn(u),'st_stddec_on','st_stddec_off','st_stddec_note'))
-    +row('admin',note('st_stddec_admin'));
+    +row('admin',note('st_stddec_admin'))
+    +row('viewer legal',tick('tm-copy',stCopyOn(u),'st_copy_on','st_copy_off','st_copy_note'))
+    +row('admin',note('st_copy_admin'));
 }
 function stGrantRowsSync(role){
   document.querySelectorAll('#st-dbody [data-tm-for]').forEach(el=>{
@@ -5623,7 +5635,8 @@ function stGrantBox(id){
 /* A TICK SAYS WHICH WAY IT IS SET, AS IT IS PRESSED: the row's words were
    painted once, so "May not create new paper" stayed beside a ticked box */
 const ST_GRANT_WORDS={ 'tm-values':['st_values_on','st_values_off'], 'tm-paper':['st_paper_on','st_paper_off'],
-  'tm-refile':['st_refile_on','st_refile_off'], 'tm-hold':['st_hold_on','st_hold_off'], 'tm-stddec':['st_stddec_on','st_stddec_off'] };
+  'tm-refile':['st_refile_on','st_refile_off'], 'tm-hold':['st_hold_on','st_hold_off'], 'tm-stddec':['st_stddec_on','st_stddec_off'],
+  'tm-copy':['st_copy_on','st_copy_off'] };
 function stGrantWordsWire(){
   Object.keys(ST_GRANT_WORDS).forEach(id=>{
     const b=document.getElementById(id); if(!b) return;
@@ -5914,6 +5927,15 @@ function settingsPersonDrawer(idOrNew){
         <span><span class="st-role-name">${esc(stStdDecOn(u)?i18t('st_stddec_on'):i18t('st_stddec_off'))}</span>
         <span class="st-note">${esc(i18t('st_stddec_note'))}</span></span>
       </label>`):''}
+      ${/* WHO MAY DOWNLOAD A COPY (owner, 1 Dec 2026): any role may be given it, an admin always has it */''}
+      ${(!isNew && isAdmin() && !isMe && API_MODE())?(
+        u.role==='admin'
+        ? `<p class="st-note" style="margin-top:10px">${esc(i18t('st_copy_admin'))}</p>`
+        : `<label class="st-toggle" style="margin-top:10px">
+        <input id="tm-copy" type="checkbox" ${stCopyOn(u)?'checked':''}/>
+        <span><span class="st-role-name">${esc(stCopyOn(u)?i18t('st_copy_on'):i18t('st_copy_off'))}</span>
+        <span class="st-note">${esc(i18t('st_copy_note'))}</span></span>
+      </label>`):''}
       ${(isNew && isAdmin() && API_MODE())?stNewGrantRowsHtml(u):''}`)}
 
     ${sec(3,i18t('st_sec_folders'),
@@ -6090,8 +6112,9 @@ async function settingsSavePerson(existing){
     Object.assign(after, ovPatch.patch||{});
     if(API_MODE()) Object.assign(after, stBzNewGrants());
     /* the grants ticked on the form win over the role's; only rows shown */
-    const gv=stGrantBox('tm-values'), gp=stGrantBox('tm-paper'), gr=stGrantBox('tm-refile'), gh=stGrantBox('tm-hold'), gs=stGrantBox('tm-stddec');
+    const gv=stGrantBox('tm-values'), gp=stGrantBox('tm-paper'), gr=stGrantBox('tm-refile'), gh=stGrantBox('tm-hold'), gs=stGrantBox('tm-stddec'), gc=stGrantBox('tm-copy');
     if(gv&&role!=='admin') after.canViewValues=!!gv.checked;
+    if(gc&&role!=='admin') after.takeCopy=!!gc.checked;
     if(role==='legal'){
       if(gp) after.newPaper=!!gp.checked;
       if(gr) after.reFile=!!gr.checked;
@@ -6159,6 +6182,9 @@ async function settingsSavePerson(existing){
   const stdBox=document.getElementById('tm-stddec');
   const stdTo = stdBox ? !!stdBox.checked : null;
   const stdChanged = stdTo!==null && stdTo!==stStdDecOn(target);
+  const copyBox=document.getElementById('tm-copy');
+  const copyTo = copyBox ? !!copyBox.checked : null;
+  const copyChanged = copyTo!==null && copyTo!==stCopyOn(target);
   if(valuesChanged && valuesTo===false){
     const ok=await confirmDialog({ title:i18t('st_hide_values_q',{who:target.name}),
       message:i18t('st_hide_values_msg'),
@@ -6174,6 +6200,7 @@ async function settingsSavePerson(existing){
     if(reFileChanged) patch.reFile=reFileTo;
     if(holdChanged) patch.holdContracts=holdTo;
     if(stdChanged) patch.decideStandards=stdTo;
+    if(copyChanged) patch.takeCopy=copyTo;
     const capNow=(typeof signCapOf==='function')?signCapOf(target):{answered:false,limit:null};
     const capWas=capNow.answered?(capNow.limit==null?'none':capNow.limit):null;
     if(cap!==undefined && cap!==capWas) patch.signCap=cap;
@@ -6192,6 +6219,7 @@ async function settingsSavePerson(existing){
     if(patch.reFile!==undefined) body.reFile=patch.reFile;
     if(patch.holdContracts!==undefined) body.holdContracts=patch.holdContracts;
     if(patch.decideStandards!==undefined) body.decideStandards=patch.decideStandards;
+    if(patch.takeCopy!==undefined) body.takeCopy=patch.takeCopy;
     if(patch.signCap!==undefined) body.signCap=patch.signCap;
     if(patch.reviewChecked!==undefined) body.reviewChecked=patch.reviewChecked;
     if(patch.reviewerId!==undefined) body.reviewerId=patch.reviewerId;
@@ -6209,6 +6237,7 @@ async function settingsSavePerson(existing){
     if(reFileChanged) target.reFile=reFileTo;
     if(holdChanged) target.holdContracts=holdTo;
     if(stdChanged) target.decideStandards=stdTo;
+    if(copyChanged) target.takeCopy=copyTo;
     if(patch.signCap!==undefined) target.signCap=patch.signCap;
     if(patch.reviewChecked!==undefined) target.reviewChecked=patch.reviewChecked;
     if(patch.reviewerId!==undefined) target.reviewerId=patch.reviewerId;
@@ -7038,6 +7067,9 @@ function openMyAccount(){
    role — which is why it is on the account surface and not behind the admin
    gate. One writer, two doors (the account drawer and the You tab). */
 function settingsExportBackup(){
+  /* ON A SERVER THE WHOLE-COMPANY FILE IS AN ADMIN'S (owner, 1 Dec 2026: a copy is taken by permission): anyone else's
+     copy is the server's own, through their grant (stMyCopyDownload) — never a file made from what this browser holds */
+  if(typeof API_MODE==='function'&&API_MODE()&&!(typeof isAdmin==='function'&&isAdmin())){ toast(i18t('st_copy_ask_sub'),'warn'); return; }
   downloadFile(`hati-backup-${new Date().toISOString().slice(0,10)}.json`,
     JSON.stringify({ kind:'hati-backup', v:1, exportedAt:nowISO(), org:getOrg(), users:getUsers(),
       data:{ uid, contracts:state.contracts } },null,2));
@@ -11478,8 +11510,14 @@ function sddYouRows(){
     rows.push(sddRow({ id:'password', area:'you', g:'signin', who:'you', name:i18t('sdd_you_password'), say:i18t('sdd_you_password_say'),
       sub:i18t('st_you_password_sub'), verb:i18t('st_you_change'), door:'data-st-panel="me:password"' }));
   }
-  rows.push(sddRow({ id:'mydata', area:'you', g:'signin', who:'you', name:i18t('st_you_data'), say:i18t('sdd_you_data_say'),
-    sub:i18t(api?'st_you_data_kept':'st_you_data_sub'), verb:i18t('st_you_download'), door:'data-st-mycopy' }));
+  /* A COPY IS TAKEN BY PERMISSION (owner, 1 Dec 2026: "make it by permission" — "build it"): without the grant the row
+     says so and its one press asks an admin; an admin decides it (who:'admins'), and it affects only you */
+  const mayCopy=!api||stCopyOn(u);
+  rows.push(sddRow(mayCopy
+    ? { id:'mydata', area:'you', g:'signin', who:'you', name:i18t('st_you_data'), say:i18t('sdd_you_data_say'),
+      sub:i18t(api?'st_you_data_kept':'st_you_data_sub'), verb:i18t('st_you_download'), door:'data-st-mycopy' }
+    : { id:'mydata', area:'you', g:'signin', who:'admins', affects:'sdd_affects_you', name:i18t('st_you_data'), say:i18t('sdd_you_data_say'),
+      sub:i18t('st_copy_ask_sub'), verb:i18t('st_copy_ask'), door:'data-st-ask-head="copy"' }));
   return rows;
 }
 function sddCompanyRows(){
@@ -11813,7 +11851,7 @@ function sddCardHtml(admin, ctx){
     if(r.id==='approvals'){ const q=stnApprovalsRing();
       /* the ring: the asks open of the contracts that need a yes, "asks open" under the number; whose yes is waited on */
       if(q.need) today.push({ label:i18t('sdd5_today'), html:`<div class="sdd5-today">${sdd5RingHtml(q.open,q.need,q.open?'amber':'green',i18t('sdd5_asks_cap'))}<p>${esc(i18tn('sdd5_asks_n',q.open,{ n:q.open })+(q.who?i18tn('sdd5_waits_on',q.who.n,{ n:q.who.n, name:q.who.name }):'')+'.')}</p></div>` }); }
-    const groups=today.concat([{ label:'', key:'facts', rows:[{ k:i18t('sdd_f_affects'), t:i18t(r.who==='you'?'sdd_affects_you':'sdd_affects_all') }, { k:i18t('sdd_f_who'), t:who },
+    const groups=today.concat([{ label:'', key:'facts', rows:[{ k:i18t('sdd_f_affects'), t:i18t(r.affects||(r.who==='you'?'sdd_affects_you':'sdd_affects_all')) }, { k:i18t('sdd_f_who'), t:who },
         { k:i18t('sdd_f_history'), t:i18t('sdd_in_trail'), link:(admin&&typeof stTrailOn==='function'&&stTrailOn())?{ label:i18t('sdd_see_it'), attr:'data-st-panel="trail"' }:null }].map(x=>x.link?x:Object.assign(x,{ link:undefined })) },
       { label:i18t('sdd5_if_h'), rows:[{ t:after, wrap:true }] }])
       /* while you are away, Jambo says who answers for you on every You row's card too (when-youre-away 3c) */
