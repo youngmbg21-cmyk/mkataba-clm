@@ -102,7 +102,10 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
     /* ===== 3. THE PAPER'S DESK — HEADER ICONS (8 Oct 2026) ===== */
     await page.waitForSelector('#ig-dock [data-pd-tab="doc"]', { timeout: 5000 }).catch(() => {});
     const head = await page.evaluate(() => ({ title: /Intelligence panel/.test((document.querySelector('#ig-dock .igd-head') || {}).textContent || ''), desk: !!document.getElementById('ig-desk'),
-      tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')),
+      /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): a tab with no room waits in the row's More menu — still the
+         row's, read in the order the row was drawn (data-tabs-i) */
+      tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab]')].map((b, i) => [b, b.hasAttribute('data-tabs-i') ? Number(b.getAttribute('data-tabs-i')) : i])
+        .sort((x, y) => x[1] - y[1]).map(x => x[0].getAttribute('data-pd-tab')),
       plan: !!(window.pdContract && pdContract() && typeof pd2PlanTabOn === 'function' && pd2PlanTabOn(getContract(pdContract().id) || pdContract())) }));
     /* RE-POINTED 10 Oct 2026 (owner: "delete signing tab"), and 11 Oct 2026
        ("delete the deal tab ... and also delete history"; Document is Clauses), and
@@ -116,7 +119,11 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
     const tabs = {};
     /* Redlines first, then Clauses, so the panel ends on a tab's body as it did (the face put away) */
     for (const t of ['red', 'doc']) {
-      const b = await page.$(`#ig-dock [data-pd-tab="${t}"]`); if (b) await b.click();
+      /* RE-POINTED 1 Dec 2026 (#1174): a folded tab is pressed as a person presses it — More, then its line in the menu */
+      const b = await page.$(`#ig-dock [data-pd-tab="${t}"]`);
+      const foldAt = await page.evaluate(k => { const x = document.querySelector(`#ig-dock .tabs-fold > [data-pd-tab="${k}"]`); return x ? [...x.parentNode.children].indexOf(x) : -1; }, t);
+      if (foldAt >= 0){ await page.click('#ig-dock [data-tabs-more]'); await page.click(`#tabs-more-menu [data-tabs-pick="${foldAt}"]`); }
+      else if (b) await b.click();
       await page.waitForSelector(`#ig-dock [data-pd-tab="${t}"].on`, { timeout: 3000 }).catch(() => {});
       /* Redlines is a face of the panel (no tab body): its words are the face's own (#pd-redface) — or, where the Negotiate door asks
          first (its walls, negoBlanksAsk), that question's; it is answered with Esc */

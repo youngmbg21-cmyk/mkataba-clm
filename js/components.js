@@ -884,17 +884,20 @@ function tabsFitOne(row){
     if (row.scrollWidth > row.clientWidth + 1) return false;
     /* the editor's copy is drawn tight on purpose (its own 7px): there only a real overflow folds */
     const pad = row.classList.contains('ce-dtabs') ? 0 : TABS_FIT_PAD;
-    return L.every(t => t.getBoundingClientRect().width + 0.5 >= tabsContentW(t) + 2 * pad); };
+    /* More itself is sized to its own words (flex:0 0 auto), never asked for the tabs' room */
+    return L.every(t => t.hasAttribute('data-tabs-more') || t.getBoundingClientRect().width + 0.5 >= tabsContentW(t) + 2 * pad); };
   if (!row.offsetParent || fits()){ row._tabsSig = tabsSigOf(row); return; }
   const more = document.createElement('button');
   more.type = 'button'; more.className = 'pd-tab pd-tab-more'; more.setAttribute('data-tabs-more', '');
   more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
-  more.innerHTML = `<span class="pd-tab-w">${esc(i18t('tabs_more'))} ▾</span>`;
+  /* a drawn chevron, never a typed ▾ (DRAWN ICONS ONLY, compact-ladder-verify 8a) */
+  more.innerHTML = `<span class="pd-tab-w">${esc(i18t('tabs_more'))}</span>${icon('chevD', 'w-3 h-3')}`;
   const fold = document.createElement('span'); fold.className = 'tabs-fold'; fold.hidden = true;
   const L0 = tabs(); L0[L0.length - 1].after(more); more.after(fold);
   for (let guard = 0; guard < 12 && !fits(); guard++){
     const L = tabs().filter(t => t !== more);
-    const free = L.slice(1).filter(t => !t.classList.contains('on') && t.getAttribute('aria-selected') !== 'true');
+    /* never the open tab, the first, nor a face's way back (the Dossier beside Before you sign / Amend, data-pd-back) */
+    const free = L.slice(1).filter(t => !t.classList.contains('on') && t.getAttribute('aria-selected') !== 'true' && !t.hasAttribute('data-pd-back'));
     /* the tabs used least go first (TABS_FOLD_FIRST: the Editor, then the Plan), then from the row's end */
     const cand = TABS_FOLD_FIRST.map(sel => free.find(t => t.matches(sel))).find(Boolean) || free.reverse()[0];
     if (!cand) break;

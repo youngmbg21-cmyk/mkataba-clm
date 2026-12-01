@@ -24224,3 +24224,11 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 
 ## Built (1 Dec 2026, owner: "the buttons are never squeezed … why doesn't HaTi have that?" — "Yes, build it and merge")
 - Fixed: the Dossier's tab row (and the editor's copy) pressed five tabs into a narrow panel (about 62px each, words touching) — the row had a rule to share the width but none for when it ran out. Each tab now keeps comfortable room; what does not fit folds into "More ▾" (Editor and Plan first, never the open tab nor the first), its menu presses the tab itself, and a wider panel brings them back in their own order. f1387; f1224 re-pointed.
+
+## Fixed (1 Dec 2026, merging new-changes check G4 over #1174 "Tabs never squeeze")
+- Fixed: the "More" button took an equal tab's share of the Dossier's tab row, so at the owner's own screens it pushed Redlines (and Clauses beside the Redlines face) into More too, not only the Editor and the Plan. Root cause: More wore the tabs' equal-width rule. It now takes only its own words' width, and is never asked for a tab's comfortable room.
+- Fixed: beside Before you sign (and Amend) the row could fold the Dossier tab — the face's one way back — into More, leaving the way back hidden. The way back is now never folded, like the open tab and the first.
+- Fixed: "More" drew a typed ▾ where HaTi draws its chevron icon (compact-ladder-verify 8a). It now carries the drawn chevron.
+- Fixed: f977 — #1174's new style rules (the fold, More, its menu) did not wait on the new look's switch (html.lg-new), as every HARMONY rule must.
+- Fixed: browser checks that read the tab row (home-paper-clauses 3a/3b, piles-as-drawn 1a, home-first 3a0, dossier-and-amend-ls 1i, four-decisions Q2) or pressed a tab (glitch-fixes, home-first) re-pointed to #1174's rule: a folded tab is still the row's, read in the order the row was drawn, and pressed through More as a person does.
+- Fixed: new-person-grants 3a still counted four admin sentences after deb620e74 added the sixth grant (a copy of your data); re-pointed to five, with the copy tick asserted for a Viewer and an Editor and absent for an Admin.
