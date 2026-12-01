@@ -20234,7 +20234,11 @@ function redlineChangeCardsHtml(c, opts = {}){
 
              IT SURVIVES AS THE ANSWER FOR EVERY SEAT THE BUTTONS DO NOT
              REACH, which is why it is a branch and not a deletion. */}
-      ${acts || `<span>${opts.noAi
+      ${acts || `<span>${opts.noAi && opts.noPaperPencil
+        /* THEIR PAGE HAS NO PENCIL ON THE PAPER (beta test, 1 Dec 2026: this line sent the other side looking for a
+           button that is never drawn there) — it says the way in they have: the Propose a change door */
+        ? _ne(i18t('ng_empty_how_theirs'))
+        : opts.noAi
         ? `Press the <b>&#9998; ${i18t('ng_cp_edit')}</b> button on any clause to open its panel, then <b>&#43;</b> to propose new wording.`
         : `Press the <b>&#9998; ${i18t('ng_cp_edit')}</b> button on any clause to open its panel — <b>&#43;</b> starts a draft, and highlighting a passage offers <b>&#10024; Jambo</b>.`} ${i18t('ng_each_ask_lands')}</span>`}
       ${settled ? `<span>${settled} change${settled === 1 ? ' has' : 's have'} already been decided — ${settled === 1 ? 'it is' : 'they are'} in the document and the round history, not here.</span>` : ''}

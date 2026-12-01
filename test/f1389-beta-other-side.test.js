@@ -88,3 +88,16 @@ describe('f1389 — the other side can answer', () => {
     assert.equal(v.win.i18t('pol_open_redlines'), 'Read the contract and answer');
   });
 });
+
+describe('f1389 — the empty column says the way in they really have', () => {
+  test('no pencil on their paper, so no sentence sends them to one', () => {
+    const p = buildPortal();
+    const payload = sharePayloadFor(p, contract({ changes: [] }));
+    payload.purpose = 'negotiate'; payload.purposeChosen = 'negotiate';
+    p.win.renderSharePortal(payload, { token: 't', share: { recipientName: 'Erik Kiprop' } });
+    const txt = (p.win.document.querySelector('#pt-nego .rl-cards-empty') || {}).textContent || '';
+    assert.ok(txt, 'the empty column is drawn');
+    assert.doesNotMatch(txt, /button on any clause/, 'no pencil that is never drawn');
+    assert.match(txt, /Propose a change/);
+  });
+});
