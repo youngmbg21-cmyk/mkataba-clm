@@ -79,6 +79,7 @@ import './flowmap.js';         // THE FLOW MAP as data: every page, its stage, i
 import './handbook.js';        // THE HANDBOOK: the instruction book as data, one chapter per thing a person can do (owner, 26 Oct 2026)
 import './navmap.js';          // navigable by typing: the things inside the places, read and landed (22 Oct 2026)
 import './teach.js';           // Jambo the instructor: "I'm new" said by the person turns teaching on (owner, 23 Nov 2026)
+import './pricerise.js';       // a price rise read off the paper becomes a duty, warned before it takes effect (owner, 1 Dec 2026)
 import './views/calendar.js';
 import './views/mynotes.js';
 import './views/notebook.js';   // the Notebook: documents Jambo may quote (owner's pick, 23 Nov 2026)
@@ -3100,6 +3101,8 @@ function buildAlerts(){
   if(window.openObligations && window.obligationRemindsMe){
     const byId=new Map(cs.map(c=>[c.id,c]));
     let obs=[]; try{ obs=openObligations(7)||[]; }catch(_){ obs=[]; }
+    /* A PRICE RISE IS SAID EARLIER (owner, 1 Dec 2026; js/pricerise.js): a confirmed price duty joins from PRICE_WARN_DAYS ahead */
+    try{ if(window.PRICE_WARN_DAYS) obs=obs.concat((openObligations(window.PRICE_WARN_DAYS)||[]).filter(o=>o&&o.origin==='price'&&o.days!=null&&o.days>7)); }catch(_){}
     obs.forEach(o=>{
       if(o.days==null) return;
       const c=byId.get(o.cid); if(!c) return;

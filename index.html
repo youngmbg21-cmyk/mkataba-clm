@@ -24528,6 +24528,28 @@
   html.lg-new .nd-st-dot.is-jambo{background:var(--st-violet-dot)}
   html.lg-new .nd-st{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:var(--t-micro);font-weight:var(--w-label);white-space:nowrap;background:var(--st-amber-bg);color:var(--st-amber-fg)}
   html.lg-new .nd-st.is-late{background:var(--st-ruby-bg);color:var(--st-ruby-fg)}
+  /* A PRICE RISE IS WARNED BEFORE IT TAKES EFFECT (owner, 1 Dec 2026, the Legora + Stripe way): its badge, the marked
+     words of the paper, its two acts in the row, the chosen row light green, and the panel's card beside the Board */
+  html.lg-new .nd-st.is-pr-object{background:var(--st-amber-bg);color:var(--st-amber-fg)}
+  html.lg-new .nd-st.is-pr-in{background:var(--st-steel-bg);color:var(--st-steel-fg)}
+  .nd-pr-mark{background:var(--st-amber-bg);color:var(--st-amber-fg);font-weight:var(--w-strong);border-radius:3px;padding:0 3px}
+  .nd-pr-acts{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+  .nd-pr-acts > i{font-style:normal;color:var(--color-quiet)}
+  .nd-br.is-price.is-chosen{background:var(--row-chosen)}
+  .nd-br.is-price:not(.is-chosen):hover{background:var(--row-hover)}
+  .nd-pr-panel{display:flex;flex-direction:column;gap:12px;padding:8px 16px 16px}
+  .nd-pr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  .nd-pr-top b{font-weight:var(--w-strong);min-width:0}
+  .nd-pr-quote{border-left:2px solid var(--accent-ink);padding-left:10px;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
+  .nd-pr-quote q{quotes:"\201C" "\201D"}
+  .nd-pr-tl{list-style:none;margin:0;padding:0}
+  .nd-pr-tl li{display:flex;gap:10px;font-size:13px;line-height:1.5;padding:4px 0;position:relative}
+  .nd-pr-tl li:not(:last-child)::before{content:"";position:absolute;left:5px;top:18px;bottom:-6px;width:1px;background:var(--color-neutral-300)}
+  .nd-pr-tl i{flex:none;width:11px;height:11px;margin-top:4px;border-radius:50%;background:var(--surface-3);border:2px solid var(--color-neutral-300);position:relative}
+  .nd-pr-tl i.done{background:var(--accent-ink);border-color:var(--accent-ink)}
+  .nd-pr-tl i.now{background:var(--st-amber-dot);border-color:var(--st-amber-dot)}
+  .nd-pr-tl b{font-weight:var(--w-strong)}
+  .nd-pr-btns{display:flex;gap:8px;flex-wrap:wrap}
   html.lg-new .nd-st.is-jambo{background:var(--st-violet-bg);color:var(--st-violet-fg)}
   html.lg-new .nd-what-w{display:flex;flex-direction:column;min-width:0;gap:1px}
   html.lg-new .nd-what-w b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

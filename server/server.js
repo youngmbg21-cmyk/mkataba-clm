@@ -21,6 +21,7 @@ const { shareMailOf, shareMailNameOf, signerTurnMailOf, shareRoundOf, shareAnswe
 /* THE CHASE (round 23's gaps, 18 Oct 2026): the reminder the Counter's Look draws, written once */
 const { chaseMailOf, chaseDayWords } = require('../js/sharemail.js');
 const { linkAskMailOf } = require('../js/sharemail.js');
+const { PRICE_WARN_DAYS } = require('../js/pricerise.js');   // a price rise is reminded PRICE_WARN_DAYS ahead (owner, 1 Dec 2026)
 const { smTextLetterHtml, reminderMailOf, codeMailOf } = require('../js/sharemail.js');
 const { passMailOf, PASS_NOTE_MAX } = require('../js/sharemail.js');
 /* WHERE THE DEAL STANDS, AS DRAWN: the page's one reading, shared with the owner's tab (js/dealstands.js) */
@@ -27959,6 +27960,8 @@ async function runReminders() {
               + `\n\n${tFor(L, 'mail_ob_open')}\n${link}\n\n${tFor(L, 'mail_automated_notice')}`,
           };
         };
+        /* A PRICE RISE IS SAID EARLIER (owner, 1 Dec 2026; js/pricerise.js): PRICE_WARN_DAYS ahead, once */
+        if (o.origin === 'price' && od === PRICE_WARN_DAYS) fireTo(`${c.id}:ob:${okey}:price`, [who.email], oMail('price'), `price rise ahead: ${c.name}`, () => obRemindLog(c.id, okey, 'soon', who.name, 'ours'));
         if (od === 7) fireTo(`${c.id}:ob:${okey}:soon`, [who.email], oMail('soon'), `obligation soon: ${c.name}`, () => obRemindLog(c.id, okey, 'soon', who.name, 'ours'));
         if (od === 0) fireTo(`${c.id}:ob:${okey}:today`, [who.email], oMail('today'), `obligation today: ${c.name}`, () => {
           /* a duty of yours due today is urgent on the phone (round 4), riding the mail's own dedupe — once it went */

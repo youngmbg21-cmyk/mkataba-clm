@@ -1700,6 +1700,8 @@ function hbBoardHelloHtml(){
   if (!hbBoardHelloOn()) return '';
   /* THE BOARD'S REMOTE (owner, 27 Nov 2026): while 🎛️ is pressed the whole panel is the remote */
   if (hbRemoteOn()) return hbRemoteHtml();
+  /* A PRICE RISE CHOSEN ON THE PRICE RISES CHIP (owner, 1 Dec 2026, as drawn): the panel reads that row */
+  { let pr = ''; try { pr = typeof window.ndPricePanelHtml === 'function' ? window.ndPricePanelHtml() : ''; } catch (_){ pr = ''; } if (pr) return pr; }
   /* BRAIN WELCOME (owner picked it, 13 Nov 2026: "the jambo panel here should be more front page jambo … it is part
      of the page that welcomes you to hati"; replaces the 26 Oct Overview's head and facts on the Board only): the
      Explorer's own brain, small and moving (igMiniBrainHtml), then Jambo's one line, the three numbers of the day
