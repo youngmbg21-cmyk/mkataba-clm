@@ -25,6 +25,7 @@ describe('f1390 — our own staff', () => {
     assert.equal(w.shareSentLabel({ ch: 'link', mailed: false }), 'Link copied ✓');
     assert.equal(w.shareSentLabel({ ch: 'whatsapp', mailed: false }), 'Opened in WhatsApp ✓');
     assert.equal(w.shareSentLabel({ ch: 'email', mailed: false, held: true }), 'Updated on their link · not emailed');
+    assert.match(strip(R('js/core.js')), /held:!!\(held\|\|r\.heldForTurn\)/, 'a sign link waiting for their turn is not "Sent" either');
     const body = strip(R('js/core.js'));
     assert.doesNotMatch(body, /lbl\.textContent='Sent ✓'/, 'no button writes the bare words any more');
   });
@@ -44,6 +45,16 @@ describe('f1390 — our own staff', () => {
     await new Promise(r => setTimeout(r, 10));
     assert.ok(calls.some(c => c[0] === 'password/change'), 'Enter set the password');
     assert.ok(toasts.some(t => t[1] === 'ok' && /all set/.test(t[0])), 'and "you\'re all set" is shown, with its kind');
+    /* one change at a time: a second Enter while it is under way sends nothing more */
+    const before = calls.length;
+    w.api = () => new Promise(() => {});
+    w.renderMustChangePassword();
+    for (const id of ['cp-current', 'cp-new', 'cp-again']) d.getElementById(id).value = 'graces-own-pass-7';
+    const ev = () => d.getElementById('cp-again').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    let n = 0; w.api = () => { n++; return new Promise(() => {}); };
+    ev(); ev();
+    assert.equal(n, 1, 'Enter twice sends one change');
+    assert.ok(calls.length >= before);
   });
   test('G3: Contracts carries Upload beside New agreement, for who may edit; the walkthrough points at it', () => {
     const REG = strip(R('js/views/register.js'));
@@ -73,6 +84,8 @@ describe('f1390 — our own staff', () => {
     assert.equal(u.nav && u.nav.k, 'duty');
     assert.equal(u.nav.oid, 'ob-dep');
     assert.equal(w.caLeavesFor('make this clause mutual', 'editor'), null, 'an ask about the clause still stays');
+    assert.equal(w.caLeavesFor('change the deposit payment to Kabras to 30 days', 'editor'), null, 'an edit that names the duty\'s words stays');
+    assert.equal(w.caLeavesFor('add that either party may request an audit', 'editor'), null, 'the word request alone stays');
   });
   test('J2: a clause named in an answer keeps its link; a door onto the whole contract is still the citation\'s', () => {
     const S = strip(R('server/server.js'));

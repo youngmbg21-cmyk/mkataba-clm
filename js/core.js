@@ -2667,6 +2667,8 @@ function renderMustChangePassword(){
         <p id="cp-err" class="hidden" style="text-align:center;font-size:var(--t-meta);color:var(--st-ruby-dot);margin-top:var(--s-3);"></p>
       </div></div>`;
   document.getElementById('cp-go').addEventListener('click',async()=>{
+    const go=document.getElementById('cp-go');
+    if(go.disabled) return;   // one change at a time: a second Enter or press never sends it twice
     const cur=document.getElementById('cp-current').value;
     const nw=document.getElementById('cp-new').value;
     const again=document.getElementById('cp-again').value;
@@ -2674,6 +2676,7 @@ function renderMustChangePassword(){
     const fail=m=>{ err.textContent=m; err.classList.remove('hidden'); };
     if(nw.length<8) return fail(i18t('co_password_too_short'));
     if(nw!==again) return fail(i18t('co_passwords_differ'));
+    go.disabled=true;
     try{
       await api('password/change','POST',{ current:cur, password:nw });
       if(REMOTE&&REMOTE.me&&REMOTE.me.prefs) delete REMOTE.me.prefs.mustChangePassword;
@@ -2681,11 +2684,11 @@ function renderMustChangePassword(){
          always written but a bare toast prints nothing (TOAST_KINDS): it now carries its kind. */
       toast(i18t('co_password_changed'),'ok');
       window._cnSignedIn=true; startApp();
-    }catch(e){ fail(e.message); }
+    }catch(e){ go.disabled=false; fail(e.message); }
   });
   /* ENTER SETS IT, as Enter signs in on the sign-in screen (beta test, 1 Dec 2026: Enter after the new password did
      nothing) */
-  authRoot.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('cp-go').click(); } }));
+  authRoot.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); document.getElementById('cp-go').click(); } }));
 }
 function startApp(){
   /* Armed once, on the body, before anything is painted: the wire is
@@ -6586,7 +6589,7 @@ function shareMailOpen(N){
   const link=/^https?:\/\//.test(N.url||'') ? N.url : '';
   const subj=encodeURIComponent(N.subject||'');
   const body=encodeURIComponent(link ? i18t('sh_ns_mail_body', { link }) : '');
-  try{ window.location.href=`mailto:${encodeURIComponent(N.email)}?subject=${subj}&body=${body}`; }catch(_){}
+  try{ window.location.href=`mailto:${encodeURI(String(N.email).trim())}?subject=${subj}&body=${body}`; }catch(_){}
 }
 function shareVerdictPaint(c, st){
   const v=document.getElementById('sh-lt-verdict'); if(!v || !c) return;
@@ -10219,7 +10222,7 @@ async function openShareModal(c, opts={}){
         /* "Copy the link" copies it: the link channel puts the made link in the reader's hands (Round 3) */
         if(ch==='link'&&r.link){ try{ await navigator.clipboard.writeText(r.link); }catch(_){} }
         /* what the confirmation after Send says (round 11's gaps, second pass) */
-        _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt), held:!!held };
+        _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt), held:!!(held||r.heldForTurn) };
         /* a new link's line is the route's own, word for word, so History holds one line a send (R9-1) */
         await handOver((!reuse && r.trailLine) ? r.trailLine.detail
           : `${reuse?`Published to ${rcptLabel}'s existing link`:`Sent to ${rcptLabel}`}${addr} via ${ch==='link'?'link':ch}${purposeSel==='sign'?' (signing link)':''}${msg?' with a message':''}`);

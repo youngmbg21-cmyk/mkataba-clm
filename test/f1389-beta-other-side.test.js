@@ -101,3 +101,41 @@ describe('f1389 — the empty column says the way in they really have', () => {
     assert.match(txt, /Propose a change/);
   });
 });
+
+describe('f1389 — the reviewer\'s points (1 Dec 2026)', () => {
+  test('pointing at a clause on the way up to Edit does not change the clause Edit opens', () => {
+    const v = theirPage();
+    const secs = v.$$('#pt-nego #rl-doc [data-clause]:not([data-clause="front"])').map(s => s.getAttribute('data-clause'));
+    let opened = null; v.$('#pt-nego')._rlOpenEditor = id => { opened = id; return true; };
+    v.win.portalReaderClauseSet(secs[secs.length - 1]);
+    v.$(`#pt-nego #rl-doc [data-clause="${secs[0]}"]`).dispatchEvent(new v.win.Event('mouseover', { bubbles: true }));
+    v.win.portalOpenEditor();
+    assert.equal(opened, secs[secs.length - 1], 'still the clause they pressed');
+  });
+  test('a note arriving swaps the panel head only: a message being typed stays', () => {
+    const v = theirPage();
+    const side = v.$('#pol-side');
+    assert.ok(side && side.querySelector('.pol-side-hd'), 'the panel head is drawn on Redlines');
+    const typing = v.d.createElement('textarea'); typing.id = 'bt-typing'; typing.value = 'when can we sign?';
+    side.appendChild(typing);
+    v.win.portalOutHeadRefresh();
+    assert.equal((v.$('#bt-typing') || {}).value, 'when can we sign?');
+  });
+  test('Ask {org} a question writes in the room {org} reads, even after their team room was chosen', () => {
+    const v = theirPage();
+    const c = contract();
+    const rooms = v.win.negoNoteRoomList(c, { theirTeam: true }, 'counterparty');
+    const mine = rooms.find(r => !r.external), ext = rooms.find(r => r.external);
+    assert.ok(mine && ext, 'two rooms on their seat');
+    v.win.rlNpSetRoom(mine.key);
+    v.d.body.insertAdjacentHTML('beforeend', '<button id="pol-ask" type="button">Ask</button>');
+    v.$('#pol-ask').dispatchEvent(new v.win.Event('click', { bubbles: true }));
+    assert.equal(v.win.rlNpRoomNow(c, { theirTeam: true }, 'counterparty'), ext.key);
+  });
+  test('a signing link lands on Signing', () => {
+    const p = buildPortal();
+    const payload = sharePayloadFor(p, contract());
+    payload.purpose = 'sign'; payload.purposeChosen = 'sign';
+    assert.equal(p.win.portalLandingTab(payload), 'signing');
+  });
+});

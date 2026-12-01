@@ -2318,7 +2318,7 @@ async function portalLiveTake(){
   if(window.liveRepaintNotes&&_ptNotes&&_ptNotes.c) liveRepaintNotes(_ptNotes.c.id);
   try{ if(_ptNotes&&_ptNotes.c) portalPaintAlerts(_ptNotes.c, _ptNotes.p); }catch(_){}
   /* the panel head's Notes count, as after their own post (portalNotesAfterPost) */
-  try{ if(_polCtx&&portalOutOn()) portalOutPaintSide(_polCtx.c,_polCtx.p); }catch(_){}
+  portalOutHeadRefresh();
 }
 function portalLiveStart(token, d){
   if(!token||(d&&(d.adviser||d.readOnly))) return;
@@ -2369,8 +2369,18 @@ function portalNotesAfterPost(){
   try{ if(x&&x.c&&host&&window.rlPaintNoteMarks) rlPaintNoteMarks(host, x.c, portalNotesOpts()); }catch(_){}
   /* THE COUNT FOLLOWS THE NOTE (beta test, 1 Dec 2026: "Notes 0" stayed after a note was sent): the panel head and the
      bell are redrawn from the messages just taken */
-  try{ if(_polCtx&&portalOutOn()) portalOutPaintSide(_polCtx.c,_polCtx.p); }catch(_){}
+  portalOutHeadRefresh();
   try{ if(x&&x.c) portalPaintAlerts(x.c,x.p); }catch(_){}
+}
+/* the panel head alone (Changes · Notes with their counts), swapped in place: never the panel under it, so a message
+   being typed, a fold or a scroll stays as it was (A REDRAW KEEPS YOUR PLACE AND YOUR WORDS) */
+function portalOutHeadRefresh(){
+  try{
+    if(!_polCtx||!portalOutOn()) return;
+    const hd=document.querySelector('#pol-side .pol-side-hd'); if(!hd) return;
+    const box=document.createElement('div'); box.innerHTML=portalOutHeadHtml(_polCtx.c);
+    const fresh=box.querySelector('.pol-side-hd'); if(fresh && fresh.outerHTML!==hd.outerHTML) hd.replaceWith(fresh);
+  }catch(_){}
 }
 /* ---- THE BOX AT THE FOOT OF THEIR CHANGES (owner picked "The Legora Way" for the other side's page,
    24 Oct 2026) ----
@@ -4202,7 +4212,7 @@ function portalLandingTab(p){
      "Open the redlines" had to be guessed as "read the contract"). The first visit, and a visit with something new from
      us, open on Redlines — the paper with our changes marked; Where we are stays one tab away. A link that can only be
      read still opens on Where we are. */
-  const land=portalReadOnly()?'where':'redlines';
+  const land=portalReadOnly()?'where':(p&&p.purpose==='sign')?'signing':'redlines';
   if(!st) return land;
   if(st.sig!==portalNewsSig(p)) return land;
   return PT_TABS.includes(st.tab)?st.tab:'redlines';
@@ -5225,7 +5235,8 @@ function portalOutFootHtml(c, p){
   /* SEND BACK SAYS WHY IT WAITS (beta test, 1 Dec 2026: "Send back · 0 of 1" looked ready, did nothing and said nothing).
      Until there is something to send, the line beside it names what is owed first, and the button keeps its place but
      wears the grey of a waiting button: a press takes the reader to that change (portalOutSendWhy). */
-  const why = can || portalReadOnly() ? '' : portalOutSendWhy(c, org);
+  const busy = !!(box && box.disabled && box.dataset && box.dataset.busy) || !!(document.querySelector('#pol-send-go[disabled]'));
+  const why = can || busy || portalReadOnly() ? '' : portalOutSendWhy(c, org);
   /* ASK {ORG} A QUESTION (owner's yes, 1 Dec 2026): the other side has no Jambo; this opens the Notes they already have, on
      the room {org} reads (portalOpenNotes → rlNpRoomNow), never a second way to send. */
   const ask = !portalReadOnly() && PORTAL_OPTS && PORTAL_OPTS.token && !PORTAL_OPTS.superseded;
@@ -5403,7 +5414,12 @@ if (typeof document !== 'undefined' && !document._polWired){
       if (card){ if (portalOutFace() !== 'red'){ _polFace = 'red'; if (_polCtx) portalOutPaint(_polCtx.c, _polCtx.p); }
         card.click(); try { card.scrollIntoView({ block: 'nearest' }); } catch (_){} }
       return; }
-    if (t.closest('#pol-ask')){ ev.preventDefault(); portalOpenNotes({}); return; }
+    if (t.closest('#pol-ask')){ ev.preventDefault();
+      /* the question goes to {org}: their shared room, whatever room was last chosen; Alerts make way (portalPanelTab) */
+      try { const x = _polCtx && _polCtx.c; const ext = x && window.negoNoteRoomList ? negoNoteRoomList(x, portalNotesOpts(), 'counterparty').find(r => r.external) : null;
+        if (ext && window.rlNpSetRoom) rlNpSetRoom(ext.key); } catch (_){}
+      if (typeof portalPanelTab === 'function') portalPanelTab('notes'); else portalOpenNotes({});
+      return; }
     if (t.closest('#pol-send[aria-disabled="true"]')){ ev.preventDefault();
       const left = _polCtx ? portalOutAsks(_polCtx.c).filter(x => !portalOutDecided(x)) : [];
       if (left.length){ if (portalOutFace() !== 'red'){ _polFace = 'red'; portalOutPaint(_polCtx.c, _polCtx.p); } portalGoToChange(left[0].id); }
@@ -5428,7 +5444,9 @@ if (typeof document !== 'undefined' && !document._polWired){
     const t = ev.target; if (!t || !t.closest || !portalOutOn()) return;
     if (t.closest('.pol-propose')) return;
     const sec = t.closest('#pt-nego .rl-zoom > .rl-paper section[data-clause]');
-    if (sec){ portalReaderClauseSet(sec.getAttribute('data-clause')); portalOutPropose(sec); }
+    /* pointing moves the door only: the reader's clause is what they press or highlight, never what the pointer crossed
+       on its way up to Edit */
+    if (sec) portalOutPropose(sec);
   });
   document.addEventListener('pointerdown', ev => {
     const t = ev.target; if (!t || !t.closest) return;
@@ -7246,6 +7264,6 @@ function portalGoneNlWire(opts){
       if (typeof toast === 'function') toast(i18t('pnl_asked_toast'), 'ok'); }
     catch(e){ b.disabled = false; if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); } });
 }
-Object.assign(window,{portalOutSendWhy,portalReaderClause,portalReaderClauseSet,portalNotesReadSend,portalReact,portalLiveTake,portalLiveStart,portalOutShort,portalOutWhereHtml,portalOutWhereSideHtml,portalOutSignHtml,portalOutSignSideHtml,portalOutSignSteps,portalOutAlertsHtml,portalOutPaintSide,portalOutHistExtra,portalOutReadHtml,portalOutCardMore,portalOutNotesN,portalWasNow,portalWasNowHtml,portalPanelTabsHtml,portalPanelTab,portalShortDay,portalGoneNlHtml,portalGoneNlWire,portalOutOn,portalOutAsks,portalOutBarHtml,portalOutSideHtml,portalOutFootHtml,portalOutPaintNotes,portalOutPaint,portalOutFace,portalOutHeadHtml,portalOutSyncLink,portalOutPropose,portalOutSendHtml,portalOutHistoryHtml,portalWriteFootHtml,portalWriteSend,portalAskDiffers,portalOpenAsks,portalMyPartyName,portalWithNames,portalTurnWait,portalSignHold,portalSignedHere,portalSignedRecord,portalReceiptHtml,portalLiveSignatures,portalPaintSignMarks,portalCodeScreen,portalTicket,portalTicketPut,portalMaskAddress,portalSigningStarted,portalSigningOrderHtml,portalSendLines,portalSendCheck,portalTurn,portalSignPaneHtml,portalExportPdf,portalExportWord,portalAskReason,portalSetTab,portalTabsHtml,portalWhereHtml,portalHistoryScreen,portalDayWords,portalNewsSig,portalLandingTab,portalHandedOver,portalDeliveryState,portalReadySpent,portalAlerts,portalOpenNotes,portalNotesClose,portalNotesPaint,portalNotesShellHtml,portalNegoComment,portalNoteDone,portalSeatNoticesHtml,portalBellHtml,portalAlertsShellHtml,portalAlertsBodyHtml,
+Object.assign(window,{portalOutHeadRefresh,portalOutSendWhy,portalReaderClause,portalReaderClauseSet,portalNotesReadSend,portalReact,portalLiveTake,portalLiveStart,portalOutShort,portalOutWhereHtml,portalOutWhereSideHtml,portalOutSignHtml,portalOutSignSideHtml,portalOutSignSteps,portalOutAlertsHtml,portalOutPaintSide,portalOutHistExtra,portalOutReadHtml,portalOutCardMore,portalOutNotesN,portalWasNow,portalWasNowHtml,portalPanelTabsHtml,portalPanelTab,portalShortDay,portalGoneNlHtml,portalGoneNlWire,portalOutOn,portalOutAsks,portalOutBarHtml,portalOutSideHtml,portalOutFootHtml,portalOutPaintNotes,portalOutPaint,portalOutFace,portalOutHeadHtml,portalOutSyncLink,portalOutPropose,portalOutSendHtml,portalOutHistoryHtml,portalWriteFootHtml,portalWriteSend,portalAskDiffers,portalOpenAsks,portalMyPartyName,portalWithNames,portalTurnWait,portalSignHold,portalSignedHere,portalSignedRecord,portalReceiptHtml,portalLiveSignatures,portalPaintSignMarks,portalCodeScreen,portalTicket,portalTicketPut,portalMaskAddress,portalSigningStarted,portalSigningOrderHtml,portalSendLines,portalSendCheck,portalTurn,portalSignPaneHtml,portalExportPdf,portalExportWord,portalAskReason,portalSetTab,portalTabsHtml,portalWhereHtml,portalHistoryScreen,portalDayWords,portalNewsSig,portalLandingTab,portalHandedOver,portalDeliveryState,portalReadySpent,portalAlerts,portalOpenNotes,portalNotesClose,portalNotesPaint,portalNotesShellHtml,portalNegoComment,portalNoteDone,portalSeatNoticesHtml,portalBellHtml,portalAlertsShellHtml,portalAlertsBodyHtml,
   portalAlertsOpen,portalAlertsClose,portalPaintAlerts,wirePortalAlerts,portalAlertsStyle,
   portalGoToChange,portalPressSend,PT_READ_KEY,ptReadMap,ptRevisionKey,ptRevisionRead,ptSetRevisionRead,portalHideRevisedBanner,portalShowRevisedBanner,portalWireRevisedBanner,portalRevisedBanner,portalChangedText,openPortalCompare,PORTAL_POLL_MS,portalRenderOpts,portalSignature,portalBusy,portalPollDecide,portalUpdatedNoticeHtml,portalShowUpdatedNotice,portalRefreshNow,portalStartPolling,portalStopPolling,portalExecuted,portalReadOnly,printExecutionBlock,printIsHatiExecuted,portalChangeSummaryHtml,portalNegoHtml,portalNegoContract,portalNegoFootHtml,wirePortalNego,wirePortalNegoFoot,PORTAL_OPTS,portalSignUnverified,portalDiscussHtml,wirePortalDiscuss,portalDiscussTopics,portalClauseNotes,portalClauseUnits,portalClauseText,portalClauseEditorHtml,wirePortalClauseEditor,portalProposedText,portalThreadHtml,portalOpenPointsHtml,exportPDF,exportSignPagesHtml,metrics,uploadedTextForPrint,portalEntry,portalRespond,portalStartOtp,portalVerifyAndSign,refreshStats,renderSharePortal,renderShareDormant,renderShareViewer,renderShareHistory,portalViewerRedlineHtml,renderShareWorkbench,portalIssuedForSigning,portalCanDerive,portalDeriveView,openDerivedLinkDialog,portalReadingBtnsHtml,portalEnsureResponderName,portalEditHtml,portalOpenEditor});
