@@ -42126,3 +42126,11 @@ step's name, the picture as large as the window, a strip of the chapter's steps 
 the one shown outlined in the accent, ‹ Previous · Next ›; Esc, × or a press outside close it, focus back where it was.
 Photographed at the three screens (the picture 1038 px wide, up from 190). Some Handbook pictures were taken small
 (2.2-1 is 560 px), so they stay a little soft until the pictures are retaken.
+
+## New-changes check G6, 1 Dec 2026 (the owner's decisions of 30 Nov, read again)
+- OBLIGATIONS: Explorer's panel line "N overdue" (`igOverviewFive`) was the one late count item 9 missed: it read the raw
+  date, so a held deal's duties and a chain's held-back step counted late. It now asks `obligationLateOf`. f1385.
+- THE TEMPLATES PAGE: the version history's Revert carried the old version's stream forward. For a member who is not an
+  admin, out of a private stream, the server refused the whole list save, and the page showed the move and the revert
+  anyway until a reload. The stream now stays (`tplStreamMoveShut` asked in `openTemplateVersions`), and the question
+  before the revert says why. f1385.

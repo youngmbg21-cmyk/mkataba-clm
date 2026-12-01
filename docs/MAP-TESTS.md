@@ -1458,3 +1458,7 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## STREAM ACCESS, PEOPLE, RE-FILING — handover
 - f1358: holdings and handover admin-only; a Viewer/self/nobody refused; the stream wall; a forged item ignored; trails; the sheet as drawn; Remove asks first.
+
+## New-changes check G6 (1 Dec 2026)
+- f1385: Explorer's panel leaves held deals' duties and held-back steps out of "N overdue" (OBLIGATIONS, item 9); a
+  member's Revert keeps a template in its private stream, an admin's brings the old stream back (THE TEMPLATES PAGE, item 2).

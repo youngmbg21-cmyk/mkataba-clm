@@ -24149,3 +24149,7 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## New-changes check G6 (1 Dec 2026) — the owner's decisions of 30 Nov, read again
+- Fixed: Explorer's side panel said "N overdue" counting the duties of a deal on hold (and a payment step still waiting on an earlier one); it now counts only duties that are really late, like every other late count. f1385.
+- Fixed: a member who is not an admin pressing Revert on a template in a private stream could move it out of that stream when the old version was filed elsewhere; the server refused the whole save, but the page showed the move and the revert anyway. Now the wording comes back, the template stays in its private stream, and the question says why. An admin's revert is unchanged. f1385.

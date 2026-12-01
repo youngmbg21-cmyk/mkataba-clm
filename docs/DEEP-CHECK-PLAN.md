@@ -1069,3 +1069,22 @@ WAITING FOR THE OWNER (left unfixed):
   · 3 (R21) Details form: under each box Jambo filled from the person's sentence, his quote of their own words in grey ("“starts on 1 December 2026”", cut at 80 with …), in place of "✓ Jambo: from your note"; the browser checks the quote is a piece of what was said, as the route does (`pd2FormQuoteOf`); no quote → the old line. Both books (`pd2_fmj_quote`). f1022 (3) re-pointed.
   · 6 (R13) Desk "Reading" notice only while the admin's desk rule is on — the computer (`deskNoticeHtml`) and the phone (`mDeskNoticeHtml`); the phone now asks the seat as the computer does (`deskHasSeat`: a named reviewer is not told to ask to join). f166 re-pointed (rule off: no band; on: the band, as before); browser banner-and-answer-top-verify 1 turns the rule on in the page.
   · 7 (R29 fresh eyes) Phone Home: a Needs-you row about no one contract (my note due, a request, the company's row, a look change to approve, the week ahead, a watch) is drawn read-only — no button, no door — with "Open on the computer" (`mNlLooseRowOf`, `m_nl_on_computer`); the sentence counts what is drawn; walls are ndRead's (a Viewer sees only their own note and watch). No new phone pages. Browser round8-phone-verify 3 presses a row with a door.
+
+## New-changes check, 1 Dec 2026
+
+### G6 — the owner's decisions built on 30 Nov 2026 (#1152, #1153, #1154)
+Promises checked: (2) only an admin moves a template out of a private stream, everyone named is told, the page greys the
+choice; (8) the admin's Jambo log keeps a turn's words that read the asker's private note or Mine document; (3) Jambo's
+quote under each box he filled; (4) the greeting's late / prepared counts open their list one for one; (5) the Contracts
+landing's number is the All list; (6) the desk "Reading" notice only with the rule on; (7) the phone's Home lists work
+about no one contract, read-only; (9) a held deal's duties read "On hold" and leave every late count.
+- G6-1 (Medium, fixed): Explorer's panel ("N overdue" under the ring of the drawn contracts, `igOverviewFive`) counted a
+  held deal's duties — and a payment chain's held-back step — as overdue by the raw date. Now `obligationLateOf`. f1385.
+- G6-2 (Medium, fixed): Revert on a saved template's version history copied the old version's value stream forward; for a
+  member who is not an admin a version filed elsewhere moved the template out of its private stream on the page, the
+  server refused the whole save (403), and the page kept a move and a revert that never happened. Now the wording comes
+  back and the stream stays, said in the question (`tpl_move_admin_only`). An admin's revert is unchanged. f1385.
+- Checked, nothing found: item 8 (every log writer and the one reader; no page reads the log), item 2's server routes
+  (PATCH, both list saves; version routes change no stream), items 3–7 against R13, R21, R25, R27, R29.
+- Not proved / not reachable: the Insights page's duties tab (`intelObligationsData`) also counts held deals' duties as
+  overdue, but the Insights page is gone (`setView('intel')` → Board) and that tab is not drawn anywhere; left alone.
