@@ -51,6 +51,15 @@ class Client {
   }
 }
 
+/* THE WORKSPACE'S DAY, OFF BY n (1 Dec 2026): the server counts every overnight day in the workspace's zone (AI_DAY_TZ,
+   Africa/Nairobi by default; srvDayOf, FE19-1) — a test that builds "due yesterday" on the host's own clock is a day out
+   every evening after 21:00 UTC (A TEST WHOSE ANSWER DEPENDS ON THE DAY IT RUNS). Noon-anchored, so a day is a day. */
+function wsDay(n = 0) {
+  const tz = process.env.AI_DAY_TZ || 'Africa/Nairobi';
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: tz });
+  const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
 /* ---------- the Anthropic stand-in ----------
    Records every request HaTi assembles and replies with a canned tool_use of
    whatever tool the request asked for, so the endpoint's own response-shaping
@@ -667,6 +676,6 @@ async function putFixture(h, client, contract) {
   if (contract && contract.status === 'Signed') return plantContract(h, client, contract);
   return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract, baseVersion: 0 } });
 }
-module.exports = { bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+module.exports = { wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

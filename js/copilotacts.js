@@ -1971,7 +1971,29 @@ function jamboPageWordOf(q){
   const a = { kind: 'go', place: p.k, cid: null, slash: false, state: 'ready', page: true };
   return (typeof caPlaceStd === 'function') ? caPlaceStd(a, t) : a;
 }
+/* ---- A DRAFTING SENTENCE OPENS THE FORM, IN EVERY BOX (owner, 1 Dec 2026: "should be able to type, draft a contract
+   with juno limited for 4 years worth 5M sek for transport management. It would then move me directly to" the New
+   agreement form; "the request sentence … from the jambo side panel and also the new agreement entry field on the
+   main page all acting the same") ----
+   Every box that hands typed words to the brain first (the Board's, a page's Jambo tab, the List inspector's, the
+   Calendar's, Settings', the ✦ window) asks this FIRST, through jamboPageGo: a sentence caIsDraftAsk reads as new
+   paper is read by the ONE reader the form's own box uses (caDraftAgain → caDraftRun → caDraftForm), never the brain,
+   which has no way to open the form and answered in words. A Viewer gets the one refusal with its way forward. */
+const JB_DRAFT_NOT = /^\s*(?:please\s+)?(?:make|gör)\s+(?:sure|certain|säker)\b/i;
+function jamboDraftAsk(q){
+  const t = String(q || '').trim();
+  if (!t || JB_DRAFT_NOT.test(t)) return false;
+  try { return typeof caIsDraftAsk === 'function' && caIsDraftAsk(t); } catch (_){ return false; }
+}
+function jamboDraftGo(q){
+  if (!jamboDraftAsk(q)) return false;
+  if (typeof canEdit === 'function' && !canEdit()){ if (typeof draftWallToast === 'function') draftWallToast(); return true; }
+  let a = null; try { a = caDraftAgain(q); } catch (_){ a = null; }
+  return !!a;
+}
 function jamboPageGo(q){
+  /* a drafting sentence opens the one form first (jamboDraftGo) */
+  if (jamboDraftGo(q)) return true;
   /* a phrase an admin taught moves like a page's name, free (round 8) */
   const a = jamboPageWordOf(q) || jamboLessonOf(q);
   if (!a){ const r = jamboRefGo(q); if (!r) jamboUnplacedNote(q); return r; }
@@ -4903,7 +4925,7 @@ function caHomeRun(q, a){
 Object.assign(window, { CA_GO_LEAD, CA_AND_JOIN, CA_AND_TAIL, CA_AND_PLACES, CA_AND_WORDS, CA_AND_NARROWS, CA_AND_SAY_MAX, caAndPlaceAt, caNarrowOf, caSayCut, caReadPlaceAnd, caReadGoPlace,
   caRefCanon, caRefNum, CA_FIND_PICKS, CA_FIND_TERMS_MAX, CA_FIND_NOUN, CA_FIND_MANY, CA_FIND_LEAD, CA_FIND_SKIP, caBookIndex, caFindTerms, caContractOf, CA_CONTRACT_ACTS, caContractActOf, CA_CONTRACT_FRAME, CA_CONTRACT_ASKS, CA_CONTRACT_BRING,
   caReadContract, caReadNarrowOnly, caUnderstand, caLeavesFor, caUnderstandSay, caGoNarrowed, caMapNarrow, caNarrowSay, caBriefKept, caBriefOpen, caPickCardHtml, caPickPress, caHomeRun });
-Object.assign(window, { JB_PAGE_PLACES, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
+Object.assign(window, { JB_PAGE_PLACES, JB_DRAFT_NOT, jamboDraftAsk, jamboDraftGo, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
   caEchoHtml, caPlaceGo, CA_TRAIL_MAX, caPlaceNow, caTrailPush, caTrailSeen, caTrailTop, caTrailLabel, caTrailBack, caBackRowHtml, caHomeFace, caHomeWall, caRoomTab, CA_GO, caGoSay, caGo, caGoRepaint,
   caPlaceRows, caPlaceRun, CA_CARD_WORDS, caIsCardWord, caTakesWords, caHandHome, caAskAnywhere, CA_SL_MAX, CA_SL_TALL, caSlRead, caSlPaint, caSlClose, caSlTake, caGoCardHtml, caGoPress, CA_CHIPS, CA_CHIPS_WALL, CA_CHIP_WALL_WORD, caChipLead });
 /* ANSWER WHERE YOU STAND (the imports trial): published after its definitions */

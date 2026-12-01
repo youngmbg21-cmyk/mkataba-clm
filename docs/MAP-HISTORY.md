@@ -42153,3 +42153,41 @@ Fresh reviewer, same day (G2-3): the finder's photo showed the group foot's "Red
 
 ## THE DOSSIER END TO END, L+S (four steps) — tabs never squeeze (1 Dec 2026)
 The owner compared his panel (wide, four tabs) with a colleague's (default 384px, five tabs at 62px): "the attached buttons in my page look fine but in his page they look squeezed" … "Why doesn't HaTi have that?" Measured: same code for every role; the difference was the panel width each browser keeps and the Plan tab on an unread contract. Built: tabsFitAll in jamboWaysQueue; TABS_FIT_PAD 10 (12 folded Redlines at the default width); TABS_FOLD_FIRST Editor, Plan. At 384px: Dossier · Clauses · Redlines · More (Plan, Editor); at 600px all five, in order.
+
+## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS — ONE SENTENCE, ONE PRESS (1 Dec 2026)
+The owner: "It seems we have too many clicks for Hati in some cases. As an example, If type in jambo, draft a contract
+for me, I want as minimal clicks as possible." A first proposal ("Jambo asks, you tap": What kind? · Who with? with a
+type-ahead · Create) was drawn four ways and refused: "no. should be able to type, draft a contract with juno limited for
+4 years worth 5M sek for transport management. It would then move me directly to" the New agreement form. Then: "jambo
+should already be highlighting or recommending which folder the contract should go to. If I do not have access to a
+logistics folder … jambo should state this and ask me to ask for admin permission"; "yes allow another stream, move it
+up" (Who else, "seems hidden"); "confirm that the request sentence will be prompted both from the jambo side panel and
+also the new agreement entry field … all acting the same". Drawn as "One sentence, one press" (four cases), yes'd.
+Measured on the way: the Board's box sent "draft a contract …" to the brain FIRST (igBoardTalkFirst; the brain has no
+door to the form and answered in words) — the root of the owner's "long answer". `jamboDraftGo` is asked first in
+`jamboPageGo`, the gate every AI-first box already asks. "5M sek" in a KES workspace is said, not put in (a deliberate
+rule: no rate guessed) — not a fault; Kenya's own words (KSh, Kshs, shillings) were never read: fixed. "transport" fits
+both Logistics (word family) and Transportation (start of word): both suggested, none picked, as the owner was shown.
+Item 3 ("the process does not guide you") — the owner: "item 3 has been addressed in item 1."
+
+## LOOKS: TOKENS, TYPE, BUTTONS, DIALOGS, POP-UPS — AN OWED BOX IS AMBER, EVERY BOX A HINT (1 Dec 2026)
+The owner: "the fields where they are empty should be in amber and that should apply across Hati and maybe grey words
+inside telling you what needs to go there." Option A picked ("only boxes needed for the next step"); drawn on four live
+screens (Fill in, Add duty, a contact, Add member), yes'd. REVERSES the 18 Oct 2026 answer (5) ("empty owed boxes stay
+empty with the amber wash — no 'e.g. …' example text"): f754 1c re-pointed. Measured: the Fill in page's amber was only
+ever drawn in the side panel's copy (#ig-dock); since it moved to the middle its one owed box was a plain line. Add duty's
+due date does NOT block Next (only the description does), so it stays white with a hint — drawn amber, built white, said.
+Count at the start: 112 typing boxes in 30 files with no hint words (test/hint-known.json, only shrinks).
+
+## THE SHELL — RAIL, BAR, PANELS — A SHORT ANSWER, THEN THE PRESSES (1 Dec 2026)
+The owner: "with jambo … if you type something, it just gives you a long answer when there should also be a press to just
+move you where you need to go or add solutions to press so you get the right answer." Yes to "three sentences, then Show
+more" and "always a button" (a "take me to" still moves at once). Drawn four ways + the owner's own case ("show me how to
+change the access for Jordan … which folders he can access": the admin's door Open Jordan's streams, the non-admin's Ask an
+admin); picked "The Legora + Stripe way". Built on goto's own door shape and check (aiGotoOf / navDoorOf), the existing
+"Take me there" link's keeper (jbGoKeep) and the one turn builder (jamboTurnHtml). The example label "Fill in MK-B2" in
+the rule tripped f1 (MK-B2 is the folder-B marker): the rule says MK-101.
+
+## Tests built on the host's own day (1 Dec 2026)
+FE19-1 (30 Nov) moved every overnight count to the workspace's day (Africa/Nairobi); f216, f667, f1105, f1316 and f1317
+still built "due yesterday" on the host's clock and were red every evening after 21:00 UTC (measured at 21:15 UTC).

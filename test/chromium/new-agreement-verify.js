@@ -282,7 +282,8 @@ const READ = () => {
     });
     check('8a the drafting screen offers it', !!ppl && ppl.w > 2,
       ppl ? ppl.sum : 'not drawn');
-    check('8b shut at rest — it is an offer, not a question', !!ppl && !ppl.open,
+    /* RE-POINTED 1 Dec 2026 (owner: "move it up" — Who else under the other company, one row with + Add someone, open) */
+    check('8b open at rest, one row under the other company', !!ppl && ppl.open,
       ppl ? (ppl.open ? 'open' : 'shut') : 'not drawn');
     const held = await page.evaluate(() => {
       const d = document.getElementById('na-people');

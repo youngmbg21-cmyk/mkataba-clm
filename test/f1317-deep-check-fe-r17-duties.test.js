@@ -14,7 +14,8 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_A, FOLDER_B, plantContract } = require('./helpers');
 
-const day = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/* RE-POINTED 1 Dec 2026: the workspace's day, as the reminder run counts it (wsDay) */
+const day = n => require('./helpers').wsDay(n);
 const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nInvoices are payable within thirty (30) days.';
 let h, W;
 const sent = () => h.mail.sent.map(m => ({ to: m.to, subject: m.subject, text: m.text }));
