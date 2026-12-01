@@ -15267,6 +15267,31 @@
   .teach-pic{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
   .teach-pic img{display:block;max-width:100%;max-height:120px;width:auto;height:auto;align-self:flex-start;border:1px solid var(--rule);border-radius:var(--radius)}
   .teach-pic figcaption{display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--color-quiet)}
+  /* THE PICTURE, BIG (owner's pick, 1 Dec 2026, the Stripe way): the small picture is a button with a magnifying glass;
+     pressed, a calm card over a dimmed page — badge and name, the picture, the chapter's steps in a strip, Previous · Next */
+  .teach-pic-zoom{position:relative;display:inline-flex;align-self:flex-start;padding:0;margin:0;border:0;background:none;cursor:zoom-in;max-width:100%}
+  .teach-pic-zoom .teach-pic-mag{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb, var(--color-text) 78%, transparent);color:var(--surface-3);opacity:0;transition:opacity .15s}
+  .teach-pic-zoom:hover .teach-pic-mag,.teach-pic-zoom:focus-visible .teach-pic-mag{opacity:1}
+  .tz-layer{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:color-mix(in srgb, var(--color-text) 35%, transparent)}
+  .tz-layer[hidden]{display:none}
+  .tz-card{width:min(1100px,100%);height:min(860px,100%);background:var(--surface-3);border-radius:14px;box-shadow:0 12px 40px color-mix(in srgb, var(--color-text) 22%, transparent);padding:18px 22px;display:flex;flex-direction:column;gap:12px;min-height:0}
+  .tz-head{display:flex;align-items:center;gap:10px;min-width:0}
+  .tz-title{font-weight:var(--w-strong);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .tz-x{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:var(--surface-2);font-size:18px;line-height:1;cursor:pointer;color:var(--color-text)}
+  .tz-pic{position:relative;flex:1;min-height:0;display:grid;place-items:center;border:1px solid var(--color-neutral-300);border-radius:10px;overflow:hidden;background:var(--surface-3)}
+  .tz-img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;display:block}
+  .tz-none{font-size:14px;color:var(--color-quiet);padding:24px;text-align:center}
+  .tz-foot{display:flex;align-items:center;gap:10px;min-width:0}
+  .tz-strip{display:flex;gap:10px;overflow-x:auto;min-width:0;padding:2px}
+  .tz-thumb{flex:none;width:120px;height:75px;border-radius:8px;border:1px solid var(--color-neutral-300);background:var(--surface-3);padding:0;overflow:hidden;cursor:pointer;display:grid;place-items:center;font:inherit;font-size:12px;color:var(--color-quiet)}
+  .tz-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .tz-thumb.is-empty{border-style:dashed;padding:6px;text-align:center}
+  .tz-thumb.is-on{border:2px solid var(--accent-ink)}
+  .tz-grow{flex:1}
+  .tz-prev,.tz-next{flex:none;height:32px;padding:0 14px;border-radius:999px;border:0;font:inherit;font-size:13.5px;font-weight:var(--w-strong);cursor:pointer;white-space:nowrap}
+  .tz-prev{background:var(--surface-2);color:var(--color-text)}
+  .tz-next{background:var(--accent-ink);color:var(--surface-3)}
+  .tz-prev[disabled],.tz-next[disabled]{opacity:.45;cursor:default}
   .igd-choices > .igd-ch-link{margin-left:auto;align-self:center}
   /* a short laptop (the owner's 1536×730): the card keeps its head and Next in view — three lines, a smaller picture */
   @media (max-height:760px){
