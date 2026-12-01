@@ -995,7 +995,11 @@ function _lnNameHit(el, names){
 }
 const LS_SYN = { draft: 'draft', drafting: 'draft', 'under review': 'under review', 'in review': 'under review', review: 'under review', signed: 'signed', executed: 'signed', declined: 'declined', closed: 'declined',
   ours: 'us', 'we owe': 'us', us: 'us', theirs: 'them', 'they owe': 'them', them: 'them', met: 'met', aligned: 'met', 'not met': 'dev', deviation: 'dev', missing: 'missing',
-  'needs you': 'need', 'worth a look': 'look', noted: 'note', 'live contracts': 'live', 'ending in 90 days': 'ending', 'past end date': 'past', 'duties overdue': 'overdue', 'waiting on you': 'us', 'your move': 'us' };
+  'needs you': 'need', 'worth a look': 'look', noted: 'note', 'live contracts': 'live', 'ending in 90 days': 'ending', 'past end date': 'past', 'duties overdue': 'overdue', 'waiting on you': 'us', 'your move': 'us',
+  /* the drafts' pictures (NC3-4): their English names to the part's own key, so a lit part is found in either book */
+  'ready to send': 'ready', 'missing details': 'missing', 'sitting over 60 days': 'sitting',
+  'no party': 'party', 'no other side': 'party', 'no other side named': 'party', 'no value': 'value', 'start date': 'start', 'no start date': 'start', 'blanks open': 'blanks',
+  '0–30 days': 'a0', '0-30 days': 'a0', '31–60 days': 'a1', '31-60 days': 'a1', '61–90 days': 'a2', '61-90 days': 'a2', 'over 90 days': 'a3' };
 /* lit names and revealed blocks are CLASSES on the standing board, so the change is a transition, never a rebuild */
 function lessonOpsApply(bd, ops, allOps){
   if (!bd) return;
@@ -1078,7 +1082,8 @@ function lessonActRun(L, i){
     const id = L.cid;
     if (a.door === 'sign' && typeof pdSignOpen === 'function'){ pdSignOpen(id); return true; }
     if (a.door === 'redline' && typeof openRedlineWorkbench === 'function'){ openRedlineWorkbench(id); return true; }
-    if (a.door === 'duties' && typeof dutiesOpen === 'function'){ dutiesOpen(id); return true; }
+    /* from Jambo's panel on any page: the one door "from another page" (dutiesGo: the paper first, then its Duties page; NC3-2) */
+    if (a.door === 'duties' && typeof dutiesGo === 'function'){ return dutiesGo(id) !== false; }
     if (typeof roomHomeLand === 'function'){ roomHomeLand(id, { open: true }); return true; }
     return false;
   }

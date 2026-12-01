@@ -3486,7 +3486,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       if (c._light && typeof window.ensureFull === 'function') try { await window.ensureFull(c); } catch (_){}
       window.openShareModal(c, { purpose: 'colleague', note: caCmdPrepText(c, caCmdPrepRead(c)) }); return;
     }
-    if (go === 'duties' && c){ if (typeof window.dutiesOpen === 'function') window.dutiesOpen(c.id); else if (typeof window.roomHomeLand === 'function') window.roomHomeLand(c.id, { open: true }); return; }
+    if (go === 'duties' && c){ if (typeof window.dutiesGo === 'function') window.dutiesGo(c.id); else if (typeof window.roomHomeLand === 'function') window.roomHomeLand(c.id, { open: true }); return; }
     if (go === 'ho-print' && c){
       const turn = b.closest('.ca-cmd-turn'), root = document.getElementById('print-root');
       if (!turn || !root) return;
