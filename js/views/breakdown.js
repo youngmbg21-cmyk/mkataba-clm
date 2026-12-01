@@ -934,7 +934,10 @@ function readOnceSteps(c){
   return [{ k: 'brief', done: tri('brief') }, { k: 'oblig', done: tri('oblig') }, { k: 'clauses', done: bdDone },
     { k: 'risk', done: tri('risk') }, { k: 'playbook', done: tri('playbook') || !!(live && live.playbook) }];
 }
-async function readOnce(c){
+/* READ AGAIN ON A PRESS (owner, 1 Dec 2026: "Yes, add Read again"): o.again reads the whole contract afresh — the
+   arrival reading (triageAndPaint's `again`, a person asking) and the clause read whatever is kept — one press, one read */
+async function readOnce(c, o){
+  const again = !!(o && o.again);
   if (!c) return null;
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)){ if (typeof toast === 'function') toast(i18t('viewer_reads_only'), 'warn'); return null; }
   const id = String(c.id); if (_ro.has(id)) return _ro.get(id);
@@ -947,14 +950,14 @@ async function readOnce(c){
     readOnceRepaint(id);
     const tick = setInterval(() => readOnceRepaint(id), 900);
     try {
-      if (typeof window.triageAndPaint === 'function') await Promise.resolve(window.triageAndPaint(live, first ? { asked: true, arrival: true } : { asked: true })).catch(() => null);
+      if (typeof window.triageAndPaint === 'function') await Promise.resolve(window.triageAndPaint(live, first ? { asked: true, arrival: true } : again ? { asked: true, again: true } : { asked: true })).catch(() => null);
       const now = (typeof getContract === 'function' && getContract(id)) || live;
       const parts = [];
       if (typeof window.askColFactsArrive === 'function') parts.push(Promise.resolve().then(() => window.askColFactsArrive(now)).catch(() => null));
       /* the clause read only where it is owed: never read for this wording, or the plan changed since it was read */
       const kept = stkOf(now), items = (now.readPlan && Array.isArray(now.readPlan.items)) ? now.readPlan.items : [];
       const planMoved = items.length && !(kept && Array.isArray(kept.plan) && kept.plan.join('\u0001') === items.join('\u0001'));
-      if (!kept || planMoved) parts.push(stkRun(now, { quiet: true }).catch(() => null));
+      if (!kept || planMoved || again) parts.push(stkRun(now, { quiet: true }).catch(() => null));
       await Promise.all(parts);
     } finally { clearInterval(tick); _ro.delete(id); }
     readOnceRepaint(id, true);

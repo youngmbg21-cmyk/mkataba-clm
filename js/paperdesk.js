@@ -9092,6 +9092,21 @@ function pd2ReadLinePlay(){
    need a look before this goes to <them>." · Open the first clause black (the Clauses tab, the paper at its words) · Edit
    the paper yourself (the Redlines face, the one editing door) · "Jambo read all N clauses and checked for what is missing
    · K had nothing to find" · Watch the read. What the card owed before (a blank to fill) is said under it, never lost. */
+/* READ AGAIN, ON THE READ LINE (owner, 1 Dec 2026): once Jambo has read the paper, a press reads it all afresh
+   (readOnce {again}); for who may act, never on a signed paper, grey while a read runs */
+function pd2ReadAgainHtml(c, R){
+  if (!c || !(R && R.read) || pd2Sealed(c) || typeof window.readOnce !== 'function') return '';
+  if (typeof window.mayActOn === 'function' && !window.mayActOn(c)) return '';
+  const busy = typeof window.readOnceBusy === 'function' && window.readOnceBusy(c);
+  return `<button type="button" class="ui-link" data-pd2-read-again="${_pdE(c.id)}"${busy ? ' disabled' : ''}>${_pdE(_pdT('dos_read_again'))}</button>`;
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._pd2RaWired){ document._pd2RaWired = true;
+  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pd2-read-again]') : null; if (!b || b.disabled) return;
+    e.preventDefault(); const cc = typeof getContract === 'function' ? getContract(b.getAttribute('data-pd2-read-again')) : null;
+    if (!cc || typeof window.readOnce !== 'function') return;
+    b.disabled = true; if (typeof busySet === 'function') try { busySet(b, true); } catch (_){}
+    Promise.resolve(window.readOnce(cc, { again: true })).catch(() => {}).then(() => { try { pdGlanceRepaint(); } catch (_){} }); });
+}
 function pd2DrawnFaceOf(c, D, R, focus, N){
   if (!c || pd2Sealed(c) || !['arrive', 'read', 'fill'].includes(focus)) return null;
   const E = _pdE, T = _pdT, may = (typeof window.mayActOn !== 'function') || window.mayActOn(c);
@@ -9117,7 +9132,7 @@ function pd2DrawnFaceOf(c, D, R, focus, N){
   const clean = Math.max(0, cls.length - withPts.size);
   const first = open.find(p => p.quote) || open[0];
   const acts = may ? `<div class="pd2-df-acts"><button type="button" class="ui-btn ui-btn-primary pd2-card-go" data-pd2-first-clause="${E(String((first && first.quote) || '').slice(0, 80))}">${E(T('pd2_df_first'))}</button><button type="button" class="ui-link" data-pd-glance="redline">${E(T('pd2_df_edit'))}</button></div>` : '';
-  const foot = `<div class="pd2-card-foot"><p class="pd2-read">${E(cls.length ? _pdTn('pd2_df_read_all', cls.length, { n: cls.length, k: clean }) : T('pd2_read_once'))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd2-wk-open>${E(T('pd2_wk_watch'))}</button></p></div>`;
+  const foot = `<div class="pd2-card-foot"><p class="pd2-read">${E(cls.length ? _pdTn('pd2_df_read_all', cls.length, { n: cls.length, k: clean }) : T('pd2_read_once'))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd2-wk-open>${E(T('pd2_wk_watch'))}</button>${pd2ReadAgainHtml(c, R) ? '<span class="pd2-card-sep" aria-hidden="true">|</span>' + pd2ReadAgainHtml(c, R) : ''}</p></div>`;
   return { head: them ? _pdTn('pd2_df_need', clausesOpen.length, { n: clausesOpen.length, who: them }) : _pdTn('pd2_df_need_x', clausesOpen.length, { n: clausesOpen.length }), sub: then, acts, foot };
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._pd2DfWired){ document._pd2DfWired = true;
@@ -9214,6 +9229,7 @@ function pd2CardHtml(c, D){
   const links = [planHere ? `<button type="button" class="ui-link" data-pd2-plan-open>${E(_pdT('pd2_plan_open'))}</button>` : '',
     readHere ? `<button type="button" class="ui-link" data-pd-ds-read>${E(_pdT('pd2_card_read_it'))}</button>` : '',
     `<button type="button" class="ui-link" data-pd2-wk-open>${E(_pdT('pd2_wk_watch'))}</button>`,
+    pd2ReadAgainHtml(c, R),
     hasBrief ? `<button type="button" class="ui-link" data-pd-gl-brief>${E(_pdT('pd2_brief'))}</button>` : ''].filter(Boolean).join('<span class="pd2-card-sep" aria-hidden="true">|</span>');
   const foot = `<div class="pd2-card-foot"><p class="pd2-read">${E(sayRead)}</p><p class="pd2-card-links">${links}</p></div>`;
   if (typeof window.newLookOn === 'function' && newLookOn()){
@@ -12511,7 +12527,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, { pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });

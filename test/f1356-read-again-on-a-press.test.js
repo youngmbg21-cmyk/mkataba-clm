@@ -1,0 +1,43 @@
+/* f1356 — READ AGAIN ON A PRESS (owner, 1 Dec 2026: "how do i read this contract again?" … "Yes, add Read again").
+   Once Jambo has read the paper, the Dossier's read line carries Read again beside Watch the read (pd2ReadAgainHtml, on
+   both card feet); a press is the one read afresh: readOnce {again} asks triageAndPaint with `again` (a person asking,
+   the one thing that lifts its once-per-wording guard) and runs the clause read whatever is kept. Never for who may not
+   act, never on a signed paper, grey while a read runs. Red at the parent: no such link, and readOnce had no again. */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = rel => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+const fn = (src, name) => { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let d = 0;
+  for (let k = src.indexOf('{', src.indexOf(')', i)); k < src.length; k++){ if (src[k] === '{') d++; else if (src[k] === '}'){ d--; if (!d) return src.slice(i, k + 1); } } return ''; };
+const PD = read('js/paperdesk.js'), BD = read('js/views/breakdown.js');
+
+test('f1356 (1) the link: only once read, only for who may act, never on a signed paper, grey while reading', () => {
+  const mk = (o = {}) => new Function('pd2Sealed', 'window', '_pdE', '_pdT', fn(PD, 'pd2ReadAgainHtml') + '; return pd2ReadAgainHtml;')(
+    () => !!o.sealed, { readOnce(){}, readOnceBusy: () => !!o.busy, mayActOn: () => o.may !== false }, s => String(s), k => k);
+  const c = { id: 'MK-1' };
+  assert.match(mk()(c, { read: true }), /data-pd2-read-again="MK-1"[^>]*>dos_read_again</);
+  assert.equal(mk()(c, { read: false }), '', 'not read yet: the line offers Read it instead');
+  assert.equal(mk({ may: false })(c, { read: true }), '', 'a Viewer reads only');
+  assert.equal(mk({ sealed: true })(c, { read: true }), '', 'a signed paper is not read again');
+  assert.match(mk({ busy: true })(c, { read: true }), / disabled>/, 'grey while a read runs');
+});
+
+test('f1356 (2) both card feet carry it beside Watch the read', () => {
+  assert.ok((PD.match(/pd2ReadAgainHtml\(c, R\)/g) || []).length >= 2);
+  assert.match(PD, /data-pd2-wk-open>\$\{E\(_pdT\('pd2_wk_watch'\)\)\}<\/button>`,\n\s*pd2ReadAgainHtml\(c, R\),/);
+});
+
+test('f1356 (3) a press reads it all afresh: the arrival reading with again, the clause read whatever is kept', () => {
+  const ro = fn(BD, 'readOnce');
+  assert.match(ro, /const again = !!\(o && o\.again\);/);
+  assert.match(ro, /again \? \{ asked: true, again: true \}/);
+  assert.match(ro, /if \(!kept \|\| planMoved \|\| again\) parts\.push\(stkRun/);
+  assert.match(PD, /window\.readOnce\(cc, \{ again: true \}\)/);
+});
+
+test('f1356 (4) the Handbook says it, both books', () => {
+  const H = read('js/handbook.js');
+  assert.match(H, /press \{ui:dos_read_again\} on the Dossier/);
+  assert.match(H, /tryck \{ui:dos_read_again\} på dossierns lästrad/);
+});
