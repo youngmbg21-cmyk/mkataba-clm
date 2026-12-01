@@ -8874,8 +8874,20 @@ function pd2PlanOffer(c){
 }
 function pd2PlanMay(c){ return !!c && ((typeof window.mayActOn !== 'function') || window.mayActOn(c)) && !pd2Sealed(c); }
 /* the Plan tab stands beside a paper with a plan, or one not read yet that the reader may plan */
+/* READ AGAIN GOES THROUGH THE PLAN (owner, 1 Dec 2026: "why would you create a read again and not offer the plan part?"):
+   the read line's Read again opens the Plan tab on this contract, held for the sitting (never stored); the read starts
+   only from one of its three presses — again with this plan, Change the plan, Read without a plan */
+const _pd2Again = new Set();
+function pd2AgainOn(c){ return !!c && _pd2Again.has(String(c.id)) && pd2PlanMay(c) && pd2ReadDone(c); }
+function pd2AgainOpen(id){
+  const c = (typeof getContract === 'function' && getContract(id)) || null; if (!c || !pd2PlanMay(c)) return false;
+  _pd2Again.add(String(c.id));
+  try { pdSetTab('plan'); if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){}
+  return true;
+}
 function pd2PlanTabOn(c){
   if (!c || !(typeof window.newLookOn === 'function' && newLookOn())) return false;
+  if (pd2AgainOn(c)) return true;
   if (pd2PlanItems(c).length) return true;
   const read = typeof window.stkOf === 'function' && !!window.stkOf(c);
   return !read && pd2PlanMay(c);
@@ -8947,10 +8959,21 @@ function pdReadOnceRepaint(id, done){
   try { if ((_pdTab === 'plan' || done) && typeof renderIntelDock === 'function') renderIntelDock(); else pdGlanceRepaint(); } catch (_){}
   if (done) try { pd2NotesPaint(live); } catch (_){}
 }
+/* the read again's card: the plan as it stands (else HaTi's suggestion, to take or change), then the three presses */
+function pd2PlanAgainHtml(c){
+  const E = _pdE, T = _pdT, items = pd2PlanItems(c), sug = items.length ? null : pd2PlanSuggest(c);
+  const list = items.length ? `<p class="pd2-ro-lbl">${E(T('pd2_ra_lbl'))}</p><div class="pd2-ro-plan">${items.map((t, i) => `<div class="pd2-ro-pl"><i>${i + 1}</i><span>${E(t)}</span></div>`).join('')}</div>`
+    : `<p class="pd2-ro-lbl">${E(sug.say)}</p><div class="pd2-ro-plan">${sug.items.map((t, i) => `<div class="pd2-ro-pl"><i>${i + 1}</i><span>${E(t)}</span></div>`).join('')}</div>`;
+  const acts = items.length
+    ? `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-read data-pd2-again>${E(T('pd2_ra_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open>${E(T('pd2_plan_change'))}</button><button type="button" class="ui-link" data-pd2-plan-read data-pd2-again="noplan">${E(T('pd2_plan_noplan'))}</button>`
+    : `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-usesug data-pd2-again>${E(T('pd2_ra_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open="sug">${E(T('pd2_ro_change'))}</button><button type="button" class="ui-link" data-pd2-plan-read data-pd2-again="noplan">${E(T('pd2_plan_noplan'))}</button>`;
+  return `<div class="pd2-plan is-before is-again" data-pd2-plan="again"><p class="pd2-next">${E(T('pd2_ra_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ra_s'))}</p>${list}<div class="pd2-plan-acts pd2-ro-acts">${acts}</div></div>`;
+}
 function pd2PlanTabHtml(c){
   const E = _pdE, T = _pdT, items = pd2PlanItems(c), may = pd2PlanMay(c);
   const busy = typeof window._bdBusyFor === 'function' && window._bdBusyFor(c.id);
   if (pd2ReadBusy(c)) return pd2PlanReadingHtml(c, items);
+  if (pd2AgainOn(c)) return pd2PlanAgainHtml(c);
   if (!items.length && window.STK_READ_ONCE && c.readFirst && !pd2ReadDone(c)) return pd2PlanBeforeHtml(c);
   const readBtn = (word, prim) => may ? `<button type="button" class="ui-btn${prim ? ' ui-btn-primary' : ''} pd2-plan-go" data-pd2-plan-read${busy ? ' disabled' : ''}>${E(T(word))}</button>` : '';
   if (!items.length){
@@ -9034,10 +9057,13 @@ function pd2PlanApply(form){
   try { pdSetTab('plan'); if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){}
 }
 /* READ WITH THE PLAN: the Clauses read (stkRun → bdRun carries c.readPlan); the Plan tab redraws when it lands */
-async function pd2PlanRead(id){
+async function pd2PlanRead(id, o){
   const c = getContract(id); if (!c || typeof window.stkRun !== 'function') return;
+  /* a read again (pd2AgainOpen) reads it all afresh, with the plan chosen — or none, taken away by its own module */
+  const again = !!(o && o.again) || _pd2Again.has(String(c.id));
+  if (again){ _pd2Again.delete(String(c.id)); if (o && o.noPlan && typeof window.readPlanClear === 'function') window.readPlanClear(c); }
   /* THE ONE READ (owner, 27 Nov 2026): summary, duties, risks, the clauses with the plan and the playbook check together */
-  const p = (typeof window.readOnce === 'function') ? window.readOnce(c) : window.stkRun(c);
+  const p = (typeof window.readOnce === 'function') ? window.readOnce(c, again ? { again: true } : undefined) : window.stkRun(c);
   try { pdGlanceRepaint(); } catch (_){}
   try { if (_pdTab === 'plan' && typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){}
   await p;
@@ -9054,7 +9080,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const op = t.closest('[data-pd2-plan-open]');
     if (op){ e.preventDefault(); const c = pdContract(); if (c) pd2PlanOpen(c.id, op.getAttribute('data-pd2-plan-open') === 'sug' ? { items: pd2PlanSuggest(getContract(c.id) || c).items } : null); return; }
     const rd = t.closest('[data-pd2-plan-read]');
-    if (rd){ e.preventDefault(); if (rd.disabled) return; const c = pdContract(); if (c) pd2PlanRead(c.id); return; }
+    if (rd){ e.preventDefault(); if (rd.disabled) return; const c = pdContract(); if (c) pd2PlanRead(c.id, rd.hasAttribute('data-pd2-again') ? { again: true, noPlan: rd.getAttribute('data-pd2-again') === 'noplan' } : undefined); return; }
     const form = t.closest('#pd2-plan-sheet'); if (!form || !_pd2Plan) return;
     if (t.closest('[data-pd2-plan-reuse]')){ e.preventDefault(); const P = _pd2Plan; if (!P.offer) return; P.items = P.offer.items.slice(); P.ask = P.ask || P.offer.ask; P.byJambo = false; P.at = 'list'; P.err = ''; pd2PlanRedraw(); return; }
     if (t.closest('[data-pd2-plan-break]')){ e.preventDefault(); pd2PlanBreak(form); return; }
@@ -9103,9 +9129,9 @@ function pd2ReadAgainHtml(c, R){
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._pd2RaWired){ document._pd2RaWired = true;
   document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pd2-read-again]') : null; if (!b || b.disabled) return;
     e.preventDefault(); const cc = typeof getContract === 'function' ? getContract(b.getAttribute('data-pd2-read-again')) : null;
-    if (!cc || typeof window.readOnce !== 'function') return;
-    b.disabled = true; if (typeof busySet === 'function') try { busySet(b, true); } catch (_){}
-    Promise.resolve(window.readOnce(cc, { again: true })).catch(() => {}).then(() => { try { pdGlanceRepaint(); } catch (_){} }); });
+    if (!cc) return;
+    /* THROUGH THE PLAN (owner, 1 Dec 2026): the Plan tab with its three presses; nothing is read from here */
+    pd2AgainOpen(cc.id); });
 }
 function pd2DrawnFaceOf(c, D, R, focus, N){
   if (!c || pd2Sealed(c) || !['arrive', 'read', 'fill'].includes(focus)) return null;
@@ -12527,7 +12553,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, { pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });

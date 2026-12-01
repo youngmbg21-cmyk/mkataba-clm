@@ -33,11 +33,28 @@ test('f1356 (3) a press reads it all afresh: the arrival reading with again, the
   assert.match(ro, /const again = !!\(o && o\.again\);/);
   assert.match(ro, /again \? \{ asked: true, again: true \}/);
   assert.match(ro, /if \(!kept \|\| planMoved \|\| again\) parts\.push\(stkRun/);
-  assert.match(PD, /window\.readOnce\(cc, \{ again: true \}\)/);
+  assert.match(fn(PD, 'pd2PlanRead'), /window\.readOnce\(c, again \? \{ again: true \} : undefined\)/);
 });
 
 test('f1356 (4) the Handbook says it, both books', () => {
   const H = read('js/handbook.js');
-  assert.match(H, /press \{ui:dos_read_again\} on the Dossier/);
+  assert.match(H, /press \{ui:dos_read_again\} on the Dossier[\s\S]{0,80}the Plan tab opens/);
   assert.match(H, /tryck \{ui:dos_read_again\} på dossierns lästrad/);
+});
+
+test('f1356 (5) Read again goes through the plan: the Plan tab with three presses, nothing read until one is pressed', () => {
+  assert.match(PD, /if \(!cc\) return;\n\s*\/\*[^*]*\*\/\n\s*pd2AgainOpen\(cc\.id\); \}\);/, 'the link opens the plan, it reads nothing');
+  assert.doesNotMatch(PD, /window\.readOnce\(cc, \{ again: true \}\)/, 'no read straight from the link');
+  const ah = fn(PD, 'pd2PlanAgainHtml');
+  for (const w of ['pd2_ra_use', 'pd2_plan_change', 'pd2_plan_noplan', 'pd2_ro_change']) assert.ok(ah.includes(w), w);
+  assert.match(ah, /data-pd2-again="noplan"/);
+  assert.match(fn(PD, 'pd2AgainOpen'), /if \(!c \|\| !pd2PlanMay\(c\)\) return false;/, 'who must not: a Viewer and a signed paper never open it (pd2PlanMay)');
+  assert.match(fn(PD, 'pd2AgainOn'), /pd2PlanMay\(c\) && pd2ReadDone\(c\)/);
+  assert.match(fn(PD, 'pd2PlanTabOn'), /if \(pd2AgainOn\(c\)\) return true;/, 'the Plan tab stands for a read again on any contract');
+  assert.match(fn(PD, 'pd2PlanTabHtml'), /if \(pd2AgainOn\(c\)\) return pd2PlanAgainHtml\(c\);/);
+  const pr = fn(PD, 'pd2PlanRead');
+  assert.match(pr, /o\.noPlan && typeof window\.readPlanClear === 'function'\) window\.readPlanClear\(c\)/, 'without a plan: the plan is taken away by its own module');
+  assert.match(read('js/views/breakdown.js'), /function readPlanClear\(c\)\{/);
+  const I = read('js/i18n.js');
+  for (const k of ['pd2_ra_h', 'pd2_ra_s', 'pd2_ra_lbl', 'pd2_ra_use']) assert.equal((I.match(new RegExp('\\n    ' + k + ':', 'g')) || []).length, 2, k);
 });

@@ -86,7 +86,7 @@ describe('f1263 (2) one read', () => {
     assert.match(fnSrc(PB, 'pbOpenCheckMay'), /if \(c\.readFirst && !\(c\.triage && c\.triage\.at\) && !\(typeof window !== 'undefined' && typeof window\.stkOf === 'function' && window\.stkOf\(c\)\)\) return false;/);
   });
   test('every door to a read is the one read: Plan, the Dossier\'s Read it', () => {
-    assert.match(fnSrc(PD, 'pd2PlanRead'), /\(typeof window\.readOnce === 'function'\) \? window\.readOnce\(c\)/);
+    assert.match(fnSrc(PD, 'pd2PlanRead'), /\(typeof window\.readOnce === 'function'\) \? window\.readOnce\(c(, again \? \{ again: true \} : undefined)?\)/, 'RE-POINTED 1 Dec 2026 (f1356): a read again passes again through the same one read');
     assert.match(PD, /\(typeof window\.readOnce === 'function'\) \? window\.readOnce\(getContract\(cc\.id\) \|\| cc\)/);
   });
 });
