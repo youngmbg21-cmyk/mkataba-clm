@@ -83,8 +83,29 @@ function _prMarkOf(t){
   return m ? m[0].trim() : '';
 }
 
-/* THE ONE READING: the contract's price rise, or null. `today` an ISO day (tests pass it; the page passes todayISO()) */
+/* THE SAME PAPER IS READ ONCE (Green-up 2, 1 Dec 2026). The to-decide duties are listed for EVERY contract on each
+   Board ⇄ Paper switch (triageHeldObligations → priceRiseProposals), and reading the paper of a template contract
+   means drawing its whole body (docPlainText → freezeContractHtml → docBody) — 430 contracts a switch, which made the
+   switch slower than opening the Board (home-speed-verify). So each contract remembers its last reading beside
+   everything the reading is made of: the day, the stored words of every kind (compared as the same string), the
+   template, the filled-in blanks and the dates. Anything of those moved = read afresh; nothing is ever written. */
+const _prKept = (typeof WeakMap === 'function') ? new WeakMap() : null;
+function _prKeyOf(c, today){
+  let fields = ''; try { fields = JSON.stringify([c.fields || null, c.fills || null]); } catch (_){ fields = String(Math.random()); }
+  return [String(today || new Date().toISOString().slice(0, 10)), c.status, !!c.archived, c.format, c.template, c.redlineText, c.upload && c.upload.extractedText, c.text,
+    c.execution && c.execution.html, c.signedCopy && c.signedCopy.text, fields, c.counterparty, c.value, c.name,
+    c.effectiveDate, c.startDate, c.start, c.signedAt];
+}
 function priceRiseRead(c, today){
+  if (!c || typeof c !== 'object' || !_prKept) return _priceRiseReadNow(c, today);
+  const key = _prKeyOf(c, today), was = _prKept.get(c);
+  if (was && was.key.length === key.length && was.key.every((v, i) => v === key[i])) return was.val ? { ...was.val } : null;
+  const val = _priceRiseReadNow(c, today);
+  _prKept.set(c, { key, val });
+  return val ? { ...val } : null;
+}
+/* THE ONE READING: the contract's price rise, or null. `today` an ISO day (tests pass it; the page passes todayISO()) */
+function _priceRiseReadNow(c, today){
   if (!c || c.status === 'Declined' || c.archived) return null;
   let text = '';
   try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c.upload && c.upload.extractedText) || c.text || ''); } catch (_){ text = ''; }

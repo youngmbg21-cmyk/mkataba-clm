@@ -959,6 +959,11 @@ function openNewAgreement(o){
   };
   /* formOnly: the sheet's own re-read keeps the new words, so only the form's answers are asked about */
   const naAskLeave=async formOnly=>{
+    /* A CREATE ON ITS WAY IS NOT LEAVING (owner-reported 1 Dec 2026: an editor's Create, with answers typed, asked
+       "Leave without creating?" — the company template's create mints the contract, then opens it, and that move
+       asked this sheet's guard): once Create (or a door that takes the answers on) has claimed the sheet, nothing
+       typed is lost, so nothing is asked */
+    if(_naClaimed) return true;
     if(!naTyped(formOnly===true)) return true;
     return !!(await confirmDialog({ title:i18t('na_leave_q'), message:i18t('na_leave_body'),
       confirmLabel:i18t('na_leave_go'), cancelLabel:i18t('na_leave_stay'), danger:true, leave:true }));
