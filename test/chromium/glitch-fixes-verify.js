@@ -89,6 +89,15 @@ const COUNT_WRITES = () => {
        Dossier's tab is the way to its Redlines tab */
     if (!(await page.locator('[data-pd-tab="red"]:visible').count()) && await page.locator('#ig-dock [data-pd-back]:visible').count()) {
       await page.locator('#ig-dock [data-pd-back]:visible').first().click(); await waitFor(page, () => !!document.querySelector('[data-pd-tab="red"]')).catch(() => {}); } };
+  /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): a tab the panel has no room for waits in the row's More menu —
+     pressed as a person presses it: the tab itself where it shows, else More and then its line in the menu */
+  const tabPress = async sel => {
+    if (await page.locator(sel + ':visible').count()) return page.click(sel);
+    const i = await page.evaluate(q => { const t = document.querySelector('#ig-dock .tabs-fold > ' + q); return t ? [...t.parentNode.children].indexOf(t) : -1; }, sel);
+    if (i < 0) return page.click(sel);
+    await page.click('#ig-dock [data-tabs-more]');
+    await page.click('#tabs-more-menu [data-tabs-pick="' + i + '"]');
+  };
   const writes = () => page.evaluate(() => { const w = window.__gfW; window.__gfW = {}; return w; });
   const settle = async () => { await pause(900); };
   try {
@@ -132,7 +141,7 @@ const COUNT_WRITES = () => {
       check('2a one ‹ goes back to Approvals', w1.view === 'approvals', JSON.stringify(w1));
       /* a face the reader opens on the page is still one step up */
       await home(); await ask('MK-B2'); await waitFor(page, () => hbS().face === 'paper'); await pause(900);
-      await pastCover(); await page.click('[data-pd-tab="red"]'); await waitFor(page, () => typeof pdTrail === 'function' && !!pdTrail()); await pause(400);
+      await pastCover(); await tabPress('[data-pd-tab="red"]'); await waitFor(page, () => typeof pdTrail === 'function' && !!pdTrail()); await pause(400);
       await page.click('#dk-back'); await settle();
       const w2 = await where();
       check('2b a face opened on the page: ‹ steps the panel back first, the paper stays', w2.view === 'dashboard' && w2.face === 'paper' && !w2.trail, JSON.stringify(w2));
@@ -159,7 +168,7 @@ const COUNT_WRITES = () => {
       /* RETIRED (owner, 10 Nov 2026: Home deleted): 'a contract opened from Home's box'. Opened from the Board instead, the
          panel is drawn twice the second time too — measured the same on the code before Home went; a BUGLOG line, not fixed here */
       await once('the Dossier\'s Clauses tab', async () => { await home(); await ask('MK-A1'); await waitFor(page, () => hbS().face === 'paper'); }, () => page.click('[data-pd-tab="doc"]'));
-      await once('Redlines on a contract under review', async () => { await home(); await ask('MK-B2'); await waitFor(page, () => hbS().face === 'paper'); await pastCover(); }, () => page.click('[data-pd-tab="red"]'));
+      await once('Redlines on a contract under review', async () => { await home(); await ask('MK-B2'); await waitFor(page, () => hbS().face === 'paper'); await pastCover(); }, () => tabPress('[data-pd-tab="red"]'));
     }
     if (part(4)){
       /* ---- 4  WHAT IS HIDDEN IS NOT DRAWN ---- */
@@ -256,7 +265,7 @@ const COUNT_WRITES = () => {
       if (!id) check('9a (stage) a contract not yet opened in Redlines', false, 'none in the book');
       else {
         await home(); await ask(id); await waitFor(page, () => hbS().face === 'paper' && !!document.querySelector('[data-pd-tab="red"]')); await pause(1500); await writes();
-        await pastCover(); await page.click('[data-pd-tab="red"]'); await waitFor(page, () => !!document.getElementById('pd-redface')); await pause(2000);
+        await pastCover(); await tabPress('[data-pd-tab="red"]'); await waitFor(page, () => !!document.getElementById('pd-redface')); await pause(2000);
         const w = await writes();
         check(`9a Redlines on ${id}, its first time this sitting: the paper and Jambo's panel each drawn once`, (w['ig-paper'] || 0) <= 1 && (w['ig-dock'] || 0) <= 1, JSON.stringify({ paper: w['ig-paper'] || 0, dock: w['ig-dock'] || 0 }));
       }

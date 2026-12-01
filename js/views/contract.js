@@ -2282,7 +2282,7 @@ function triageAndPaint(c, opts){
      meet several at once — can wait for it. Every older caller ignores it, as
      it always ignored the undefined this returned. */
   return Promise.resolve(onServer).catch(()=>{}).then(()=>{
-    try{ return triageRun(c,{ fresh:!!(opts&&opts.fresh), agreed:!!(opts&&opts.agreed), onStep:x=>{
+    try{ return triageRun(c,{ fresh:!!(opts&&opts.fresh), agreed:!!(opts&&opts.agreed), again, onStep:x=>{
       /* EVERY SURFACE THE READING JUST MOVED, and the side column is the one
          that was missing (owner-reported 9 Sep 2026: the Contract brief card
          still read "Not written yet" with the brief already on the record).
@@ -12700,7 +12700,9 @@ function roomHeadHtml(c,opts={}){
              (the owner's own screenshot of it asked only for the borders), so
              this is a per-page choice rather than a rewrite of both. */}
       ${opts.primaryFirst?(typeof opts.primary==='string'?opts.primary:primary):''}
-      ${(may&&c.status!=='Declined')?`<button id="ws-share" class="ui-btn" title="${esc(i18t('ct_share_with_cp'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`:''}
+      ${(may&&c.status!=='Declined')?((window.contractReadOwed&&contractReadOwed(c))
+        ?`<button id="ws-share" class="ui-btn" disabled aria-disabled="true" title="${esc(i18t('sh_unread'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`
+        :`<button id="ws-share" class="ui-btn" title="${esc(i18t('ct_share_with_cp'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`):''}
       ${''/* THE CONTRACT'S NEXT ACT IS LAST AND FILLED (Young, 7 Oct 2026, off the
              HaTi Platform mockup): Share · Draft new · then the next act, the
              one filled button, at the right-hand end where the eye finishes. */}

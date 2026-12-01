@@ -3858,7 +3858,7 @@ function datePickDress(root){
       lab.addEventListener('click',ev=>{ ev.preventDefault(); face.focus(); }); }
     const paint=()=>{
       const w=datePickWords(_dpValue.get.call(inp));
-      face.innerHTML=`<span class="dp-v${w?'':' dp-ph'}">${(w||i18t('dp_pick')).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))}</span>${typeof icon==='function'?icon('calendar','dp-ic'):''}`;
+      face.innerHTML=`<span class="dp-v${w?'':' dp-ph'}">${(w||inp.getAttribute('data-ph')||i18t('dp_pick')).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))}</span>${typeof icon==='function'?icon('calendar','dp-ic'):''}`;
       face.disabled=!!inp.disabled;
       /* an owed date is amber on the face the reader sees (needMark) */
       if(inp.hasAttribute('data-need') && typeof needMark==='function') needMark(inp);
@@ -8948,6 +8948,13 @@ function shareHandOver(c, o={}){
 async function openShareModal(c, opts={}){
   /* the Send screen opens for who may act; a Viewer is told why at the door, never at the end of a form (Round C) */
   if(typeof mayActOn==='function' && !mayActOn(c)){ toast(i18t('viewer_reads_only'),'warn'); return; }
+  /* A NEW AGREEMENT IS READ BEFORE IT GOES OUT (owner, 1 Dec 2026: "never skip a process"): every send door opens here,
+     so this is where it waits — said, with the way forward (its Dossier lands on Read). A pass to a colleague is not
+     sending it out and is not held. */
+  if(opts.purpose!=='colleague' && typeof window.contractReadOwed==='function' && window.contractReadOwed(c)){
+    toast(i18t('sh_unread'),'warn',{ action:{ label:i18t('dos_go_read'), onClick(){ if(typeof window.pdOpenOnHome==='function') window.pdOpenOnHome(c.id,'open'); } } });
+    return;
+  }
   _shStepOpen=null;   /* Four steps: each opening decides afresh which step stands open */
   shareNotSentSet(null);
   _shNoteTyped=false;

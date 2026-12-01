@@ -3386,13 +3386,16 @@ async function intelAsk(qRaw, opts){
      goto lands on the place or the setting); a chip, or the ✦ window handing Home a command, keeps its reader */
   /* ONE WORD THAT NAMES A PAGE MOVES YOU, FREE (owner, 28 Oct 2026, "Door above the box"): asked first of words
      TYPED in the box, on the landing or in the conversation alike (jamboPageGo); anything longer is the brain's */
-  if(!readied&&opts&&opts.typed&&typeof window.jamboPageGo==='function'&&jamboPageGo(q)) return;
+  /* A DRAFTING SENTENCE (jamboDraftAsk, owner 1 Dec 2026) skips the brain here and goes to the readers below, which
+     open the one form AND say so in this conversation (caActOf → caReadDraft → caDraftRun) */
+  const draftAsk=!!(opts&&opts.typed&&typeof window.jamboDraftAsk==='function'&&jamboDraftAsk(q));
+  if(!readied&&opts&&opts.typed&&!draftAsk&&typeof window.jamboPageGo==='function'&&jamboPageGo(q)) return;
   /* THE FILL IN FORM UP: the words typed are the missing details, read into its rows (pd2FormAsk; saved only by Save) */
   if(!readied&&opts&&opts.typed&&typeof window.pd2FormAskTakes==='function'&&pd2FormAskTakes()) return pd2FormAsk(q);
-  if(!readied&&opts&&opts.typed&&igBoardTalkFirst()) return igBoardTalkAsk(q);
+  if(!readied&&opts&&opts.typed&&!draftAsk&&igBoardTalkFirst()) return igBoardTalkAsk(q);
   /* …and so does every other face's Jambo tab on Home (owner, 27 Oct 2026: "roll out the jambo capabilities from the
      board's jambo to all the jambos across HaTi"): a contract's Dossier, the Contracts place, Explorer, the sheet */
-  if(!readied&&opts&&opts.typed&&igTalkFirst()) return igPageTalkAsk(q);
+  if(!readied&&opts&&opts.typed&&!draftAsk&&igTalkFirst()) return igPageTalkAsk(q);
   if(readied){
     intel.history.push({role:'user', text:q});
     intel.busy=true; renderIntelDock(); updateIntelNote();
@@ -4352,7 +4355,7 @@ function intelPushChatResult(res, q){
   const rich=igFmtRich(note?note.say:(res.answer||''));
   /* never a dead end (stage 3): what the one search found, and Ask again */
   const choices=(typeof window.aiWayChoicesOf==='function')?aiWayChoicesOf(res, q):[];
-  intel.history.push(Object.assign({ role:'assistant', text:rich.html+igNoticeHtml(res.notice)+(typeof window.aiDeepLineHtml==='function'?aiDeepLineHtml(res):''), compare:res.compare||null, cardIds, blocks:rich.blocks }, choices.length?{ choices }:{}, (note&&note.draft)?{ sendNote:note.draft }:{}));
+  intel.history.push(Object.assign({ role:'assistant', text:rich.html+igNoticeHtml(res.notice)+(typeof window.aiDeepLineHtml==='function'?aiDeepLineHtml(res):''), compare:res.compare||null, cardIds, blocks:rich.blocks }, choices.length?{ choices }:{}, igPressesOf(res, q), (note&&note.draft)?{ sendNote:note.draft }:{}));
   if(cardIds.length) igPaintIds(cardIds);
 }
 /* ---- WRITE IT FOR ME, THE LEGORA WAY (owner picked it by name, 13 Nov 2026: "the draft should happen in jambo and
@@ -4361,6 +4364,8 @@ function intelPushChatResult(res, q){
    carries the clause it came from (a tag read off what this send carries: no AI). Under the newest one, the panel's one
    row: chips that steer it (Shorter · Warmer · Firmer · Leave out § · Ask for a reply) · Put in the note · Try again · ⋯
    (Copy, Discard). Put in the note fills the box and sends nothing; then "✓ In your note · Undo". */
+/* the presses under the answer (aiPressesOf, the one reader: doors to go, questions to ask next; owner's pick, 1 Dec 2026) */
+function igPressesOf(res, q){ const p=(typeof window.aiPressesOf==='function')?aiPressesOf(res, q):null; return p?{ presses:p }:{}; }
 const IG_NOTE_CHIPS=['shorter','warmer','firmer','reply'];
 const IG_NOTE_LEAVE_MAX=3;
 function igNoteClauses(goes){
@@ -11762,7 +11767,12 @@ function igStripActsHtml(c){
   }
   /* before you sign, as drawn: Sign is the area's one filled button, so Share stands grey */
   const signUp=!!(window.newLookOn&&newLookOn()&&window.pdFaceNow&&pdFaceNow()==='signing');
-  const share=nlSend!=null?nlSend:(may&&c.status!=='Declined')?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm${signUp?'':' ui-btn-primary'}" title="${igEsc(i18t(unsent?'pd_send_waiting_title':'ct_share_with_cp'))}" aria-label="${igEsc(sendWord)}"${unsent?' data-ws-send-all':''}>${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`:'';
+  /* A NEW AGREEMENT NOT READ YET SENDS NOTHING (owner, 1 Dec 2026, "never skip a process"): Share stands grey with why,
+     never the filled button — the read is the one black button (the Dossier's) */
+  const unreadNow=!!(window.contractReadOwed&&contractReadOwed(c));
+  const share=nlSend!=null?nlSend:(may&&c.status!=='Declined')?(unreadNow
+    ?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="${igEsc(i18t('sh_unread'))}" aria-label="${igEsc(sendWord)}">${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`
+    :`<button type="button" id="ws-share" class="ui-btn ui-btn-sm${signUp?'':' ui-btn-primary'}" title="${igEsc(i18t(unsent?'pd_send_waiting_title':'ct_share_with_cp'))}" aria-label="${igEsc(sendWord)}"${unsent?' data-ws-send-all':''}>${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`):'';
   const sealed=!!(window.negoExecuted&&negoExecuted(c));
   let review='';
   if(may&&!sealed&&window.rlReviewDoorState&&window.rlReviewDoor){

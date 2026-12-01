@@ -117,6 +117,7 @@ const SAY = 'NDA with Volvo Cars for a pilot';
       return { title: t(head && head.querySelector('.dlg-pg-title')), crumb: t(head && head.querySelector('.dlg-pg-crumb')),
         acts: [...(head ? head.querySelectorAll('.dlg-pg-acts > *') : [])].filter(vis).map(x => t(x)),
         skip: !!document.getElementById('na-skip'), create: (document.getElementById('na-create') || {}).disabled,
+        jbStream: (() => { const w = document.getElementById('na-jb-why'), b = document.querySelector('#na-file-seg [aria-pressed="true"]'); return w && b && !w.classList.contains('is-wall') && !w.classList.contains('is-both') ? b.textContent.trim() : ''; })(),
         beside: !!(fr && dr && vis(dock) && Math.abs(fr.right - dr.left) <= 2), dockVis: vis(dock),
         said: t(document.querySelector('#ig-dock .ca-dr-said .ca-say')), saidActs: vis(document.querySelector('#ig-dock .ca-dr-said .ca-acts')),
         lines: [...document.querySelectorAll('#ig-dock .ai-msg .ai-bub')].filter(vis).map(t),
@@ -127,7 +128,7 @@ const SAY = 'NDA with Volvo Cars for a pilot';
         step1: t(document.querySelector('#wz-pick .na-step')), cards: cards.map(c => ({ t: t(c), radio: !!c.querySelector('.na-radio'), checked: c.getAttribute('aria-checked') })),
         sub: t(document.getElementById('na-card-sub')), subTitle: (document.getElementById('na-card-sub') || {}).title || '', cardName: t(document.getElementById('na-card-name')),
         cp: t([...document.querySelectorAll('#na-form label > span:first-child')].find(sp => /^The other company/.test(sp.textContent.trim()))),
-        people: t(document.querySelector('#na-people > summary')), file: (() => { const row = document.querySelector('#na-file .na-file-b'), cost = row && row.querySelector('.na-file-cost');
+        people: t(document.querySelector('#na-people > summary')), peopleUp: !!document.querySelector('#na-form #na-people.na-up-row[open]'), file: (() => { const row = document.querySelector('#na-file .na-file-b'), cost = row && row.querySelector('.na-file-cost');
           return row && cost ? { cost: t(cost), inRow: cost.getBoundingClientRect().top < row.getBoundingClientRect().bottom && cost.getBoundingClientRect().top >= row.getBoundingClientRect().top - 1 } : null; })() }; };
 
     /* 1 + 2 the head, the sheet beside Jambo */
@@ -144,7 +145,11 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     check('1b the way back is the bar\'s: no crumb in the sheet\'s head, the bar says "New agreement", its ‹ live, no ring on arrival',
       S1.crumb === '' && !B1.crumbEl && B1.page === 'New agreement' && B1.back && B1.ring === 'none', JSON.stringify({ crumb: S1.crumb, B1 }));
     /* RE-POINTED 24 Oct 2026: the NDA is clearly the closest, so it is picked; the reason is the stream's */
-    check('1c the reason beside Create draft, then Cancel — no "Skip the questions"', S1.acts.join('|') === 'Choose a stream first|Create draft|Cancel' && !S1.skip && S1.create, JSON.stringify(S1.acts));
+    /* RE-POINTED 1 Dec 2026 (#1177, owner: "jambo should already be highlighting or recommending which folder"): where
+       Jambo READS the stream (draftStreamFor) it stands chosen with his why under it, so Create is awake and carries no
+       reason; where he reads none, the reason is the stream's, as before */
+    check('1c the reason beside Create draft (none once Jambo has read the stream), then Cancel — no "Skip the questions"', !S1.skip
+      && (S1.jbStream ? (S1.acts.join('|') === 'Create draft|Cancel' && !S1.create) : (S1.acts.join('|') === 'Choose a stream first|Create draft|Cancel' && S1.create)), JSON.stringify({ acts: S1.acts, jb: S1.jbStream }));
     check('2a the sheet stands on the desk beside Jambo\'s panel', S1.beside, JSON.stringify({ beside: S1.beside, dock: S1.dockVis }));
     check('2b Jambo says in one line what he read, and that he picked the closest', S1.said === 'I’ve opened a new agreement on the desk with what I read: an NDA, with Volvo Cars. I picked our NDA, the closest of our paper; Change paper if it is not the one. Nothing is created until you press Create.', S1.said);
     check('2c no line in front of it, no doors back to a sheet that is up, no wall furniture', !S1.lines.some(l => /carry this/.test(l)) && !S1.saidActs && !S1.wall, JSON.stringify({ lines: S1.lines, acts: S1.saidActs, wall: S1.wall }));
@@ -215,7 +220,10 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     check('5b its head: the paper\'s name and shelf, "N details · …"', /^\d+ details · /.test(S5.count) && !!S5.sub && /template|standard/i.test(S5.subTitle) && !/asks$/.test(S5.cardName), `${S5.cardName} · ${S5.sub} · ${S5.subTitle} · ${S5.count}`);
     const cp5 = (S5.src || []).find(x => /other company/i.test(x.term));
     check('5c the counterparty the sentence filled says so, quoting the words', !!cp5 && /“Volvo Cars”/.test(cp5.from), JSON.stringify(cp5));
-    check('5d who else: "Who else is on this agreement · nobody is emailed until you send"', /^Who else is on this agreement · nobody is emailed until you send/.test(S5.people), S5.people);
+    /* RE-POINTED 1 Dec 2026 (#1177, owner: "yes allow another stream, move it up" — Who else stands open under the other
+       company as a row of the form, its label "Who else" in the label column; new-agreement-verify 8b, 11 below) */
+    check('5d who else: a row named "Who else" under the other company (the long sentence where it stands alone)', /^Who else( is on this agreement · nobody is emailed until you send)?/.test(S5.people)
+      && (S5.people === 'Who else' ? S5.peopleUp : true), JSON.stringify({ people: S5.people, up: S5.peopleUp }));
     /* RE-POINTED 24 Oct 2026: the reading's cost is said under the "Filed in" line */
     /* RE-POINTED 21 Nov 2026 (P-36, as drawn): what Jambo reads at Create is said once, in the panel's "After Create"
        timeline ("Jambo reads it once · the brief, our playbook, risks, obligations"); the sheet's line is not drawn */
@@ -229,7 +237,9 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     await page.evaluate(() => { const f = document.querySelector('#ig-dock [data-jb-fwd-door]:not([hidden]) [data-jb-fwd]'); if (f) f.click(); });
     await until(() => !!document.querySelector('#ig-dock.is-talk'), null, 4000);
     check('5e what Jambo reads at Create is said once, in the panel\'s "After Create" (not under the stream\'s line)', cost5.sheet === '' && /Jambo reads it once · the brief, our playbook, risks, duties/.test(cost5.panel), JSON.stringify(cost5));
-    check('5f the reason is now the stream\'s', S5.acts.join('|') === 'Choose a stream first|Create draft|Cancel', JSON.stringify(S5.acts));
+    /* RE-POINTED 1 Dec 2026 (#1177): the stream Jambo read stands chosen (1c), so no reason is owed; else it is the stream's */
+    check('5f the reason is now the stream\'s (none once Jambo has read the stream)', S5.jbStream ? S5.acts.join('|') === 'Create draft|Cancel' && !S5.create
+      : S5.acts.join('|') === 'Choose a stream first|Create draft|Cancel', JSON.stringify({ acts: S5.acts, jb: S5.jbStream }));
     /* 11 step 2 in three columns, two rows; who else straight under */
     /* RE-POINTED 22 Oct 2026 (round 3 of the first-timer rounds): Who pays whom? is a group of presses, not a label */
     /* RE-POINTED 24 Oct 2026 (the Legora way): the questions are rows Term · What it says · Where it came from,
@@ -238,11 +248,13 @@ const SAY = 'NDA with Volvo Cars for a pilot';
       const r = ls.map(l => l.getBoundingClientRect());
       const names = ls.map(l => (l.querySelector('span') || l).textContent.replace(/\s+/g, ' ').trim());
       const head = document.querySelector('#na-form .na-kt-grid > .na-kt-h');
-      const sum = document.querySelector('#na-people > summary'), last = Math.max(...r.map(x => x.bottom));
-      return { n: ls.length, rows: [...new Set(r.map(x => Math.round(x.top)))].length, head: head && head.getClientRects().length ? head.innerText.replace(/\s+/g, ' ').trim() : '', first: names.slice(0, 3), gap: sum ? Math.round(sum.getBoundingClientRect().top - last) : null }; });
-    check('11 step 2: a row each — Term · What it says · Where it came from — who we are, the counterparty, their email first, and "Who else" straight under',
+      /* RE-POINTED 1 Dec 2026 (owner, "move it up"): Filed in and Who else stand straight under the other company's row */
+      const cpRow = ls[1], fileR = document.querySelector('#na-form #na-file.na-up-row'), sum = document.querySelector('#na-form #na-people.na-up-row'), last = cpRow ? cpRow.getBoundingClientRect().bottom : 0;
+      const gapF = fileR && cpRow ? Math.round(fileR.getBoundingClientRect().top - last) : null, gapW = sum && fileR ? Math.round(sum.getBoundingClientRect().top - fileR.getBoundingClientRect().bottom) : null;
+      return { n: ls.length, rows: [...new Set(r.map(x => Math.round(x.top)))].length, head: head && head.getClientRects().length ? head.innerText.replace(/\s+/g, ' ').trim() : '', first: names.slice(0, 3), gap: gapF != null && gapW != null ? Math.max(Math.abs(gapF), Math.abs(gapW)) : null }; });
+    check('11 step 2: a row each — Term · What it says · Where it came from — who we are, the counterparty, their email first; Filed in and Who else straight under the counterparty',
       /* RE-POINTED 21 Nov 2026 (P-36, as drawn): one open line per detail, no column head over them */
-      Q11.n >= 6 && Q11.rows === Q11.n && Q11.head === '' && /^Our party/.test(Q11.first[0]) && /^The other company/.test(Q11.first[1]) && /^Their email/.test(Q11.first[2]) && Q11.gap != null && Q11.gap <= 40, JSON.stringify(Q11));
+      Q11.n >= 6 && Q11.rows === Q11.n && Q11.head === '' && /^Our party/.test(Q11.first[0]) && /^The other company/.test(Q11.first[1]) && /^Their email/.test(Q11.first[2]) && Q11.gap != null && Q11.gap <= 4, JSON.stringify(Q11));
     /* 12 step 3 one row */
     /* RE-POINTED 24 Oct 2026 (the Legora way): "Filed in", the streams and "Needed before Create" on one line, the cost under it */
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762; its TIGHT SHEET): "Needed before Create" stands under its
@@ -252,9 +264,11 @@ const SAY = 'NDA with Volvo Cars for a pilot';
     const R12 = await page.evaluate(() => { const row = document.querySelector('#na-file .na-file-b'), lab = row && row.querySelector('.na-file-l'), seg = row && row.querySelector('.na-seg'), cost = document.getElementById('na-file-cost');
       const r = el => el.getBoundingClientRect();
       const amber = (() => { const d = document.createElement('i'); d.style.color = 'var(--st-amber-fg)'; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; })();
-      return row && lab && seg && cost ? { label: lab.textContent.trim(), amber: getComputedStyle(lab).color === amber, beside: r(lab).right <= r(seg).left + 1 && r(lab).top < r(seg).bottom, costShown: cost.getClientRects().length > 0,
+      return row && lab && seg && cost ? { label: lab.textContent.trim(), amber: getComputedStyle(lab).color === amber, jb: !!document.getElementById('na-jb-why'), beside: r(lab).right <= r(seg).left + 1 && r(lab).top < r(seg).bottom, costShown: cost.getClientRects().length > 0,
         newStream: !!row.querySelector('[data-na-stream="__new__"]') } : null; });
-    check('12 step 3: "Filed in", the streams, "Needed before Create" — the cost under — no "+ New stream"', !!R12 && R12.label === 'Filed in · needed' && R12.amber && R12.beside && !R12.costShown && !R12.newStream, JSON.stringify(R12));
+    /* RE-POINTED 1 Dec 2026 (owner: Jambo picks the stream when clear): "Filed in · needed" in amber until a stream is
+       chosen; picked by Jambo, "Filed in" with his badge and why (#na-jb-why) */
+    check('12 step 3: "Filed in", the streams — owed in amber, or Jambo\'s pick said — no "+ New stream"', !!R12 && ((R12.label === 'Filed in · needed' && R12.amber) || (R12.label === 'Filed in' && R12.jb)) && R12.beside && !R12.costShown && !R12.newStream, JSON.stringify(R12));
     /* 15 (the third pass) the streams are separate buttons, each its own edge, amber while owed */
     const B15 = await page.evaluate(() => { const seg = document.querySelector('#na-file .na-seg'), bs = [...document.querySelectorAll('#na-file .na-seg-b')];
       const cs = el => getComputedStyle(el), edge = el => ['Top', 'Right', 'Bottom', 'Left'].every(k => cs(el)['border' + k + 'Style'] === 'solid' && parseFloat(cs(el)['border' + k + 'Width']) >= 1);
@@ -273,8 +287,10 @@ const SAY = 'NDA with Volvo Cars for a pilot';
       await page.setViewportSize({ width: w, height: ht }); await page.waitForTimeout(450);
       const S = await page.evaluate(() => { const c = document.getElementById('na-create'), r = c && c.getBoundingClientRect();
         const why = document.getElementById('na-why'), wr = why && why.getBoundingClientRect();
-        return { create: !!r && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, why: !!wr && wr.width > 0, side: document.documentElement.scrollWidth <= innerWidth + 1 }; });
-      check(`8 ${w}×${ht}: Create and its reason in view in the head, nothing sideways`, S.create && S.why && S.side, JSON.stringify(S));
+        return { create: !!r && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, why: !!wr && wr.width > 0, side: document.documentElement.scrollWidth <= innerWidth + 1, owed: !!(c && c.disabled) }; });
+      /* RE-POINTED 1 Dec 2026 (#1177): a reason is drawn only while Create waits; with the stream Jambo read, Create is awake
+         and owes none — then Create alone is asked to be in view */
+      check(`8 ${w}×${ht}: Create and its reason (while it waits) in view in the head, nothing sideways`, S.create && (S.owed ? S.why : true) && S.side, JSON.stringify(S));
       /* 13 the drawing's own measure of the page's scroll, once a paper is picked */
       const sc = await page.evaluate(() => { const b = document.querySelector('[data-dlg-page] .dlg-pg-body'); return b ? b.scrollHeight - b.clientHeight : null; });
       /* RE-POINTED 22 Oct 2026 (the first-timer rounds, as picked): each card's "Use when" line (+40) and the help under

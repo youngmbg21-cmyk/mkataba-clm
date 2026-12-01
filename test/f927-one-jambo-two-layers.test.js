@@ -237,7 +237,8 @@ describe('f927 (9) one rule in every box (owner, 24 Oct 2026, "give all the jamb
   });
   test('the window\'s first open stands beside Home\'s panel, and its answers carry their contracts', () => {
     assert.ok(AI.includes("const d = document.getElementById('ig-dock');") && AI.includes('function aiFloatBeside()'));
-    assert.ok(AI.includes('return choices.length?{ text, cards:extra, cardIds, choices }:{ text, cards:extra, cardIds };'));
+    /* RE-POINTED 1 Dec 2026: the answer also carries its presses (aiPressesOf, the owner's pick "a short answer, then the presses") — still its contracts */
+    assert.ok(AI.includes('return Object.assign({ text, cards:extra, cardIds }, choices.length?{ choices }:{}, presses?{ presses }:{});'));
     assert.ok(IG.includes("if(typeof window.aiFloatBeside==='function'){ try{ aiFloatBeside(); }catch(_){}"));
   });
 });

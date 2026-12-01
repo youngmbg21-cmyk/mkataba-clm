@@ -39,18 +39,15 @@ function bdText(c){
 async function readPlanFetch(ask, kind){ return api('ai/readplan', 'POST', { ask: String(ask || ''), kind: String(kind || '') }, { quiet: true }); }
 /* READ WITHOUT A PLAN, ON A READ AGAIN (owner, 1 Dec 2026): the plan's one module takes it away, so the read again is
    answered as asked and the Plan tab never says "the plan changed" over a read that had none */
-function readPlanClear(c){
-  if (!c || !c.readPlan) return !!c;
-  c.readPlan = null;
-  if (typeof logAudit === 'function') logAudit(c, 'Edited', 'Read without a plan');
-  if (typeof persist === 'function') persist(c);
-  return true;
-}
-function readPlanSet(c, plan){
-  if (!c || !plan || !Array.isArray(plan.items) || !plan.items.length) return false;
+/* (new-changes check G4, 1 Dec 2026) taken away through readPlanSet itself, so c.readPlan keeps its ONE writer */
+function readPlanClear(c){ return readPlanSet(c, null, { clear: true }); }
+function readPlanSet(c, plan, o){
+  const clear = !!(o && o.clear);
+  if (!c || (!clear && (!plan || !Array.isArray(plan.items) || !plan.items.length))) return false;
+  if (clear && !c.readPlan) return true;
   const me = (typeof currentUser === 'function' && currentUser()) || {};
-  c.readPlan = { ask: String(plan.ask || ''), items: plan.items.map(t => String(t)).slice(0, 8), at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(), by: me.name || '', kind: String(plan.kind || '') };
-  if (typeof logAudit === 'function') logAudit(c, 'Edited', 'Planned the read');
+  c.readPlan = clear ? null : { ask: String(plan.ask || ''), items: plan.items.map(t => String(t)).slice(0, 8), at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(), by: me.name || '', kind: String(plan.kind || '') };
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', clear ? 'Read without a plan' : 'Planned the read');
   if (typeof persist === 'function') persist(c);
   return true;
 }
@@ -951,11 +948,16 @@ function readOnceSteps(c){
     { k: 'risk', done: tri('risk') }, { k: 'playbook', done: tri('playbook') || !!(live && live.playbook) }];
 }
 /* READ AGAIN ON A PRESS (owner, 1 Dec 2026: "Yes, add Read again"): o.again reads the whole contract afresh — the
-   arrival reading (triageAndPaint's `again`, a person asking) and the clause read whatever is kept — one press, one read */
+   arrival reading (triageAndPaint's `again`, a person asking) and the clause read whatever is kept — one press, one read.
+   `fresh` too (new-changes check G4): the brief is the one reading with a cache per wording, and without it the summary
+   came back as it was while the Plan tab promised it read afresh */
 async function readOnce(c, o){
   const again = !!(o && o.again);
   if (!c) return null;
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)){ if (typeof toast === 'function') toast(i18t('viewer_reads_only'), 'warn'); return null; }
+  /* a Read again never on a signed paper (new-changes check G4, fresh reviewer); its first read, and a renewal's Decide
+     (triageAndPaint direct), are untouched */
+  if (again && typeof window.pd2Sealed === 'function' && window.pd2Sealed(c)){ if (typeof toast === 'function') toast(i18t('ro_signed_no_again'), 'warn'); return null; }
   const id = String(c.id); if (_ro.has(id)) return _ro.get(id);
   const run = (async () => {
     try { if (c._light && !c._loaded && typeof ensureFull === 'function') await ensureFull(c); } catch (_){}
@@ -966,7 +968,7 @@ async function readOnce(c, o){
     readOnceRepaint(id);
     const tick = setInterval(() => readOnceRepaint(id), 900);
     try {
-      if (typeof window.triageAndPaint === 'function') await Promise.resolve(window.triageAndPaint(live, first ? { asked: true, arrival: true } : again ? { asked: true, again: true } : { asked: true })).catch(() => null);
+      if (typeof window.triageAndPaint === 'function') await Promise.resolve(window.triageAndPaint(live, first ? { asked: true, arrival: true } : again ? { asked: true, again: true, fresh: true } : { asked: true })).catch(() => null);
       const now = (typeof getContract === 'function' && getContract(id)) || live;
       const parts = [];
       if (typeof window.askColFactsArrive === 'function') parts.push(Promise.resolve().then(() => window.askColFactsArrive(now)).catch(() => null));

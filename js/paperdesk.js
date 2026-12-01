@@ -716,6 +716,12 @@ function pdFillShowsRetired(){
    grid's row, its box in the hand — answered where it is asked */
 function pdFillOpen(id, opts){
   const o = opts || {};
+  /* A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026, "never skip a process"): the one Fill in door waits for the read,
+     said where the reader looks, and lands them on the read (its Dossier, standing at Read) */
+  { const c0 = (typeof getContract === 'function' && getContract(id)) || null;
+    if (c0 && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c0)){
+      if (typeof toast === 'function') toast(_pdT('pd2_fill_unread'), 'warn');
+      return false; } }
   /* WHO SIGNS HAS ONE DOOR, the signing route's window (owner, 28 Nov 2026: "isnt their signer on the side panel?"): the
      form keeps no signers, so a door asking for them opens the route */
   if (String(o.key || '') === 'signers' && typeof window.openSignerPlanEditor === 'function'){
@@ -4786,6 +4792,8 @@ const DOSSIER_STAGE_OF = { late: 'live', fill: 'fill', signer: 'sign', details: 
 function dossierRowStage(kind, now){ return now === 'live' ? 'live' : (DOSSIER_STAGE_OF[kind] || now); }
 function dossierNowStage(c){
   if (!c) return 'arrive';
+  /* a new agreement not read yet stands at Read: nothing after it is the stage we are in (owner, 1 Dec 2026) */
+  if (typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return 'read';
   if (c.status === 'Signed' || c.status === 'Declined' || (typeof negoExecuted === 'function' && negoExecuted(c))) return 'live';
   if (c.status === 'Under Review'){
     let signing = false; try { signing = typeof negoAnySignature === 'function' && !!negoAnySignature(c); } catch (_){ signing = false; }
@@ -4867,8 +4875,11 @@ function dossierOf(c){
   const n = {}; DOSSIER_STAGES.forEach(k => { n[k] = 0; });
   owed.forEach(r => { const s = dossierRowStage(r.kind, now); n[s] = (n[s] || 0) + dossierRowN(r); });
   const at = DOSSIER_STAGES.indexOf(now);
+  /* while the read is owed every stage after it waits, counts and all — none is lit, none is pressed into (owner, 1 Dec 2026) */
+  const owedRead = now === 'read';
   const stages = DOSSIER_STAGES.map((k, i) => {
-    if (k === 'read') return { k, state: read.read ? 'done' : (n[k] ? 'on' : 'later'), n: n[k] };
+    if (owedRead && i > at) return { k, state: 'later', n: 0 };
+    if (k === 'read') return owedRead ? { k, state: 'now', n: 0 } : { k, state: read.read ? 'done' : (n[k] ? 'on' : 'later'), n: n[k] };
     if (k === 'arrive') return { k, state: 'done', n: 0 };
     if (n[k]) return { k, state: 'on', n: n[k] };
     return { k, state: i < at ? 'done' : i === at ? 'now' : 'later', n: 0 };
@@ -5204,7 +5215,7 @@ function pdOgBoxHtml(c, f){
     if (f.pay) return `<button type="button" class="pd-go ds-go" data-pd-og-pay="${E(c.id)}">${E(_pdT('bs_pay_edit'))}</button>`;
     if (f.key === 'value') return `<input type="text" inputmode="numeric" class="${PD_OG_INP}" data-kt="value" value="" placeholder="${E(_pdT('og_ph_value'))}" aria-label="${E(f.label)}">`
       + `<label class="pd-og-nm"><input type="checkbox" data-kt="nonmonetary"${c.valueType === 'none' ? ' checked' : ''}> ${E(_pdT('og_no_money'))}</label>`;
-    if (f.key === 'effDate') return `<input type="date" class="${PD_OG_INP}" data-kt="effDate" value="" aria-label="${E(f.label)}">`;
+    if (f.key === 'effDate') return `<input type="date" class="${PD_OG_INP} need-empty" data-need="1" data-kt="effDate" value="" data-ph="${E(_pdT('hint_eff_date'))}" aria-label="${E(f.label)}">`;
     return `<input type="text" class="${PD_OG_INP}" data-kt="${E(f.key)}" value="" placeholder=" " aria-label="${E(f.label)}">`;
   }
   if (f.kind === 'nda'){
@@ -7051,6 +7062,8 @@ const DOSSIER_GROUP_AT = 8;            // owed facts at which the fields fold in
 const _pdDsFocus = new Map();          // contract id → the stage in focus (a press on the line)
 const _pdDsHappen = new Map();         // contract id → "What happened so far" open
 function dossierFocusOf(D){
+  /* a press on a later stage never steps past an owed read */
+  if (D.now === 'read' && typeof window.contractReadOwed === 'function' && window.contractReadOwed(D.c)) return 'read';
   const id = String(D.c && D.c.id), k = _pdDsFocus.get(id);
   if (k && DOSSIER_STAGES.includes(k) && k !== 'arrive') return k;
   const owed = D.stages.find(s => s.n && s.k !== 'arrive');
@@ -7095,6 +7108,19 @@ function dossierNextOf(c, D, focus){
   const owed = D.owed.filter(r => dossierRowStage(r.kind, D.now) === focus);
   let head = '', sub = '', bar = null; const btns = [];
   const go = (attr, word, title) => btns.push({ attr, word, title: title || '' });
+  /* A NEW AGREEMENT IS READ FIRST, AHEAD OF EVERYTHING (owner, 1 Dec 2026: "the main black button should immediately ask
+     me to read then follow the reading process. Never skip a process"): while the read is owed (contractReadOwed) the one
+     button opens the reading's own first step, the Plan tab (else the read itself); while Jambo reads it says so and
+     offers nothing; a read that brought nothing back says so, and the same button tries again */
+  if (typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)){
+    const busy = pd2ReadBusy(c) || !!c._triaging, failed = !busy && !!(c.triage && c.triage.at);
+    if (busy){ head = _pdT('dos_nx_reading'); sub = _pdT('dos_nx_reading_sub'); }
+    else {
+      head = _pdT(failed ? 'dos_nx_read_failed' : 'dos_nx_read'); sub = _pdT(failed ? 'dos_nx_read_failed_sub' : 'dos_nx_read_sub');
+      if (may) go((typeof pd2PlanTabOn === 'function' && pd2PlanTabOn(c)) ? 'data-pd-glance-tab="plan"' : 'data-pd-ds-read', _pdT(failed ? 'dos_go_read_again' : 'dos_go_read'), _pdT('jb_read_cost'));
+    }
+    return { head, sub, bar, btns };
+  }
   /* A COLLEAGUE'S "PLEASE LOOK" LEADS (#762: the new Dossier's one card had no row for it, so the ask could not be
      answered beside its paper): the checklist's own words (insNeedWords) and its own door (data-pd-nd → needsYouGo →
      lookDone), the stage's step after it */
@@ -8880,11 +8906,14 @@ function pd2PlanMay(c){ return !!c && ((typeof window.mayActOn !== 'function') |
 /* READ AGAIN GOES THROUGH THE PLAN (owner, 1 Dec 2026: "why would you create a read again and not offer the plan part?"):
    the read line's Read again opens the Plan tab on this contract, held for the sitting (never stored); the read starts
    only from one of its three presses — again with this plan, Change the plan, Read without a plan */
-const _pd2Again = new Set();
-function pd2AgainOn(c){ return !!c && _pd2Again.has(String(c.id)) && pd2PlanMay(c) && pd2ReadDone(c); }
+/* (new-changes check G4, 1 Dec 2026) held against the read it was asked over: once any read lands (its stamps move),
+   by this card or any other door, the card lapses — never a "Read it again" card left over an answered read */
+const _pd2Again = new Map();
+function pd2AgainStamp(c){ const b = (typeof window.stkOf === 'function' && window.stkOf(c)) || null; return String((c && c.triage && c.triage.at) || '') + '|' + String((b && b.at) || ''); }
+function pd2AgainOn(c){ return !!c && _pd2Again.get(String(c.id)) === pd2AgainStamp(c) && pd2PlanMay(c) && pd2ReadDone(c); }
 function pd2AgainOpen(id){
   const c = (typeof getContract === 'function' && getContract(id)) || null; if (!c || !pd2PlanMay(c)) return false;
-  _pd2Again.add(String(c.id));
+  _pd2Again.set(String(c.id), pd2AgainStamp(c));
   try { pdSetTab('plan'); if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){}
   return true;
 }
@@ -8910,13 +8939,18 @@ function pd2PlanAnswers(c){
 /* ---- JAMBO READS A CONTRACT ONCE (owner's yes to the drawing "Read once", 27 Nov 2026) ----
    read = the arrival reading has landed or the clauses were read; owed = not read, not reading, and this reader may plan
    it (a sealed paper or a Viewer is never held back: nothing of theirs waits on a press they cannot make) */
-function pd2ReadDone(c){ return !!c && ((!!(c.triage && c.triage.at) && !c._triaging) || !!(typeof window.stkOf === 'function' && window.stkOf(c))); }
+/* ONE READING OF "READ" (owner, 1 Dec 2026, "never skip a process"): js/triage.js's contractReadDone — a run that read
+   nothing is not a read, so the Plan tab stays and the person tries again */
+function pd2ReadDone(c){ return !!c && ((typeof window.contractReadDone === 'function') ? window.contractReadDone(c) : ((!!(c.triage && c.triage.at) && !c._triaging) || !!(typeof window.stkOf === 'function' && window.stkOf(c)))); }
 function pd2ReadBusy(c){ return !!(c && typeof window.readOnceBusy === 'function' && window.readOnceBusy(c)); }
 function pd2ReadOwed(c){ return !!c && !!c.readFirst && !!(typeof window !== 'undefined' && window.STK_READ_ONCE) && pd2PlanMay(c) && (pd2ReadBusy(c) || !pd2ReadDone(c)); }
 /* opened on purpose, a contract not read yet lands on its Plan tab */
 function pd2PlanFirst(c){ return !!c && pd2ReadOwed(c) && !pd2ReadBusy(c) && pd2PlanTabOn(c); }
 /* HaTi's usual questions for a kind of contract, when no plan of the same kind was kept before (no AI, both books) */
 const PD2_PLAN_USUAL = [['nda', /\b(?:nda|non[- ]?disclosure|confidential)/], ['supply', /supply|procure|purchas|raw material|vendor|supplier/],
+  /* FREIGHT, TRANSPORT AND STORAGE ARE A SERVICE WE BUY (fix, 1 Dec 2026): "Freight & Distribution Agreement" read as
+     a sale through its "distribution" and was offered "When and how are we paid?" — read first as a service */
+  ['service', /freight|logistic|transport|carrier|haul|courier|warehous|storage/],
   ['sales', /sale|distribut|resell|listing|retail|trade/], ['employ', /employ|staff|hire|contractor agreement/], ['lease', /lease|rent|tenan|premises/],
   ['service', /service|consult|saas|software|licen[cs]e|subscription/]];
 function pd2PlanUsual(c){
@@ -9062,8 +9096,11 @@ function pd2PlanApply(form){
 /* READ WITH THE PLAN: the Clauses read (stkRun → bdRun carries c.readPlan); the Plan tab redraws when it lands */
 async function pd2PlanRead(id, o){
   const c = getContract(id); if (!c || typeof window.stkRun !== 'function') return;
+  /* THE WALL WHERE THE READ STARTS (new-changes check G4, fresh reviewer): a press left on screen after the paper was
+     signed, or after the reader was made a Viewer, reads nothing and writes no plan — and says why */
+  if (!pd2PlanMay(c)){ if (typeof toast === 'function') toast(_pdT(pd2Sealed(c) ? 'ro_signed_no_again' : 'viewer_reads_only'), 'warn'); return; }
   /* a read again (pd2AgainOpen) reads it all afresh, with the plan chosen — or none, taken away by its own module */
-  const again = !!(o && o.again) || _pd2Again.has(String(c.id));
+  const again = !!(o && o.again) || pd2AgainOn(c);
   if (again){ _pd2Again.delete(String(c.id)); if (o && o.noPlan && typeof window.readPlanClear === 'function') window.readPlanClear(c); }
   /* THE ONE READ (owner, 27 Nov 2026): summary, duties, risks, the clauses with the plan and the playbook check together */
   const p = (typeof window.readOnce === 'function') ? window.readOnce(c, again ? { again: true } : undefined) : window.stkRun(c);
@@ -9127,7 +9164,8 @@ function pd2ReadAgainHtml(c, R){
   if (!c || !(R && R.read) || pd2Sealed(c) || typeof window.readOnce !== 'function') return '';
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)) return '';
   const busy = typeof window.readOnceBusy === 'function' && window.readOnceBusy(c);
-  return `<button type="button" class="ui-link" data-pd2-read-again="${_pdE(c.id)}"${busy ? ' disabled' : ''}>${_pdE(_pdT('dos_read_again'))}</button>`;
+  /* grey WITH ITS REASON (a dead button never wears a live one's clothes; new-changes check G4) */
+  return `<button type="button" class="ui-link" data-pd2-read-again="${_pdE(c.id)}"${busy ? ` disabled aria-disabled="true" title="${_pdE(_pdT('bd_reading'))}"` : ''}>${_pdE(_pdT('dos_read_again'))}</button>`;
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._pd2RaWired){ document._pd2RaWired = true;
   document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pd2-read-again]') : null; if (!b || b.disabled) return;
@@ -9161,7 +9199,7 @@ function pd2DrawnFaceOf(c, D, R, focus, N){
   const clean = Math.max(0, cls.length - withPts.size);
   const first = open.find(p => p.quote) || open[0];
   const acts = may ? `<div class="pd2-df-acts"><button type="button" class="ui-btn ui-btn-primary pd2-card-go" data-pd2-first-clause="${E(String((first && first.quote) || '').slice(0, 80))}">${E(T('pd2_df_first'))}</button><button type="button" class="ui-link" data-pd-glance="redline">${E(T('pd2_df_edit'))}</button></div>` : '';
-  const foot = `<div class="pd2-card-foot"><p class="pd2-read">${E(cls.length ? _pdTn('pd2_df_read_all', cls.length, { n: cls.length, k: clean }) : T('pd2_read_once'))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd2-wk-open>${E(T('pd2_wk_watch'))}</button>${pd2ReadAgainHtml(c, R) ? '<span class="pd2-card-sep" aria-hidden="true">|</span>' + pd2ReadAgainHtml(c, R) : ''}</p></div>`;
+  const foot = `<div class="pd2-card-foot"><p class="pd2-read">${E(cls.length ? _pdTn('pd2_df_read_all', cls.length, { n: cls.length, k: clean }) : T(pd2ReadSayKey(c, { read: true })))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd2-wk-open>${E(T('pd2_wk_watch'))}</button>${pd2ReadAgainHtml(c, R) ? '<span class="pd2-card-sep" aria-hidden="true">|</span>' + pd2ReadAgainHtml(c, R) : ''}</p></div>`;
   return { head: them ? _pdTn('pd2_df_need', clausesOpen.length, { n: clausesOpen.length, who: them }) : _pdTn('pd2_df_need_x', clausesOpen.length, { n: clausesOpen.length }), sub: then, acts, foot };
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._pd2DfWired){ document._pd2DfWired = true;
@@ -9226,6 +9264,13 @@ function pd2AmendCardOf(c){
   return { say: `<p class="pd2-am-st"><span class="pd2-badge is-green"><i aria-hidden="true"></i>${E(badge)}</span></p>${pd2LifeHtml(c)}${q && q.quote ? `<p class="pd2-am-q"><b>${E(pd2Cap(q.sec))}</b>“${E(q.quote)}”</p>` : ''}`,
     btn: `<button type="button" class="ui-btn ui-btn-primary pd2-card-go" data-pd-ds-famact="create">${E(_pdT('pd2_amend_go'))}</button>` };
 }
+/* the read line's words: not read · read again after an agreed change · read again on request (new-changes check G4:
+   a Read again no longer says "once on arrival") · read once on arrival */
+function pd2ReadSayKey(c, R){
+  if (!(R && R.read)) return 'pd2_read_not';
+  const t = (c && c.triage) || {};
+  return t.agreed ? 'pd2_read_agreed' : t.again ? 'pd2_read_again_asked' : 'pd2_read_once';
+}
 function pd2CardHtml(c, D){
   const E = _pdE, focus = dossierFocusOf(D), N = dossierNextOf(c, D, focus), b = N.btns[0];
   const RD = pd2RoadOf(c, D);
@@ -9253,7 +9298,7 @@ function pd2CardHtml(c, D){
   const readHere = !R.read && may && !(b && /data-pd-ds-read/.test(b.attr));
   const hasBrief = !!(R.brief || (c._brief && c._brief.data && c._brief.data.overview));
   /* nothing is said about Jambo calls (owner, 8 Nov 2026: "remove all information related to jambo calls") */
-  const sayRead = R.read ? _pdT((c.triage && c.triage.agreed) ? 'pd2_read_agreed' : 'pd2_read_once') : _pdT('pd2_read_not');
+  const sayRead = _pdT(pd2ReadSayKey(c, R));
   const planHere = !R.read && pd2PlanMay(c) && !pd2PlanItems(c).length && typeof window.newLookOn === 'function' && newLookOn();
   const links = [planHere ? `<button type="button" class="ui-link" data-pd2-plan-open>${E(_pdT('pd2_plan_open'))}</button>` : '',
     readHere ? `<button type="button" class="ui-link" data-pd-ds-read>${E(_pdT('pd2_card_read_it'))}</button>` : '',
@@ -12558,7 +12603,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, { pd2ReadSayKey, pd2AgainStamp, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });

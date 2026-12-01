@@ -5822,9 +5822,13 @@ function settingsPersonDrawer(idOrNew){
                ['admin',i18t('set_role_admin'),i18t('st_role_admin_desc')]];
   const sec=(n,label,inner)=>`<section class="st-sec">
     <h3 class="st-sec-h"><span class="st-sec-n">${n}</span>${esc(label)}</h3>${inner}</section>`;
+  /* AN OWED BOX IS AMBER, EVERY BOX A HINT (owner, 1 Dec 2026, item 2): name and work email are refused when empty
+     (and a new person's temporary password), so they are amber until answered; every box shows an example */
+  const FLD_HINT={ 'tm-name':'hint_person_name', 'tm-title':'hint_job_title_ours', 'tm-email':'hint_email_ours' };
+  const FLD_NEED=new Set(['tm-name','tm-email']);
   const fld=(id,label,note,type,value)=>`<label style="display:block;margin-bottom:10px">
       <span style="${window.RV_LBL||''}">${esc(label)}</span>
-      <input id="${id}" type="${type||'text'}" value="${PB_ATTR(value||'')}" style="${window.RV_FLD||ST_INPUT}"/>
+      <input id="${id}" type="${type||'text'}" value="${PB_ATTR(value||'')}"${FLD_HINT[id]?` placeholder="${PB_ATTR(i18t(FLD_HINT[id]))}"`:''}${FLD_NEED.has(id)?` data-need="1"${String(value||'').trim()?'':' class="need-empty"'}`:''} style="${window.RV_FLD||ST_INPUT}"/>
       ${note?`<span class="st-note">${esc(note)}</span>`:''}</label>`;
   /* RESET PASSWORD · REMOVE, UNDER THE NAME (owner's pick, 25 Nov 2026: "Top, under their name"): an admin's two acts on
      a colleague's account, always in sight; Remove moved up from the sheet's foot. Not on yourself, not on a new person;
@@ -5839,7 +5843,7 @@ function settingsPersonDrawer(idOrNew){
       +fld('tm-email',i18t('st_f_email'),'','email',u.email)
       +(isNew?`<label style="display:block;margin-bottom:var(--s-1)">
           <span style="${window.RV_LBL||''}">${esc(i18t('st_f_temp_pass'))}</span>
-          <input id="tm-pass" type="password" style="${window.RV_FLD||ST_INPUT}"/>
+          <input id="tm-pass" type="password" data-need="1" class="need-empty" placeholder="${PB_ATTR(i18t('hint_temp_pass'))}" style="${window.RV_FLD||ST_INPUT}"/>
           <span class="st-note">${esc(i18t('st_f_temp_pass_note'))}</span></label>`:'')
       +(''/* ---- THE LOST-PHONE RESCUE (W2-5a) ----
              The server grant has existed since WO-6 (PATCH clearTwoStep,

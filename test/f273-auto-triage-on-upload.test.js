@@ -933,9 +933,13 @@ describe('F273 — auto-triage on upload', () => {
         NEGO.indexOf('function buildSharePayload') + 9000);
       assert.ok(!/triage/i.test(b), 'the payload is an allow-list and this is not on it');
     });
-    test('and the server knows nothing about it', () => {
-      assert.ok(!/triage/i.test(read('server/server.js')),
-        'what a workspace has read is that workspace\'s own business');
+    /* RE-POINTED 1 Dec 2026 (#1175, "a new agreement is read before anything moves"): the server now READS the stored
+       record's c.triage to refuse a way past Read (srvReadOwed) — the check is on the server, flow rule 5. What stands:
+       it never WRITES it and has no route for it */
+    test('and the server only reads it, never writes it, no route', () => {
+      const S = read('server/server.js');
+      assert.ok(!/['"`]\/api\/[^'"`]*triage/i.test(S), 'no route of its own');
+      assert.ok(!/\.triage\s*=[^=]/.test(S), 'the server never writes what a workspace has read');
     });
     test('it will not run twice at once', () => {
       assert.match(TRI, /if \(c\._triaging\) return null;/,

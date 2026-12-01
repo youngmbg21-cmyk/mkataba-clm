@@ -17,7 +17,8 @@ const path = require('node:path');
 const H = require('./helpers');
 const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+/* RE-POINTED 1 Dec 2026: the workspace's day, as the overnight run counts it (wsDay) */
+const day = n => require('./helpers').wsDay(n);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 describe('f1105 the chase and the reminders on the server', () => {

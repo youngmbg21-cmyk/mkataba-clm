@@ -76,7 +76,10 @@ const until = async (page, fn, arg, ms = 8000) => { try { await page.waitForFunc
     if (pid){
       await page.evaluate(id => roomHomeLand(id), pid);
       const tabs = await until(page, () => !!document.querySelector('#ig-dock [data-pd-tab="plan"]'));
-      const order = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')).join(','));
+      /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): a tab with no room waits in the row's More menu — still the
+         row's, read in the order the row was drawn (data-tabs-i) */
+      const order = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-pd-tab]')].map((b, i) => [b, b.hasAttribute('data-tabs-i') ? Number(b.getAttribute('data-tabs-i')) : i])
+        .sort((x, y) => x[1] - y[1]).map(x => x[0].getAttribute('data-pd-tab')).join(','));
       check('1i a paper not read yet carries the Plan tab, after the Dossier and before Clauses', tabs && /copilot,plan,doc/.test(order), order);
       await page.evaluate(() => { const b = document.querySelector('#ig-dock [data-pd-tab="plan"]'); if (b) b.click(); });
       const op = await until(page, () => !!document.querySelector('#ig-dock [data-pd2-plan-open]'));

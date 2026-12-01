@@ -122,6 +122,9 @@ const READ = () => {
     const lift = await page.evaluate(async () => { const p = document.querySelector('#ins-panel'); if (!p) return null;
       try { ai.history.push({ role: 'user', text: 'What is due this week?' }, { role: 'assistant', text: 'Two duties are due this week. '.repeat(120) }); jlTalkPress(); } catch (_){ }
       await new Promise(r => setTimeout(r, 600));
+      /* RE-POINTED 1 Dec 2026 (#1177, owner's pick "A short answer, then the presses"): a long answer folds after three
+         lines, so the reader's Show more is pressed first and the opened answer gives the talk its room to scroll */
+      const more = [...p.querySelectorAll('[data-jb-more]')].pop(); if (more) { more.click(); await new Promise(r => setTimeout(r, 300)); }
       const sc = p.querySelector('#jl-talk-sc'); if (!sc) return { missing: 'the talk scroller' };
       const ty = () => { const W = window.__wmOf(p); if (W.layers) { const t = String(W.a.translate || '').split(' '); return Math.round(parseFloat(t[1] || '0') || 0); }
         const m = W.a.transform; const v = /matrix\(([^)]+)\)/.exec(m); return v ? Math.round(parseFloat(v[1].split(',')[5])) : 0; };
@@ -129,7 +132,7 @@ const READ = () => {
       sc.scrollTop = 120; await new Promise(r => setTimeout(r, 150)); const at120 = ty();
       sc.scrollTop = 0; await new Promise(r => setTimeout(r, 150)); const back = ty();
       try { jlTalkBack(); } catch (_){ }
-      return { at0, at120, back, room: sc.scrollHeight - sc.clientHeight }; });
+      return { at0, at120, back, room: sc.scrollHeight - sc.clientHeight, opened: !!more }; });
     ok('11 the watermark scrolls up with Jambo\'s talk and comes back down at the top', !!lift && lift.at0 === 0 && lift.at120 === -120 && lift.back === 0, JSON.stringify(lift));
     await go('playbook', () => !!document.querySelector('#ins-panel .jov5'));
     const tag = await page.evaluate(() => { const t = document.querySelector('#ins-panel .jov5 :is(.jov5-intro, .ld6-pb, .tpln6-pb) :is(.jov5-tag, .apn-st, .tpln6-badge, .reg-badge)'); return t ? getComputedStyle(t).boxShadow : 'no tag'; });
