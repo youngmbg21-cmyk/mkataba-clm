@@ -16974,6 +16974,9 @@ function copilotParamsSalvage(inp) {
 function answerTrim(s) {
   /* a backslash before a quote is a leftover escape (the owner saw \\"discover\\" in an answer, 23 Nov 2026): never prose */
   let t = String(s == null ? '' : s).replace(/\\+(["'\u201c\u201d])/g, '$1').trim();
+  /* a stray tag closer after a closing quote at the very end (`steps.">`, 1 Dec 2026): markup's leftover, never prose
+     (the browser's twin, aiAnswerTrim) */
+  t = t.replace(/(["\u201d'])\s*\/?>\s*$/, '$1').trimEnd();
   for (let i = 0; i < 2; i++) {
     if (/"$/.test(t) && ((t.match(/"/g) || []).length % 2 === 1)) { t = t.slice(0, -1).trimEnd(); continue; }
     if (/\u201d$/.test(t) && (t.match(/\u201d/g) || []).length > (t.match(/\u201c/g) || []).length) { t = t.slice(0, -1).trimEnd(); continue; }
