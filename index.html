@@ -17889,11 +17889,13 @@
   .ui-btn, .hb-btn{border-radius:999px;border-color:transparent;background:var(--surface-2);color:var(--color-text)}
   .ui-btn:hover, .hb-btn:hover{background:var(--color-neutral-200)}
   /* THE BOARD'S DRAFT AGREEMENT IS GREEN, THE SIZE OF ITS NEIGHBOURS (owner, 14 Nov 2026): the same small pill as Summarise, Pulse board and Explorer, on one line, worn green so the way to start is found first */
-  .hb-btn.hb-draft-go{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;background:var(--st-green-bg);color:var(--accent-ink);border-color:transparent;box-shadow:none;font-weight:inherit}
-  .hb-btn.hb-draft-go:hover{background:var(--st-green-line);color:var(--accent-ink-700)}
+  /* DRAFT IS THE SOLID GREEN, DISCOVER THE LIGHT ONE (owner, 1 Dec 2026: "discover should be the lighter green and draft
+     should be the solid green") */
+  .hb-btn.hb-draft-go{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;background:var(--accent-ink);color:var(--color-surface);border-color:transparent;box-shadow:none;font-weight:inherit}
+  .hb-btn.hb-draft-go:hover{background:var(--accent-ink-700);color:var(--color-surface)}
   /* GREEN SPARK ON THE BOARD (owner's pick, 15 Nov 2026): Discover filled in Jambo's green, white words, his spark */
-  .hb-btn.hb-discover-go{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;background:var(--accent-ink);color:var(--color-surface);border-color:transparent;box-shadow:none}
-  .hb-btn.hb-discover-go:hover{background:var(--accent-ink-700);color:var(--color-surface)}
+  .hb-btn.hb-discover-go{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;background:var(--st-green-bg);color:var(--accent-ink);border-color:transparent;box-shadow:none}
+  .hb-btn.hb-discover-go:hover{background:var(--st-green-line);color:var(--accent-ink-700)}
   .ui-btn-primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:var(--w-label)}
   .ui-btn-primary:hover{background:var(--accent-solid-hover);border-color:var(--accent-solid-hover)}
   .ui-btn-plain{background:transparent;border-color:transparent;color:var(--accent-ink)}
