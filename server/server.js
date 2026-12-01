@@ -27825,7 +27825,10 @@ function srvAutoRenewTell(id, from) {
 }
 function runAutoRenewals(nowMs) {
   const today = srvDayOf(Number.isFinite(nowMs) ? nowMs : Date.now());   /* the workspace's day, as every overnight run (FE19-1) */
-  const rows = db.prepare(`SELECT id, json, folder, parent_id FROM contracts WHERE status='Signed' AND parent_id IS NULL AND json LIKE '%auto-renew%'`).all();
+  /* RENEWS ITSELF, THE ONE READING (the in-house counsel test, 1 Dec 2026: "contracts that auto-renewed show as past end
+     date"): the browser's contractRenewsItself counts renewalType 'auto-renew', autoRenew and autoRenewal alike; this
+     sweep read the first alone, so a contract marked either other way was never rolled forward */
+  const rows = db.prepare(`SELECT id, json, folder, parent_id FROM contracts WHERE status='Signed' AND parent_id IS NULL AND json LIKE '%auto%'`).all();
   if (!rows.length) return { checked: 0, renewed: 0 };
   const all = db.prepare("SELECT id, name, counterparty, expiry, status, parent_id, folder, json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
@@ -27835,7 +27838,7 @@ function runAutoRenewals(nowMs) {
   for (const row of rows) {
     const c = parsed.get(row.id); if (!c || c.archived) continue;
     const m = c.metadata || {};
-    if (m.renewalType !== 'auto-renew') continue;
+    if (!(m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true)) continue;
     /* a renewal whose email the provider refused is told again on this run (FE19-2) */
     for (const x of (Array.isArray(c.autoRenewed) ? c.autoRenewed : [])) if (x && x.told === false) srvAutoRenewTell(row.id, x.from);
     const end = eff(all.find(r => r.id === row.id) || { id: row.id });

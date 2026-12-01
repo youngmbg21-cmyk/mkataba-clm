@@ -489,7 +489,9 @@ function hmDashSlices(){
      carry NO high-risk finding. The delta names the regulatory profile in force
      (the header's jurisdiction switcher), because that is what the rating is
      being read against. */
-  const live=cs.filter(c=>c.status!=='Declined');
+  /* "live" is signed and in force — contractIsLive, the one reading the Board's figure reads too (1 Dec 2026) */
+  const live=cs.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c)
+    :(c.status==='Signed'&&!c.archived&&!(typeof contractExpired==='function'&&contractExpired(c))));
   const clean=live.filter(c=>contractRisk(c)<60).length;
   const compliancePct=live.length?Math.round(clean/live.length*100):100;
   const REG_PROFILE={SE:'EU / GDPR', KE:'KICA / ODPC'};

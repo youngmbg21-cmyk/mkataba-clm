@@ -364,7 +364,9 @@ describe('F448 (6) — a chart of the whole book is not a count', () => {
     const whole = w.hbBookData('all').figs.live.n;
     w.hbS().path = ['q:Show me all Juno contracts']; w.hbSave();
     const juno = w.hbBookData('all').figs.live.n;
-    assert.equal(juno, 3); assert.ok(juno < whole);
+    /* RE-POINTED 1 Dec 2026 ("Live" is signed and in force): Juno's live count is its signed contracts still running */
+    const junoLive = w.state.contracts.filter(c => /^MK-[789]$/.test(c.id) && c.status === 'Signed' && !(w.contractExpired && w.contractExpired(c))).length;
+    assert.ok(junoLive >= 1, 'Juno has a live contract'); assert.equal(juno, junoLive); assert.ok(juno < whole);
     for (const key of ['f:live', 'st:Signed', 'cp:Juno Fresh AB', 'f:ending']){
       try { w.hbDig(key, false, true); } catch (_){ /* the paint needs a page; the trail is what is asked */ }
       assert.deepEqual([...w.hbS().path], ['q:Show me all Juno contracts', key], key + ' nests under the count');

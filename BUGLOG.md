@@ -24249,3 +24249,9 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (review of batch 3): a point's links number the model's list; with points now dropped from the middle (the worst past ten), they were renumbered to the kept list, a link to a point left out dropped (linkAt). And a held signing link stopped by one-person-one-side now says it was not sent, with the way forward (send_error), never silently. f1195, f1365.
 - Fixed: f977 was red on main after "tabs never squeeze": its seven rules sat in the new look's block without the html.lg-new prefix every rule there carries. Prefixed; nothing changes on screen (the new look is the only look).
 - Fixed (found bringing in main): two fixes for the evening test zone met — main's wsDay reads AI_DAY_TZ (Nairobi by default) while this branch told the server the machine's zone, so F216 and F459 disagreed by a day. One setting now: test/helpers.js sets AI_DAY_TZ to the machine's zone once, unless a run names one; the server and wsDay both read it. F459's brief case planted signed (a draft is no longer "expiring" in the brief).
+
+## 1 Dec 2026 — In-house counsel test, batch 4: one meaning of "Live" (owner's pick "Signed only")
+- Fixed: the Board's "Live" figure and Home's slices counted unsigned drafts as live. Now one reading, `contractIsLive` (signed or executed, not ended, not declined, not archived), read by both. f1366.
+- Fixed: a contract that renews itself showed "past end date" / Expired between its date passing and the overnight run. It now stays in force unless notice was served or the owner let it lapse. f1366.
+- Fixed: the overnight renewal run only rolled `renewalType:'auto-renew'`; contracts marked `autoRenew`/`autoRenewal` (which the screens call self-renewing) were never rolled. Now all three. f1366.
+- Re-pointed f447, f448, f482, f719 to the signed-only count.

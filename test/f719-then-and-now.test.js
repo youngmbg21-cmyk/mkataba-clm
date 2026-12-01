@@ -62,6 +62,8 @@ describe('f719 (1) Your book is a table', () => {
 describe('f719 (2) each row reads its figure\'s own line', () => {
   test('2a then is the first point, today the last, today the door and then not', () => {
     const w = world();
+    /* RE-POINTED 1 Dec 2026 ("Live" is signed and in force): the three are signed, so then 2, today 3 still */
+    w.state.contracts.forEach(c => { c.status = 'Signed'; });
     const d = w.hbBookData('all');
     const html = w.hbBookHtml(d, null, null);
     const row = (html.match(/<div class="hb-fig[^"]*" data-hb-fig="live">([\s\S]*?)<\/div>/) || [])[1] || '';

@@ -380,9 +380,13 @@ function hbBookData(lens, opts){
       n: list.length, v: money ? hbValueOf(list).v : null, ids: list.map(c => c.id) };
   });
   const unsided = (lens && lens !== 'all') ? hbBook('all').filter(c => !hbSideOf(c)).length : 0;
+  /* "Live" is signed and in force (contractIsLive, the one reading; owner, 1 Dec 2026) — the stages and the value still
+     read the whole book that is not declined */
+  const inForce = cs.filter(c => (typeof contractIsLive === 'function') ? contractIsLive(c)
+    : (c.status === 'Signed' && !c.archived && !(typeof contractExpired === 'function' && contractExpired(c))));
   return { lens: lens || 'all', whole: !!(opts && opts.whole), money, unsided,
     figs: {
-      live:    { n: live.length, ids: live.map(c => c.id) },
+      live:    { n: inForce.length, ids: inForce.map(c => c.id) },
       value:   { n: live.length, v: val.v, left: val.left, ids: live.map(c => c.id) },
       ending:  { n: ending.length, ids: ending.map(c => c.id) },
       past:    { n: past.length, ids: past.map(c => c.id) },
@@ -504,7 +508,9 @@ function hbFigSeries(k, d){
   const plus90 = iso => { const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + 90); return hbIsoLocal(t); };   /* the reader's own day, never UTC's (R25-6) */
   const at = iso => {
     const lv = live.filter(c => { const b = born(c); return !b || b <= iso; });
-    if (k === 'live') return lv.length;
+    /* "Live" on that day: signed by then and not yet ended (contractIsLive's own reading, back in time; owner, 1 Dec 2026) */
+    if (k === 'live') return lv.filter(c => { if (c.status !== 'Signed') return false; const sd = day(c.signedAt) || born(c);
+      const e = endOf(c); return (!sd || sd <= iso) && !(e && e < iso && !(typeof contractRenewsItself === 'function' && contractRenewsItself(c))); }).length;
     if (k === 'value') return lv.reduce((a, c) => a + hbValueOfOne(c), 0);
     if (k === 'ending'){ const hi = plus90(iso); return agr.filter(c => { const e = endOf(c), b = born(c); return e && e >= iso && e <= hi && (!b || b <= iso); }).length; }
     if (k === 'past') return agr.filter(c => { const e = endOf(c); return c.status === 'Signed' && e && e < iso; }).length;
