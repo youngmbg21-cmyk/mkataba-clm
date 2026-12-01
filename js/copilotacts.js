@@ -1465,6 +1465,9 @@ const CA_CHIPS_MORE = ['oblig', 'share'];
 const CA_ACT_CHIPS = ['redline', 'answer', 'sign', 'amend', 'edit', 'fill', 'share', 'signer'];
 function caChipShut(c, k){
   if (CA_ACT_CHIPS.includes(k) && typeof window.mayActOn === 'function' && !window.mayActOn(c)) return true;
+  /* a new agreement not read yet: every chip that acts steps aside until the read is done (owner, 1 Dec 2026, "never skip
+     a process") — the Dossier's one black button is the read */
+  if (CA_ACT_CHIPS.includes(k) && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return true;
   if (k === 'redline' || k === 'answer') return typeof negoMayStart === 'function' && !negoMayStart(c).ok;
   /* NO BUTTON THAT TAKES YOU NOWHERE (owner, 15 Oct 2026): nothing is left to
      sign on an executed or expired agreement; an amendment asks its own one

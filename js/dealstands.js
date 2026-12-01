@@ -342,10 +342,13 @@ function dpStages(c, D){
   const read = !!(c && ((c.briefRead && typeof c.briefRead === 'object' && Object.keys(c.briefRead).length) || c.triage));
   const fill = !dpBlankLeft(c);
   const neg = !!(D && (D.total || (c && c.negotiation)));
+  /* a new agreement not read yet stands at Read, nothing after it lit (owner, 1 Dec 2026; js/triage.js's one reading, in
+     the browser — the server's page has no such reading and draws as before) */
+  const owed = typeof contractReadOwed === 'function' && !!contractReadOwed(c);
   return [
     { k: 'arrive', state: 'done', at: arrived },
-    { k: 'read', state: read ? 'done' : 'later' },
-    { k: 'nego', state: D && D.agreed ? 'done' : neg ? 'now' : 'later', round: D ? D.round : 1, move: dpShort(D && D.move && D.move.party) },
+    { k: 'read', state: owed ? 'now' : read ? 'done' : 'later' },
+    { k: 'nego', state: owed ? 'later' : D && D.agreed ? 'done' : neg ? 'now' : 'later', round: D ? D.round : 1, move: dpShort(D && D.move && D.move.party) },
     { k: 'fill', state: fill ? 'done' : 'later' },
     { k: 'sign', state: D && D.executed ? 'done' : D && D.agreed ? 'now' : 'later' },
     { k: 'live', state: D && D.executed ? 'now' : 'later' }
