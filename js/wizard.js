@@ -1480,6 +1480,9 @@ function openNewAgreement(o){
     paper='kept'; pick('mine', t.id, t.party?{ counterparty:t.party }:null); naKeptPaint(); light(); };
   const pick=(kind,id,prefill)=>{
     const host=document.getElementById('na-form'); if(!host) return;
+    /* WHAT WAS NOT APPLIED WAS SAID OF ONE PAPER: another paper chosen, the line goes with it (naJamboFill says it again
+       for the paper it read, after its own pick) */
+    if(naJb.notApplied&&naJb.notApplied.length){ naJb.notApplied=[]; const say=document.getElementById('na-jb-say'); if(say&&naJb.state==='done'){ say.hidden=true; say.innerHTML=''; } }
     /* WHAT WAS TYPED GOES WITH THE READER TO THE NEXT ROW (9 Oct 2026): the
        three doors' forms name their boxes by the same keys (counterparty,
        cpemail, value, the dates …), so an answer typed on one row lands in the
@@ -1670,7 +1673,7 @@ function openNewAgreement(o){
     const say=document.getElementById('na-jb-say');
     const line=(t,k)=>{ if(!say) return; say.hidden=!t; say.className='na-jb-say'+(k?' is-'+k:''); say.innerHTML=t; };
     if(!ready){ naJb.state=''; return; }
-    const tok=++naJb.tok; naJb.state='reading'; naJb.facts={}; naJb.why='';
+    const tok=++naJb.tok; naJb.state='reading'; naJb.facts={}; naJb.why=''; naJb.notApplied=[];
     const here=()=>tok===naJb.tok&&document.body.contains(root);
     const repaint=()=>{ const host=document.getElementById('na-form'); if(host){ naSrcPaint(host); naCountPaint(host); } light();
       /* the panel beside the sheet says his part too (the dock writes nothing where nothing moved, igDockSame) */
@@ -1704,11 +1707,16 @@ function openNewAgreement(o){
     const host=document.getElementById('na-form');
     const boxes=host?[...host.querySelectorAll(NA_CARRY_SEL+',select[id]')]:[];
     const refused=[];
-    Object.entries(facts).forEach(([k,f])=>{ const b=boxes.find(x=>naCarryKey(x.id)===k); if(!b) return;
+    Object.entries(facts).forEach(([k,f])=>{ const b=boxes.find(x=>naCarryKey(x.id)===k);
+      /* the paper asks it but the sheet draws no box for it: not applied, and said */
+      if(!b) return void refused.push(k);
       const v=String(b.value||'').trim();
-      /* a box already answered (the free reading, the paper, the reader) keeps its answer */
-      if(v&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
+      /* a choice the box does not offer is never applied, whatever it holds now (asked first: a dropdown always holds one) */
       if(b.tagName==='SELECT'&&![...b.options].some(op=>op.value===f.val)) return void refused.push(k);
+      /* a dropdown still on the choice it was drawn with is not an answer anybody gave */
+      const drawnWith=b.tagName==='SELECT'&&[...b.options].some(op=>op.defaultSelected&&op.value===v)||(b.tagName==='SELECT'&&b.selectedIndex===0&&![...b.options].some(op=>op.defaultSelected));
+      /* a box already answered (the free reading, the paper, the reader) keeps its answer */
+      if(v&&!drawnWith&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
       if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return void refused.push(k);
       if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)) return void refused.push(k);
       if(v!==f.val){ b.value=f.val; b.dispatchEvent(new Event('input',{ bubbles:true })); b.dispatchEvent(new Event('change',{ bubbles:true })); }

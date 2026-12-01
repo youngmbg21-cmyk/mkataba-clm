@@ -24275,3 +24275,15 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed: Jambo's deep read and every playbook check (the press, Jambo's chat, the overnight prep, the send-back) were never told which side we are on, so an NDA we RECEIVE was reviewed as if we disclosed. The record's two answers (Who pays whom; the NDA's direction) now go with every read (ourSideOf → readRoleClean → readRoleSays); none on record is said to the model as "do not guess". f1368.
 - New line, owner-picked: What was found's first line says "Read as …", or "Read without our side on record" with one door (Who pays whom on Key terms, or the NDA's direction), and says when the side changed since the read. Handbook updated.
 - Re-pointed f1194, f1195, f372, f962 (the read's body and the route's answer carry the side).
+
+## 1 Dec 2026 — fresh-eyes review of batches 4–5, fixed
+- Fixed: the live-over-time chart loaded the server's pictures past its own filter, so old pictures (no in-force count) drew as 0 and the trend said "rose from 0". The loader now uses the one filter (hbSnapsSet). An empty picture counts as kept; the picture's day is the workspace's (aiToday).
+- Fixed: Jambo-coverage's label said "of your live agreements" while it counts the book; Parties' column, figure and sentence said "live" for papers not yet signed (now "Active", as the tab); the exposure, portfolio and weekly pages and Jambo's counterparty tool (both hosts) said "live" for the whole book (now "on the book").
+- Fixed: the waterfall chart ended a contract that renews itself; it reads the same rule as the figure (_hbRolls).
+- Fixed: "Not applied" never listed a dropdown answer the paper does not offer (a dropdown always holds a value), dropped an answer with no box in silence, stayed up after another paper was chosen, and could list words a filled box was read from. A dropdown still on the choice it was drawn with now takes Jambo's answer. The older draft dialog lists what a box could not take, as the sheet does. f1367, re-pointed f1280.
+- Fixed: contractIsLive was published between two names a test pins side by side (f333, f1363); moved.
+
+## 1 Dec 2026 — In-house counsel test, batch 7: checks before Jambo reads (owner's picks)
+- New, owner-picked: on the Plan tab, before a read and before a read again, HaTi says what the paper itself is missing, read with no AI (js/precheck.js, precheckPaper): a clause number skipped, a schedule with nothing under it, spaces still to fill, and for an NDA a missing duty of secrecy, missing exclusions or no survival period. Nothing found is said, naming what was checked. Brain part, Handbook, every harness. f1369.
+- Fixed on the way: the first names chosen for its words (pc_*) were already taken ("No contacts at this party yet"); renamed prc_* before anything shipped.
+- Re-pointed the Board's browser check 3a (suppliers lens: 1 live, the other has ended) and f739 (Active).

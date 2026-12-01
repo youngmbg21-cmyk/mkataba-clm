@@ -45,7 +45,7 @@ describe('f1280 (1) one press on the sheet', () => {
   test('he writes only into a box still empty, for the paper asked about, and a late answer is dropped', () => {
     const fn = between(WZ, 'async function naJamboFill(){', '\n  }\n');
     assert.match(fn, /window\.api\('ai\/draft','POST'/, 'the module api, not the sheet\'s form handle');
-    assert.match(fn, /if\(v&&!\(b\.tagName==='INPUT'&&b\.type!=='date'&&v==='0'\)&&v!==f\.val\) return;/, 'an answered box keeps its answer');
+    assert.match(fn, /if\(v&&!drawnWith&&!\(b\.tagName==='INPUT'&&b\.type!=='date'&&v==='0'\)&&v!==f\.val\) return;/, 'an answered box keeps its answer (a dropdown still on the choice it was drawn with is not an answer: re-pointed 1 Dec 2026)');
     assert.match(fn, /const here=\(\)=>tok===naJb\.tok&&document\.body\.contains\(root\);/);
     assert.match(fn, /if\(!here\(\)\) return;/);
     assert.match(fn, /if\(sel&&!\(sel\.kind===kOf\(c\)&&String\(sel\.id\)===String\(c\.id\)\)\)/, 'the reader moved papers: nothing written');

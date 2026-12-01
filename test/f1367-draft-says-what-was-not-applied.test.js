@@ -19,11 +19,13 @@ test('f1367 (1) the route returns what was not applied, their words only', async
   const body = srv.slice(srv.indexOf("app.post('/api/ai/draft'"), srv.indexOf('Copilot: fill this contract'));
   const m = body.match(/const notApplied = \[\];[\s\S]*?\}\); *\n/);
   assert.ok(m, 'the route keeps a notApplied list');
-  const run = new Function('out', 'said', 'DRAFT_NOT_APPLIED_MAX', m[0] + 'return notApplied;');
+  const run = (out, said, max, fields) => new Function('out', 'said', 'DRAFT_NOT_APPLIED_MAX', 'fields', m[0] + 'return notApplied;')(out, said, max, fields || []);
   const said = 'NDA with Acme, governed by Kenyan law, 30-day payment terms';
   assert.deepEqual(run({ not_applied: ['governed by kenyan law', 'a cap of 1M', 'Governed by Kenyan law', '30-day payment terms'] }, said, 6),
     ['governed by Kenyan law', '30-day payment terms'], 'their spelling, no paraphrase, no repeat');
   assert.deepEqual(run({}, said, 6), []);
+  assert.deepEqual(run({ not_applied: ['NDA with Acme', '30-day payment terms'] }, said, 6, [{ key: 'party', value: 'Acme', quote: 'with Acme' }]), ['30-day payment terms'],
+    'words a filled box was read from are never also "not applied" (fresh-eyes review)');
   assert.match(body, /res\.json\(\{ templateId: chosen\.id,[^\n]*notApplied/);
 });
 
@@ -32,11 +34,15 @@ test('f1367 (2) the New agreement sheet says it on Jambo\'s line, with what a bo
   const fn = wz.slice(wz.indexOf('async function naJamboFill'), wz.indexOf('a needed box filled while typing'));
   assert.match(fn, /r\.notApplied/);
   assert.match(fn, /return void refused\.push\(k\)/);
+  assert.match(fn, /if\(!b\) return void refused\.push\(k\);/, 'an answer with no box drawn is said, never dropped');
+  assert.ok(fn.indexOf("if(b.tagName==='SELECT'&&![...b.options]") < fn.indexOf('if(v&&!drawnWith'), 'a choice the dropdown does not offer is asked before "already answered"');
+  assert.match(wz, /const pick=\(kind,id,prefill\)=>\{[\s\S]{0,400}naJb\.notApplied=\[\];[\s\S]{0,120}say\.hidden=true/, 'another paper chosen: the line goes');
   assert.match(fn, /i18t\('na_jb_not_applied'/);
 });
 
 test('f1367 (3) the draft dialog says it; both books; the Handbook', () => {
   assert.match(read('js/draft.js'), /id="dr-not-applied"[\s\S]{0,200}na_jb_not_applied/);
+  assert.match(read('js/draft.js'), /left\.push\(\{ box:String\(f\.label\|\|f\.key\), v \}\); delete prefill\[f\.key\];/, 'the older dialog says what a box could not take, as the sheet does');
   assert.equal((read('js/i18n.js').match(/na_jb_not_applied:/g) || []).length, 2);
   assert.match(read('js/handbook.js'), /listed under the box as not applied/);
 });

@@ -134,7 +134,7 @@ const CONTRACTS = [
     /* ===== 3. ASKING ===== */
     await ask(page, 'suppliers only');
     ok('3a "suppliers only" changes the lens and the figures', await until(page, () =>
-      hbS().lens === 'suppliers' && document.querySelector('.hb-fig .hb-fig-n').textContent.trim() === '2'));
+      hbS().lens === 'suppliers' && document.querySelector('.hb-fig .hb-fig-n').textContent.trim() === '1'));   /* RE-POINTED 1 Dec 2026 (owner: "Live" is signed and in force): MK-S2 has ended, MK-S1 stands */
     await ask(page, 'all contracts');
     await until(page, () => hbS().lens === 'all');
     await ask(page, 'payment terms suppliers vs customers');

@@ -19387,6 +19387,14 @@
   html.lg-new #ig-dock .pd2-fd{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;padding:12px 16px;border:1px solid var(--color-divider);border-radius:var(--radius);background:var(--color-surface)}
   html.lg-new #ig-dock .pd2-fd-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;min-width:0}
   html.lg-new #ig-dock .pd2-fd-h b{font-weight:var(--w-strong);white-space:nowrap} html.lg-new #ig-dock .pd2-fd-h span{color:var(--color-quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* CHECKS BEFORE JAMBO READS (pd2PreChecksHtml): a quiet list, an amber dot for each gap; nothing found one grey line */
+  html.lg-new #ig-dock .pd2-pc{margin:10px 0 12px;font-size:var(--t-meta);line-height:1.45;min-width:0}
+  html.lg-new #ig-dock .pd2-pc-h{margin:0 0 4px;color:var(--color-neutral-600)}
+  html.lg-new #ig-dock .pd2-pc.is-clear .pd2-pc-h{margin:0;color:var(--color-quiet)}
+  html.lg-new #ig-dock .pd2-pc-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+  html.lg-new #ig-dock .pd2-pc-l li{display:flex;gap:8px;align-items:baseline;color:var(--st-amber-fg);overflow-wrap:anywhere;min-width:0}
+  html.lg-new #ig-dock .pd2-pc-l li i{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--st-amber-dot);transform:translateY(-1px)}
+  html.lg-new #ig-dock .pd2-pc-l li.is-more{color:var(--color-quiet);padding-left:14px}
   /* OUR SIDE, the read's first line (pd2FoundSideHtml): quiet words, its door a green link */
   html.lg-new #ig-dock .pd2-fd-side{margin:0;font-size:var(--t-meta);line-height:1.45;color:var(--color-neutral-600);min-width:0;overflow-wrap:anywhere}
   html.lg-new #ig-dock .pd2-fd-side.is-none{color:var(--st-amber-fg)}

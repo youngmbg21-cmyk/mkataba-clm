@@ -239,7 +239,14 @@ async function draftRead(given){
     const prefill={};
     for(const f of (Array.isArray(r.fields)?r.fields:[]))
       if(f && keys.has(f.key) && String(f.value||'').trim()) prefill[f.key]=String(f.value).trim();
-    draftOffer(pick, prefill, String((r&&r.why)||''), cands, Array.isArray(r&&r.notApplied)?r.notApplied:[]);
+    /* WHAT A BOX COULD NOT TAKE is said too, as the New agreement sheet says it (a choice it does not offer, a date or a
+       number it cannot hold) — the two doors say the same thing for the same sentence */
+    const left=(Array.isArray(r&&r.notApplied)?r.notApplied:[]).slice();
+    for(const f of pick.fields){ const v=prefill[f.key]; if(v==null) continue;
+      const opts=Array.isArray(f.opts)?f.opts.map(o=>(o&&typeof o==='object')?String(o.v):String(o)):null;
+      const bad=(opts&&opts.length&&!opts.includes(v))||(f.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))||(f.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(v));
+      if(bad){ left.push({ box:String(f.label||f.key), v }); delete prefill[f.key]; } }
+    draftOffer(pick, prefill, String((r&&r.why)||''), cands, left);
   }catch(e){
     /* A refusal SAYS which — no key, a provider that said no, a rate limit —
        where the reader is looking, and leaves the sentence they typed alone. */
@@ -354,7 +361,7 @@ function draftOffer(pick, prefill, why, all, notApplied){
       :`<p id="dr-filled" style="font-size:var(--t-label);color:var(--color-neutral-600);margin:8px 0 0;line-height:1.5">${i18t('dr_filled_none')}</p>`}
     ${''/* WHAT WAS NOT APPLIED IS SAID (owner's pick, 1 Dec 2026; f1367): their words this paper has no box for */}
     ${(notApplied||[]).length?`<p id="dr-not-applied" style="font-size:var(--t-label);color:var(--st-amber-fg);margin:6px 0 0;line-height:1.5">${
-      esc(i18t('na_jb_not_applied',{ list:(notApplied||[]).slice(0,6).map(w=>'\u201c'+String(w)+'\u201d').join(' \u00b7 ') }))}</p>`:''}
+      esc(i18t('na_jb_not_applied',{ list:(notApplied||[]).slice(0,6).map(w=>(w&&typeof w==='object')?String(w.box)+': '+String(w.v):'\u201c'+String(w)+'\u201d').join(' \u00b7 ') }))}</p>`:''}
     <div style="margin-top:10px"><button id="dr-go" class="ui-btn ui-btn-primary">${i18t('dr_use_it')}</button></div>
   </div>`;
   document.getElementById('dr-go').addEventListener('click',()=>draftHandOff(pick, prefill));

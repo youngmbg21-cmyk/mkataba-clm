@@ -509,8 +509,7 @@ function hbFigSeries(k, d){
   /* the ONE signing day (contractSignedAt), else the start: never a raw legacy string */
   const signedDay = c => { let v = null; try { v = (typeof contractSignedAt === 'function') ? contractSignedAt(c) : c.signedAt; } catch (_){ v = c.signedAt; } return day(v) || born(c); };
   /* a contract that renews itself has not ended unless notice was served or it was let lapse (contractExpired's rule) */
-  const rolls = c => { if (!(typeof contractRenewsItself === 'function' && contractRenewsItself(c))) return false;
-    let d = null; try { d = (typeof renewalDecisionOf === 'function') ? renewalDecisionOf(c) : null; } catch (_){ d = null; } return !(d && d.answer === 'lapse'); };
+  const rolls = _hbRolls;
   const plus90 = iso => { const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + 90); return hbIsoLocal(t); };   /* the reader's own day, never UTC's (R25-6) */
   const at = iso => {
     const lv = live.filter(c => { const b = born(c); return !b || b <= iso; });
@@ -518,7 +517,8 @@ function hbFigSeries(k, d){
     /* "Live" on that day: signed by then and not yet ended — the figure's own reading (contractIsLive), back in time:
        today's live set, less what was signed after that day, plus what has ended since (its end after that day) */
     if (k === 'live') return agr.filter(c => { if (!(c.status === 'Signed' || (typeof negoExecuted === 'function' && negoExecuted(c))) || c.archived) return false;
-      const sd = signedDay(c); if (sd && sd > iso) return false;
+      /* the signing day, else the start (never a day after today: a signed paper is signed by today, as the figure counts it) */
+      let sd = signedDay(c); if (sd && sd > hbToday()) sd = null; if (sd && sd > iso) return false;
       const e = endOf(c); return !(e && e < iso && !rolls(c)); }).length;
     if (k === 'value') return lv.reduce((a, c) => a + hbValueOfOne(c), 0);
     if (k === 'ending'){ const hi = plus90(iso); return agr.filter(c => { const e = endOf(c), b = born(c); return e && e >= iso && e <= hi && (!b || b <= iso); }).length; }
@@ -3337,7 +3337,8 @@ function hbSnapsLoad(){
   if (typeof api !== 'function'){ _hbSnaps = []; return; }
   /* a failed read is no pictures, said as such — never a card left "reading" */
   Promise.resolve().then(() => api('book/snapshots')).then(r => r, () => null).then(r => {
-    _hbSnaps = (r && Array.isArray(r.snapshots)) ? r.snapshots.filter(x => x && /^\d{4}-\d{2}$/.test(x.month)) : [];
+    /* the ONE filter (hbSnapsSet): a picture kept before "live" meant signed and in force says null and is never drawn */
+    hbSnapsSet((r && Array.isArray(r.snapshots)) ? r.snapshots : []); _hbSnapsAsked = true;
     try { if (window.state && state.view === 'dashboard') hbPaintBoard(); } catch (_){}
   });
 }
@@ -4122,6 +4123,11 @@ const HB_FN_STAGES = ['raised', 'review', 'signed'];
 const HB_SP_MIN = 3;
 function _hbDayWord(iso){ try { return new Date(iso + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (_){ return String(iso); } }
 function _hbQuart(xs, q){ const k = xs.length; if (!k) return null; const at = (k - 1) * q, lo = Math.floor(at), hi = Math.ceil(at); return xs[lo] + (xs[hi] - xs[lo]) * (at - lo); }
+function _hbRolls(c){
+  if (!(typeof contractRenewsItself === 'function' && contractRenewsItself(c))) return false;
+  let d = null; try { d = (typeof renewalDecisionOf === 'function') ? renewalDecisionOf(c) : null; } catch (_){ d = null; }
+  return !(d && d.answer === 'lapse');
+}
 function hbExtraSets(pic, P, cs0){
   const money = P.measure === 'value' && hbMoneyOk();
   const yOf = list => money ? list.reduce((a, c) => a + hbValueOfOne(c), 0) : list.length;
@@ -4135,7 +4141,8 @@ function hbExtraSets(pic, P, cs0){
     let undated = 0, odd = 0;
     cs0.forEach(c => {
       if (c.status !== 'Signed') return;
-      const sd = hbDateOf(c, 'signed'), e = hbEndOf(c);
+      /* a contract that renews itself, never let lapse nor given notice, has not ended (contractExpired's rule, the figure's) */
+      const sd = hbDateOf(c, 'signed'), e = _hbRolls(c) ? null : hbEndOf(c);
       if (sd && e && e < sd){ odd++; return; }
       const atStart = (!sd || sd < F) && (!e || e >= F), isNew = !!sd && sd >= F && sd <= T;
       if (!sd && atStart) undated++;

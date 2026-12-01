@@ -10438,7 +10438,9 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
     (Array.isArray(out.not_applied) ? out.not_applied : []).forEach(w => {
       const q = typeof w === 'string' ? w.trim().slice(0, 160) : '';
       const at = q ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
-      if (at >= 0 && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
+      /* words a filled box was read from were applied: never said as not applied too */
+      const usedFor = fields.some(f => f.quote && (f.quote.toLowerCase().includes(q.toLowerCase()) || q.toLowerCase().includes(f.quote.toLowerCase())));
+      if (at >= 0 && !usedFor && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
         if (!notApplied.some(x => x.toLowerCase() === t.toLowerCase())) notApplied.push(t); } });
     res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
@@ -15955,7 +15957,7 @@ function copilotDependents(clientCtx, id) {
     valueOnDependents: (typeof d.value === 'number' && isFinite(d.value)) ? d.value : null, valueLeftOut: miss, obligationsHeld: n(d.held),
     note: 'Direct dependents only, read off the record. Not a transitive walk; archived and declined contracts are never counted.' };
 }
-const COPILOT_COUNTERPARTY_DESC = 'One counterparty read across the whole live book — how many contracts, their converted value and share of the book, what that total left out for want of a rate, rounds per deal from the negotiation record, promises met on time (met over answered), and the payment terms on paper (side, days, standard, how many over). Use it for "how much do we do with X", "what share of the book is X", "how hard is X to negotiate with", "does X pay on time" — and say plainly that on-time is about our own obligations record and payment terms are what the paper says, never what was invoiced.';
+const COPILOT_COUNTERPARTY_DESC = 'One counterparty read across the whole book (every contract not declined or archived, signed or not — "live" alone means signed and in force) — how many contracts, their converted value and share of the book, what that total left out for want of a rate, rounds per deal from the negotiation record, promises met on time (met over answered), and the payment terms on paper (side, days, standard, how many over). Use it for "how much do we do with X", "what share of the book is X", "how hard is X to negotiate with", "does X pay on time" — and say plainly that on-time is about our own obligations record and payment terms are what the paper says, never what was invoiced.';
 /* A LOOKUP on ctx.graph.parties, keyed by the folded name; the reading is the
    browser's graphPartyStats and the server computes nothing. */
 function copilotCounterparty(clientCtx, name) {
@@ -15973,7 +15975,7 @@ function copilotCounterparty(clientCtx, name) {
   const rounds = p.rounds && typeof p.rounds === 'object' ? { deals: n(p.rounds.deals) || 0, avg: n(p.rounds.avg) } : null;
   const pay = p.pay && typeof p.pay === 'object' ? { side: String(p.pay.side || '').slice(0, 12), days: n(p.pay.days), standard: n(p.pay.standard), over: n(p.pay.over) || 0, n: n(p.pay.n) || 0 } : null;
   return { name: String(p.name || key).slice(0, 120), found: true, contracts: n(p.contracts) || 0, valueInHomeCurrency: n(p.value), shareOfBook: n(p.share), valueLeftOut: miss, roundsPerDeal: rounds, promisesOnTime: ot, paymentTerms: pay,
-    note: 'Counted over the live book (not declined, not archived). Share is by converted value; on-time is met over answered and is a fraction, not a rate, below three answered; payment terms are what the paper says, not what was invoiced.' };
+    note: 'Counted over the book (not declined, not archived, signed or not; never call this count "live", which means signed and in force). Share is by converted value; on-time is met over answered and is a fraction, not a rate, below three answered; payment terms are what the paper says, not what was invoiced.' };
 }
 function copilotInsightsPanel(clientCtx, name) {
   const key = String(name || '');
@@ -27473,7 +27475,7 @@ function bookSnapshotTake(now) {
   /* counted once, at its value as amended (Deep Check R18) */
   const views = srvValueViews(recs.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
   const { eff: effOfSnap } = effExpiryReader(rows, new Map(recs.map(({ r, c }) => [r.id, c])));
-  const snapDay = isoDay(now || new Date());
+  const snapDay = now ? isoDay(now) : aiToday();   // the workspace's day, as every other count keeps it
   for (const { r, c } of recs) {
     if (c.archived || r.status === 'Declined') continue;
     const f = String(r.folder || ''); const h = fxCounted(views.get(r.id));
@@ -27497,7 +27499,7 @@ app.get('/api/book/snapshots', auth, (req, res) => {
     let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) {}
     /* LIVE IS SIGNED AND IN FORCE (owner, 1 Dec 2026): a picture taken before that count was kept has none, so it says
        null rather than its old count (drafts counted) under the new word */
-    const kept = Object.values(f).some(x => x && Object.prototype.hasOwnProperty.call(x, 'inForce'));
+    const kept = !Object.keys(f).length || Object.values(f).some(x => x && Object.prototype.hasOwnProperty.call(x, 'inForce'));   // an empty picture counts nothing either way
     let live = kept ? 0 : null, value = 0; const byFolder = {};
     for (const [folder, x0] of Object.entries(f)) { if (!inScope(scope, folder)) continue;
       const x = { live: kept ? (Number(x0.inForce) || 0) : null, value: Number(x0.value) || 0 };

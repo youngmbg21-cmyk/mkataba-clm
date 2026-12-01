@@ -8994,13 +8994,33 @@ function pd2PlanReadingHtml(c, items){
     + `<ol class="pd2-ro-tl">${tl}</ol>${plan}</div>`;
 }
 /* before the read, no plan kept: the suggested plan in one press, Change it, or no plan */
+/* CHECKS BEFORE JAMBO READS (the in-house counsel test, 1 Dec 2026; owner's picks): the paper's own gaps, read by HaTi
+   with no model (precheckPaper, js/precheck.js) — a skipped clause number, a schedule with nothing under it, blanks still
+   open, an NDA's missing core clause — said on the Plan tab before the read and before a read again. Nothing found is
+   said too, naming what was checked. It writes nothing and stops nothing: Jambo reads the paper as it is. */
+function pd2PreChecksHtml(c){
+  if (!c || typeof precheckPaper !== 'function') return '';
+  let text = ''; try { text = (typeof bdText === 'function') ? bdText(c) : ''; } catch (_){ text = ''; }
+  if (!String(text || '').trim()) return '';
+  let blanks = []; try { blanks = (typeof contractBlanks === 'function') ? (contractBlanks(c) || []) : []; } catch (_){ blanks = []; }
+  let nda = false; try { nda = typeof ndaIs === 'function' && !!ndaIs(c); } catch (_){ nda = false; }
+  const R = precheckPaper(text, { blanks, nda }), E = _pdE, T = _pdT;
+  if (!R.checked.length) return '';
+  if (!R.found.length) return `<div class="pd2-pc is-clear" data-pd2-pc><p class="pd2-pc-h">${E(T(nda ? 'prc_none_nda' : 'prc_none'))}</p></div>`;
+  const say = f => f.k === 'gap' ? T('prc_gap', { n: f.n, a: f.between[0], b: f.between[1] })
+    : f.k === 'sched' ? T('prc_sched', { name: f.name })
+    : f.k === 'blanks' ? _pdTn('prc_blanks', f.n, { n: f.n })
+    : T('prc_' + f.k);
+  const shown = R.found.slice(0, (typeof PRECHECK_SHOWN === 'number') ? PRECHECK_SHOWN : 6), more = R.found.length - shown.length;
+  return `<div class="pd2-pc" data-pd2-pc><p class="pd2-pc-h">${E(T('prc_head'))}</p><ul class="pd2-pc-l">${shown.map(f => `<li data-pc-k="${E(f.k)}"><i aria-hidden="true"></i>${E(say(f))}</li>`).join('')}${more > 0 ? `<li class="is-more">${E(_pdTn('prc_more', more, { n: more }))}</li>` : ''}</ul></div>`;
+}
 function pd2PlanBeforeHtml(c){
   const E = _pdE, T = _pdT, may = pd2PlanMay(c);
   const sug = may ? pd2PlanSuggest(c) : null;
   const list = sug ? `<p class="pd2-ro-lbl">${E(sug.say)}</p><div class="pd2-ro-plan">${sug.items.map((t, i) => `<div class="pd2-ro-pl"><i>${i + 1}</i><span>${E(t)}</span></div>`).join('')}</div>` : '';
   const acts = may ? `<div class="pd2-plan-acts pd2-ro-acts">${sug ? `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-usesug>${E(T('pd2_ro_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open="sug">${E(T('pd2_ro_change'))}</button>`
     : `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-open>${E(T('pd2_plan_open'))}</button>`}<button type="button" class="ui-link" data-pd2-plan-read>${E(T('pd2_plan_noplan'))}</button></div>` : '';
-  return `<div class="pd2-plan is-before" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_ro_before_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ro_before_s'))}</p>${list}${acts}`
+  return `<div class="pd2-plan is-before" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_ro_before_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ro_before_s'))}</p>${pd2PreChecksHtml(c)}${list}${acts}`
     + `<p class="pd2-plan-sub">${E(T('pd2_ro_nothing_yet'))}</p></div>`;
 }
 /* the one read moved: the Plan tab and the Dossier redrawn where this contract is on screen; when it lands, the notes
@@ -9020,7 +9040,7 @@ function pd2PlanAgainHtml(c){
   const acts = items.length
     ? `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-read data-pd2-again>${E(T('pd2_ra_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open>${E(T('pd2_plan_change'))}</button><button type="button" class="ui-link" data-pd2-plan-read data-pd2-again="noplan">${E(T('pd2_plan_noplan'))}</button>`
     : `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-usesug data-pd2-again>${E(T('pd2_ra_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open="sug">${E(T('pd2_ro_change'))}</button><button type="button" class="ui-link" data-pd2-plan-read data-pd2-again="noplan">${E(T('pd2_plan_noplan'))}</button>`;
-  return `<div class="pd2-plan is-before is-again" data-pd2-plan="again"><p class="pd2-next">${E(T('pd2_ra_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ra_s'))}</p>${list}<div class="pd2-plan-acts pd2-ro-acts">${acts}</div></div>`;
+  return `<div class="pd2-plan is-before is-again" data-pd2-plan="again"><p class="pd2-next">${E(T('pd2_ra_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ra_s'))}</p>${pd2PreChecksHtml(c)}${list}<div class="pd2-plan-acts pd2-ro-acts">${acts}</div></div>`;
 }
 function pd2PlanTabHtml(c){
   const E = _pdE, T = _pdT, items = pd2PlanItems(c), may = pd2PlanMay(c);
@@ -12608,7 +12628,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pd2FoundSideHtml, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, { pd2PreChecksHtml, pd2FoundSideHtml, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });
