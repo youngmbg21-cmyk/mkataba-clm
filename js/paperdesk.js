@@ -716,6 +716,12 @@ function pdFillShowsRetired(){
    grid's row, its box in the hand — answered where it is asked */
 function pdFillOpen(id, opts){
   const o = opts || {};
+  /* A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026, "never skip a process"): the one Fill in door waits for the read,
+     said where the reader looks, and lands them on the read (its Dossier, standing at Read) */
+  { const c0 = (typeof getContract === 'function' && getContract(id)) || null;
+    if (c0 && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c0)){
+      if (typeof toast === 'function') toast(_pdT('pd2_fill_unread'), 'warn');
+      return false; } }
   /* WHO SIGNS HAS ONE DOOR, the signing route's window (owner, 28 Nov 2026: "isnt their signer on the side panel?"): the
      form keeps no signers, so a door asking for them opens the route */
   if (String(o.key || '') === 'signers' && typeof window.openSignerPlanEditor === 'function'){
@@ -4786,6 +4792,8 @@ const DOSSIER_STAGE_OF = { late: 'live', fill: 'fill', signer: 'sign', details: 
 function dossierRowStage(kind, now){ return now === 'live' ? 'live' : (DOSSIER_STAGE_OF[kind] || now); }
 function dossierNowStage(c){
   if (!c) return 'arrive';
+  /* a new agreement not read yet stands at Read: nothing after it is the stage we are in (owner, 1 Dec 2026) */
+  if (typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return 'read';
   if (c.status === 'Signed' || c.status === 'Declined' || (typeof negoExecuted === 'function' && negoExecuted(c))) return 'live';
   if (c.status === 'Under Review'){
     let signing = false; try { signing = typeof negoAnySignature === 'function' && !!negoAnySignature(c); } catch (_){ signing = false; }
@@ -4867,8 +4875,11 @@ function dossierOf(c){
   const n = {}; DOSSIER_STAGES.forEach(k => { n[k] = 0; });
   owed.forEach(r => { const s = dossierRowStage(r.kind, now); n[s] = (n[s] || 0) + dossierRowN(r); });
   const at = DOSSIER_STAGES.indexOf(now);
+  /* while the read is owed every stage after it waits, counts and all — none is lit, none is pressed into (owner, 1 Dec 2026) */
+  const owedRead = now === 'read';
   const stages = DOSSIER_STAGES.map((k, i) => {
-    if (k === 'read') return { k, state: read.read ? 'done' : (n[k] ? 'on' : 'later'), n: n[k] };
+    if (owedRead && i > at) return { k, state: 'later', n: 0 };
+    if (k === 'read') return owedRead ? { k, state: 'now', n: 0 } : { k, state: read.read ? 'done' : (n[k] ? 'on' : 'later'), n: n[k] };
     if (k === 'arrive') return { k, state: 'done', n: 0 };
     if (n[k]) return { k, state: 'on', n: n[k] };
     return { k, state: i < at ? 'done' : i === at ? 'now' : 'later', n: 0 };
@@ -7051,6 +7062,8 @@ const DOSSIER_GROUP_AT = 8;            // owed facts at which the fields fold in
 const _pdDsFocus = new Map();          // contract id → the stage in focus (a press on the line)
 const _pdDsHappen = new Map();         // contract id → "What happened so far" open
 function dossierFocusOf(D){
+  /* a press on a later stage never steps past an owed read */
+  if (D.now === 'read' && typeof window.contractReadOwed === 'function' && window.contractReadOwed(D.c)) return 'read';
   const id = String(D.c && D.c.id), k = _pdDsFocus.get(id);
   if (k && DOSSIER_STAGES.includes(k) && k !== 'arrive') return k;
   const owed = D.stages.find(s => s.n && s.k !== 'arrive');
@@ -7095,6 +7108,19 @@ function dossierNextOf(c, D, focus){
   const owed = D.owed.filter(r => dossierRowStage(r.kind, D.now) === focus);
   let head = '', sub = '', bar = null; const btns = [];
   const go = (attr, word, title) => btns.push({ attr, word, title: title || '' });
+  /* A NEW AGREEMENT IS READ FIRST, AHEAD OF EVERYTHING (owner, 1 Dec 2026: "the main black button should immediately ask
+     me to read then follow the reading process. Never skip a process"): while the read is owed (contractReadOwed) the one
+     button opens the reading's own first step, the Plan tab (else the read itself); while Jambo reads it says so and
+     offers nothing; a read that brought nothing back says so, and the same button tries again */
+  if (typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)){
+    const busy = pd2ReadBusy(c) || !!c._triaging, failed = !busy && !!(c.triage && c.triage.at);
+    if (busy){ head = _pdT('dos_nx_reading'); sub = _pdT('dos_nx_reading_sub'); }
+    else {
+      head = _pdT(failed ? 'dos_nx_read_failed' : 'dos_nx_read'); sub = _pdT(failed ? 'dos_nx_read_failed_sub' : 'dos_nx_read_sub');
+      if (may) go((typeof pd2PlanTabOn === 'function' && pd2PlanTabOn(c)) ? 'data-pd-glance-tab="plan"' : 'data-pd-ds-read', _pdT(failed ? 'dos_go_read_again' : 'dos_go_read'), _pdT('jb_read_cost'));
+    }
+    return { head, sub, bar, btns };
+  }
   /* A COLLEAGUE'S "PLEASE LOOK" LEADS (#762: the new Dossier's one card had no row for it, so the ask could not be
      answered beside its paper): the checklist's own words (insNeedWords) and its own door (data-pd-nd → needsYouGo →
      lookDone), the stage's step after it */
@@ -8910,7 +8936,9 @@ function pd2PlanAnswers(c){
 /* ---- JAMBO READS A CONTRACT ONCE (owner's yes to the drawing "Read once", 27 Nov 2026) ----
    read = the arrival reading has landed or the clauses were read; owed = not read, not reading, and this reader may plan
    it (a sealed paper or a Viewer is never held back: nothing of theirs waits on a press they cannot make) */
-function pd2ReadDone(c){ return !!c && ((!!(c.triage && c.triage.at) && !c._triaging) || !!(typeof window.stkOf === 'function' && window.stkOf(c))); }
+/* ONE READING OF "READ" (owner, 1 Dec 2026, "never skip a process"): js/triage.js's contractReadDone — a run that read
+   nothing is not a read, so the Plan tab stays and the person tries again */
+function pd2ReadDone(c){ return !!c && ((typeof window.contractReadDone === 'function') ? window.contractReadDone(c) : ((!!(c.triage && c.triage.at) && !c._triaging) || !!(typeof window.stkOf === 'function' && window.stkOf(c)))); }
 function pd2ReadBusy(c){ return !!(c && typeof window.readOnceBusy === 'function' && window.readOnceBusy(c)); }
 function pd2ReadOwed(c){ return !!c && !!c.readFirst && !!(typeof window !== 'undefined' && window.STK_READ_ONCE) && pd2PlanMay(c) && (pd2ReadBusy(c) || !pd2ReadDone(c)); }
 /* opened on purpose, a contract not read yet lands on its Plan tab */

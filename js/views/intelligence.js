@@ -11762,7 +11762,12 @@ function igStripActsHtml(c){
   }
   /* before you sign, as drawn: Sign is the area's one filled button, so Share stands grey */
   const signUp=!!(window.newLookOn&&newLookOn()&&window.pdFaceNow&&pdFaceNow()==='signing');
-  const share=nlSend!=null?nlSend:(may&&c.status!=='Declined')?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm${signUp?'':' ui-btn-primary'}" title="${igEsc(i18t(unsent?'pd_send_waiting_title':'ct_share_with_cp'))}" aria-label="${igEsc(sendWord)}"${unsent?' data-ws-send-all':''}>${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`:'';
+  /* A NEW AGREEMENT NOT READ YET SENDS NOTHING (owner, 1 Dec 2026, "never skip a process"): Share stands grey with why,
+     never the filled button — the read is the one black button (the Dossier's) */
+  const unreadNow=!!(window.contractReadOwed&&contractReadOwed(c));
+  const share=nlSend!=null?nlSend:(may&&c.status!=='Declined')?(unreadNow
+    ?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="${igEsc(i18t('sh_unread'))}" aria-label="${igEsc(sendWord)}">${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`
+    :`<button type="button" id="ws-share" class="ui-btn ui-btn-sm${signUp?'':' ui-btn-primary'}" title="${igEsc(i18t(unsent?'pd_send_waiting_title':'ct_share_with_cp'))}" aria-label="${igEsc(sendWord)}"${unsent?' data-ws-send-all':''}>${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`):'';
   const sealed=!!(window.negoExecuted&&negoExecuted(c));
   let review='';
   if(may&&!sealed&&window.rlReviewDoorState&&window.rlReviewDoor){

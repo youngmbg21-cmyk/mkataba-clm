@@ -12700,7 +12700,9 @@ function roomHeadHtml(c,opts={}){
              (the owner's own screenshot of it asked only for the borders), so
              this is a per-page choice rather than a rewrite of both. */}
       ${opts.primaryFirst?(typeof opts.primary==='string'?opts.primary:primary):''}
-      ${(may&&c.status!=='Declined')?`<button id="ws-share" class="ui-btn" title="${esc(i18t('ct_share_with_cp'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`:''}
+      ${(may&&c.status!=='Declined')?((window.contractReadOwed&&contractReadOwed(c))
+        ?`<button id="ws-share" class="ui-btn" disabled aria-disabled="true" title="${esc(i18t('sh_unread'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`
+        :`<button id="ws-share" class="ui-btn" title="${esc(i18t('ct_share_with_cp'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`):''}
       ${''/* THE CONTRACT'S NEXT ACT IS LAST AND FILLED (Young, 7 Oct 2026, off the
              HaTi Platform mockup): Share · Draft new · then the next act, the
              one filled button, at the right-hand end where the eye finishes. */}
