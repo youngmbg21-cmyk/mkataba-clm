@@ -472,6 +472,12 @@ const BODY =
            SUBJECT here is that drawing (.rl-doc's clauses and section titles,
            redlineDocHtml — the renderer Home's Redlined paper shares), so the
            page is asked for by name. */
+        /* RE-POINTED 1 Dec 2026 (#1175, owner: "never skip a process"): a new upload is read before it is negotiated,
+           so the negotiation's drawing opens only once Jambo's read stands — stored as the arrival reading with a step
+           that answered (contractReadDone), as the read leaves it; the question (clauses and banners) is unchanged */
+        await page.evaluate(async i => { const c = getContract(i);
+          c.triage = { at: new Date().toISOString(), by: 'Jambo', steps: { brief: { ok: true } } };
+          persist(c); if (typeof flushSaves === 'function') await flushSaves(); }, id9);
         await page.evaluate(i => openRedlineWorkbench(i, { page: true }), id9);
         await page.waitForSelector('.redline-page .rl-doc', { timeout: 15000 }).catch(() => {});
         await page.waitForTimeout(1500);

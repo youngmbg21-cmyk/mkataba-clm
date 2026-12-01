@@ -109,7 +109,10 @@ const until = async (page, fn, arg, ms = 8000) => page.waitForFunction(fn, arg, 
        conversation alone, once it is up */
     const noTab = await page.evaluate(() => !document.querySelector('#ig-dock .igd-head .pd-tab-talk'));
     ok('3c no Jambo tab beside them on the landing', noTab, String(noTab));
-    const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock .igd-head .pd-tab:not([data-pd-talk])')].map(b => ({ k: b.getAttribute('data-pd-tab'), g: b.querySelector('.pd-tab-g .jambo-face') ? 'FACE' : ((b.querySelector('.pd-tab-g') || {}).textContent || '').replace('︎', '') })));
+    /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): where the panel has no room, the Editor and the Plan wait in the
+       row's More menu — still the row's tabs, read in the order the row was drawn (data-tabs-i); More itself is no tab */
+    const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock .igd-head .pd-tab:not([data-pd-talk]):not([data-tabs-more])')]
+      .map((b, i) => [b, b.hasAttribute('data-tabs-i') ? Number(b.getAttribute('data-tabs-i')) : i]).sort((x, y) => x[1] - y[1]).map(x => x[0]).map(b => ({ k: b.getAttribute('data-pd-tab'), g: b.querySelector('.pd-tab-g .jambo-face') ? 'FACE' : ((b.querySelector('.pd-tab-g') || {}).textContent || '').replace('︎', '') })));
     /* RE-POINTED 11 Oct 2026 (owner: "delete the deal tab ... and also delete history") */
     /* RE-POINTED 13 Oct 2026 (owner: "delete the overview tab from document page") */
 /* RE-POINTED 15 Oct 2026 (owner): the Menu tab ("Next up") stands beside Obligations */

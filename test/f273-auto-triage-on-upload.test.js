@@ -933,15 +933,13 @@ describe('F273 — auto-triage on upload', () => {
         NEGO.indexOf('function buildSharePayload') + 9000);
       assert.ok(!/triage/i.test(b), 'the payload is an allow-list and this is not on it');
     });
-    /* RE-POINTED 1 Dec 2026 (owner, the same day: "a new agreement is read before anything moves" — the server's
-       srvReadOwed reads the stored record's own triage to hold a save or a send). Still: no route serves it and nothing
-       else on the server reads it. Red on main before this. */
-    test('and the server only asks it whether the read is still owed', () => {
+    /* RE-POINTED 1 Dec 2026 (#1175, "a new agreement is read before anything moves"): the server now READS the stored
+       record's c.triage to refuse a way past Read (srvReadOwed) — the check is on the server, flow rule 5. What stands:
+       it never WRITES it and has no route for it */
+    test('and the server only reads it, never writes it, no route', () => {
       const S = read('server/server.js');
-      assert.ok(!/app\.(get|post|put|patch|delete)\([^)]*triage/i.test(S), 'no route serves a reading');
-      const uses = S.split('\n').filter(l => /triage/i.test(l) && !/^\s*(\/\*|\*|\/\/)/.test(l.trim()) && !/^\s*contractReadOwed/.test(l.trim()));
-      assert.ok(uses.length <= 1 && uses.every(l => /const t = c\.triage/.test(l)),
-        'what a workspace has read is that workspace\'s own business: one read, in srvReadOwed — ' + uses.join(' | '));
+      assert.ok(!/['"`]\/api\/[^'"`]*triage/i.test(S), 'no route of its own');
+      assert.ok(!/\.triage\s*=[^=]/.test(S), 'the server never writes what a workspace has read');
     });
     test('it will not run twice at once', () => {
       assert.match(TRI, /if \(c\._triaging\) return null;/,

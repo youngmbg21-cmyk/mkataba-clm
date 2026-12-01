@@ -102,7 +102,10 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
     /* ===== 3. THE PAPER'S DESK — HEADER ICONS (8 Oct 2026) ===== */
     await page.waitForSelector('#ig-dock [data-pd-tab="doc"]', { timeout: 5000 }).catch(() => {});
     const head = await page.evaluate(() => ({ title: /Intelligence panel/.test((document.querySelector('#ig-dock .igd-head') || {}).textContent || ''), desk: !!document.getElementById('ig-desk'),
-      tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')),
+      /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): a tab with no room waits in the row's More menu — still the
+         row's, read in the order the row was drawn (data-tabs-i) */
+      tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab]')].map((b, i) => [b, b.hasAttribute('data-tabs-i') ? Number(b.getAttribute('data-tabs-i')) : i])
+        .sort((x, y) => x[1] - y[1]).map(x => x[0].getAttribute('data-pd-tab')),
       plan: !!(window.pdContract && pdContract() && typeof pd2PlanTabOn === 'function' && pd2PlanTabOn(getContract(pdContract().id) || pdContract())) }));
     /* RE-POINTED 10 Oct 2026 (owner: "delete signing tab"), and 11 Oct 2026
        ("delete the deal tab ... and also delete history"; Document is Clauses), and
@@ -116,7 +119,11 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
     const tabs = {};
     /* Redlines first, then Clauses, so the panel ends on a tab's body as it did (the face put away) */
     for (const t of ['red', 'doc']) {
-      const b = await page.$(`#ig-dock [data-pd-tab="${t}"]`); if (b) await b.click();
+      /* RE-POINTED 1 Dec 2026 (#1174): a folded tab is pressed as a person presses it — More, then its line in the menu */
+      const b = await page.$(`#ig-dock [data-pd-tab="${t}"]`);
+      const foldAt = await page.evaluate(k => { const x = document.querySelector(`#ig-dock .tabs-fold > [data-pd-tab="${k}"]`); return x ? [...x.parentNode.children].indexOf(x) : -1; }, t);
+      if (foldAt >= 0){ await page.click('#ig-dock [data-tabs-more]'); await page.click(`#tabs-more-menu [data-tabs-pick="${foldAt}"]`); }
+      else if (b) await b.click();
       await page.waitForSelector(`#ig-dock [data-pd-tab="${t}"].on`, { timeout: 3000 }).catch(() => {});
       /* Redlines is a face of the panel (no tab body): its words are the face's own (#pd-redface) — or, where the Negotiate door asks
          first (its walls, negoBlanksAsk), that question's; it is answered with Esc */
@@ -131,7 +138,9 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
     /* LIFTED (Young, 8 Oct 2026: "yes to words under the symbols"): every symbol
        carries its word, whole — a word cut to "Docu…" is not a word */
     /* RE-POINTED 20 Oct 2026 (owner: "jambo keeps disappearing from the top of the panel", PR #372): the Jambo tab now always stands beside the four; they are counted without it, and it wears his face */
-    let sym = await page.evaluate(() => [...document.querySelectorAll('#ig-dock .igd-head .pd-tab:not([data-pd-talk])')].map(b => { const w = b.querySelector('.pd-tab-w');
+    /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): More is no tab, and a tab folded into it is still the row's —
+       read in the order the row was drawn (data-tabs-i); a folded tab's word stands whole in More's menu */
+    let sym = await page.evaluate(() => [...document.querySelectorAll('#ig-dock .igd-head .pd-tab:not([data-pd-talk]):not([data-tabs-more])')].map((b, i) => [b, b.hasAttribute('data-tabs-i') ? Number(b.getAttribute('data-tabs-i')) : i]).sort((x, y) => x[1] - y[1]).map(x => x[0]).map(b => { const w = b.querySelector('.pd-tab-w');
       return { k: b.getAttribute('data-pd-tab'), on: b.classList.contains('on'), txt: w ? w.textContent.trim() : '', whole: !!w && w.scrollWidth <= w.clientWidth + 1, glyph: b.querySelector('.pd-tab-g img.jambo-face') ? 'FACE' : ((b.querySelector('.pd-tab-g') || {}).textContent || ''), name: b.getAttribute('title') }; }));
     /* the artifact's symbols, exactly (owner, 10 Oct 2026); Jambo's tab wears his face (owner, 12 Oct 2026).
        RE-POINTED 19 Oct 2026: the first tab's word is "Overview" — the owner: "you land on the page and if
@@ -142,7 +151,7 @@ const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nI
     const P = head.plan;
     /* RE-POINTED 24 Nov 2026 (owner: the Editor as a tab, as drawn): where the paper may be redlined the Dossier's fifth
        tab, Editor, stands last — its word whole, no lit; the four marks are asked of the tabs before it */
-    const edTab = await page.evaluate(() => { const all = [...document.querySelectorAll('#ig-dock .igd-head .pd-tab:not([data-pd-talk])')], b = document.querySelector('#ig-dock .igd-head [data-pd-ed-tab]'), w = b && b.querySelector('.pd-tab-w');
+    const edTab = await page.evaluate(() => { const all = [...document.querySelectorAll('#ig-dock .igd-head .pd-tab:not([data-pd-talk]):not([data-tabs-more])')].map((b, i) => [b, b.hasAttribute('data-tabs-i') ? Number(b.getAttribute('data-tabs-i')) : i]).sort((x, y) => x[1] - y[1]).map(x => x[0]), b = document.querySelector('#ig-dock .igd-head [data-pd-ed-tab]'), w = b && b.querySelector('.pd-tab-w');
       return { drawn: !!b, last: !!b && all[all.length - 1] === b, txt: w ? w.textContent.trim() : '', whole: !!w && w.scrollWidth <= w.clientWidth + 1, on: !!b && b.classList.contains('on') }; });
     const symAll = sym.length; sym = sym.filter(s => s.k !== null);
     ok('3a2b the Editor tab, where drawn, stands last, its word whole, unlit', !edTab.drawn || (edTab.last && edTab.txt === 'Editor' && edTab.whole && !edTab.on && symAll === sym.length + 1), JSON.stringify(edTab));

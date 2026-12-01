@@ -128,8 +128,13 @@ const blocked = [];
           tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab], #ig-dock .igd-head button')].map(b => (b.getAttribute('data-pd-tab') || b.id || '') + ':' + b.textContent.trim().slice(0, 14)) }); }, q2Modal));
       else {
         const m = await ev(() => { const hd = document.querySelector('#ig-dock > .igd-head'), dock = document.querySelector('#ig-dock').getBoundingClientRect();
-          const tabs = [...hd.querySelectorAll(':scope > .pd-tab')].map(t => { const w = t.querySelector('.pd-tab-w') || t, r = document.createRange(); r.selectNodeContents(w);
-            const tr = t.getBoundingClientRect(); return { t: w.textContent.trim(), cut: r.getBoundingClientRect().width > w.getBoundingClientRect().width + 0.5 || tr.right > dock.right }; });
+          /* RE-POINTED 1 Dec 2026 (#1174, TABS NEVER SQUEEZE): a tab with no room waits in the row's More menu — still the
+             row's tab (counted, its words whole in the menu); every tab and More that shows has its words whole in the panel */
+          const shown = t => { const w = t.querySelector('.pd-tab-w') || t, r = document.createRange(); r.selectNodeContents(w);
+            const tr = t.getBoundingClientRect(); return r.getBoundingClientRect().width > w.getBoundingClientRect().width + 0.5 || tr.right > dock.right; };
+          const tabs = [...hd.querySelectorAll(':scope > .pd-tab:not([data-tabs-more]), :scope > .tabs-fold > .pd-tab')].map(t => { const w = t.querySelector('.pd-tab-w') || t;
+            return { t: w.textContent.trim(), cut: t.closest('.tabs-fold') ? false : shown(t) }; });
+          const moreBtn = hd.querySelector(':scope > [data-tabs-more]'); if (moreBtn && shown(moreBtn)) tabs.push({ t: 'More', cut: true });
           const send = hd.querySelector('[data-pd-send-back]'), x = document.getElementById('igd-collapse'), xr = x && x.getBoundingClientRect();
           return { tabs, word: send.textContent.trim(), tip: send.title, fold: !!xr && xr.width > 0 && xr.right <= dock.right && xr.left >= dock.left }; });
         const bad = m.tabs.filter(t => t.cut);

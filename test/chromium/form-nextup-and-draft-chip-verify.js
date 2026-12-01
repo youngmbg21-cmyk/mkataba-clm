@@ -66,9 +66,14 @@ const shot = async (page, name) => { if (!OUT) return; try { await page.screensh
       const side = [...document.querySelectorAll('#na-root [data-pw-for] [data-pw-v]')];
       return st && side.length ? { streams: [...st.options].filter(o => o.value && o.value !== '__new__').map(o => o.value), at: st.value,
         side: side.map(o => o.textContent.trim()), picked: side.some(o => o.getAttribute('aria-checked') === 'true'),
-        create: (document.getElementById('na-create') || {}).disabled } : null; }, null, 10000);
+        create: (document.getElementById('na-create') || {}).disabled, jb: !!document.getElementById('na-jb-why') } : null; }, null, 10000);
     check('1b the stream box offers only the streams they can open', !!form && form.streams.every(f => mine.includes(f)) && !form.streams.includes('corp'), form && JSON.stringify({ offered: form.streams, mine }));
-    check('1c … and starts on none, Create greyed until one is chosen', !!form && form.at === '' && form.create === true, form && JSON.stringify({ at: form.at, create: form.create }));
+    /* RE-POINTED 1 Dec 2026 (#1177, owner: "Jambo should already be highlighting or recommending which folder"; the
+       one reading draftStreamFor, its fourth reason "the only one"): a member who may file in ONE stream starts on it,
+       Jambo's badge and why beside it (#na-jb-why), and Create wakes; with more than one, none is chosen and Create
+       stays grey until one is (as before) */
+    check('1c … and starts on their only stream, said by Jambo (else on none, Create greyed until one is chosen)', !!form && (form.streams.length === 1 ? form.at === form.streams[0] : true)
+      && (form.at ? (form.streams.includes(form.at) && form.jb && form.create === false) : form.create === true), form && JSON.stringify({ at: form.at, create: form.create, offered: form.streams, jb: form.jb }));
     /* RE-POINTED 22 Oct 2026: the owner's picked words say who pays whom (round 3 of the first-timer rounds); nothing is chosen for the reader */
     check('1d the side\'s answers say who pays whom, none chosen', !!form && form.side.join(' | ') === 'We pay them | They pay us | No money'
       && !form.picked, form && form.side.join(' | '));

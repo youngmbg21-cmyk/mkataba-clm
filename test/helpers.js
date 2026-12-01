@@ -54,8 +54,10 @@ class Client {
 /* THE WORKSPACE'S DAY, OFF BY n (1 Dec 2026): the server counts every overnight day in the workspace's zone (AI_DAY_TZ,
    Africa/Nairobi by default; srvDayOf, FE19-1) — a test that builds "due yesterday" on the host's own clock is a day out
    every evening after 21:00 UTC (A TEST WHOSE ANSWER DEPENDS ON THE DAY IT RUNS). Noon-anchored, so a day is a day. */
+/* …and the test server's zone is the HARNESS'S (startHati gives AI_DAY_TZ 'UTC' unless a test names another), so this
+   reads the same zone it does — the two fixes of one evening fault agree (new-changes check G4, 1 Dec 2026) */
 function wsDay(n = 0) {
-  const tz = process.env.AI_DAY_TZ || 'Africa/Nairobi';
+  const tz = process.env.AI_DAY_TZ || TEST_DAY_TZ;
   const today = new Date().toLocaleDateString('en-CA', { timeZone: tz });
   const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
@@ -355,6 +357,7 @@ async function waitForServer(base, proc, timeoutMs = 20000) {
   throw new Error('server did not come up in time');
 }
 
+const TEST_DAY_TZ = 'UTC';
 async function startHati(env = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-test-'));
   const ai = await startAiStub();
@@ -371,6 +374,11 @@ async function startHati(env = {}) {
          test they wait to be asked (Run now, or a test that turns them on),
          so no stage changes under its own assertions. */
       HATI_AGENTS_AUTO: 'off',
+      /* THE WORKSPACE'S DAY IS THE TEST'S DAY (1 Dec 2026): the overnight counts keep AI_DAY_TZ (Africa/Nairobi by
+         default, FE19-1), while a test writes its dates as the host's UTC day (toISOString). From 21:00 UTC Nairobi is
+         already tomorrow and every "due in 7 days" fell one short — thirty checks red each evening. A test that keeps
+         Nairobi's day names it itself (f1322, f1346: AI_DAY_TZ). */
+      AI_DAY_TZ: TEST_DAY_TZ,
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],

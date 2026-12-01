@@ -188,9 +188,14 @@ const pastFirstWords = async page => {
       cp: (document.querySelector('#na-form input[id$="-counterparty"]') || {}).value || '',
       create: !document.getElementById('na-create').disabled, why: document.getElementById('na-create').title,
       stream: (naStreamBox(document.getElementById('na-form')) || {}).value,
-      pressed: document.querySelectorAll('#na-file-seg [aria-pressed="true"]').length }));
+      pressed: document.querySelectorAll('#na-file-seg [aria-pressed="true"]').length, jb: ((document.getElementById('na-jb-why') || {}).textContent || '').trim() }));
     check('3c the paper picked brings its questions, Volvo already in its box', !!f1.lit && f1.cp === 'Volvo', f1);
-    check('3c2 the stream is asked, not taken: none chosen, Create grey with "Choose a stream first."', f1.stream === '' && f1.pressed === 0 && !f1.create && /Choose a stream first/.test(f1.why || ''), f1);
+    /* RE-POINTED 1 Dec 2026 (#1177, owner: "jambo should already be highlighting or recommending which folder"; the one
+       reading draftStreamFor — the words, the party's last, the paper's own, the only one): a stream READ for the person
+       stands chosen, ONE pressed, with Jambo's badge and why beside it (#na-jb-why), and Create wakes; nothing read, none
+       is chosen and Create stays grey with "Choose a stream first." (as before). Never one taken without saying why. */
+    check('3c2 the stream is read and said, never taken silently: Jambo\'s pick with his why, else none chosen and Create grey with "Choose a stream first."',
+      f1.stream ? (f1.pressed === 1 && !!f1.jb && f1.create) : (f1.pressed === 0 && !f1.create && /Choose a stream first/.test(f1.why || '')), f1);
     await shoot('3-the-one-form');
     const picked = await page.locator('#na-file-seg [data-na-stream="mktg"]').count() > 0 && (await page.click('#na-file-seg [data-na-stream="mktg"]'), true);
     const gate = await page.evaluate(() => { const b = document.getElementById('na-create'); return { dis: b.disabled, why: b.title, stream: naStreamBox(document.getElementById('na-form')).value }; });
@@ -311,6 +316,8 @@ const pastFirstWords = async page => {
         pill: sp.length ? el.querySelectorAll('[data-pd2-spine] i.is-focus').length === 1 : !!el.querySelector('.ds-spine .ds-sp-st.is-cur'), rows,
         fillN: card ? Number(card[1]) : fillRows.reduce((a, b) => a + b, 0), cardFill: !!card,
         riskN: rk2 ? Number((/\d+/.exec(rk2.textContent) || [0])[0]) : rk ? Number((/^\d+/.exec(rk.textContent.trim()) || [0])[0]) : 0,
+        owed: !!(window.contractReadOwed && contractReadOwed(c)),
+        readBtn: !!document.querySelector('#ig-dock [data-pd2-card] [data-pd-glance-tab="plan"], #ig-dock [data-pd2-card] [data-pd-ds-read], #pd-glance [data-pd-glance-tab="plan"], #pd-glance [data-pd-ds-read]'),
         left: detailsOf(c).left, risks: (c.scan && riskMayAct(c, {})) ? riskOpenOf(c).length : 0, nobody: signBlockers(c).some(b => b.key === 'signers'),
         unsent: c.negotiation ? rlUnsentCount(c, {}) : 0, nego: !!c.negotiation,
         ogSign: !!el.querySelector('#pd-og [data-pd-og-row="signers"]'),
@@ -328,7 +335,11 @@ const pastFirstWords = async page => {
     /* RE-POINTED 26 Nov 2026 (NEGOTIATE, THEN FILL IN, owner: "You should negotiate or redline a contract and once you are
        done, you then fill in the contract right before signing"): the stages stand Arrive · Read · Negotiate · Fill · Sign · Live */
     check('6a Jambo\'s tab opens on the dossier: the stage on the spine', gl && /^Arrived? \| Read \| Negotiate \| Fill(?: in)? \| Sign \| Live$/.test(g.title) && g.pill, g.title);
-    check('6b each count is the reading its own face uses', (g.left > 0 ? g.cardFill && g.fillN === g.left : !g.cardFill) && g.riskN === g.risks, g);
+    /* RE-POINTED 1 Dec 2026 (#1175, owner: "never skip a process"): a fresh upload owes Jambo's read, and while it does
+       the card's one step is the read — Fill waits and counts nothing (dossierOf: no stage after Read is counted) — so
+       the details' count is asked only once the read stands; the risks' count is asked as before */
+    check('6b each count is the reading its own face uses',
+      (g.owed ? !g.cardFill && g.readBtn : g.left > 0 ? g.cardFill && g.fillN === g.left : !g.cardFill) && g.riskN === g.risks, g);
     void num;
     check('6c reading it starts no negotiation', !g.nego);
     check('6d the card sits above the chips and the box', g.above);

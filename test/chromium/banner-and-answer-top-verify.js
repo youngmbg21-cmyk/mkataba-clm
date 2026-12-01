@@ -88,9 +88,21 @@ const LONG = [FIRST].concat(Array.from({ length: 30 }, (_, i) => `Point ${i + 1}
     await page.evaluate(() => { state.aiConfigured = true; });
     await page.fill('#igd-input', 'how should I approach the liability cap in this contract?');
     await page.press('#igd-input', 'Enter');
+    /* RE-POINTED 1 Dec 2026 (#1177, owner's pick "A short answer, then the presses": a long answer folds after three
+       lines under Show more): the answer lands folded; Show more is pressed, as a reader presses it, and the opened
+       answer is measured as before — far taller than the panel, its first line in view, the panel not pushed to its end */
+    const folded = await until(() => { const feed = document.getElementById('igd-feed'); if (!feed || feed.hidden) return null;
+      const all = [...feed.querySelectorAll('.ai-msg')]; const last = all[all.length - 1];
+      if (!last || !last.textContent.includes('START OF THE ANSWER') || last.querySelector('.typing, [data-jb-thinking]')) return null;
+      const turn = last.closest('.jb-turn'), more = turn && turn.querySelector('[data-jb-more]');
+      return { long: !!(turn && turn.classList.contains('is-long') && !turn.classList.contains('is-open')), more: !!(more && more.getClientRects().length) }; }, null, 20000);
+    check('2·0 the long answer lands folded under Show more', !!folded && folded.long && folded.more, JSON.stringify(folded));
+    await page.evaluate(() => { const all = [...document.querySelectorAll('#igd-feed .ai-msg')], last = all[all.length - 1];
+      const m = last && last.closest('.jb-turn') && last.closest('.jb-turn').querySelector('[data-jb-more]'); if (m) m.click(); });
     const land = await until(f => { const feed = document.getElementById('igd-feed'); if (!feed || feed.hidden) return null;
       const all = [...feed.querySelectorAll('.ai-msg')]; const last = all[all.length - 1];
       if (!last || !last.textContent.includes('START OF THE ANSWER') || last.querySelector('.typing, [data-jb-thinking]')) return null;
+      if (!(last.closest('.jb-turn') && last.closest('.jb-turn').classList.contains('is-open'))) return null;
       const sc = feed, fr = sc.getBoundingClientRect();
       const tw = document.createTreeWalker(last, NodeFilter.SHOW_TEXT); let first = null;
       while (tw.nextNode()) if (tw.currentNode.nodeValue.includes(f)) { first = tw.currentNode.parentElement; break; }

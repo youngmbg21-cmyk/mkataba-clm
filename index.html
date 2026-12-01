@@ -27006,6 +27006,9 @@
      its words whole) and its menu floats under it, a quiet white list, a folded tab's count beside its name */
   html.lg-new .tabs-fold{display:none}
   html.lg-new .pd-tab.pd-tab-more .pd-tab-w{white-space:nowrap}
+  /* More takes only its own words' width, never an equal tab's share: the room it would steal folded Redlines and Clauses
+     at the owner's own screens (1 Dec 2026; the commit's own intent: the Editor, then the Plan, fold) */
+  html.lg-new #app-shell #ig-dock > .igd-head.igd-head[data-pd-head="paper"]:has(> .pd-tab + .pd-tab):has(> .pd-tab:nth-of-type(6)) > .pd-tab.pd-tab-more.pd-tab-more, html.lg-new #app-shell #ig-dock > .igd-head.igd-head[data-pd-head="paper"]:has(> .pd-tab + .pd-tab) > .pd-tab.pd-tab-more.pd-tab-more.pd-tab-more, html.lg-new #clause-editor.is-tabbed .ce-drow > .ce-dtabs .pd-tab.pd-tab-more{flex:0 0 auto;min-width:max-content;gap:4px}
   html.lg-new #tabs-more-menu{position:fixed;z-index:var(--z-toast);min-width:160px;padding:4px;background:var(--color-surface);border:1px solid var(--color-divider);border-radius:var(--radius);box-shadow:var(--shadow-md);display:flex;flex-direction:column}
   html.lg-new #tabs-more-menu > button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:var(--ctl-h);padding:0 12px;border:0;border-radius:var(--radius);background:transparent;color:var(--color-text);font-size:var(--t-body);text-align:left;cursor:pointer;white-space:nowrap}
   html.lg-new #tabs-more-menu > button:hover{background:var(--row-hover)}
@@ -27437,11 +27440,12 @@
   html:not(#_):not(#_) :is(input, textarea).need-empty::placeholder{color:var(--st-amber-fg)}
   /* AN OWED BOX IS AMBER, ON EVERY SHEET (owner, 1 Dec 2026, item 2 option A): the Legora sheet's open boxes and the
      Fill in page in the middle wear the amber too (it was only ever drawn in the side panel's copy), an amber line
-     under it, and the hint in amber; a box being typed in is white */
+     under it, and the hint in amber; a box being typed in is white — in the middle too (:not(:focus)), so the box Fill in
+     puts the caret in drops the amber at once, as the side panel's and the sheet's boxes do */
   html:not(#_):not(#_) :is(input, textarea)[data-need-on]::placeholder{color:var(--st-amber-fg)}
   html:not(#_):not(#_) .lgp .lgp-in[data-need]{padding-left:8px;padding-right:8px;border-radius:6px}
   html:not(#_):not(#_) .lgp .lgp-in:is(.need-empty,[data-need-on]):not(:focus){background:var(--st-amber-bg);box-shadow:inset 0 -1.5px 0 var(--st-amber-dot)}
-  html:not(#_):not(#_) .pd2-fm-mid .pd-og-row.is-amb :is(.pd-og-in:placeholder-shown, .dp-face.need-empty){background:var(--st-amber-bg);box-shadow:inset 0 -1.5px 0 var(--st-amber-dot);border-radius:6px}
+  html:not(#_):not(#_) .pd2-fm-mid .pd-og-row.is-amb :is(.pd-og-in:placeholder-shown, .dp-face.need-empty):not(:focus){background:var(--st-amber-bg);box-shadow:inset 0 -1.5px 0 var(--st-amber-dot);border-radius:6px}
   html:not(#_):not(#_) .pd2-fm-mid .pd-og-row.is-amb .dp-face.need-empty .dp-ph{color:var(--st-amber-fg)}
   html:not(#_):not(#_) :is(.lgp-row, .sh-lt-who > label, .na-kt-r){--fld-under:var(--fld-under-none)}
   /* the pop-ups' rows (.sap-f): label beside the words, the line under the row; side-by-side rows stack */
