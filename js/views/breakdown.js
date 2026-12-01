@@ -545,9 +545,16 @@ function stkGroupHtml(c, ids, shown, redWhy){
   const dis = why => why ? ` disabled aria-disabled="true" title="${_bdE(why)}"` : '';
   const who = p => String((p.done && p.done.name) || '').trim().split(/\s+/)[0] || i18t('stk_someone');
   const lines = ps.map(p => `<li class="stk-gi is-${p.status}${p.done ? ' is-done' : ''}" data-stk-key="${_bdE(p.key)}"><i class="stk-d8 is-${p.status}" aria-hidden="true"></i><span>${_bdE(String(p.stake || p.title || '').trim())}${p.done ? ` <em class="stk-gdone">${_bdE(p.done.met ? i18t(p.done.agreed ? 'pd2_rn_bd_agreed' : 'pd2_rn_bd_red') : i18t('stk_reviewed_by', { who: who(p) }))}</em>` : ''}</span></li>`).join('');
+  /* REDLINED IS NOT AGREED, ON THE FOOT TOO (new-changes check G2-1, 1 Dec 2026): a point our redline meets was never
+     reviewed by a person — the foot says what its lines say (Redlined, or Agreed once every one is agreed), and Undo
+     takes back only the reviews a person made */
+  const byHand = ids.filter(i => shown[i].done && !shown[i].done.met);
+  const agreed = ps.every(p => p.done && p.done.met && p.done.agreed);
   const mark = open.length
     ? `<button type="button" class="stk-a stk-mk" data-stk-review-all="${open.join(',')}"${dis(markWhy)}${busy ? ' disabled' : ''}><i class="stk-ring" aria-hidden="true"></i>${_bdE(i18t('stk_mark_all'))}</button>`
-    : `<span class="stk-mk is-done"><i class="stk-ring is-on" aria-hidden="true"></i>${_bdE(i18t('stk_all_reviewed'))}</span><button type="button" class="stk-a stk-undo" data-stk-unreview-all="${ids.join(',')}"${dis(markWhy)}${busy ? ' disabled' : ''}>${_bdE(i18t('stk_review_undo'))}</button>`;
+    : !byHand.length
+    ? `<span class="stk-mk is-done${agreed ? '' : ' is-red'}"><i class="stk-ring${agreed ? ' is-on' : ''}" aria-hidden="true"></i>${_bdE(i18t(agreed ? 'pd2_rn_bd_agreed' : 'pd2_rn_bd_red'))}</span>`
+    : `<span class="stk-mk is-done"><i class="stk-ring is-on" aria-hidden="true"></i>${_bdE(i18t('stk_all_reviewed'))}</span><button type="button" class="stk-a stk-undo" data-stk-unreview-all="${byHand.join(',')}"${dis(markWhy)}${busy ? ' disabled' : ''}>${_bdE(i18t('stk_review_undo'))}</button>`;
   return `<div class="stk-line stk-card is-mq stk-group is-${worst}${open.length ? '' : ' is-done'}" data-stk-keys="${_bdE(ps.map(p => p.key).join(' '))}">
     <p class="stk-st stk-ghead"><b class="stk-watch">${_bdE(i18t('stk_watch_h'))}</b> · ${_bdE(i18tn('stk_watch_n', ps.length, { n: ps.length }))}</p>
     <ul class="stk-glist">${lines}</ul>

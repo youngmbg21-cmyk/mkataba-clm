@@ -42126,3 +42126,6 @@ step's name, the picture as large as the window, a strip of the chapter's steps 
 the one shown outlined in the accent, ‹ Previous · Next ›; Esc, × or a press outside close it, focus back where it was.
 Photographed at the three screens (the picture 1038 px wide, up from 190). Some Handbook pictures were taken small
 (2.2-1 is 560 px), so they stay a little soft until the pictures are retaken.
+
+## RISKS TO LOOK AT — NEW-CHANGES CHECK G2 (1 Dec 2026)
+Owner, 1 Dec 2026: "add it to the list then do the [deep check] of the new changes ... find and fix on auto pilot". Two faults found in #1141's "Redlined is not agreed": (G2-1) the Clauses tab's grouped card kept its old foot — "All reviewed", green, with an Undo — over points only our redline had met, so the lines said Redlined while the foot said reviewed; (G2-2) `pd2StdRedlineOf`, made the one check for both papers in #1141, matched the first of our changes for a standard before asking whether it still stood, so a turned-down first try hid a pending second one and the note offered Draft again (a second door). Both fixed at the root (`stkGroupHtml`, `pd2StdRedlineOf` now filters like `pd2PointRedlineOf`); f1365 red on origin/main 1a7ddae11. #1144 (the blanks wait for the negotiation) held: its "on the paper" test matches `detailsOf`'s kinds (kt, nda vs blank, tplf). Photos: scratchpad photos-g2.

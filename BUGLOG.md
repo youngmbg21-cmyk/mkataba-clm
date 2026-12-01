@@ -24149,3 +24149,7 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## New-changes check G2, 1 Dec 2026 (the paper's notes and blanks, #1141 and #1144)
+- Fixed (G2-1, Medium): the Clauses tab's "What to watch" card said "All reviewed" in green over points only our redline had met (each line already said "Redlined"), and its Undo took back reviews nobody had made. The card's foot now says Redlined, or Agreed once the other side agreed every one, with no Undo; Undo only takes back reviews a person made. Test f1365.
+- Fixed (G2-2, Medium): if our first redline for a standard was turned down and we filed a second, the notes beside the paper ignored the second and asked us to draft it again. The check now looks only at redlines that still stand. Test f1365.
