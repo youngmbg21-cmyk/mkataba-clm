@@ -829,14 +829,17 @@ const signIn = async (page, base, email, pass) => {
     await p3.waitForTimeout(800);
     await p3.click('[data-m-act="account"]');
     await p3.waitForTimeout(900);
-    const sheet = await p3.evaluate(() => ({
+    const S0 = require('../../js/i18n.js').STRINGS.en;
+    const sheet = await p3.evaluate(([STR_BACKUP, STR_ASK]) => ({
       title: !!document.getElementById('m-acct-title'),
       navAll: !!document.querySelector('[data-m-act="acct-nav-all"]'),
       sessions: !!document.getElementById('sessions-list'),
-      backup: !!document.querySelector('[data-m-act="acct-backup"]'),
+      /* RE-POINTED 1 Dec 2026 (deb620e74, owner: "make it by permission"): a member without the grant sees the copy's
+         button grey, with the reason under it — never a live button the server would refuse */
+      backup: !document.querySelector('[data-m-act="acct-backup"]') && [...document.querySelectorAll('.m-sheet button[disabled]')].some(b => b.textContent.trim() === STR_BACKUP) && document.querySelector('.m-sheet').textContent.includes(STR_ASK),
       words: document.querySelector('.m-sheet').textContent,
       shellHidden: getComputedStyle(document.getElementById('app-shell')).display === 'none',
-    }));
+    }), [S0.set_export_backup, S0.st_copy_ask_sub]);
     check('the phone is drawing the phone shell', sheet.shellHidden);
     check('and its account sheet carries the same rows as the laptop drawer',
       sheet.title && sheet.navAll && sheet.sessions && sheet.backup,

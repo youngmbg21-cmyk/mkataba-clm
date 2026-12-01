@@ -62,7 +62,10 @@ describe('f694 (2) every instruction that answers a person carries it', () => {
     for (const [name, opening] of [
       ['the Board analyst', "const prompt = `You are HaTi's analyst on the Home BOARD"],
       ['drafting from a sentence', 'const prompt = `You help somebody start a contract in their own contract system.'],
-      ['the amendment draft', 'const prompt = `A signed agreement needs an amendment.'],
+      /* RE-POINTED 1 Dec 2026: the amendment draft became one of two (a change across the whole contract, as redlines,
+         owner 1 Dec 2026) — each branch is found by its own first words, and each carries the rule */
+      ['the amendment draft', 'A signed agreement needs an amendment.'],
+      ['the whole-contract redline', 'const prompt = redline ? `A contract is being negotiated.'],
       ['the round-answers agent', 'const prompt = `You negotiate for ${party'],
       ['the why answers in Settings', "const prompt = `You explain a contract-management workspace's settings"],
       ['the Calendar\'s Jambo', "const prompt = `You are Jambo, beside ${req.user.name || 'a lawyer'}'s calendar"],

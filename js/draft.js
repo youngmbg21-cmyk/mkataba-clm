@@ -388,7 +388,8 @@ const DRAFT_NUM_WORDS = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7,
 const DRAFT_MONTHS = { jan:0, january:0, januari:0, feb:1, february:1, februari:1, mar:2, march:2, mars:2, apr:3, april:3, may:4, maj:4,
   jun:5, june:5, juni:5, jul:6, july:6, juli:6, aug:7, august:7, augusti:7, sep:8, sept:8, september:8, oct:9, october:9, okt:9, oktober:9,
   nov:10, november:10, dec:11, december:11 };
-const DRAFT_CUR_RE = '(SEK|KES|EUR|USD|GBP|NOK|DKK|kr|kronor|€|\\$|£)';
+/* Kenya's own ways of writing it (KSh, Kshs, shillings) read as KES, as kr and kronor read as SEK (1 Dec 2026) */
+const DRAFT_CUR_RE = '(SEK|KES|KSHS|KSH|EUR|USD|GBP|NOK|DKK|kr|kronor|shillings?|€|\\$|£)';
 const draftNumOf = w => { const x = String(w || '').toLowerCase(); return /^\d+$/.test(x) ? Number(x) : (DRAFT_NUM_WORDS[x] || 0); };
 function draftWordsRead(sentence){
   const s = String(sentence || '');
@@ -432,7 +433,7 @@ function draftWordsRead(sentence){
     || new RegExp('\\b(\\d[\\d,.\\s]*?\\d|\\d)\\s?(k|m|mn|million|miljoner|miljon|thousand|tusen)?\\s?' + DRAFT_CUR_RE + '(?![A-Za-z])', 'i').exec(s);
   if (m){
     const curFirst = /^\D/.test(m[0]);
-    const cur = String(curFirst ? m[1] : m[3]).toUpperCase().replace(/^KRONOR$|^KR$/, 'SEK').replace('€', 'EUR').replace('$', 'USD').replace('£', 'GBP');
+    const cur = String(curFirst ? m[1] : m[3]).toUpperCase().replace(/^KRONOR$|^KR$/, 'SEK').replace(/^KSHS?$|^SHILLINGS?$/, 'KES').replace('€', 'EUR').replace('$', 'USD').replace('£', 'GBP');
     const raw = String(curFirst ? m[2] : m[1]), mult = String((curFirst ? m[3] : m[2]) || '').toLowerCase();
     let num = Number(raw.replace(/\s/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.'));
     if (/^(k|thousand|tusen)$/.test(mult)) num *= 1e3; else if (/^(m|mn|million|miljon|miljoner)$/.test(mult)) num *= 1e6;
@@ -445,7 +446,64 @@ function draftWordsRead(sentence){
   }
   return out;
 }
+/* ---- WHICH STREAM IT IS FILED IN, READ — NEVER GUESSED (owner, 1 Dec 2026: "jambo should already be highlighting or
+   recommending which folder the contract should go to. If I do not have access … jambo should state this and ask me
+   to ask for admin permission"; "yes allow another stream") ----
+   ONE reading, no model. In order, the first that speaks:
+   1. THE WORDS: a stream whose name shares a word with the sentence — by its word family (caDraftWords) or as the
+      start of the other ("transport" · "Transportation", five letters at least). One stream ahead = picked; two or
+      more alike = all suggested, none picked (a close call is the person's); the one ahead that the person may not
+      file in = `wall`, named so they can ask an admin, never picked, and nothing else picked for them.
+   2. THE PARTY: the stream their latest contract with this party was filed in.
+   3. THE PAPER: the template's own stream.
+   4. THE ONLY ONE: the person may file in one stream alone.
+   A private stream the person is not named on is never read, named or suggested (o.streams carry `priv`/`may`).
+   Returns { pick, why: 'words'|'party'|'paper'|'only', quote, both: [ids], wall } or null. */
+const DRAFT_STREAM_PREFIX = 5;
+function draftStreamFor(sentence, o){
+  o = o || {};
+  const S = (o.streams || []).filter(x => x && x.id && x.name && !(x.priv && !x.may));
+  if (!S.length) return null;
+  const may = S.filter(x => x.may);
+  const fam = t => (typeof caDraftWords === 'function') ? caDraftWords(t) : String(t || '').toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(w => w.length > 2);
+  const stem = t => (typeof caDraftWords === 'function') ? caDraftWords(t, 'stem') : fam(t);
+  /* the party's own name says who, never what ("Kenya Logistics Ltd" picks no Logistics) */
+  const partyW = new Set(String(o.party || '').toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(Boolean));
+  const raw = ((typeof caDraftWords === 'function') ? caDraftWords(sentence, true) : fam(sentence)).filter(w => !partyW.has(w));
+  const pre = (a, b) => a.length >= DRAFT_STREAM_PREFIX && b.length >= DRAFT_STREAM_PREFIX && (a.startsWith(b) || b.startsWith(a));
+  const hitsOf = x => {
+    const F = new Set(fam(x.name)), T = stem(x.name);
+    return raw.filter(w => { const f = fam(w)[0], st = stem(w)[0]; return (f && F.has(f)) || (st && T.some(t => pre(t, st))); });
+  };
+  const scored = S.map(x => ({ x, hit: hitsOf(x) })).filter(r => r.hit.length);
+  if (scored.length){
+    const top = Math.max(...scored.map(r => r.hit.length));
+    const tops = scored.filter(r => r.hit.length === top);
+    const quote = [...new Set(tops.flatMap(r => r.hit))].join(', ');
+    if (tops.length === 1){
+      const r = tops[0];
+      return r.x.may ? { pick: r.x.id, why: 'words', quote, both: [], wall: null } : { pick: '', why: 'words', quote, both: [], wall: r.x.id };
+    }
+    const ok = tops.filter(r => r.x.may);
+    if (ok.length === 1) return { pick: ok[0].x.id, why: 'words', quote, both: [], wall: null };
+    if (ok.length) return { pick: '', why: 'words', quote, both: ok.map(r => r.x.id), wall: null };
+    return { pick: '', why: 'words', quote, both: [], wall: tops[0].x.id };
+  }
+  const has = id => may.some(x => x.id === id);
+  if (o.lastWith && has(o.lastWith)) return { pick: o.lastWith, why: 'party', quote: '', both: [], wall: null };
+  if (o.paper && has(o.paper)) return { pick: o.paper, why: 'paper', quote: '', both: [], wall: null };
+  if (may.length === 1) return { pick: may[0].id, why: 'only', quote: '', both: [], wall: null };
+  return null;
+}
+/* the stream this party's latest contract in the reader's book was filed in ('' when none) */
+function draftStreamLastWith(party){
+  const n = String(party || '').trim().toLowerCase(); if (!n) return '';
+  const book = (typeof state === 'object' && state && Array.isArray(state.contracts)) ? state.contracts : [];
+  const mine = book.filter(c => c && c.folder && String(c.counterparty || '').trim().toLowerCase() === n);
+  mine.sort((a, b) => String(b.updated_at || b.created || '').localeCompare(String(a.updated_at || a.created || '')));
+  return mine.length ? String(mine[0].folder) : '';
+}
 /* every value the reading found, as one prefill (each form takes only the boxes it declares) */
 function draftWordsPrefill(facts){ return (facts || []).reduce((p, f) => Object.assign(p, f.put || {}), {}); }
 
-Object.assign(window,{DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});
+Object.assign(window,{DRAFT_STREAM_PREFIX,draftStreamFor,draftStreamLastWith,DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});

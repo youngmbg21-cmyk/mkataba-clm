@@ -89,6 +89,10 @@ const AGREED = [
         c.value = 120000; c.fields = { ...(c.fields || {}), value: '120000' };
         c.signerPlan = [{ id: 'sg_me', party: 'internal', name: me.name, memberId: me.id, email: me.email, order: 1, signed: false, role: 'Head of Legal' }];
         c._brief = { v: 1, at: new Date(Date.now() + 60000).toISOString(), by: 'Stage', truncated: false, data: {} };
+        /* RE-POINTED 1 Dec 2026 (#1175, owner: "never skip a process" — a new agreement is read before it is sent or
+           negotiated): the readings this stage stands in for include Jambo's one read, stored as the arrival reading
+           with a step that answered (contractReadDone / srvReadOwed), so the share below is not refused for it */
+        c.triage = { at: new Date().toISOString(), by: 'Stage', steps: { brief: { ok: true } } };
         if (window.briefMarkRead) briefMarkRead(c);
         const hash = playbookHashOf(playbookText(c));
         c.playbook = { label: 'Default', wordingHash: hash, verdicts: [] };

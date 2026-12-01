@@ -125,6 +125,12 @@ const shot = async (page, name) => { if (!OUT) return; try { await page.screensh
     await shot(page, 'settings-as-drawn-data-1440x780');
 
     console.log('\n5 · a member\'s own settings');
+    /* RE-POINTED 1 Dec 2026 (deb620e74, owner: "make it by permission"): a copy of your data is by an admin's grant, off by
+       default — without it the server refuses the member; with it the download below runs as before */
+    const wQ = await w.unrestricted.raw('/api/me/copy');
+    check('5f0 without the grant the server refuses the copy', wQ.status === 403, String(wQ.status));
+    const grant = await w.admin.raw('/api/users/' + w.users.unrestricted.id, { method: 'PATCH', body: { takeCopy: true } });
+    check('5f1 an admin grants it', grant.status === 200, String(grant.status));
     const m = await open('everything@example.co.ke', 'their-own-pass-9');
     const mu = async (fn, arg, ms = 8000) => { let v; const t0 = Date.now();
       while (Date.now() - t0 < ms) { try { v = await m.evaluate(fn, arg); } catch (_) { v = null; } if (v) return v; await m.waitForTimeout(120); }

@@ -81,12 +81,17 @@ const BOXES = '.jb-card, #cmd-palette, .sh-col-in, .cmd-search, .hist-q, .reg-ch
         await P.waitForTimeout(400);
         const r = await P.evaluate(BOXES => {
           const boxed = [];
+          const AMBER = (() => { const d = document.createElement('i'); d.style.background = 'var(--st-amber-bg)'; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })();
           for (const e of document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=search]), select, textarea, .dp-face')){
             const b = e.getBoundingClientRect(); if (b.width < 40 || b.height < 14 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
             const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || s.opacity === '0') continue;
             if (/-q$/.test(e.id || '') || e.closest(BOXES)) continue;
             const sides = ['Top', 'Right', 'Left'].filter(k => parseFloat(s['border' + k + 'Width']) > 0 && s['border' + k + 'Style'] !== 'none' && !/, 0\)$/.test(s['border' + k + 'Color']));
-            const filled = !/rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)/.test(s.backgroundColor);
+            /* RE-POINTED 1 Dec 2026 (#1177, owner's pick, option A: "the fields where they are empty should be in amber …
+               across Hati"; CLAUDE.md AN OWED BOX IS AMBER): an OWED box still empty (.need-empty / [data-need-on], not
+               being typed in) wears the amber wash, and only that wash; any other fill, or any edge, is still a box */
+            const owed = e.matches('.need-empty, [data-need-on]') && e !== document.activeElement;
+            const filled = !/rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)/.test(s.backgroundColor) && !(owed && s.backgroundColor === AMBER);
             if (sides.length || filled) boxed.push((e.id || e.className || e.tagName) + (sides.length ? ' edge' : '') + (filled ? ' fill' : ''));
           }
           const pw = [...document.querySelectorAll('.pw .na-seg-b')].filter(b => b.getBoundingClientRect().width > 0);

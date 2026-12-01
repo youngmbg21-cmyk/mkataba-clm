@@ -626,6 +626,7 @@ Same headings as CLAUDE.md's THE MAP. Before changing an area, run its tests her
 - Round 3 of Jambo's journey (22 Oct 2026), the web search on the other side: f864 (red at the parent 3e97026, every test; three that first passed there vacuously now prove the route, the record and the offer exist first), test/chromium/jambo-looks-them-up-verify (25 checks: the Dossier's On the web line and its pop-up, the press waiting, facts with their source links, the uncited line left out and counted, only the name sent, his first words' offer and answer, the owner's three screens).
 - Round 4 of Jambo's journey (22 Oct 2026), alerts on your phone: f865 (red at the parent b60d16c, every test), test/chromium/alerts-on-your-phone-verify (15 checks: the Settings row and switch, the helper registered at /sw.js, the first alert received by a stand-in push service and opened with the device's key, the helper showing an alert and opening only HaTi's own address, the phone's sheet turning it off, the three screens); f780 5b re-pointed (the new row).
 - Jambo speaks first on an upload (22 Oct 2026): f922 (red at the parent ff908e4, 18 of 18), test/chromium/jambo-speaks-first-verify (20 checks: a real drop, the real reading, every press, once across a refresh, the three screens).
+- A read contract is never unread again (1 Dec 2026): f1364 (1b) (red at the parent: readBefore absent); every-door-lands-on-home-verify D (the glance's risks door after an edit).
 
 ## OVERVIEW 2 — THE TIME MACHINE (js/views/overview2.js)
 - f558.
@@ -1470,6 +1471,24 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
   server, GET /api/users/:id/holdings) leave held deals' duties and held-back steps out of "late" (OBLIGATIONS, item 9).
 ## RISKS TO LOOK AT — new-changes check G2 (1 Dec 2026)
 - f1365 (G2-1 `stkGroupHtml` foot: Redlined/Agreed, no Undo for met points, Undo only the person-reviewed ids; G2-2 `pd2StdRedlineOf` asks only pending/accepted redlines; G2-3 the dock paints Redlined steel + hollow ring, Agreed green, on both cards); with f1342, f1344, f1005, f1037, f1241.
+## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS — one sentence, one press (1 Dec 2026)
+- f1388 (1–3, 5): a drafting sentence opens the one form from any Jambo box (`jamboDraftGo`, intelAsk `draftAsk`), a Viewer
+  the wall; KSh/shillings read as KES; Jambo reads the stream (`draftStreamFor`: words, party, paper, only one; two alike;
+  no access named; private never; the party's name says who); Filed in and Who else under the other company; a freight
+  paper's plan is a service. Browser: one-sheet-as-drawn-verify 11/12, new-agreement-verify 8b (re-pointed).
+## LOOKS: TOKENS, TYPE, BUTTONS, DIALOGS, POP-UPS — an owed box is amber, every box a hint (1 Dec 2026)
+- f1388 (4): the four drawn sheets mark what their main button refuses (`data-need`, `needAny`), date faces `data-ph`,
+  hintless boxes only shrink (`test/hint-known.json` via `test/hint-scan.js`); f754 1c re-pointed (data-ph allowed).
+## THE SHELL — RAIL, BAR, PANELS — a short answer, then the presses (1 Dec 2026)
+- f1388 (6): deliver_answer offers `doors`/`next`, each door checked as a goto (another stream's contract no door), three
+  at most, a label or none; `AI_PRESSES_RULE` word for word both hosts; `jamboTurnHtml` draws the first black, chips ask.
+  f927 and f962/f1248 (rule order) re-pointed.
+## Tests built on the host's own day (1 Dec 2026)
+- `wsDay(n)` in test/helpers.js: the workspace's day (AI_DAY_TZ). f216, f667, f1105, f1316, f1317 build their dates with
+  it (red every evening after 21:00 UTC since FE19-1).
+## COPILOT READS A CONTRACT ON ARRIVAL, AND FILLS ITS BLANKS — Read again (new-changes check G4, 1 Dec 2026)
+- f1375 (new; 5 of 5 red on origin/main 1a7ddae11): (1) a Read again asks `fresh` (the brief too) and the clause read; a plain read forces nothing; (2) the Read again card lapses once any read lands (`pd2AgainStamp`); (3) the read line says a read on request (`pd2ReadSayKey`, `pd2_read_again_asked` both books; triageRun stamps `again`); (4) c.readPlan has one writer (readPlanSet, `{ clear }`); (5) the grey link says why. Re-pointed f1356 (1)(3), f1195 (2), f1008 (7).
+- f1376 (new; 4 of 4 red on claude/newcheck-g4 c82ff094a): `pd2PlanRead` asks `pd2PlanMay` where the read starts (signed → `ro_signed_no_again`, Viewer → `viewer_reads_only`, nothing read, no plan written); `readOnce {again}` refuses a signed paper, a first read of a signed upload untouched; both books.
 ## OBLIGATIONS — price rise / STREAM ACCESS, PEOPLE, RE-FILING — handover (new-changes check G5, 1 Dec 2026)
 - f1380-newcheck-g5-price-and-handover (new; 7 of 7 red on origin/main 1a7ddae11): a price duty of ours mailed 60 days ahead, once, on its timeline as 'price'; the handover moves each contract's version (a held copy meets 409); a code-named deal never listed nor handed by an admin outside it, never to a colleague outside it; a rule naming them by name only is offered; a request only to its stream's people, one in a private stream counted not listed; made a Viewer, their duties of ours said; `obPriceSteps` in obligationReminderSay/obTheirsPlan/obligationReminderLine/obligationReminderDay. f390 1g re-pointed.
 - f1380 G5-8 (fresh reviewer): a rule kept to one stream is refused to a colleague who cannot see that stream.

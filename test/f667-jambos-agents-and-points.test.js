@@ -58,7 +58,8 @@ describe('f667 (1) — one list of agents', () => {
 
 describe('f667 (2–6) — the record and the points', () => {
   let h, W;
-  const day = off => { const t = new Date(); t.setDate(t.getDate() + off); return t.toISOString().slice(0, 10); };
+  /* RE-POINTED 1 Dec 2026: the workspace's day, as the overnight run counts it (wsDay) */
+  const day = n => require('./helpers').wsDay(n);
   before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
   after(async () => { if (h) await h.stop(); });
 

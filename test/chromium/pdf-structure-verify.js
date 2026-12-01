@@ -334,6 +334,12 @@ const INK = `(() => {
        working copy section 2 already measured. The SUBJECT here is the
        negotiation's own paper (#rl-doc, drawn by redlineDocHtml, the renderer
        Home's Redlined paper shares), so the page is asked for by name. */
+    /* RE-POINTED 1 Dec 2026 (#1175, owner: "never skip a process"): a new upload is read before it is negotiated, so the
+       negotiation's paper opens only once Jambo's read stands — stored here as the arrival reading with a step that
+       answered (contractReadDone), as the read leaves it; the question (does the heading keep its shape) is unchanged */
+    await page.evaluate(async i => { const c = getContract(i);
+      c.triage = { at: new Date().toISOString(), by: 'Jambo', steps: { brief: { ok: true } } };
+      persist(c); if (typeof flushSaves === 'function') await flushSaves(); }, id);
     await page.evaluate(i => openRedlineWorkbench(i, { page: true }), id);
     await page.waitForFunction(() => !!document.querySelector('.rl-doc h2, #rl-grid h2, .redline-page .rl-paper h2'), null, { timeout: 10000 }).catch(() => {});
     await page.screenshot({ path: path.join(OUT, '02-negotiate.png') });

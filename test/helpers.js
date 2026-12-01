@@ -51,6 +51,17 @@ class Client {
   }
 }
 
+/* THE WORKSPACE'S DAY, OFF BY n (1 Dec 2026): the server counts every overnight day in the workspace's zone (AI_DAY_TZ,
+   Africa/Nairobi by default; srvDayOf, FE19-1) — a test that builds "due yesterday" on the host's own clock is a day out
+   every evening after 21:00 UTC (A TEST WHOSE ANSWER DEPENDS ON THE DAY IT RUNS). Noon-anchored, so a day is a day. */
+/* …and the test server's zone is the HARNESS'S (startHati gives AI_DAY_TZ 'UTC' unless a test names another), so this
+   reads the same zone it does — the two fixes of one evening fault agree (new-changes check G4, 1 Dec 2026) */
+function wsDay(n = 0) {
+  const tz = process.env.AI_DAY_TZ || TEST_DAY_TZ;
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: tz });
+  const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
 /* ---------- the Anthropic stand-in ----------
    Records every request HaTi assembles and replies with a canned tool_use of
    whatever tool the request asked for, so the endpoint's own response-shaping
@@ -346,6 +357,7 @@ async function waitForServer(base, proc, timeoutMs = 20000) {
   throw new Error('server did not come up in time');
 }
 
+const TEST_DAY_TZ = 'UTC';
 async function startHati(env = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-test-'));
   const ai = await startAiStub();
@@ -362,6 +374,11 @@ async function startHati(env = {}) {
          test they wait to be asked (Run now, or a test that turns them on),
          so no stage changes under its own assertions. */
       HATI_AGENTS_AUTO: 'off',
+      /* THE WORKSPACE'S DAY IS THE TEST'S DAY (1 Dec 2026): the overnight counts keep AI_DAY_TZ (Africa/Nairobi by
+         default, FE19-1), while a test writes its dates as the host's UTC day (toISOString). From 21:00 UTC Nairobi is
+         already tomorrow and every "due in 7 days" fell one short — thirty checks red each evening. A test that keeps
+         Nairobi's day names it itself (f1322, f1346: AI_DAY_TZ). */
+      AI_DAY_TZ: TEST_DAY_TZ,
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -662,6 +679,6 @@ async function putFixture(h, client, contract) {
   if (contract && contract.status === 'Signed') return plantContract(h, client, contract);
   return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract, baseVersion: 0 } });
 }
-module.exports = { bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+module.exports = { wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };
