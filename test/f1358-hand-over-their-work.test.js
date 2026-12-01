@@ -80,7 +80,9 @@ describe('f1358 the screen, as drawn', () => {
     assert.match(S, /const whTakers = u => \(getUsers\(\) \|\| \[\]\)\.filter\(x => x && x\.id !== u\.id && x\.role !== 'viewer'\);/);
   });
   test('Remove asks for the handover first while they hold work', () => {
-    assert.match(S, /async function settingsRemoveMember[\s\S]*?api\('users\/'\+encodeURIComponent\(t\.id\)\+'\/holdings'\)[\s\S]*?wh_first_go[\s\S]*?st_remove_member_q/);
+    /* re-pointed (f1390, 1 Dec 2026): Remove's step became the one step every door asks (whFirstAsk) — made a Viewer too */
+    assert.match(S, /async function whFirstAsk[\s\S]*?api\('users\/'\+encodeURIComponent\(t\.id\)\+'\/holdings'\)[\s\S]*?wh_first_go/);
+    assert.match(S, /async function settingsRemoveMember[\s\S]*?whFirstAsk\(t,'remove'\)[\s\S]*?st_remove_member_q/);
   });
   test('every word in both books', () => {
     const src = R('js/i18n.js');

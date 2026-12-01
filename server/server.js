@@ -1695,7 +1695,11 @@ function srvViewerHandOn(target, by, opts = {}) {
      the reason, by the admin who removed them (a Viewer keeps theirs: they can still be answered). */
   const asksClosed = removed ? db.prepare("UPDATE settings_asks SET status='declined', note=?, answered_by=?, answered_at=?, seen_at=? WHERE by_id=? AND status='open'")
     .run('Closed: they were removed from the workspace', String((by && (by.name || by.email)) || ''), at, at, id).changes : 0;
-  let held = 0, duties = 0;
+  /* A SIGNER SEAT IS NOT HANDED ON (the owner's answer, 1 Dec 2026, Q2): it is a person's own signing authority, moved
+     only through the signing route's one door (the contract's Signing route, openSignerPlanEditor) — "Hand over their
+     work" never passes one. So the contracts they own or lead (which the handover can pass) and the seats they are named
+     to sign (which it cannot) are counted apart, and the signer line says where a seat is changed. */
+  let held = 0, signs = 0, duties = 0;
   /* THE DUTIES OF OURS THEY WATCH ARE SAID TOO (new-changes check G5-6): the handover lists them (on a signed contract
      too, where duties live); left unsaid, a Viewer's or a removed member's duties had nobody told to hand them on */
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Declined'").all()) {
@@ -1706,20 +1710,27 @@ function srvViewerHandOn(target, by, opts = {}) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
     if (!c || c.archived) continue;
     const d = c.desk || {};
-    if ((c.owner && String(c.owner.id) === id) || (d.leadId && String(d.leadId) === id && !d.closedAt)
-      || (Array.isArray(c.signerPlan) && c.signerPlan.some(x => x && String(x.memberId) === id && !x.signed))) held++;
+    if ((c.owner && String(c.owner.id) === id) || (d.leadId && String(d.leadId) === id && !d.closedAt)) held++;
+    if (Array.isArray(c.signerPlan) && c.signerPlan.some(x => x && String(x.memberId) === id && !x.signed)) signs++;
   }
-  const parts = [];
-  if (people.length) parts.push(`no longer approves or reviews for ${people.join(', ')}`);
-  if (rules) parts.push(`${rules} approval rule${rules === 1 ? '' : 's'} naming them now go${rules === 1 ? 'es' : ''} to the admins`);
-  if (covered.length) parts.push(`no longer stands in while ${covered.join(', ')} ${covered.length === 1 ? 'is' : 'are'} away — that cover has ended`);
-  if (reqs) parts.push(`${reqs} request${reqs === 1 ? '' : 's'} they held went back to the queue`);
-  if (asksClosed) parts.push(`${asksClosed} open ask${asksClosed === 1 ? '' : 's'} to the admins closed`);
-  if (held) parts.push(`still owns, leads or is named to sign on ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`);
-  if (duties) parts.push(`watches ${duties} open dut${duties === 1 ? 'y' : 'ies'} of ours — hand ${duties === 1 ? 'it' : 'them'} on`);
+  /* each part said twice: an English sentence (the trail, the old reader) and a { k, n, who } the page says in the
+     reader's own language (whHandedOnSay; both books) */
+  const parts = [], keys = [];
+  const add = (k, en, o) => { parts.push(en); keys.push(Object.assign({ k }, o || {})); };
+  if (people.length) add('people', `no longer approves or reviews for ${people.join(', ')}`, { who: people.join(', ') });
+  if (rules) add('rules', `${rules} approval rule${rules === 1 ? '' : 's'} naming them now go${rules === 1 ? 'es' : ''} to the admins`, { n: rules });
+  if (covered.length) add('covered', `no longer stands in while ${covered.join(', ')} ${covered.length === 1 ? 'is' : 'are'} away — that cover has ended`, { who: covered.join(', '), n: covered.length });
+  if (reqs) add('reqs', `${reqs} request${reqs === 1 ? '' : 's'} they held went back to the queue`, { n: reqs });
+  if (asksClosed) add('asks', `${asksClosed} open ask${asksClosed === 1 ? '' : 's'} to the admins closed`, { n: asksClosed });
+  if (held) add('held', `still owns or leads ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`, { n: held });
+  if (signs) add('signs', `is still named to sign ${signs} open contract${signs === 1 ? '' : 's'} — a handover never passes a signer seat; change the signer on ${signs === 1 ? 'that contract\'s' : 'each contract\'s'} Signing route`, { n: signs });
+  if (duties) add('duties', `watches ${duties} open dut${duties === 1 ? 'y' : 'ies'} of ours — hand ${duties === 1 ? 'it' : 'them'} on`, { n: duties });
   try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
-  return parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '';
+  return { say: parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '',
+    parts: keys, who, removed };
 }
+/* the route's answer: the English sentence (handedOn) and its parts for the reader's language (handedOnSay) */
+const srvHandedOnBody = h => (h && h.say) ? { handedOn: h.say, handedOnSay: { who: h.who, removed: !!h.removed, parts: h.parts } } : {};
 /* Did this save ADD a change, or move one's wording or decision? Read over the live list and every closed round, so
    a change archived into a round is the same change; a change no longer listed is not asked about (Deep Check R12-2:
    the first-signature freeze asks it). */
@@ -22585,7 +22596,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
     }
     });
   } catch (e) { if (refused) return res.status(refused.status).json(refused.body); throw e; }
-  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id)), ...(handedOn ? { handedOn } : {}) });
+  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id)), ...srvHandedOnBody(handedOn) });
 });
 
 app.delete('/api/users/:id', auth, admin, (req, res) => {
@@ -22595,13 +22606,13 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
   /* NOTHING LEFT POINTING AT SOMEONE WHO IS GONE (Deep Check R28-3): the made-a-Viewer hand-on, said as a removal
      (approver/backup/reviewer links, rules to the admins, stand-in rules ended, requests back to the queue, held
      contracts counted), in one transaction with the removal; the admin is told what moved (handedOn) */
-  let handedOn = '';
+  let handedOn = null;
   txn(() => {
     handedOn = srvViewerHandOn(target, req.user, { removed: true });
     db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
   });
-  res.json({ ok: true, ...(handedOn ? { handedOn } : {}) });
+  res.json({ ok: true, ...srvHandedOnBody(handedOn) });
 });
 
 /* ---------- uploaded-file storage (keeps big files out of the synced blob) ----------

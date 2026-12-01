@@ -24239,6 +24239,13 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 ## Built (1 Dec 2026, owner: "the buttons are never squeezed … why doesn't HaTi have that?" — "Yes, build it and merge")
 - Fixed: the Dossier's tab row (and the editor's copy) pressed five tabs into a narrow panel (about 62px each, words touching) — the row had a rule to share the width but none for when it ran out. Each tab now keeps comfortable room; what does not fit folds into "More ▾" (Editor and Plan first, never the open tab nor the first), its menu presses the tab itself, and a wider panel brings them back in their own order. f1387; f1224 re-pointed.
 
+## Built (1 Dec 2026, the owner's answers to the new-changes check: "use your recommendations for the questions")
+- Q1: making someone a Viewer asks for "Hand over their work" first while they still hold work, the same question Remove asks (one step, `whFirstAsk`); "Hand over first" saves the rest of the sheet, opens the handover, and makes them a Viewer once it is done (`whMakeViewer`); a business role that makes its holders Viewers asks for each. f1390.
+- Q2: the made-a-Viewer / removed message counts signer seats apart and points to the contract's Signing route: a handover never passes a signer seat. f1390.
+- Q3: the phone's Details page, while a change is open, lists no box for the paper's blanks: one quiet line, no Fill in, the counts match the list (`mDetRead`), as the computer's Dossier (#1144). f1390.
+- Fixed on the way: the made-a-Viewer / removed message was English only — now in the reader's language (`handedOnSay`, `whHandedOnSay`, both books). f1390.
+- Fixed on the way: after removing someone, the "removed" message printed nothing (a bare toast). f1390.
+- Fixed on the way: after "Hand over first", the person's sheet still said Editor (the role was written on a copy the handover's reload had replaced). f1390.
 - Fixed (1 Dec 2026, new-changes check G5, on its merge): f1380 G5-1 counted its dates from the host's UTC day while the overnight run counts the workspace's (Nairobi) day, so after 21:00 UTC the 60-days-ahead price-rise mail fell one day short and the test went red. The test now counts from the workspace's day; the product was right.
 ## Fixed (1 Dec 2026, merging new-changes check G4 over #1174 "Tabs never squeeze")
 - Fixed: the "More" button took an equal tab's share of the Dossier's tab row, so at the owner's own screens it pushed Redlines (and Clauses beside the Redlines face) into More too, not only the Editor and the Plan. Root cause: More wore the tabs' equal-width rule. It now takes only its own words' width, and is never asked for a tab's comfortable room.
