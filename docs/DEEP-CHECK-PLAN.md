@@ -1112,9 +1112,9 @@ about no one contract, read-only; (9) a held deal's duties read "On hold" and le
 
 ### G1 — names and the list (#1100, #1102, #1158)
 Promises: a contract name stored with web-link spelling is shown as words on every screen and in every email, and the stored name is never rewritten (#1100, #1102); the Contracts list's line under the company starts with the contract number (#1158).
-- G1-1 (Serious, fixed): the code-name wall knew a confidential deal's real name only in its stored spelling; the page now writes the name as words, so Share the calendar mailed a colleague outside the list "Acquisition of Falcon". `cnMap` now carries every spelling (`cnSpellings`). f1360 (1), red at the parent.
-- G1-2 (Medium, fixed): the one search indexed and said the stored spelling — the shown name could not be found by its words, hits read "%20". Indexed and said as words, stored spelling in the body; index rebuilt once (`HS_BUILD`). f1360 (2), red at the parent.
-- G1-3 (Small, fixed): the status page /deal/:token and every letter's name (`srvTheirNameOf`) said "%20". f1360 (3), red at the parent.
+- G1-1 (Serious, fixed): the code-name wall knew a confidential deal's real name only in its stored spelling; the page now writes the name as words, so Share the calendar mailed a colleague outside the list "Acquisition of Falcon". `cnMap` now carries every spelling (`cnSpellings`). f1363 (1), red at the parent.
+- G1-2 (Medium, fixed): the one search indexed and said the stored spelling — the shown name could not be found by its words, hits read "%20". Indexed and said as words, stored spelling in the body; index rebuilt once (`HS_BUILD`). f1363 (2), red at the parent.
+- G1-3 (Small, fixed): the status page /deal/:token and every letter's name (`srvTheirNameOf`) said "%20". f1363 (3), red at the parent.
 - G1-4 (Small, fixed): the phone's Contracts list kept "party · MK-n" after #1158. f1361, red at the parent.
 - Not proved: Jambo's own answers repeating a stored link spelling (needs a model to show); server-made files (trail PDF, sealed copy titles) still carry the stored spelling — not a screen or an email, left as #1100 left it.
 - Who must not: the code-name wall now holds for both spellings (G1-1); search walls unchanged (stream, private stream, code name, money); nothing new is shown to anyone. No new band, no money, both books unchanged (no new words), Handbook and Flow map unchanged (no door moved).

@@ -1,5 +1,5 @@
 'use strict';
-/* f1360 — A LINK-SPELLED NAME, EVERY DOOR (new-changes check G1, 1 Dec 2026; #1100 / #1102).
+/* f1363 — A LINK-SPELLED NAME, EVERY DOOR (new-changes check G1, 1 Dec 2026; #1100 / #1102).
    #1100 shows a stored "Acquisition%20of%20Falcon" as "Acquisition of Falcon" on every screen; #1102 writes it as words
    in every email. Three doors were left behind:
    (1) THE CODE-NAME WALL knew a confidential deal's real name only in its STORED spelling. The page now writes the
@@ -15,7 +15,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers');
 
-describe('f1360 — a link-spelled name is words at every door, and the wall knows both spellings', () => {
+describe('f1363 — a link-spelled name is words at every door, and the wall knows both spellings', () => {
   let h, W;
   const wait = ms => new Promise(r => setTimeout(r, ms));
   before(async () => {

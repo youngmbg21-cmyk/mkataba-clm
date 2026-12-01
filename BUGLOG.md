@@ -24191,3 +24191,4 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 
 ## Fixed (1 Dec 2026, owner: "write for me in the email section did not work initially for him")
 - Fixed: "Write it for me" on the Send screen (and a steer of his note) asks Jambo, whose draft appears in his side panel; with that panel folded away, nothing opened it, so the draft was written into a closed panel and the press looked dead until the panel was opened. The press now opens Jambo's panel first. The likeliest cause of the editor's report; not provable from his records. f1360 (4).
+- Correction (1 Dec 2026, merging new-changes check G1): G1's test f1360-a-link-spelled-name-every-door is renumbered f1363 — main took f1360 meanwhile (f1360-create-with-answers-typed). Earlier lines naming "f1360 (1)/(2)/(3)" for G1 mean f1363.
