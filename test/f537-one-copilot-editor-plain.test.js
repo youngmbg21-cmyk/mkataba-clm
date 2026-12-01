@@ -160,7 +160,9 @@ describe('f537 (3) B3 the dropdown', () => {
   });
   test('"✦ Copilot · check before sending" goes under Copilot\'s answers and never under HaTi\'s', () => {
     assert.match(CE, /const ceAiFootHtml = t => t && t\.ai \?/);
-    assert.equal((CE.match(/who: 'ai', ai: true/g) || []).length, 5, 'the round prep, an answer, a proposal, held wording, the risk\'s answer');
+    /* RE-POINTED 1 Dec 2026 (#1171, the whole-contract box): a sixth Jambo answer — his redlines across the whole contract — carries the foot too */
+    assert.equal((CE.match(/who: 'ai', ai: true/g) || []).length, 6, 'the round prep, an answer, a proposal, held wording, the risk\'s answer, the whole-contract redlines');
+    assert.match(CE, /_ceThread\.push\(\{ who: 'ai', ai: true, wh: \{/, 'the whole-contract answer is Jambo\'s');
     assert.ok(!/ai: true/.test(fn(CE, 'ceLadderCardHtml')), 'the ladder card is worked out, not written');
     assert.match(fn(CE, 'ceLadderCardHtml'), /<div class="ce-card ce-lcard" title="\$\{_ceea\(_cet\('ce_lc_cost'\)\)\}">/, 'its "no model was called" line rides the hover');
   });
