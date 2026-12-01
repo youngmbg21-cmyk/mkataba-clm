@@ -132,8 +132,23 @@ const mObligList = c => ((c && c.obligations) || []);
    (wireKeyTerms), a paper blank is `data-blankf` (wireBlankForm), a company
    form's field is `data-tplf` (tplFormCommit) — so an answer typed here is
    the same answer the computer shows. */
-function mDetCountHtml(c){
+/* THE PAPER'S BLANKS WAIT FOR THE NEGOTIATION, ON THE PHONE TOO (the owner's answer Q3, 1 Dec 2026; the computer's
+   Dossier since #1144, pd2DetailsHtml): while a change is open (pd2FillHeldWhy 'open') the paper's blanks are not
+   listed, not counted and take no answer — one quiet line says how many wait; the deal's own details (party, value,
+   start day, an NDA's facts — not words on the paper) stay boxes. Settled, the list is back. The reading is detailsOf,
+   narrowed here once, so the tab's number, the head's count and the boxes agree. */
+const mDetOnPaper=x=>x&&x.kind!=='kt'&&x.kind!=='nda';
+function mDetRead(c){
   let d=null; try{ d=(typeof detailsOf==='function')?detailsOf(c):null; }catch(_){ d=null; }
+  if(!d) return { d:null, waits:0 };
+  let held=''; try{ held=(typeof window.pd2FillHeldWhy==='function')?window.pd2FillHeldWhy(c):''; }catch(_){ held=''; }
+  if(held!=='open'||!d.live) return { d, waits:0 };
+  const waits=d.items.filter(x=>mDetOnPaper(x)&&x.open).length;
+  const items=d.items.filter(x=>!mDetOnPaper(x));
+  return { d:Object.assign({},d,{ items, all:items.length, left:items.filter(x=>x.open).length, held:true }), waits };
+}
+function mDetCountHtml(c){
+  const d=mDetRead(c).d;
   return (d&&d.left)?`<span class="m-ctab-n">${d.left}</span>`:'';
 }
 function mDetBoxHtml(c, x, bmap){
@@ -175,7 +190,7 @@ function mDetBoxHtml(c, x, bmap){
   return `<input type="${type}" data-blankf="${mEsc(b.key)}" value="${mEsc(b.value==null?'':b.value)}" placeholder="${mEsc(b.ph||'')}" style="${IN}">`;
 }
 function mDetHtml(c){
-  let d=null; try{ d=(typeof detailsOf==='function')?detailsOf(c):null; }catch(_){ d=null; }
+  const R=mDetRead(c), d=R.d, waits=R.waits;
   const may=(typeof canEdit!=='function'||canEdit())&&!mLocked(c);
   /* a Viewer is told the true reason, not "nothing to suggest" (Round C) */
   if(d&&d.live&&d.all&&typeof window.mayActOn==='function'&&!window.mayActOn(c)) return `<div class="m-scroll"><div class="m-card" style="margin:var(--s-3);padding:var(--s-4)"><div class="m-note">${mEsc(i18t('viewer_reads_only'))}</div></div></div>`;
@@ -185,6 +200,10 @@ function mDetHtml(c){
   const secs=(typeof detailsSections==='function'?detailsSections(d):[]).slice().sort((a,b)=>(b.left>0)-(a.left>0));
   const done=d.all-d.left, pct=Math.round(done*100/d.all);
   const owesFill=!!(c.templateForm&&typeof tplFormPending==='function'&&tplFormPending(c));
+  /* the one quiet line, no button (the computer's pd2_dx_after · pd2_dx_after_w) */
+  const wait=waits?`<div class="m-card" data-m-det-wait style="margin:0 var(--s-3) var(--s-3);padding:var(--s-3) var(--s-4)">
+      <div style="font-weight:var(--w-strong)">${mEsc(i18tn('pd2_dx_after',waits,{n:waits}))}</div>
+      <div class="m-note" style="margin-top:4px">${mEsc(i18t('pd2_dx_after_w'))}</div></div>`:'';
   return `<div class="m-scroll" id="m-det">
     <div class="m-card" style="margin:var(--s-3);padding:var(--s-3) var(--s-4)">
       <div style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-weight:var(--w-strong)">${mEsc(i18t('det_head'))}</span>
@@ -196,8 +215,9 @@ function mDetHtml(c){
         <span style="font-size:var(--t-card);color:${g.left?'var(--st-amber-fg)':'var(--st-green-fg)'}">${mEsc(g.left?i18tn('det_left_n',g.left,{n:g.left}):i18t('det_sec_done'))}</span></div>
       ${g.items.slice().sort((a,b)=>(b.open?1:0)-(a.open?1:0)).map(x=>{ const box=mDetBoxHtml(c,x,bmap); return box?`<label style="display:block;margin-bottom:12px"><span style="display:block;font-size:14px;font-weight:var(--w-strong);margin-bottom:4px">${mEsc(x.label)}</span>${box}</label>`:''; }).join('')}
     </div>`).join('')}
+    ${wait}
     <div style="display:flex;flex-direction:column;gap:8px;margin:0 var(--s-3) var(--s-6)">
-      ${c.templateForm&&!(typeof tplFormLocked==='function'&&tplFormLocked(c))?`<button class="m-btn m-btn-primary" data-m-det="fill"${owesFill?'':' disabled'}>${mEsc(i18t('tl_fill_doc'))}</button>`:''}
+      ${c.templateForm&&!d.held&&!(typeof tplFormLocked==='function'&&tplFormLocked(c))?`<button class="m-btn m-btn-primary" data-m-det="fill"${owesFill?'':' disabled'}>${mEsc(i18t('tl_fill_doc'))}</button>`:''}
       <button class="m-btn" data-m-det="see">${mEsc(i18t('det_see_doc'))}</button>
     </div>
   </div>`;
@@ -211,7 +231,7 @@ function mDetWire(root){
   }));
   /* the count and the tab's number follow the answer, without redrawing the box under the thumb */
   root.querySelectorAll('#m-det input, #m-det select').forEach(el=>el.addEventListener('change',()=>setTimeout(()=>{
-    let d=null; try{ d=detailsOf(c); }catch(_){ d=null; } if(!d) return;
+    const d=mDetRead(c).d; if(!d) return;
     const n=root.querySelector('[data-m-det-count]'); if(n) n.textContent=i18t('det_n_of_m',{ done:d.all-d.left, all:d.all });
     const t=root.querySelector('[data-m-ctab="det"]'); if(t) t.innerHTML=mEsc(i18t('tab_details'))+mDetCountHtml(c);
     const f=root.querySelector('[data-m-det="fill"]'); if(f) f.disabled=!(c.templateForm&&typeof tplFormPending==='function'&&tplFormPending(c));
@@ -1313,7 +1333,7 @@ function mWireContract(root){
   });
 }
 
-Object.assign(window,{ mContract, mLocked, mContractHtml, mDocHtml, mTermsHtml, mHistHtml, mDetHtml, mDetCountHtml, mDetWire,
+Object.assign(window,{ mContract, mLocked, mContractHtml, mDocHtml, mTermsHtml, mHistHtml, mDetHtml, mDetCountHtml, mDetRead, mDetWire,
   mActionBarHtml, mOverflowSheetHtml, mShareSheetHtml, mRenumberSheetHtml,
   mSignersSheetHtml, mSignersSave, mSignersState,
   mContractAct, mWireContract, mDoNextAction, mShareCreate, mOpenShareSheet, mNoticeStackHtml,

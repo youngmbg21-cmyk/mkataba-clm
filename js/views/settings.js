@@ -5738,9 +5738,9 @@ function stBzRoleWire(was){
   sync();
 }
 async function stBzPut(roles){ state.bizRoles=await api('business-roles','PUT',{ roles }); }
-async function stBzRoleSave(was){
+async function stBzRoleSave(was, opts){
   stDrawerClearRefusal();
-  const now=stBzRoleRead(was);
+  const now=(opts&&opts.now)||stBzRoleRead(was);
   if(!now.name){ stDrawerRefuse(i18t('bz_name_needed')); return; }
   if(now.cap!=null&&now.cap!=='none'&&!(Number.isFinite(now.cap)&&now.cap>=0)){ stDrawerRefuse(i18t('sc_bad_number')); return; }
   if(Array.isArray(now.streams)&&!now.streams.length){ stDrawerRefuse(i18t('set_pick_one_stream')); return; }
@@ -5749,13 +5749,23 @@ async function stBzRoleSave(was){
   const roles=was?book.roles.map(r=>r.id===was.id?now:r):book.roles.concat([now]);
   /* the moves are counted on the role as it stood, before anything is saved */
   const plan=was?stBzHolders(was.id).map(u=>({ u, keys:stBzMoves(was,now,u) })).filter(p=>p.keys.length):[];
+  /* A ROLE THAT MAKES ITS HOLDERS VIEWERS ASKS FOR EACH ONE'S HANDOVER FIRST (Q1, 1 Dec 2026; whFirstAsk, as the person's
+     sheet and Remove ask): one holder at a time; the save carries on once that handover is done, or on "… anyway" */
+  if(now.sys==='viewer'){
+    const asked=(opts&&opts.asked)||[];
+    for(const p of plan){
+      if(!p.keys.includes('sys')||p.u.role==='viewer'||asked.includes(String(p.u.id))) continue;
+      asked.push(String(p.u.id));
+      if(await whFirstAsk(p.u,'viewer')){ settingsHandoverOpen(p.u,{ then:()=>stBzRoleSave(was,{ now, asked }) }); return; }
+    }
+  }
   try{ await stBzPut(roles); }catch(e){ stDrawerRefuse(e.message); return; }
   const failed=[];
   for(const p of plan){
     try{
       if(p.keys.includes('sys')){ const r=await api('users/'+p.u.id,'PATCH',{ role:now.sys }); if(r&&r.user) Object.assign(p.u,r.user); else p.u.role=now.sys;
         /* made a Viewer: what they held was handed on, said to the admin (Round A, srvViewerHandOn) */
-        if(r&&r.handedOn) toast(r.handedOn,'warn'); }
+        const said=whHandedOnSay(r); if(said) toast(said,'warn'); }
       const body={};
       for(const k of p.keys){
         if(k==='values') body.canViewValues=now.values;
@@ -6164,7 +6174,7 @@ async function settingsSavePerson(existing){
     if(save) saveApprovalRules(all);
     else { state.settings=state.settings||{}; state.settings.approvalRules=all; }
   };
-  const roleChanged = role!==target.role && existing.id!==me.id;
+  let roleChanged = role!==target.role && existing.id!==me.id;
   const valuesBox=document.getElementById('tm-values');
   const valuesTo = valuesBox ? !!valuesBox.checked : null;
   const valuesChanged = valuesTo!==null && valuesTo!==stValuesOn(target);
@@ -6191,6 +6201,11 @@ async function settingsSavePerson(existing){
       confirmLabel:i18t('st_hide_values_go') });
     if(!ok) return;
   }
+  /* MADE A VIEWER, THE HANDOVER COMES FIRST (the owner's answer Q1, 1 Dec 2026; Remove's own step, whFirstAsk): on
+     "Hand over first" every other edit on the sheet is saved now, the role is held back, the handover opens, and the
+     role changes once it is done (whMakeViewer) — so their rules and requests reach the colleague chosen, not the admins */
+  const handFirst = API_MODE() && roleChanged && role==='viewer' && target.role!=='viewer' && !existing._handed && await whFirstAsk(target,'viewer');
+  if(handFirst) roleChanged=false;
   if(API_MODE()){
     const patch={};
     if(name!==target.name || title!==(target.title||'')) { patch.name=name; patch.title=title; }
@@ -6226,7 +6241,7 @@ async function settingsSavePerson(existing){
     for(const k of ['overseerId','overseerOn','overseerBackupId','overseerWhen'])
       if(patch[k]!==undefined) body[k]=patch[k];
     if(Object.keys(body).length){
-      try{ const r=await api('users/'+target.id,'PATCH',body); if(r&&r.user) Object.assign(target,r.user); if(r&&r.handedOn) toast(r.handedOn,'warn'); }
+      try{ const r=await api('users/'+target.id,'PATCH',body); if(r&&r.user) Object.assign(target,r.user); const said=whHandedOnSay(r); if(said) toast(said,'warn'); }
       catch(e){ stDrawerRefuse(e.message); return; }
     }
     repointRules(false);
@@ -6265,6 +6280,7 @@ async function settingsSavePerson(existing){
   if(!await stBzSaveHolder(target.id)) return;
   await stArAfterSave(target.id);
   settingsMirrorDirectory(target.name,email||target.email,title);
+  if(handFirst){ settingsHandoverOpen(target,{ then:()=>whMakeViewer(target) }); return; }
   toast(i18t('st_person_saved',{who:target.name}),'ok');
   stDrawerClose(); renderTeam();
 }
@@ -6420,6 +6436,38 @@ if (typeof document !== 'undefined' && !window._whWired){
     if (el.hasAttribute && el.hasAttribute('data-wh-to')) _wh.to[Number(el.getAttribute('data-wh-to'))] = el.value;
   });
 }
+/* THE HANDOVER COMES FIRST, ONE STEP FOR EVERY DOOR THAT TAKES THEIR WORK AWAY (Remove, owner 1 Dec 2026, as drawn;
+   made a Viewer, the owner's answer Q1, 1 Dec 2026 — on the person's sheet and through a business role): while they still
+   hold work, the admin is asked to hand it over first. True = "Hand over first" (the caller opens the handover with what
+   follows as its `then`); false = they hold nothing, or "… anyway" (the old way: what is left falls as it always did). */
+async function whFirstAsk(t, kind){
+  if(!t || !API_MODE() || typeof isAdmin!=='function' || !isAdmin()) return false;
+  let H=null; try{ H=await api('users/'+encodeURIComponent(t.id)+'/holdings'); }catch(_){ H=null; }
+  const n=H&&Array.isArray(H.items)?H.items.length:0;
+  if(!n) return false;
+  const v=kind==='viewer';
+  return !!await confirmDialog({title:i18t('wh_first_q',{who:t.name}), message:i18tn(v?'wh_first_msg_viewer':'wh_first_msg',n,{who:t.name,n}),
+    confirmLabel:i18t('wh_first_go'), cancelLabel:i18t(v?'wh_first_skip_viewer':'wh_first_skip')});
+}
+/* WHAT THE ROLE CHANGE OR REMOVAL HANDED ON, IN THE READER'S LANGUAGE (srvViewerHandOn's parts; the English sentence
+   only from an older server). A signer seat is never handed on: its line points to the contract's Signing route. */
+function whHandedOnSay(r){
+  const h=r&&r.handedOnSay;
+  if(!h||!Array.isArray(h.parts)||!h.parts.length) return (r&&r.handedOn)||'';
+  const list=h.parts.map(p=>p.k==='people'?i18t('wh_ho_people',{who:p.who||''}):i18tn('wh_ho_'+p.k,Number(p.n)||0,{n:Number(p.n)||0,who:p.who||''})).join('; ');
+  return i18t(h.removed?'wh_ho_removed':'wh_ho_viewer',{who:h.who||'',list});
+}
+/* after "Hand over first" on the person's sheet: the role change the sheet held back, once the handover is done */
+async function whMakeViewer(t){
+  let r=null;
+  /* the handover reloaded the people (loadBootstrap): the record to change is the one in the list now, not the old copy */
+  const cur=(getUsers()||[]).find(x=>x&&String(x.id)===String(t.id))||t;
+  try{ r=await api('users/'+t.id,'PATCH',{ role:'viewer' }); if(r&&r.user) Object.assign(cur,r.user); else cur.role='viewer'; if(cur!==t) t.role=cur.role; }
+  catch(e){ stDrawerRefuse(e.message); return; }
+  const said=whHandedOnSay(r);
+  toast(said||i18t('st_person_saved',{who:t.name}), said?'warn':'ok');
+  stDrawerOpen('person:'+t.id); renderTeam();
+}
 async function settingsRemoveMember(u){
   const us=getUsers(); const t=us.find(x=>x.id===u.id); if(!t) return;
   /* ---- SOMEBODY WHO APPROVES FOR OTHERS TAKES THAT ROLE WITH THEM ----
@@ -6445,22 +6493,15 @@ async function settingsRemoveMember(u){
   }
   /* REMOVE ASKS FOR THE HANDOVER FIRST (owner, 1 Dec 2026, as drawn): while they still hold work, the handover comes
      first, Remove after it; "Remove anyway" keeps the old way (what is left falls as it always did) */
-  if(API_MODE() && isAdmin() && !(u&&u._handed)){
-    let H=null; try{ H=await api('users/'+encodeURIComponent(t.id)+'/holdings'); }catch(_){ H=null; }
-    const n=H&&Array.isArray(H.items)?H.items.length:0;
-    if(n){
-      const first=await confirmDialog({title:i18t('wh_first_q',{who:t.name}), message:i18tn('wh_first_msg',n,{who:t.name,n}), confirmLabel:i18t('wh_first_go'), cancelLabel:i18t('wh_first_skip')});
-      if(first){ settingsHandoverOpen(t,{ then:()=>settingsRemoveMember(Object.assign({},t,{_handed:true})) }); return; }
-    }
-  }
+  if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ settingsHandoverOpen(t,{ then:()=>settingsRemoveMember(Object.assign({},t,{_handed:true})) }); return; }
   if(!await confirmDialog({title:i18t('st_remove_member_q',{who:t.name}), message:`${i18t('st_remove_member_msg',{who:t.name})}${oversees}${leads}`, confirmLabel:i18t('st_remove_member_go'), danger:true})) return;
   if(API_MODE()){
     /* what the removal handed on (approval rules to the admins, stand-ins ended, requests back to the queue) is said, as a
        role change to Viewer says it (Deep Check R28-3) */
-    try{ const r=await api('users/'+t.id,'DELETE'); REMOTE.users=REMOTE.users.filter(x=>x.id!==t.id); if(r&&r.handedOn) toast(r.handedOn,'warn'); }
+    try{ const r=await api('users/'+t.id,'DELETE'); REMOTE.users=REMOTE.users.filter(x=>x.id!==t.id); const said=whHandedOnSay(r); if(said) toast(said,'warn'); }
     catch(e){ stDrawerRefuse(e.message); return; }
   } else saveUsers(us.filter(x=>x.id!==t.id));
-  toast(i18t('set_t_removed',{name:t.name})); stDrawerClose(); renderTeam();
+  toast(i18t('set_t_removed',{name:t.name}),'ok'); stDrawerClose(); renderTeam();
 }
 
 /* ============================================================
@@ -11373,7 +11414,7 @@ async function loadSessions(){
    the else branch and nobody catches it — the lesson rlPaperFootHtml taught
    this codebase for a year. openMyAccount and openSettingsAt are the two doors
    the shell calls; SET_PANELS and the readers beside it are what the tests read. */
-Object.assign(window,{settingsHandoverOpen,whRun,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
+Object.assign(window,{settingsHandoverOpen,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
   renderPlaybookView,openPlaybookEditor,stdPositionOpen,pbRemoveType,pbResetPlaybook,stdRemoveClause,stdDraftSetOpen,
   renderApprovalRules,openApprovalRuleEditor,renderReviewGatePanel,renderDeskRulePanel,condLabel,loadSessions,
   stRulesRows,stPaintRules,stPaintSignFolders,

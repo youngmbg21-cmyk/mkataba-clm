@@ -1470,3 +1470,5 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
   server, GET /api/users/:id/holdings) leave held deals' duties and held-back steps out of "late" (OBLIGATIONS, item 9).
 ## RISKS TO LOOK AT — new-changes check G2 (1 Dec 2026)
 - f1365 (G2-1 `stkGroupHtml` foot: Redlined/Agreed, no Undo for met points, Undo only the person-reviewed ids; G2-2 `pd2StdRedlineOf` asks only pending/accepted redlines; G2-3 the dock paints Redlined steel + hollow ring, Agreed green, on both cards); with f1342, f1344, f1005, f1037, f1241.
+## STREAM ACCESS, PEOPLE, RE-FILING — the owner's answers Q1–Q3 (1 Dec 2026)
+- f1390 (red on origin/main 763043736, 9 of 12): Q1 made a Viewer asks for the handover first (sheet, business role, Remove — one step `whFirstAsk`; non-admin never asked); Q2 the hand-on counts signer seats apart and points to the Signing route, in the reader's language (`handedOnSay`); Q3 the phone's Details page waits for the negotiation (`mDetRead`). With f1358 (re-pointed: Remove's step is `whFirstAsk`), f193, f1129, f1286 hand-on, f1341, f1344, f1132, f1345, f630, f631, f937, f938, f1184.
