@@ -24149,3 +24149,11 @@ Tests: f1355 (new; 12 of 13 red on origin/main 4f0c531a0, the 13th a refusal tha
 
 ## Changed (1 Dec 2026, owner: "in contracts page … switch it so that the contract number comes first")
 - The Contracts list's line under the company now reads "MK-177 · Mkataba Logistics" (number first, then the agreement), and "MK-n · Kept from the list" for a code-named one. The Negotiations view already led with the number. f874 re-pointed.
+
+## Green-up 2, 1 Dec 2026 (auto pilot: main's red checks after #1147–#1160)
+- Fixed: the Board ⇄ Paper switch was slower than opening the Board (home-speed-verify, 1.66 s against 0.25 s at 430 contracts). Cause: #1159 made the to-decide duties of every contract ask for a price rise, and each ask read the contract's whole paper again (a template contract's whole body drawn) on every switch. Each contract's price-rise reading is now remembered beside what it is made of (the day, the stored words, template, blanks, dates) and read afresh only when one of those moves (`priceRiseRead`, `_prKeyOf`). Nothing is written by reading, as before.
+- Fixed: the Swedish book's "Status" head on Hand over their work (`wh_col_status`, #1159) read as a forgotten copy (f148); "Status" is the Swedish word too — named in SAME_IN_BOTH with its reason.
+- Fixed: the Brain's three new parts from #1159 (price rise, what a person holds, hand over their work) had no words in either book (f400 5b); their name and sentence added in English and Swedish.
+- Fixed: the big walk picture's close button (#1160) led with a typed × (f966); it is the drawn icon now, centred in its round button.
+- Re-pointed: f687 (2c) still asked for "party · ref · stage" under the company; #1158 (owner: "the contract number comes first") made it "ref · agreement · stage".
+- Fixed: f177 (two tests) and f53 "charts are built from state" seeded expiries on fixed days in Sep and Nov 2026, which fell out of "the next twelve months" on 1 Dec 2026; f322 3f finished its requests one day ago, which on the 1st is last month. The tests now build their days from today, so the answer no longer depends on the day the suite runs. Not caused by a pull request: the calendar moved.

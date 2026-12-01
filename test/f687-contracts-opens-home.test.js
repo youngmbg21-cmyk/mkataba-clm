@@ -191,7 +191,8 @@ describe('f687 (2) one head, one set of tabs and filters, Wall | List', () => {
     for (const sel of ['button[data-reg-mode="board"]', 'button[data-reg-density="comfortable"]', '#reg-flat'])
       assert.ok(doc.querySelector('#reg-display-pop ' + sel), sel + ' in the List\'s Display');
     const row = doc.querySelector('#reg-tbody [data-row="MK-1"]');
-    assert.match(row.querySelector('.reg-sub').textContent.trim().replace(/\s+/g, ' '), /^\S.* · MK-1 · \S/, '"party · ref · stage" under the agreement');
+    /* RE-POINTED 1 Dec 2026 (#1158, owner: "switch it so that the contract number comes first"): "ref · agreement · stage" */
+    assert.match(row.querySelector('.reg-sub').textContent.trim().replace(/\s+/g, ' '), /^MK-1 · \S.* · \S/, '"ref · agreement · stage" under the company');
     assert.ok(row.querySelector('.reg-sub .reg-stg-w'), 'the stage\'s word, in its own tone, in the grey line');
     assert.ok(row.querySelector('.reg-id .ls-mark'), 'a mark leads the row');
     row.click();
