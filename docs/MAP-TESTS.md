@@ -1517,3 +1517,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## THE STREAM ACCESS, PEOPLE, RE-FILING / THE UPLOAD / PLAN THE READ (2 Dec 2026)
 - f1397: invite link only, weak passwords, password autocomplete, role sentence, Page not found, no workspace name before sign-in, dates beside their words, Roman article gaps, price rise on notice, "Which one is you?", not-seen wording.
 - f1398: an amount keeps the currency it was said in (`draftCurrencyOf`, `naCurStamp`); party names never addresses (`paperPartiesOf`); In review tile = the bar's list; the Board's Needs you follows its count (`hbNdBoardCatchUp`); kept answers shown on their paper (`uploadBlanksShowOnly`).
+
+## STREAM ACCESS, PEOPLE, RE-FILING (2 Dec 2026)
+- f1399 — rename a stream on its own sheet; refusals said; old name back on a server refusal; an Editor adds, never renames; the Handbook says it. Also re-pointed: f1396 #18 (four doors, a promise of false).

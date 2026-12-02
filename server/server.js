@@ -9101,8 +9101,17 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   const s = getSetting('appSettings') || {};
   /* A NEW NAME NEARLY ANOTHER'S IS REFUSED (fix brief, 2 Dec 2026, #18) — only a name this save brings or changes, so
      a list that already holds two (made before this rule) is never stuck: the admin tidies them in their own time */
-  const streams = filingRows(b.valueStreams, ['ic', 'color', 'desc']);
+  let streams = filingRows(b.valueStreams, ['ic', 'color', 'desc']);
   const before = new Map((Array.isArray(s.valueStreams) ? s.valueStreams : []).map(v => [String(v.id), String(v.name || '')]));
+  /* A STREAM'S NAME IS AN ADMIN'S TO CHANGE (owner, 2 Dec 2026: "how do I change the name of a folder as an admin?"): an
+     Editor may add a stream from the filing picker, never rename one; and a stream missing from an Editor's list (one
+     their page had not loaded yet) is kept, never removed by them */
+  if (req.user.role !== 'admin') {
+    const renamed = streams.find(v => before.has(v.id) && before.get(v.id) !== v.name);
+    if (renamed) return res.status(403).json({ error: 'Only an admin may rename a stream.' });
+    const sent = new Set(streams.map(v => v.id));
+    streams = streams.concat((Array.isArray(s.valueStreams) ? s.valueStreams : []).filter(v => v && !sent.has(String(v.id))));
+  }
   for (const v of streams) {
     if (before.get(v.id) === v.name) continue;
     const twin = streams.find(o => o !== v && srvFolderNear(o.name, v.name));
