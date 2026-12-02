@@ -475,10 +475,12 @@ function draftWordsRead(sentence){
     const raw = String(curFirst ? m[2] : m[1]), mult = String((curFirst ? m[3] : m[2]) || '').toLowerCase();
     const num = draftAmountNum(raw, mult);
     if (num > 0){
-      const home = String((typeof jxCurrency === 'function' && jxCurrency()) || '').toUpperCase();
-      const same = !home || home === cur;
+      /* THE AMOUNT KEEPS THE CURRENCY IT WAS SAID IN (user testing, 2 Dec 2026: "KES 3.5 million" was stored, and
+         written into the contract, as SEK 3 500 000): the value is filled and its currency carried with it (`cur`), so
+         the new contract is stamped in that currency (draftCurrencyOf, the New agreement sheet's Create) */
       const shown = (typeof fmtMoneyShortIn === 'function') ? fmtMoneyShortIn(num, cur) : `${cur} ${num}`;
-      add('value', same ? shown : i18t('na_rd_value_elsewhere', { v: shown, home }), m[0], same ? { value: String(Math.round(num)) } : {});
+      add('value', shown, m[0], { value: String(Math.round(num)), currency: cur });
+      out.find(f => f.k === 'value').cur = cur;
     }
   }
   /* THEIR EMAIL: an address in the sentence goes to the sheet's Their email box, which every paper has (fix brief,
@@ -545,6 +547,8 @@ function draftStreamLastWith(party){
   return mine.length ? String(mine[0].folder) : '';
 }
 /* every value the reading found, as one prefill (each form takes only the boxes it declares) */
+/* the currency an amount in the sentence was said in ('KES', 'SEK' …), '' where none was said */
+function draftCurrencyOf(sentence){ const f = draftWordsRead(sentence).find(x => x.k === 'value'); return (f && /^[A-Z]{3}$/.test(f.cur || '')) ? f.cur : ''; }
 function draftWordsPrefill(facts){ return (facts || []).reduce((p, f) => Object.assign(p, f.put || {}), {}); }
 
-Object.assign(window,{DRAFT_STREAM_PREFIX,draftStreamFor,draftStreamLastWith,DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,draftAmountNum,DRAFT_AMOUNT_RE,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});
+Object.assign(window,{DRAFT_STREAM_PREFIX,draftStreamFor,draftStreamLastWith,DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,draftCurrencyOf,draftAmountNum,DRAFT_AMOUNT_RE,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});

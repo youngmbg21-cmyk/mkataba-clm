@@ -24455,3 +24455,7 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (#23): Jambo said a contract outside the person's folders "does not exist"; he now says he cannot find it in the folders they can see (both hosts).
 - Re-pointed f149, f193, f1388, f1236, f1369 to the new behaviour.
 - Left open: #14 (blank page on a very long upload — needs the file to reproduce; raising the 200,000-character read limit is the owner's call), #20 (colleague emails readable by non-admins — touches about 20 places, its own round).
+
+## 2 Dec 2026 — User testing, round 5 (f1398)
+- Fixed (#1): "KES 3.5 million" in a drafting sentence was stored, and written into the contract, as SEK 3 500 000. The reader dropped the currency (and Jambo's fill put the number in the workspace-currency box); the amount now keeps its currency: the value box is named in it and the new contract is stamped in it (`draftCurrencyOf`, `naCurDress`, `naCurStamp`). Contracts already made keep what they hold.
+- Fixed (#3): "Which one is you?" offered street addresses as party names; a name now ends at its company form (A/S, AB, Ltd …) or its own line, and an address is never offered (`paperPartiesOf`).
