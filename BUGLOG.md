@@ -24439,6 +24439,8 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed: the "Live" tooltip said "every contract not archived or closed" while it counts signed contracts in force; "Past end date" said "and still live". Both say what they count now.
 - Changed (owner's picks): the Board's bar and Home's map are Drafting · In review · Live · Ended (Signed/Executed is gone from the bar); the Contracts bar and legend too; a row's badge says Drafting for a draft (was "In review"), Declined or Archived for those (was "Ended"); the Contracts stage filter offers Drafting · In review · Awaiting · Live · Ended · Closed. A declined contract leaves the All list for the shelf, so All = "Where all N stand" (reverses the 30 Nov count that put declined in All). An amendment is counted once with its agreement. A code-named deal is counted on Contracts as on the Board. Jambo's list tool and the Explorer's "expiring within N days" ask live and ending, never a draft's planned date; the monthly email reads the end as amended.
 - Re-pointed (pinned the old definitions): f1014 (12), f1230, f1287, f1350 (5), f216, f381, f382, f447, f448, f461, f690 (9), f719 (old stage words still read), f1366 (1)(5), f305, f151, f66, f693 (2); browser checks fresh-filters, home-page 3b/3c, type-and-symbols, walk-through 9a. Test: f1396 #5 (one fixed book, every page and Jambo on both hosts say 8 · 2 · 2 · 3 · 1 · 1, and Needs you 27 on Board and Contracts).
+- Note (2 Dec 2026): the main's-red test is renamed f1397-main-red-checks (f1395 was taken the same day by the Handbook's words); the "f1395" in the refresh line above means f1397.
+- Fixed (2 Dec 2026, home-speed-verify 1, timed once in a browser with the owner's yes): a Board → Paper switch at 430 contracts took about 123 ms against about 125 ms for opening the Board, so the check passed by luck. Two causes: every contract's "needs you" was read twice (Jambo's panel, then the Contracts place) — now read once while the switch paints, which writes nothing (`needsYouHold`, used by `hbSetFace`); and the place's width was read after the panel was written, making the browser lay the page out once more — now read before (`regWidthPrime` in `igTurnFace`; same width measured at 1440, 1366 and 1100). Now about 75–90 ms. f1397.
 
 ## 2 Dec 2026 — User testing, Tests 2–4 (f1397)
 - Fixed (#2): password boxes told the browser nothing, so it offered the wrong saved password; every one now says new or current password.
@@ -24456,6 +24458,14 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Re-pointed f149, f193, f1388, f1236, f1369 to the new behaviour.
 - Left open: #14 (blank page on a very long upload — needs the file to reproduce; raising the 200,000-character read limit is the owner's call), #20 (colleague emails readable by non-admins — touches about 20 places, its own round).
 
+## 2 Dec 2026 — THE BOOK OF MARKS (owner: one source of truth for HaTi's symbols, Fluent flat)
+- Fixed: every emoji HaTi drew was drawn by the reader's device, so a mark looked different on Apple, Android and Windows (and was sometimes missing). One book, js/marks.js, names every mark; HaTi draws its own pictures (vendor/marks-fluent-flat-1.js) in every place. f1398.
+- Fixed: two lists of the same page marks (LP_EMOJI, SDD_EMOJI) — one list now (MARK_PAGE).
+- Fixed: the alert kinds carried 48 emoji (`ic`) that nothing drew any more — removed.
+- Fixed: three places cut the first word off a Jambo action's name to drop its emoji (`label.replace(/^\S+\s/,'')`) — the emoji is a separate mark now, the words are whole.
+- Fixed: the likes on a note had no words for a screen reader once drawn as pictures — each says its name (both books).
+- Fixed: the clear-conversation button's fallback was an emoji — now ×.
+- Fixed (already red on main): f487 pinned js/asks.js as the LAST file in the view stage's list; js/bookcount.js joined after it and the check failed. It now asks only that asks.js is in the list.
 ## 2 Dec 2026 — User testing, round 5 (f1398)
 - Fixed (#1): "KES 3.5 million" in a drafting sentence was stored, and written into the contract, as SEK 3 500 000. The reader dropped the currency (and Jambo's fill put the number in the workspace-currency box); the amount now keeps its currency: the value box is named in it and the new contract is stamped in it (`draftCurrencyOf`, `naCurDress`, `naCurStamp`). Contracts already made keep what they hold.
 - Fixed (#3): "Which one is you?" offered street addresses as party names; a name now ends at its company form (A/S, AB, Ltd …) or its own line, and an address is never offered (`paperPartiesOf`).
@@ -24463,3 +24473,7 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (dashboard): the Board's "Needs you · 120" while Jambo's panel and Contracts said 124 — work arriving after the Board was painted redrew the panel, never the list; the list is now drawn again when its count falls behind (`hbNdBoardCatchUp`).
 - Fixed (#4, owner's pick "Show on paper"): answers kept for the other side's paper before the 26 Nov ruling (RL-001: tenant, address, end) were never shown, so the paper read as 27 empty blanks; they are now painted on our screen only, answering no press, never travelling (`uploadBlanksShowOnly`). The record's other company ("Lumumba LLC") is the reading's and a separate fact from the tenant blank — left for the owner to correct by hand.
 - Owner's decisions, 2 Dec 2026: colleagues may see each other's email addresses (#20 closed, nothing changed); Incoterms (DDP etc.) belong in each company's Notebook — nothing built in.
+
+- Fixed (2 Dec 2026, owner on the live site): a stream (folder) could not be renamed — the Contract streams page and its sheet (Access · Keeping · People) had no name anywhere since the page was redrawn. The sheet now opens on a Name line (HaTi's own six say they cannot be renamed), saved on Save. f1399.
+- Fixed (2 Dec 2026): a rename the server refused (a name nearly another stream's) stayed on screen; the old name now comes back (`renameCustomFolder` answers after the server). f1399.
+- Fixed (2 Dec 2026): an Editor could rename a stream by going straight to the server; renaming is an admin's, an Editor may still add one, and a stream missing from an Editor's list is kept. f1399.

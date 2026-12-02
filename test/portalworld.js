@@ -27,6 +27,8 @@ const ROOT = path.join(__dirname, '..');
    see — must be the real one, not a copy kept in a test. */
 const MODULES = [
   'js/i18n.js',         // first, as js/app.js loads it: every label reads through i18t()
+  'vendor/marks-fluent-flat-1.js', // THE BOOK OF MARKS' pictures, then the book (owner, 2 Dec 2026), as index.html loads them
+  'js/marks.js',
   'js/jurisdiction.js', // then this: money and law read from it
   'js/outside.js',     // contractRef and the handover's readings (26 Sep 2026)
   'js/precheck.js',    // the paper's own gaps before Jambo reads (1 Dec 2026)

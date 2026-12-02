@@ -332,16 +332,18 @@ function negoBrokenRefsOnlyHtml(c, broken, opts = {}){
    (X1) and stored prose; this renderer only lays the story out. Filtering
    re-asks the model rather than hiding DOM — what is on the page is what the
    filter produced, and a test can hold the model without a browser. */
+/* a mark from THE BOOK OF MARKS (js/marks.js; owner, 2 Dec 2026): HaTi's own picture, never the device's emoji */
+const _nkMark = n => (typeof window !== 'undefined' && typeof window.markHtml === 'function') ? window.markHtml(n) : '';
 const _HT_KIND_META = {
-  proposed:   { mark: '✎', get word(){ return i18t('ng_proposed'); } },
-  decided:    { mark: '⚖', get word(){ return i18t('ng_decided'); } },
-  withdrawn:  { mark: '↩', get word(){ return i18t('ng_withdrawn'); } },
-  'round-closed': { mark: '▣', get word(){ return i18t('ng_round'); } },
-  renumbered: { mark: '§', get word(){ return i18t('ng_renumbered'); } },
-  link:       { mark: '✉', get word(){ return i18t('ng_link'); } },
-  signature:  { mark: '✍', get word(){ return i18t('ng_signature'); } },
-  sealed:     { mark: '🔏', get word(){ return i18t('ng_sealed'); } },
-  copies:     { mark: '📤', get word(){ return i18t('ng_copies'); } },
+  proposed:   { mark: 'pencil', get word(){ return i18t('ng_proposed'); } },
+  decided:    { mark: 'balance-scale', get word(){ return i18t('ng_decided'); } },
+  withdrawn:  { mark: 'right-arrow-curving-left', get word(){ return i18t('ng_withdrawn'); } },
+  'round-closed': { mark: 'chequered-flag', get word(){ return i18t('ng_round'); } },
+  renumbered: { mark: 'input-numbers', get word(){ return i18t('ng_renumbered'); } },
+  link:       { mark: 'envelope', get word(){ return i18t('ng_link'); } },
+  signature:  { mark: 'writing-hand', get word(){ return i18t('ng_signature'); } },
+  sealed:     { mark: 'locked-with-pen', get word(){ return i18t('ng_sealed'); } },
+  copies:     { mark: 'outbox-tray', get word(){ return i18t('ng_copies'); } },
 };
 function negoTimelineEventHtml(c, e){
   const m = _HT_KIND_META[e.kind] || { mark: '·', word: e.kind };
@@ -364,7 +366,7 @@ function negoTimelineEventHtml(c, e){
     ? `<div class="ht-note">${i18t('ng_reply_prefix',{text:_ne(e.reply)})}</div>`
     : '';
   return `<div class="ht-ev" data-ht-kind="${_nea(e.kind)}" data-ht-outcome="${_nea(e.outcome || '')}">
-    <span class="ht-mark" aria-hidden="true">${m.mark}</span>
+    <span class="ht-mark" aria-hidden="true">${_nkMark(m.mark) || '·'}</span>
     <div class="ht-body">
       <div class="ht-text">${_ne(e.text)}</div>
       <div class="ht-meta">${_ne(meta)}${clause ? ' · ' : ''}${clause}</div>
@@ -1068,7 +1070,7 @@ function negoDocHtml(c, opts){
   const tools = (cl, notes) => editable ? `<div class="nego-tools">
       ${notes || ''}
       ${opts.noAi ? '' : `<button class="nego-tool" data-nego-ai-clause="${_ne(cl.clauseId)}"
-        title="${i18t('ng_ai_redraft_title')}">&#10024; Jambo</button>`}
+        title="${i18t('ng_ai_redraft_title')}">${_nkMark('sparkles')} Jambo</button>`}
       <button class="nego-tool" data-nego-edit="${_ne(cl.clauseId)}"
         title="${i18t('ng_propose_change_title')}">Change</button>
       ${''/* "Add clause" is gone. Proposing a clause the contract does not
@@ -1292,12 +1294,12 @@ function negoModeHtml(c, opts = {}){
     : (c.counterparty || 'the counterparty');
   if (n) return `
     <div class="nego-mode is-sandbox" role="status">
-      <b>${i18t('ng_internal_sandbox')}</b>
+      <b>${_nkMark('locked')} ${i18t('ng_internal_sandbox')}</b>
       <span style="flex:1;min-width:180px">${n} ask${n === 1 ? '' : 's'} ${n === 1 ? 'is' : 'are'} still on your desk. ${_ne(other)} cannot see ${n === 1 ? 'it' : 'them'} and cannot answer until you send.</span>
     </div>`;
   return `
     <div class="nego-mode is-published" role="status">
-      <b>${i18t('ng_cp_published_round')}</b>
+      <b>${_nkMark('globe-with-meridians')} ${i18t('ng_cp_published_round')}</b>
       <span style="flex:1;min-width:180px">${i18t('ng_all_shared',{who:_ne(other)})}</span>
     </div>`;
 }
@@ -1528,7 +1530,7 @@ function negoLiveCardsHtml(c, opts){
                saying something to a room you thought was empty. */
             const shared = m.visibility === 'shared';
             const badge = `<span class="nego-vis ${shared ? 'nego-vis-sh' : 'nego-vis-int'}">${
-              shared ? '\uD83C\uDF10 Shared with counterparty' : '\uD83D\uDD12 Internal only'}</span>`;
+              shared ? _nkMark('globe-with-meridians') + ' Shared with counterparty' : _nkMark('locked') + ' Internal only'}</span>`;
             const bubble = window.discussBubbleHtml
               ? discussBubbleHtml({ author: m.who, at: m.at, body: m.text, side: m.side }, side)
               : `<div style="font-size:var(--t-meta);margin-bottom:6px"><b>${_ne(m.who)}</b> ${_ne(m.text)}</div>`;
@@ -1538,8 +1540,8 @@ function negoLiveCardsHtml(c, opts){
           : `<div style="font-size:var(--t-label);color:var(--n-ink-soft);margin-bottom:var(--s-2)">${i18t('ng_no_comments_yet')}</div>`}</div>
         ${canComment ? `<div class="nego-compose" style="flex-wrap:wrap">
           <div class="nego-visswitch" role="group" aria-label="${i18t('ng_who_can_read')}" style="flex:none;margin-bottom:5px">
-            <button type="button" class="v-int" data-nego-vis="internal" data-for="${_ne(ch.id)}" aria-pressed="false">\uD83D\uDD12 Internal</button>
-            <button type="button" class="v-sh" data-nego-vis="shared" data-for="${_ne(ch.id)}" aria-pressed="true">\uD83C\uDF10 ${i18t('ng_send_to_them')}</button>
+            <button type="button" class="v-int" data-nego-vis="internal" data-for="${_ne(ch.id)}" aria-pressed="false">${_nkMark('locked')} Internal</button>
+            <button type="button" class="v-sh" data-nego-vis="shared" data-for="${_ne(ch.id)}" aria-pressed="true">${_nkMark('globe-with-meridians')} ${i18t('ng_send_to_them')}</button>
           </div>
           <textarea class="chat-field" rows="1" id="nego-ti-${_ne(ch.id)}" placeholder="${i18t('ng_reply_on_change')}" aria-label="${_ne(i18t('ng_reply_on_change_aria',{id:ch.id}))}"></textarea>
           ${''/* "Send", because that is what it does: the comment goes to the
@@ -1653,7 +1655,7 @@ function negoLiveCardsHtml(c, opts){
                    review chip beside it. */}
             <span style="display:block;font-size:var(--t-label);font-weight:var(--w-title);letter-spacing:.01em;color:var(--st-amber-fg)" title="${_ne(String(sayBy))}">${i18t('rv_reviewer_said', { who: _ne(_liveShort(sayBy)) })}</span>
             <span style="font-size:var(--t-meta);line-height:1.5;color:var(--n-ink)">${_ne(v.note)}</span></div>` : ''; })()}
-        <div class="nego-hash" title="${_ne(ch.hash || '')}"><span aria-hidden="true">🔒</span> SHA-256: ${_ne(negoShortHash(ch.hash))}</div>
+        <div class="nego-hash" title="${_ne(ch.hash || '')}"><span aria-hidden="true">${_nkMark('locked')}</span> SHA-256: ${_ne(negoShortHash(ch.hash))}</div>
         ${acts}
         ${''/* ---- THE GAP WHERE A VERB WOULD HAVE BEEN ----
                Both card renderers carry it — the project's own duplication
@@ -1813,7 +1815,7 @@ function negoHistoryCardHtml(c, ch, r, opts){
       <span style="display:block;font-size:var(--t-micro);font-weight:var(--w-title);color:var(--n-slate)">${i18t('ng_why_they_asked')}</span>
       <span class="nego-why-clamp" style="font-size:var(--t-meta);line-height:1.5;color:var(--n-ink)">${_ne(negoReasonOf(ch))}</span></div>` : ''}
     ${ch.reply ? `<div style="border-left:2px solid var(--n-line);padding:6px 9px;margin-bottom:var(--s-2);font-size:var(--t-meta);line-height:1.5;color:var(--n-ink)"><b>${i18t('ng_reply')}</b> ${_ne(ch.reply)}</div>` : ''}
-    <div class="nego-hash" title="${_ne(ch.hash || '')}"><span aria-hidden="true">🔒</span> SHA-256: ${_ne(negoShortHash(ch.hash))}</div>
+    <div class="nego-hash" title="${_ne(ch.hash || '')}"><span aria-hidden="true">${_nkMark('locked')}</span> SHA-256: ${_ne(negoShortHash(ch.hash))}</div>
     ${msgs.length ? `<div class="nego-past-thread">
       <div class="nego-tlabel">${i18tn('ng_discussion_closed',msgs.length,{id:_ne(ch.id),n:msgs.length})}</div>
       ${msgs.map(m => (window.discussBubbleHtml
@@ -2445,7 +2447,7 @@ function negoIndexSendHtml(c, opts = {}){
        count, same blast styling, beside the cards it publishes. */
     return `<div class="nego-index-send">
       <button id="nego-send" data-rl-blast class="nego-pulse rl-btn-blast"
-        title="${i18t('ng_publish_all_title',{who:them})}">&#9889; ${i18tn('ng_send_all',n,{n})}</button>
+        title="${i18t('ng_publish_all_title',{who:them})}">${_nkMark('high-voltage')} ${i18tn('ng_send_all',n,{n})}</button>
       <span class="why">${i18t('ng_held_until_send',{who:them})}</span>
     </div>`;
   }
@@ -3378,11 +3380,11 @@ async function negoBatchConfirm(c, kind, split){
    drives the risk signals that hold a change back from a batch accept. What has
    gone is the claim that it can draft. */
 const NEGO_AI_ACTIONS = [
-  { id: 'advantage', label: '🪄 Rephrase for Buyer/Supplier Advantage',
+  { id: 'advantage', mark: 'magic-wand', label: 'Rephrase for Buyer/Supplier Advantage',
     get ask(){ return `Rewrite this contract wording so it is more favourable to the party I act for, while staying commercially reasonable and enforceable under ${jxLaw()}.`; } },
-  { id: 'risk', label: '🔍 Explain Legal Risk',
+  { id: 'risk', mark: 'magnifying-glass-tilted-left', label: 'Explain Legal Risk',
     ask: 'Explain the legal and commercial risk this wording carries, then give a safer alternative formulation.', explain: true },
-  { id: 'shorten', label: '✂️ Shorten Wording',
+  { id: 'shorten', mark: 'scissors', label: 'Shorten Wording',
     ask: 'Rewrite this contract wording more concisely without changing its legal effect. Keep defined terms exactly as they are.' }
 ];
 function _negoKillSelMenu(){
@@ -3481,7 +3483,7 @@ function negoSelBarHtml(actions){
        (the Document tab) is dressed by the same rule. */
     const ai = /^(ask|edit|simplify)$/.test(String(a.id || '')) ? ' rl-verb-ai' : '';
     return `<button type="button" role="menuitem" class="nego-selverb${ai}"
-      data-nego-ai="${_nea(a.id)}">${_ne(a.label)}</button>`;
+      data-nego-ai="${_nea(a.id)}">${a.mark && window.markHtml ? _nkMark(a.mark) + ' ' : ''}${_ne(a.label)}</button>`;
   }).join('');
 }
 
@@ -3520,9 +3522,9 @@ async function negoAiPropose(c, ctx){
   const pop = document.createElement('div');
   pop.className = 'nego-aipop';
   pop.setAttribute('role', 'dialog');
-  pop.setAttribute('aria-label', action.label.replace(/^\S+\s/, ''));
+  pop.setAttribute('aria-label', action.label);
   pop.innerHTML = `
-    <header><b>${e(action.label)}</b><span style="flex:1"></span>
+    <header><b>${action.mark ? _nkMark(action.mark) + ' ' : ''}${e(action.label)}</b><span style="flex:1"></span>
       <button type="button" data-ai-x class="ui-btn ui-btn-sm">${i18t('act_close')}</button></header>
     <div class="nego-aiwait"><span class="nego-aispin"></span>${i18t('ng_reading_clause')}</div>`;
   document.body.appendChild(pop);
@@ -3676,7 +3678,7 @@ async function negoAiPropose(c, ctx){
       const html = window.negoRichFromLines ? negoRichFromLines(proposed) : `<p>${e(proposed)}</p>`;
       const ch = await negoEditClause(c, clauseId, html, {
         side, author: opts.by,
-        note: `Jambo — ${action.label.replace(/^\S+\s/, '')}` });
+        note: `Jambo — ${action.label}` });
       /* THE REFUSAL SPEAKS (the owner's list, 27 Sep 2026): a bare toast prints
          nothing, so a suggestion the funnel turned away left the reader with
          a button that simply came back. The funnel's other guards say their
@@ -7126,10 +7128,10 @@ function rlClausePanelBodyHtml(c, cl, chs, side, opts = {}){
            then refused. */
         : !rlEditorTakesIt(side, opts)
         ? `<button type="button" class="rl-cp-act rl-cp-act-ai" disabled aria-disabled="true" data-rl-dead="1"
-        title="${_nea(i18t(opts.preview ? 'ng_preview_dead' : 'ce_too_narrow'))}">&#10024; ${i18t('ng_cp_copilot')}</button>`
+        title="${_nea(i18t(opts.preview ? 'ng_preview_dead' : 'ce_too_narrow'))}">${_nkMark('sparkles')} ${i18t('ng_cp_copilot')}</button>`
         : `<button type="button" class="rl-cp-act rl-cp-act-ai"
         data-nego-ai-clause="${id}" data-rl-cp-ai="1" data-rl-cp-editor="1"
-        title="${_nea(i18t('ng_cp_copilot_title'))}">&#10024; ${i18t('ng_cp_copilot')}</button>`)}
+        title="${_nea(i18t('ng_cp_copilot_title'))}">${_nkMark('sparkles')} ${i18t('ng_cp_copilot')}</button>`)}
       ${''/* THEY ARE NOT .rl-tool, AND THAT IS A RULE RATHER THAN A STYLE
              CHOICE. The first build wore the sheet's tool-pill class, and the
              panel is written EARLIER in the grid than the document, so the
@@ -11343,7 +11345,7 @@ const RL_SEL_ACTIONS = [
      is the Copilot" signal, and the pairing the two buttons make is worth
      having — Direct Edit is "I will type it", Edit with Copilot is "you type
      it, I will approve it". */
-  { id: 'edit', label: '✨ Edit with Jambo', converse: true, placements: true,
+  { id: 'edit', mark: 'sparkles', label: 'Edit with Jambo', converse: true, placements: true,
     noteLabel: 'Edit',
     get ask(){ return `Rewrite, add to, or extend this contract wording as the drafter asks, while staying commercially reasonable and enforceable under ${jxLaw()}.`; },
     greeting: 'What would you like to add or change here?' },
@@ -11353,7 +11355,7 @@ const RL_SEL_ACTIONS = [
   /* "Shorten & Simplify" said the mechanism twice; "Simplify" names the
      outcome once (Young, 03 Aug 2026). Same id, same instruction — records
      filed under the old provenance label keep it. */
-  { id: 'shorten', label: '✂️ Simplify', noteLabel: 'Simplify',
+  { id: 'shorten', mark: 'scissors', label: 'Simplify', noteLabel: 'Simplify',
     ask: 'Rewrite this contract wording more concisely and in plainer language, without changing its legal effect. Keep defined terms exactly as they are.' },
   /* ---------- "TAG WITH INTERNAL NOTE" IS GONE, AND THIS TOOK ITS PLACE ----------
      Tagging opened the Discussion panel with the visibility switch pressed to
@@ -11371,7 +11373,7 @@ const RL_SEL_ACTIONS = [
      positions and the clause library's preferred wording — and until now the
      only way to consult it was Review vs Playbook, which reads the WHOLE
      document. This is that check, aimed at the words in front of you. */
-  { id: 'standard', label: '⚖️ Compare to our standard', noteLabel: 'Compare to our standard',
+  { id: 'standard', mark: 'balance-scale', label: 'Compare to our standard', noteLabel: 'Compare to our standard',
     standard: true }
 ];
 /* Built at click time rather than declared above, because the standard is a
@@ -11524,7 +11526,7 @@ async function rlAiPropose(ctx){
   /* What was asked, in the reader's own stream — otherwise the panel answers a
      question it never shows, and the Copilot reads as volunteering wording
      nobody asked for. */
-  if (window.aiPush) aiPush('user', { text: `${_ne(action.label)}<div style="font-size:var(--t-label);margin-top:var(--s-1);opacity:.8;font-style:italic">“${
+  if (window.aiPush) aiPush('user', { text: `${action.mark ? _nkMark(action.mark) + ' ' : ''}${_ne(action.label)}<div style="font-size:var(--t-label);margin-top:var(--s-1);opacity:.8;font-style:italic">“${
     _ne(text.length > 140 ? text.slice(0, 139) + '…' : text)}”</div>` });
   if (window.renderAIFeed) renderAIFeed(!action.converse);
 
@@ -11688,7 +11690,7 @@ async function rlAiPropose(ctx){
        since, and that correction is the whole point of the control. */
     const placement = window.aiNormalizePlacement
       ? aiNormalizePlacement(card && card.placement) : 'replace';
-    const noteLabel = action.noteLabel || action.label.replace(/^\S+\s/, '');
+    const noteLabel = action.noteLabel || action.label;
     const note = `Jambo — ${noteLabel}${RL_PLACEMENT_NOTE[placement] || ''}`;
     /* The reason typed on the proposal card, if any. Distinct from `note`
        above on purpose: note is provenance ("Copilot — Edit"), internal, and
@@ -16553,7 +16555,7 @@ function rlAlertsBellHtml(c){
   const lbl = _nea(i18t(news ? 'ng_notices_fab_ready' : 'ng_notices_fab'));
   const cid = _nea(String((c && c.id) || ''));
   return `<button type="button" class="rl-notices-fab${news ? ' is-news' : ''}" data-rl-alerts-open="${cid}"
-      aria-label="${lbl}" title="${lbl}">&#128276;${
+      aria-label="${lbl}" title="${lbl}">${_nkMark('bell')}${
     n ? `<span class="rl-fab-dot">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
 }
 /* ---- THE ALERTS THAT FOLD, AS THEIR OWN POPULATION (13 Aug 2026) ----
@@ -17899,7 +17901,11 @@ function rlNpStateOf(th){
    the other side's steel-blue with their name and company. Likes are six faces under any message (rlNpReactsHtml; the
    server writes them, POST …/notes/react). Nothing here changes who reads what: the rooms and their walls are the
    panel's own (negoNoteRoomKey, the server's srvMsgScope). Round B adds the live connection, typing and presence. */
-const RL_NP_RX = ['\u{1F44D}', '✅', '\u{1F64F}', '❤️', '\u{1F440}', '\u{1F602}'];
+/* the six likes are THE BOOK OF MARKS' (MARK_LIKES, js/marks.js; owner, 2 Dec 2026): a like is STORED as its emoji (the
+   server's NOTE_REACTIONS), DRAWN as HaTi's own picture with its name in words, the same on every device */
+const RL_NP_RX = (typeof window !== 'undefined' && window.MARK_LIKE_KEYS) ? window.MARK_LIKE_KEYS.slice() : [];
+const rlNpRxFace = e => { const n = window.markName ? markName(e) : ''; return n ? _nkMark(n) : ''; };
+const rlNpRxWord = e => { const n = window.markName ? markName(e) : ''; return n ? i18t('ng_lv_rx_w_' + n.replace(/-/g, '_')) : ''; };
 const RL_NP_EYE = '<svg class="rl-np-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const rlNpHostKey = ch => ch ? String(ch.id) : NEGO_CONTRACT_THREAD;
 function rlNpMe(){ return (window.currentUser && window.currentUser()) || null; }
@@ -17936,9 +17942,9 @@ function rlNpReacts(m){
 }
 function rlNpReactsHtml(m, key, mayWrite){
   const list = rlNpReacts(m);
-  const chips = list.map(x => `<button type="button" class="rl-lv-rx${x.mine ? ' is-mine' : ''}" data-rl-lv-rx="${_nea(x.e)}" data-rl-lv-key="${_nea(key)}"${m.channelId != null && (!m.id || PORTAL_MODE) ? ` data-rl-lv-ch="${_nea(m.channelId)}"` : ''}${mayWrite ? '' : ' disabled'} aria-pressed="${x.mine}">${x.e} ${x.n}</button>`).join('');
+  const chips = list.map(x => `<button type="button" class="rl-lv-rx${x.mine ? ' is-mine' : ''}" data-rl-lv-rx="${_nea(x.e)}" data-rl-lv-key="${_nea(key)}"${m.channelId != null && (!m.id || PORTAL_MODE) ? ` data-rl-lv-ch="${_nea(m.channelId)}"` : ''}${mayWrite ? '' : ' disabled'} aria-pressed="${x.mine}" title="${_nea(rlNpRxWord(x.e))}" aria-label="${_nea(rlNpRxWord(x.e) + ' ' + x.n)}">${rlNpRxFace(x.e)} ${x.n}</button>`).join('');
   const add = mayWrite ? `<button type="button" class="rl-lv-rx is-add" data-rl-lv-pick="${_nea(key)}" title="${_nea(i18t('ng_lv_rx_add'))}" aria-label="${_nea(i18t('ng_lv_rx_add'))}">☺ +</button>
-      <span class="rl-lv-pick" data-rl-lv-picker="${_nea(key)}" hidden>${RL_NP_RX.map(e => `<button type="button" data-rl-lv-rx="${_nea(e)}" data-rl-lv-key="${_nea(key)}"${m.channelId != null && (!m.id || PORTAL_MODE) ? ` data-rl-lv-ch="${_nea(m.channelId)}"` : ''}>${e}</button>`).join('')}</span>` : '';
+      <span class="rl-lv-pick" data-rl-lv-picker="${_nea(key)}" hidden>${RL_NP_RX.map(e => `<button type="button" data-rl-lv-rx="${_nea(e)}" data-rl-lv-key="${_nea(key)}"${m.channelId != null && (!m.id || PORTAL_MODE) ? ` data-rl-lv-ch="${_nea(m.channelId)}"` : ''} title="${_nea(rlNpRxWord(e))}" aria-label="${_nea(rlNpRxWord(e))}">${rlNpRxFace(e)}</button>`).join('')}</span>` : '';
   return (chips || add) ? `<div class="rl-lv-rxs">${chips}${add}</div>` : '';
 }
 /* the paper's words, the anchored ones lit; where the clause is on record, its sentence round them */
@@ -20192,8 +20198,8 @@ function rlCardNotesHtml(c, ch, opts, side){
      the box and now pins the room. */
   const theirSeat = side === 'counterparty';
   const vis = `<div class="nego-visswitch" role="group" aria-label="${_nea(i18t('ng_who_can_read'))}">
-        <button type="button" class="v-int" data-nego-vis="internal" data-for="${_ne(ch.id)}" aria-pressed="${theirSeat ? 'false' : 'true'}">&#128274; Internal</button>
-        <button type="button" class="v-sh" data-nego-vis="shared" data-for="${_ne(ch.id)}" aria-pressed="${theirSeat ? 'true' : 'false'}">&#127760; ${i18t('ng_send_to_them')}</button>
+        <button type="button" class="v-int" data-nego-vis="internal" data-for="${_ne(ch.id)}" aria-pressed="${theirSeat ? 'false' : 'true'}">${_nkMark('locked')} Internal</button>
+        <button type="button" class="v-sh" data-nego-vis="shared" data-for="${_ne(ch.id)}" aria-pressed="${theirSeat ? 'true' : 'false'}">${_nkMark('globe-with-meridians')} ${i18t('ng_send_to_them')}</button>
       </div>`;
   /* The button and the promise under it FOLLOW THE SWITCH — a button still
      reading "Add note" while the switch says Send-to-them is a lie one press
@@ -20375,7 +20381,7 @@ function redlineChangeCardsHtml(c, opts = {}){
         ? _ne(i18t('ng_empty_how_theirs'))
         : opts.noAi
         ? `Press the <b>&#9998; ${i18t('ng_cp_edit')}</b> button on any clause to open its panel, then <b>&#43;</b> to propose new wording.`
-        : `Press the <b>&#9998; ${i18t('ng_cp_edit')}</b> button on any clause to open its panel — <b>&#43;</b> starts a draft, and highlighting a passage offers <b>&#10024; Jambo</b>.`} ${i18t('ng_each_ask_lands')}</span>`}
+        : `Press the <b>&#9998; ${i18t('ng_cp_edit')}</b> button on any clause to open its panel — <b>&#43;</b> starts a draft, and highlighting a passage offers <b>${_nkMark('sparkles')} Jambo</b>.`} ${i18t('ng_each_ask_lands')}</span>`}
       ${settled ? `<span>${settled} change${settled === 1 ? ' has' : 's have'} already been decided — ${settled === 1 ? 'it is' : 'they are'} in the document and the round history, not here.</span>` : ''}
     </div>`;
   }
@@ -20736,13 +20742,13 @@ function redlineChangeCardsHtml(c, opts = {}){
          also confusing" (Young, 09 Aug 2026). The card has ONE status slot and
          this is the card's status, so the badge keeps it and names who where
          the reader is entitled to the name; the chip stands down beside it. */
-      : rvHeld ? ['no', '&#9209; ' + (rvHeldBy ? i18t('rv_badge_held_by', { who: _ne(_short(rvHeldBy)) }) : i18t('rv_badge_held')),
+      : rvHeld ? ['no', _nkMark('stop-button') + ' ' + (rvHeldBy ? i18t('rv_badge_held_by', { who: _ne(_short(rvHeldBy)) }) : i18t('rv_badge_held')),
         rvHeldBy ? i18t('rv_held_what_now', { who: rvHeldBy }) : i18t('rv_held_what_now_anon')]
       /* NAMED, AND NOTHING ELSE. It read "⌛ With Achieng Otieno"; the "With"
          was the word doing least — the hourglass already says waiting and the
          name says who. A name needs no dictionary, so this branch prints it
          raw and rv_badge_waiting_by is retired (flag it as stale). */
-      : rvOut ? ['draft', '&#8987; ' + (rvOutNamed ? _ne(_short(rvOutNamed)) : i18t('rv_badge_waiting')),
+      : rvOut ? ['draft', _nkMark('hourglass-done') + ' ' + (rvOutNamed ? _ne(_short(rvOutNamed)) : i18t('rv_badge_waiting')),
         rvOutNamed ? i18t('rv_waiting_title', { who: rvOutNamed }) : i18t('rv_waiting_title_anon')]
       : mineUnsent ? ['draft', i18t('ng_badge_draft'), i18t('ng_badge_draft_title')]
       : theirs ? ['sent', i18t('ng_badge_awaiting_you'), i18t('ng_badge_awaiting_title')]
@@ -21589,7 +21595,7 @@ function redlineWallHtml(c, opts = {}){
   if (side === 'counterparty'){
     const who = _ne(c.counterparty || 'the counterparty');
     return `<div class="rl-wall" role="status">
-      <span class="rl-wall-ic">&#128065;</span>
+      <span class="rl-wall-ic">${_nkMark('eye')}</span>
       <span>${i18t('ng_you_are_viewing')} <b>exactly what ${who} sees</b>${i18t('ng_internal_threads_hidden')}</span>
     </div>`;
   }

@@ -6482,7 +6482,8 @@ function igTurnFace(){
      crossfade measures the page before it paints, so it measures it before the list's table is
      written, and the browser lays the page out once, at the frame, instead of twice */
   _igPlaceOwed=false; _igPlaceLater=true;
-  try { igPaintPaper(); renderIntelDock(); } finally { _igPlaceLater=false; }
+  /* …and the place's width is read before the panel is written, so the page is laid out once for both (regWidthPrime) */
+  try { igPaintPaper(); if(_igPlaceOwed&&typeof window.regWidthPrime==='function') window.regWidthPrime('ct-place'); renderIntelDock(); } finally { _igPlaceLater=false; }
   if(_igPlaceOwed){ _igPlaceOwed=false; igPlacePaint(); }
 }
 let _igPlaceLater=false, _igPlaceOwed=false;

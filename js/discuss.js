@@ -107,7 +107,7 @@ function discussVisBadgeHtml(m){
     : 'background:var(--st-steel-bg);color:var(--st-steel-fg);border:1px solid var(--st-steel-line)';
   return `<span style="display:inline-flex;align-items:center;gap:var(--s-1);font-size:var(--t-label);font-weight:var(--w-title);
     letter-spacing:.04em;border-radius:var(--radius);padding:2px 7px;white-space:nowrap;${pal}">${
-    internal ? '🔒 Internal only' : '🌐 Shared with counterparty'}</span>`;
+    internal ? (window.markHtml ? markHtml('locked') : '') + ' Internal only' : (window.markHtml ? markHtml('globe-with-meridians') : '') + ' Shared with counterparty'}</span>`;
 }
 
 /* ---------- WHO WROTE THIS NOTE, AS A COLOUR ----------
@@ -150,8 +150,9 @@ function discussNoteTone(note, viewerSide){
     style: theirs
       ? 'background:var(--st-amber-bg);border:1px solid var(--st-amber-line);color:var(--st-amber-fg)'
       : 'background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);color:color-mix(in srgb,#3b82f6 55%,var(--color-text))',
-    label: theirs ? '🌐 Counterparty Note'
-      : internal ? '🔒 Internal Note' : '👔 Owner Note'
+    /* the mark is the book's (js/marks.js): a name here, drawn by markHtml where the label is shown */
+    label: theirs ? 'Counterparty Note' : internal ? 'Internal Note' : 'Owner Note',
+    mark: theirs ? 'globe-with-meridians' : internal ? 'locked' : 'necktie'
   };
 }
 

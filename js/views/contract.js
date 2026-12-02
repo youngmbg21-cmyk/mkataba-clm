@@ -16769,8 +16769,8 @@ function docAnswersWire(c){
    Document tab, which the share pages never render, and the PORTAL_MODE
    guard states the decision where a future mount would trip it. */
 const DOC_SEL_ACTIONS=[
-  { id:'simplify', label:'✂️ Simplify' },
-  { id:'ask',      label:'✨ Ask Jambo' }
+  { id:'simplify', mark:'scissors', label:'Simplify' },
+  { id:'ask',      mark:'sparkles', label:'Ask Jambo' }
 ];
 function docSelKill(){ document.querySelectorAll('.nego-selmenu').forEach(n=>n.remove()); }
 function wireDocCopilotSel(c){
@@ -16824,7 +16824,7 @@ async function docAiRead(c,action,text){
      into the next request's history. A truncated display string would hand the
      model a truncated passage. */
   const quote=`<div style="font-size:var(--t-label);margin-top:var(--s-1);opacity:.85;font-style:italic;max-height:76px;overflow-y:auto">“${esc(text)}”</div>`;
-  if(window.aiPush) aiPush('user',{text:`${esc(action.label)}${quote}`});
+  if(window.aiPush) aiPush('user',{text:`${action.mark&&window.markHtml?markHtml(action.mark)+' ':''}${esc(action.label)}${quote}`});
   if(!window.copilotAvailable||!copilotAvailable()){
     if(window.aiPush) aiPush('assistant',{text:'Jambo is not connected yet. Connect it under Settings &rarr; Jambo engine, then try again.'});
     if(window.renderAIFeed) renderAIFeed();

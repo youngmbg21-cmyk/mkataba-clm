@@ -55,7 +55,8 @@ describe('f487 (1) one file, loaded by both hosts and every stage', () => {
   });
   test('every stage that runs a flow carries it — a missing lapse rule fails closed, so a stage without it lies', () => {
     assert.match(R('test/world.js'), /'js\/asks\.js',\s*\n\s*'js\/negotiation\.js'/);
-    assert.match(R('test/dom.js'), /'js\/section\.js', 'js\/asks\.js'\]/);
+    /* RE-POINTED 2 Dec 2026: the stage list grew (js/bookcount.js after it); what matters is that asks.js is in it */
+    assert.match(R('test/dom.js'), /'js\/section\.js', 'js\/asks\.js'[,\]]/);
     assert.match(R('test/portalworld.js'), /'js\/asks\.js'/);
     for (const f of ['parity.html', 'redline.html', 'timeline.html', 'room-shots.html'])
       assert.match(R('test/chromium/' + f), /<script src="\.\.\/\.\.\/js\/asks\.js"><\/script>/, f);

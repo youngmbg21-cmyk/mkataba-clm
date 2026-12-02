@@ -2785,7 +2785,7 @@ function wirePortalNego(c, p){
   const party=portalPartyLine();
   const banner = (live && reachable && !party) ? ''
     : live
-    ? `<div class="rl-wall" role="status"><span class="rl-wall-ic">&#128274;</span><span><b>${i18t('po_your_table')}</b> ${
+    ? `<div class="rl-wall" role="status"><span class="rl-wall-ic">${(window.markHtml ? markHtml('locked') : '')}</span><span><b>${i18t('po_your_table')}</b> ${
         reachable
         ? esc(i18t('po_wall_live'))
         /* THE PROMISE IS THE SAME; WHAT SEND DOES IS DIFFERENT, and the reader
@@ -2801,7 +2801,7 @@ function wirePortalNego(c, p){
        "waiting" and vanish on the tick that turned it to "received".
        Whether this copy can still be answered is a different question from
        whether their last answer arrived; the fact is theirs either way. */
-    : `<div class="rl-wall" role="status"><span class="rl-wall-ic">&#128274;</span><span>${esc(
+    : `<div class="rl-wall" role="status"><span class="rl-wall-ic">${(window.markHtml ? markHtml('locked') : '')}</span><span>${esc(
         portalExecuted() ? i18t('po_ro_executed')
         : portalSigningStarted() ? i18t('po_signing_started_ro')
         : PORTAL_OPTS.superseded ? i18t('pa_superseded')
@@ -4886,7 +4886,7 @@ function renderShareWorkbench(p, opts={}){
      counterparty comes to feel handled; this is the difference. */
   const out=portalOutOn();
   const handover=(p&&p.leadNotice)
-    ? `<div class="rl-wall" role="status"><span class="rl-wall-ic">&#128100;</span><span>${esc(p.leadNotice)}</span></div>` : '';
+    ? `<div class="rl-wall" role="status"><span class="rl-wall-ic">${(window.markHtml ? markHtml('bust-in-silhouette') : '')}</span><span>${esc(p.leadNotice)}</span></div>` : '';
   root.innerHTML=`
   <div class="pw-page" id="pw-page">
     ${''/* ---- THE WAY OUT OF FOCUS MODE (owner-asked 23 Aug 2026) ----
@@ -5552,7 +5552,7 @@ function renderShareHistory(p, opts={}){
           ${''/* Says what this link is BEFORE the reader starts looking for the
                  contract on it. A record with no document is a surprise worth
                  spending two lines on. */}
-          <div class="rl-wall" role="status"><span class="rl-wall-ic">&#128220;</span><span>
+          <div class="rl-wall" role="status"><span class="rl-wall-ic">${(window.markHtml ? markHtml('scroll') : '')}</span><span>
             <b>${i18t('po_record_not_contract')}</b> Every change proposed on
             ${esc((window.contractRef?contractRef(c):c.id)||'this contract')}, in the order it happened, with what was decided. This link
             is read-only and the agreement itself does not travel with it &mdash; there is nothing
