@@ -359,6 +359,17 @@ describe('f1396 #13 two-step sign-in, required', () => {
     assert.equal((await admin.raw('/api/settings', { method: 'PUT', body: { aiNavigate: true } })).status, 200);
     assert.equal((await legal.raw('/api/bootstrap')).json.me.twoStepOwed, true, 'still on after a save without the key');
   });
+  test('off for now (owner, 2 Dec 2026): unless the server is started with the rule on, nobody is asked', async () => {
+    const h2 = await startHati({ HATI_TWO_STEP_REQUIRED: '' });
+    try {
+      const a = h2.client('admin');
+      await a.json('/api/setup', { method: 'POST', body: { org: 'Young', name: 'Young Mbagaya', email: 'admin@example.co.ke', password: 'adminpassword1', data: { contracts: [], settings: {} } } });
+      const b = await a.raw('/api/bootstrap');
+      assert.equal(b.json.me.twoStepOwed, false); assert.equal(b.json.me.twoStepRule, false);
+      assert.equal((await a.raw('/api/users', { method: 'POST', body: { name: 'G', email: 'g@example.co.ke', role: 'legal', password: 'temporary-pass-1' } })).status, 200);
+      assert.match(R('js/views/settings.js'), /const rule=!tsRule\?'':/, 'no line and no switch while it is off');
+    } finally { await h2.stop(); }
+  });
   test('a colleague\'s copy never carries whether they owe it', () => {
     assert.match(R('server/server.js'), /const ADMIN_ONLY_USER_FIELDS = \[[^\]]*'twoStepOwed'/);
   });
