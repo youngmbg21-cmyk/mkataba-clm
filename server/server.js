@@ -6959,8 +6959,10 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     }
   }
   /* A NEW AGREEMENT NOT READ YET FILES NO CHANGE (owner, 1 Dec 2026): a difference against the stored record — a change
-     id it does not hold — is refused while the stored record still owes its read */
-  if (prev && srvReadOwed(prev)) {
+     id it does not hold — is refused while the stored record still owes its read. A save that CARRIES the read is not
+     owing it (2 Dec 2026, measured: saves are gathered, so the read and the first change reach the server in ONE save;
+     it was refused, and the page then loaded the stored copy back — the read and its risk scan lost) */
+  if (prev && srvReadOwed(prev) && srvReadOwed(c)) {
     const had = new Set((Array.isArray(prev.changes) ? prev.changes : []).map(x => x && String(x.id)));
     const added = (Array.isArray(c.changes) ? c.changes : []).filter(x => x && !had.has(String(x.id)));
     if (added.length) return res.status(409).json({
