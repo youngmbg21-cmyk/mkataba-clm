@@ -3521,6 +3521,12 @@
   .st-ps-facts > div + div{ border-left:1px solid var(--color-divider); }
   .st-ps-facts span{ font-size:var(--t-label); color:var(--color-neutral-600); }
   .st-ps-facts b{ font-size:var(--t-meta); font-weight:var(--w-strong); color:var(--color-text); }
+  /* the stream's name, first in its sheet (2 Dec 2026): label beside, the open field; HaTi's own say they cannot be renamed */
+  .st-ps-name{ display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin:0 0 12px; min-width:0; }
+  .st-ps-name > span{ flex:0 0 64px; font-size:var(--t-label); color:var(--color-neutral-600); }
+  .st-ps-name input{ flex:1 1 200px; min-width:0; font-size:var(--t-meta); }
+  .st-ps-name b{ font-size:var(--t-meta); font-weight:var(--w-strong); color:var(--color-text); }
+  .st-ps-name em{ flex:1 1 100%; padding-left:78px; font-style:normal; font-size:var(--t-label); color:var(--color-neutral-600); }
   .st-ps-tabs{ display:flex; gap:18px; border-bottom:1px solid var(--color-divider); margin-bottom:12px; }
   .st-ps-tab{ border:0; background:none; cursor:pointer; font:inherit; font-size:var(--t-meta);
     color:var(--color-neutral-600); padding:6px 0; margin-bottom:-1px; border-bottom:2px solid transparent; }
