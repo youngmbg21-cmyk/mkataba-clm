@@ -62,7 +62,8 @@ const isShut = () => !document.getElementById('cmd-palette');
         here: [...pal.querySelectorAll('[aria-current="page"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), painted: !!(hit && first.contains(hit)),
         /* THE STRIPE WAY (owner, 20 Nov 2026): a line under every page, no symbols, what waits in ONE column at the right */
         lines: rows.filter(b => { const x = b.querySelector('.lp-wh'); return x && x.textContent.trim().length > 8 && x.getBoundingClientRect().height > 0; }).length,
-        marks: pal.querySelectorAll('.lp-list svg, .lp-side svg, .lp-dot, .lp-ic').length,
+        /* RE-POINTED 2 Dec 2026: a page's mark is THE BOOK OF MARKS' picture (svg.hm, js/marks.js); the old drawn symbols stay gone */
+        marks: pal.querySelectorAll('.lp-list svg:not(.hm), .lp-side svg:not(.hm), .lp-dot, .lp-ic').length,
         /* AN EMOJI MARKS EVERY PAGE, ONE NAME FOR ONE STAGE (owner, 21 Nov 2026) */
         emo: rows.filter(b => { const e = b.querySelector('.lp-em'), n = b.querySelector('.lp-nm'), w2 = b.querySelector('.lp-wh'); if (!e || !n || !w2) return false; const a = e.getBoundingClientRect(), c = n.getBoundingClientRect(), d = w2.getBoundingClientRect(); return a.width > 8 && a.right <= c.left + 1 && Math.abs(c.left - d.left) <= 1; }).length,
         chipNames: [...pal.querySelectorAll('.lp-chip')].slice(2).map(c => c.textContent.trim()), headNames: [...pal.querySelectorAll('.lp-st h5')].map(h => h.textContent.trim()),

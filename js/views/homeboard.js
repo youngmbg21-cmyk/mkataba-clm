@@ -1741,6 +1741,7 @@ function hbBoardHelloHtml(){
   let views = 0; try { views = (typeof igViewsRead === 'function') ? igViewsRead().length : 0; } catch (_){ views = 0; }
   let n = 0; try { n = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : hbNeedsCount(); } catch (_){ n = 0; }
   _hbNyDockN = n; _hbNyDockBook = (state.contracts || []).length;
+  hbNdBoardCatchUp(n);
   let D = null; try { D = (typeof ndRead === 'function') ? ndRead() : null; } catch (_){ D = null; }
   /* ONE COUNT (ndWaitCounts, review of the merged pages 22 Nov 2026): "I have N things ready", the ring's legend and the
      Board's "Jambo prepared N" chip are one reading — every piece he prepared, late or not */
@@ -1916,7 +1917,29 @@ function hbPrepHtml(A, since){
      the brief's mail (hbMovedOf); hbInsCardHtml stays for the day it is asked for by name. */
   void hbInsCardHtml;
   if (typeof ndBoardHtml !== 'function') return '';
+  try { _hbNdBoardN = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : null; } catch (_){ _hbNdBoardN = null; }
   return ndBoardHtml(hbNdOpts(A, since));
+}
+/* THE BOARD'S LIST FOLLOWS THE COUNT (user testing, 2 Dec 2026: "Needs you · 120 things" on the Board while Jambo's
+   panel beside it, and the Contracts page, said 124): work that arrives after the Board was painted (Jambo's pieces,
+   requests, approvals still loading) redrew the panel (hbNyDockFollow) but never the list. When the panel's count is not
+   the one the list was drawn with, the Board is drawn again — once, after this turn, keeping the reader's place
+   (hbPaintBoard), never while a box on it is being typed in */
+let _hbNdBoardN = null, _hbNdCatchT = 0;
+function hbNdBoardCatchUp(n){
+  if (_hbNdBoardN == null || n === _hbNdBoardN || _hbNdCatchT) return;
+  try { if (hbS().face !== 'board') return; } catch (_){ return; }
+  _hbNdCatchT = setTimeout(() => {
+    _hbNdCatchT = 0;
+    try {
+      const host = hbHost(); if (!host || hbS().face !== 'board') return;
+      const act = document.activeElement;
+      if (act && host.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
+      const now = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : null;
+      if (now == null || now === _hbNdBoardN) return;
+      hbPaintBoard();
+    } catch (_){ /* the next paint draws it */ }
+  }, 0);
 }
 /* the Board's parts of the card: a piece of Jambo's opened in place, chasing
    many at once (on his tab), and the foot — done while away, the levels, the house */
@@ -8139,8 +8162,10 @@ function hbAfterMount(){
 }
 function hbSetFace(f){
   /* one press, one panel (igDockBatch, js/views/intelligence.js) */
+  /* …and one reading of each contract's needs for the whole switch (needsYouHold: the switch paints, it writes nothing) */
   if (typeof window !== 'undefined' && typeof window.igDockBatch === 'function' && !hbSetFace._in){
-    hbSetFace._in = true; try { return window.igDockBatch(() => hbSetFace(f)); } finally { hbSetFace._in = false; } }
+    hbSetFace._in = true; const run = () => window.igDockBatch(() => hbSetFace(f));
+    try { return typeof window.needsYouHold === 'function' ? window.needsYouHold(run) : run(); } finally { hbSetFace._in = false; } }
   if (!HB_FACES.includes(f)) return;
   const s = hbS();
   /* the Board pressed while a contract stands on it is the Board (the glitch audit, 24 Oct 2026) */

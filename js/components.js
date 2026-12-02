@@ -2111,7 +2111,7 @@ function jamboOverviewFiveHtml(o, slot, reg, lnk, asks){
     /* `faces`: up to four people's initials, overlapping, where a row is about people (Parties' contacts, 19 Nov 2026);
        `cls`: a page's own class on the row, for its own tone (Parties' kind badges and an owed fact, P-25 as drawn) */
     const mark = Array.isArray(r.faces) && r.faces.length ? `<span class="jov5-faces" aria-hidden="true">${r.faces.slice(0, 4).map(f => `<i>${E(f)}</i>`).join('')}</span>`
-      : r.mark != null ? `<span class="jov5-mk${JOV5_TONES[r.tone] ? ' is-' + r.tone : ''}">${r.markText != null ? E(r.markText) : ic(r.mark)}</span>` : '';
+      : r.mark != null ? `<span class="jov5-mk${JOV5_TONES[r.tone] ? ' is-' + r.tone : ''}">${r.markPic ? (window.markHtml ? window.markHtml(r.markPic) : '') : r.markText != null ? E(r.markText) : ic(r.mark)}</span>` : '';
     const act = r.btn ? `<button type="button" class="jov5-pill${r.btn.black ? ' is-black' : ''}"${door(r.btn.run, r.btn.attr)}>${E(r.btn.label)}</button>`
       : r.link ? lnk(r.link.attr ? -1 : reg(r.link.run), E(r.link.label), r.link.title, '', r.link.attr) : '';
     const chev = (t === 'button') ? `<span class="jov5-chev" aria-hidden="true">${ic('chevR')}</span>` : '';
@@ -2163,7 +2163,7 @@ function jamboOverviewFiveHtml(o, slot, reg, lnk, asks){
    keeps its id (#igd-history-clear) and its own press, which also puts away the paper the conversation opened. */
 function jamboBinHtml(on, id){
   const t = _jovT('int_clear_conversation');
-  const ic = (typeof window !== 'undefined' && typeof window.icon === 'function') ? window.icon('trash', 'w-3.5 h-3.5') : '\u{1F5D1}';
+  const ic = (typeof window !== 'undefined' && typeof window.icon === 'function') ? window.icon('trash', 'w-3.5 h-3.5') : '\u00d7';
   return `<button type="button" ${id ? `id="${_jovE(id)}"` : 'data-jb-bin'} class="ui-btn ui-btn-plain ui-btn-sm ui-btn-icon jb-bin" title="${_jovE(t)}" aria-label="${_jovE(t)}"${on ? '' : ' hidden'}>${ic}</button>`;
 }
 function jamboBinSync(root, talking){

@@ -2,6 +2,7 @@
 // execution order, then nav + shell wiring + boot.
 import './i18n.js';        // what language this PERSON reads the app in — theirs, not the company's
 import './components.js';
+import './marks.js';      // THE BOOK OF MARKS: every small picture HaTi draws, the same on every device (owner, 2 Dec 2026)
 import './listlang.js';    // the list language: a row's mark, its readings in words, its soft chips (27 Oct 2026)
 import './templates.js';
 import './jurisdiction.js'; // where this workspace operates: law, money, which statute checks apply
@@ -2388,17 +2389,17 @@ function selectContract(id){ openWorkspace(id); }
    nothing inside them. */
 const ALERT_KINDS = [
   /* Your own signature: nobody else in the workspace can do this for you. */
-  { k:'signature',   tone:'green', ic:'&#9997;'  },
+  { k:'signature',   tone:'green' },
   /* GREEN, and the same green the status word and the bell take when they say
      this — three surfaces, one signal, one colour. They have finished; the
      next move is yours and it is one press. */
-  { k:'cp-ready',    tone:'green', ic:'&#128077;'},
+  { k:'cp-ready',    tone:'green' },
   /* ---- THEY AGREED TO THE WORDING (Young said yes, 27 Sep 2026) ----
      Their "Agree to the wording — but don't sign yet". The same kind of news
      as the row above — they have done their part — so the same green and the
      rank beside it; the next move is ours: send it for signature. */
-  { k:'cp-accepted', tone:'green', ic:'&#129309;'},
-  { k:'negotiation', tone:'amber', ic:'&#9998;' },
+  { k:'cp-accepted', tone:'green' },
+  { k:'negotiation', tone:'amber' },
   /* ---- TWO REMINDERS THAT LIVED ONLY ON HOME (24 Sep 2026) ----
      "Needs your decision" left Home on the owner's word, and two of its rows
      were said nowhere else in the product: a negotiation the other side has
@@ -2407,9 +2408,9 @@ const ALERT_KINDS = [
      sits — the quiet desk beside the negotiation it is about, the join request
      beside the other colleague waiting on this reader by name. Amber, both:
      work owed, not a fault. */
-  { k:'desk-quiet',  tone:'amber', ic:'&#9203;' },
+  { k:'desk-quiet',  tone:'amber' },
   /* THEY ASKED FOR A NEW LINK (round 8): the holder of a link that ran out pressed "Ask for a new link"; to its sender */
-  { k:'linkask',     tone:'amber', ic:'&#x1F517;' },
+  { k:'linkask',     tone:'amber' },
   /* ---- OUT WITH THEM FOR SIGNATURE (26 Sep 2026, redline here, sign there) ----
      To the person who handed it over (or the contract's owner), and only when
      something is owed: they have signed and ours is next, the fifth working
@@ -2419,16 +2420,16 @@ const ALERT_KINDS = [
      after the quiet desk — both are the other side sitting on something past
      the standard — and never between the quiet desk and the negotiation it is
      about (f381 pins that pair). */
-  { k:'handover',    tone:'amber', ic:'&#128228;' },
+  { k:'handover',    tone:'amber' },
   /* ---- NO LINK TO SIGN (27 Sep 2026: "add it to the Alerts bell") ----
      A deal whose other side cannot answer or sign because the link they hold
      stopped working, or whose only link runs out in the next few days — to
      the contract's owner (an admin where it has none). The same other-side-
      sitting-on-it kind as the two above it, so it ranks beside them. Amber:
      work owed. */
-  { k:'link',        tone:'amber', ic:'&#128279;' },
-  { k:'review-mine', tone:'amber', ic:'&#128100;' },
-  { k:'desk-join',   tone:'amber', ic:'&#128101;' },
+  { k:'link',        tone:'amber' },
+  { k:'review-mine', tone:'amber' },
+  { k:'desk-join',   tone:'amber' },
   /* ---- A NOTE A COLLEAGUE GAVE YOU (3 Oct 2026) ----
      AFTER the join, not between it and the review: F381 (6) pins the join
      IMMEDIATELY beside review-mine ("the join beside the other colleague
@@ -2438,12 +2439,12 @@ const ALERT_KINDS = [
      The bell's own chat dot is a different thing and stays: it counts notes
      that NAME you and remembers per browser; this counts notes somebody
      handed you, reads the record, and clears when the note is done. */
-  { k:'note-mine',   tone:'amber', ic:'&#128221;' },
+  { k:'note-mine',   tone:'amber' },
   /* ---- A NOTE FROM THE OTHER SIDE (8 Oct 2026) ----
      The conversations their side spoke last in (GET /api/messages/waiting),
      newer than the last time this reader had the notes drawer open
      (c.notesRead). Amber: a question waits on us. */
-  { k:'note-theirs', tone:'amber', ic:'&#128172;' },
+  { k:'note-theirs', tone:'amber' },
   /* ---- WHAT A COLLEAGUE HANDED BACK, AND WHAT WAITS ON THE LEAD (4 Oct 2026) ----
      Three more colleagues waiting on this reader by name, so they rank with
      the others, after the note (the join stays pinned beside review-mine):
@@ -2452,20 +2453,20 @@ const ALERT_KINDS = [
      and a suggestion handed back to its author with a reason. Amber: work
      owed. Each clears only by the work being done — adopting, sending,
      filing again. */
-  { k:'suggest',     tone:'amber', ic:'&#128161;' },
-  { k:'review-back', tone:'amber', ic:'&#8617;'  },
-  { k:'suggest-back',tone:'amber', ic:'&#8617;'  },
+  { k:'suggest',     tone:'amber' },
+  { k:'review-back', tone:'amber' },
+  { k:'suggest-back',tone:'amber' },
   /* A COLLEAGUE PASSED YOU A CONTRACT TO LOOK AT (8 Oct 2026, the nine flow
      rules' rule 3): one row per contract off the one ask record, until the
      reader marks it done. The press opens the contract; Done is on its
      checklist, so a bell press never answers for them. */
-  { k:'look',        tone:'amber', ic:'&#128064;' },
+  { k:'look',        tone:'amber' },
   /* ---- A REFUSED APPROVAL RULE STEP COMES BACK TO THE OWNER (B5, 8 Oct
      2026) ---- The refusal was said on the Signing tab alone. Just above the
      approvals it answers (approval, ap-cleared and request stay one run — f913); amber: work owed — revise and send it back. The
      server mails the same moment (ruleStepRefusedTell). */
-  { k:'ap-refused',  tone:'amber', ic:'&#8617;'  },
-  { k:'approval',    tone:'amber', ic:'&#9989;'  },
+  { k:'ap-refused',  tone:'amber' },
+  { k:'approval',    tone:'amber' },
   /* ---- EVERY APPROVAL RULE STEP IS GIVEN (4 Oct 2026, the process review) ----
      To the contract's OWNER, beside the approvals it ends: the last rule step
      cleared and nothing else on the chain waits, so it can go for signature.
@@ -2473,7 +2474,7 @@ const ALERT_KINDS = [
      news, the next move is theirs. The internal signer needs no row of their
      own: their 'signature' row above is already theirs. It goes away by
      itself the moment signing starts. */
-  { k:'ap-cleared',  tone:'green', ic:'&#9989;'  },
+  { k:'ap-cleared',  tone:'green' },
   /* ---- A COLLEAGUE ASKED FOR A CONTRACT (4 Oct 2026, the process review's
      Requests stream) ----
      A request was raised and nothing told the people who could draft it: the
@@ -2482,31 +2483,31 @@ const ALERT_KINDS = [
      (intakeAlertRows, off the list the server already scoped), gone the moment
      somebody picks it up, drafts it or declines it. Ranked under approvals:
      a colleague is waiting, but no live deal is held by it. Amber: work owed. */
-  { k:'request',     tone:'amber', ic:'&#128233;' },
+  { k:'request',     tone:'amber' },
   /* ---- A DECISION ON A STANDARD COMES BACK (owner, 17 Nov 2026: "bell only") ----
      A departure allowed or refused goes to the contract's owner; a change to a standard approved or refused goes to
      whoever proposed it. Each carries the decider's name and note; a no is light red, a yes light green (ndTintOf).
      A refused departure is work (change the wording); the rest is news. Nothing is mailed. */
-  { k:'dep-refused', tone:'amber', ic:'&#8617;'  },
-  { k:'dep-allowed', tone:'green', ic:'&#9989;'  },
-  { k:'std-approved',tone:'green', ic:'&#9989;'  },
-  { k:'std-refused', tone:'amber', ic:'&#8617;'  },
+  { k:'dep-refused', tone:'amber' },
+  { k:'dep-allowed', tone:'green' },
+  { k:'std-approved',tone:'green' },
+  { k:'std-refused', tone:'amber' },
   /* HOW OUR CONTRACTS LOOK, ROUND 6 (owner, 24 Nov 2026): a look change waiting for a second admin, on every OTHER
      admin's bell until it is decided (the company row on the Board stands for it too); the proposer told the answer */
-  { k:'look-wait',   tone:'amber', ic:'🎨' },
-  { k:'look-approved', tone:'green', ic:'✅' },
-  { k:'look-sent-back', tone:'amber', ic:'↩' },
+  { k:'look-wait',   tone:'amber' },
+  { k:'look-approved', tone:'green' },
+  { k:'look-sent-back', tone:'amber' },
   /* ---- DETAILS STILL TO FILL IN (owner, 12 Oct 2026) ----
      A contract this reader owns with boxes still empty on its Details tab
      (detailsOf, the tab's own count); the press opens that tab. Amber: work
      owed, never late. After the approvals' run, which f913 keeps together. */
-  { k:'details',     tone:'amber', ic:'&#9999;' },
+  { k:'details',     tone:'amber' },
   /* ---- A DOCUMENT THAT ARRIVED BY EMAIL IS YOURS (owner, 22 Oct 2026: "Yes"
      to telling the person the Mailroom gives it to) ----
      Amber: work owed, ranked with the details still to fill, which is the
      same work — reading it and confirming what it is. Clears when its details
      are confirmed on the Import page (migration.needsReview goes false). */
-  { k:'mailroom',    tone:'amber', ic:'&#9993;' },
+  { k:'mailroom',    tone:'amber' },
   /* ---- AN ANSWER THAT WILL NOT LAND (owner-asked 23 Aug 2026) ----
      A REGISTERED KIND, not a special case at the draw. It arrived as a warn
      toast and on a real workspace that meant four orange boxes stacked over the
@@ -2527,7 +2528,7 @@ const ALERT_KINDS = [
      THE WINDOW IS THE REMINDER MAILS' OWN — inside seven days, or already late
      — so the bell and the inbox cannot say different things about the same
      promise on the same morning. */
-  { k:'obligation',  tone:'amber', ic:'&#128203;' },
+  { k:'obligation',  tone:'amber' },
   /* ---- A CERTIFICATE THAT HAS LAPSED (S8, 16 Sep 2026) ----
      A REGISTERED KIND with a rank, never a special case at the draw — the
      eleventh row in a list that already ranks itself, which is the cheapest
@@ -2542,54 +2543,54 @@ const ALERT_KINDS = [
 
      RUBY, not amber, and that is the one departure from the row above: a
      lapsed insurance policy is not work owed, it is cover that has stopped. */
-  { k:'cert-lapsed', tone:'ruby',  ic:'&#128220;' },
-  { k:'answer-stuck',tone:'amber', ic:'&#8635;' },
+  { k:'cert-lapsed', tone:'ruby' },
+  { k:'answer-stuck',tone:'amber' },
   /* ---- A NUMBER YOU ASKED TO WATCH (3 Oct 2026, Home's board) ----
      A line this reader drew themselves on one of Home's headline figures
      ("tell me when overdue goes above 4"), said here when it is crossed and
      never sent anywhere. Amber: worth a look, nobody else is waiting on it.
      Ranked under the work somebody is owed and over what only waits. */
-  { k:'watch',       tone:'amber', ic:'&#128065;' },
+  { k:'watch',       tone:'amber' },
   /* ---- A VIEW A COLLEAGUE GAVE YOU (the one-page Home plan, stage 4) ----
      A contract's obligations or history, given from the Board's
      Share with a note (hbGiftAlerts). Amber: a colleague asked you to look.
      It clears once seen — drawn on your Board, or opened from here. */
-  { k:'gift',        tone:'amber', ic:'&#127873;' },
+  { k:'gift',        tone:'amber' },
   /* ---- A NOTE OF YOUR OWN TO LOOK AT AGAIN (Young, 10 Oct 2026) ----
      My notes whose review day has come (mineNotesDue, js/mine.js) — private,
      so only ever this reader's own. Amber: work this reader set themselves.
      It clears when the note is marked reviewed or snoozed. */
-  { k:'note-due',    tone:'amber', ic:'&#128221;' },
+  { k:'note-due',    tone:'amber' },
   /* ---- THE WEEKLY WALK (owner, 28 Nov 2026: "A weekly walk behind the bell") ----
      This person's numbers this week, in three steps HaTi writes itself (js/lesson.js lessonWeekStart). NEWS, never
      work: it waits behind the bell, is never counted, and clears once walked or put off until next week. */
-  { k:'week-walk',   tone:'gray',  ic:'&#128200;' },
+  { k:'week-walk',   tone:'gray' },
   /* ---- A NOTEBOOK DOCUMENT DUE A CHECK (owner, 24 Nov 2026) ----
      A document nobody has checked for twelve months, that this reader may mark
      (an admin for the Company shelf, its writer for Mine). It clears on Mark checked. */
-  { k:'nb-due',      tone:'amber', ic:'📓' },
+  { k:'nb-due',      tone:'amber' },
   /* ---- ASK AN ADMIN (16 Oct 2026, the Control Room built in full) ----
      A colleague asked for a company setting (an admin's: amber, somebody is
      waiting on them), and the answer to the reader's own ask (green: news,
      cleared once read). Both open Settings, where the ask lives. */
-  { k:'settings-ask',    tone:'amber', ic:'&#9881;' },
-  { k:'settings-answer', tone:'green', ic:'&#9881;' },
+  { k:'settings-ask',    tone:'amber' },
+  { k:'settings-answer', tone:'green' },
   /* findings on the map (Explorer stage 4): a question put to you, a finding sent to you, a reply to your question */
-  { k:'finding-ask',     tone:'amber', ic:'&#9671;' },
-  { k:'finding-sent',    tone:'gray',  ic:'&#9671;' },
-  { k:'finding-answer',  tone:'green', ic:'&#9671;' },
+  { k:'finding-ask',     tone:'amber' },
+  { k:'finding-sent',    tone:'gray' },
+  { k:'finding-answer',  tone:'green' },
   /* THE QUARTER'S ACCESS REVIEW (17 Oct 2026, piece 8 of the sensitive-
      contracts plan): an admin's work owed until the quarter is stamped done */
-  { k:'access-review',   tone:'amber', ic:'&#9881;' },
+  { k:'access-review',   tone:'amber' },
   /* SOMEBODY NAMED THEMSELF ON A PRIVATE FOLDER THAT NAMES YOU (17 Oct 2026,
      decision 1 of the sensitive-contracts plan): told once, until pressed. */
-  { k:'stream-self',     tone:'amber', ic:'&#128274;' },
+  { k:'stream-self',     tone:'amber' },
   /* Waiting on somebody else, and last of all a date that moved by itself —
      neither is a thing this reader can clear this minute. */
-  { k:'review-out',  tone:'gray',  ic:'&#8987;'  },
+  { k:'review-out',  tone:'gray' },
   /* their changes, told to who may not answer them (negoMayAnswer): news, never work */
-  { k:'nego-news',   tone:'gray',  ic:'&#9998;' },
-  { k:'renewal',     tone:'gray',  ic:'&#128197;'},
+  { k:'nego-news',   tone:'gray' },
+  { k:'renewal',     tone:'gray' },
   /* ---- THE WORKSPACE'S OWN FAULTS SORT LAST (24 Aug 2026) ----
      "Email isn't set up" was a permanent amber strip across the top of the
      home page. It is a standing condition rather than something that just
@@ -2599,7 +2600,7 @@ const ALERT_KINDS = [
      LAST, DELIBERATELY. Every row above it is a piece of work with somebody's
      name on it; this is a setting nobody is blocked on this minute. It ranks
      below them so it can never push a signature turn down the list. */
-  { k:'email-off',   tone:'amber', ic:'&#9993;' },
+  { k:'email-off',   tone:'amber' },
 ];
 /* Where a kind ranks. An unregistered kind sorts last rather than first, so a
    row nobody has ranked can never displace one somebody did. */
@@ -2681,7 +2682,7 @@ function buildAlerts(){
      NAMED "MK-324" is the same duplicate wearing different clothes. */
   const push=(kind,c,text,go,extra)=>{ const d=ALERT_KINDS.find(x=>x.k===kind)||ALERT_KINDS[0];
     const nm=c?String(c.name||''):'';
-    out.push({ kind, id:c?c.id:'', ref:c?(window.contractRef?contractRef(c):c.id):'', name:(nm && nm!==(c&&c.id) && nm!==(c&&c.contractNo))?nm:'', text, tone:d.tone, ic:d.ic, go,
+    out.push({ kind, id:c?c.id:'', ref:c?(window.contractRef?contractRef(c):c.id):'', name:(nm && nm!==(c&&c.id) && nm!==(c&&c.contractNo))?nm:'', text, tone:d.tone, go,
       ...(extra||{}) }); };
 
   /* 1. THE COUNTERPARTY HAS SAID THEY ARE READY TO SIGN (owner-reported
@@ -4291,14 +4292,10 @@ function guidePanelNlHtml(){
    count, word and door is the Guide's own (GUIDE_NL, guideNlCount, guideHereKey, guideGo). Reads only. */
 const LP_WAIT_MAX=3;
 const LP_CHIPS=['all','need','arrive','negsign','live','book'];
-/* A MARK FOR EVERY PAGE (owner, 21 Nov 2026: "assign an emoji to each. use the emoji reference book ... if nothing there use the
-   previous nav panel as a reference"): Settings' own emoji (SDD_EMOJI, js/views/settings.js) where it has the meaning — requests,
-   import, ourpaper, standards, approvals, document, parties, people, mynotes, board, explorer, house, flowmap, handbook, settings —
-   else the emoji of the symbol the panel drew before (GUIDE_NL_ICON), since added to the book as SDD_EMOJI.page (f1097 (8) keeps
-   the two the same). A mark beside the name, never the name itself. */
-const LP_EMOJI={ contracts:'📄', requests:'💬', import:'📦', ourpaper:'📋', standards:'⚖️', draft:'📝', negotiations:'🔁', approvals:'✅',
-  oblig:'📃', calendar:'📅', parties:'🏢', people:'👥', mynotes:'📌', notebook:'🗂️', board:'📊', explorer:'🧭', reads:'🔍', alertme:'🔔', house:'✨', flowmap:'🛤️', handbook:'📖', settings:'⚙️' };
-function lpEmoHtml(k){ const e=LP_EMOJI[k]; return e?`<span class="lp-em" aria-hidden="true">${e}</span>`:''; }
+/* A MARK FOR EVERY PAGE (owner, 21 Nov 2026: "assign an emoji to each"): the page's mark is THE BOOK OF MARKS'
+   (MARK_PAGE, js/marks.js — owner, 2 Dec 2026: HaTi's own picture, the same on every device; the jump window and
+   Settings read one list, so LP_EMOJI is gone). A mark beside the name, never the name itself. */
+function lpEmoHtml(k){ const m=window.markPageHtml?markPageHtml(k):''; return m?`<span class="lp-em" aria-hidden="true">${m}</span>`:''; }
 let _lpChip='all';
 /* the Guide's pages, Board first and Settings last, the order FIXED (as the strip had it) */
 function lpRows(){
@@ -5251,6 +5248,6 @@ if (typeof window !== 'undefined' && window.addEventListener){
   window.addEventListener('afterprint', clearPrintRoot);
 }
 
-Object.assign(window,{alStandardsAnswers,alLookRows,ALERT_STD_DAYS,GUIDE_NL,guidePanelNlHtml,LP_WAIT_MAX,LP_CHIPS,LP_EMOJI,lpRows,lpItems,lpQuoteOf,lpWaits,lpBodyHtml,lpSideHtml,lpSideOn,lpFootHtml,lpChipsHtml,lpIsOpen,lpToggle,lpWire,guideNlCount,guideSizeOf,guideNlRowHtml,shellCrumbHome,printSurface,fillPrintRoot,clearPrintRoot,POLL_ON_ARRIVAL,createFromTemplate,regionCodeFor,keepScroll,PLACE_PARTS,placeNow,placeSave,placeResume,placeScrollBack,placeBackOn,rowsThatFit,openFolder,openNavSection,openWorkspace,setActiveNav,navFoldPlace,navFoldOpen,navFoldCloseAll,navFoldPressFlies,navFoldRest,NAV_FOLD_GRACE_MS,setView,updateCommandBar,updateSidebarCounts,navCounts,navCountsClear,renderContextPanel,selectContract,applyPanelLayout,panelJamboWidth,closeContextPanel,notesPanelShowing,notesPanelFollow,panelDoorPress,
+Object.assign(window,{alStandardsAnswers,alLookRows,ALERT_STD_DAYS,GUIDE_NL,guidePanelNlHtml,LP_WAIT_MAX,LP_CHIPS,lpRows,lpItems,lpQuoteOf,lpWaits,lpBodyHtml,lpSideHtml,lpSideOn,lpFootHtml,lpChipsHtml,lpIsOpen,lpToggle,lpWire,guideNlCount,guideSizeOf,guideNlRowHtml,shellCrumbHome,printSurface,fillPrintRoot,clearPrintRoot,POLL_ON_ARRIVAL,createFromTemplate,regionCodeFor,keepScroll,PLACE_PARTS,placeNow,placeSave,placeResume,placeScrollBack,placeBackOn,rowsThatFit,openFolder,openNavSection,openWorkspace,setActiveNav,navFoldPlace,navFoldOpen,navFoldCloseAll,navFoldPressFlies,navFoldRest,NAV_FOLD_GRACE_MS,setView,updateCommandBar,updateSidebarCounts,navCounts,navCountsClear,renderContextPanel,selectContract,applyPanelLayout,panelJamboWidth,closeContextPanel,notesPanelShowing,notesPanelFollow,panelDoorPress,
   buildAlerts,alertCount,updateAlertBadge,jamboBoxFocus,JB_BOX_SEL,JB_BOX_TRIES,GUIDE_STAGES,guidePanelHtml,guideGo,guideCountOf,guideHereKey,panelTabsPaint,paintShellDoors,panelSuppressed,openPanel,openNotesPanel,chatContractId,paintChatDoor,PANEL_FACES,panelFace,setPanelFace,alertsPanelHtml,alertsShowTab,activityPanelHtml,actSayOf,ACT_SAYS,ALERT_KINDS,ALERT_TONE,alertRank,railCollapsed,applyRail,toggleRail,NAV_HIDE_KEY,railLabelsShowing,paintRailToggle,RAIL_KEY,setNavDrawer,closeNavDrawer,navDrawerActive,navHeaderTight,NAV_DRAWER_W,exportWorkingSetCsv,renderNewMenu,renderPageHeader,syncViewHeight,wireShell,openCommandPalette,commandPaletteResults,shellTitleFor,shellCrumbAdopt,shellCrumbLayer,setRegion,REGIONS,buildActivityFeed,refreshActivityFeed,activityFeedState,relTime,activityRow});
 Object.assign(window,{BP, printPageOf, printPageDown, printInPlaceOn, printInPlaceOff, printPaperSurface});

@@ -2404,8 +2404,8 @@ function stLsTeamPanel(){
     :(tsAll?`<p class="st-ls-small">${esc(i18t('st_ls_two_all_on'))}</p>`:''));
   const bar=`<div class="st-ls-bar" aria-hidden="true"><i style="flex:${two}" class="is-green"></i><i style="flex:${n-two}"></i></div><p class="st-ls-small">${esc(two?i18t('st_ls_two_some',{ n:two, m:n }):i18t('st_ls_two_none',{ n }))}</p>${rule}`;
   const need=rows.filter(r=>r.gap).slice(0,6).map(r=>r.gap.invited
-    ? { mark:'', markText:'✉️', tone:'amber', t:stNameOf(r.u), s:i18t('st_ls_resend_s'), attr:`data-st-resend="${PB_ATTR(r.u.id)}"` }
-    : { mark:'', markText:'👤', tone:'amber', t:stNameOf(r.u), s:r.gap.t, attr:`data-st-panel="person:${PB_ATTR(r.u.id)}"` });
+    ? { mark:'', markPic:'envelope', tone:'amber', t:stNameOf(r.u), s:i18t('st_ls_resend_s'), attr:`data-st-resend="${PB_ATTR(r.u.id)}"` }
+    : { mark:'', markPic:'bust-in-silhouette', tone:'amber', t:stNameOf(r.u), s:r.gap.t, attr:`data-st-panel="person:${PB_ATTR(r.u.id)}"` });
   const more=rows.filter(r=>r.gap).length-need.length;
   return { eyebrow:stLsPeopleTitle(), title:i18tn('st_ls_team_t',n,{ n }), sub:ok===n?i18t('st_ls_team_all_set'):i18tn('st_ls_team_s',ok,{ n:ok, m:n }),
     mid:`<div class="sdd5-today">${sdd5RingHtml(ok,n,ok===n?'green':'amber',i18t('st_ls_set_cap'))}<div><b>${esc(i18t('st_ls_set_h'))}</b><span>${esc(i18t('sdd5_done_of',{ n:ok, m:n }))}</span></div></div>`,
@@ -2479,7 +2479,7 @@ function stLsSheetPanel(){
   }
   const gaps=stUsers().filter(u=>stSheetCells(u).gap);
   return { eyebrow:i18t('st_pg_sheet'), title:i18t('sdd_co_sheet_say'), sub:stArHeadSub(),
-    groups:gaps.length?[{ label:i18t('sdd5_needs'), rows:gaps.slice(0,6).map(u=>({ mark:'', markText:'📋', tone:'amber', t:stNameOf(u), s:i18t('st_ls_gap_s'), attr:`data-st-panel="person:${PB_ATTR(u.id)}"` })) }]:[] };
+    groups:gaps.length?[{ label:i18t('sdd5_needs'), rows:gaps.slice(0,6).map(u=>({ mark:'', markPic:'clipboard', tone:'amber', t:stNameOf(u), s:i18t('st_ls_gap_s'), attr:`data-st-panel="person:${PB_ATTR(u.id)}"` })) }]:[] };
 }
 
 /* ---- 3 · ROLES ---- */
@@ -2563,9 +2563,9 @@ function stLsStreamPanel(fid){
   if(!r.shut&&seers.length) groups.push({ label:i18t('st_ls_sw_who_h'), rows:[{ faces:seers.map(stLsIni), t:seers.length<=3?seers.map(stNameOf).join(', '):i18tn('st_ls_people_n',seers.length,{ n:seers.length }), wrap:true }] });
   groups.push({ label:'', key:'facts', rows:facts });
   if(r.shut) groups.push({ label:'', rows:[{ t:i18t('st_swp_shut'), wrap:true }] });
-  if(n) groups.push({ label:i18t('st_sw_c_due'), rows:due.slice(0,6).map(x=>({ mark:'', markText:'📄', tone:'amber', t:`${x.ref} ${x.name||''}`.trim(), s:[x.counterparty, i18t('st_ls_ended',{ day:stAwayDay(x.ended) })].filter(Boolean).join(' · ') })),
+  if(n) groups.push({ label:i18t('st_sw_c_due'), rows:due.slice(0,6).map(x=>({ mark:'', markPic:'page-facing-up', tone:'amber', t:`${x.ref} ${x.name||''}`.trim(), s:[x.counterparty, i18t('st_ls_ended',{ day:stAwayDay(x.ended) })].filter(Boolean).join(' · ') })),
     foot:{ label:i18tn(del?'st_kp_delete_n':'st_kp_archive_n',n,{ n }), attr:`data-st-swp-run="${PB_ATTR(fid)}"` } });
-  if(held.length) groups.push({ label:i18t('st_swp_hold'), rows:held.slice(0,6).map(x=>({ mark:'', markText:'🔒', tone:'steel', t:`${x.ref} ${x.name||''}`.trim(), s:i18t('st_swp_held_since',{ day:stAwayDay(x.since) }), attr:`data-st-swp-open="${PB_ATTR(x.id)}"` })) });
+  if(held.length) groups.push({ label:i18t('st_swp_hold'), rows:held.slice(0,6).map(x=>({ mark:'', markPic:'locked', tone:'steel', t:`${x.ref} ${x.name||''}`.trim(), s:i18t('st_swp_held_since',{ day:stAwayDay(x.since) }), attr:`data-st-swp-open="${PB_ATTR(x.id)}"` })) });
   groups.push({ label:i18t('sdd5_if_h'), rows:[{ t:i18t('st_ls_sw_if'), wrap:true }] });
   return { before:sdd5Tags([[r.priv?i18t('st_ps_private'):i18t('st_ls_sw_open_all'),r.priv?'steel':'green'], [saved?stKpYearsWord(saved.years):i18t('st_ls_sw_no_keep'),saved?'green':'grey']]),
     title:f.name, sub:r.shut?i18t('st_swp_shut'):i18t('st_ls_sw_one_s',{ who:i18tn('st_ls_people_n',seers.length,{ n:seers.length }), n:r.contracts==null?0:r.contracts }),
@@ -2581,7 +2581,7 @@ function stLsStreamsPanel(){
   const needs=sddNeedList(true,'company').filter(x=>x.row==='streams');
   return { eyebrow:i18t('st_sw_title'), title:i18t('st_ls_sw_t',{ s:i18tn('st_ls_sw_n',rows.length,{ n:rows.length }), c:i18tn('st_ls_ct_n',total,{ n:total }) }),
     sub:i18t(rows.every(r=>!r.priv)?(anyKeep?'st_ls_sw_s_all_keep':'st_ls_sw_s_all'):(anyKeep?'st_ls_sw_s_some_keep':'st_ls_sw_s_some')),
-    groups:[{ label:i18t('st_ls_sw_where'), rows:[], html:bar }].concat(needs.length?[{ label:i18t('sdd5_needs'), rows:needs.map(x=>{ const w=sdd5NeedSay(x,[]); return { mark:'', markText:'🗂️', tone:'amber', t:w.t, s:w.s, attr:x.btn||'' }; }) }]:[]) };
+    groups:[{ label:i18t('st_ls_sw_where'), rows:[], html:bar }].concat(needs.length?[{ label:i18t('sdd5_needs'), rows:needs.map(x=>{ const w=sdd5NeedSay(x,[]); return { mark:'', markPic:'card-index-dividers', tone:'amber', t:w.t, s:w.s, attr:x.btn||'' }; }) }]:[]) };
 }
 
 /* ---- 5 · HOW OUR CONTRACTS LOOK: the page is designstep's (clPageHtml), its head and panel are drawn here ---- */
@@ -2968,7 +2968,7 @@ function acPanel(){
 }
 /* THE CARD ON THE LANDING, admins only: what the check does, said before the press */
 function acCardHtml(){
-  return `<div class="ac-card"><div class="ac-card-h"><span class="ac-mk" aria-hidden="true">🛡️</span><div><b>${esc(i18t('ac_card_t'))}</b><span>${esc(i18t('ac_card_s'))}</span></div></div>
+  return `<div class="ac-card"><div class="ac-card-h"><span class="ac-mk" aria-hidden="true">${window.markHtml?markHtml('shield'):''}</span><div><b>${esc(i18t('ac_card_t'))}</b><span>${esc(i18t('ac_card_s'))}</span></div></div>
     <button type="button" class="jov5-go ac-go" data-ac-run>${esc(i18t('ac_card_go'))}</button><p class="ac-card-p">${esc(i18t('ac_card_p'))}</p></div>`;
 }
 /* how many of the landing's needs fit under the card at this window's height (bar, head, the ask box and the card's own part taken off) */
@@ -8506,8 +8506,7 @@ function stPaintFolders(){
     /* a name nearly another stream's is said, never kept (fix brief, 2 Dec 2026, #18) */
     const near=(typeof folderNearName==='function')?folderNearName(name,id):null;
     if(near){ toast(i18t('st_sw_new_near',{name:near.name}),'warn'); stPaintFolders(); return; }
-    if(typeof renameCustomFolder==='function') renameCustomFolder(id,name);
-    toast(i18t('st_p_folders_renamed',{name}),'ok'); stPaintFolders();
+    if(typeof renameCustomFolder==='function') renameCustomFolder(id,name).then(ok=>{ if(ok) toast(i18t('st_p_folders_renamed',{name}),'ok'); stPaintFolders(); });
   }));
   host.querySelectorAll('[data-st-fdel]').forEach(b=>b.addEventListener('click',async()=>{
     const id=b.getAttribute('data-st-fdel'), f=FOLDERS[id]; if(!f) return;
@@ -8615,7 +8614,7 @@ function stStreamDrawer(fid, tab){
   const f=FOLDERS[fid]; if(!f) return null;
   const p=stPsSaved(fid);
   const was=_stPs.draft;
-  _stPs.draft={ fid, on:!!(p&&p.on), ids:stPsIds(p), tab:(tab==='keeping'&&stKpOn())?'keeping':(was&&was.fid===fid&&was.tab)||'access', adding:false };
+  _stPs.draft={ fid, name:f.name, on:!!(p&&p.on), ids:stPsIds(p), tab:(tab==='keeping'&&stKpOn())?'keeping':(was&&was.fid===fid&&was.tab)||'access', adding:false };
   stKpDraftFor(fid);
   /* A DOOR THAT ASKED FOR KEEPING SHOWS WHAT IS DUE (round 25 as drawn:
      "Opens the Sales stream on its Keeping tab, with the two contracts
@@ -8647,8 +8646,13 @@ function stPsBodyHtml(){
     <div><span>${esc(i18t('st_ps_f_who'))}</span><b>${esc(priv?i18tn('st_ps_who_named',named,{n:named}):i18t('st_ps_who_open',{n:can.length,total:users.length}))}</b></div>
     <div><span>${esc(i18t('st_ps_f_money'))}</span><b>${esc(i18t(priv?'st_ps_money_out':'st_ps_money_in'))}</b></div>
   </div>`;
+  /* THE NAME, FIRST (owner, 2 Dec 2026: "you can't rename a folder there yet"): a stream the company added is renamed
+     here, kept on Save like the rest of the sheet; HaTi's own six say they cannot be */
+  const sf=FOLDERS[d.fid]||{}, nameRow=sf.custom
+    ? `<label class="st-ps-name"><span>${esc(i18t('st_ps_f_name'))}</span><input id="st-ps-name" data-st-ps-name type="text" maxlength="80" autocomplete="off" value="${PB_ATTR(d.name!=null?d.name:sf.name||'')}" placeholder="${PB_ATTR(i18t('st_ps_name_ph'))}"/></label>`
+    : `<div class="st-ps-name is-fixed"><span>${esc(i18t('st_ps_f_name'))}</span><b>${esc(sf.name||'')}</b><em>${esc(i18t('st_p_folders_builtin'))}</em></div>`;
   const tab=(k,label,count)=>`<button type="button" role="tab" class="st-ps-tab${d.tab===k?' is-on':''}" data-st-ps-tab="${k}" aria-selected="${d.tab===k}">${esc(label)}${count!=null?` <span class="st-ps-q">${count}</span>`:''}</button>`;
-  return `${facts}<div class="st-ps-tabs" role="tablist">${tab('access',i18t('st_ps_tab_access'))}${stKpOn()?tab('keeping',i18t('st_kp_tab')):''}${tab('people',i18t('st_ps_tab_people'),can.length)}</div>
+  return `${nameRow}${facts}<div class="st-ps-tabs" role="tablist">${tab('access',i18t('st_ps_tab_access'))}${stKpOn()?tab('keeping',i18t('st_kp_tab')):''}${tab('people',i18t('st_ps_tab_people'),can.length)}</div>
     <div class="st-ps-pane">${d.tab==='people'?stPsPeopleHtml(users):d.tab==='keeping'&&stKpOn()?stKpHtml(d.fid):stPsAccessHtml(users)}</div>`;
 }
 function stPsAccessHtml(users){
@@ -8705,6 +8709,10 @@ function stPsPeopleHtml(users){
 function stPsWire(){
   const host=document.getElementById('st-ps'); if(!host || host.dataset.wired) return;
   host.dataset.wired='1';
+  host.addEventListener('input',e=>{
+    const n=e.target&&e.target.closest&&e.target.closest('[data-st-ps-name]'); if(!n||!_stPs.draft) return;
+    _stPs.draft.name=n.value; stDrawerClearRefusal();
+  });
   host.addEventListener('change',e=>{
     if(stKpChange(e)) return;
     const r=e.target&&e.target.closest&&e.target.closest('input[name="st-ps-on"]'); if(!r||!_stPs.draft) return;
@@ -8731,9 +8739,23 @@ async function stPsSave(){
   /* the Keeping tab's period rides the same Save (piece 10); where nothing
      about who may open it moved, the drawer stays on Keeping and shows what
      the period makes due */
+  /* THE NAME RIDES THE SAME SAVE: refused where empty or nearly another stream's (said in the sheet), kept only once
+     the company's list took it */
+  const nm=String(d.name==null?f.name:d.name).trim(), renamed=!!(FOLDERS[d.fid]&&FOLDERS[d.fid].custom)&&nm!==f.name;
+  if(renamed){
+    if(!nm){ stDrawerRefuse(i18t('st_ps_name_empty')); return; }
+    const near=(typeof folderNearName==='function')?folderNearName(nm,d.fid):null;
+    if(near){ stDrawerRefuse(i18t('st_sw_new_near',{name:near.name})); return; }
+  }
   const kpMoved=stKpDirty(d.fid);
   if(!(await stKpSave(d.fid))) return;
   const ps=stPsSaved(d.fid), psSame=d.on===!!(ps&&ps.on) && stPsIds(ps).slice().sort().join('|')===d.ids.slice().sort().join('|');
+  if(renamed){
+    if(!(await renameCustomFolder(d.fid,nm))){ d.name=f.name; stPsPaint(); stDrawerRefuse(i18t('st_ps_name_failed')); return; }
+    d.name=nm;
+    if(psSame && !kpMoved){ toast(i18t('st_p_folders_renamed',{name:nm}),'ok'); stPsPaint(); if(_stPage==='streams'&&typeof stSwRepaint==='function') stSwRepaint(); return; }
+    toast(i18t('st_p_folders_renamed',{name:nm}),'ok');
+  }
   if(kpMoved && psSame){
     const r=stKpSaved(d.fid);
     toast(r?i18t('st_kp_saved',{name:f.name,period:stKpYearsWord(r.years)}):i18t('st_kp_saved_none',{name:f.name}),'ok');
@@ -11517,21 +11539,11 @@ const SDD_AREAS=['you','company','rules','jambo','mail','setup'];
 /* the area a page inside Settings belongs to (its "‹" goes back there) */
 const SDD_PAGE_AREA={ team:'company', sheet:'company', roles:'company', streams:'company', look:'company', data:'setup', panel:null, guard:null };
 const SDD_TONE={ you:'you', company:'money', rules:'rule', jambo:'jambo', mail:'msg', setup:'sec' };
-/* each area and row wears an emoji for what it is, HaTi's own where one already says the same (owner, 19 Nov 2026);
-   a mark, never a button's words (f385). A row id ending in a number (awayfor0) reads its stem. */
-const SDD_EMOJI={ area:{ you:'👤', company:'🏢', rules:'⚖️', jambo:'✨', mail:'✉️', setup:'🛠️' },
-  row:{ who:'👤', email:'✉️', lang:'🗣️', told:'📬', push:'🔔', work:'🧭', 'agents-mine':'✨', points:'⭐', away:'🏖️', awayfor:'🤝',
-    twostep:'🔒', sessions:'💻', password:'🔑', mydata:'📥',
-    company:'🏢', streams:'🗂️', workshape:'📊', people:'👥', sheet:'📋', roles:'🏷️', directory:'📇', look:'🎨', rates:'💱', paydays:'💳',
-    rules:'⚖️', approvals:'✅', signcheck:'🔍', signcap:'✍️', signfolder:'🖊️', signroute:'📝', hold:'⏹️', review:'👀', desk:'✏️', linkcode:'🔐',
-    budget:'💵', questions:'💬', person:'⏱️', bigjobs:'⚠️', imports:'📦', agents:'✨', overnight:'🌙', navigate:'🧭', boardwords:'📖', lessons:'🎓', facts:'📌', boardaccuracy:'🎯', copilot:'🤖', engine:'⚙️',
-    mail:'✉️', outbox:'📤', renewals:'🔁', remindtheirs:'📨', report:'📰', webhooks:'🔌', mailroom:'📥', lanes:'🛤️',
-    golive:'🚀', samples:'🧪', pilot:'👣', trail:'🧾', integrity:'🔏', env:'🖥️' },
-  /* THE PAGES' OWN (owner, 21 Nov 2026: "add the new emojis to the emoji rule book"): the seven the launchpad took from the old
-     panel's symbols because the book had none for them (LP_EMOJI, js/app.js). The book now holds every emoji HaTi draws. */
-  page:{ contracts:'📄', draft:'📝', negotiations:'🔁', oblig:'📃', calendar:'📅', reads:'🔍' } };
-function sddEmojiOf(id, area){ const R=SDD_EMOJI.row; return R[id]||R[String(id||'').replace(/\d+$/,'')]||SDD_EMOJI.area[area]||'•'; }
-function sddMkHtml(emo, area, need){ return `<span class="sdd-mk is-emo a-${SDD_TONE[area]||'you'}${need?' is-need':''}" aria-hidden="true">${emo}</span>`; }
+/* each area and row wears a mark for what it is (owner, 19 Nov 2026): THE BOOK OF MARKS' (MARK_AREA, MARK_ROW, js/marks.js
+   — owner, 2 Dec 2026: HaTi's own picture, the same on every device; SDD_EMOJI is gone, the book holds it). A mark, never a
+   button's words (f385). A row id ending in a number (awayfor0) reads its stem. */
+function sddMarkOf(id, area){ const R=window.MARK_ROW||{}, A=window.MARK_AREA||{}; return R[id]||R[String(id||'').replace(/\d+$/,'')]||A[area]||''; }
+function sddMkHtml(mark, area, need){ return `<span class="sdd-mk is-emo a-${SDD_TONE[area]||'you'}${need?' is-need':''}" aria-hidden="true">${window.markHtml?markHtml(mark):''}</span>`; }
 let _sddArea=null, _sddPick=null, _sddHome=null, _sddQ='';
 const sddTxt=h=>{ const s=String(h==null?'':h); if(!/[<&]/.test(s)) return s.trim();
   if(typeof document==='undefined') return s.replace(/<[^>]*>/g,'').trim();
@@ -11756,7 +11768,7 @@ function sddNeedList(admin, area, rows){
    chooses, a second press goes in through the row's own door, kept here unseen); what a setting is set to is a SWITCH
    with its word where the setting is on or off, an amber soft badge where it needs you, else its word; the six areas a
    calm table (the mark with its dot, the name, what it holds on one line, a soft badge for now, the count) */
-function sddMarkHtml(r){ return sddMkHtml(sddEmojiOf(r.id, r.area), r.area, r.dot==='need'); }
+function sddMarkHtml(r){ return sddMkHtml(sddMarkOf(r.id, r.area), r.area, r.dot==='need'); }
 function sddVal(r){ return r.now?`<span class="sdd-v${r.dot?' is-'+r.dot:''}">${esc(r.now)}</span>`:''; }
 function sddStateHtml(r){
   if(!r.now) return '';
@@ -11799,7 +11811,7 @@ function sddHomeHtml(admin){
   const areas=SDD_AREAS.filter(a=>rows.some(r=>r.area===a)).filter(a=>chip!=='need'||sddAreaState(a,rows).dot==='need');
   return `<div class="sdd-colh is-home"><span>${esc(i18t('sdd_col_area'))}</span><span>${esc(i18t('sdd_col_now'))}</span><span>${esc(i18t('sdd_col_count'))}</span></div>`
     +areas.map(a=>{ const mine=rows.filter(r=>r.area===a), st=sddAreaState(a,rows), chosen=a===_sddHome;
-      const mk=sddMkHtml(SDD_EMOJI.area[a], a, st.dot==='need');
+      const mk=sddMkHtml((window.MARK_AREA||{})[a], a, st.dot==='need');
       const list=mine.map(r=>r.name).join(' · ');
       return `<div class="sdd-row is-area${chosen?' is-chosen':''}" id="sdd-area-${a}" data-sdd-home="${a}" role="button" tabindex="0" aria-pressed="${chosen?'true':'false'}">
         ${mk}<div class="sdd-t"><div class="sdd-n">${esc(i18t('sdd_a_'+a))}</div><div class="sdd-s is-list" title="${esc(list)}">${esc(list)}</div></div>
@@ -11951,14 +11963,14 @@ function sddCardHtml(admin, ctx){
       groups },'stn')}</div>`;
   }
   const needs=sddNeedList(admin, area, rows);
-  const mkOf=x=>sddEmojiOf(x.row||'', x.area)||'•';
+  const mkOf=x=>sddMarkOf(x.row||'', x.area);
   const groups=[];
   /* each need keeps its tone (red where it is outright, amber otherwise) around its emoji mark */
   /* on the landing the ring says going live, so its row is not said again under it (P-43 as drawn) */
   const rowsOf=sddPanelNeeds(admin, area, rows, needs);
   /* on the landing the access check's card stands over the list, so the list stops where the panel's room does and says how many more (as drawn) */
   const capN=(!area&&admin)?acNeedsRoom(rowsOf.length):rowsOf.length;
-  if(rowsOf.length) groups.push({ label:i18t('sdd5_needs'), foot:capN<rowsOf.length?{ label:i18tn('st_ls_more',rowsOf.length-capN,{ n:rowsOf.length-capN }), attr:'data-sdd-chip="need"' }:null, rows:rowsOf.slice(0,capN).map(x=>{ const w=sdd5NeedSay(x, rows); return { mark:'', markText:mkOf(x), tone:x.dot==='red'?'red':'amber', t:w.t, s:w.s, attr:x.btn||'' }; }) });
+  if(rowsOf.length) groups.push({ label:i18t('sdd5_needs'), foot:capN<rowsOf.length?{ label:i18tn('st_ls_more',rowsOf.length-capN,{ n:rowsOf.length-capN }), attr:'data-sdd-chip="need"' }:null, rows:rowsOf.slice(0,capN).map(x=>{ const w=sdd5NeedSay(x, rows); const mp=mkOf(x); return { mark:'', markPic:mp, markText:mp?null:'\u2022', tone:x.dot==='red'?'red':'amber', t:w.t, s:w.s, attr:x.btn||'' }; }) });
   if(awM&&awM.deputyName&&(!area||area==='you')) groups.push({ label:i18t('cn2_jambo'), rows:[{ mark:'sparkle', tone:'dark', t:i18t('st_jb_away',{ who:awM.deputyName }), wrap:true }] });
   /* ASK AN ADMIN is for a person who is not one (fault logged 21 Nov 2026: an admin's panel carried it under Jambo's links) */
   if(!admin) groups.push({ label:i18t('stn_p_ask'), rows:[{ mark:'msg', t:i18t('st_ask_go'), s:i18t('stn_p_ask_s'), attr:'data-st-ask-head=""', wrap:true }] });
