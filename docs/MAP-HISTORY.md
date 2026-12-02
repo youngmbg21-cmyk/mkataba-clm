@@ -42290,3 +42290,11 @@ company from "Settings › Company". Built: the order Arrive → Fill → Read �
 (`contract_reads`: a fingerprint of the paragraphs and the fills, a mark per paragraph so the re-read sends only what
 changed); the browser door js/readgate.js; one date reader; one fact for the template's date and the record's.
 Tests run with the gate OFF by default (test/helpers.js), on in f1403. Not gated: copying an existing link.
+
+## THE SEND SCREEN — REQUEST TO CONTRACT, STEP 2 ROUND A (2 Dec 2026)
+Brief of 2 Dec (tests MK-519/520/521). Flow drawn first (docs/request-to-contract-flow.md), approved. Owner's answers:
+1 no Requester role; 2 "Block it" for a template with no signature block; 3 the requester's link 7 days; 4 yes, "Save as a
+template" after signing for a one-off; 5 Claude's advice taken — Jambo reads every contract by himself on arrival and the
+changed paragraphs a minute after a save; the plan becomes an extra. The picker: "the Stripe way" (four drawn on the live
+page). Round A: party blanks fill by the side of the money (never guessed), each with its source; the round re-send and
+the hand-out wait for the read; the automatic reads; Read again / Read again with a plan.

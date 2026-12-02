@@ -35,8 +35,9 @@ test('f1018 (4) the Handbook says the read plays by itself', () => {
   const B = read('js/handbook.js');
   /* RE-POINTED 28 Nov 2026 (owner's yes to the drawing, 27 Nov 2026: "Jambo reads a contract once"): nothing is read on
      arrival; the plan is chosen, Jambo reads it once, and the notes come up beside the paper when he is done */
-  assert.match(B, /and Jambo reads it once: the summary, the duties, the risks, the notes beside each clause and the check against your playbook\. The notes come up beside the paper when he is done\./);
-  assert.match(B, /så läser Jambo det en gång: sammanfattningen, åtagandena, riskerna, anteckningarna vid varje klausul och kontrollen mot er spelbok\./);
+  /* RE-POINTED 2 Dec 2026 (f1404, owner: "all contracts read once when they are created"): he starts reading by himself */
+  assert.match(B, /and Jambo starts reading it by himself, once: the summary, the duties, the risks, the notes beside each clause and the check against your playbook\. The notes come up beside the paper when he is done\./);
+  assert.match(B, /och Jambo börjar läsa det själv, en gång: sammanfattningen, åtagandena, riskerna, anteckningarna vid varje klausul och kontrollen mot er spelbok\./);
 });
 
 test('f1018 (5) the quick run: with the Clauses read, whatever speed is chosen; Pause hands back to the speed', () => {

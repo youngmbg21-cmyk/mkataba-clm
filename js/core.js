@@ -1236,7 +1236,9 @@ function persist(c){
     if(!canEdit()) return;              // server rejects viewer writes
     /* THE LIVE RECORD IS WHAT IS SAVED (11 Nov 2026): a reload replaces every contract object, and a caller still
        holding the old one would send it over the new — the answer a person had just typed went with it. */
-    if(c && c.id){ const live=getContract(c.id); dirty.set(c.id,live||c); clearTimeout(saveTimer); saveTimer=setTimeout(flushSaves,400); }
+    if(c && c.id){ const live=getContract(c.id); dirty.set(c.id,live||c); clearTimeout(saveTimer); saveTimer=setTimeout(flushSaves,400);
+      /* a saved change is read again by Jambo, quietly, a minute after the typing stops (owner, 2 Dec 2026) */
+      try{ if(typeof window.readAutoSoon==='function') window.readAutoSoon(c.id); }catch(_){} }
     return;
   }
   lsSet(LS.data, { uid, rlUid, contracts:state.contracts, settings:state.settings, view:state.view, activeId:state.activeId, folderId:state.folderId });
@@ -8362,6 +8364,10 @@ function contractLeavesDrafting(c, why){
 }
 async function reshareToLastRecipient(c, opts={}){
   if(!canEdit()) throw new Error('Viewers cannot share contracts');
+  /* A ROUND IS A SEND (brief 2 Dec 2026, bug 2): Jambo reads this version first, asked before anything moves; the
+     sheet with Read now is shown and the send is said not to have happened */
+  if(!opts.silent && typeof readGateOn==='function' && readGateOn() && !(await readGateAsk(c))){
+    const e=new Error(i18t('rg_round_held')); e.readGate=true; throw e; }
   /* THE ROUND-SEND IS A SEND. This is the route every negotiation after the
      first travels on — it refreshes the copy behind the counterparty's standing
      link — and it never opens the share dialog, so the check there would never

@@ -6124,7 +6124,8 @@ function pdOgSaveIn(scope, c){
    and the wording filled once (tplFormFromRecord / tplRecordFromForm, js/templateform.js) */
 function pdTplSync(c){
   if (!c || !c.templateForm || typeof tplFormFromRecord !== 'function') return 0;
-  const a = tplFormFromRecord(c), b = (typeof tplRecordFromForm === 'function') ? tplRecordFromForm(c) : [];
+  const ours = String(c.party || (typeof FIRST_PARTY === 'string' ? FIRST_PARTY : '') || '').trim();
+  const a = tplFormFromRecord(c, { ours, from: 'form' }), b = (typeof tplRecordFromForm === 'function') ? tplRecordFromForm(c) : [];
   if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_){ /* a frozen form keeps its wording */ }
   if ((a.length || b.length) && typeof persist === 'function') persist(c);
   return a.length + b.length;
@@ -7178,7 +7179,8 @@ function dossierNextOf(c, D, focus){
     if (busy){ head = _pdT('dos_nx_reading'); sub = _pdT('dos_nx_reading_sub'); }
     else {
       head = _pdT(failed ? 'dos_nx_read_failed' : 'dos_nx_read'); sub = _pdT(failed ? 'dos_nx_read_failed_sub' : 'dos_nx_read_sub');
-      if (may) go((typeof pd2PlanTabOn === 'function' && pd2PlanTabOn(c)) ? 'data-pd-glance-tab="plan"' : 'data-pd-ds-read', _pdT(failed ? 'dos_go_read_again' : 'dos_go_read'), _pdT('jb_read_cost'));
+      /* Jambo reads by himself now (owner, 2 Dec 2026): a read not yet started or one that failed is started here at once */
+      if (may) go((!window.READ_ON_ARRIVAL && typeof pd2PlanTabOn === 'function' && pd2PlanTabOn(c)) ? 'data-pd-glance-tab="plan"' : 'data-pd-ds-read', _pdT(failed ? 'dos_go_read_again' : 'dos_go_read'), _pdT('jb_read_cost'));
     }
     return { head, sub, bar, btns };
   }
@@ -9067,7 +9069,9 @@ function pd2ReadDone(c){ return !!c && ((typeof window.contractReadDone === 'fun
 function pd2ReadBusy(c){ return !!(c && typeof window.readOnceBusy === 'function' && window.readOnceBusy(c)); }
 function pd2ReadOwed(c){ return !!c && !!c.readFirst && !!(typeof window !== 'undefined' && window.STK_READ_ONCE) && pd2PlanMay(c) && (pd2ReadBusy(c) || !pd2ReadDone(c)); }
 /* opened on purpose, a contract not read yet lands on its Plan tab */
-function pd2PlanFirst(c){ return !!c && pd2ReadOwed(c) && !pd2ReadBusy(c) && pd2PlanTabOn(c); }
+/* THE PLAN TAB IS NEVER FIRST WHILE JAMBO READS BY HIMSELF (owner, 2 Dec 2026, reverses 1 Dec "a new contract opens on
+   Plan"): a new contract opens on his notes, being read; the Plan tab waits as an extra */
+function pd2PlanFirst(c){ if (window.READ_ON_ARRIVAL) return false; return !!c && pd2ReadOwed(c) && !pd2ReadBusy(c) && pd2PlanTabOn(c); }
 /* HaTi's usual questions for a kind of contract, when no plan of the same kind was kept before (no AI, both books) */
 const PD2_PLAN_USUAL = [['nda', /\b(?:nda|non[- ]?disclosure|confidential)/], ['supply', /supply|procure|purchas|raw material|vendor|supplier/],
   /* FREIGHT, TRANSPORT AND STORAGE ARE A SERVICE WE BUY (fix, 1 Dec 2026): "Freight & Distribution Agreement" read as
@@ -9330,14 +9334,19 @@ function pd2ReadAgainHtml(c, R){
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)) return '';
   const busy = typeof window.readOnceBusy === 'function' && window.readOnceBusy(c);
   /* grey WITH ITS REASON (a dead button never wears a live one's clothes; new-changes check G4) */
-  return `<button type="button" class="ui-link" data-pd2-read-again="${_pdE(c.id)}"${busy ? ` disabled aria-disabled="true" title="${_pdE(_pdT('bd_reading'))}"` : ''}>${_pdE(_pdT('dos_read_again'))}</button>`;
+  const off = busy ? ` disabled aria-disabled="true" title="${_pdE(_pdT('bd_reading'))}"` : '';
+  /* READ AGAIN READS; THE PLAN IS AN EXTRA (owner, 2 Dec 2026, reverses 1 Dec "Read again goes through the Plan tab"):
+     Read again reads at once, and a quieter "with a plan" opens the Plan tab to say what to look harder at */
+  return `<button type="button" class="ui-link" data-pd2-read-again="${_pdE(c.id)}"${off}>${_pdE(_pdT('dos_read_again'))}</button>`
+    + ((typeof pd2PlanMay === 'function' && pd2PlanMay(c)) ? ` · <button type="button" class="ui-link is-quiet" data-pd2-read-plan="${_pdE(c.id)}"${off}>${_pdE(_pdT('dos_read_again_plan'))}</button>` : '');
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._pd2RaWired){ document._pd2RaWired = true;
   document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pd2-read-again]') : null; if (!b || b.disabled) return;
     e.preventDefault(); const cc = typeof getContract === 'function' ? getContract(b.getAttribute('data-pd2-read-again')) : null;
     if (!cc) return;
-    /* THROUGH THE PLAN (owner, 1 Dec 2026): the Plan tab with its three presses; nothing is read from here */
-    pd2AgainOpen(cc.id); });
+    window.readOnce(cc, { again: true }); });
+  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pd2-read-plan]') : null; if (!b || b.disabled) return;
+    e.preventDefault(); pd2AgainOpen(b.getAttribute('data-pd2-read-plan')); });
 }
 function pd2DrawnFaceOf(c, D, R, focus, N){
   if (!c || pd2Sealed(c) || !['arrive', 'read', 'fill'].includes(focus)) return null;
@@ -12097,7 +12106,7 @@ function pd2FillPaint(c){
       ? `<select class="pd2-bl-in${cls}" data-pd2-bl="${E(k)}" aria-label="${E(lab[k])}"><option value="">${E(String(lab[k]).toLowerCase())}</option>${opt[k].map(o => `<option value="${E(o)}"${o === v ? ' selected' : ''}>${E(o)}</option>`).join('')}</select>`
       /* a date is typed as words (2027-03-01, 1 Mar 2027, 01/03/2027), read on Save (tplDateRead): the browser's own date box
          turned a typed 2027-03-01 into "202703-01-dd" */
-      : `<input type="text" class="pd2-bl-in${cls}${date ? ' is-date' : ''}" data-pd2-bl="${E(k)}" value="${E(v)}" placeholder="${E(date ? _pdT('pd2_fp_date_ph') : String(lab[k]).toLowerCase())}" aria-label="${E(lab[k])}" size="${date ? 12 : pd2FillSize(v, lab[k])}"${date ? ' inputmode="text" autocomplete="off"' : ''}>`;
+      : `<input type="text" class="pd2-bl-in${cls}${date ? ' is-date' : ''}" data-pd2-bl="${E(k)}" value="${E(v)}" placeholder="${E(date ? _pdT('pd2_fp_date_ph') : String(lab[k]).toLowerCase())}" aria-label="${E(lab[k])}"${pd2FilledFrom(c, k) ? ` title="${E(pd2FilledFrom(c, k))}"` : ''} size="${date ? 12 : pd2FillSize(v, lab[k])}"${date ? ' inputmode="text" autocomplete="off"' : ''}>`;
   });
   if (pd2FillSigOpen(c)) pd2FillSigPaint(c, cv);
   pg.classList.add('is-pd2-fill');
@@ -12185,11 +12194,25 @@ function pd2FillSigRepaint(c, i){
   pd2FillCount(c);
   try { pdGlanceRepaint(); } catch (_){}
 }
+/* WHERE THE FILLED BLANKS CAME FROM (brief 2 Dec 2026, Part C 1: "each showing its source"): the blanks the create filled
+   are named on the template form (form.from: 'request:<name>' or 'form'); the fill bar says how many and from whom, and
+   each box says it on its hover */
+function pd2FilledFrom(c, key){
+  const from = c && c.templateForm && c.templateForm.from; const w = from && from[key]; if (!w) return '';
+  return /^request:/.test(w) ? _pdT('pd2_from_req', { who: w.slice(8) }) : _pdT('pd2_from_form');
+}
+function pd2FilledFromSay(c){
+  const from = c && c.templateForm && c.templateForm.from; if (!from) return '';
+  const ws = Object.values(from), n = ws.length; if (!n) return '';
+  const req = ws.find(w => /^request:/.test(w));
+  return req ? _pdTn('pd2_from_req_n', n, { n, who: req.slice(8) }) : _pdTn('pd2_from_form_n', n, { n });
+}
 function pd2FillCount(c){
   if (!_pd2Fill) return;
   const W = _pd2Fill.walk, n = W.length, done = W.filter(pd2FillDone).length;
   const at = W.indexOf(_pd2Fill.cur), k = at >= 0 ? at + 1 : Math.min(n, done + 1);
-  const h = document.querySelector('[data-pd2-fh-m]'); if (h) h.textContent = n ? _pdT('pd2_fp_head', { k, n }) : _pdT('pd2_fp_head_none');
+  const h = document.querySelector('[data-pd2-fh-m]');
+  if (h){ const from = pd2FilledFromSay(c); h.textContent = (n ? _pdT('pd2_fp_head', { k, n }) : _pdT('pd2_fp_head_none')) + (from ? ' · ' + from : ''); }
   const f = document.querySelector('[data-pd2-ff-n]'); if (f) f.textContent = _pdT('pd2_fp_count', { k: done, n });
   const sv = document.querySelector('[data-pd2-fill-save]'); if (sv) sv.disabled = !pd2FillChanged(c);
   const stop = document.querySelector('[data-pd2-fill-discard]');
@@ -12782,7 +12805,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
 Object.assign(window, {
-  pdTplSync, dossierNegoStarted, pd2PreTextOf, pd2PreChecksHtml, pd2FoundSideHtml, pd2ReadSayKey, pd2AgainStamp, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+  pdTplSync, pd2FilledFrom, pd2FilledFromSay, dossierNegoStarted, pd2PreTextOf, pd2PreChecksHtml, pd2FoundSideHtml, pd2ReadSayKey, pd2AgainStamp, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });

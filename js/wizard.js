@@ -888,6 +888,16 @@ function naNewPaperGo(k,x){
   /* a door that names a paper (Our paper's "Make our own", tplnOursGo) lands on that paper in its start */
   openNewStandard({ start:k||'scratch', back, host, pick:(x&&x.pick)||null, said:(x&&x.said)||'', tab:(x&&x.tab)||null });
 }
+/* THE CURRENCY A SENTENCE SAID ITS AMOUNT IN, KEPT ON THE CONTRACT IT MADE (user testing, 2 Dec 2026: "KES 3.5 million"
+   was stored as SEK): the one writer, outside the New agreement pop-up, which itself mints and saves nothing (f345) */
+function contractCurrencySaid(id, cur){
+  const c=(typeof getContract==='function')?getContract(id):null; if(!c||!/^[A-Z]{3}$/.test(String(cur||''))) return false;
+  c.metadata=c.metadata||{}; c.metadata.confidence=c.metadata.confidence||{};
+  if(String(c.metadata.currency||'').toUpperCase()===cur) return false;
+  c.metadata.currency=cur; c.metadata.confidence.currency='high';
+  if(typeof persist==='function') persist(c);
+  return true;
+}
 function openNewAgreement(o){
   if(o===undefined) return openNewDoors();
   o=o||{};
@@ -1861,13 +1871,11 @@ function openNewAgreement(o){
     for(let n; (n=tw.nextNode());){ if(n.parentElement&&n.parentElement.closest('select,option,textarea')) continue;
       if(n.nodeValue.includes('('+home+')')) n.nodeValue=n.nodeValue.split('('+home+')').join('('+sentCur+')'); }
   }
+  /* the pop-up writes nothing itself (f345): the contract the door just made is handed to the one writer of a said
+     currency (contractCurrencySaid, below) */
   function naCurStamp(before){
     if(!sentCur||typeof state==='undefined'||!state||state.activeId===before) return;
-    const c=(typeof getContract==='function')?getContract(state.activeId):null; if(!c) return;
-    c.metadata=c.metadata||{}; c.metadata.confidence=c.metadata.confidence||{};
-    if(String(c.metadata.currency||'').toUpperCase()===sentCur) return;
-    c.metadata.currency=sentCur; c.metadata.confidence.currency='high';
-    if(typeof persist==='function') persist(c);
+    contractCurrencySaid(state.activeId, sentCur);
   }
   const createOurs=goCreate(()=>api.create());
   /* From scratch's Create (round 6): its own listener, before the sheet's one (which stays the one door to create) */
@@ -2217,4 +2225,4 @@ function naPickFromDraft(pick, prefill){
   return true;
 }
 
-Object.assign(window,{naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});
+Object.assign(window,{contractCurrencySaid,naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});

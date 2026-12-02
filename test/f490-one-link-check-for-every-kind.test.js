@@ -158,7 +158,7 @@ describe('f490 (3) every door asks it', () => {
       'and an adviser link is not asked a tick behind a fold its own purpose hides');
   });
   test('3b the round send and its four callers ask the kind they refresh', () => {
-    assert.match(CORE, /async function reshareToLastRecipient\(c, opts=\{\}\)\{[\s\S]{0,200}const no=linkRefusal\(c,\{ purpose:SHARE_PURPOSE\(opts\.purpose\)\|\|'negotiate' \}\);\s*if\(no\) throw new Error\(no\.why\);/);
+    assert.match(CORE, /async function reshareToLastRecipient\(c, opts=\{\}\)\{[\s\S]{0,700}const no=linkRefusal\(c,\{ purpose:SHARE_PURPOSE\(opts\.purpose\)\|\|'negotiate' \}\);\s*if\(no\) throw new Error\(no\.why\);/);
     const fn = /async function reshareToLastRecipient\(c, opts=\{\}\)\{[\s\S]*?const shares=/.exec(CORE)[0];
     assert.doesNotMatch(fn, /deskSendBlock|reviewGateMessage|reviewActorBlockMessage/, 'one question, not three of its own');
     assert.match(CORE, /function reviewSendBlock\(c, purpose\)\{[\s\S]{0,120}linkRefusal\(c,\{ purpose:purpose\|\|'negotiate' \}\)/,
