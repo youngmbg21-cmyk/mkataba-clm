@@ -263,11 +263,13 @@ const symbol = page => page.evaluate(() => {
     await page.evaluate(id => document.getElementById('pt-nego')._rlOpenEditor(id), ids[0]);
     const one = await until(page, s => !!document.querySelector(s), BOX, 4000);
     if (one){ await focus(); await page.keyboard.type(' Always.'); }
+    /* the message is read where it is said (toast), not from the page's text: this harness draws no toast root */
+    await page.evaluate(() => { window.__toasts = []; const t = window.toast; window.toast = function(m, k, o){ window.__toasts.push(String(m)); return t && t.apply(this, arguments); }; });
     await page.evaluate(id => document.getElementById('pt-nego')._rlOpenEditor(id), ids[ids.length - 1]);
-    await until(page, () => /Save or discard/i.test(document.body.textContent), null, 3000);
+    await until(page, () => (window.__toasts || []).some(m => /Save or discard/i.test(m)), null, 3000);
     const held = await page.evaluate(([a, b]) => ({ first: !!document.querySelector(`#pt-nego [data-nego-working="${a}"] .rl-inline-box`),
       second: !!document.querySelector(`#pt-nego [data-nego-working="${b}"] .rl-inline-box`),
-      said: /Save or discard/i.test(document.body.textContent) }), [ids[0], ids[ids.length - 1]]);
+      said: (window.__toasts || []).some(m => /Save or discard/i.test(m)) }), [ids[0], ids[ids.length - 1]]);
     await page.screenshot({ path: path.join(OUT, '05-save-first.png') });
     check('4a with words typed, another clause does not open, and it says why', one && held.first && !held.second && held.said, JSON.stringify(held));
     await press(page, '#pt-nego [data-rl-inline="discard"]');
