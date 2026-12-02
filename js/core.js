@@ -2445,10 +2445,13 @@ function renderAuth(mode){
       <p class="li-foot" style="text-align:center;font-size:var(--t-label);color:var(--color-neutral-600);margin:14px auto 0;line-height:1.6;max-width:52ch;">${o.foot&&REMOTE?o.foot:REMOTE?'Connected to your HaTi server — accounts and contracts are stored centrally.':'MVP demo — no data leaves this browser.'}</p>
     </div>
   </div>`;
+  /* THE BROWSER IS TOLD WHICH PASSWORD A BOX HOLDS (user testing, 2 Dec 2026, #2: Chrome filled a saved password into a
+     box asking for a new one): sign in = the current one; a new workspace or a reset = a new one */
+  const AUTO={ 'li-pass':'current-password', 'li-email':'username', 'su-pass':'new-password', 'su-email':'username', 'rs-pass':'new-password' };
   const input=(id,label,type='text',ph='')=>`
     <label style="display:block;margin-bottom:14px;">
       <span style="display:block;font-size:var(--t-meta);font-weight:var(--w-strong);color:var(--color-neutral-700);margin-bottom:5px;font-family:var(--font-heading);letter-spacing:.02em;">${label}</span>
-      <input id="${id}" type="${type}" placeholder="${ph}" style="width:100%;border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);font-family:var(--font-body);color:var(--color-text);outline:none;height:var(--field-h);padding:0 var(--field-pad-x);font-size:var(--field-size)"/></label>`;
+      <input id="${id}" type="${type}"${AUTO[id]?` autocomplete="${AUTO[id]}"`:''} placeholder="${ph}" style="width:100%;border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);font-family:var(--font-body);color:var(--color-text);outline:none;height:var(--field-h);padding:0 var(--field-pad-x);font-size:var(--field-size)"/></label>`;
   /* 20 Sep 2026: the heading face — --font-mono is JetBrains Mono now and is
      for DATA (ids, dates, counts, money), never a title or a caption. */
   const H1='font-family:var(--font-title);font-weight:var(--w-title-serif);font-size:22px;letter-spacing:-0.005em;color:var(--color-text);margin:0;';
@@ -2557,7 +2560,7 @@ function renderAuth(mode){
     root.innerHTML = shell(`
       <h1 style="${H1}">${i18t('co_set_new_password')}</h1>
       <p style="${SUB}">${i18t('co_choose_new_password')}</p>
-      ${input('rs-pass','New password','password','Min 8 characters')}
+      ${input('rs-pass',i18t('co_new_password_min'),'password',i18t('co_ph_min8'))}
       <button id="rs-go" class="ui-btn ui-btn-primary" style="${PBTN}">${i18t('co_save_new_password')}</button>
       <p id="rs-err" class="hidden" style="text-align:center;font-size:var(--t-meta);color:var(--st-ruby-dot);margin-top:var(--s-3);"></p>`);
     document.getElementById('rs-go').addEventListener('click',async()=>{
@@ -2565,7 +2568,8 @@ function renderAuth(mode){
       if(pass.length<8){ toast(i18t('co_password_min8'),'err'); return; }
       try{
         await api('password/reset','POST',{ token, password:pass });
-        toast(i18t('co_password_updated'));
+        /* a bare toast prints nothing (TOAST_KINDS): the kind is said */
+        toast(i18t('co_password_updated'),'ok');
         location.hash=''; renderAuth('login');
       }catch(e){ const el=document.getElementById('rs-err'); el.textContent=e.message; el.classList.remove('hidden'); }
     });
@@ -2702,9 +2706,9 @@ function renderMustChangePassword(){
         <h1 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:20px;color:var(--color-text);margin:0 0 6px;">${i18t('co_choose_own_password')}</h1>
         <p style="font-size:var(--t-body);color:var(--color-neutral-700);margin:0 0 var(--s-4);line-height:1.55;">${i18t('co_temp_password_body')}</p>
         ${held?`<p style="font-size:var(--t-meta);color:var(--color-neutral-700);margin:0 0 var(--s-3)">${esc(i18t('co_signed_in_temp',{ email:(REMOTE&&REMOTE.me&&REMOTE.me.email)||'' }))}</p>`
-          :`<input id="cp-current" type="password" placeholder="${i18t('co_temporary_password')}" style="${F}"/>`}
-        <input id="cp-new" type="password" placeholder="${i18t('co_new_password_min')}" style="${F}"/>
-        <input id="cp-again" type="password" placeholder="${i18t('co_repeat_password')}" style="${F}"/>
+          :`<input id="cp-current" type="password" autocomplete="current-password" placeholder="${i18t('co_temporary_password')}" style="${F}"/>`}
+        <input id="cp-new" type="password" autocomplete="new-password" placeholder="${i18t('co_new_password_min')}" style="${F}"/>
+        <input id="cp-again" type="password" autocomplete="new-password" placeholder="${i18t('co_repeat_password')}" style="${F}"/>
         <button id="cp-go" class="ui-btn ui-btn-lg ui-btn-primary" style="width:100%">${i18t('co_set_my_password')}</button>
         <p id="cp-err" class="hidden" style="text-align:center;font-size:var(--t-meta);color:var(--st-ruby-dot);margin-top:var(--s-3);"></p>
       </div></div>`;

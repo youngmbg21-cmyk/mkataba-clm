@@ -19398,6 +19398,13 @@
   /* OUR SIDE, the read's first line (pd2FoundSideHtml): quiet words, its door a green link */
   html.lg-new #ig-dock .pd2-fd-side{margin:0;font-size:var(--t-meta);line-height:1.45;color:var(--color-neutral-600);min-width:0;overflow-wrap:anywhere}
   html.lg-new #ig-dock .pd2-fd-side.is-none{color:var(--st-amber-fg)}
+  /* WHICH ONE IS YOU (2 Dec 2026): the parties as one row of small buttons, wrapping inside the panel, never wider than it */
+  html.lg-new :is(#ig-dock, #pd-body, .pd2-plan) .pd2-us{margin:var(--s-2) 0;min-width:0}
+  html.lg-new :is(#ig-dock, #pd-body, .pd2-plan) .pd2-us-h{margin:0 0 6px;font-size:var(--t-meta);font-weight:var(--w-strong);color:var(--color-text)}
+  html.lg-new :is(#ig-dock, #pd-body, .pd2-plan) .pd2-us-b{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+  html.lg-new :is(#ig-dock, #pd-body, .pd2-plan) .pd2-us-b .ui-btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.lg-new :is(#ig-dock, #pd-body, .pd2-plan) .pd2-us-r{color:var(--color-neutral-600);font-weight:var(--w-body,400)}
+  html.lg-new :is(#ig-dock, #pd-body, .pd2-plan) .pd2-us-s{margin:6px 0 0;font-size:var(--t-label);color:var(--color-neutral-600)}
   html.lg-new #ig-dock .pd2-fd-bar{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden}
   html.lg-new #ig-dock .pd2-fd-bar i{display:block;min-width:4px;transform-origin:left center}
   html.lg-new #ig-dock .pd2-fd-bar i.is-need,html.lg-new #ig-dock .pd2-fd-lgd .is-need i{background:var(--st-amber-dot)}

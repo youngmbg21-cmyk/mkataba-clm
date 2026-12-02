@@ -2260,6 +2260,8 @@ async function stResendInvite(id, btn){
     if(r&&r.emailSent) toast(i18t('st_resend_sent',{name:stNameOf(u)}),'ok');
     else if(r&&(r.outbox||r.emailConfigured===false)) toast(i18t('st_resend_outbox',{name:stNameOf(u)}),'warn');
     else toast(i18t('st_resend_refused',{why:(r&&r.emailError)||''}),'err');
+    /* the mail did not go: the fresh link, once, to hand over another way */
+    if(r&&r.inviteLink) stInviteLinkShow(stNameOf(u), r.inviteLink);
     stSyncAttention();
   }catch(e){ toast(e.message,'err'); }
   finally{ if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent=was; } }
@@ -5220,13 +5222,17 @@ function stSigningWire(u){
   const paint=()=>{
     if(box&&none) box.disabled=!!none.checked;
     const raw=stSigningRead();
-    const shown={ ...u, signCap: raw===undefined||Number.isNaN(raw) ? u.signCap : raw };
+    /* THE ROLE AS PICKED, not as the sheet was opened with (user testing, 2 Dec 2026, #7: "This person is a Viewer and
+       does not sign" while Editor was chosen on a new member) */
+    const picked=(document.querySelector('input[name="tm-role-r"]:checked')||{}).value;
+    const shown={ ...u, role: picked||u.role, signCap: raw===undefined||Number.isNaN(raw) ? u.signCap : raw };
     if(typeof signCapSentence==='function')
       says.textContent=signCapSentence(shown, signCapOf(shown),
         (typeof signCapEnforced==='function')&&signCapEnforced());
   };
   none?.addEventListener('change',paint);
   box?.addEventListener('input',paint);
+  document.querySelectorAll('input[name="tm-role-r"]').forEach(r=>r.addEventListener('change',paint));
   paint();
 }
 
@@ -5837,7 +5843,7 @@ function settingsPersonDrawer(idOrNew){
   const FLD_NEED=new Set(['tm-name','tm-email']);
   const fld=(id,label,note,type,value)=>`<label style="display:block;margin-bottom:10px">
       <span style="${window.RV_LBL||''}">${esc(label)}</span>
-      <input id="${id}" type="${type||'text'}" value="${PB_ATTR(value||'')}"${FLD_HINT[id]?` placeholder="${PB_ATTR(i18t(FLD_HINT[id]))}"`:''}${FLD_NEED.has(id)?` data-need="1"${String(value||'').trim()?'':' class="need-empty"'}`:''} style="${window.RV_FLD||ST_INPUT}"/>
+      <input id="${id}" type="${type||'text'}"${(id==='tm-email'||id==='tm-name'||id==='tm-title')?' autocomplete="off" data-lpignore="true" data-1p-ignore="true"':''} value="${PB_ATTR(value||'')}"${FLD_HINT[id]?` placeholder="${PB_ATTR(i18t(FLD_HINT[id]))}"`:''}${FLD_NEED.has(id)?` data-need="1"${String(value||'').trim()?'':' class="need-empty"'}`:''} style="${window.RV_FLD||ST_INPUT}"/>
       ${note?`<span class="st-note">${esc(note)}</span>`:''}</label>`;
   /* RESET PASSWORD · REMOVE, UNDER THE NAME (owner's pick, 25 Nov 2026: "Top, under their name"): an admin's two acts on
      a colleague's account, always in sight; Remove moved up from the sheet's foot. Not on yourself, not on a new person;
@@ -5850,9 +5856,11 @@ function settingsPersonDrawer(idOrNew){
     ${sec(1,i18t('st_sec_who'),
       `<div class="st-row2">${fld('tm-name',i18t('st_f_name'),'','text',u.name)}${fld('tm-title',i18t('st_f_title'),'','text',u.title).replace('<input ','<input title="'+PB_ATTR(i18t('st_f_title_note'))+'" ')}</div>`
       +fld('tm-email',i18t('st_f_email'),'','email',u.email)
-      +(isNew?`<label style="display:block;margin-bottom:var(--s-1)">
+      /* NO TEMPORARY PASSWORD WITH A SERVER (owner's pick "Invite link only", 2 Dec 2026): the welcome carries a link where
+         they set their own; the box stays only where there is no server to send one (the single-machine demo) */
+      +(isNew&&!(typeof API_MODE==='function'&&API_MODE())?`<label style="display:block;margin-bottom:var(--s-1)">
           <span style="${window.RV_LBL||''}">${esc(i18t('st_f_temp_pass'))}</span>
-          <input id="tm-pass" type="password" data-need="1" class="need-empty" placeholder="${PB_ATTR(i18t('hint_temp_pass'))}" style="${window.RV_FLD||ST_INPUT}"/>
+          <input id="tm-pass" type="password" autocomplete="new-password" data-need="1" class="need-empty" placeholder="${PB_ATTR(i18t('hint_temp_pass'))}" style="${window.RV_FLD||ST_INPUT}"/>
           <span class="st-note">${esc(i18t('st_f_temp_pass_note'))}</span></label>`:'')
       +(''/* ---- THE LOST-PHONE RESCUE (W2-5a) ----
              The server grant has existed since WO-6 (PATCH clearTwoStep,
@@ -6069,7 +6077,7 @@ async function settingsSavePerson(existing){
   const missing=[];
   if(!name) missing.push(i18t('st_f_name'));
   if(!validEmail(email)) missing.push(i18t('st_f_email'));
-  if(isNew && pass.length<8) missing.push(i18t('st_f_temp_pass'));
+  if(isNew && !API_MODE() && pass.length<8) missing.push(i18t('st_f_temp_pass'));
   if(missing.length){ stDrawerRefuse(i18tn('st_missing',missing.length,{what:missing.join(', ')})); return; }
   if(typeof cap==='number' && Number.isNaN(cap)){ stDrawerRefuse(i18t('sc_bad_number')); return; }
   if(signFolders===false){ stDrawerRefuse(i18t('set_pick_one_stream')); return; }
@@ -6110,7 +6118,7 @@ async function settingsSavePerson(existing){
   if(isNew){
     let newId=null, mailed=null;
     if(API_MODE()){
-      try{ const r=await api('users','POST',{ name, email, role, title, password:pass });
+      try{ const r=await api('users','POST',{ name, email, role, title });
         REMOTE.users=[...REMOTE.users, r.user]; newId=r.user&&r.user.id; mailed=r;
       }catch(e){ stDrawerRefuse(e.message); return; }
     } else {
@@ -6165,7 +6173,10 @@ async function settingsSavePerson(existing){
       : (mailed && mailed.emailSent) ? 'set_t_invite_sent'
       : (mailed && mailed.outbox) ? 'set_t_invite_outbox' : 'set_t_invite_failed';
     toast(i18t('set_t_added_as',{name,role:roleName(role)})+i18t(inviteSaid), inviteSaid==='set_t_invite_sent'?'ok':'warn');
-    stDrawerClose(); renderTeam(); return;
+    stDrawerClose(); renderTeam();
+    /* the mail did not go: the link, ONCE, with Copy, for the admin to hand over another way */
+    if(mailed && mailed.inviteLink) stInviteLinkShow(name, mailed.inviteLink);
+    return;
   }
 
   /* ---- EDITING ----
@@ -6324,6 +6335,21 @@ function pwSuggest(n){
   n=n||12; const a=new Uint32Array(n);
   try{ crypto.getRandomValues(a); }catch(_){ for(let i=0;i<n;i++) a[i]=Math.floor(Math.random()*1e9); }
   let out=''; for(let i=0;i<n;i++) out+=PW_SUGGEST_ABC[a[i]%PW_SUGGEST_ABC.length]; return out;
+}
+/* THE INVITE LINK, SHOWN ONCE (owner's pick "Invite link only", 2 Dec 2026): where the welcome did not go, the admin is
+   given the link — the reset password's own shown-once sheet, its Copy — to hand to the person another way */
+function stInviteLinkShow(who, link){
+  if(typeof lgpOpen!=='function'||!link) return;
+  const form=lgpOpen({ title:i18t('st_inv_t',{who}), sub:i18t('st_inv_s',{who}),
+    html:`<div class="st-pw-temp"><code class="st-pw-code" style="word-break:break-all">${esc(link)}</code><button type="button" class="ui-btn ui-btn-sm" data-st-inv-copy>${esc(i18t('st_pw_copy'))}</button></div>`
+      +`<p class="st-pw-say">${esc(i18t('st_inv_how',{who}))}</p>`,
+    primary:{ label:i18t('st_pw_ok') }, noCancel:true, focus:false });
+  if(!form) return;
+  form.addEventListener('submit',e=>{ e.preventDefault(); if(typeof closeModal==='function') closeModal(); });
+  form.querySelector('[data-st-inv-copy]')?.addEventListener('click',async ev=>{
+    const b=ev.currentTarget;
+    try{ await navigator.clipboard.writeText(link); b.textContent=i18t('st_pw_copied'); }catch(_){ toast(i18t('st_inv_copy_failed'),'warn'); }
+  });
 }
 function settingsResetPassword(u){
   if(!u||!u.id) return;

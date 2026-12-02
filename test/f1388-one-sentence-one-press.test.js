@@ -119,7 +119,8 @@ describe('f1388 (4) owed boxes amber, every box a hint', () => {
     assert.match(R('js/participants.js'), /id: 'pc-name'[^\n]*needAny: 'pc'/);
     assert.match(R('js/participants.js'), /id: 'pc-email'[^\n]*needAny: 'pc'/);
     assert.match(R('js/views/settings.js'), /const FLD_NEED=new Set\(\['tm-name','tm-email'\]\);/);
-    assert.match(R('js/views/settings.js'), /<input id="tm-pass" type="password" data-need="1" class="need-empty"/);
+    /* RE-POINTED 2 Dec 2026 (#2: the browser told it is a new password) */
+    assert.match(R('js/views/settings.js'), /<input id="tm-pass" type="password" autocomplete="new-password" data-need="1" class="need-empty"/);
     assert.match(PD, /data-kt="effDate" value="" data-ph="\$\{E\(_pdT\('hint_eff_date'\)\)\}"/);
     assert.match(strip(fnBody(CMP, 'lgpRowHtml')), /data-need="1"\$\{r\.needAny \?/);
   });

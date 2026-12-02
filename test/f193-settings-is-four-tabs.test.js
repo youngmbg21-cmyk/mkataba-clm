@@ -117,8 +117,9 @@ function stage(opts = {}) {
    thing that must exist once it is open. */
 const OLD_PAGE = [
   // ---- the members card ----
-  { name: 'add a member (name/email/title/role/temp password)', where: 'people', person: 'new',
-    has: ['tm-name', 'tm-email', 'tm-title', 'tm-role', 'tm-pass'] },
+  /* RE-POINTED 2 Dec 2026 (owner's pick "Invite link only"): no temporary password box with a server — the welcome carries a link */
+  { name: 'add a member (name/email/title/role; a link to set their own password)', where: 'people', person: 'new',
+    has: ['tm-name', 'tm-email', 'tm-title', 'tm-role'] },
   { name: 'the folder-access answer on a new member', where: 'people', person: 'new',
     has: ['tm-access', 'tm-access-list'] },
   { name: 'edit a member\'s job title', where: 'people', person: 'u_two', has: ['tm-title'] },
@@ -461,8 +462,9 @@ describe('f193 — the People tab', () => {
     const editIds = [...$('st-dbody').querySelectorAll('[id]')].map(e => e.id).filter(x => x.startsWith('tm-'));
     for (const id of ['tm-name', 'tm-email', 'tm-title', 'tm-role', 'tm-access'])
       assert.ok(addIds.includes(id) && editIds.includes(id), `${id} is in both`);
-    assert.ok(addIds.includes('tm-pass') && !editIds.includes('tm-pass'),
-      'the temporary password belongs to creation only');
+    /* RE-POINTED 2 Dec 2026 (owner's pick "Invite link only"): with a server, no temporary password box at all */
+    assert.ok(!addIds.includes('tm-pass') && !editIds.includes('tm-pass'),
+      'no temporary password: the invite carries a link where they set their own');
   });
 
   test('you cannot change your own role, and the drawer says so instead of just refusing', () => {
@@ -490,12 +492,12 @@ describe('f193 — the People tab', () => {
   test('saving refuses in one sentence naming every missing field', async () => {
     const { sb, $ } = stage();
     sb.settingsPersonDrawer('new');
-    $('tm-name').value = ''; $('tm-email').value = 'not-an-email'; $('tm-pass').value = 'short';
+    $('tm-name').value = ''; $('tm-email').value = 'not-an-email';
     await sb.settingsSavePerson(null);
     await new Promise(r => setImmediate(r));
     const said = $('st-drawer-refusal').textContent;
     assert.equal($('st-drawer-refusal').hasAttribute('hidden'), false, 'it refused where the reader is looking');
-    for (const w of [S.st_f_name, S.st_f_email, S.st_f_temp_pass])
+    for (const w of [S.st_f_name, S.st_f_email])
       assert.ok(said.includes(w), `"${w}" is named in the refusal`);
     assert.equal(sb.REMOTE.users.length, 2, 'and nobody was created');
   });

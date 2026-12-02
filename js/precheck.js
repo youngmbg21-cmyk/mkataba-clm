@@ -45,22 +45,43 @@ const _pcLines = text => String(text || '').split(/\r\n|\r|\n/);
 const _pcCut = (s, n) => { const a = Array.from(String(s || '')); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); };
 
 /* the paper's own clause numbers, in runs (a restart at 1 starts a new run); gaps are read in the longest run */
+/* AN ARTICLE NUMBERED IN ROMAN IS READ TOO (user testing, 2 Dec 2026, #16: RL-001 went from Article IV to Article X and
+   nothing was said): "ARTICLE IV", "Article IV — Term", "Section XII." A heading NAMED as an article, section or clause
+   is one list however far it jumps (up to PRECHECK_GAP_LABELLED), so a run of several missing is said whole. */
+const _pcRomanHead = /^\s*(?:[Cc]lause|[Ss]ection|[Aa]rticle|CLAUSE|SECTION|ARTICLE)\s+([IVXLC]{1,7})(?=\s*$|\s*[.:\-–—]|\s+[A-ZÅÄÖ])/;
+const _pcLabelled = /^\s*(?:[Cc]lause|[Ss]ection|[Aa]rticle|[Kk]lausul|[Pp]unkt|CLAUSE|SECTION|ARTICLE|KLAUSUL|PUNKT|§)\s*\d/;
+const PRECHECK_GAP_LABELLED = 8;
+function _pcRoman(r){
+  const V = { I: 1, V: 5, X: 10, L: 50, C: 100 }; let n = 0;
+  for (let i = 0; i < r.length; i++){ const a = V[r[i]], b = V[r[i + 1]] || 0; if (!a) return 0; n += a < b ? -a : a; }
+  return n;
+}
+function _pcToRoman(n){
+  const T = [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let out = '';
+  for (const [v, w] of T) while (n >= v){ out += w; n -= v; }
+  return out;
+}
 function precheckGaps(text){
   const runs = [[]];
   for (const line of _pcLines(text)){
-    const m = line.match(_pcNum); if (!m) continue;
-    const n = Number(m[1] || m[2]); if (!(n >= 1)) continue;
-    const cur = runs[runs.length - 1];
-    if (n === 1 && cur.length) { runs.push([1]); continue; }
-    if (cur.length && n <= cur[cur.length - 1]) continue;
-    cur.push(n);
+    const r = line.match(_pcRomanHead);
+    const m = r ? null : line.match(_pcNum);
+    if (!r && !m) continue;
+    const n = r ? _pcRoman(r[1]) : Number(m[1] || m[2]); if (!(n >= 1)) continue;
+    const item = { n, roman: !!r, labelled: !!r || _pcLabelled.test(line) };
+    let cur = runs[runs.length - 1];
+    /* a roman list and a digit list are two lists */
+    if (cur.length && cur[0].roman !== item.roman){ runs.push([]); cur = runs[runs.length - 1]; }
+    if (n === 1 && cur.length) { runs.push([item]); continue; }
+    if (cur.length && n <= cur[cur.length - 1].n) continue;
+    cur.push(item);
   }
-  const nums = runs.reduce((a, r) => r.length > a.length ? r : a, []);
-  if (nums.length < 3) return [];
-  const out = [];
-  for (let i = 1; i < nums.length; i++){
-    const a = nums[i - 1], b = nums[i];
-    if (b - a > 1 && b - a <= PRECHECK_GAP_MAX + 1) for (let k = a + 1; k < b; k++) out.push({ k: 'gap', n: String(k), between: [String(a), String(b)] });
+  const best = runs.reduce((a, r) => r.length > a.length ? r : a, []);
+  if (best.length < 3) return [];
+  const out = [], say = (it, k) => it.roman ? _pcToRoman(k) : String(k);
+  for (let i = 1; i < best.length; i++){
+    const a = best[i - 1], b = best[i], gap = b.n - a.n, max = (a.labelled && b.labelled) ? PRECHECK_GAP_LABELLED : PRECHECK_GAP_MAX;
+    if (gap > 1 && gap <= max + 1) for (let k = a.n + 1; k < b.n; k++) out.push({ k: 'gap', n: say(b, k), between: [say(a, a.n), say(b, b.n)] });
   }
   return out;
 }

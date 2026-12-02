@@ -8636,6 +8636,47 @@ const PD2_FD_ROWS = 3;
 /* OUR SIDE, SAID AT THE TOP OF THE REVIEW (owner's pick, 1 Dec 2026): the side this read was read as (c.breakdown.role,
    the record's ourSideOf when it ran) — none on record is said, with its one door (Who pays whom, on Key terms); a side
    set since the read is said, so the reader knows to read again. One quiet line under the head, never a band. */
+/* WHICH ONE IS YOU? (owner's pick "Jambo asks on upload", 2 Dec 2026; user testing #13) — the parties the paper's own
+   opening names, one press each; a name this book already holds as ours comes first, said so. Drawn only while the
+   record has no side, for someone who may act on it, on a paper that names two or more parties. Pressing writes the
+   record (pd2WhoIsUsSet); nothing is written by drawing. */
+function pd2WhoIsUsHtml(c){
+  if (!c || typeof paperPartiesOf !== 'function' || (typeof mayActOn === 'function' && !mayActOn(c))) return '';
+  if (typeof negoWordingFrozen === 'function' && (() => { try { return negoWordingFrozen(c); } catch (_){ return false; } })() && c.party) return '';
+  const now = (typeof ourSideOf === 'function') ? ourSideOf(c) : null; if (now && (now.pays || now.nda)) return '';
+  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ P = []; }
+  if (P.length < 2) return '';
+  const known = (typeof ourNamesKnown === 'function') ? ourNamesKnown() : new Set();
+  const order = P.map((p, i) => ({ p, i, k: known.has(p.name.toLowerCase()) })).sort((a, b) => Number(b.k) - Number(a.k) || a.i - b.i);
+  const E = _pdE, T = _pdT;
+  return `<div class="pd2-us" data-pd2-us="${E(c.id)}"><p class="pd2-us-h">${E(T('pd2_us_q'))}</p><div class="pd2-us-b">${order.map(x =>
+    `<button type="button" class="ui-btn ui-btn-sm" data-pd2-us-pick="${x.i}">${E(x.p.name)}${x.p.role ? ` <span class="pd2-us-r">${E(x.p.role)}</span>` : ''}</button>`).join('')}</div>`
+    + `${order.some(x => x.k) ? `<p class="pd2-us-s">${E(T('pd2_us_known'))}</p>` : ''}</div>`;
+}
+/* the answer: OUR company on this agreement (c.party), the other side's name where none is set, and Who pays whom from
+   the other party's role in the paper — the Key terms box's own write (metadata.category, high, a trail line) */
+function pd2WhoIsUsSet(id, i){
+  const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return false;
+  if (typeof mayActOn === 'function' && !mayActOn(c)){ if (typeof toast === 'function') toast(_pdT('viewer_reads_only'), 'warn'); return false; }
+  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ P = []; }
+  const us = P[Number(i)]; if (!us) return false;
+  const them = P.filter((p, j) => j !== Number(i));
+  c.party = us.name;
+  if (!String(c.counterparty || '').trim() || String(c.counterparty).trim().toLowerCase() === us.name.toLowerCase()) c.counterparty = them[0] ? them[0].name : c.counterparty;
+  const side = them.length && typeof sideOfTheirRole === 'function' ? sideOfTheirRole(them[0].role) : '';
+  c.metadata = c.metadata || {}; c.metadata.confidence = c.metadata.confidence || {};
+  if (side){ c.metadata.category = side; c.metadata.confidence.category = 'high'; }
+  c.lastAction = (typeof todayStr === 'function') ? todayStr() : c.lastAction;
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (they are our ${side})` : ''}`);
+  if (typeof persist === 'function') persist(c);
+  if (typeof toast === 'function') toast(_pdT(side ? 'pd2_us_done_side' : 'pd2_us_done', { name: us.name }), 'ok');
+  try { if (typeof pdGlanceRepaint === 'function') pdGlanceRepaint(); } catch (_){ /* redrawn on the next paint */ }
+  try { if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){ /* redrawn on the next paint */ }
+  return true;
+}
+if (typeof document !== 'undefined' && !document._pd2UsWired){ document._pd2UsWired = true;
+  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pd2-us-pick]') : null; if (!b) return;
+    const w = b.closest('[data-pd2-us]'); if (!w) return; e.preventDefault(); pd2WhoIsUsSet(w.getAttribute('data-pd2-us'), b.getAttribute('data-pd2-us-pick')); }); }
 function pd2FoundSideHtml(c){
   const E = _pdE, bd = c && c.breakdown, was = bd && bd.role, now = (typeof ourSideOf === 'function') ? ourSideOf(c) : null;
   if (!bd || !bd.ok) return '';
@@ -8643,7 +8684,7 @@ function pd2FoundSideHtml(c){
   const may = typeof mayActOn !== 'function' || mayActOn(c);
   const nda = typeof bsIsNda === 'function' && (() => { try { return !!bsIsNda(c); } catch (_){ return false; } })();
   const door = may ? ` <button type="button" class="ui-link" data-pd2-side-go="${nda ? 'nda' : 'pays'}">${E(_pdT('pd2_fd_side_set'))} ›</button>` : '';
-  if (!said) return `<p class="pd2-fd-side is-none">${E(_pdT('pd2_fd_side_none'))}${(now && (now.pays || now.nda)) ? ' ' + E(_pdT('pd2_fd_side_moved')) : door}</p>`;
+  if (!said) return `<p class="pd2-fd-side is-none">${E(_pdT('pd2_fd_side_none'))}${(now && (now.pays || now.nda)) ? ' ' + E(_pdT('pd2_fd_side_moved')) : door}</p>${pd2WhoIsUsHtml(c)}`;
   return `<p class="pd2-fd-side">${E(_pdT('pd2_fd_side', { side: said }))}${now && was && !(typeof ourSideSame === 'function' && ourSideSame(was, now)) ? ' ' + E(_pdT('pd2_fd_side_moved')) : ''}</p>`;
 }
 function pd2FoundHtml(c, D){
@@ -9078,7 +9119,8 @@ function pd2PlanBeforeHtml(c){
   const list = sug ? `<p class="pd2-ro-lbl">${E(sug.say)}</p><div class="pd2-ro-plan">${sug.items.map((t, i) => `<div class="pd2-ro-pl"><i>${i + 1}</i><span>${E(t)}</span></div>`).join('')}</div>` : '';
   const acts = may ? `<div class="pd2-plan-acts pd2-ro-acts">${sug ? `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-usesug>${E(T('pd2_ro_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open="sug">${E(T('pd2_ro_change'))}</button>`
     : `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-open>${E(T('pd2_plan_open'))}</button>`}<button type="button" class="ui-link" data-pd2-plan-read>${E(T('pd2_plan_noplan'))}</button></div>` : '';
-  return `<div class="pd2-plan is-before" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_ro_before_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ro_before_s'))}</p>${pd2PreChecksHtml(c)}${list}${acts}`
+  /* WHICH ONE IS YOU, BEFORE THE FIRST READ (owner's pick, 2 Dec 2026): the read is then made from our side */
+  return `<div class="pd2-plan is-before" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_ro_before_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ro_before_s'))}</p>${pd2WhoIsUsHtml(c)}${pd2PreChecksHtml(c)}${list}${acts}`
     + `<p class="pd2-plan-sub">${E(T('pd2_ro_nothing_yet'))}</p></div>`;
 }
 /* the one read moved: the Plan tab and the Dossier redrawn where this contract is on screen; when it lands, the notes
@@ -9109,7 +9151,9 @@ function pd2PlanTabHtml(c){
   const readBtn = (word, prim) => may ? `<button type="button" class="ui-btn${prim ? ' ui-btn-primary' : ''} pd2-plan-go" data-pd2-plan-read${busy ? ' disabled' : ''}>${E(T(word))}</button>` : '';
   if (!items.length){
     const offer = may ? pd2PlanOffer(c) : null;
-    return `<div class="pd2-plan" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_plan_none_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_plan_none_s'))}</p>
+    /* THE PAPER'S OWN CHECKS ON EVERY PLAN TAB (user testing, 2 Dec 2026, #16: an older upload, read before the checks
+       were built, never had RL-001's jump from Article IV to X said) — the same block the first read shows */
+    return `<div class="pd2-plan" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_plan_none_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_plan_none_s'))}</p>${pd2PreChecksHtml(c)}
       ${offer ? `<p class="pd2-plan-offer">${E(T('pd2_plan_offer', { ref: (typeof contractRef === 'function') ? contractRef(offer.from) : offer.from.id, n: offer.items.length }))}</p>` : ''}
       ${may ? `<div class="pd2-plan-acts"><button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-open>${E(T('pd2_plan_open'))}</button>${readBtn('pd2_plan_noplan', false).replace('ui-btn pd2-plan-go', 'ui-link pd2-plan-go')}</div>` : ''}</div>`;
   }
@@ -9126,7 +9170,7 @@ function pd2PlanTabHtml(c){
   const act = !may ? '' : (!A.read ? readBtn('pd2_plan_read', true) : !A.same ? readBtn('pd2_plan_read_again', true) : '')
     + `<button type="button" class="ui-link" data-pd2-plan-open>${E(T('pd2_plan_change'))}</button>`;
   const say = busy ? (typeof busyHtml === 'function' ? busyHtml(T('bd_reading')) : E(T('bd_reading'))) : (A.read && !A.same ? E(T('pd2_plan_changed')) : '');
-  return `<div class="pd2-plan" data-pd2-plan="${A.read ? (A.same ? 'read' : 'changed') : 'set'}"><p class="pd2-next">${E(head)}</p>${ask ? `<p class="pd2-plan-sub">${E(T('pd2_plan_you_asked', { ask }))}</p>` : ''}
+  return `<div class="pd2-plan" data-pd2-plan="${A.read ? (A.same ? 'read' : 'changed') : 'set'}"><p class="pd2-next">${E(head)}</p>${ask ? `<p class="pd2-plan-sub">${E(T('pd2_plan_you_asked', { ask }))}</p>` : ''}${pd2PreChecksHtml(c)}
     <div class="pd2-plan-acts">${act}</div>${say ? `<p class="pd2-plan-sub">${say}</p>` : ''}
     <section class="pd2-fd is-plan"><div class="pd2-fd-h"><b>${E(T('pd2_plan_list_h'))}</b><span>${E(_pdTn('pd2_plan_n', items.length, { n: items.length }))}</span></div>${A.items.map(row).join('')}</section>
     <p class="pd2-plan-sub">${E(T('pd2_plan_also'))}</p></div>`;
@@ -12770,7 +12814,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 Object.assign(window, { pd2LegendPaint, pdEdTabOn, pdEdTabBtnHtml, pdEdTabsHtml, pdEdPointOf, pdEdOpen, pdEdTabLeave, pdArriveNote, pdMidArriving, pdArriveEnd, pdMidFrom, pdMidVeil, CV_LAND_MS });
 Object.assign(window, { pd2DutiesCardOf, pd2DutiesCardHtml, pd2StandsOpen, pd2StandsUp, pd2DealCardHtml, pd2DealPageHtml, pd2DealFaceHtml, pd2DutyAnswer, pd2HistUp, pd2HistOpen, pd2PayUp, pd2PayOpen, pd2BriefOpen, pd2BriefUp, pd2BriefGo, pd2BriefRepaint, pd2BriefNoneHtml, pd2StdGo, pd2StdNotes, pd2ObGo, pdObOpenRow, pd2BriefHtml, pd2BriefRead, pd2RestsOn, pd2Sentences, pd2BriefReaders });
 Object.assign(window, { pd2ReadLinePlay, pd2PointKind, pd2PlanOpen, pd2PlanItems, pd2PlanTabOn, pd2PlanAnswers, pd2Sealed, pd2AmendCardOf, pd2FactRowLs, pd2FamCardHtml, pd2StepsHtml, pd2CardFiveHtml, pd2CardWho, pd2FormAskTakes, pd2FormAsk, pd2FormQuoteOf, PD2_FM_QUOTE_MAX, pd2FormPut, pd2FormBySlot, pd2FormFaceHtml, pd2FormChipsPaint, pd2On, pd2Html, pd2HistFaceHtml, PD2_HK_TONE, pd2Facts, pd2SectionOf, pd2Clauses, dossierNextOf, pd2Notes, pd2NotesPaint, pd2NotesOff, pd2SheetPre, pd2RoadOf, pd2RoadWarm, pd2WaitOf, pd2WaitCardHtml, pd2RoadHtml, pd2RoadGo, pd2RoadPaper, pd2RoadCardHtml, pd2RoadReadHtml, PD2_RD_QUOTES });
-Object.assign(window, { pdMidKeyNow, pdMidFromClear, pd2NegoSpacesPaint, pd2NegoSpacesClear, PD2_NB_OPEN, pd2PointRedlineOf, pdObRenewQuoteHtml, pd2ClausePoints, pd2Groups, pd2GroupHtml, pd2GroupsPlace, pd2NotesHiddenGet, pd2NotesHiddenSet, pd2NotesTgHtml, pd2NotesTgSolo, PD2_NOTES_HIDDEN_KEY, pd2RedAnswers, pd2RedStdAnswers, pd2RedBlocks, pd2RedGroupHtml, pd2RedChipsHtml, pd2RedAskHtml, pd2RedFloor, pd2OpenInClauses, PD2_FOLD_DRIFT, pdFormHtml, pdFormRows, pdFormSheetRows, pdFormOpen, pdFormClose, pdFormShows, pdFormSave, pdFormDoorRowHtml, pdMidCrumbHtml, pdActsToggle, PD_ACTS_SHORT, pdActsShortHtml, pdActsPopOpen, pdActsPopClose, pdActsFold, PD_ACTS_TRIES, pdPeopleOpen, pdPeopleSay, dossierPeopleFoldHtml, pdMidMay, pdMidUp, pdMidStale, pdMidPage, pdMidOn, pdMidOff, pdMidClose, pdMidSync, pdMidBackSync, pdMidWork, pdKtMidShell, pdKtRowsHtml, pdKtMidHtml, pdKtLgRowsHtml, pdKtWhere, pdKtFileHtml, pdKtAway, pdKtFocus, pdKtTitleHtml, pdKtRecHtml, pdKtRenameSet, pdObRenewHtml, pdObSidesHtml, pdKtMid, pdKtMidRepaint, pdKtLineSync, pdOgShows, pdKtOpen, pdKtFacts, pdKtHtml, pdOgPaint, pdOgFacts, pdOgHtml, pdCkPeopleRowHtml, pdCkWebRowHtml, pdOgConfirm, pdOgLand, pdOgHolds, pdOgReadN, DOSSIER_STAGES, DOSSIER_STAGE_OF, dossierRowStage, dossierOf, dossierNowStage, dossierWordingAgreed, dossierFillOwed, dossierRead, dossierOwed, dossierSpineHtml, dossierActsPick, dossierFamilyFoldHtml, pdLandName,
+Object.assign(window, { pd2WhoIsUsHtml, pd2WhoIsUsSet, pdMidKeyNow, pdMidFromClear, pd2NegoSpacesPaint, pd2NegoSpacesClear, PD2_NB_OPEN, pd2PointRedlineOf, pdObRenewQuoteHtml, pd2ClausePoints, pd2Groups, pd2GroupHtml, pd2GroupsPlace, pd2NotesHiddenGet, pd2NotesHiddenSet, pd2NotesTgHtml, pd2NotesTgSolo, PD2_NOTES_HIDDEN_KEY, pd2RedAnswers, pd2RedStdAnswers, pd2RedBlocks, pd2RedGroupHtml, pd2RedChipsHtml, pd2RedAskHtml, pd2RedFloor, pd2OpenInClauses, PD2_FOLD_DRIFT, pdFormHtml, pdFormRows, pdFormSheetRows, pdFormOpen, pdFormClose, pdFormShows, pdFormSave, pdFormDoorRowHtml, pdMidCrumbHtml, pdActsToggle, PD_ACTS_SHORT, pdActsShortHtml, pdActsPopOpen, pdActsPopClose, pdActsFold, PD_ACTS_TRIES, pdPeopleOpen, pdPeopleSay, dossierPeopleFoldHtml, pdMidMay, pdMidUp, pdMidStale, pdMidPage, pdMidOn, pdMidOff, pdMidClose, pdMidSync, pdMidBackSync, pdMidWork, pdKtMidShell, pdKtRowsHtml, pdKtMidHtml, pdKtLgRowsHtml, pdKtWhere, pdKtFileHtml, pdKtAway, pdKtFocus, pdKtTitleHtml, pdKtRecHtml, pdKtRenameSet, pdObRenewHtml, pdObSidesHtml, pdKtMid, pdKtMidRepaint, pdKtLineSync, pdOgShows, pdKtOpen, pdKtFacts, pdKtHtml, pdOgPaint, pdOgFacts, pdOgHtml, pdCkPeopleRowHtml, pdCkWebRowHtml, pdOgConfirm, pdOgLand, pdOgHolds, pdOgReadN, DOSSIER_STAGES, DOSSIER_STAGE_OF, dossierRowStage, dossierOf, dossierNowStage, dossierWordingAgreed, dossierFillOwed, dossierRead, dossierOwed, dossierSpineHtml, dossierActsPick, dossierFamilyFoldHtml, pdLandName,
   pdHandIn, pdHandLanded, pdLandHasPress, pdHasUnsent, PD_TRAIL_IN_HEAD, pdTrail, pdTrailHtml, pdTrailSync, pdTrailBack, pdFaceWordOf, pdLandWord, pdSolo, pdTalkKey, pdTalkScope, pdTalkShows, pdLandOnDossier, pdTalkHas, pdTalkReopen, pdTalkTabHtml, pdTalkSync, pdTalkSeenAll, pdTalkFrom, pdTalkClose, pdTalkBack, pdAmendFor, pdAmendShows, pdAmendMay, pdAmendReady, pd2AmNo, pd2AmSay, pd2AmAskOpen, pd2AmkChipsOf, PD2_AMK_HEAD, PD2_AMK_PAY_RE, pd2AmAskRun, pd2AmFoundOpen, pd2AmTake, pd2AmWriteNew, pd2AmxMarksHtml, pd2AmxSentenceHtml, pd2AmxReviewHtml, pd2AmxCheckHtml, pd2AmxTodayHtml, pd2AmRules, PD2_AMK_CHIPS, pdAmendOpen, pdAmendSeen, pdAmendAway, pdAmendClose, pdAmendClauseOf, pdAmendAdd, pdAmendFaceHtml, pdAmendRepaint, pdAmendPaperPaint, pdAmendCreate, pdAmendFacePaint, PD_AMEND_ITEMS_MAX, pdMenuHtml, pdNextUpHtml, pdMenuWire, pdMenuPress, PD_MENU_PRESS_TRIES, pdMenuGroups, PD_MENU_NEXT, PD_MENU_NOT, pdCkOpenKey, pdCkOpenSet, pdCkShow, pdCkSignerSay, pdCkSignersNamed, pdCkSignersRowHtml, PD_ACT_SHORT, pdPresenceOn, pdPresenceOff, pdPresenceLeft, pdFaceNow, PD_FACE_WORDS, PD_LOOK_RE, pdRedOk, pdTheirOpen, pdMovedWords, pdChangeKind, PD_NEGO_WAIT_MS, pdNegoThen, pdGoClause, pdSendWaiting, PD_ROOM_TAB, pdOpenOnHome, pdOpenTabOf, PD_TAB_ICON, PD_TAB_GLYPH, PD_TAB_NAME, PD_TABS, pdTabCount, pdTabCountPaint, pdChipsQuiet, PD_FF_NDA_KEYS, pdFillCardOf, pdFillPrivateHtml, pdFillWaitHtml, pdFillPayHtml, pdFillStdKind, pdFillPaperMarks, pdTabGlyphHtml, pdTop, pdPill, pdList, pdEmpty, PD_GO_ARROW, PD_HIST_MAX, pdSetTab, pdTab, pdOnPaper, pdSheetOwns, pdShowsDesk, pdHeadHtml, pdBodyHtml, pdDocHtml, pdContract, pdBtn, pdRoom, pdFactsHtml, pdObligHtml, pdObOpen, pdObClose, PD_TABS_SHOWN, dossierStagesHtml, dossierObLineHtml, DOSSIER_SP_WORD, PD_FACE_WORD, PD_FACE_ROW, pdFaceUp, pdSendLive, pdSendFor, pdSendIsWaiting, pdSendWaitSet, pdSendHeld, pdSendShows, pdSendAway, pdSendBack, pdSendKeepHtml, pdSendOpen, pdSendClose, pdSendFaceHtml, pdSendFacePaint,
   pdHistHtml, pdDealHtml, PD_BODY, pdHtml, pdPaint, pdFillPaint,
   pdRedFor, pdRedShows, pdRedOpen, pdRedLand, pdRedSeen, pdRedAway, pdRedClose, pdRedPaper, pdRedOpts, pdRedFaceHtml, pdRedFootHtml, pdRedScrollOf, pdRedRepaint, pdRedFacePaint, pdRedWire, pdRedPaperWire,
