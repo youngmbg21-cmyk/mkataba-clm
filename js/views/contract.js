@@ -11663,6 +11663,8 @@ function bytesToBase64(bytes){
   return btoa(s);
 }
 function exportWordTracked(c,opts){
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
+  if(!(opts&&opts._rgOk)&&typeof readGateOn==='function'&&readGateOn()){ readGateAsk(c).then(ok=>{ if(ok) exportWordTracked(c,Object.assign({},opts||{},{ _rgOk:true })); }); return; }
   if(!window.docxExportTracked||!window.redlineDocHtml){ toast(i18t('ct_word_writer_missing'),'err'); return; }
   /* ---- THE SEAT IS AN ARGUMENT NOW (15 Aug 2026) ----
      The counterparty can take a tracked-changes copy from their own link, and

@@ -468,9 +468,16 @@ function tplLibNewContract(id, prefill, ho) {
         control: f.control, options: f.options, required: f.required,
       })), values: v.values || {} });
     },
-    onCreate: values => tplLibCreate(id, values),
+    /* what the words said that the essentials do not ask (the term, payment and notice days, the delivery term) rides
+       along, for the template's own fields that state them (tplFormFromRecord on the server) */
+    onCreate: values => tplLibCreate(id, Object.assign({}, values, tplLibExtrasOf(prefill))),
     onSkip: () => tplLibCreate(id, null),
   });
+}
+function tplLibExtrasOf(prefill) {
+  const p = prefill || {}, out = {};
+  ['termYears', 'payDays', 'noticeDays', 'deliveryTerm'].forEach(k => { if (String(p[k] || '').trim()) out[k] = String(p[k]).trim(); });
+  return out;
 }
 async function tplLibCreate(id, essentials) {
   try {
@@ -488,6 +495,7 @@ async function tplLibCreate(id, essentials) {
       /* WHERE IT IS FILED. The route has always taken b.folder and checked it
          against the reader's own streams; nothing was sending it. */
       folder: essentials.folder || '',
+      termYears: essentials.termYears || '', payDays: essentials.payDays || '', noticeDays: essentials.noticeDays || '', deliveryTerm: essentials.deliveryTerm || '',
     } : {});
     if (r.uid) window.uid = r.uid; // keep the client's MK-counter in step with the server's
     const c = typeof migrateContract === 'function' ? migrateContract(r.contract) : r.contract;
@@ -1556,7 +1564,7 @@ function tplFormPopover(c, idx, anchor) {
   try { input?.focus(); } catch (_) {}
 }
 
-Object.assign(window, { tplFormSigned, tplDtPanelPaint, tplDtApplyZoom, tplDtTab, tplDtBlanksOf, tplDtBlankPick, TPL_DT_TABS, tplDtStyle, tplDtMenuShut, tplFormInputHtml, newPaperBlocked, newPaperBlockLine, newPaperBlock, tplLibCategoryOptions, tplLibCatStreamRowHtml,
+Object.assign(window, { tplLibExtrasOf, tplFormSigned, tplDtPanelPaint, tplDtApplyZoom, tplDtTab, tplDtBlanksOf, tplDtBlankPick, TPL_DT_TABS, tplDtStyle, tplDtMenuShut, tplFormInputHtml, newPaperBlocked, newPaperBlockLine, newPaperBlock, tplLibCategoryOptions, tplLibCatStreamRowHtml,
   /* The whole cached list, drafts included, for surfaces that render company
      templates as rows of their own (the Templates page's library table)
      rather than through renderCompanyTemplatesSection's card grid. */

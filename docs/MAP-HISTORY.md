@@ -42281,3 +42281,12 @@ Items 8–15. New file js/clashcheck.js (`wordingClashes`, `clashSay`, `wordingC
 
 ## REQUESTS — REQUEST TO CONTRACT, ROUND 3 AND THE TARGET PROCESS (2 Dec 2026)
 Owner's picks by survey: before sending "Hold, with send anyway"; targets "2 · 5 · 3 days"; alerts "Owner of the stage" (bell and Needs you, no email); item 18 "No new role". Built: `intakeSendHold` (a block in contractReadiness), `intakeTargets`/`intakeStageOf`/`intakeLateHeldRows`, ask_* columns with POST /api/intake/:id/ask and …/ask/answer (`intakeAskOpen`, `intakeAnswerOpen`, rows `_check:'q'`), `intakeReadiness` (IK_READY_KEYS), timeline to Signed (TRACK_STAGE.signed), `intakeDraftable` + New agreement's `naFromReqHtml`, `intakeWordsFill`, `intakeFitFolder`, `intakeMayTake`, `reviewWholeOk`, `tbKeepAllBlanks`. Not built: the "Draft a one-off contract" Jambo path (owner chose existing ways in); the guided form that changes its questions per template; grouping the likely-blanks card by section (a likely blank can stand in several).
+
+## THE SEND SCREEN — FILL, THEN READ, THEN SEND (MK-520, 2 Dec 2026)
+The owner's report on MK-520: the stage bar showed Read before Fill; a contract could be sent before Jambo had read it;
+a typed date saved as "202703-01-dd"; a saved Effective Date never showed on the paper. The owner's picks (survey):
+Fill "Lock during redlines"; when Jambo cannot read "Send anyway, with a reason"; re-read "Only what changed"; our
+company from "Settings › Company". Built: the order Arrive → Fill → Read → Negotiate → Sign → Live; a server gate
+(`contract_reads`: a fingerprint of the paragraphs and the fills, a mark per paragraph so the re-read sends only what
+changed); the browser door js/readgate.js; one date reader; one fact for the template's date and the record's.
+Tests run with the gate OFF by default (test/helpers.js), on in f1403. Not gated: copying an existing link.

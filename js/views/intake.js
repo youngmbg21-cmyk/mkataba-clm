@@ -2627,7 +2627,7 @@ function intakeAskOpen(id){
 function intakeAnswerOpen(id){
   const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r || !r.question || typeof lgpOpen !== 'function') return;
   lgpOpen({ id: 'ik-ans', title: i18t('ikn_ans_t'), sub: r.question.q,
-    html: `<label class="lgp-row"><span class="lgp-l">${esc(i18t('ikn_ans_l'))}</span><textarea id="ik-ans-a" rows="3" maxlength="2000" data-need></textarea></label>`,
+    html: `<label class="lgp-row"><span class="lgp-l">${esc(i18t('ikn_ans_l'))}</span><textarea id="ik-ans-a" rows="3" maxlength="2000" data-need placeholder="${esc(i18t('ikn_ans_ph'))}"></textarea></label>`,
     primary: { label: i18t('ikn_ans_go'), attr: 'id="ik-ans-go"' }, cancelAttr: 'data-dlg-cancel' });
   document.getElementById('ik-ans-go')?.addEventListener('click', async ev => {
     const a = String((document.getElementById('ik-ans-a') || {}).value || '').trim(); if (!a){ toast(i18t('srv_ik_ans_write'), 'warn'); return; }
@@ -2638,6 +2638,9 @@ function intakeAnswerOpen(id){
 }
 function intakeCheckSend(id){
   const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r) return;
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
+  const rgC = r.contractId && typeof getContract === 'function' ? getContract(r.contractId) : null;
+  if (rgC && !intakeCheckSend._ok && typeof readGateOn === 'function' && readGateOn()){ readGateAsk(rgC).then(ok => { if (ok){ intakeCheckSend._ok = true; try { intakeCheckSend(id); } finally { intakeCheckSend._ok = false; } } }); return; }
   const first = ikFirst(r.by && r.by.name) || i18t('ikn_back_them');
   if (typeof lgpOpen !== 'function') return;
   lgpOpen({ id: 'ik-check', title: i18t('ikn_check_t', { first }), sub: i18t('ikn_check_s'),

@@ -4781,7 +4781,10 @@ function signerOwed(c){
    the count of owed rows filed under it, so the number on the spine is the
    list under it. */
 /* NEGOTIATE, THEN FILL IN (owner, 26 Nov 2026: "once you are done, you then fill in the contract right before signing") */
-const DOSSIER_STAGES = ['arrive', 'read', 'nego', 'fill', 'sign', 'live'];
+/* FILL, THEN READ (user testing, 2 Dec 2026, owner: "Arrive → Fill → Read → Negotiate → Sign → Live. Jambo should review a
+   complete contract, not one full of blanks"; REVERSES 26 Nov's "negotiate, then fill in"). Fill-ins still wait while a
+   redline round is open (pd2FillHeldWhy, the owner's pick "Lock during redlines"). */
+const DOSSIER_STAGES = ['arrive', 'fill', 'read', 'nego', 'sign', 'live'];
 const DOSSIER_FILL_MAX = 4;
 const DOSSIER_ASKS_MAX = 3;
 /* which stage each owed kind belongs to (Needs you's own kinds, insNeedWords') */
@@ -4792,8 +4795,6 @@ const DOSSIER_STAGE_OF = { late: 'live', fill: 'fill', signer: 'sign', details: 
 function dossierRowStage(kind, now){ return now === 'live' ? 'live' : (DOSSIER_STAGE_OF[kind] || now); }
 function dossierNowStage(c){
   if (!c) return 'arrive';
-  /* a new agreement not read yet stands at Read: nothing after it is the stage we are in (owner, 1 Dec 2026) */
-  if (typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return 'read';
   if (c.status === 'Signed' || c.status === 'Declined' || (typeof negoExecuted === 'function' && negoExecuted(c))) return 'live';
   /* THE STAGE IS READ OFF WHAT HAPPENED, NEVER OFF THE STATUS WORD, SO IT NEVER STEPS BACK (fix brief, 2 Dec 2026, #9:
      our paper read "Negotiate ✓, Fill now" before it was sent and "Negotiate now, Fill un-ticked" after, because a Draft
@@ -4803,9 +4804,24 @@ function dossierNowStage(c){
      past it. Then Fill while a detail is still owed, else Sign. */
   let signing = false; try { signing = typeof negoAnySignature === 'function' && !!negoAnySignature(c); } catch (_){ signing = false; }
   if (signing) return 'sign';
-  /* a change still open is negotiating; filling in comes after */
+  /* FILL FIRST, THEN JAMBO READS, THEN NEGOTIATE (owner, 2 Dec 2026): a paper not yet negotiated stands at Fill while a
+     detail is owed, then at Read until Jambo has read it; once negotiating, Negotiate until the wording is agreed, then
+     Sign (a detail still owed then is said under Sign's own list — the stage never steps back) */
+  if (!dossierNegoStarted(c)){
+    if (dossierFillOwed(c)) return 'fill';
+    if (typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return 'read';
+  }
+  /* a change still open is negotiating, whatever else was agreed */
   if (typeof negoFillOpenCount === 'function' && negoFillOpenCount(c) > 0) return 'nego';
-  return dossierWordingAgreed(c) ? (dossierFillOwed(c) ? 'fill' : 'sign') : 'nego';
+  return dossierWordingAgreed(c) ? 'sign' : 'nego';
+}
+/* the negotiation has begun: a change on the table, a round sent, or the paper with the other side */
+function dossierNegoStarted(c){
+  if (!c) return false;
+  if (Array.isArray(c.changes) && c.changes.length) return true;
+  const n = c.negotiation; if (n && Array.isArray(n.rounds) && n.rounds.length) return true;
+  try { if (typeof negoFillOpenCount === 'function' && negoFillOpenCount(c) > 0) return true; } catch (_){ /* read on */ }
+  return c.status === 'Under Review' || c.status === 'In Review';
 }
 /* the wording is agreed: every point on the table answered (dealStands — the page every party reads), or the other
    side said ready to sign or agreed the wording (cpReadyToSign / cpAcceptedWording) */
@@ -6099,8 +6115,19 @@ function pdOgSaveIn(scope, c){
     const has = [...row.querySelectorAll('input, select, textarea')].some(el => el.type === 'checkbox' ? el.checked : String(el.value || '').trim());
     if (has && pdOgConfirm(c, row.getAttribute('data-pd-og-row'), { quiet: true, hold: true })) n++;
   });
+  if (n) pdTplSync(c);
   pdOgRepaint();
   return n;
+}
+/* ONE FACT ON THE RECORD AND ON THE PAPER (user testing, 2 Dec 2026, MK-520): a company template's field that states a
+   fact the record holds (the start, the end, the term, the days) is filled from it, the record from it the other way,
+   and the wording filled once (tplFormFromRecord / tplRecordFromForm, js/templateform.js) */
+function pdTplSync(c){
+  if (!c || !c.templateForm || typeof tplFormFromRecord !== 'function') return 0;
+  const a = tplFormFromRecord(c), b = (typeof tplRecordFromForm === 'function') ? tplRecordFromForm(c) : [];
+  if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_){ /* a frozen form keeps its wording */ }
+  if ((a.length || b.length) && typeof persist === 'function') persist(c);
+  return a.length + b.length;
 }
 /* the grid is up for this contract: its Dossier is the tab, beside its paper, no face over it */
 function pdOgShows(c){
@@ -12068,7 +12095,9 @@ function pd2FillPaint(c){
     /* a choice is a list of the standard's own options, the field's name first while nothing is chosen */
     sp.innerHTML = typ[k] === 'select'
       ? `<select class="pd2-bl-in${cls}" data-pd2-bl="${E(k)}" aria-label="${E(lab[k])}"><option value="">${E(String(lab[k]).toLowerCase())}</option>${opt[k].map(o => `<option value="${E(o)}"${o === v ? ' selected' : ''}>${E(o)}</option>`).join('')}</select>`
-      : `<input type="${date ? 'date' : 'text'}" class="pd2-bl-in${cls}" data-pd2-bl="${E(k)}" value="${E(v)}" placeholder="${E(String(lab[k]).toLowerCase())}" aria-label="${E(lab[k])}"${date ? '' : ` size="${pd2FillSize(v, lab[k])}"`}>`;
+      /* a date is typed as words (2027-03-01, 1 Mar 2027, 01/03/2027), read on Save (tplDateRead): the browser's own date box
+         turned a typed 2027-03-01 into "202703-01-dd" */
+      : `<input type="text" class="pd2-bl-in${cls}${date ? ' is-date' : ''}" data-pd2-bl="${E(k)}" value="${E(v)}" placeholder="${E(date ? _pdT('pd2_fp_date_ph') : String(lab[k]).toLowerCase())}" aria-label="${E(lab[k])}" size="${date ? 12 : pd2FillSize(v, lab[k])}"${date ? ' inputmode="text" autocomplete="off"' : ''}>`;
   });
   if (pd2FillSigOpen(c)) pd2FillSigPaint(c, cv);
   pg.classList.add('is-pd2-fill');
@@ -12222,7 +12251,12 @@ function pd2FillSave(opts){
   const c = getContract(_pd2Fill.id); if (!c) return 0;
   const tplf = !!c.templateForm;
   if (tplf ? (typeof tplFormCommit !== 'function' || typeof tplFormApply !== 'function') : typeof contractBlankSet !== 'function') return 0;
-  const moved = pd2FillBlanks(c).map(b => ({ b, v: String(_pd2Fill.vals[b.key] == null ? '' : _pd2Fill.vals[b.key]).trim() }))
+  /* A DATE IS READ AS PEOPLE WRITE IT (user testing, 2 Dec 2026: "202703-01-dd"): 2027-03-01, 1 Mar 2027 or 01/03/2027
+     is kept as yyyy-mm-dd; what reads as no date is said and kept off the record */
+  const asDate = (b, v) => (b.type === 'date' && v && typeof tplDateRead === 'function') ? (tplDateRead(v) || null) : v;
+  const badDates = [];
+  const moved = pd2FillBlanks(c).map(b => { const raw = String(_pd2Fill.vals[b.key] == null ? '' : _pd2Fill.vals[b.key]).trim(); const v = asDate(b, raw);
+      if (v === null) badDates.push(b.label || b.key); return { b, v: v === null ? String(_pd2Fill.was[b.key] || '').trim() : v }; })
     .filter(x => x.v !== String(_pd2Fill.was[x.b.key] || '').trim())
     /* the one writer refuses these two (their own doors write them): never the last of a held run, or the rest would not be saved */
     .filter(x => tplf || (x.b.key !== 'counterparty' && x.b.key !== 'value'));
@@ -12239,6 +12273,8 @@ function pd2FillSave(opts){
       if (tplFormCommit(c, i, x.v) === false) return; n++; _pd2Fill.was[x.b.key] = x.v; });
     if (n) tplFormApply(c);
   } else moved.forEach((x, i) => { if (contractBlankSet(c, x.b.key, x.v, i === moved.length - 1 ? {} : { hold: true })) { n++; _pd2Fill.was[x.b.key] = x.v; } });
+  if (n) pdTplSync(c);
+  if (badDates.length && typeof toast === 'function') toast(_pdT('pd2_fp_bad_date', { list: badDates.join(', ') }), 'warn');
   /* THE TERM AND THE NOTICE FILL THE RECORD THEY STATE (the paper's own blanks' rule, docTermFill / docNoticeFill): the end
      date from the start and the years, the notice in days — only where the record has none (#762: typed here, never stored) */
   const termV = pd2FillTermOwed(c);
@@ -12745,7 +12781,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pd2PreTextOf, pd2PreChecksHtml, pd2FoundSideHtml, pd2ReadSayKey, pd2AgainStamp, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, {
+  pdTplSync, dossierNegoStarted, pd2PreTextOf, pd2PreChecksHtml, pd2FoundSideHtml, pd2ReadSayKey, pd2AgainStamp, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });

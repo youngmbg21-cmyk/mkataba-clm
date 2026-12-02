@@ -82,6 +82,7 @@ import './handbook.js';        // THE HANDBOOK: the instruction book as data, on
 import './navmap.js';          // navigable by typing: the things inside the places, read and landed (22 Oct 2026)
 import './teach.js';           // Jambo the instructor: "I'm new" said by the person turns teaching on (owner, 23 Nov 2026)
 import './pricerise.js';       // a price rise read off the paper becomes a duty, warned before it takes effect (owner, 1 Dec 2026)
+import './readgate.js';       // nothing leaves before Jambo has read it (owner, 2 Dec 2026)
 import './clashcheck.js';      // wording that contradicts itself, read (user testing, 2 Dec 2026)
 import './bookcount.js';       // the book's numbers, one definition each: every page and Jambo count alike (owner, 2 Dec 2026)
 import './views/calendar.js';

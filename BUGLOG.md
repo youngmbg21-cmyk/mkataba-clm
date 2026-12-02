@@ -24515,3 +24515,16 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (#20): Keep all on the proposed blanks (grouped by section) and on the likely blanks (`tbKeepAllBlanks`, `data-tb-cand-keepall`).
 - Built (target process, owner's picks): the send holds until the asker says Looks right, with Send it anyway (`intakeSendHold` in contractReadiness); turnaround targets 2 · 5 · 3 days, set on Request lanes (`intakeTargets`, settings `intakeTargets` cleaned on the server), late on the stage owner's Needs you and bell (`intakeStageOf`, `intakeLateHeldRows`); one question to the asker and their answer (POST /api/intake/:id/ask, …/ask/answer); the details known on each request (`intakeReadiness`); the request's timeline runs on to Sent and Signed, the tracking page says Signed; New agreement's From a request (`intakeDraftable`).
 - Re-pointed: f1133, f1380 G5-5 (a colleague, never the asker, holds the request) and f1400's desk-row line (late against the target).
+
+## 2 Dec 2026 — Fill, then read; nothing leaves before Jambo has read it; dates and blanks (MK-520, f1403)
+- Fixed (stage order, owner): a new paper stood at Read before Fill; the stages are now Arrive → Fill → Read → Negotiate → Sign → Live on the Dossier, the deal page and the phone (`dossierNowStage`, `dossierNegoStarted`, `DOSSIER_STAGES`, `DP_STAGES`). Fill is locked while redlines are open (owner's pick).
+- Built (read gate, owner's picks): the server refuses a link (negotiate, sign, look), Send to requester and a new review until Jambo has read the version on file (`srvReadGate`, `contract_reads`); the browser asks first at each door with Read now (`readGateAsk`, js/readgate.js); a change makes the read stale and Read now sends only the changed paragraphs (`delta`); where Jambo cannot read (no key, ceiling, a failed read) a person may send anyway with a reason, kept in the history (POST …/read-skip).
+- Fixed (MK-520 date): a typed date was mangled ("202703-01-dd"); the box is a text box read by one reader of the ways people write a date (`tplDateRead`), a bad date is said, never stored.
+- Fixed (MK-520 effDate): a template's "Effective Date" and the record's start date were two facts; one now, both ways (`tplFormFromRecord`, `tplRecordFromForm`, `pdTplSync`).
+- Fixed: the term, payment and notice days and the delivery term asked on the New agreement form never reached a company template's matching blanks; they do at creation (server create route).
+- Built: a template field can take our company's name, address or registration number in one press (Builder, `data-tbf-org`).
+- Fixed (found on the way): two checks red on main since the no-emoji change (f97 F97c, f376 (1)) re-pointed to the drawn mark.
+- Fixed (found on the way): the "clashes" part from Round 2 was in no flow of the Brain; joined to the send step.
+- Fixed (found on the way): two boxes from Round 3 had no hint words (turnaround days, the answer to the asker); they have.
+- Left alone: the Warehousing template's "$" is in the owner's own template, not HaTi's code — edit it in the Builder.
+- Left alone: copying an existing share link is not gated; that link only exists after a gated share.

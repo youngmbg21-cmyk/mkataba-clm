@@ -1531,3 +1531,7 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - f1400: draft linked to its request; Send to requester and its answer (who must not); request words into the form; nothing fits = three ways; Jambo's markers get fields, Fix all blanks, Not a blank leaves words; Builder autosave.
 - f1401: one library clause a topic; the wording check (clashcheck.js) in the Builder and Send screen; party names; Apply stays; details not overwritten; company name → blank; no duplicate playbook section; the Packaging Supply paper; contract currency on the paper.
 - f1402: own request never taken; one question asked and answered (who must not); targets cleaned; stage and late reading; the send hold; form filled from words; stream from the paper; whole-draft review; Keep all; panel rows, timeline, From a request.
+
+## THE SEND SCREEN — Jambo reads first (f1403, 2 Dec 2026)
+- test/f1403-fill-read-gate.test.js (server gate with HATI_READ_GATE on; every browser door; dates; template ↔ record)
+- re-pointed: f1364 (3), f1396 stage section, f1246 step 1, f1195 (2), f1014 (13)

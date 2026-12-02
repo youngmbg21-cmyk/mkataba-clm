@@ -181,16 +181,22 @@ describe('f1396 #8 Reviewed only where someone reviewed', () => {
 describe('f1396 #9 the stage never steps back', () => {
   const PD = R('js/paperdesk.js');
   const fn = name => { const i = PD.indexOf('function ' + name + '('); assert.ok(i >= 0, name); return PD.slice(i, PD.indexOf('\n}\n', i) + 2); };
+  /* RE-POINTED 2 Dec 2026 (owner: "Arrive → Fill → Read → Negotiate → Sign → Live", f1403): the stages in the new order,
+     still read off what happened and never stepping back */
   const stageOf = (c, w) => new Function('window', 'negoExecuted', 'negoAnySignature', 'negoFillOpenCount', 'dealStands', 'cpReadyToSign', 'cpAcceptedWording', 'detailsOf',
-    fn('dossierNowStage') + fn('dossierWordingAgreed') + fn('dossierFillOwed') + '\nreturn dossierNowStage;')(
-    { contractReadOwed: () => false }, x => x.status === 'Signed', () => !!w.signing, () => w.open || 0,
+    fn('dossierNowStage') + fn('dossierNegoStarted') + fn('dossierWordingAgreed') + fn('dossierFillOwed') + '\nreturn dossierNowStage;')(
+    { contractReadOwed: () => !!w.unread }, x => x.status === 'Signed', () => !!w.signing, () => w.open || 0,
     () => ({ agreed: !!w.agreed }), () => !!w.ready, () => null, () => ({ items: [{ open: !!w.owed }] }))(c);
-  test('MK-515, our paper with details owed: Negotiate before Send and after it — never back', () => {
-    assert.equal(stageOf({ status: 'Draft' }, { owed: true }), 'nego');
+  test('MK-515, our paper with details owed: Fill before it is sent; Negotiate once it is — never back', () => {
+    assert.equal(stageOf({ status: 'Draft' }, { owed: true }), 'fill');
     assert.equal(stageOf({ status: 'Under Review' }, { owed: true }), 'nego');
   });
-  test('agreed: Fill while a detail is owed, then Sign; signing started is Sign; signed is Live', () => {
-    assert.equal(stageOf({ status: 'Under Review' }, { agreed: true, owed: true }), 'fill');
+  test('filled: Read until Jambo has read it, then Negotiate', () => {
+    assert.equal(stageOf({ status: 'Draft' }, { unread: true }), 'read');
+    assert.equal(stageOf({ status: 'Draft' }, {}), 'nego');
+  });
+  test('agreed: Sign (a detail still owed is said under Sign); signing started is Sign; signed is Live', () => {
+    assert.equal(stageOf({ status: 'Under Review' }, { agreed: true, owed: true }), 'sign');
     assert.equal(stageOf({ status: 'Under Review' }, { agreed: true }), 'sign');
     assert.equal(stageOf({ status: 'Under Review' }, { ready: true }), 'sign', 'the other side ready to sign');
     assert.equal(stageOf({ status: 'Under Review' }, { signing: true, owed: true }), 'sign');
@@ -199,15 +205,18 @@ describe('f1396 #9 the stage never steps back', () => {
   test('a change still open is negotiating even when the rest was agreed', () => {
     assert.equal(stageOf({ status: 'Draft' }, { agreed: true, open: 1 }), 'nego');
   });
-  test('the status word alone moves nothing (the old Under Review branch is gone)', () => {
+  test('the stage reading never reads the status word itself', () => {
     assert.doesNotMatch(strip(fn('dossierNowStage')), /c\.status === 'Under Review'/);
   });
-  test('the deal page: one order, Fill only after Negotiate', () => {
-    const { dpStages } = require('../js/dealstands.js');
+  test('the deal page: one order, Fill before Read and Negotiate', () => {
+    const { dpStages, DP_STAGES } = require('../js/dealstands.js');
+    assert.deepEqual([...DP_STAGES], ['arrive', 'fill', 'read', 'nego', 'sign', 'live']);
     const st = (c, D) => Object.fromEntries(dpStages(c, D).map(x => [x.k, x.state]));
-    assert.deepEqual([st({ status: 'Draft' }, { agreed: false }).nego, st({ status: 'Draft' }, { agreed: false }).fill], ['now', 'later']);
-    assert.deepEqual([st({ status: 'Under Review' }, { agreed: false }).nego, st({ status: 'Under Review' }, { agreed: false }).fill], ['now', 'later']);
-    const a = st({ status: 'Under Review' }, { agreed: true });
+    const blank = st({ status: 'Draft', redlineText: 'Starts on [DATE].' }, { agreed: false, round: 1 });
+    assert.deepEqual([blank.fill, blank.nego], ['now', 'later']);
+    const full = st({ status: 'Draft', redlineText: 'Starts on 1 March 2027.' }, { agreed: false, round: 1 });
+    assert.deepEqual([full.fill, full.nego], ['done', 'now']);
+    const a = st({ status: 'Under Review', redlineText: 'x' }, { agreed: true });
     assert.deepEqual([a.nego, a.fill, a.sign], ['done', 'done', 'now']);
   });
 });

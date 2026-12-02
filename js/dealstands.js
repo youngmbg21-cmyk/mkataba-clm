@@ -327,7 +327,7 @@ function dsUpdatedAt(c){
    move it is, and what is agreed. ONE READING for BOTH hosts — this file is also required by the server, so the
    owner's tab and the status link read the same words off the same STORED record. Still the overlap: party names,
    never a person, no review, no notes, no advice. Pure: it reads its argument, writes nothing. */
-const DP_STAGES = ['arrive', 'read', 'nego', 'fill', 'sign', 'live'];   // negotiate, then fill in (owner, 26 Nov 2026)
+const DP_STAGES = ['arrive', 'fill', 'read', 'nego', 'sign', 'live'];   // fill, then Jambo reads, then negotiate (owner, 2 Dec 2026)
 const DP_SIDE_MAX = 64;
 function dpText(c){
   const n = c && c.negotiation;
@@ -347,12 +347,17 @@ function dpStages(c, D){
   /* a new agreement not read yet stands at Read, nothing after it lit (owner, 1 Dec 2026; js/triage.js's one reading, in
      the browser — the server's page has no such reading and draws as before) */
   const owed = typeof contractReadOwed === 'function' && !!contractReadOwed(c);
+  /* FILL, THEN READ, THEN NEGOTIATE (owner, 2 Dec 2026; reverses 26 Nov's order): the details first, Jambo reads the
+     complete paper, then the negotiation; a negotiation already begun stands as begun whatever is left */
+  const started = !!(D && (agreed || (D.round || 1) > 1 || (Array.isArray(D.points) && D.points.length)));
+  const fillNow = !executed && !fill && !started;
   return [
     { k: 'arrive', state: 'done', at: arrived },
-    { k: 'read', state: owed ? 'now' : read ? 'done' : 'later' },
-    { k: 'nego', state: owed ? 'later' : agreed ? 'done' : 'now', round: D ? D.round : 1, move: dpShort(D && D.move && D.move.party) },
-    { k: 'fill', state: executed ? 'done' : owed || !agreed ? 'later' : fill ? 'done' : 'now' },
-    { k: 'sign', state: executed ? 'done' : agreed && fill ? 'now' : 'later' },
+    /* a space still empty once negotiating is not ticked: it waits (grey), filled after the round, before signing */
+    { k: 'fill', state: executed || fill ? 'done' : started ? 'later' : 'now' },
+    { k: 'read', state: fillNow ? 'later' : owed && !started ? 'now' : (read || started) ? 'done' : 'later' },
+    { k: 'nego', state: agreed ? 'done' : fillNow || (owed && !started) ? 'later' : 'now', round: D ? D.round : 1, move: dpShort(D && D.move && D.move.party) },
+    { k: 'sign', state: executed ? 'done' : agreed ? 'now' : 'later' },
     { k: 'live', state: D && D.executed ? 'now' : 'later' }
   ];
 }

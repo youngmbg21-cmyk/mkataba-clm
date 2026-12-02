@@ -5229,6 +5229,8 @@ app.get('/api/bootstrap', auth, (req, res) => {
     settings,
     count: db.prepare(`SELECT COUNT(*) n FROM contracts ${whereOf(f.sql)}`).get(...f.args).n,
     aiConfigured: !!(getSetting('aiKey') || process.env.ANTHROPIC_API_KEY),
+    /* nothing leaves before Jambo has read it (owner, 2 Dec 2026): the browser asks the same before a door opens */
+    readGate: READ_GATE_ON(),
     // M-6: reminder-sweep health, admins only — so "reminders stopped" is
     // visible in the app, not just in the server log and the outbox.
     reminderHealth: req.user.role === 'admin' ? (getSetting('reminderHealth') || null) : undefined,
@@ -7884,6 +7886,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
   if (prev){
     const wasOpen = new Map(rvOpenList(prev).map(r => [String(r.id), r]));
     const nowAll = new Map(rvReviews(c).map(r => [String(r.id), r]));
+    /* A REVIEW IS ASKED ONLY OF A READ CONTRACT (owner, 2 Dec 2026, the read gate): a new review request waits for Jambo's read */
+    { const before = new Set(rvReviews(prev).map(r => String(r.id)));
+      if ([...nowAll.keys()].some(id => !before.has(id))) { const g = srvReadGate(c.id); if (g) return res.status(409).json(g); } }
 
     /* 1. A REVIEW'S SCOPE AND ITS REVIEWER ARE FIXED ONCE IT IS OPEN. Editing
        either would let a sender quietly re-point somebody else's escalation —
@@ -11770,11 +11775,100 @@ function aiClip(v, n){
   const cut = t.slice(0, n - 1), sp = cut.lastIndexOf(' ');
   return (sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:–—-]+$/, '') + '…';
 }
+/* ════ NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026: "Block every way of sending or sharing until Jambo has
+   read the contract … Enforce it on the server too"; picks: "Send anyway, with a reason" when Jambo cannot read; "Only
+   what changed" on a re-read) ════
+   A READ IS STAMPED BY THE SERVER, on the version it was: Jambo's clause read (POST /api/ai/breakdown, naming its
+   contract) records a fingerprint of the stored wording and its filled-in answers, and each paragraph's own mark, so a
+   later change is a stale read and the re-read sends only the paragraphs that changed. Every door that sends or shares
+   asks srvReadGate first. When Jambo cannot read (no key, the ceiling reached, a read that failed), a person may send
+   anyway with a reason, kept on the contract's history. Off in the test harness unless a test turns it on
+   (HATI_READ_GATE=off), and never on a signed contract. */
+db.exec(`CREATE TABLE IF NOT EXISTS contract_reads (
+  cid TEXT PRIMARY KEY, sig TEXT, paras TEXT, kind TEXT, at TEXT, by_name TEXT, reason TEXT, tried_at TEXT)`);
+const READ_GATE_ON = () => String(process.env.HATI_READ_GATE || '').toLowerCase() !== 'off';
+function srvReadParas(c) {
+  let body = String((c && c.redlineText) || '');
+  if (!body.trim()) body = String((c && c.upload && c.upload.extractedText) || (c && c.text) || '');
+  const t = body.replace(/<\/?(?:p|div|h[1-6]|li|tr|br|table|section|blockquote)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&');
+  return t.split(/\n+/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+const srvReadFills = c => JSON.stringify([(c && c.fills) || null, (c && c.templateForm && c.templateForm.values) || null]);
+const srvReadHash = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+function srvReadSigOf(c) {
+  const paras = srvReadParas(c);
+  return { sig: srvReadHash(paras.join('\n') + '\u0001' + srvReadFills(c)), paras, marks: paras.map(p => srvReadHash(p).slice(0, 16)) };
+}
+function srvContractJson(cid) {
+  const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(cid));
+  try { return row ? JSON.parse(row.json) : null; } catch (_) { return null; }
+}
+const srvReadSigned = c => !!(c && (c.status === 'Signed' || c.hash || (c.execution && c.execution.at)));
+/* may a person send without a read: Jambo cannot read now (no key, the ceiling), or its last read of this one failed */
+function srvReadSkipOk(cid) {
+  if (!aiKey()) return true;
+  try { if (aiCeilingNow()) return true; } catch (_) { /* read on */ }
+  const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
+  return !!(r && r.tried_at && (!r.at || String(r.tried_at) > String(r.at)));
+}
+function srvReadState(cid) {
+  const c = srvContractJson(cid); if (!c) return null;
+  if (!READ_GATE_ON() || srvReadSigned(c)) return { state: 'ok', gate: false };
+  const S = srvReadSigOf(c);
+  const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
+  if (r && r.sig === S.sig) return { state: r.kind === 'skip' ? 'skipped' : 'read', gate: true, at: r.at };
+  let had = []; try { had = r ? JSON.parse(r.paras || '[]') : []; } catch (_) { had = []; }
+  const known = new Set(had);
+  const changed = r ? S.paras.filter((p, i) => !known.has(S.marks[i])) : [];
+  return { state: r && r.sig ? 'stale' : 'none', gate: true, changed, fillsChanged: !!(r && r.sig) && !changed.length, canSkip: srvReadSkipOk(cid) };
+}
+/* the ONE refusal every sending door gives, or null */
+function srvReadGate(cid) {
+  if (!READ_GATE_ON() || !cid) return null;
+  const st = srvReadState(cid);
+  if (!st || st.state === 'ok' || st.state === 'read' || st.state === 'skipped') return null;
+  return { error: st.state === 'stale' ? 'The contract changed since Jambo read it. Jambo needs to read the changes first. Read now?'
+    : 'Jambo needs to read this first. Read now?', readGate: true, state: st.state, canSkip: !!st.canSkip };
+}
+function srvReadStamp(cid, kind, who, reason) {
+  const c = srvContractJson(cid); if (!c) return false;
+  const S = srvReadSigOf(c), at = now();
+  db.prepare(`INSERT INTO contract_reads (cid, sig, paras, kind, at, by_name, reason, tried_at) VALUES (?,?,?,?,?,?,?,NULL)
+    ON CONFLICT(cid) DO UPDATE SET sig=excluded.sig, paras=excluded.paras, kind=excluded.kind, at=excluded.at, by_name=excluded.by_name, reason=excluded.reason, tried_at=NULL`)
+    .run(String(cid), S.sig, JSON.stringify(S.marks), kind, at, who || '', reason || null);
+  return true;
+}
+function srvReadTried(cid) {
+  db.prepare(`INSERT INTO contract_reads (cid, tried_at) VALUES (?,?) ON CONFLICT(cid) DO UPDATE SET tried_at=excluded.tried_at`).run(String(cid), now());
+}
+app.get('/api/contracts/:id/read-state', auth, (req, res) => {
+  if (!idInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'Contract not found' });
+  const st = srvReadState(req.params.id);
+  if (!st) return res.status(404).json({ error: 'Contract not found' });
+  res.json(st);
+});
+app.post('/api/contracts/:id/read-skip', auth, editor, passwordCurrent, (req, res) => {
+  if (!idInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'Contract not found' });
+  if (!srvMayAct(req.user)) return res.status(403).json({ error: 'Viewers can read contracts, not send them' });
+  const reason = clean((req.body || {}).reason).slice(0, 500);
+  if (!reason) return res.status(400).json({ error: 'Say why it goes without Jambo\'s read.' });
+  if (!srvReadSkipOk(req.params.id)) return res.status(409).json({ error: 'Jambo can read this now. Read it first.', readGate: true });
+  if (!srvReadStamp(req.params.id, 'skip', req.user.name, reason)) return res.status(404).json({ error: 'Contract not found' });
+  srvTrailAdd(req.params.id, req.user.name, 'Sent without Jambo\'s read', reason);
+  res.json({ ok: true, state: srvReadState(req.params.id) });
+});
 app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const { text, side } = req.body || {};
   if (!text || typeof text !== 'string') return res.status(400).json({ error: 'text is required' });
+  /* WHICH CONTRACT THIS READ IS OF (the read gate): stamped on its stored version once the read lands; a read that does
+     not land is tried, so a person may then send anyway with a reason */
+  const readCid = clean((req.body || {}).contractId).slice(0, 60);
+  const readOf = readCid && idInScope(folderScopeFor(req.user), readCid) ? readCid : '';
+  const readDelta = !!(req.body && req.body.delta);
+  if (readOf) srvReadTried(readOf);
   /* THE READER'S PLAN (the Dossier L+S, step 2, owner 23 Nov 2026): what the reader asked this read to look for, each
      answered with a point carrying its number (plan), or none — never invented; at most READ_PLAN_MAX, plain lines */
   const plan = readPlanClean(req.body && req.body.plan);
@@ -11846,7 +11940,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
         kind: BREAKDOWN_KINDS.includes(r.kind) ? r.kind : 'protect', headline: str(r.headline, 140), sentence: str(r.sentence, 400),
         meaning: str(r.meaning, 500), fix: str(r.fix, 300), ours: str(r.ours, 240), here: str(r.here, 240), stake: str(r.stake, 240), quotes, items };
     }).filter(Boolean);
-    if (!regions.length) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before it could cut the contract into regions. Try again.' : 'Jambo could not split this wording into clauses this time.' });
+    if (!regions.length && !readDelta) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before it could cut the contract into regions. Try again.' : 'Jambo could not split this wording into clauses this time.' });
     const links = (Array.isArray(block.input.links) ? block.input.links : []).map(l => ({ a: Math.round(Number(l && l.a)), b: Math.round(Number(l && l.b)), why: str(l && l.why, 120) }))
       .filter(l => l.a >= 1 && l.b >= 1 && l.a <= regions.length && l.b <= regions.length && l.a !== l.b && l.why).slice(0, 6);
     /* the ten worst, and every answer to one of the reader's own questions besides (a question's answer needs no stake) */
@@ -11877,6 +11971,8 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
         links: (Array.isArray(p.links) ? p.links : []).map(n => linkAt.get(Math.round(Number(n)))).filter(n => n >= 1).slice(0, 3) };
     });
     /* `lang`: the language it was written in, kept on the reading so a reader in another language is not served it (js/views/breakdown.js bdOf) */
+    /* THE READ LANDED: its contract's stored version is stamped read (the read gate) */
+    if (readOf) srvReadStamp(readOf, 'read', req.user.name, null);
     res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, role, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
@@ -14526,6 +14622,7 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
   if (!['drafted', 'done'].includes(r.status)) return res.status(409).json({ error: 'Draft the contract first, then send it to them.' });
   const O = intakeCheckOpenable(r);
   if (!O.ok) return res.status(409).json({ error: O.error, askerWalled: !!O.askerWalled });
+  { const g = srvReadGate(r.contract_id); if (g) return res.status(409).json(g); }
   const note = clean((req.body || {}).note).slice(0, IK_CHECK_NOTE_MAX);
   const at = now();
   db.prepare('UPDATE intake_requests SET check_state=?, check_note=?, check_at=?, check_by_id=?, check_by_name=?, check_answer=NULL, check_answered_at=NULL, updated_at=? WHERE id=?')
@@ -24182,6 +24279,9 @@ function srvShareEnvelope(payload, stored) {
   return out;
 }
 app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): every link — to negotiate, to sign, to look — waits for the read */
+  { const pl = (req.body || {}).payload; const cidRG = clean((pl && pl.contract && pl.contract.id) || '').slice(0, 60);
+    const g = srvReadGate(cidRG); if (g) return res.status(409).json(g); }
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   const shareId = (payload.contract && payload.contract.id) || null;
@@ -33103,7 +33203,7 @@ const TPL_ORIGINS = ['upload', 'saved_from_contract', 'built_in_hati'];
    entry in that file, nowhere else. */
 const { FIELD_LIB: TPL_FIELD_LIB, fieldLibValidate } = require(path.join(__dirname, '..', 'js', 'fieldlib.js'));
 const { templateFormDocHtml, templateFormResolveDefaults, tplFormRichSafe, tplFormBlockText,
-  tplFormBlockReplace, tplFormCopyBlocks, TPLFORM_RICH_MAX, templateFormProblems, templateFormAnswered } = require(path.join(__dirname, '..', 'js', 'templateform.js'));
+  tplFormBlockReplace, tplFormCopyBlocks, TPLFORM_RICH_MAX, templateFormProblems, templateFormAnswered, tplFormFromRecord } = require(path.join(__dirname, '..', 'js', 'templateform.js'));
 /* ---- A BLOCK MAY CARRY THE DOCUMENT'S OWN MARKUP (one door, 24 Sep 2026) ----
    `format` is 'rich' or absent. Absent on every block stored before this, and
    absent reads as plain — no backfill, because every one of them IS plain.
@@ -33980,6 +34080,12 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
       detail: `Created from template “${t.name}” v${pub.version_number} (${t.id})` }],
     signatures: [], obligations: [], rounds: [],
   };
+  /* THE FORM'S ANSWERS REACH THE PAPER (user testing, 2 Dec 2026: "values in the draft form must fill the matching blanks
+     in the contract automatically"): the term, payment and notice days and the delivery term asked on the way in join
+     the record, and every template field that states a fact the record now holds is filled from it (tplFormFromRecord) */
+  const extra = (k, re, max) => { const v = clean(b[k]).slice(0, max || 60); if (v && re.test(v)) c.fields[k] = v; };
+  extra('termYears', /^\d{1,2}$/); extra('payDays', /^\d{1,3}$/); extra('noticeDays', /^\d{1,3}$/); extra('deliveryTerm', /^[A-Za-z][\w ,.\-()®]{1,58}$/);
+  if (tplFormFromRecord(c).length) c.redlineText = templateFormDocHtml(c.templateForm);
   c._seq = nextSeq();
   txn(() => {
     upsertContract(c, 1);

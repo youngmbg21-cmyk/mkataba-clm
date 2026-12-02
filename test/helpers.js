@@ -377,6 +377,9 @@ async function startHati(env = {}) {
       /* TWO-STEP SIGN-IN IS REQUIRED OF ADMINS in production (fix brief #13); a test's accounts sign in with a password
          alone, so the rule waits here — f1396 turns it on to prove it */
       HATI_TWO_STEP_REQUIRED: 'off',
+      /* NOTHING LEAVES BEFORE JAMBO HAS READ IT in production (owner, 2 Dec 2026); a test's contracts are sent without a
+         read, so the gate waits here — f1403 turns it on to prove it */
+      HATI_READ_GATE: 'off',
       /* THE WORKSPACE'S DAY IS THE TEST'S DAY (1 Dec 2026): the overnight counts keep AI_DAY_TZ (Africa/Nairobi by
          default, FE19-1), while a test writes its dates as the host's UTC day (toISOString). From 21:00 UTC Nairobi is
          already tomorrow and every "due in 7 days" fell one short — thirty checks red each evening. A test that keeps
