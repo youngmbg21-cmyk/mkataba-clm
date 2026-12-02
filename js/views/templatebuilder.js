@@ -252,8 +252,9 @@ async function openTemplateBuilder(tid, vid, opts = {}) {
     tbOutlineAdd({ walk: _tb.start.walk !== false });
   /* FROM NOTHING, JAMBO WRITES THE WHOLE FIRST DRAFT AT ONCE (owner, 2 Dec 2026: "create from nothing … build the whole
      contract, then legal can edit clause by clause"; was only for a request, brief 2 Dec 2026 Process B): the sentence
-     typed on From nothing was the press that asked; Legal then edits section by section (Apply all, or One by one) */
-  if (_tb.start && _tb.start.kind === 'scratch' && _tb.said && tbSections().length && tbSections().every(tbSectionOwes)) {
+     typed on From nothing was the press that asked; Legal then edits section by section (Apply all, or One by one).
+     "I'll write them myself" (walk:false) is the other choice: the sections open empty, nothing drafted */
+  if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.walk !== false && _tb.said && tbSections().length && tbSections().every(tbSectionOwes)) {
     _tb.scope = 'all'; tbWholeStart(_tb.said);
   }
   /* THE CONFLICT IS ASKED OVER THE SERVER'S OWN WORDING, never before it: the

@@ -12,7 +12,7 @@ test('every From nothing build with words starts the whole draft, a request or n
   const TB = R('js/views/templatebuilder.js');
   const at = TB.indexOf("tbOutlineAdd({ walk: _tb.start.walk !== false });");
   const reg = TB.slice(at, TB.indexOf('function tbAskRestore', at));
-  assert.match(reg, /if \(_tb\.start && _tb\.start\.kind === 'scratch' && _tb\.said && tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said\);/);
+  assert.match(reg, /if \(_tb\.start && _tb\.start\.kind === 'scratch' && _tb\.start\.walk !== false && _tb\.said && tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said\);/);
   assert.doesNotMatch(reg.replace(/\/\*[\s\S]*?\*\//g, ''), /intakeBuildingFor/, 'not only for a request');
 });
 test('the button says what it does, both books', () => {
@@ -45,3 +45,8 @@ test('only who may draft is offered requests (intakeDraftable is empty for a Vie
   assert.match(R('js/views/newstandard.js'), /const L = typeof intakeDraftable === 'function' \? intakeDraftable\(\) : \[\];\n\s*if \(!L\.length\) return '';/);
 });
 test('words in both books', () => { assert.equal((R('js/i18n.js').match(/nsl_req_on:/g) || []).length, 2); });
+test('"I\'ll write them myself" is still a choice: nothing drafted for it', () => {
+  const NS = R('js/views/newstandard.js');
+  assert.match(NS, /const m = t\.closest\('\[data-nss-mine\]'\); if \(m\) \{ open\(m, false\); return; \}/);
+  assert.match(NS, /add: !!d, walk \}\);/);
+});
