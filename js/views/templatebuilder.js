@@ -250,10 +250,10 @@ async function openTemplateBuilder(tid, vid, opts = {}) {
   /* kept on the Shelf's paper: the Builder opens already holding them (the same press as Add N sections) */
   if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.add && _tb.outline && Array.isArray(_tb.outline.sections) && _tb.outline.sections.some(x => x.on))
     tbOutlineAdd({ walk: _tb.start.walk !== false });
-  /* BUILT FOR A REQUEST, JAMBO WRITES THE WHOLE FIRST DRAFT AT ONCE (brief 2 Dec 2026, Process B): the request's words
-     were the press that asked; Legal then edits section by section (nothing is written into the paper until Apply) */
-  if (_tb.start && _tb.start.kind === 'scratch' && _tb.said && typeof window.intakeBuildingFor === 'function' && window.intakeBuildingFor(tid)
-      && tbSections().length && tbSections().every(tbSectionOwes)) {
+  /* FROM NOTHING, JAMBO WRITES THE WHOLE FIRST DRAFT AT ONCE (owner, 2 Dec 2026: "create from nothing … build the whole
+     contract, then legal can edit clause by clause"; was only for a request, brief 2 Dec 2026 Process B): the sentence
+     typed on From nothing was the press that asked; Legal then edits section by section (Apply all, or One by one) */
+  if (_tb.start && _tb.start.kind === 'scratch' && _tb.said && tbSections().length && tbSections().every(tbSectionOwes)) {
     _tb.scope = 'all'; tbWholeStart(_tb.said);
   }
   /* THE CONFLICT IS ASKED OVER THE SERVER'S OWN WORDING, never before it: the

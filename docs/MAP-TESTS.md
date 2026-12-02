@@ -1548,3 +1548,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - test/f1412-request-to-contract-step-2i.test.js (new draft opens in Fill in; Send to the asker from the contract; fixes on the list before you send)
 - test/f1413-user-testing-raw-material.test.js (paper match, unread files, missing rate, what is supplied, typed boxes, currency, description, one Needs you number)
 - test/f1415-user-testing-requests-2.test.js (period clash, papers that fit, no-fit loop, asker·holder·admins, one read, how much/fast/what, no deal facts suggested, name twice, Sent ticked, no rate said)
+- test/f1416-from-nothing-writes-the-whole-contract.test.js (From nothing drafted whole by itself; the request picker on From nothing; a stale request link let go)

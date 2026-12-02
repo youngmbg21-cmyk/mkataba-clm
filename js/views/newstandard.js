@@ -839,10 +839,25 @@ function nsnHtml(st) {
 /* where a section's words will come from, as the contents page and the panel say it: "Data Processing Agreement, § 3, § 7" */
 const nsnFromSay = nb => nb ? [String(nb.name || ''), ...(Array.isArray(nb.refs) ? nb.refs : [])].filter(Boolean).join(', ') : '';
 const nsnBody = st => (st.nb || []).map(l => ({ id: l.id, note: l.mode === 'note' ? String(l.note || '').trim().slice(0, NSN_NOTE_MAX) : '' }));
+/* THE REQUEST LINE ON FROM NOTHING: the request it is built for, with × to let it go; else the New agreement sheet's
+   own "Start from a request" pill (the same picker, na-fr-*), drawn only while requests wait and only for who may draft */
+function nsReqLineHtml(st) {
+  const r = st.req && typeof intakeById === 'function' ? intakeById(st.req) : null;
+  if (r) return `<div class="na-fromreq-row nss-req"><span class="na-fromreq-pill is-on">${typeof NA_INBOX_SVG === 'string' ? NA_INBOX_SVG : ''}<span>${nsEsc(i18t('nsl_req_on', { title: r.title || r.id }))}</span><button type="button" class="nss-req-x" data-nss-req-x aria-label="${nsEsc(i18t('nsl_req_off'))}" title="${nsEsc(i18t('nsl_req_off'))}">×</button></span></div>`;
+  const L = typeof intakeDraftable === 'function' ? intakeDraftable() : [];
+  if (!L.length) return '';
+  return `<div class="na-fromreq-row nss-req"><button type="button" id="nss-req-btn" class="na-fromreq-pill" aria-haspopup="dialog" aria-expanded="false">${typeof NA_INBOX_SVG === 'string' ? NA_INBOX_SVG : ''}<span>${nsEsc(i18t('na_from_req_start'))}</span><span class="na-fromreq-n">${L.length}</span>${typeof NA_CARET_SVG === 'string' ? NA_CARET_SVG : ''}</button></div>`;
+}
 function nsLgScratch(o = {}) {
   nsStyle(); nsShelfWire();
   const ai = typeof copilotAvailable === 'function' && copilotAvailable();
-  const st = { said: String(o.said || ''), step: 'say', d: null, list: null, busy: false, name: '', sel: -1, extra: [], nb: [], nbPick: false, nbShelf: 'company', nbErr: '', nbQ: '' };
+  /* FROM A REQUEST, AS THE OTHER STARTS (owner, 2 Dec 2026): the request this paper is built for (o.req, or one chosen
+     here with the New agreement sheet's own picker) is the Builder's (intakeBuildStart); built for none, a link left
+     over from an earlier sitting is let go, so a Publish never drafts for a request nobody chose */
+  const req0 = o.req && typeof intakeById === 'function' ? intakeById(String(o.req)) : null;
+  if (req0 && typeof intakeBuildStart === 'function') intakeBuildStart(req0.id);
+  else if (typeof intakeBuildDone === 'function') intakeBuildDone();
+  const st = { req: req0 ? req0.id : null, said: String(o.said || ''), step: 'say', d: null, list: null, busy: false, name: '', sel: -1, extra: [], nb: [], nbPick: false, nbShelf: 'company', nbErr: '', nbQ: '' };
   _nsShelf = { st, kept: () => (st.list || []).filter(x => x.on).length };
   const SRC = { lib: 'tb_src_lib', std: 'tb_src_std', ai: 'tb_src_ai', nb: 'tb_src_nb' };
   const nameOf = () => st.name || nsNameFromSentence(st.said) || '';
@@ -871,7 +886,7 @@ function nsLgScratch(o = {}) {
         <div class="nss-foot"><button type="button" class="ui-btn" data-nsl-back>${nsEsc(i18t('act_back'))}</button><button type="button" class="ui-btn" data-nss-again>${nsEsc(i18t('tb_pb_start_again'))}</button><span class="sp"></span><button type="button" class="ui-btn" data-nss-mine>${nsEsc(i18t('tb_walk_mine'))}</button>
         <button type="button" class="ui-btn ui-btn-primary" data-nss-open${n ? '' : ' disabled'}>${nsEsc(i18tn('nsl_open_n', n, { n }))}</button></div>`;
     }
-    return `<label class="nss-fld"><span>${nsEsc(i18t('ns_what_for'))}</span><textarea id="nss-say" rows="5" maxlength="${NS_SAY_MAX}" placeholder="${nsEsc(i18t('ns_what_for_ph'))}">${nsEsc(st.said)}</textarea></label>
+    return `${nsReqLineHtml(st)}<label class="nss-fld"><span>${nsEsc(i18t('ns_what_for'))}</span><textarea id="nss-say" rows="5" maxlength="${NS_SAY_MAX}" placeholder="${nsEsc(i18t('ns_what_for_ph'))}">${nsEsc(st.said)}</textarea></label>
       <div class="nss-ex">${nsEsc(i18t('nsl_try'))} <button type="button" class="nsl-or" data-nss-ex="1">${nsEsc(i18t('nsl_ex1_t'))}</button><button type="button" class="nsl-or" data-nss-ex="2">${nsEsc(i18t('nsl_ex2_t'))}</button><button type="button" class="nsl-or" data-nss-ex="3">${nsEsc(i18t('nsl_ex3_t'))}</button></div>
       ${nsnHtml(st)}
       <div class="nss-foot"><button type="button" class="ui-btn" data-nsl-back>${nsEsc(i18t('act_back'))}</button><span class="sp"></span><button type="button" class="ui-btn ui-btn-primary" data-nss-go${ai ? '' : ` title="${nsEsc(i18t('tb_pb_nokey'))}"`}>${nsEsc(ai ? i18t('ns_propose') : i18t('ns_open_builder'))}</button></div>`;
@@ -923,6 +938,14 @@ function nsLgScratch(o = {}) {
   const host = nsLgHost(); if (!host) return;
   nsLgWire(host, {
     click: (e, t) => {
+      const rb = t.closest('#nss-req-btn'); if (rb) { e.preventDefault(); if (typeof naFromReqToggle === 'function') naFromReqToggle(rb, { onPick: id => {
+          const r = typeof intakeById === 'function' ? intakeById(id) : null; if (!r) return;
+          st.req = r.id; if (typeof intakeBuildStart === 'function') intakeBuildStart(r.id);
+          st.said = typeof intakeAskedOf === 'function' ? intakeAskedOf(r) : String(r.need || r.title || '');
+          st.step = 'say'; st.list = null; st.d = null; st.name = ''; paint();
+          const box = document.getElementById('nss-say'); if (box && typeof fieldFocus === 'function') fieldFocus(box, { focusVisible: false }); } });
+        return; }
+      if (t.closest('[data-nss-req-x]')) { st.req = null; if (typeof intakeBuildDone === 'function') intakeBuildDone(); paint(); return; }
       const ex = t.closest('[data-nss-ex]'); if (ex) { st.said = i18t('nsl_ex' + ex.getAttribute('data-nss-ex')); paint(); return; }
       if (t.closest('[data-nsn-pick]')) { st.nbPick = !st.nbPick; st.nbQ = ''; paint();
         if (st.nbPick && !_nsnList) nsnListLoad().then(() => { st.nbErr = ''; paint(); }, e2 => { st.nbErr = nsWhy(e2); paint(); });
@@ -1133,7 +1156,7 @@ function nsOpenTheirs() {
   paint();
 }
 
-Object.assign(window, { nsSayUp, nsnHtml, nsnBody, nsnFromSay, NSN_MAX, nsKeepTableHtml, nsMisfitRoles, NS_ROLES, NS_STARTS, NS_TABS, NS_SAY_MAX, NS_GATED, openNewStandard, nsGo, nsOpenScratch, nsOpenTemplate, nsOpenContract,
+Object.assign(window, { nsReqLineHtml, nsSayUp, nsnHtml, nsnBody, nsnFromSay, NSN_MAX, nsKeepTableHtml, nsMisfitRoles, NS_ROLES, NS_STARTS, NS_TABS, NS_SAY_MAX, NS_GATED, openNewStandard, nsGo, nsOpenScratch, nsOpenTemplate, nsOpenContract,
   nsMount, nsHostSet, nsHostBack, nsHostOn, nsTplMake, nsCtrMake,
   nsShelfPanelHtml, nsShelfUp,
   nsLgOn, nsLgInitials, nsLgRowHtml, nsLgFirstLine, nsLgMatches, nsLgTemplate, nsLgContract, nsLgScratch, nsOpenTheirs, nsTheirParty,
