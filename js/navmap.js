@@ -273,12 +273,13 @@ const NAV_PLACES = [
   ['keeping', navPlaceRe(['keeping', 'retention', 'retention period', 'retention rules', 'how long we keep contracts', 'gallring', 'bevarande'])],
   ['privstreams', navPlaceRe(['private streams', 'private stream', 'privata strömmar'])],
   ['budget', navPlaceRe(['jambo budget', 'ai budget', 'jambo spending limit', 'budget for jambo', 'jambos budget'])],
+  ['people', navPlaceRe(['people & roles', 'people and roles', 'people and their roles', 'people', 'team members', 'members', 'users', 'personer och roller', 'personer', 'användare', 'medlemmar'])],
   ['roles', navPlaceRe(['business roles', 'roles', 'job roles', 'affärsroller', 'roller', 'rollerna'])],
   ['webhooks', navPlaceRe(['webhooks', 'webhook', 'events out', 'outgoing events', 'utgående händelser'])],
   ['watches', navPlaceRe(['watches', 'watch list', 'watchlist', 'what i am watching', 'what im watching', 'bevakningar', 'bevakningarna'])],
 ];
 /* the Company's places are an admin's: anyone else is told who can open them */
-const NAV_PLACES_ADMIN = new Set(['company', 'access', 'keeping', 'privstreams', 'budget', 'roles', 'webhooks']);
+const NAV_PLACES_ADMIN = new Set(['company', 'access', 'keeping', 'privstreams', 'budget', 'roles', 'people', 'webhooks']);
 /* a Settings page asked in Settings' own box is the finder's answer there (Settings lands, never presses):
    the place words that ARE Settings pages step aside for it, as navReadSettings does */
 function navPlaceIsSetting(t){
@@ -294,7 +295,7 @@ function navReadPlace(raw, t){
     if (!navIsAdmin()) return { kind: 'navsay', text: _nvT(NAV_ADMIN_SAYS) };
     const nav = k === 'company' ? { k: 'company', kind: 'board' } : k === 'access' ? { k: 'company', kind: 'page', key: 'sheet' }
       : k === 'budget' ? { k: 'company', kind: 'panel', key: 'engine' } : k === 'webhooks' ? { k: 'company', kind: 'panel', key: 'webhooks' }
-      : k === 'roles' ? { k: 'company', kind: 'page', key: 'roles' } : { k: 'company', kind: 'page', key: 'streams' };
+      : k === 'roles' ? { k: 'company', kind: 'page', key: 'roles' } : k === 'people' ? { k: 'company', kind: 'page', key: 'team' } : { k: 'company', kind: 'page', key: 'streams' };
     return { kind: 'go', place: 'nav', nav, say: 'nav_go_setting' };
   }
   return { kind: 'go', place: 'nav', nav: { k: 'place', key: k }, say: 'nav_go_place_' + k };
@@ -344,7 +345,9 @@ function navStTitles(){
   const T = k => { try { return _nvT(k); } catch (_){ return ''; } };
   const out = [];
   if (typeof SET_PANELS === 'object' && SET_PANELS) Object.keys(SET_PANELS).forEach(k => { let t = ''; try { t = SET_PANELS[k].title(); } catch (_){ t = ''; } if (t) out.push({ id: 'panel:' + k, title: t, admin: true }); });
-  [['team', 'st_pg_team'], ['sheet', 'st_pg_sheet'], ['roles', 'st_pg_roles'], ['streams', 'st_sw_title']].forEach(([k, key]) => out.push({ id: 'page:' + k, title: T(key), admin: true }));
+  /* PEOPLE & ROLES IS THE PEOPLE PAGE (brief 2 Dec 2026, Part C 7: "People & roles must open the settings page"): the page
+     is called People on its tab and People & roles by those who look for it, so both names find it */
+  [['team', 'st_pg_team'], ['team', 'sdd_tab_people'], ['team', 'st_pg_people_roles'], ['sheet', 'st_pg_sheet'], ['roles', 'st_pg_roles'], ['streams', 'st_sw_title']].forEach(([k, key]) => out.push({ id: 'page:' + k, title: T(key), admin: true }));
   if (typeof stYouItems === 'function'){ try { stYouItems().forEach(it => out.push({ id: 'you:' + it.key, title: T(it.t), admin: false })); } catch (_){} }
   return out.filter(x => x.title && x.title !== x.id).map(x => {
     const tt = navNorm(x.title); let place = / jambo /.test(tt) && tt.trim().split(' ').length === 1;

@@ -24567,3 +24567,10 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Built (Part C 3): an annex the wording names but the paper lacks is said, in the Builder's check and the Send screen's checks (`wordingClashes` kind `annex`).
 - Re-pointed (the ruling turns them red): the sample templates of f104, f404, f591, f594, f696, f909, f376 (5) and nine browser checks now carry a signature block.
 - Left as it is: the paper's blanks keep the paper's order when filled (owner, 28 Nov 2026); the Details form is already grouped by topic. Playbook defaults pre-filled into blanks are NOT built: HaTi's playbook holds positions (wording), not values for blanks, and a value is never guessed.
+
+## 2 Dec 2026 — Request to contract, Step 2 round G (f1410)
+- Fixed (bug 11): a request sent back to its asker still read "Drafted" while its timeline said Sent; the badge reads the check — With Wanjiru to check · Wanjiru asked for a change · Wanjiru says it looks right.
+- Built (Part C 5, owner's decision 3: 7 days): one tap from the email — /r/<token> (only its hash kept) shows the request's status and the draft as words, read-only, with Looks right · Change this; a form press answers (a GET never does), the same answer step as the app (`ikCheckAnswerApply`), spent once answered, out after 7 days; a draft the asker can no longer open is not shown.
+- Built (Part C 6): the email says when it is due (the check target, 3 days by default).
+- Fixed (Part C 7): "People & roles" found nothing; it and "People" now find the Settings people page (search titles and Jambo's box).
+- Fixed (found on the way, red on main): f705 8e and f804 6b pinned the ask flow without the marks step f1398 added; f1226 (6) read a key built from a prefix as a missing word — re-pointed.

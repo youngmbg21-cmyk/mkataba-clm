@@ -252,7 +252,8 @@ describe('f804 (6) the words and the Brain', () => {
   test('6b the Brain names the panel\'s ask and walks it with the other asks', () => {
     assert.match(BRAIN, /\['listask', 'jlAsk', 'ai', 0\]/);
     /* RE-POINTED 23 Nov 2026 (JAMBO THE INSTRUCTOR, owner 23 Nov 2026: the instructor's parts join the asks' first step, before Jambo's map) */
-    assert.match(BRAIN, /\{ id: 'ask', steps: \[\['copilotask', 'teach', 'teachwalk', 'teachsteps', 'jambomap', 'listask'/);
+    /* RE-POINTED 2 Dec 2026 (f1410, red on main since f1398's marks joined the ask step) */
+    assert.match(BRAIN, /\{ id: 'ask', steps: \[\['copilotask', (?:'[a-z]+', )*'teach', 'teachwalk', 'teachsteps', 'jambomap', 'listask'/);
     assert.match(I18N, /brn_p_listask: 'Jambo\\'s panel beside the lists'/);
     assert.match(I18N, /brn_p_listask: 'Jambos panel bredvid listorna'/);
   });

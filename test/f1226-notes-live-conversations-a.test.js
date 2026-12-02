@@ -151,7 +151,11 @@ test('f1226 (6) every new word in both books; the Handbook says it', () => {
   const keys = [...new Set([...V.matchAll(/i18tn?\('(ng_lv_[a-z_]+)'/g)].map(m => m[1]))];
   assert.ok(keys.length > 20);
   const has = (book, k) => book.includes('\n    ' + k + ': ') || (book.includes('\n    ' + k + '_one: ') && book.includes('\n    ' + k + '_other: '));
-  assert.deepEqual(keys.filter(k => !has(en, k) || !has(se, k)), []);
+  /* RE-POINTED 2 Dec 2026 (f1410, red at the parent): a key the code builds from a prefix (ng_lv_rx_w_<mark>, f1398) is
+     checked by its whole names, which sit several to a line in both books */
+  assert.deepEqual(keys.filter(k => !k.endsWith('_')).filter(k => !has(en, k) || !has(se, k)), []);
+  for (const w of ['thumbs_up', 'check_mark_button', 'folded_hands', 'red_heart', 'eyes', 'face_with_tears_of_joy'])
+    assert.equal((I.match(new RegExp('\\bng_lv_rx_w_' + w + ': ', 'g')) || []).length, 2, w);
   const HB = read('js/handbook.js');
   assert.match(HB, /Highlight words on the paper and the dark bubble says \{ui:ng_lv_add_note\}/);
   assert.match(HB, /Markera ord på papperet så säger den mörka bubblan \{ui:ng_lv_add_note\}/);

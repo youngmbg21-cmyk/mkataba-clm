@@ -815,6 +815,8 @@ addColumnIfMissing('intake_requests', 'answers', 'TEXT');
    Drafting). check_state 'sent' (with them) · 'ok' (Looks right) · 'change' (Change this); check_note our words with it;
    check_answer theirs; check_by who sent it. Written only by POST /api/intake/:id/check and …/check/answer. */
 addColumnIfMissing('intake_requests', 'check_state', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_token_hash', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_token_exp', 'TEXT');
 addColumnIfMissing('intake_requests', 'check_note', 'TEXT');
 addColumnIfMissing('intake_requests', 'check_at', 'TEXT');
 addColumnIfMissing('intake_requests', 'check_by_id', 'TEXT');
@@ -14627,6 +14629,12 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
   const at = now();
   db.prepare('UPDATE intake_requests SET check_state=?, check_note=?, check_at=?, check_by_id=?, check_by_name=?, check_answer=NULL, check_answered_at=NULL, updated_at=? WHERE id=?')
     .run('sent', note, at, req.user.id, req.user.name || '', at, r.id);
+  /* ONE TAP FROM THE EMAIL (owner, 2 Dec 2026: decision 3, "7 days"): a link of its own, kept only as its hash, that opens
+     the request's status and the draft, read-only, with Looks right · Change this; it runs out after IK_CHECK_LINK_DAYS
+     and once answered. A fresh send makes a fresh link (the old one stops). */
+  const tok = crypto.randomBytes(24).toString('hex');
+  db.prepare('UPDATE intake_requests SET check_token_hash=?, check_token_exp=? WHERE id=?')
+    .run(crypto.createHash('sha256').update(tok).digest('hex'), new Date(Date.now() + IK_CHECK_LINK_DAYS * 864e5).toISOString(), r.id);
   let mail = null;
   const u = O.asker;
   if (/.+@.+\..+/.test(String(u.email || ''))) {
@@ -14634,6 +14642,8 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_ik_check_lead', vars)}\n`
       + (note ? `\n${tFor(L, 'mail_ik_check_note', { note: mailQuoteCut(note) })}\n` : '')
+      + `\n${tFor(L, 'mail_ik_check_tap', { days: IK_CHECK_LINK_DAYS })}\n${ikCheckLinkUrl(req, tok)}\n`
+      + `\n${tFor(L, ikCheckTargetDays() === 1 ? 'mail_ik_check_due_one' : 'mail_ik_check_due_other', { n: ikCheckTargetDays() })}\n`
       + `\n${contractUrl(req, r.contract_id)}\n\n${tFor(L, 'mail_ik_check_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
     mail = mailReport(await sendEmail(u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`));
   }
@@ -14681,6 +14691,24 @@ app.post('/api/intake/:id/ask/answer', auth, passwordCurrent, async (req, res) =
   }
   res.json({ ok: true, request: intakeRowFor(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), req.user), mail });
 });
+/* THE ONE ANSWER TO A CHECK, from the app or from the emailed link: stored, the link spent, the sender told */
+async function ikCheckAnswerApply(req, r, ok, answer, whoName) {
+  const at = now();
+  db.prepare('UPDATE intake_requests SET check_state=?, check_answer=?, check_answered_at=?, check_token_hash=NULL, updated_at=? WHERE id=?')
+    .run(ok ? 'ok' : 'change', answer, at, at, r.id);
+  let mail = null;
+  const to = r.check_by_id ? db.prepare('SELECT * FROM users WHERE id=?').get(r.check_by_id) : null;
+  if (to && /.+@.+\..+/.test(String(to.email || ''))) {
+    const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
+    const vars = { title: r.title || '', who: whoName || '' };
+    const k = ok ? 'ok' : 'change';
+    const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_ans_lead_' + k, vars)}\n`
+      + (answer ? `\n${tFor(L, 'mail_ik_check_note', { note: mailQuoteCut(answer) })}\n` : '')
+      + (r.contract_id ? `\n${contractUrl(req, r.contract_id)}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`;
+    mail = mailReport(await sendEmail(to.email, tFor(L, 'mail_ik_ans_subject_' + k, vars), body, `request answer: ${r.id}`));
+  }
+  return mail;
+}
 app.post('/api/intake/:id/check/answer', auth, passwordCurrent, async (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
   if (!r || r.by_id !== req.user.id) return res.status(404).json({ error: 'Request not found' });
@@ -14689,22 +14717,71 @@ app.post('/api/intake/:id/check/answer', auth, passwordCurrent, async (req, res)
   const ok = b.ok === true;
   const answer = clean(b.note).slice(0, IK_CHECK_NOTE_MAX);
   if (!ok && !answer) return res.status(400).json({ error: 'Say what to change.' });
-  const at = now();
-  db.prepare('UPDATE intake_requests SET check_state=?, check_answer=?, check_answered_at=?, updated_at=? WHERE id=?')
-    .run(ok ? 'ok' : 'change', answer, at, at, r.id);
-  let mail = null;
-  const to = r.check_by_id ? db.prepare('SELECT * FROM users WHERE id=?').get(r.check_by_id) : null;
-  if (to && /.+@.+\..+/.test(String(to.email || ''))) {
-    const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
-    const vars = { title: r.title || '', who: req.user.name || '' };
-    const k = ok ? 'ok' : 'change';
-    const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_ans_lead_' + k, vars)}\n`
-      + (answer ? `\n${tFor(L, 'mail_ik_check_note', { note: mailQuoteCut(answer) })}\n` : '')
-      + (r.contract_id ? `\n${contractUrl(req, r.contract_id)}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`;
-    mail = mailReport(await sendEmail(to.email, tFor(L, 'mail_ik_ans_subject_' + k, vars), body, `request answer: ${r.id}`));
-  }
+  const mail = await ikCheckAnswerApply(req, r, ok, answer, req.user.name || '');
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
   res.json({ ok: true, request: intakeRowFor(after, req.user), mail });
+});
+/* ---- THE REQUESTER'S LINK: /r/:token (owner, 2 Dec 2026: 7 days; status and the draft, read-only) ----
+   No sign-in: the link is the key, kept as its hash, out after IK_CHECK_LINK_DAYS or once answered. It shows only the
+   request's own title and where it stands and, while the asker may still open the stream the draft is filed in, the
+   draft's wording as words (no notes, no money figures beyond what the wording says, no other request). The answer is a
+   form press — never a GET, so a mail scanner opening the link answers nothing. */
+const IK_CHECK_LINK_DAYS = 7;
+const ikCheckLinkUrl = (req, tok) => (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/r/' + tok;
+function ikCheckTargetDays() { const t = ((getSetting('appSettings') || {}).intakeTargets || {}).check; return Number(t) > 0 ? Number(t) : 3; }
+function ikCheckByToken(tok) {
+  if (!/^[a-f0-9]{48}$/.test(String(tok || ''))) return null;
+  const h = crypto.createHash('sha256').update(String(tok)).digest('hex');
+  return db.prepare('SELECT * FROM intake_requests WHERE check_token_hash=?').get(h) || null;
+}
+const IK_PAGE_ESC = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+function ikCheckPage(L, inner) {
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>HaTi</title>`
+    + `<link rel="stylesheet" href="/fonts/geist.css"><link rel="stylesheet" href="/fonts/source-serif-4.css">`
+    + `<body style="margin:0;background:#F5F5F7;font:15px 'Geist','IBM Plex Sans',-apple-system,Segoe UI,Arial,sans-serif;color:#1D1D1F">`
+    + `<div style="max-width:720px;margin:0 auto;padding:40px 18px"><p style="font:600 19px 'Source Serif 4','Iowan Old Style',Georgia,serif;margin:0 0 16px">HaTi</p>${inner}</div></body>`;
+}
+function ikCheckPageFor(req, r, said) {
+  const asker = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id) || {};
+  const L = (asker.lang && I18N_STRINGS[asker.lang]) ? asker.lang : I18N_DEFAULT, E = IK_PAGE_ESC;
+  const st = r.check_state === 'sent' ? tFor(L, 'ik_page_waiting') : r.check_state === 'ok' ? tFor(L, 'ik_page_said_ok') : r.check_state === 'change' ? tFor(L, 'ik_page_said_change') : '';
+  let draft = '';
+  const O = intakeCheckOpenable(r);
+  if (O.ok) {
+    const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(r.contract_id));
+    let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
+    const text = String(c.redlineText || (c.upload && c.upload.extractedText) || '').replace(/<\/(p|h[1-6]|li|div|tr)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim().slice(0, 200000);
+    draft = `<div style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:20px;margin:16px 0;font:15px/1.6 'Source Serif 4','Iowan Old Style',Georgia,serif;white-space:pre-wrap">${E(text)}</div>`;
+  } else draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
+  const form = r.check_state === 'sent'
+    ? `<form method="post" style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:16px;margin:16px 0">`
+      + `<label style="display:block;font-size:13px;color:#6E6E73;margin:0 0 6px" for="note">${E(tFor(L, 'ik_page_note'))}</label>`
+      + `<textarea id="note" name="note" rows="3" maxlength="${IK_CHECK_NOTE_MAX}" placeholder="${E(tFor(L, 'ik_page_note_ph'))}" style="width:100%;box-sizing:border-box;border:1px solid #D6D6DB;border-radius:8px;padding:8px 10px;font:inherit"></textarea>`
+      + `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button name="a" value="ok" style="height:36px;padding:0 16px;border-radius:999px;border:0;background:#1D1D1F;color:#fff;font:inherit;font-weight:600;cursor:pointer">${E(tFor(L, 'ik_page_ok'))}</button>`
+      + `<button name="a" value="change" style="height:36px;padding:0 16px;border-radius:999px;border:1px solid #D6D6DB;background:#fff;color:#1D1D1F;font:inherit;cursor:pointer">${E(tFor(L, 'ik_page_change'))}</button></div></form>` : '';
+  return ikCheckPage(L, `<h1 style="font:600 22px 'Geist',Arial,sans-serif;margin:0 0 6px">${E(r.title || '')}</h1>`
+    + `<p style="margin:0 0 4px;color:#6E6E73">${E(st)}</p>${said ? `<p role="status" style="margin:8px 0;color:#1F4D3B;font-weight:600">${E(said)}</p>` : ''}${form}${draft}`);
+}
+app.get('/r/:token', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const r = ikCheckByToken(req.params.token);
+  if (!r || !r.check_token_exp || Date.parse(r.check_token_exp) < Date.now())
+    return res.status(404).type('html').send(ikCheckPage(I18N_DEFAULT, `<p style="font-size:16px;line-height:1.6">${IK_PAGE_ESC(tFor(I18N_DEFAULT, 'ik_page_gone'))}</p>`));
+  res.type('html').send(ikCheckPageFor(req, r, ''));
+});
+app.post('/r/:token', express.urlencoded({ extended: false, limit: '16kb' }), rlIntake, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const r = ikCheckByToken(req.params.token);
+  if (!r || !r.check_token_exp || Date.parse(r.check_token_exp) < Date.now() || r.check_state !== 'sent')
+    return res.status(404).type('html').send(ikCheckPage(I18N_DEFAULT, `<p style="font-size:16px;line-height:1.6">${IK_PAGE_ESC(tFor(I18N_DEFAULT, 'ik_page_gone'))}</p>`));
+  const b = req.body || {}, ok = b.a === 'ok', answer = clean(b.note).slice(0, IK_CHECK_NOTE_MAX);
+  const asker = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id) || {};
+  const L = (asker.lang && I18N_STRINGS[asker.lang]) ? asker.lang : I18N_DEFAULT;
+  if (!ok && !answer) return res.status(400).type('html').send(ikCheckPageFor(req, r, tFor(L, 'ik_page_say_what')));
+  await ikCheckAnswerApply(req, r, ok, answer, asker.name || '');
+  const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
+  res.type('html').send(ikCheckPageFor(req, after, tFor(L, ok ? 'ik_page_thanks_ok' : 'ik_page_thanks_change')));
 });
 
 /* ---- THE PEOPLE WHO DRAFT ARE TOLD A REQUEST WAS RAISED (4 Oct 2026, the
