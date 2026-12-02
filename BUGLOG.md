@@ -24597,3 +24597,11 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (6): a template built from nothing took the request's words as its description; it says "Use for a <name>".
 - Fixed (7): one Needs you number — the Board catches up on every count refresh; the Contracts panel says the page's figures, still drawing no code-named row.
 - Re-pointed: f1401 (description), f1398 (the currency stamp is the net).
+
+## 2 Dec 2026 — User testing: requests (f1414)
+- Fixed (1, serious): a request filed in no stream was every editor's, so a member kept to one stream read every unfiled ask, its words and files; one rule now, on every route, search, the bell and mail (`intakeMaySee`): the asker, and editors whose streams hold it (unfiled = whoever sees the whole workspace).
+- Fixed (2): the other company read off "with …" ran past the sentence's end ("Kalahari Lime AB. Kalahari Lime AB"); a sentence's end stops the name, never a short form's stop (Co., Inc.).
+- Fixed (3): an email in the request's words now fills its email box.
+- Fixed (4): the Requests page matched papers before the company's library had loaded, so Raw Material Supply was missing from "Paper that fits" and requests were filed in no stream; the list and the form wait for it.
+- Fixed (5, owner's pick "Sign in first"): the tracking link was a page anybody holding the address could read; it now opens the request in HaTi behind sign-in (`#request=`, `intakeLinkGo`); the public page is gone.
+- Fixed (older reds on main): brain words for four request steps, both books; the two-step words written the house way; a server sentence's quoting (f904); two checks re-pointed to code that had moved (f1091, f1363).

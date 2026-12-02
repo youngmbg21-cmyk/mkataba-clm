@@ -25,7 +25,8 @@ test('f1363 (1) the one rule on both hosts: an admin always, anyone else only wi
   assert.equal(mayTakeCopy({ role: 'viewer' }), false);
   assert.equal(mayTakeCopy({ role: 'legal', takeCopy: true }), true);
   assert.equal(mayTakeCopy({ role: 'viewer', takeCopy: true }), true, 'a viewer may be given it');
-  assert.match(core, /mayDecideStandards,mayTakeCopy,contractTypeRead/, 'published');
+  /* re-pointed 2 Dec 2026: the publish line grew (colleagueEmailShown between); the name is still published */
+  assert.match(core, /mayDecideStandards,mayTakeCopy,/, 'published');
   const srv = read('server/server.js');
   assert.match(srv, /const mayTakeCopyRow = u => !!u && \(u\.role === 'admin' \|\| Number\(u\.take_copy \|\| 0\) !== 0\);/, 'the server\'s wall, the same rule');
   assert.match(srv, /addColumnIfMissing\('users', 'take_copy', 'INTEGER NOT NULL DEFAULT 0'\);/, 'off by default on every record');

@@ -74,7 +74,8 @@ test('f1091 (5) Jambo\'s panel is the Dossier card on every Settings page', () =
   /* RE-POINTED 22 Nov 2026 (P-43 review): each row says the problem first and the place second (sdd5NeedSay), and the
      landing's going-live row is not said again under its ring */
   /* RE-POINTED 22 Nov 2026 (the access check): on the landing the list stops where the panel's room does and says how many more */
-  assert.match(c, /rows:rowsOf\.slice\(0,capN\)\.map\(x=>\{ const w=sdd5NeedSay\(x, rows\); return \{ mark:'', markText:mkOf\(x\), tone:[^,]+, t:w\.t, s:w\.s, attr:x\.btn\|\|'' \}; \}\)/, 'what needs you: rows, each its own door');
+  /* re-pointed 2 Dec 2026: a row's mark is the marks book's picture (f1398, no emoji), a dot where it has none */
+  assert.match(c, /rows:rowsOf\.slice\(0,capN\)\.map\(x=>\{ const w=sdd5NeedSay\(x, rows\); const mp=mkOf\(x\); return \{ mark:'', markPic:mp, markText:mp\?null:'\\u2022', tone:[^,]+, t:w\.t, s:w\.s, attr:x\.btn\|\|'' \}; \}\)/, 'what needs you: rows, each its own door');
   /* RE-POINTED 22 Nov 2026 (P-43 review): the rows and the headline's count are ONE reading, sddPanelNeeds — going live left to its ring */
   assert.match(c, /const rowsOf=sddPanelNeeds\(admin, area, rows, needs\);/);
   assert.match(c, /title:rowsOf\.length\?i18tn\('sdd_card_t',rowsOf\.length/, 'the headline counts the rows drawn');

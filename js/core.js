@@ -2924,6 +2924,14 @@ function openFromHash(){
      opens Home's board at that finding's chart. The same narrow list: a word
      it does not know is not acted on. The id is a shelf finding's, never a
      token, and the board is behind the same sign-in. */
+  /* A REQUEST'S TRACKING LINK (user testing, 2 Dec 2026; owner's pick "Sign in first"): /track/<token> lands here
+     signed in, and the request opens on the Requests page — only for who may see it (the server's list) */
+  const rq=String(location.hash||'').match(/^#request=([A-Za-z0-9-]{1,40})$/);
+  if(rq){
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){ location.hash=''; }
+    if(typeof window.intakeLinkGo==='function') intakeLinkGo(decodeURIComponent(rq[1]));
+    return true;
+  }
   const hm=String(location.hash||'').match(/^#home&go=([a-z]+)&card=([a-z]+(?:\.mine)?)$/i);
   if(hm){
     const g=HASH_GO[String(hm[1]).toLowerCase()]||null;

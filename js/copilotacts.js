@@ -828,7 +828,9 @@ const CA_DRAFT_TERM_WORD = /(?:^|\s)(?:terms?|clauses?|confidentiality|payments?
 function caDraftWith(sentence){
   const m = CA_DRAFT_WITH.exec(String(sentence || '').trim()); if (!m) return '';
   /* a mark ends the name: "with volvo, for a promotion" names Volvo */
-  let who = m[1].split(/[,;:()\[\]]/)[0].replace(/^["“'‘]+|["”'’.!?]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, CA_DRAFT_WITH_MAX);
+  /* a sentence's end ends the name too (user testing, 2 Dec 2026: a request's title and words read together gave
+     "Kalahari Lime AB. Kalahari Lime AB") — never the stop of a short form like "Co." or "Inc." */
+  let who = m[1].split(/(?<!(?:^|\s)(?:Co|Inc|Corp|Bros|St|Mr|Mrs|Ms|Dr|No|Nr))[.!?]\s+/i)[0].split(/[,;:()\[\]]/)[0].replace(/^["“'‘]+|["”'’.!?]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, CA_DRAFT_WITH_MAX);
   /* "with us", "with them" names nobody */
   if (!who || /^(?:us|them|me|you|oss|dem|mig|er)$/i.test(who)) return '';
   /* not a party: an article or a number first, or a word of the terms */

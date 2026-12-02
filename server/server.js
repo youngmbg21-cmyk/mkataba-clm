@@ -11861,7 +11861,7 @@ app.post('/api/contracts/:id/read-skip', auth, editor, passwordCurrent, (req, re
   if (!idInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'Contract not found' });
   if (!srvMayAct(req.user)) return res.status(403).json({ error: 'Viewers can read contracts, not send them' });
   const reason = clean((req.body || {}).reason).slice(0, 500);
-  if (!reason) return res.status(400).json({ error: 'Say why it goes without Jambo\'s read.' });
+  if (!reason) return res.status(400).json({ error: "Say why it goes without Jambo's read." });
   if (!srvReadSkipOk(req.params.id)) return res.status(409).json({ error: 'Jambo can read this now. Read it first.', readGate: true });
   if (!srvReadStamp(req.params.id, 'skip', req.user.name, reason)) return res.status(404).json({ error: 'Contract not found' });
   srvTrailAdd(req.params.id, req.user.name, 'Sent without Jambo\'s read', reason);
@@ -14341,6 +14341,18 @@ const intakeRowFor = (r, reader) => {
   }
   return row;
 };
+/* ---- WHO MAY SEE A REQUEST — ONE ANSWER, EVERY ROUTE (user testing, 2 Dec 2026: "Editors can see other people's
+   requests. Wanjiru sees your Lease contracts and Waste Management requests, including what you wrote, even though they
+   are outside her folder") ----
+   Its asker, always; otherwise an editor whose streams hold it. A request filed in NO stream was every editor's ("somebody
+   has to be able to pick it up"), so a member kept to one stream read every unfiled ask in the company; it is now read
+   exactly as a contract with no stream is (inScope of ''): by whoever sees the whole workspace — the admins, and any
+   member nobody narrowed. They pick it up and file it. */
+function intakeMaySee(r, u, scope) {
+  if (!r || !u) return false;
+  if (String(r.by_id) === String(u.id)) return true;
+  return u.role !== 'viewer' && inScope(scope || folderScopeFor(u), r.folder || '');
+}
 const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: r.counterparty || '',
   folder: r.folder || '', status: r.status, by: { id: r.by_id, name: r.by_name },
   contractId: r.contract_id || null, decidedBy: r.decided_by || null, decidedAt: r.decided_at || null,
@@ -14444,8 +14456,7 @@ app.get('/api/intake', auth, (req, res) => {
   /* Their own always; the queue only for somebody who could act on it, and
      then only within their streams. A request with no stream named yet is
      visible to any editor — somebody has to be able to pick it up. */
-  const visible = rows.filter(r => r.by_id === req.user.id
-    || (!mine && isEditor && (!r.folder || inScope(scope, r.folder))));
+  const visible = rows.filter(r => r.by_id === req.user.id || (!mine && isEditor && intakeMaySee(r, req.user, scope)));
   res.json({ requests: visible.map(r => intakeRowFor(r, req.user)),
     openCount: visible.filter(r => r.status === 'open').length });
 });
@@ -14498,8 +14509,7 @@ function notifyIntakeDecision(row, actor, req) {
    row. Sent as an attachment so the browser saves rather than renders it. */
 app.get('/api/intake/:id/files/:fid', auth, (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
-  const mayRead = r && (r.by_id === req.user.id
-    || (req.user.role !== 'viewer' && (!r.folder || inScope(folderScopeFor(req.user), r.folder))));
+  const mayRead = intakeMaySee(r, req.user);
   if (!mayRead) return res.status(404).json({ error: 'Request not found' });
   const f = db.prepare('SELECT * FROM intake_files WHERE id=? AND request_id=?').get(req.params.fid, r.id);
   if (!f) return res.status(404).json({ error: 'File not found' });
@@ -14511,8 +14521,7 @@ app.get('/api/intake/:id/files/:fid', auth, (req, res) => {
 app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
   if (!r) return res.status(404).json({ error: 'Request not found' });
-  if (r.folder && !inScope(folderScopeFor(req.user), r.folder) && r.by_id !== req.user.id)
-    return res.status(404).json({ error: 'Request not found' });
+  if (!intakeMaySee(r, req.user)) return res.status(404).json({ error: 'Request not found' });
   const b = req.body || {};
   const status = clean(b.status);
   const isEditor = req.user.role !== 'viewer';
@@ -14624,8 +14633,7 @@ function intakeCheckOpenable(r) {
 }
 app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
-  if (!r || (r.folder && !inScope(folderScopeFor(req.user), r.folder) && r.by_id !== req.user.id))
-    return res.status(404).json({ error: 'Request not found' });
+  if (!intakeMaySee(r, req.user)) return res.status(404).json({ error: 'Request not found' });
   if (!srvMayAct(req.user)) return res.status(403).json({ error: 'Viewers can raise and withdraw requests, not decide them' });
   if (r.by_id === req.user.id) return res.status(400).json({ error: 'This is your own request: there is nobody to send it back to.' });
   if (!['drafted', 'done'].includes(r.status)) return res.status(409).json({ error: 'Draft the contract first, then send it to them.' });
@@ -14659,8 +14667,7 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
 });
 app.post('/api/intake/:id/ask', auth, passwordCurrent, async (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
-  if (!r || (r.folder && !inScope(folderScopeFor(req.user), r.folder) && r.by_id !== req.user.id))
-    return res.status(404).json({ error: 'Request not found' });
+  if (!intakeMaySee(r, req.user)) return res.status(404).json({ error: 'Request not found' });
   if (!srvMayAct(req.user)) return res.status(403).json({ error: 'Viewers can raise and withdraw requests, not decide them' });
   if (r.by_id === req.user.id) return res.status(400).json({ error: 'This is your own request: there is nobody to send it back to.' });
   if (!['open', 'accepted', 'drafted'].includes(r.status)) return res.status(409).json({ error: 'This request is closed.' });
@@ -14808,7 +14815,7 @@ function intakeRaisedRecipients(row) {
   return db.prepare("SELECT * FROM users WHERE role != 'viewer'").all().filter(u => u
     && u.id !== row.by_id && /.+@.+\..+/.test(String(u.email || ''))
     && userPrefs(u).notifyIntake !== false
-    && (!row.folder || inScope(folderScopeFor(u), row.folder)));
+    && intakeMaySee(row, u));
 }
 /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-10; fresh eyes FE22-5 found the lane's mail still cutting
    unmarked): ONE reading of how a request's words are quoted in a mail — to a word, with "…" where it stops; the whole
@@ -15193,95 +15200,24 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb' }), (req, res
   res.json({ ok: true, filed: filed.length, ids: filed, skipped });
 });
 
-/* ═══ "WHERE IS MY CONTRACT?" — THE TRACKER PAGE (S5, 16 Sep 2026) ═════════
-   The way the person who asked finds out where their contract is, WITHOUT a
-   login and without asking a human. It is a page outside the app, so it adds
-   nothing to the app's own surface — no nav door, no tab, no row.
-
-   WHAT IT CARRIES IS THE WHOLE SECURITY ARGUMENT, and it is a short list: the
-   request's own title and paragraph (the requester wrote them), when it was
-   asked, where it has got to, who is holding it, and the date somebody
-   promised. THAT IS ALL. Never the contract's wording, never its value, never
-   an address, never a colleague's email, never anything about any other
-   request. The token proves nothing about who is reading — it proves only
-   which request — so nothing behind it may be worth more than the request
-   itself.
-
-   IT IS READ-ONLY AND IT TAKES NO INPUT. There is no form, no press, no
-   route that writes. A page that cannot be acted on cannot be abused into
-   acting.
-
-   NO `:root`, NO var(): this document is served on its own, outside the
-   application's stylesheet, so every value in it is a literal. */
-const TRACK_STAGE = {
-  open:      { word: 'Waiting to be picked up', tone: '#8A5A0A', dot: '#C98A14' },
-  /* A REQUEST SOMEBODY HOLDS IS BEING WORKED ON (Young ruled 26 Sep 2026, the
-     second of the Requests rulings). Its status is still `open` — holding a
-     request moves who has it, not where it has got to — so "waiting to be
-     picked up" told the person who asked that nobody had, while a colleague
-     was working on it. The same reading as the page's own (intakeStatusKey):
-     derived, never stored, and it sends no mail. */
-  held:      { word: 'Being worked on',         tone: '#1F4D3B', dot: '#1F4D3B' },
-  accepted:  { word: 'Being drafted',           tone: '#1F4D3B', dot: '#1F4D3B' },
-  /* DRAFTED, NOT YET SENT (4 Oct 2026): a contract exists and has not gone
-     to the other side yet. Done is the moment it does. */
-  drafted:   { word: 'Drafted, not yet sent',   tone: '#1F4D3B', dot: '#1F4D3B' },
-  done:      { word: 'Drafted and sent',        tone: '#1F4D3B', dot: '#3A8A62' },
-  /* BACK WITH THE PERSON WHO ASKED (2 Dec 2026): the draft is theirs to check in HaTi — this page never shows it */
-  check_sent:   { word: 'Draft ready for you to check in HaTi', tone: '#8A5A0A', dot: '#D4A017' },
-  check_ok:     { word: 'You confirmed the draft',              tone: '#1F4D3B', dot: '#3A8A62' },
-  check_change: { word: 'You asked for a change',               tone: '#8A5A0A', dot: '#D4A017' },
-  signed:       { word: 'Signed',                               tone: '#1F4D3B', dot: '#3A8A62' },
-  declined:  { word: 'Declined',                tone: '#8F2A22', dot: '#C2453B' },
-  withdrawn: { word: 'Withdrawn',               tone: '#6E6E73', dot: '#AEAEB2' },
-};
-function trackPageHtml(r) {
-  const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-  /* ONE TIMELINE, ASKED TO SIGNED (target process, 2 Dec 2026): a request whose contract is signed says so */
-  const ct = r.contract_id ? db.prepare('SELECT status FROM contracts WHERE id=?').get(r.contract_id) : null;
-  const signed = !!(ct && ct.status === 'Signed');
-  const st = TRACK_STAGE[signed ? 'signed' : (r.status === 'open' && r.assignee_id) ? 'held'
-    : (r.status === 'drafted' && r.check_state) ? 'check_' + r.check_state : r.status] || TRACK_STAGE.open;
-  const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
-  const row = (k, v) => v ? `<tr><td style="padding:5px 18px 5px 0;color:#6E6E73;white-space:nowrap">${e(k)}</td><td style="padding:5px 0;color:#1D1D1F">${e(v)}</td></tr>` : '';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="format-detection" content="telephone=no,email=no,address=no,date=no">
-  <meta name="robots" content="noindex,nofollow">
-  <link rel="stylesheet" href="/fonts/geist.css"><link rel="stylesheet" href="/fonts/source-serif-4.css">
-  <title>Where is my contract?</title></head>
-  <body style="margin:0;background:#F5F5F7;font:15px 'Geist','IBM Plex Sans',-apple-system,Segoe UI,Arial,sans-serif;color:#1D1D1F">
-    <div style="max-width:620px;margin:0 auto;padding:40px 22px 60px">
-      <p style="margin:0 0 22px;font:600 19px 'Source Serif 4','Iowan Old Style',Georgia,serif;color:#1D1D1F">HaTi</p>
-      <div style="background:#fff;border:1px solid #E6E6EA;border-radius:18px;padding:26px 24px">
-        <p style="margin:0 0 4px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#737378">${e(r.id)}</p>
-        <h1 style="margin:0 0 14px;font:500 22px/1.3 'Source Serif 4','Iowan Old Style',Georgia,serif">${e(r.title)}</h1>
-        <p style="display:flex;align-items:center;gap:7px;margin:0 0 18px;font-size:13px;font-weight:500;color:${st.tone}"><i style="width:8px;height:8px;border-radius:50%;flex:none;background:${st.dot}"></i>${e(st.word)}</p>
-        <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#1D1D1F;white-space:pre-wrap">${e(r.need)}</p>
-        <table style="border-collapse:collapse;font-size:14px">
-          ${row('Asked by', r.by_name)}
-          ${row('Asked on', day(r.created_at))}
-          ${row('With', r.assignee_name)}
-          ${row('Promised', day(r.promised_at))}
-          ${row('Cleared by', r.lane)}
-          ${row('Last moved', day(r.updated_at))}
-        </table>
-      </div>
-      <p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#6E6E73">This page shows where your request has got to. It is not the contract, and it cannot be replied to &mdash; if something here looks wrong, speak to whoever is holding it.</p>
-    </div></body></html>`;
-}
-/* PUBLIC, and deliberately outside /api: it is a page a person opens, not a
-   route a program calls. A bad token is the SAME answer as a missing one, so
-   the page cannot be used to find out which tokens exist. */
+/* ═══ "WHERE IS MY CONTRACT?" — THE TRACKING LINK OPENS THE REQUEST IN HaTi (user testing, 2 Dec 2026; owner's pick
+   "Sign in first") ═══
+   It was a page anybody holding the address could read (S5, 16 Sep 2026): the request's title, what was written and who
+   holds it — so a forwarded link let anyone follow the request. Only a colleague with a seat can ask for a contract, so
+   the link now does what a contract's email link does: it takes the reader into HaTi, which asks them to sign in, and
+   opens the request on the Requests page (`#request=<id>`, openFromHash → intakeLinkGo). The server's list shows it only
+   to who may see it (intakeMaySee); anyone else is told it is not theirs. The address carries the request's id, which
+   is worth nothing without a seat. A bad token is the SAME answer as a missing one, so the link cannot be used to find
+   out which tokens exist. */
 app.get('/track/:token', (req, res) => {
   const tok = String(req.params.token || '');
   const r = /^[0-9a-f]{20,64}$/.test(tok)
-    ? db.prepare('SELECT * FROM intake_requests WHERE track_token=?').get(tok) : null;
+    ? db.prepare('SELECT id FROM intake_requests WHERE track_token=?').get(tok) : null;
   res.set('Cache-Control', 'no-store');
   if (!r) return res.status(404).type('html').send(
     `<!doctype html><body style="margin:0;background:#F5F5F7;font:15px 'Geist','IBM Plex Sans',Arial,sans-serif;color:#1D1D1F">
      <div style="max-width:620px;margin:0 auto;padding:60px 22px"><p style="font-size:16px">This tracking link is not valid. Ask whoever sent it to you for a new one.</p></div></body>`);
-  res.type('html').send(trackPageHtml(r));
+  res.redirect(302, '/#request=' + encodeURIComponent(r.id));
 });
 
 /* ---- AND THE PAGE ITSELF, served to anybody holding the address ----
@@ -16624,7 +16560,7 @@ function aiDoorOf(d, cx) {
   if (k === 'request') {
     const r = db.prepare('SELECT id, by_id, folder FROM intake_requests WHERE id=?').get(txt(d.requestId, 60));
     const u = cx && cx.user;
-    return r && u && (r.by_id === u.id || (u.role !== 'viewer' && (!r.folder || inScope(scope, r.folder)))) ? { kind: k, requestId: String(r.id) } : null;
+    return intakeMaySee(r, u, scope) ? { kind: k, requestId: String(r.id) } : null;
   }
   if (k === 'duties') return { kind: k, due: d.due === '7' ? '7' : 'all' };
   /* a private note is its writer's alone (my_items, user_id): another's id is no door */
@@ -31120,7 +31056,7 @@ app.post('/api/agents/prepared', auth, editor, (req, res) => {
     let ok = AGENT_PREPARED_BY_PAGE.includes(k);
     if (ok && cid) ok = idInScope(scope, cid) && !!db.prepare('SELECT 1 FROM contracts WHERE id=?').get(cid);
     if (ok && (k === 'approve' || k === 'quiet')) ok = !!cid;
-    if (ok && k === 'request') ok = !cid && !!db.prepare('SELECT 1 FROM intake_requests WHERE id=?').get(ref);
+    if (ok && k === 'request') ok = !cid && intakeMaySee(db.prepare('SELECT id, by_id, folder FROM intake_requests WHERE id=?').get(ref), req.user, scope);
     if (ok && k === 'week') ok = !cid && new RegExp('^week:\\d{4}-\\d{2}-\\d{2}:' + String(req.user.id).replace(/[^\w-]/g, '') + '$').test(ref);
     if (!ok) { refused++; continue; }
     const seen = db.prepare('SELECT 1 FROM agent_pieces WHERE agent=? AND contract_id IS ? AND ref=? AND (outcome IS NULL OR decided_at >= ?) LIMIT 1').get(k, cid, ref, since);
@@ -33134,7 +33070,7 @@ function hatiSearch(ctx, q, opts) {
   /* may this reader see this row (the wall, off the live record) */
   const sees = r => {
     if (r.cid) { const f = folders.get(r.cid); return !!f && inScope(ctx.scope, f.folder) && !out.has(String(r.cid)); }
-    if (r.kind === 'request') { const x = reqs.get(r.ref); return !!x && !!user && (x.by_id === user.id || (editor && (!x.folder || inScope(ctx.scope, x.folder)))); }
+    if (r.kind === 'request') { const x = reqs.get(r.ref); return intakeMaySee(x, user, ctx.scope); }
     if (r.kind === 'mine') return !!user && r.owner === user.id;
     if (r.kind === 'notebook') return !!user && (!r.owner || String(r.owner) === String(user.id));
     if (r.kind === 'template') return String(r.ref).startsWith('builtin:') ? !!SRV_TEMPLATES[String(r.ref).slice(8)] : tplVisibleTo(tplOf.get(r.ref), user);

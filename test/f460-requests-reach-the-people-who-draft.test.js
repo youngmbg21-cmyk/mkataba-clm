@@ -123,10 +123,13 @@ describe('f460 (2)(3) a lane drafts on the server, and the request closes when t
     assert.equal(r.request.status, 'open');
     assert.equal(r.request.lane, null);
   });
-  test('3a the tracker says "drafted, not yet sent"', async () => {
+  /* RE-POINTED 2 Dec 2026 (user testing; owner's pick "Sign in first"): the link opens the request in HaTi, where its
+     stage is the Requests page's own word; without a seat it says nothing */
+  test('3a the tracker opens the request in HaTi, saying nothing to a reader without a seat', async () => {
     const tok = req.trackToken;
-    const res = await h.client('anon').raw('/track/' + tok);
-    assert.match(res.text, /Drafted, not yet sent/);
+    const res = await fetch(h.base + '/track/' + tok, { redirect: 'manual' });
+    assert.equal(res.status, 302); assert.equal(res.headers.get('location'), '/#request=' + encodeURIComponent(req.id));
+    assert.doesNotMatch(await res.text(), /Drafted|not yet sent/);
   });
   test('3b the save that takes the contract out of Draft closes the request, and the person who asked is told then', async () => {
     mail.reset();

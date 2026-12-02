@@ -117,7 +117,7 @@ describe('f1402 #16 #17 #19 #20 and the pieces on the page', () => {
     const f = fnOf(IK, 'function intakeWordsFill(');
     assert.match(f, /draftWordsRead\(words\)/); assert.match(f, /window\.caDraftWith\(words\)/);
     assert.match(f, /if\(!el\|\|!v\|\|String\(el\.value\|\|''\)\.trim\(\)\) return 0;/, 'only an empty box');
-    assert.match(IK, /if\(ikAt\(\)===1\) intakeWordsFill\(\);/);
+    assert.match(IK, /if\(ikAt\(\)===1\)\{ await libReady; intakeWordsFill\(\); \}/);
   });
   test('#17 filed in its paper\'s stream, a stream the asker may file in', () => {
     const f = fnOf(IK, 'function intakeFitFolder(');
@@ -139,7 +139,8 @@ describe('f1402 #16 #17 #19 #20 and the pieces on the page', () => {
     assert.match(fnOf(IK, 'function intakeReadiness('), /IK_READY_KEYS\.filter\(has\)/);
     assert.match(IK, /row\(i18t\('ikn_rd_known'\)/); assert.match(IK, /data-ikn-ask=/); assert.match(IK, /data-ikn-answer=/);
     assert.match(IK, /add\(i18t\('ikn_tl_signed'\)/);
-    assert.match(R('server/server.js'), /const st = TRACK_STAGE\[signed \? 'signed'/);
+    /* re-pointed 2 Dec 2026: the tracking link opens the request in HaTi, where the timeline above says Signed */
+    assert.match(R('server/server.js'), /res\.redirect\(302, '\/#request=' \+ encodeURIComponent\(r\.id\)\);/);
     assert.match(R('js/wizard.js'), /intakeDraftable\(\); if\(!L\.length\) return '';/);
     assert.match(R('js/views/settings.js'), /id="st-ikt-\$\{k\}"/);
   });
