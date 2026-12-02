@@ -19701,7 +19701,11 @@ async function rlInlineSave(){
   rlInlineEnd(false);
   try{ if (window.negoInvalidateVerification) negoInvalidateVerification(c); }catch(_){}
   try{ if (o.persist !== false && window.persist) persist(c); }catch(_){}
-  if (window.toast) toast(i18t('ce_filed', { id: ch.id }), 'ok');
+  /* THE OTHER SIDE NEVER SEES OUR CHANGE CODES (as the clause page, ceFiledName): their toast names the clause */
+  const filedName = ctx.side === 'counterparty'
+    ? (String(ch.clauseLabel || '') || ((st.section.querySelector('.rl-clause-h') || {}).textContent || '').trim() || i18t('ds_a_clause'))
+    : ch.id;
+  if (window.toast) toast(i18t('ce_filed', { id: filedName }), 'ok');
   try{ if (typeof ctx.again === 'function') ctx.again(); }catch(_){}
   /* FILING NEVER ASKS FOR A NOTE (owner, 24 Nov 2026): the one reading every filing door asks, which answers null on
      every seat */

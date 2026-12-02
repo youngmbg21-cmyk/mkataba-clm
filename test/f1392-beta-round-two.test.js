@@ -226,6 +226,25 @@ describe('f1392 — "where do I …" names a place: the place answers, lit, befo
   });
 });
 
+describe('f1392 — their save on the paper names the clause, never our change code', () => {
+  test('the filed message says the clause\'s name on their seat', async () => {
+    const v = theirPage();
+    const toasts = []; v.win.toast = (m, k) => toasts.push([m, k]);
+    const real = v.win.negoEditClause;
+    v.win.negoEditClause = async () => ({ id: 'CHG-9', clauseLabel: '3. Liability' });
+    const ids = clauseIds(v);
+    v.$('#pt-nego')._rlOpenEditor(ids[ids.length - 1]);
+    const box = v.$('.rl-inline-box');
+    box.textContent = 'Liability is capped at twenty-four months of fees.';
+    box.dispatchEvent(new v.win.Event('input', { bubbles: true }));
+    await v.win.rlInlineSave();
+    const said = toasts.map(t => t[0]).join(' | ');
+    assert.match(said, /Liability/, 'the clause is named');
+    assert.doesNotMatch(said, /CHG-\d/, 'our code never shows');
+    v.win.negoEditClause = real;
+  });
+});
+
 describe('f1392 — the spell check at Save, on the paper too', () => {
   test('a first Save lists the misspelt new words and files nothing; a suggestion goes in; Save as written files', async () => {
     const v = theirPage();
