@@ -1,0 +1,165 @@
+/* ============================================================
+   f1391 — the beta fix plan, round two (owner's picks and suggestions, 2 Dec 2026)
+   ============================================================
+   12 · the other side types on the paper, clause by clause: Edit, Propose a change, Counter and a press in the
+        wording open the clause in place; Save or Discard before another clause; Send back waits too.
+   10 · a Counter opens on our proposed words, plain — never our struck "thirty" beside our "forty-five". */
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { buildPortal, sharePayloadFor } = require('./portalworld');
+const { buildWorld } = require('./world');
+const ROOT = path.join(__dirname, '..');
+const R = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+const BODY = ['1. Definitions', 'Words have their ordinary meaning.', '', '2. Payment', 'Payable within thirty (30) days.', '',
+  '3. Liability', 'Liability is capped at twelve months of fees.'].join('\n');
+function contract(over = {}){
+  return { id: 'MK-BT1', name: 'Milk Supply Agreement', counterparty: 'Nandi Dairy', template: 'RM', status: 'Under Review',
+    folder: 'proc', fields: {}, metadata: {}, audit: [], rounds: [], versions: [], signatures: [], comments: [],
+    format: 'text', redlineText: BODY, changes: [], ...over };
+}
+function theirPage(over = {}){
+  const p = buildPortal();
+  const payload = sharePayloadFor(p, contract(over));
+  payload.purpose = 'negotiate'; payload.purposeChosen = 'negotiate';
+  p.win.renderSharePortal(payload, { token: 't', share: { recipientName: 'Erik Kiprop' } });
+  const d = p.win.document;
+  return { p, win: p.win, d, payload, $: s => d.querySelector(s), $$: s => [...d.querySelectorAll(s)] };
+}
+const clauseIds = v => v.$$('#pt-nego .rl-paper [data-nego-working]').map(s => s.getAttribute('data-nego-working')).filter(id => id !== 'front');
+
+describe('f1391 — 12 · the other side types on the paper', () => {
+  test('a door onto a clause opens it in place, on their page; the clause page is not opened', () => {
+    const v = theirPage();
+    let page = 0; const real = v.win.rlOpenClauseEditor; v.win.rlOpenClauseEditor = () => { page++; return true; };
+    const ids = clauseIds(v);
+    assert.ok(ids.length >= 3, 'the paper has its clauses');
+    const last = ids[ids.length - 1];
+    const ok = v.$('#pt-nego')._rlOpenEditor(last);
+    assert.equal(ok, true);
+    const box = v.$(`#pt-nego .rl-paper [data-nego-working="${last}"] .rl-inline-box[contenteditable="true"]`);
+    assert.ok(box, 'the clause itself is the typing box');
+    assert.match(box.textContent, /twelve months/);
+    assert.equal(page, 0, 'no separate editing page');
+    v.win.rlOpenClauseEditor = real;
+  });
+  test('a clause typed in must be saved or discarded before another opens, and before Send back', () => {
+    const v = theirPage();
+    const toasts = []; v.win.toast = (m, k) => toasts.push([m, k]);
+    const ids = clauseIds(v);
+    const host = v.$('#pt-nego');
+    host._rlOpenEditor(ids[ids.length - 1]);
+    const box = v.$('.rl-inline-box');
+    box.textContent = 'Liability is capped at twenty-four months of fees.';
+    box.dispatchEvent(new v.win.Event('input', { bubbles: true }));
+    assert.equal(v.win.rlInlineDirty(), true, 'it holds unsaved words');
+    host._rlOpenEditor(ids[1]);
+    assert.ok(v.$(`[data-nego-working="${ids[ids.length - 1]}"] .rl-inline-box`), 'the first clause is still open');
+    assert.ok(!v.$(`[data-nego-working="${ids[1]}"] .rl-inline-box`), 'the second did not open');
+    assert.ok(toasts.some(t => /Save or discard/.test(t[0])), 'and it says why');
+    toasts.length = 0;
+    v.d.body.insertAdjacentHTML('beforeend', '<button id="pol-send" type="button">Send back</button>');
+    v.$('#pol-send').dispatchEvent(new v.win.Event('click', { bubbles: true }));
+    assert.ok(toasts.some(t => /Save or discard/.test(t[0])), 'Send back waits too');
+  });
+  test('our own seat keeps the edit room: typing on the paper is their page\'s only', () => {
+    const NG = strip(R('js/views/negotiation.js'));
+    assert.match(NG, /opts\.inlineEdit && side === 'counterparty' && rlInlineOpenClause\(host, clauseId\)/);
+    assert.match(strip(R('js/views/portal.js')), /inlineEdit:true/);
+  });
+});
+
+describe('f1391 — 10 · a counter starts from our proposed words, plain', () => {
+  test('Counter on our proposal opens the clause on the proposed words, without our struck words in the box', async () => {
+    /* our proposal filed for real on our seat (the one funnel), then carried to their page by the real payload */
+    const W = buildWorld({ negotiationView: true }).win;
+    W.promptDialog = async () => '';
+    const c = contract();
+    W.negoInit(c);
+    const filed = await W.negoFileProposal(c, BODY.replace('thirty (30) days', 'forty-five (45) days'), { side: 'owner', author: 'Amina Otieno' });
+    assert.ok(filed, 'our change is filed');
+    const p = buildPortal();
+    const payload = sharePayloadFor(p, c);
+    payload.purpose = 'negotiate'; payload.purposeChosen = 'negotiate';
+    p.win.renderSharePortal(payload, { token: 't', share: { recipientName: 'Erik Kiprop' } });
+    const d = p.win.document, host = d.getElementById('pt-nego');
+    const ch = (c.changes || []).find(x => x && x.authorSide === 'owner');
+    assert.ok(ch, 'the change travelled');
+    host._rlOpenEditor(ch.clauseId);
+    const box = d.querySelector(`[data-nego-working="${ch.clauseId}"] .rl-inline-box`);
+    assert.ok(box, 'the payment clause opened in place');
+    assert.match(box.textContent, /forty-five \(45\)/, 'our proposed words');
+    assert.doesNotMatch(box.textContent, /thirty/, 'never our struck words beside them');
+    assert.equal(p.win.rlInlineOn(), true, 'and it is open for typing');
+  });
+});
+
+describe('f1391 — Jambo, first day and the notes', () => {
+  const world = () => {
+    const user = { id: 'u', name: 'Amina', role: 'admin', email: 'a@x.co' };
+    const w = buildWorld({ intelView: true, registerView: true, user }).win;
+    w.state = { contracts: [{ id: 'MK-BT1', contractNo: 'MK-BT1', name: 'Milk Supply Agreement', counterparty: 'Nandi Dairy', status: 'Under Review', folder: 'proc', audit: [], metadata: {} }], settings: {}, view: 'register' };
+    w.FOLDERS = { proc: { id: 'proc', name: 'Procurement' } };
+    w.getContract = id => w.state.contracts.find(c => c.id === id) || null; w.contractRef = c => c.contractNo || c.id;
+    w.currentUser = () => user; w.isAdmin = () => true;
+    for (const f of ['vendor/minisearch-7.2.0.umd.js', 'js/views/homeboard.js', 'js/copilotacts.js', 'js/jambomap.js', 'js/draft.js', 'js/navmap.js']) w.eval(R(f));
+    w.eval('intel.lenses=[]; intel.groups=null; intel.groupBy="folder"; intel.history=[];');
+    const went = []; w.caGo = a => { went.push(a); return true; };
+    return { w, went };
+  };
+  test('9 · "send … to Erik" opens the Send door of the contract named, or of the paper on screen; a question does not', () => {
+    const { w, went } = world();
+    assert.equal(w.jamboSendGo('Send the Milk Supply Agreement to Erik Kiprop at Nandi Dairy so they can review it'), true);
+    assert.equal(went[0].nav.act, 'send'); assert.equal(went[0].cid, 'MK-BT1');
+    w.intel.paper = { id: 'MK-BT1' }; went.length = 0;
+    assert.equal(w.jamboSendGo('send it to Erik'), true, 'the paper on screen');
+    assert.equal(went[0].cid, 'MK-BT1');
+    assert.equal(w.jamboSendGo('should I send it to Erik?'), false, 'a question stays the brain\'s');
+    assert.equal(w.jamboSendGo('share this with @Grace'), false, 'a colleague by @ stays the pass');
+    assert.match(strip(R('js/copilotacts.js')), /if \(jamboSendGo\(q\)\) return true;\s*if \(jamboClauseGo\(q\)\) return true;/, 'both run before the brain, in jamboPageGo');
+  });
+  test('8 · "show me the payment clause" lands on that clause; "what does it say" stays a question', () => {
+    const { w, went } = world();
+    w.intel.paper = { id: 'MK-BT1' };
+    assert.equal(w.jamboClauseGo('Show me the payment clause'), true);
+    assert.equal(went[0].nav.k, 'clause'); assert.equal(went[0].nav.topic, 'payment');
+    assert.equal(w.jamboClauseGo('what does the payment clause say?'), false);
+  });
+  test('2 · "I\'m new. What should I do first today?" is the instructor\'s first steps, never the brain', () => {
+    const w = buildWorld({ user: { id: 'u', name: 'Grace', role: 'legal', email: 'g@x.co' } }).win;
+    assert.equal(w.teachRead("I'm new. What should I do first today?"), 'on');
+    assert.equal(w.teachRead('Jag är ny, vad ska jag göra först idag?'), 'on');
+    assert.equal(w.teachRead('new clause for payment'), null);
+  });
+  test('5 + 2 · how-to and where-do-I questions open the right chapter: the act named first wins', () => {
+    const H = require('../js/handbook.js'), T = require('../js/teach.js'), W = require('../js/walkplan.js');
+    const put = { hbkFind: H.hbkFind, hbkChapterOf: H.hbkChapterOf, hbkPlainOf: H.hbkPlainOf, walkAsked: W.walkAsked, askRouteOf: W.askRouteOf,
+      navNorm: q => ' ' + String(q).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim() + ' ', navReadHandbook: () => null };
+    const was = {}; for (const k of Object.keys(put)){ was[k] = global[k]; global[k] = put[k]; }
+    assert.equal(T.teachGuideOf('How do I upload a new contract from my computer?'), '2.2');
+    assert.ok(T.teachGuideOf('Where do I find my duties?'), 'a where-do-I question is a how-to too');
+    for (const k of Object.keys(put)) global[k] = was[k];
+  });
+  test('1 · after signing in with the temporary password, the choose-your-password screen does not ask for it again', () => {
+    const C = strip(R('js/core.js'));
+    assert.match(C, /_liTempPass=pass;/, 'held from the sign-in, in memory');
+    assert.match(C, /const held=_liTempPass; _liTempPass='';/, 'read once and dropped');
+    assert.match(C, /const cur=held \|\| /, 'the change uses it');
+  });
+  test('3 · the next-step button says where it goes', () => {
+    const P = strip(R('js/paperdesk.js'));
+    assert.match(P, /dos_go_redlines/); assert.match(P, /dos_go_before_sign/); assert.match(P, /s\.n === 1 \? 'dos_go_duty' : 'dos_go_duties'/);
+  });
+  test('4 · Upload agreement on the Board, for who may add a contract, through the one drop door', () => {
+    const H = strip(R('js/views/homeboard.js'));
+    const f = H.slice(H.indexOf('function hbUploadBtnHtml'), H.indexOf('function hbDraftBtnHtml'));
+    assert.match(f, /canEdit\(\)\) return ''/); assert.match(f, /data-hb-upload/);
+    assert.match(H, /on\('\[data-hb-upload\]'\)\)\{ if \(typeof window\.pdDropDoor === 'function'\) pdDropDoor\(\)/);
+  });
+  test('11 · the notes\' icons have one size on every page', () => {
+    assert.match(strip(R('js/views/negotiation-css.js')), /\n\s*\.rl-np-i\{width:12px;height:12px;flex:none\}/);
+  });
+});

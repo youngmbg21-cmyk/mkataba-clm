@@ -6566,6 +6566,12 @@ function redlineLayoutCss(){
     font-weight:var(--w-label);color:var(--color-neutral-600);cursor:pointer;white-space:nowrap}
   .redline-page .rl-fn-tab:hover{color:var(--color-text)}
   .redline-page .rl-fn-tab.on{color:var(--accent-ink);border-bottom-color:var(--accent-solid);font-weight:var(--w-strong)}
+  /* THE NOTES' ICONS HAVE ONE SIZE ON EVERY PAGE (beta test, 2 Dec 2026: on their page the room pills' eye and lock had
+     none — the size rules were all scoped to our new look — and filled the panel) */
+  .rl-np-i{width:12px;height:12px;flex:none}
+  /* the room pill's count stands apart from its name on every page, as on ours */
+  .rl-np-room > i{flex:none;font-style:normal;font-weight:400;opacity:.75}
+  .rl-np-room > .rl-np-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .redline-page .rl-fn-tab .rl-np-i{width:12px;height:12px;flex:none}
   .redline-page .rl-fn-tab-w{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .redline-page .rl-fn-tab b{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:inline-grid;place-items:center;

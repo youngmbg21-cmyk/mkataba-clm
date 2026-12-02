@@ -2585,6 +2585,7 @@ let _liTicket=null;
 /* on for everyone, no switch (owner, 16 Nov 2026): the sign-in page and every page the other side opens */
 function outsideLookOn(){ return true; }
 function outsideLookApply(){ try{ document.documentElement.classList.toggle('lg-out', outsideLookOn()); }catch(_){ /* no page yet */ } }
+let _liTempPass='';
 async function doLogin(){
   if(_loginBusy) return;
   /* the code from the phone, asked in the page (the new-look sign-in, round 8): the ticket the password earned */
@@ -2607,6 +2608,10 @@ async function doLogin(){
       // session — the code turns it into one
       if(r&&r.twoStep&&document.getElementById('li-code-f')){ _liTicket=r.ticket; const f=document.getElementById('li-code-f'); f.hidden=false; const ci=document.getElementById('li-code'); if(ci) try{ ci.focus(); }catch(_){} return; }
       if(r&&r.twoStep) return doLoginTotp(r.ticket, err);
+      /* THE PASSWORD JUST TYPED, HELD FOR ONE SCREEN (beta test, 2 Dec 2026: a first-day user was asked for the
+         temporary password again straight after signing in with it): in memory only, read once by the choose-your-
+         password screen, never stored; a refresh asks for it as before */
+      _liTempPass=pass;
       await loadBootstrap();
       toastsClear(); startApp();
       toast(`Karibu tena, ${REMOTE.me.name.split(' ')[0]}`);
@@ -2654,13 +2659,15 @@ function renderMustChangePassword(){
   const authRoot=document.getElementById('auth-root');
   const shell=document.getElementById('app-shell');
   shell.classList.add('hidden'); shell.style.display='none';
+  const held=_liTempPass; _liTempPass='';
   const F='width:100%;min-height:38px;border:1px solid var(--color-divider);background:var(--color-surface);border-radius:var(--radius);padding:var(--s-2) 11px;font-size:var(--t-body);font-family:var(--font-body);color:var(--color-text);outline:none;margin-bottom:10px;';
   authRoot.innerHTML=`
     <div style="min-height:100vh;display:grid;place-items:center;background:var(--color-bg);padding:0 var(--s-4);">
       <div style="background:var(--color-surface);border:1px solid var(--color-divider);box-shadow:var(--shadow-lg);border-radius:var(--radius);padding:30px;max-width:25rem;width:100%;">
         <h1 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:20px;color:var(--color-text);margin:0 0 6px;">${i18t('co_choose_own_password')}</h1>
         <p style="font-size:var(--t-body);color:var(--color-neutral-700);margin:0 0 var(--s-4);line-height:1.55;">${i18t('co_temp_password_body')}</p>
-        <input id="cp-current" type="password" placeholder="${i18t('co_temporary_password')}" style="${F}"/>
+        ${held?`<p style="font-size:var(--t-meta);color:var(--color-neutral-700);margin:0 0 var(--s-3)">${esc(i18t('co_signed_in_temp',{ email:(REMOTE&&REMOTE.me&&REMOTE.me.email)||'' }))}</p>`
+          :`<input id="cp-current" type="password" placeholder="${i18t('co_temporary_password')}" style="${F}"/>`}
         <input id="cp-new" type="password" placeholder="${i18t('co_new_password_min')}" style="${F}"/>
         <input id="cp-again" type="password" placeholder="${i18t('co_repeat_password')}" style="${F}"/>
         <button id="cp-go" class="ui-btn ui-btn-lg ui-btn-primary" style="width:100%">${i18t('co_set_my_password')}</button>
@@ -2669,7 +2676,7 @@ function renderMustChangePassword(){
   document.getElementById('cp-go').addEventListener('click',async()=>{
     const go=document.getElementById('cp-go');
     if(go.disabled) return;   // one change at a time: a second Enter or press never sends it twice
-    const cur=document.getElementById('cp-current').value;
+    const cur=held || (document.getElementById('cp-current')||{}).value || '';
     const nw=document.getElementById('cp-new').value;
     const again=document.getElementById('cp-again').value;
     const err=document.getElementById('cp-err');

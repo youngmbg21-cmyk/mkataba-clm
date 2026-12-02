@@ -1991,9 +1991,47 @@ function jamboDraftGo(q){
   let a = null; try { a = caDraftAgain(q); } catch (_){ a = null; }
   return !!a;
 }
+/* "SEND IT TO ERIK" OPENS THE SEND SCREEN (beta test, 2 Dec 2026: "Send the Milk Supply Agreement to Erik…" went to the
+   brain, which talked about the open change): a sentence that starts with send / share and says to whom is the Send
+   door of the contract it names, else of the paper on screen — read without AI, the screen filled from the address
+   book; nothing goes until Send is pressed there. A colleague named with @ stays caReadSend's (the pass). */
+const JB_SEND_TO_RE = /^\s*(?:please\s+)?(?:send|share|forward|skicka|dela)\b[\s\S]*?\s(?:to|till)\s+\S/i;
+function jamboSendGo(q){
+  const raw = String(q || '').trim(); if (!raw || raw.length > 240 || !JB_SEND_TO_RE.test(raw) || /@/.test(raw)) return false;
+  let a = null;
+  try { const u = typeof navRead === 'function' ? navRead(raw, { box: 'jambo' }) : null; if (u && u.kind === 'go' && u.nav && u.nav.k === 'cact' && u.nav.act === 'send') a = u; } catch (_){ a = null; }
+  if (!a){
+    let c = null; try { c = typeof caOpenContract === 'function' ? caOpenContract() : null; } catch (_){ c = null; }
+    if (!c) return false;
+    a = { kind: 'go', place: 'nav', cid: c.id, nav: { k: 'cact', cid: c.id, act: 'send' }, say: 'nav_go_act_send' };
+  }
+  let ok = false; try { ok = !!caGo(a); } catch (_){ ok = false; }
+  return ok;
+}
+/* "SHOW ME THE PAYMENT CLAUSE" GOES THERE (beta test, 2 Dec 2026: Jambo answered "clause 3" and left the reader to find
+   it): a sentence that asks to show, find or open a clause — by number or by its topic — lands on that clause and lights
+   it, by the free reader's own clause door (navRead → nav 'clause'), of the contract it names or else the paper on
+   screen. Presses nothing; a question about the clause ("what does the payment clause say?") stays the brain's. */
+const JB_CLAUSE_GO_RE = /^\s*(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:show(?:\s+me)?|find(?:\s+me)?|open|go\s+to|take\s+me\s+to|jump\s+to|where(?:'s|\s+is)|visa(?:\s+mig)?|hitta|öppna|gå\s+till|var\s+är)\b/i;
+function jamboClauseGo(q){
+  const raw = String(q || '').trim(); if (!raw || raw.length > 240 || !JB_CLAUSE_GO_RE.test(raw) || !/\b(clause|section|article|§|klausul|avsnitt|paragraf)/i.test(raw)) return false;
+  let a = null;
+  const read = t => { try { const u = typeof navRead === 'function' ? navRead(t, { box: 'jambo' }) : null; return (u && u.kind === 'go' && u.nav && u.nav.k === 'clause' && u.nav.cid) ? u : null; } catch (_){ return null; } };
+  a = read(raw);
+  if (!a){
+    let c = null; try { c = typeof caOpenContract === 'function' ? caOpenContract() : null; } catch (_){ c = null; }
+    if (c) a = read(raw + ' in ' + (typeof contractRef === 'function' ? contractRef(c) : c.id));
+  }
+  if (!a) return false;
+  let ok = false; try { ok = !!caGo(a); } catch (_){ ok = false; }
+  return ok;
+}
 function jamboPageGo(q){
   /* a drafting sentence opens the one form first (jamboDraftGo) */
   if (jamboDraftGo(q)) return true;
+  /* a sending sentence opens the Send screen (jamboSendGo); a clause asked to be shown is landed on (jamboClauseGo) */
+  if (jamboSendGo(q)) return true;
+  if (jamboClauseGo(q)) return true;
   /* a phrase an admin taught moves like a page's name, free (round 8) */
   const a = jamboPageWordOf(q) || jamboLessonOf(q);
   if (!a){ const r = jamboRefGo(q); if (!r) jamboUnplacedNote(q); return r; }
@@ -4419,7 +4457,7 @@ function caPhraseFix(t){
   x = x.replace(/^get\s+(.+?)\s+signed\s*$/i, 'sign $1');
   return x;
 }
-Object.assign(window, { caTypoFix, CA_TYPO_GLUE, caPhraseFix });
+Object.assign(window, { jamboClauseGo, JB_CLAUSE_GO_RE, jamboSendGo, JB_SEND_TO_RE, caTypoFix, CA_TYPO_GLUE, caPhraseFix });
 /* A PAGE THAT KEEPS WORK (the clause editor, the builder) is left only for a
    SURE place or contract: one named with "go to", "open", "take me to", or a
    contract's number — never a bare narrowing or a title alone, which are as

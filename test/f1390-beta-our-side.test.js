@@ -63,7 +63,7 @@ describe('f1390 — our own staff', () => {
     const list = REG.slice(REG.indexOf('function regHomeHeadHtml'), REG.indexOf('function regHomeHeadHtml') + 3000);
     assert.match(list, /canEdit\(\)\)\?`<button[^`]*data-ctf-upload/, 'the list head too');
     assert.match(REG, /closest\('\[data-ctf-upload\]'\)[\s\S]{0,120}pdDropDoor\(\)/, 'one door: the drop card');
-    assert.match(strip(R('js/teach.js')), /pdDropDoor: \['\[data-ctf-upload\]'/, 'the walk outlines it first');
+    assert.match(strip(R('js/teach.js')), /pdDropDoor: \['\[data-hb-upload\]', '\[data-ctf-upload\]'/, 'the walk outlines the Board\'s, then Contracts\'');
   });
   test('J1: a duty named by its words, asked in the clause editor, leaves the clause for the duty', () => {
     const user = { id: 'u_test', name: 'Test User', role: 'admin', email: 't@x.co' };

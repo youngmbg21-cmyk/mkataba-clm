@@ -5000,20 +5000,33 @@ function wireNegotiationTab(c, opts = {}){
        governs every move INSIDE the page, because the ask is CONSUMED on
        arrival: `ceGoClause` afterwards inherits nothing. What is overruled is
        only the case the owner rang, where the press itself said "edit". */
-    const openEditor = (clauseId, extra) => !!(window.rlOpenClauseEditor
-      && rlOpenClauseEditor(c, clauseId,
-        { ...opts, side, again, by: opts && opts.by, typing: true, ...(extra || {}) }));
+    /* THEIR PAGE TYPES ON THE PAPER (owner, 2 Dec 2026, after the beta test; reverses for their seat 9 Oct's "no
+       editing outside the edit room" and 28 Sep's "Edit first"): with opts.inlineEdit every door onto a clause — Edit,
+       Propose a change, a card's Counter, a press in the wording — opens that clause for typing in place, its changes
+       tracked, Save or Discard before another clause. Their own new clause still opens the page. */
+    const openEditor = (clauseId, extra) => {
+      if (opts && opts.inlineEdit && side === 'counterparty' && rlInlineOpenClause(host, clauseId)) return true;
+      return !!(window.rlOpenClauseEditor
+        && rlOpenClauseEditor(c, clauseId,
+          { ...opts, side, again, by: opts && opts.by, typing: true, ...(extra || {}) }));
+    };
+    if (opts && opts.inlineEdit && side === 'counterparty'){
+      host._rlInlineCtx = { c, opts, side, again };
+      if (!host.dataset.rlInlineWired){
+        host.dataset.rlInlineWired = '1';
+        host.addEventListener('pointerdown', ev => { host._rlInlineDown = [ev.clientX, ev.clientY]; }, true);
+        host.addEventListener('click', ev => rlInlineClick(ev, host));
+      }
+    }
     /* THE MOUNT'S OWN DOOR, for a host that draws its own Edit (their landing
        page's header, 28 Sep 2026): the same reading as the row's Edit, with
        this mount's contract and options — re-hung on every wiring, so it is
        never a stale copy. */
     host._rlOpenEditor = openEditor;
     if (side !== 'counterparty' && !(opts && opts.preview)) _rlEditorDoor = { id: c.id, open: openEditor };
-    /* CLICK, TYPE, SAVE ON THE PAPER IS RETIRED (Young, 9 Oct 2026: "you
-       should not have the ability to edit a paper unless you are in the edit
-       room"). The paper reads on both seats; our seat's door is Edit clause
-       (rlEditClauseBtnHtml), theirs is Edit at the top (#pt-edit). rlInlineClick
-       and the box it opened have no caller — STALE, flag any revival. */
+    /* CLICK, TYPE, SAVE ON THE PAPER: retired on our seat (Young, 9 Oct 2026: "you should not have the ability to edit
+       a paper unless you are in the edit room"); REVIVED ON THEIR SEAT ONLY (owner, 2 Dec 2026, fix 12 of the beta
+       plan) through opts.inlineEdit, wired above. */
 
     /* ---- THE COPILOT BUTTON ON A CLAUSE ----
        Everything the selection path works out from a drag, worked out from the
@@ -19486,32 +19499,44 @@ function rlInlineClick(ev, host){
   if (sel && !sel.isCollapsed) return;                          /* a highlight is its own gesture */
   const section = t.closest('[data-nego-working]');
   if (!section || !host.contains(section) || !section.closest('.rl-paper')) return;
+  if (rlInlineOpen(host, section, ev) === 'editor' && typeof host._rlOpenEditor === 'function') host._rlOpenEditor(section.getAttribute('data-nego-working'));
+}
+/* a clause opened for typing by its id, from a door (Edit, Propose a change, Counter): the caret at its end */
+function rlInlineOpenClause(host, clauseId){
+  if (!host || !clauseId) return false;
+  const css = v => (window.CSS && CSS.escape) ? CSS.escape(v) : v;
+  const section = host.querySelector(`.rl-paper [data-nego-working="${css(String(clauseId))}"]`);
+  if (!section) return false;
+  if (_rlInline && _rlInline.section === section && _rlInline.box.isConnected){ try{ _rlInline.box.focus(); }catch(_){} return true; }
+  return rlInlineOpen(host, section, null) === true;
+}
+function rlInlineOpen(host, section, ev){
+  const ctx = host && host._rlInlineCtx;
+  if (!ctx || !ctx.c || !section) return false;
   const o = ctx.opts || {};
-  if (o.preview || o.readonly || o.editable === false || rlReadOnlyReading()) return;
-  if (typeof rlEditorTakesIt !== 'function' || !rlEditorTakesIt(ctx.side, o)) return;
-  if (typeof window.ceInlineSeed !== 'function' || typeof window.ceMarksPaintBox !== 'function') return;
-  if (window.negoWordingFrozen && negoWordingFrozen(ctx.c)) return;
+  if (o.preview || o.readonly || o.editable === false || rlReadOnlyReading()) return false;
+  if (typeof rlEditorTakesIt !== 'function' || !rlEditorTakesIt(ctx.side, o)) return false;
+  if (typeof window.ceInlineSeed !== 'function' || typeof window.ceMarksPaintBox !== 'function') return false;
+  if (window.negoWordingFrozen && negoWordingFrozen(ctx.c)) return false;
   if (_rlInline){
-    if (rlInlineDirty()){ if (window.toast) toast(i18t('ng_inline_finish_first'), 'warn'); return; }
+    /* SAVE BEFORE YOU MOVE ON (owner, 2 Dec 2026): a clause typed in stays open until Save or Discard */
+    if (rlInlineDirty()){ if (window.toast) toast(i18t('ng_inline_finish_first'), 'warn'); try{ _rlInline.box.focus(); }catch(_){} return true; }
     rlInlineEnd(true);
   }
   const clauseId = section.getAttribute('data-nego-working');
-  if (ctx.side !== 'counterparty' && rlLockSign(ctx.c, clauseId)) return;   /* the sign and its Ask for it say so */
+  if (ctx.side !== 'counterparty' && rlLockSign(ctx.c, clauseId)) return false;   /* the sign and its Ask for it say so */
   /* THE TITLE AND RECITAL are a region drawn as a document, not a clause body:
      a click there opens the editor on it, as the pen did. */
-  if (section.classList.contains('rl-paper-head') || clauseId === (window.CLAUSE_FRONT_ID || 'front')){
-    if (typeof host._rlOpenEditor === 'function') host._rlOpenEditor(clauseId);
-    return;
-  }
+  if (section.classList.contains('rl-paper-head') || clauseId === (window.CLAUSE_FRONT_ID || 'front')) return 'editor';
   const seed = ceInlineSeed(ctx.c, clauseId, ctx.side);
-  if (!seed) return;
-  if (seed.proposed){ if (typeof host._rlOpenEditor === 'function') host._rlOpenEditor(clauseId); return; }
-  if (seed.under){ if (window.toast) toast(i18t('ce_under_deletion'), 'warn'); return; }
+  if (!seed) return false;
+  if (seed.proposed) return 'editor';
+  if (seed.under){ if (window.toast) toast(i18t('ce_under_deletion'), 'warn'); return true; }
   const saved = [...section.children].filter(n => !(n.matches && n.matches('.rl-clause-top, .rl-sug-box')));
-  if (!saved.length) return;
+  if (!saved.length) return false;
   let at = null;
   try{
-    const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(ev.clientX, ev.clientY) : null;
+    const r = ev && document.caretRangeFromPoint ? document.caretRangeFromPoint(ev.clientX, ev.clientY) : null;
     at = rlInlineCountTo(saved, r);
   }catch(_){ at = null; }
   const box = document.createElement('div');
@@ -19525,10 +19550,15 @@ function rlInlineClick(ev, host){
   box.innerHTML = window.rlHangRichHtml ? rlHangRichHtml(draft) : draft;
   saved[0].before(box);
   saved.forEach(n => n.remove());
-  _rlInline = { host, section, box, saved, seed, start: '', typed: false, ctx, keptAt: 0, acts: null };
+  /* A COUNTER STARTS FROM THEIR WORDING, PLAIN (owner, 2 Dec 2026: the other side's "35" landed between our struck
+     "thirty" and our "forty-five"): on their seat, a clause under our proposal opens on our proposed words without
+     our marks, and what they type is marked against those words; Save files it on top of ours (seed.on) */
+  const paint = (ctx.side === 'counterparty' && seed.on) ? Object.assign({}, seed, { on: null, base: String(seed.text || '') }) : seed;
+  _rlInline = { host, section, box, saved, seed, paint, start: '', typed: false, ctx, keptAt: 0, acts: null };
   _rlInline.start = rlInlineHtml(box);
   try{ box.focus({ preventScroll: true }); }catch(_){ try{ box.focus(); }catch(_e){} }
-  try{ ceMarksPaintBox(box, seed, { caret: at == null ? 0 : at }); }catch(_){}
+  if (at == null && !ev) at = String(box.textContent || '').length;   /* a door: the caret at the clause's end */
+  try{ ceMarksPaintBox(box, paint, { caret: at == null ? 0 : at }); }catch(_){}
   box.addEventListener('beforeinput', e => { if (window.ceAtomWall) ceAtomWall(box, e); });
   box.addEventListener('keydown', e => {
     if ((e.key === 'Backspace' || e.key === 'Delete') && window.ceAtomSkipIn && ceAtomSkipIn(box, e.key === 'Backspace' ? -1 : 1)) e.preventDefault();
@@ -19536,6 +19566,7 @@ function rlInlineClick(ev, host){
     if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 's'){ e.preventDefault(); if (rlInlineDirty()) rlInlineSave(); }
   });
   box.addEventListener('input', () => rlInlineTyped());
+  return true;
 }
 /* THE FIRST KEYSTROKE: the lock, the outline, Discard · Save. Every one after
    it repaints the marks a beat later and keeps the lock warm. */
@@ -19562,7 +19593,7 @@ function rlInlineTyped(){
     try{ if (window.clauseLockKeep && clauseLockKeep(ctx.c, st.seed.clauseId) && window.clauseLockSave) clauseLockSave(ctx.c, { clauseId: st.seed.clauseId }); }catch(_){}
   }
   clearTimeout(_rlInlineTimer);
-  _rlInlineTimer = setTimeout(() => { if (_rlInline === st && st.box.isConnected) try{ ceMarksPaintBox(st.box, st.seed); }catch(_){} },
+  _rlInlineTimer = setTimeout(() => { if (_rlInline === st && st.box.isConnected) try{ ceMarksPaintBox(st.box, st.paint || st.seed); }catch(_){} },
     window.CE_MARKS_MS || 300);
 }
 function rlInlineAct(ev, t){
@@ -23933,7 +23964,7 @@ function redlineSyncProxies(host){
   });
 }
 
-if (typeof window !== 'undefined') Object.assign(window, { RL_ZOOM_BASE, rlWithEditorDoor, rlHeadNumHtml, rlLinkedIs, rlLinkForget, rlOnePressOf, rlOnePressCounter, rlFigureSwap, rlNumWords });
+if (typeof window !== 'undefined') Object.assign(window, { rlInlineOpen, rlInlineOpenClause, RL_ZOOM_BASE, rlWithEditorDoor, rlHeadNumHtml, rlLinkedIs, rlLinkForget, rlOnePressOf, rlOnePressCounter, rlFigureSwap, rlNumWords });
 if (typeof window !== 'undefined') Object.assign(window, { RL_PLAIN_FIG, rlPlainFigs, rlPlainFigureOf, rlPlainReasonOf, rlAskColleague });
 if (typeof window !== 'undefined') Object.assign(window, { negoAfterPaint, negoTurnBannerHtml, rlSignNamesPaint, rlLiveHere, rlLiveRepaint, rlStartLivePoll, rlHomeTakesIt, rlReviewDoor, rlReviewDoorState, rlLandWhenReady, RL_LAND_TRIES, RL_LAND_MS, paperZcFit, rlCameFrom, rlCameFromSet, rlBackToClauses, rlLandOn, rlRoundPrepLineHtml, rlUnsentList, rlAddClauseBtnHtml, rlAddClause, rlEditClauseBtnHtml, rlClauseInView, rlEditClausePress,
   rlInlineClick, rlInlineSave, rlInlineDirty, rlInlineOn, rlInlineEnd,

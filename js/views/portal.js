@@ -2836,6 +2836,9 @@ function wirePortalNego(c, p){
     noAi:true,
     /* No pencil on the paper: the wording is typed in only after Edit. */
     noPaperPencil:true,
+    /* THEY TYPE ON THE PAPER (owner, 2 Dec 2026, fix 12): a press in a clause, Edit, Propose a change and Counter open
+       that clause for typing in place; Save or Discard before another (rlInlineOpen) */
+    inlineEdit:true,
     /* No Copilot on this page. A highlight inside ONE clause makes it the reader's clause and puts the Propose door
        beside it (beta test, 1 Dec 2026: selecting the liability clause's words did nothing at all). */
     selMenu(ctx){ if(!ctx || ctx.spans || !ctx.clauseId) return; portalReaderClauseSet(ctx.clauseId);
@@ -5423,6 +5426,9 @@ if (typeof document !== 'undefined' && !document._polWired){
         if (ext && window.rlNpSetRoom) rlNpSetRoom(ext.key); } catch (_){}
       if (typeof portalPanelTab === 'function') portalPanelTab('notes'); else portalOpenNotes({});
       return; }
+    /* SAVE BEFORE YOU MOVE ON: a clause still being typed in holds Send back and every other door until Save or Discard */
+    if (t.closest('#pol-send, #pol-send-go') && typeof window.rlInlineDirty === 'function' && rlInlineDirty()){ ev.preventDefault();
+      if (typeof toast === 'function') toast(i18t('ng_inline_finish_first'), 'warn'); return; }
     if (t.closest('#pol-send[aria-disabled="true"]')){ ev.preventDefault();
       const left = _polCtx ? portalOutAsks(_polCtx.c).filter(x => !portalOutDecided(x)) : [];
       if (left.length){ if (portalOutFace() !== 'red'){ _polFace = 'red'; portalOutPaint(_polCtx.c, _polCtx.p); } portalGoToChange(left[0].id); }
