@@ -15,6 +15,7 @@ import './sealtext.js';     // the frozen copy's text, one reading: the server s
 import './asks.js';         // one ask record: who was asked, the answer, when and for what — both hosts (4 Oct 2026)
 import './sharemail.js';    // the letter: the share email's words, the send screen and the server alike (round 11, 17 Oct 2026)
 import './stdladder.js';     // the Ladder: a standard's rules, read and applied one way, the page and the server alike (17 Nov 2026)
+import './precheck.js';     // the paper's own gaps before Jambo reads: numbers, schedules, blanks, an NDA's core (1 Dec 2026)
 import './nda.js';          // an NDA's two facts: who keeps it secret, and until when — both hosts (17 Oct 2026)
 import './section.js';      // the section grammar: one way of grouping a screen (16 Sep 2026)
 import './core.js';

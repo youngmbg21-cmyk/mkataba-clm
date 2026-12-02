@@ -802,7 +802,7 @@ function calHorizonHtml(){
       /* as drawn (round 5): the months over each row's own bar, the ▾ at the notice day, beyond a year a quiet row with no bar,
          the decision a word over its terms ("renews by itself · notice by …", "… · window opens …") */
       const W=(typeof window.renewalWindow==='function')?renewalWindow(r.c):null;
-      const auto=!!(W&&W.auto)||(r.c.metadata&&r.c.metadata.renewalType)==='auto-renew';
+      const auto=!!(W&&W.auto)||((typeof window.contractRenewsItself==='function')?!!contractRenewsItself(r.c):((r.c.metadata&&r.c.metadata.renewalType)==='auto-renew'));
       const day=x=>window.regDotDate?regDotDate(x):x;
       const opens=r.notice&&W&&!W.inWindow?_isoLocal(calAddDays(new Date(r.notice+'T00:00:00'),-(window.RENEWAL_WINDOW_DAYS||90))):'';
       /* open only inside the notice window (the window's own reading); before it, no decision yet */

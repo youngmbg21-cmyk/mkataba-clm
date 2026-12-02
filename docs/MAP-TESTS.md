@@ -1494,3 +1494,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - f1380 G5-8 (fresh reviewer): a rule kept to one stream is refused to a colleague who cannot see that stream.
 ## STREAM ACCESS, PEOPLE, RE-FILING — the owner's answers Q1–Q3 (1 Dec 2026)
 - f1390 (red on origin/main 763043736, 9 of 12): Q1 made a Viewer asks for the handover first (sheet, business role, Remove — one step `whFirstAsk`; non-admin never asked); Q2 the hand-on counts signer seats apart and points to the Signing route, in the reader's language (`handedOnSay`); Q3 the phone's Details page waits for the negotiation (`mDetRead`). With f1358 (re-pointed: Remove's step is `whFirstAsk`), f193, f1129, f1286 hand-on, f1341, f1344, f1132, f1345, f630, f631, f937, f938, f1184.
+## THE DETAILS TAB — THE ONE PLACE A CONTRACT IS FILLED IN — who signs on the Fill in page (2 Dec 2026)
+- f1391: the page's rows `pdFormSheetRows` (details + one signers row while nobody is named), no box, the one door
+  (`data-pd-fm-signers` → `openSignerPlanEditor`), a Viewer no button, counted under the title, in the door, the chips.

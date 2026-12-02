@@ -239,7 +239,14 @@ async function draftRead(given){
     const prefill={};
     for(const f of (Array.isArray(r.fields)?r.fields:[]))
       if(f && keys.has(f.key) && String(f.value||'').trim()) prefill[f.key]=String(f.value).trim();
-    draftOffer(pick, prefill, String((r&&r.why)||''), cands);
+    /* WHAT A BOX COULD NOT TAKE is said too, as the New agreement sheet says it (a choice it does not offer, a date or a
+       number it cannot hold) — the two doors say the same thing for the same sentence */
+    const left=(Array.isArray(r&&r.notApplied)?r.notApplied:[]).slice();
+    for(const f of pick.fields){ const v=prefill[f.key]; if(v==null) continue;
+      const opts=Array.isArray(f.opts)?f.opts.map(o=>(o&&typeof o==='object')?String(o.v):String(o)):null;
+      const bad=(opts&&opts.length&&!opts.includes(v))||(f.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))||((f.type==='number'||f.type==='num')&&!/^-?\d+(?:\.\d+)?$/.test(v));   // templates say 'num'
+      if(bad){ left.push({ box:String(f.label||f.key), v }); delete prefill[f.key]; } }
+    draftOffer(pick, prefill, String((r&&r.why)||''), cands, left);
   }catch(e){
     /* A refusal SAYS which — no key, a provider that said no, a rate limit —
        where the reader is looking, and leaves the sentence they typed alone. */
@@ -327,7 +334,7 @@ function draftSay(out, msg){
   out.innerHTML=`<p id="dr-note" style="font-size:var(--t-meta);color:var(--color-neutral-600);margin:0;line-height:1.55">${esc(msg)}</p>`;
 }
 /* What it found, and the one press that takes it. */
-function draftOffer(pick, prefill, why, all){
+function draftOffer(pick, prefill, why, all, notApplied){
   const out=document.getElementById('dr-out'); if(!out) return;
   const esc=s=>String(s==null?'':s).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
   const filled=draftFilledLabels(pick.fields, prefill);
@@ -352,6 +359,9 @@ function draftOffer(pick, prefill, why, all){
     ${filled.length?`<p id="dr-filled" style="font-size:var(--t-label);color:var(--color-neutral-600);margin:8px 0 0;line-height:1.5">${
       esc(i18tn('dr_also_filled', filled.length, { list: filled.join(', ') }))}</p>`
       :`<p id="dr-filled" style="font-size:var(--t-label);color:var(--color-neutral-600);margin:8px 0 0;line-height:1.5">${i18t('dr_filled_none')}</p>`}
+    ${''/* WHAT WAS NOT APPLIED IS SAID (owner's pick, 1 Dec 2026; f1367): their words this paper has no box for */}
+    ${(notApplied||[]).length?`<p id="dr-not-applied" style="font-size:var(--t-label);color:var(--st-amber-fg);margin:6px 0 0;line-height:1.5">${
+      esc(i18t('na_jb_not_applied',{ list:(notApplied||[]).slice(0,6).map(w=>(w&&typeof w==='object')?String(w.box)+': '+String(w.v):'\u201c'+String(w)+'\u201d').join(' \u00b7 ') }))}</p>`:''}
     <div style="margin-top:10px"><button id="dr-go" class="ui-btn ui-btn-primary">${i18t('dr_use_it')}</button></div>
   </div>`;
   document.getElementById('dr-go').addEventListener('click',()=>draftHandOff(pick, prefill));

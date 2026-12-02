@@ -456,7 +456,17 @@ function contractExpired(c){
      "Expired", it has probably renewed, and the owner was told so. */
   if((Array.isArray(c.autoRenewed)?c.autoRenewed:[]).some(x=>x&&String(x.from)===String(day)&&!x.to)) return false;
   const d=window.daysUntil?daysUntil(day):null;
-  return d!=null && !isNaN(d) && d<0;
+  if(!(d!=null && !isNaN(d) && d<0)) return false;
+  /* …AND BEFORE THE OVERNIGHT RUN HAS SAID SO (the in-house counsel test, 1 Dec 2026): a contract that renews itself, with
+     no notice served and no decision to let it lapse, has renewed when its date passes — not "Expired"; the run records
+     its new end date (runAutoRenewals) */
+  /* the decision is read as the overnight run reads it: a "let it lapse" recorded against an older end date is stale
+     (renewalDecisionOf → renewalRecordedOf; a served notice is itself the decision) */
+  let dec=null; try{ dec=(typeof renewalDecisionOf==='function')?renewalDecisionOf(c):null; }catch(_){ dec=null; }
+  const lapse=(typeof renewalDecisionOf==='function')?!!(dec&&dec.answer==='lapse')
+    :!!((c.renewalDecision&&c.renewalDecision.answer==='lapse')||(c.notice&&c.notice.servedOn));
+  if(typeof contractRenewsItself==='function' && contractRenewsItself(c) && !lapse) return false;
+  return true;
 }
 /* ---- THE SEAL WITH ONE SIGNATURE ON IT ----
 
@@ -2133,6 +2143,14 @@ const mayDecideStandards = (u) => { const p=(u===undefined)?currentUser():u;
   return !!p && p.role!=='viewer' && (p.role==='admin' || p.decideStandards===true); };
 /* WHO MAY DOWNLOAD A COPY OF WHAT THEY CAN SEE (owner, 1 Dec 2026: "make it by permission" — "build it"): a per-person
    grant, off by default, an admin always; the server's mayTakeCopyRow is the wall, this only greys the button */
+/* LIVE MEANS SIGNED AND IN FORCE (the in-house counsel test, 1 Dec 2026: "'Live contracts' includes unsigned drafts";
+   owner's pick "Signed only"): executed (signed, sealed or stamped), not ended, not declined, not archived. ONE reading
+   for every "live" count — the Board's figure, Home's slices, the Contracts list, the phone, the lessons, Jambo's
+   figures. An AMENDMENT is part of its agreement, never a second live contract. The end is read as for a signed paper
+   even where it was executed another way (contractExpired asks status 'Signed'). Server twin: srvContractIsLive. */
+const contractIsLive = c => !!c && !c.archived && !c.parentId && c.status !== 'Declined'
+  && (c.status === 'Signed' || !!(typeof negoExecuted === 'function' && negoExecuted(c)))
+  && !(typeof contractExpired === 'function' && contractExpired(c.status === 'Signed' ? c : Object.assign({}, c, { status: 'Signed' })));
 const mayTakeCopy = (u) => { const p=(u===undefined)?currentUser():u;
   return !!p && (p.role==='admin' || p.takeCopy===true); };
 const mayHoldContract = (u) => { const p=(u===undefined)?currentUser():u;
@@ -8571,9 +8589,9 @@ function signLinkRefusal(c, opts={}){
    `keep` asks only the keeping rows (hold, desk): more time on a link, or a
    reminder, sends nothing new. Returns null, or { kind, why }. */
 const LINK_ASKS=Object.freeze({
-  sign:      ['hold','desk','reviewer','reviewgate','asks','signapproval','approval','signcheck','value','address','ours'],
-  negotiate: ['hold','desk','reviewer','reviewgate','ours'],
-  view:      ['hold','desk','reviewer','reviewgate','ours'],
+  sign:      ['hold','desk','reviewer','reviewgate','asks','signapproval','approval','signcheck','value','address','ours','sides'],
+  negotiate: ['hold','desk','reviewer','reviewgate','ours','sides'],
+  view:      ['hold','desk','reviewer','reviewgate','ours','sides'],
   history:   ['hold','desk','reviewer','reviewgate'],
   status:    ['hold','desk','reviewer'],
   advise:    ['hold'],
@@ -8584,6 +8602,28 @@ const LINK_KEEP_ASKS=['hold','desk'];
 function linkAsks(purpose, keep){
   const row=LINK_ASKS[purpose||'negotiate']||LINK_ASKS.sign;
   return keep ? row.filter(k=>LINK_KEEP_ASKS.includes(k)) : row.slice();
+}
+/* THE ONE READING OF "THE SAME ON BOTH SIDES" (the in-house counsel test, 1 Dec 2026): a person named on both sides of the
+   signing route, one of our members named to sign for the other side, or our company and theirs the same name.
+   { kind:'person'|'member'|'entity', who } or null. The server's twin: srvSidesClashOf. */
+const SIDES_PLACEHOLDER=/^(authori[sz]ed signatory|signatory|tbc|tbd|to be confirmed|director|managing director|ceo|name|signer|n\/a|-+)$/;
+function sidesClashOf(c){
+  if(!c) return null;
+  const norm=x=>String(x||'').replace(/\s+/g,' ').trim().toLowerCase();
+  const plan=(Array.isArray(c.signerPlan)?c.signerPlan:[]).filter(x=>x&&x.name);
+  const ours=plan.filter(x=>x.party!=='counterparty'), theirs=plan.filter(x=>x.party==='counterparty');
+  /* ONE PERSON IS ONE ADDRESS: where both carry one, the address decides (two John Mwangis are two people); a name decides
+     only where an address is missing, and a placeholder name ("Authorised signatory", "TBC") never does */
+  const ph=x=>SIDES_PLACEHOLDER.test(norm(x));
+  const same=(a,b)=>(!!a.email&&!!b.email)?norm(a.email)===norm(b.email):(!ph(a.name)&&norm(a.name)===norm(b.name));
+  const both=theirs.find(t=>ours.some(o=>same(o,t)));
+  if(both) return { kind:'person', who:String(both.name) };
+  let users=[]; try{ users=(typeof getUsers==='function'?getUsers():[])||[]; }catch(_){ users=[]; }
+  const member=theirs.find(t=>users.some(u=>u&&same(u,t)));
+  if(member) return { kind:'member', who:String(member.name) };
+  let us=''; try{ us=(typeof contractParty==='function'?contractParty(c):'')||FIRST_PARTY||''; }catch(_){ us=''; }
+  if(norm(us)&&norm(us)===norm(c.counterparty)) return { kind:'entity', who:String(c.counterparty) };
+  return null;
 }
 function linkRefusal(c, opts={}){
   if(!c) return null;
@@ -8622,6 +8662,14 @@ function linkRefusal(c, opts={}){
     const who=ourSideAddressOf(c, opts.email);
     if(who) return { kind:'ours', why:i18t('sl_address_is_ours',{ email:String(opts.email).trim(), who,
       them:c.counterparty||i18t('ct_a_counterparty') }) };
+  }
+  /* ONE PERSON, ONE SIDE (the in-house counsel test, 1 Dec 2026: "Young Mbagaya, CEO, for Delta LLC" — owner: block
+     sending if the same person appears on both sides): one name on both sides of the route, one of OUR people named to
+     sign for them, or the agreement naming the same company on both sides, is refused with the way forward. The server
+     asks the same row (srvSidesClashOf). */
+  if(asks.has('sides')){
+    const x=ask(()=>sidesClashOf(c));
+    if(x) return { kind:'sides', why:i18t('sl_sides_'+x.kind,{ who:x.who, them:c.counterparty||i18t('ct_a_counterparty') }) };
   }
   /* A POINT STILL OPEN WITH THEM (B2, 8 Oct 2026). Their signing page cannot
      answer an ask — it has no Accept or Reject — and their negotiation link
@@ -11951,7 +11999,7 @@ function endOrPauseOpen(c, opts = {}){
 Object.assign(window,{END_ANSWERS,endOrPauseAnswers,endOrPauseOffered,endOrPauseOpen});
 
 Object.assign(window,{modalLayered,closeModalAll,closeModalAllGuarded,modalUnderRoot});
-Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,shareWent,shareHandOver,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,mayTakeCopy,contractTypeRead,CKIND_SAYS_NOTHING,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
+Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,shareWent,shareHandOver,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,mayTakeCopy,contractTypeRead,CKIND_SAYS_NOTHING,contractIsLive,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,sidesClashOf,SIDES_PLACEHOLDER,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
 
 /* ============================================================
    THE SEND SCREEN'S FORM, CARRIED WHOLE (owner, 13 Nov 2026, the flash survey)

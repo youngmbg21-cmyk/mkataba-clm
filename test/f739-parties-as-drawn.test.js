@@ -107,7 +107,7 @@ describe('f739 (1) the head, the Legora way', () => {
     const pg = sb.LH_PAGES.customers;
     assert.equal(pg.tabAttr, 'data-cu-status');
     assert.equal(pg.tabNow(), 'live');
-    assert.deepEqual(Array.from(pg.tabs(), t => t.k + ' ' + t.label + ' ' + t.n), ['all All 14', 'live Live 13', 'ended Ended 1']);
+    assert.deepEqual(Array.from(pg.tabs(), t => t.k + ' ' + t.label + ' ' + t.n), ['all All 14', 'live Active 13', 'ended Ended 1']);   /* re-pointed 1 Dec 2026: a party with work under way is Active; Live is said only of a signed paper in force */
     assert.equal(doc.querySelectorAll('.cu-page .lh-chip').length, 0, 'nothing narrows at rest, so no chip');
     assert.deepEqual([...doc.querySelectorAll('.cu-page [data-lh-add] optgroup')].map(g => g.getAttribute('label')), ['Stream', 'Owner', 'NDA']);
   });
@@ -159,7 +159,8 @@ describe('f739 (2) the list as drawn', () => {
     sb.localStorage.setItem('hati.v1.cols.customers', JSON.stringify({ order: ['nda', 'city'], hidden: ['paper'] }));
     sb.renderCustomers();
     const th = [...doc.querySelectorAll('.cu-table thead th')].map(t => t.textContent);
-    assert.deepEqual(th, ['Party', 'Stream', 'Standing', 'Live', 'Ended', 'Next to end', 'Waiting on you'], 'City and NDA, empty for everyone, stay out; On paper hidden by the reader, Live and Ended shown by their own choice');
+    /* re-pointed 1 Dec 2026: a party's count of papers under way says Active; Live is said only of a signed paper in force */
+    assert.deepEqual(th, ['Party', 'Stream', 'Standing', 'Active', 'Ended', 'Next to end', 'Waiting on you'], 'City and NDA, empty for everyone, stay out; On paper hidden by the reader, Live and Ended shown by their own choice');
     assert.equal(doc.querySelector('#cu-tbody tr').children.length, th.length, 'every row draws the columns the head does');
     sb.localStorage.removeItem('hati.v1.cols.customers');
   });
@@ -354,7 +355,7 @@ describe('f739 (7) check #1\'s differences, built', () => {
     const { sb } = stage();
     sb.cuPlacePut({ status: 'all' });
     const say = sb.cuSay();
-    assert.match(say.lines[0], /^<b>14 parties on this list<\/b>: 13 live\.$/);
+    assert.match(say.lines[0], /^<b>14 parties on this list<\/b>: 13 active\.$/);   /* re-pointed 1 Dec 2026, as the column */
     assert.ok(say.lines.some(l => /13 live parties have no NDA\./.test(l)));
     assert.equal(say.chips.map(c => c.label).join('|'), 'no NDA');
     say.chips[0].run();

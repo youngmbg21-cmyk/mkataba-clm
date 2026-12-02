@@ -93,7 +93,7 @@ describe('f1364 a new agreement is read first', () => {
     const core = read('js/core.js');
     assert.match(core, /if\(opts\.purpose!=='colleague' && typeof window\.contractReadOwed==='function' && window\.contractReadOwed\(c\)\)\{\s*toast\(i18t\('sh_unread'\)/, 'every send door opens here, and waits');
     const srv = read('server/server.js');
-    assert.match(srv, /if \(prev && srvReadOwed\(prev\)\) \{[\s\S]{0,400}if \(added\.length\) return res\.status\(409\)/, 'no new change saved');
+    assert.match(srv, /if \(prev && srvReadOwed\(prev\) && srvReadOwed\(c\)\) \{[\s\S]{0,400}if \(added\.length\) return res\.status\(409\)/, 'no new change saved (unless the same save carries the read)');
     assert.match(srv, /if \(srvReadOwed\(srvStoredContract\(shareId\)\)\) return res\.status\(409\)/, 'nothing sent');
     /* and the other doors that would step past the read: the paper line's Share (grey, with why — never the black one),
        the links under Jambo's panel (Fill in, Redline, Share), the one Fill in door, and Jambo's first words on a draft */
@@ -127,6 +127,14 @@ describe('f1364 (5) the server is the wall', () => {
     assert.match(r.text, /has not read yet/);
     const send = await Wk.admin.raw('/api/shares', { method: 'POST', body: { payload: { kind: 'hati-share', contract: { id } }, recipient: 'them@example.com', channel: 'email' } });
     assert.equal(send.status, 409, 'nothing goes out: ' + send.text.slice(0, 200));
+    /* THE READ AND THE FIRST CHANGE IN ONE SAVE (2 Dec 2026, measured in every-door-lands-on-home-verify: the browser
+       gathers its saves, so they arrive together): accepted, and the read is kept */
+    r = await put(Object.assign({}, cur, { changes: (cur.changes || []).concat([ch]), triage: { at: '2026-12-01T10:00:00Z', steps: { risk: { ok: true, open: 0 } } }, scan: { findings: [] } }));
+    assert.ok(r.status < 300, 'the read and the change saved together: ' + r.text.slice(0, 200));
+    cur = await Wk.admin.json('/api/contracts/' + id);
+    assert.ok(cur.triage && cur.scan && (cur.changes || []).some(x => x.id === ch.id), 'both kept');
+    cur.changes = (cur.changes || []).filter(x => x.id !== ch.id); r = await put(cur); assert.ok(r.status < 300, 'back to no change: ' + r.text.slice(0, 200));
+    cur = await Wk.admin.json('/api/contracts/' + id);
     r = await put(Object.assign({}, cur, { triage: { at: '2026-12-01T10:00:00Z', steps: { brief: { ok: true } } } }));
     assert.ok(r.status < 300, 'the read saved');
     cur = await Wk.admin.json('/api/contracts/' + id);

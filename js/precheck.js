@@ -1,0 +1,143 @@
+/* ============================================================
+   CHECKS BEFORE JAMBO READS — THE PAPER'S OWN GAPS, FOUND WITHOUT A MODEL
+   (the in-house counsel test, 1 Dec 2026; owner's picks "checks before reading" and "NDA core-clause check")
+   ============================================================
+   The counsel found papers Jambo read straight past: clause 7 missing between 6 and 8, a "Schedule 2 — Service
+   Levels" heading with nothing under it, "[●]" left in the price, an NDA with no survival period. Each is a fact of
+   the paper itself, so HaTi finds it by reading the words — no model, nothing spent, the same answer every time.
+
+   THIS FILE IS THE READING, loaded by the BROWSER and NODE alike (the js/nda.js pattern). It writes nothing and calls
+   no route. The Plan tab says what it found before the read (pd2PreChecksHtml); nothing found is said too. The text it
+   is given keeps the paper's LINES (pd2PreTextOf): every check reads a heading as a line of its own.
+
+   WHAT IT LOOKS FOR
+     · gap      a top-level clause number skipped (1, 2, 4): only small gaps, in the longest run of clause numbers the
+                paper prints at the start of a line ("4.", "Clause 4", "§ 4"), so a list inside a clause, a
+                list of parties or a list of years is never read as the clauses
+     · sched    a Schedule / Annex / Appendix / Exhibit / Bilaga heading with no wording under it — judged by the
+                LAST heading of that name, so a contents list never hides an empty schedule, nor makes one
+     · blanks   spaces still to fill: the contract's own open blanks where it has a reader of them, else the
+                placeholders left in the words ([●], [insert …], TBC); a signature line is never a blank
+     · NDA      for an NDA only: no duty to keep the information secret · no exclusions (public, already known,
+                independently developed, received from a third party) · no survival period after it ends */
+
+const PRECHECK_GAP_MAX = 3;        // a jump of more than this is another list, never "missing clauses"
+const PRECHECK_SCHED_MIN = 25;     // fewer real characters than this under a schedule heading is empty
+const PRECHECK_HEAD_MAX = 90;      // a HEADING is a short line of its own, never a sentence that names one
+const PRECHECK_SHOWN = 6;
+
+/* a clause number at the start of a line: "4.", "4.  Term", "Clause 4", "Section 4 —", "§ 4 Lag"; never "4.1" (a
+   sub-clause), "4)" (a list inside a clause), "Clause 4 shall…" (a sentence naming one) nor "12 Main Street" (an address) */
+const _pcNum = /^\s*(?:(?:[Cc]lause|[Ss]ection|[Aa]rticle|[Kk]lausul|[Pp]unkt|CLAUSE|SECTION|ARTICLE|KLAUSUL|PUNKT|§)\s*(\d{1,2})(?!\d|\.\d)(?=\s*$|\s*[.:\-–—]|\s+[A-ZÅÄÖ])|(\d{1,2})\.(?!\d))/;   // case kept: a capital after the number, never "shall"
+/* a schedule heading: the word (any case), then an id that IS one — digits, or 1–2 CAPITAL letters, or a capital roman
+   numeral — and then nothing, or a dash, colon or full stop (never "Schedule of payments", "Appendix to this Agreement") */
+const _pcSchedWord = /^\s*(schedule|annex(?:ure)?|appendix|exhibit|attachment|bilaga)\s+(\S+)(.*)$/i;
+const _pcSchedId = /^(?:\d{1,2}|[A-Z]{1,2}|[IVX]{1,4})[.:]?$/;
+const _pcSchedRest = /^\s*(?:$|[-–—:.]|\(|[A-ZÅÄÖ])/;
+/* placeholders left in the words: bracketed marks and the open TBC/TBD (capitals only: "tbd" in a sentence is prose) */
+const _pcBracket = /\[\s*(?:●|•|\*+|_+|x{2,}|insert[^\]]{0,40}|tbc|tbd|to be (?:confirmed|agreed)|fyll i[^\]]{0,30})\s*\]/gi;
+const _pcCaps = /\bTB[CD]\b/g;
+const _pcLine = /_{4,}/g;
+/* a line that carries a signature, a name, a title, a date or a witness: its rule is where a hand writes, never a blank */
+const _pcSignLine = /\b(?:sign(?:ed|ature)?|by|name|title|date|witness|for and on behalf|underskrift|namnförtydligande|datum|ort|befattning)\b/i;
+const _pcStrip = s => String(s || '').replace(_pcBracket, ' ').replace(_pcLine, ' ').replace(/[\s\-–—:.,;()[\]]+/g, ' ').trim();
+const _pcLines = text => String(text || '').split(/\r\n|\r|\n/);
+const _pcCut = (s, n) => { const a = Array.from(String(s || '')); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); };
+
+/* the paper's own clause numbers, in runs (a restart at 1 starts a new run); gaps are read in the longest run */
+function precheckGaps(text){
+  const runs = [[]];
+  for (const line of _pcLines(text)){
+    const m = line.match(_pcNum); if (!m) continue;
+    const n = Number(m[1] || m[2]); if (!(n >= 1)) continue;
+    const cur = runs[runs.length - 1];
+    if (n === 1 && cur.length) { runs.push([1]); continue; }
+    if (cur.length && n <= cur[cur.length - 1]) continue;
+    cur.push(n);
+  }
+  const nums = runs.reduce((a, r) => r.length > a.length ? r : a, []);
+  if (nums.length < 3) return [];
+  const out = [];
+  for (let i = 1; i < nums.length; i++){
+    const a = nums[i - 1], b = nums[i];
+    if (b - a > 1 && b - a <= PRECHECK_GAP_MAX + 1) for (let k = a + 1; k < b; k++) out.push({ k: 'gap', n: String(k), between: [String(a), String(b)] });
+  }
+  return out;
+}
+/* a schedule heading, or null */
+function _pcSchedOf(line){
+  const t = String(line || '').trim(); if (!t || t.length > PRECHECK_HEAD_MAX) return null;
+  const m = t.match(_pcSchedWord); if (!m || !_pcSchedId.test(m[2]) || !_pcSchedRest.test(m[3])) return null;
+  return { name: t.replace(/\s+/g, ' '), key: m[1].toLowerCase().replace(/ure$/, '') + ' ' + m[2].replace(/[.:]$/, '').toUpperCase() };
+}
+/* a schedule heading with nothing under it, judged by the LAST heading of that name (the schedule itself, after any
+   contents list) — its wording runs to the next heading of any schedule, or the end */
+function precheckSchedules(text){
+  const lines = _pcLines(text), heads = [];
+  lines.forEach((line, i) => { const h = _pcSchedOf(line); if (h) heads.push(Object.assign(h, { i })); });
+  const last = new Map(); heads.forEach((h, j) => last.set(h.key, j));
+  const out = [];
+  for (const j of last.values()){
+    const h = heads[j], end = j + 1 < heads.length ? heads[j + 1].i : lines.length;
+    if (_pcStrip(lines.slice(h.i + 1, end).join(' ')).length < PRECHECK_SCHED_MIN) out.push({ k: 'sched', name: _pcCut(h.name, 60) });
+  }
+  return out;
+}
+/* the placeholders left in the words; a rule on a signature line is where a hand writes, never a blank */
+function precheckLeft(text){
+  let n = 0;
+  for (const line of _pcLines(text)){
+    n += (line.match(_pcBracket) || []).length + (line.match(_pcCaps) || []).length;
+    if (!_pcSignLine.test(line)) n += (line.match(_pcLine) || []).length;
+  }
+  return n;
+}
+/* spaces still to fill: where the contract has a reader of its blanks (contractBlanks found any), ITS open count — an
+   answer filled in Details is stored apart from the words, so the words still show the mark; else the marks left */
+function precheckBlanks(text, blanks){
+  const list = Array.isArray(blanks) ? blanks.filter(Boolean) : [];
+  const n = list.length ? list.filter(b => !String(b.value == null ? '' : b.value).trim()).length : precheckLeft(text);
+  return n ? [{ k: 'blanks', n }] : [];
+}
+/* AN NDA'S THREE CORE CLAUSES: a duty to keep it secret, the usual exclusions, and how long it lasts (English and
+   Swedish; a Swedish word is ended by a lookahead, since \b does not see å, ä or ö) */
+const PRECHECK_NDA = [
+  ['nda_duty', new RegExp([
+    '\\b(?:keep|hold|treat|maintain|protect)\\b[^.]{0,80}\\b(?:confidential|in confidence|secret)',
+    '\\b(?:shall|will|must|agrees?|undertakes?|may)\\s+(?:to\\s+)?(?:not|never)\\s+(?:to\\s+)?(?:\\w+\\s+){0,2}(?:disclose|divulge|reveal|make available)',
+    '\\bnot\\s+to\\s+(?:disclose|divulge|reveal)',
+    '\\bnon-disclosure obligations?\\b|\\bobligations? of confidentiality\\b|\\bconfidentiality obligations?\\b',
+    '(?:iaktta|iakttaga)\\s+(?:\\S+\\s+)?sekretess|tystnadsplikt|sekretess(?:skyldighet|åtagande|förpliktelse)|hemlighålla',
+    '\\b(?:hålla|behandla)\\s[^.]{0,60}(?:hemlig|konfidentiell)|\\binte\\s[^.]{0,30}(?:röja|avslöja|lämna ut)'].join('|'), 'i')],
+  ['nda_excl', new RegExp([
+    '\\bpublic(?:ly)? (?:domain|available|known)|\\b(?:generally|otherwise) (?:available|known) to the public|\\bavailable to the public',
+    '\\balready (?:known|in (?:its|the \\w+\'?s?) possession)|\\bknown to the (?:recipient|receiving party)[^.]{0,40}\\b(?:before|prior)',
+    '\\b(?:independently developed|developed independently)|\\b(?:lawfully|rightfully) (?:received|obtained|in)',
+    '\\bfrom a third party (?:without|not under|who)',
+    'allmänt (?:känd|tillgänglig)|redan (?:känd|kände)|självständigt (?:utvecklad|framtagen)|från tredje (?:man|part)'].join('|'), 'i')],
+  ['nda_survive', new RegExp([
+    '\\bsurviv(?:e|es|al)\\b|\\bcontinue[sd]? (?:in (?:full )?force|to (?:apply|bind))',
+    '\\bfor (?:a period of )?(?:\\w+ )?\\(?\\d*\\)? ?(?:years?|months?) (?:after|from|following)',
+    '\\b(?:years?|months?) (?:after|from|following) (?:the )?(?:termination|expiry|end|disclosure|date)',
+    '\\b(?:gäller|fortsätter)\\b[^.]{0,60}\\s(?:år|månader)(?![a-zåäö])'].join('|'), 'i')],
+];
+function precheckNda(text){
+  const t = String(text || '');
+  if (t.replace(/\s+/g, '').length < 200) return [];   // too little wording to say anything is missing
+  return PRECHECK_NDA.filter(([, re]) => !re.test(t)).map(([k]) => ({ k }));
+}
+/* THE ONE READING: what the paper is missing, before Jambo reads it. `blanks` is the contract's own list
+   (contractBlanks); `nda` says whether it is an NDA (ndaIs); `noBlanks` leaves the blanks out (their paper: Fill in is
+   not ours to press). Returns { found, checked } — checked names what was looked at, so "nothing missing" is said
+   only of what was really checked. */
+function precheckPaper(text, opts){
+  const o = opts || {};
+  const t = String(text || '');
+  if (!t.trim()) return { found: [], checked: [] };
+  const found = [...precheckGaps(t), ...precheckSchedules(t), ...(o.noBlanks ? [] : precheckBlanks(t, o.blanks)), ...(o.nda ? precheckNda(t) : [])];
+  return { found, checked: ['numbers', 'schedules'].concat(o.noBlanks ? [] : ['blanks'], o.nda ? ['nda'] : []) };
+}
+
+const PRECHECK_API = { PRECHECK_GAP_MAX, PRECHECK_SCHED_MIN, PRECHECK_HEAD_MAX, PRECHECK_SHOWN, PRECHECK_NDA, precheckGaps, precheckSchedules, precheckLeft, precheckBlanks, precheckNda, precheckPaper };
+if (typeof window !== 'undefined') Object.assign(window, PRECHECK_API);
+if (typeof module !== 'undefined' && module.exports) module.exports = PRECHECK_API;

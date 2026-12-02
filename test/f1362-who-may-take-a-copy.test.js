@@ -40,5 +40,7 @@ test('f1362 (2) a stray `">` at the end of an answer is taken off, on both hosts
     assert.equal(f('See the Handbook chapter 7.2 for the full steps.">'), 'See the Handbook chapter 7.2 for the full steps.');
     assert.equal(f('He said "yes"'), 'He said "yes"', 'a real quotation keeps its marks');
     assert.equal(f('Use A > B'), 'Use A > B', 'a > in prose stays');
+    assert.equal(f('See chapter 7.2 for the full steps."}'), 'See chapter 7.2 for the full steps.', 'a JSON closer left over is taken off too');
+    assert.equal(f('Use the list ["a", "b"]'), 'Use the list ["a", "b"]', 'a bracket that closes its own opener stays');
   }
 });

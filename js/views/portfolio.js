@@ -189,7 +189,7 @@ function pfHeadlineData(){
   const focused = F.cat!=null || !!F.cp || !!F.stage;
   const soon=rs.filter(c=>{ const e=pfExpiry(c); if(!e) return false; const d=pfDaysTo(e); return d!=null&&d>=0&&d<=PF_SOON_DAYS; });
   const soonOpen=soon.filter(c=>!pfRenewalDecided(c));
-  const auto=rs.filter(c=>(c.metadata&&c.metadata.renewalType)==='auto-renew');
+  const auto=rs.filter(c=>((typeof window.contractRenewsItself==='function')?!!contractRenewsItself(c):((c.metadata&&c.metadata.renewalType)==='auto-renew')));
   const expired=(typeof window.contractExpired==='function') ? contractExpired
     : (c=>{ if(!c||c.status!=='Signed') return false; const e=pfExpiry(c); const d=e?pfDaysTo(e):null; return d!=null&&d<0; });
   const past=rs.filter(c=>expired(c));

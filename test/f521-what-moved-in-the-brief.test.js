@@ -61,8 +61,9 @@ describe('F521 (B, D) — the brief prints them, in their period, with a link', 
       { say: 'Payment days rose — 30 days → 55 days', key: 'pay', at: isoDay(0) },
       { say: 'Stale finding from last week', key: 'ren', at: isoDay(-5) }] } });
     /* something the admin must hear about today, so a brief goes */
-    await W.admin.json('/api/contracts/MK-MV-1', { method: 'PUT', body: { contract: { id: 'MK-MV-1', name: 'Cold store lease', counterparty: 'Savannah Ltd',
-      folder: FOLDER_A, status: 'Draft', fields: {}, metadata: { expiryDate: isoDay(20) }, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] } } });
+    /* SIGNED (re-pointed 1 Dec 2026: a draft's end date is not chased — only a contract in force ends) */
+    await require('./helpers').plantRecord(h, { id: 'MK-MV-1', name: 'Cold store lease', counterparty: 'Savannah Ltd',
+      folder: FOLDER_A, status: 'Signed', signedAt: isoDay(-200), fields: {}, metadata: { expiryDate: isoDay(20) }, obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] });
     await W.admin.raw('/api/daily-brief/run', { method: 'POST', body: {} });
     const t0 = Date.now(); let m = null;
     while (Date.now() - t0 < 3000 && !(m = mail.sent.find(x => x.to === 'admin@example.co.ke' && /What moved on your board/.test(x.text || x.body || '')))) await new Promise(r => setTimeout(r, 50));

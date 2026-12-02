@@ -5509,7 +5509,7 @@ function pdOgHtml(c, o){
    The table is #pd-og, so every press the grid answered (Enter, the § links, a pay box, the signer search) answers
    here unchanged. Nothing new is stored: the writers are the product's own. */
 const _pdForm = new Map();      // contract id → the rows the form opened with, in order [{ k, g, label }]
-const PD_FORM_GROUPS = ['money', 'dates', 'parties', 'paper', 'terms'];
+const PD_FORM_GROUPS = ['money', 'dates', 'parties', 'signers', 'paper', 'terms'];
 /* THE FORM KEEPS THE DEAL'S DETAILS, THE PAPER KEEPS ITS SPACES (owner, 28 Nov 2026: "keep the page, but only for the
    deal details (party, value, start date, signers). Remove the paper blanks from it. Every blank in the wording is then
    filled only on the paper, after negotiation"): a space in the wording (a placeholder, a company standard's field) is
@@ -5517,6 +5517,16 @@ const PD_FORM_GROUPS = ['money', 'dates', 'parties', 'paper', 'terms'];
 const PD_FORM_PAPER_KINDS = new Set(['blank', 'tplf']);
 function pdFormRows(c){
   return pdOgFacts(c).filter(f => f && f.kind !== 'signer' && !PD_FORM_PAPER_KINDS.has(f.kind));
+}
+/* ---- WHO SIGNS, ON THE FILL IN PAGE (owner, 2 Dec 2026: "1" — the Board counted "nobody named to sign" as a detail
+   owed, 23 Oct 2026 "count signer in both", while the page never showed it: "Fill in 2 details" opened "1 needed") ----
+   The page's rows are the deal's details (pdFormRows) and, while nobody is named, ONE row for the signers: no box, the
+   signers' one door (openSignerPlanEditor) — the form still never names a signer itself. Counted as needed like any
+   owed row, so the number on the door is the list behind it. */
+function pdFormSheetRows(c){
+  const rows = pdFormRows(c);
+  let sg = null; try { sg = pdOgFacts(c).find(f => f && f.kind === 'signer') || null; } catch (_){ sg = null; }
+  return sg ? rows.concat([Object.assign({}, sg, { label: _pdT('og_fm_signers') })]) : rows;
 }
 /* the one line in the Dossier: how many are owed, how many Jambo read, and the one door */
 function pdFormDoorRowHtml(c, rows){
@@ -5539,7 +5549,7 @@ function pdFormHtml(c){
   if (!c) return '';
   const E = _pdE, id = String(c.id);
   const may = (typeof canEdit !== 'function') || !!canEdit();
-  const owed = pdFormRows(c);
+  const owed = pdFormSheetRows(c);
   /* the rows it opened with stay (an answered one ticked); one owed since is added at the end of its group */
   const at = f => ({ k: String(f.key), g: pdOgGroupOf(f), label: f.label });
   let opened = _pdForm.get(id);
@@ -5558,6 +5568,8 @@ function pdFormHtml(c){
       const w = pdFormWords(c, f.key);
       return `<tr class="pd-og-row pd-fm-row is-saved is-typed" data-pd-og-row="${E(f.key)}" data-pd-og-kind="done"><td class="pd-og-f"><b>${E(f.label)}</b></td><td class="pd-og-v"><span class="pd-fm-done">${E(w || _pdT('og_g_done'))}</span></td><td class="pd-og-a"></td></tr>`;
     }
+    /* the signers: what is so (nobody named yet) and their one door; a Viewer reads the line alone */
+    if (f.kind === 'signer') return `<tr class="pd-og-row pd-fm-row is-amb is-signer" data-pd-og-row="signers" data-pd-og-kind="signer"><td class="pd-og-f"><b>${E(f.label)}</b></td><td class="pd-og-v"><span class="pd-og-read is-amb">${E(_pdT('og_fm_signers_none'))}</span>${may ? ` <button type="button" class="ui-btn ui-btn-sm" data-pd-fm-signers="${E(id)}">${E(_pdT('og_fm_signers_go'))}</button>` : ''}</td><td class="pd-og-a"></td></tr>`;
     const box = may ? pdOgBoxHtml(c, f) : `<span class="pd-og-read${f.read ? '' : ' is-amb'}">${E(f.read ? f.read.words : _pdT('og_not_read'))}</span>`;
     const isPaper = f.kind === 'blank' || f.kind === 'tplf';
     return `<tr class="pd-og-row pd-fm-row${f.read ? ' is-read' : ' is-amb'}" data-pd-og-row="${E(f.key)}" data-pd-og-kind="${E(f.kind)}"${isPaper ? ' data-pd-og-paper' : ''}><td class="pd-og-f"><b>${E(f.label)}</b></td><td class="pd-og-v">${box}</td><td class="pd-og-a"><span class="pd-ck-src">${src(f)}</span></td></tr>`;
@@ -5620,12 +5632,12 @@ function pdFormNext(after){
 /* the form, opened on this contract (the one Fill in door asks it, pdOgLand) */
 function pdFormOpen(id){
   const c = pdContract(); if (!c || String(c.id) !== String(id) || !pdOnPaper()) return false;
-  if (!pdFormRows(c).length) return false;
+  if (!pdFormSheetRows(c).length) return false;
   /* THE FORM STANDS IN THE MIDDLE where the paper was, laid flat (the contract round, part 3b); the Dossier stays beside
      it and says what is typed. The older place, the panel's form tab, is deleted (owner, 23 Nov 2026): while the
      middle is a moment away it waits for it (pdMidWait) */
   if (pdMidMay()) return pd2FormMidOpen(c);
-  return pdMidWait(() => { const cc = pdContract(); if (cc && String(cc.id) === String(id) && pdFormRows(cc).length) pd2FormMidOpen(cc); }, id);
+  return pdMidWait(() => { const cc = pdContract(); if (cc && String(cc.id) === String(id) && pdFormSheetRows(cc).length) pd2FormMidOpen(cc); }, id);
 }
 function pdFormClose(){
   if (pdFormMidUp()){ pdMidClose(); return; }
@@ -5649,7 +5661,7 @@ function pd2FormMidOpen(c){
   const id = String(c.id), mk = 'form:' + id;
   if (pdMidUp(mk)) return true;
   _pd2FmShow = 'all'; if (_pd2FmAsk && _pd2FmAsk.id !== id) _pd2FmAsk = null;
-  const n = pdFormRows(c).filter(f => !f.read).length;
+  const n = pdFormSheetRows(c).filter(f => !f.read).length;
   const H = pd2FormHeadHtml(c, n);
   openModal(`<div class="pd2-fm-mid">${pdFormHtml(c).replace('<div class="pd-fm-h">', '<div class="pd-fm-h"><h3 class="pd2-fm-t">' + _pdE(_pdT('og_form_title')) + '</h3>' + H.under).replace(/<h3>[^<]*<\/h3>/, '')}</div>`, { maxWidth: 'none', label: _pdT('og_form_title'), page: { crumbHtml: H.back, under: '#pd2-fm-under', beside: '#ig-dock' },
     onClose: () => { _pdForm.delete(id); _pdOgLand = null; _pd2FmAsk = null; pdMidOff(); try { pdGlanceRepaint(); } catch (_){} pd2FormAskPh(); } });
@@ -5666,7 +5678,7 @@ function pd2FormMidOpen(c){
 function pd2FormMidRedraw(c){
   if (!c || !pdMidUp('form:' + String(c.id))) return false;
   const box = document.querySelector('[data-pd-mid] .pd2-fm-mid'); if (!box) return false;
-  const n = pdFormRows(c).filter(f => !f.read).length;
+  const n = pdFormSheetRows(c).filter(f => !f.read).length;
   const H = pd2FormHeadHtml(c, n);
   const t = document.createElement('div');
   /* the title and the line under it stand in the page's head (dlgPageAdopt lifted them): only the body is drawn again */
@@ -5735,7 +5747,9 @@ function pd2FormRegroup(c){
   const under = document.getElementById('pd2-fm-under');
   /* THE NUMBER ON THE DOOR IS THE LIST BEHIND IT (#762): the Dossier's "Fill in N details" counts the details (detailsOf);
      the other side's signer stands amber in its own row and is counted under Sign, never in "N needed" */
-  const nDet = list.filter(tr => tr.hasAttribute('data-pd2-owed') && tr.getAttribute('data-pd-og-kind') !== 'signer').length;
+  /* …and OUR "Who signs" row (pdFormSheetRows, owner 2 Dec 2026, reverses 28 Nov "no signers here") is counted: the
+     Board's "Fill in 2 details" opens "2 needed" */
+  const nDet = list.filter(tr => tr.hasAttribute('data-pd2-owed') && (tr.getAttribute('data-pd-og-kind') !== 'signer' || tr.classList.contains('is-signer'))).length;
   if (under) under.innerHTML = [E(c.name || ''), nDet ? `<span class="pd2-amb">${E(_pdT('og_g_needed', { n: nDet }))}</span>` : '', (list.length - nOwed) ? E(_pdT('pd2_fm_onrec', { n: list.length - nOwed })) : ''].filter(Boolean).join(' · ');
   if (!host.previousElementSibling || !host.previousElementSibling.matches('.pd2-fm-chips')){
     const ch = document.createElement('div'); ch.className = 'pd2-fm-chips'; ch.setAttribute('role', 'group'); ch.setAttribute('aria-label', _pdT('pd2_fm_chips'));
@@ -6035,6 +6049,9 @@ if (typeof document !== 'undefined' && !document._pdFormWired){
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
     if (t.closest(':is(#ig-dock, [data-pd-mid]) [data-pd-fm-save]')){ e.preventDefault(); pdFormSave(); return; }
+    const sgb = t.closest(':is(#ig-dock, [data-pd-mid]) [data-pd-fm-signers]');
+    if (sgb){ e.preventDefault(); const c = (typeof getContract === 'function') ? getContract(sgb.getAttribute('data-pd-fm-signers')) : null;
+      if (c && typeof window.openSignerPlanEditor === 'function') window.openSignerPlanEditor(c); return; }
     const se = t.closest('#ig-dock [data-pd-stream-edit]');
     if (se){ e.preventDefault(); const id = se.getAttribute('data-pd-stream-edit');
       if (pdKtMid(id) !== false){ _pdKtMoving = true; pdKtMidRepaint(true);
@@ -6998,7 +7015,7 @@ function pdOgLand(id, key){
      the signers, who else and the web keep their lines in the Dossier */
   try { const c = pdContract();
     if (c && String(c.id) === String(id) && key !== 'signers' && key !== 'people' && key !== 'web'){
-      const rows = pdFormRows(c);
+      const rows = pdFormSheetRows(c);
       if (rows.length && (!key || rows.some(f => String(f.key) === String(key)))) pdFormOpen(id);
     } } catch (_){}
   let tries = 0;
@@ -7009,14 +7026,14 @@ function pdOgLand(id, key){
        the wanted contract's, the form is asked for in the middle, and the landing tries again on it */
     if (!host && !['signers', 'people', 'web'].includes(want.key)){
       const c = pdContract();
-      if (c && String(c.id) === want.id){ let rows = []; try { rows = pdFormRows(c); } catch (_){ rows = []; }
+      if (c && String(c.id) === want.id){ let rows = []; try { rows = pdFormSheetRows(c); } catch (_){ rows = []; }
         if (rows.length && (!want.key || rows.some(f => String(f.key) === want.key))) pdFormOpen(want.id); }
     }
     /* FILL IN THE CONTRACT: the Dossier came up first (the paper was opened on the way) — the form is asked for, then
        the landing tries again on it */
     if (host && host.getAttribute('data-pd-og-for') === want.id && host.classList.contains('is-dossier')
       && !['signers', 'people', 'web'].includes(want.key)){
-      const c = pdContract(); let rows = []; try { rows = c ? pdFormRows(c) : []; } catch (_){ rows = []; }
+      const c = pdContract(); let rows = []; try { rows = c ? pdFormSheetRows(c) : []; } catch (_){ rows = []; }
       if (rows.length && (!want.key || rows.some(f => String(f.key) === want.key))){
         pdFormOpen(want.id);
         if (++tries < PD_FILL_TRIES) setTimeout(go, PD_FILL_BEAT_MS); else _pdOgLand = null;
@@ -7148,7 +7165,7 @@ function dossierNextOf(c, D, focus){
     if (d && d.all) bar = Math.max(0, Math.min(1, (d.all - d.left) / d.all));
     /* FILL IN THE CONTRACT (owner, 28 Oct 2026): ONE button, the one Fill in door (pdFillOpen → the form); it
        replaces "Confirm N read" (the form's Save stores Jambo's readings) and "Open in the middle" */
-    let rows = []; try { rows = pdFormRows(c); } catch (_){ rows = []; }
+    let rows = []; try { rows = pdFormSheetRows(c); } catch (_){ rows = []; }
     if (may && rows.length) btns.push({ attr: 'data-pd-ds-fill=""', word: _pdT('og_form_go'), arrow: true, short: _pdT('pd2_fill') });
   } else if (focus === 'read' && !(D.read && D.read.read)){
     head = _pdT('dos_nx_read'); sub = _pdT('dos_nx_read_sub');
@@ -8599,6 +8616,19 @@ function pd2Facts(c, D){
    lands on those words on the paper (igQuoteGo, presses nothing), "All N in Clauses ›" is the tab's own door. Reviewed
    points count nowhere. Nothing read, nothing drawn. */
 const PD2_FD_ROWS = 3;
+/* OUR SIDE, SAID AT THE TOP OF THE REVIEW (owner's pick, 1 Dec 2026): the side this read was read as (c.breakdown.role,
+   the record's ourSideOf when it ran) — none on record is said, with its one door (Who pays whom, on Key terms); a side
+   set since the read is said, so the reader knows to read again. One quiet line under the head, never a band. */
+function pd2FoundSideHtml(c){
+  const E = _pdE, bd = c && c.breakdown, was = bd && bd.role, now = (typeof ourSideOf === 'function') ? ourSideOf(c) : null;
+  if (!bd || !bd.ok) return '';
+  const said = (typeof ourSideWords === 'function') ? ourSideWords(was) : '';
+  const may = typeof mayActOn !== 'function' || mayActOn(c);
+  const nda = typeof bsIsNda === 'function' && (() => { try { return !!bsIsNda(c); } catch (_){ return false; } })();
+  const door = may ? ` <button type="button" class="ui-link" data-pd2-side-go="${nda ? 'nda' : 'pays'}">${E(_pdT('pd2_fd_side_set'))} ›</button>` : '';
+  if (!said) return `<p class="pd2-fd-side is-none">${E(_pdT('pd2_fd_side_none'))}${(now && (now.pays || now.nda)) ? ' ' + E(_pdT('pd2_fd_side_moved')) : door}</p>`;
+  return `<p class="pd2-fd-side">${E(_pdT('pd2_fd_side', { side: said }))}${now && was && !(typeof ourSideSame === 'function' && ourSideSame(was, now)) ? ' ' + E(_pdT('pd2_fd_side_moved')) : ''}</p>`;
+}
 function pd2FoundHtml(c, D){
   if (!c || !(D && D.read && D.read.read) || typeof window.stkLivePoints !== 'function') return '';
   let L = null; try { L = window.stkLivePoints(c); } catch (_){ L = null; }
@@ -8606,7 +8636,7 @@ function pd2FoundHtml(c, D){
   const E = _pdE, live = L.filter(p => p && !p.done && !p.blank), n = { need: 0, look: 0, pb: 0, plan: 0, note: 0 };
   live.forEach(p => { const k = pd2PointKind(p); if (k in n) n[k]++; });
   const tot = n.need + n.look + n.pb + n.plan + n.note;
-  if (!tot) return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdT('pd2_fd_none'))}</span></div></section>`;
+  if (!tot) return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdT('pd2_fd_none'))}</span></div>${pd2FoundSideHtml(c)}</section>`;
   const K = ['need', 'look', 'pb', 'plan', 'note'].filter(k => n[k]);
   const kWord = k => _pdT(k === 'pb' ? 'pd2_fd_k_pb' : k === 'plan' ? 'pd2_fd_k_plan' : 'bd_st_' + k);
   const bar = `<span class="pd2-fd-bar" aria-hidden="true">${K.map((k, i) => `<i class="is-${k}" style="flex:${n[k]};--i:${i}"></i>`).join('')}</span>`;
@@ -8615,7 +8645,7 @@ function pd2FoundHtml(c, D){
   const row = p => { const q = String(p.quote || '').replace(/\s+/g, ' ').trim(), sec = String(p.clause || '').trim();
     const inner = `<span class="pd2-fd-n">${E(sec ? (/^\d/.test(sec) ? '§ ' + sec : sec) : '')}</span><span class="pd2-fd-w"><b>${E(String(p.title || ''))}</b>${q ? `<span class="pd2-fd-q">“${E(q.length > 90 ? q.slice(0, 88).replace(/\s\S*$/, '') + '…' : q)}”</span>` : ''}</span><span class="pd2-badge k-${pd2PointKind(p)}"><i aria-hidden="true"></i>${E(kWord(pd2PointKind(p)))}</span>`;
     return q ? `<button type="button" class="pd2-fd-row" data-pd2-fd-quote="${E(q.slice(0, 80))}">${inner}</button>` : `<div class="pd2-fd-row">${inner}</div>`; };
-  return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdTn('pd2_fd_n', tot, { n: tot }))}</span></div>${bar}${lgd}${rows.map(row).join('')}<p class="pd2-fd-all"><button type="button" class="ui-link" data-pd-tab="doc">${E(_pdTn('pd2_fd_all', tot, { n: tot }))} ›</button></p></section>`;
+  return `<section class="pd2-fd" data-pd2-fd><div class="pd2-fd-h"><b>${E(_pdT('pd2_fd_head'))}</b><span>${E(_pdTn('pd2_fd_n', tot, { n: tot }))}</span></div>${pd2FoundSideHtml(c)}${bar}${lgd}${rows.map(row).join('')}<p class="pd2-fd-all"><button type="button" class="ui-link" data-pd-tab="doc">${E(_pdTn('pd2_fd_all', tot, { n: tot }))} ›</button></p></section>`;
 }
 function pd2TurnHtml(c){
   let L = []; try { L = (typeof riskOpenOf === 'function') ? riskOpenOf(c) : []; } catch (_){ L = []; }
@@ -8645,6 +8675,12 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const t = e.target && e.target.closest ? e.target : null; if (!t) return;
     const fq = t.closest('#pd-glance [data-pd2-fd-quote]');
     if (fq){ e.preventDefault(); if (typeof window.igQuoteGo === 'function') window.igQuoteGo(fq.getAttribute('data-pd2-fd-quote') || ''); return; }
+    /* OUR SIDE: its one door, the Key terms' category box (pdKtFocus lands ready on it, presses nothing) */
+    const sg = t.closest('#pd-glance [data-pd2-side-go]');
+    if (sg){ e.preventDefault(); const g = sg.closest('#pd-glance'), id = g && g.getAttribute('data-pd-glance-for');
+      if (!id) return;
+      if (sg.getAttribute('data-pd2-side-go') === 'nda' && typeof ndaEditOpen === 'function'){ ndaEditOpen(id); return; }
+      if (typeof pdKtFocus === 'function') pdKtFocus(id, 'category'); return; }
     const ap = t.closest('#pd-glance [data-pd-ap-go]'), fk = t.closest('#pd-glance [data-pd-fill-key]'); if (!ap && !fk) return;
     e.preventDefault();
     const g = (ap || fk).closest('#pd-glance'), id = g && g.getAttribute('data-pd-glance-for'), c = id && typeof getContract === 'function' ? getContract(id) : null; if (!c) return;
@@ -8979,13 +9015,53 @@ function pd2PlanReadingHtml(c, items){
     + `<ol class="pd2-ro-tl">${tl}</ol>${plan}</div>`;
 }
 /* before the read, no plan kept: the suggested plan in one press, Change it, or no plan */
+/* CHECKS BEFORE JAMBO READS (the in-house counsel test, 1 Dec 2026; owner's picks): the paper's own gaps, read by HaTi
+   with no model (precheckPaper, js/precheck.js) — a skipped clause number, a schedule with nothing under it, blanks still
+   open, an NDA's missing core clause — said on the Plan tab before the read and before a read again. Nothing found is
+   said too, naming what was checked. It writes nothing and stops nothing: Jambo reads the paper as it is. */
+/* THE PAPER'S TEXT WITH ITS LINES (the checks read a heading as a line of its own): an upload's own words; our paper's
+   wording drawn once and broken at every block — the plain reader (contractPlainText) runs it into one line. Kept per
+   wording, so a Plan tab drawn again does not draw the paper again. */
+const _pd2PreText = new Map();
+function pd2PreTextOf(c){
+  if (!c) return '';
+  if (typeof isUpload === 'function' && isUpload(c)) return (c.upload && c.upload.extractedText) || '';
+  if (typeof docBody !== 'function') return (typeof bdText === 'function') ? bdText(c) : '';
+  let html = ''; try { html = String(docBody(c, { marks: false }) || ''); } catch (_){ return ''; }
+  if (_pd2PreText.has(html)) return _pd2PreText.get(html);
+  const marked = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(?:p|div|h[1-6]|li|tr|section|article|blockquote|table)>/gi, '\n')
+    .replace(/<(?:input)\b[^>]*\bvalue="([^"]*)"[^>]*>/gi, '$1')   /* a filled box keeps its words (the group: the hint scan reads tags, not patterns) */.replace(/<[^>]+>/g, '');
+  let text = marked;
+  try { const t = document.createElement('textarea'); t.innerHTML = marked; text = t.value; } catch (_){ text = marked; }
+  if (_pd2PreText.size > 20) _pd2PreText.clear();
+  _pd2PreText.set(html, text);
+  return text;
+}
+function pd2PreChecksHtml(c){
+  if (!c || typeof precheckPaper !== 'function') return '';
+  let text = ''; try { text = pd2PreTextOf(c); } catch (_){ text = ''; }
+  if (!String(text || '').trim()) return '';
+  let blanks = []; try { blanks = (typeof contractBlanks === 'function') ? (contractBlanks(c) || []) : []; } catch (_){ blanks = []; }
+  let nda = false; try { nda = typeof ndaIs === 'function' && !!ndaIs(c); } catch (_){ nda = false; }
+  /* their paper: the spaces are said as theirs (Fill in is not ours to press there, uploadBlanksTheirs) */
+  let theirs = false; try { theirs = typeof uploadBlanksTheirs === 'function' && !!uploadBlanksTheirs(c); } catch (_){ theirs = false; }
+  const R = precheckPaper(text, { blanks, nda }), E = _pdE, T = _pdT;
+  if (!R.checked.length) return '';
+  if (!R.found.length) return `<div class="pd2-pc is-clear" data-pd2-pc><p class="pd2-pc-h">${E(T(nda ? 'prc_none_nda' : 'prc_none'))}</p></div>`;
+  const say = f => f.k === 'gap' ? T('prc_gap', { n: f.n, a: f.between[0], b: f.between[1] })
+    : f.k === 'sched' ? T('prc_sched', { name: f.name })
+    : f.k === 'blanks' ? _pdTn(theirs ? 'prc_blanks_theirs' : 'prc_blanks', f.n, { n: f.n })
+    : T('prc_' + f.k);
+  const shown = R.found.slice(0, (typeof PRECHECK_SHOWN === 'number') ? PRECHECK_SHOWN : 6), more = R.found.length - shown.length;
+  return `<div class="pd2-pc" data-pd2-pc><p class="pd2-pc-h">${E(T('prc_head'))}</p><ul class="pd2-pc-l">${shown.map(f => `<li data-pc-k="${E(f.k)}"><i aria-hidden="true"></i>${E(say(f))}</li>`).join('')}${more > 0 ? `<li class="is-more">${E(_pdTn('prc_more', more, { n: more }))}</li>` : ''}</ul></div>`;
+}
 function pd2PlanBeforeHtml(c){
   const E = _pdE, T = _pdT, may = pd2PlanMay(c);
   const sug = may ? pd2PlanSuggest(c) : null;
   const list = sug ? `<p class="pd2-ro-lbl">${E(sug.say)}</p><div class="pd2-ro-plan">${sug.items.map((t, i) => `<div class="pd2-ro-pl"><i>${i + 1}</i><span>${E(t)}</span></div>`).join('')}</div>` : '';
   const acts = may ? `<div class="pd2-plan-acts pd2-ro-acts">${sug ? `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-usesug>${E(T('pd2_ro_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open="sug">${E(T('pd2_ro_change'))}</button>`
     : `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-open>${E(T('pd2_plan_open'))}</button>`}<button type="button" class="ui-link" data-pd2-plan-read>${E(T('pd2_plan_noplan'))}</button></div>` : '';
-  return `<div class="pd2-plan is-before" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_ro_before_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ro_before_s'))}</p>${list}${acts}`
+  return `<div class="pd2-plan is-before" data-pd2-plan="none"><p class="pd2-next">${E(T('pd2_ro_before_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ro_before_s'))}</p>${pd2PreChecksHtml(c)}${list}${acts}`
     + `<p class="pd2-plan-sub">${E(T('pd2_ro_nothing_yet'))}</p></div>`;
 }
 /* the one read moved: the Plan tab and the Dossier redrawn where this contract is on screen; when it lands, the notes
@@ -9005,7 +9081,7 @@ function pd2PlanAgainHtml(c){
   const acts = items.length
     ? `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-read data-pd2-again>${E(T('pd2_ra_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open>${E(T('pd2_plan_change'))}</button><button type="button" class="ui-link" data-pd2-plan-read data-pd2-again="noplan">${E(T('pd2_plan_noplan'))}</button>`
     : `<button type="button" class="ui-btn ui-btn-primary pd2-plan-go" data-pd2-plan-usesug data-pd2-again>${E(T('pd2_ra_use'))}</button><button type="button" class="ui-link" data-pd2-plan-open="sug">${E(T('pd2_ro_change'))}</button><button type="button" class="ui-link" data-pd2-plan-read data-pd2-again="noplan">${E(T('pd2_plan_noplan'))}</button>`;
-  return `<div class="pd2-plan is-before is-again" data-pd2-plan="again"><p class="pd2-next">${E(T('pd2_ra_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ra_s'))}</p>${list}<div class="pd2-plan-acts pd2-ro-acts">${acts}</div></div>`;
+  return `<div class="pd2-plan is-before is-again" data-pd2-plan="again"><p class="pd2-next">${E(T('pd2_ra_h'))}</p><p class="pd2-plan-sub">${E(T('pd2_ra_s'))}</p>${pd2PreChecksHtml(c)}${list}<div class="pd2-plan-acts pd2-ro-acts">${acts}</div></div>`;
 }
 function pd2PlanTabHtml(c){
   const E = _pdE, T = _pdT, items = pd2PlanItems(c), may = pd2PlanMay(c);
@@ -12604,7 +12680,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && _pd2Walk && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))){ pd2WalkClose(); }
 });
-Object.assign(window, { pd2ReadSayKey, pd2AgainStamp, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
+Object.assign(window, { pd2PreTextOf, pd2PreChecksHtml, pd2FoundSideHtml, pd2ReadSayKey, pd2AgainStamp, pd2AgainOn, pd2AgainOpen, pd2PlanAgainHtml, pd2ReadAgainHtml, pdReadOnceRepaint, pd2ReadDone, pd2ReadBusy, pd2ReadOwed, pd2PlanFirst, pd2PlanUsual, pd2PlanSuggest, PD2_PLAN_USUAL, pd2PlanReadingHtml, pd2PlanBeforeHtml, pd2ChosenHtml, pd2ClauseTint, pd2DiveOn, pd2DialsPaint, pd2DialOpen, pd2DialSet, pd2DialFile, pd2DialClose });
 Object.assign(window, { pd2WalkOpen, pd2WalkArrive, pd2WalkWithRead, pd2WalkClose, pd2WalkOn, pd2WalkPlay, pd2WalkReset, pd2WalkMarks, pd2WalkSections, PD2_WALK_SPEEDS });
 Object.assign(window, { pdFormMidUp, pd2FormMidOpen, pd2FormMidRedraw, pd2FormFaceHtml, pd2FormRegroup, pd2QuoteOf, pd2FormNameShown, pd2FormSecShown, pd2BlankQuote, pd2FormGapSync });
 Object.assign(window, { pdActKnown, pd2Find, pd2SeatPaint, naTheirsFive });
@@ -12673,7 +12749,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 Object.assign(window, { pd2LegendPaint, pdEdTabOn, pdEdTabBtnHtml, pdEdTabsHtml, pdEdPointOf, pdEdOpen, pdEdTabLeave, pdArriveNote, pdMidArriving, pdArriveEnd, pdMidFrom, pdMidVeil, CV_LAND_MS });
 Object.assign(window, { pd2DutiesCardOf, pd2DutiesCardHtml, pd2StandsOpen, pd2StandsUp, pd2DealCardHtml, pd2DealPageHtml, pd2DealFaceHtml, pd2DutyAnswer, pd2HistUp, pd2HistOpen, pd2PayUp, pd2PayOpen, pd2BriefOpen, pd2BriefUp, pd2BriefGo, pd2BriefRepaint, pd2BriefNoneHtml, pd2StdGo, pd2StdNotes, pd2ObGo, pdObOpenRow, pd2BriefHtml, pd2BriefRead, pd2RestsOn, pd2Sentences, pd2BriefReaders });
 Object.assign(window, { pd2ReadLinePlay, pd2PointKind, pd2PlanOpen, pd2PlanItems, pd2PlanTabOn, pd2PlanAnswers, pd2Sealed, pd2AmendCardOf, pd2FactRowLs, pd2FamCardHtml, pd2StepsHtml, pd2CardFiveHtml, pd2CardWho, pd2FormAskTakes, pd2FormAsk, pd2FormQuoteOf, PD2_FM_QUOTE_MAX, pd2FormPut, pd2FormBySlot, pd2FormFaceHtml, pd2FormChipsPaint, pd2On, pd2Html, pd2HistFaceHtml, PD2_HK_TONE, pd2Facts, pd2SectionOf, pd2Clauses, dossierNextOf, pd2Notes, pd2NotesPaint, pd2NotesOff, pd2SheetPre, pd2RoadOf, pd2RoadWarm, pd2WaitOf, pd2WaitCardHtml, pd2RoadHtml, pd2RoadGo, pd2RoadPaper, pd2RoadCardHtml, pd2RoadReadHtml, PD2_RD_QUOTES });
-Object.assign(window, { pdMidKeyNow, pdMidFromClear, pd2NegoSpacesPaint, pd2NegoSpacesClear, PD2_NB_OPEN, pd2PointRedlineOf, pdObRenewQuoteHtml, pd2ClausePoints, pd2Groups, pd2GroupHtml, pd2GroupsPlace, pd2NotesHiddenGet, pd2NotesHiddenSet, pd2NotesTgHtml, pd2NotesTgSolo, PD2_NOTES_HIDDEN_KEY, pd2RedAnswers, pd2RedStdAnswers, pd2RedBlocks, pd2RedGroupHtml, pd2RedChipsHtml, pd2RedAskHtml, pd2RedFloor, pd2OpenInClauses, PD2_FOLD_DRIFT, pdFormHtml, pdFormRows, pdFormOpen, pdFormClose, pdFormShows, pdFormSave, pdFormDoorRowHtml, pdMidCrumbHtml, pdActsToggle, PD_ACTS_SHORT, pdActsShortHtml, pdActsPopOpen, pdActsPopClose, pdActsFold, PD_ACTS_TRIES, pdPeopleOpen, pdPeopleSay, dossierPeopleFoldHtml, pdMidMay, pdMidUp, pdMidStale, pdMidPage, pdMidOn, pdMidOff, pdMidClose, pdMidSync, pdMidBackSync, pdMidWork, pdKtMidShell, pdKtRowsHtml, pdKtMidHtml, pdKtLgRowsHtml, pdKtWhere, pdKtFileHtml, pdKtAway, pdKtFocus, pdKtTitleHtml, pdKtRecHtml, pdKtRenameSet, pdObRenewHtml, pdObSidesHtml, pdKtMid, pdKtMidRepaint, pdKtLineSync, pdOgShows, pdKtOpen, pdKtFacts, pdKtHtml, pdOgPaint, pdOgFacts, pdOgHtml, pdCkPeopleRowHtml, pdCkWebRowHtml, pdOgConfirm, pdOgLand, pdOgHolds, pdOgReadN, DOSSIER_STAGES, DOSSIER_STAGE_OF, dossierRowStage, dossierOf, dossierNowStage, dossierRead, dossierOwed, dossierSpineHtml, dossierActsPick, dossierFamilyFoldHtml, pdLandName,
+Object.assign(window, { pdMidKeyNow, pdMidFromClear, pd2NegoSpacesPaint, pd2NegoSpacesClear, PD2_NB_OPEN, pd2PointRedlineOf, pdObRenewQuoteHtml, pd2ClausePoints, pd2Groups, pd2GroupHtml, pd2GroupsPlace, pd2NotesHiddenGet, pd2NotesHiddenSet, pd2NotesTgHtml, pd2NotesTgSolo, PD2_NOTES_HIDDEN_KEY, pd2RedAnswers, pd2RedStdAnswers, pd2RedBlocks, pd2RedGroupHtml, pd2RedChipsHtml, pd2RedAskHtml, pd2RedFloor, pd2OpenInClauses, PD2_FOLD_DRIFT, pdFormHtml, pdFormRows, pdFormSheetRows, pdFormOpen, pdFormClose, pdFormShows, pdFormSave, pdFormDoorRowHtml, pdMidCrumbHtml, pdActsToggle, PD_ACTS_SHORT, pdActsShortHtml, pdActsPopOpen, pdActsPopClose, pdActsFold, PD_ACTS_TRIES, pdPeopleOpen, pdPeopleSay, dossierPeopleFoldHtml, pdMidMay, pdMidUp, pdMidStale, pdMidPage, pdMidOn, pdMidOff, pdMidClose, pdMidSync, pdMidBackSync, pdMidWork, pdKtMidShell, pdKtRowsHtml, pdKtMidHtml, pdKtLgRowsHtml, pdKtWhere, pdKtFileHtml, pdKtAway, pdKtFocus, pdKtTitleHtml, pdKtRecHtml, pdKtRenameSet, pdObRenewHtml, pdObSidesHtml, pdKtMid, pdKtMidRepaint, pdKtLineSync, pdOgShows, pdKtOpen, pdKtFacts, pdKtHtml, pdOgPaint, pdOgFacts, pdOgHtml, pdCkPeopleRowHtml, pdCkWebRowHtml, pdOgConfirm, pdOgLand, pdOgHolds, pdOgReadN, DOSSIER_STAGES, DOSSIER_STAGE_OF, dossierRowStage, dossierOf, dossierNowStage, dossierRead, dossierOwed, dossierSpineHtml, dossierActsPick, dossierFamilyFoldHtml, pdLandName,
   pdHandIn, pdHandLanded, pdLandHasPress, pdHasUnsent, PD_TRAIL_IN_HEAD, pdTrail, pdTrailHtml, pdTrailSync, pdTrailBack, pdFaceWordOf, pdLandWord, pdSolo, pdTalkKey, pdTalkScope, pdTalkShows, pdLandOnDossier, pdTalkHas, pdTalkReopen, pdTalkTabHtml, pdTalkSync, pdTalkSeenAll, pdTalkFrom, pdTalkClose, pdTalkBack, pdAmendFor, pdAmendShows, pdAmendMay, pdAmendReady, pd2AmNo, pd2AmSay, pd2AmAskOpen, pd2AmkChipsOf, PD2_AMK_HEAD, PD2_AMK_PAY_RE, pd2AmAskRun, pd2AmFoundOpen, pd2AmTake, pd2AmWriteNew, pd2AmxMarksHtml, pd2AmxSentenceHtml, pd2AmxReviewHtml, pd2AmxCheckHtml, pd2AmxTodayHtml, pd2AmRules, PD2_AMK_CHIPS, pdAmendOpen, pdAmendSeen, pdAmendAway, pdAmendClose, pdAmendClauseOf, pdAmendAdd, pdAmendFaceHtml, pdAmendRepaint, pdAmendPaperPaint, pdAmendCreate, pdAmendFacePaint, PD_AMEND_ITEMS_MAX, pdMenuHtml, pdNextUpHtml, pdMenuWire, pdMenuPress, PD_MENU_PRESS_TRIES, pdMenuGroups, PD_MENU_NEXT, PD_MENU_NOT, pdCkOpenKey, pdCkOpenSet, pdCkShow, pdCkSignerSay, pdCkSignersNamed, pdCkSignersRowHtml, PD_ACT_SHORT, pdPresenceOn, pdPresenceOff, pdPresenceLeft, pdFaceNow, PD_FACE_WORDS, PD_LOOK_RE, pdRedOk, pdTheirOpen, pdMovedWords, pdChangeKind, PD_NEGO_WAIT_MS, pdNegoThen, pdGoClause, pdSendWaiting, PD_ROOM_TAB, pdOpenOnHome, pdOpenTabOf, PD_TAB_ICON, PD_TAB_GLYPH, PD_TAB_NAME, PD_TABS, pdTabCount, pdTabCountPaint, pdChipsQuiet, PD_FF_NDA_KEYS, pdFillCardOf, pdFillPrivateHtml, pdFillWaitHtml, pdFillPayHtml, pdFillStdKind, pdFillPaperMarks, pdTabGlyphHtml, pdTop, pdPill, pdList, pdEmpty, PD_GO_ARROW, PD_HIST_MAX, pdSetTab, pdTab, pdOnPaper, pdSheetOwns, pdShowsDesk, pdHeadHtml, pdBodyHtml, pdDocHtml, pdContract, pdBtn, pdRoom, pdFactsHtml, pdObligHtml, pdObOpen, pdObClose, PD_TABS_SHOWN, dossierStagesHtml, dossierObLineHtml, DOSSIER_SP_WORD, PD_FACE_WORD, PD_FACE_ROW, pdFaceUp, pdSendLive, pdSendFor, pdSendIsWaiting, pdSendWaitSet, pdSendHeld, pdSendShows, pdSendAway, pdSendBack, pdSendKeepHtml, pdSendOpen, pdSendClose, pdSendFaceHtml, pdSendFacePaint,
   pdHistHtml, pdDealHtml, PD_BODY, pdHtml, pdPaint, pdFillPaint,
   pdRedFor, pdRedShows, pdRedOpen, pdRedLand, pdRedSeen, pdRedAway, pdRedClose, pdRedPaper, pdRedOpts, pdRedFaceHtml, pdRedFootHtml, pdRedScrollOf, pdRedRepaint, pdRedFacePaint, pdRedWire, pdRedPaperWire,

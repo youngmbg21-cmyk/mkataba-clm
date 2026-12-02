@@ -1480,6 +1480,9 @@ function openNewAgreement(o){
     paper='kept'; pick('mine', t.id, t.party?{ counterparty:t.party }:null); naKeptPaint(); light(); };
   const pick=(kind,id,prefill)=>{
     const host=document.getElementById('na-form'); if(!host) return;
+    /* WHAT WAS NOT APPLIED WAS SAID OF ONE PAPER: another paper chosen, the line goes with it (naJamboFill says it again
+       for the paper it read, after its own pick) */
+    if(naJb.notApplied&&naJb.notApplied.length){ naJb.notApplied=[]; const say=document.getElementById('na-jb-say'); if(say&&naJb.state==='done'){ say.hidden=true; say.innerHTML=''; } }
     /* WHAT WAS TYPED GOES WITH THE READER TO THE NEXT ROW (9 Oct 2026): the
        three doors' forms name their boxes by the same keys (counterparty,
        cpemail, value, the dates …), so an answer typed on one row lands in the
@@ -1670,7 +1673,7 @@ function openNewAgreement(o){
     const say=document.getElementById('na-jb-say');
     const line=(t,k)=>{ if(!say) return; say.hidden=!t; say.className='na-jb-say'+(k?' is-'+k:''); say.innerHTML=t; };
     if(!ready){ naJb.state=''; return; }
-    const tok=++naJb.tok; naJb.state='reading'; naJb.facts={}; naJb.why='';
+    const tok=++naJb.tok; naJb.state='reading'; naJb.facts={}; naJb.why=''; naJb.notApplied=[];
     const here=()=>tok===naJb.tok&&document.body.contains(root);
     const repaint=()=>{ const host=document.getElementById('na-form'); if(host){ naSrcPaint(host); naCountPaint(host); } light();
       /* the panel beside the sheet says his part too (the dock writes nothing where nothing moved, igDockSame) */
@@ -1703,16 +1706,32 @@ function openNewAgreement(o){
     }
     const host=document.getElementById('na-form');
     const boxes=host?[...host.querySelectorAll(NA_CARRY_SEL+',select[id]')]:[];
-    Object.entries(facts).forEach(([k,f])=>{ const b=boxes.find(x=>naCarryKey(x.id)===k); if(!b) return;
+    const refused=[];
+    Object.entries(facts).forEach(([k,f])=>{ const b=boxes.find(x=>naCarryKey(x.id)===k);
+      /* the paper asks it but the sheet draws no box for it: not applied, and said */
+      if(!b) return void refused.push(k);
       const v=String(b.value||'').trim();
+      /* a choice the box does not offer is never applied, whatever it holds now (asked first: a dropdown always holds one) */
+      if(b.tagName==='SELECT'&&![...b.options].some(op=>op.value===f.val)) return void refused.push(k);
+      /* a dropdown still on the choice it was drawn with is not an answer anybody gave */
+      /* still on the TEMPLATE's own default (never one a reading, the paper or a carried row put there — those are drawn
+         as selected too, so the drawn choice alone cannot tell) */
+      const tf=(c.fields||[]).find(x=>x&&x.key===k);
+      const tplDef=tf?String(tf.def==null?'':tf.def):'';
+      const drawnWith=b.tagName==='SELECT'&&(tplDef?v===tplDef:b.selectedIndex===0);
       /* a box already answered (the free reading, the paper, the reader) keeps its answer */
-      if(v&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
-      if(b.tagName==='SELECT'&&![...b.options].some(op=>op.value===f.val)) return;
-      if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return;
-      if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)) return;
+      if(v&&!drawnWith&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
+      if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return void refused.push(k);
+      if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)) return void refused.push(k);
       if(v!==f.val){ b.value=f.val; b.dispatchEvent(new Event('input',{ bubbles:true })); b.dispatchEvent(new Event('change',{ bubbles:true })); }
       naJb.facts[k]=f; });
-    naJb.state='done'; line(''); repaint();
+    /* WHAT WAS NOT APPLIED IS SAID (owner's pick, 1 Dec 2026): his words the template has no box for, and an answer
+       a box could not take (a choice it does not offer, a date or number it cannot hold), on the line he speaks on */
+    const labelOf=k=>{ const f=(c.fields||[]).find(x=>x.key===k); return String((f&&(f.label||f.key))||k); };
+    const left=(Array.isArray(r.notApplied)?r.notApplied:[]).map(w=>'\u201c'+String(w)+'\u201d');
+    refused.forEach(k=>left.push(labelOf(k)+': '+facts[k].val));
+    naJb.notApplied=left.slice(0,6);
+    naJb.state='done'; line(left.length?esc(i18t('na_jb_not_applied',{ list:left.slice(0,6).join(' \u00b7 ') })):'', 'quiet'); repaint();
   }
   /* a needed box filled while typing wakes the panel too (light's own key; nothing is drawn where nothing moved) */
   document.getElementById('na-form')?.addEventListener('input',()=>{ clearTimeout(root._naPT); root._naPT=setTimeout(()=>{ if(document.body.contains(root)) light(); },250); });

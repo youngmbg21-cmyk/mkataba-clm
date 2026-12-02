@@ -364,7 +364,9 @@ describe('F448 (6) — a chart of the whole book is not a count', () => {
     const whole = w.hbBookData('all').figs.live.n;
     w.hbS().path = ['q:Show me all Juno contracts']; w.hbSave();
     const juno = w.hbBookData('all').figs.live.n;
-    assert.equal(juno, 3); assert.ok(juno < whole);
+    /* RE-POINTED 1 Dec 2026 ("Live" is signed and in force): Juno's live count is its signed contracts still running */
+    const junoLive = w.state.contracts.filter(c => /^MK-[789]$/.test(c.id) && c.status === 'Signed' && !(w.contractExpired && w.contractExpired(c))).length;
+    assert.ok(junoLive >= 1, 'Juno has a live contract'); assert.equal(juno, junoLive); assert.ok(juno < whole);
     for (const key of ['f:live', 'st:Signed', 'cp:Juno Fresh AB', 'f:ending']){
       try { w.hbDig(key, false, true); } catch (_){ /* the paint needs a page; the trail is what is asked */ }
       assert.deepEqual([...w.hbS().path], ['q:Show me all Juno contracts', key], key + ' nests under the count');
@@ -402,12 +404,12 @@ describe('F448 (7) — the monthly picture on the server: one a month, behind th
   test('this month\'s picture, counted for the streams each person may open; money for those who may see it', async () => {
     const month = mon(0).slice(0, 7);
     const a = await w.admin.json('/api/book/snapshots');
-    assert.deepEqual(a.snapshots.map(x => [x.month, x.live]), [[month, 4]], 'the four live fixtures');
+    assert.deepEqual(a.snapshots.map(x => [x.month, x.live]), [[month, 2]], 'the two live fixtures (re-pointed 1 Dec 2026: live is signed and in force, never every paper)');
     assert.ok(a.snapshots[0].value > 0, 'the admin sees the value');
     const r = await w.restricted.json('/api/book/snapshots');
-    assert.deepEqual(r.snapshots.map(x => x.live), [2], 'a member limited to one stream counts only that stream');
+    assert.deepEqual(r.snapshots.map(x => x.live), [1], 'a member limited to one stream counts only that stream (its one signed contract)');
     const n = await w.novalues.json('/api/book/snapshots');
-    assert.equal(n.snapshots[0].live, 4); assert.ok(!('value' in n.snapshots[0]), 'no value for a reader who may not see values');
+    assert.equal(n.snapshots[0].live, 2); assert.ok(!('value' in n.snapshots[0]), 'no value for a reader who may not see values');
     const again = await w.admin.json('/api/book/snapshots');
     assert.equal(again.snapshots.length, 1, 'one picture a month, never retaken');
   });

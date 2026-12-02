@@ -29,6 +29,7 @@ const MODULES = [
   'js/i18n.js',         // first, as js/app.js loads it: every label reads through i18t()
   'js/jurisdiction.js', // then this: money and law read from it
   'js/outside.js',     // contractRef and the handover's readings (26 Sep 2026)
+  'js/precheck.js',    // the paper's own gaps before Jambo reads (1 Dec 2026)
   'js/nda.js',         // an NDA's two facts, read by the panel (17 Oct 2026)
   'js/sharemail.js',   // the share email's words (round 11, 17 Oct 2026)
   'js/stdladder.js',   // the Ladder: a standard's rules (17 Nov 2026)

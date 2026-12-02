@@ -489,7 +489,12 @@ function hmDashSlices(){
      carry NO high-risk finding. The delta names the regulatory profile in force
      (the header's jurisdiction switcher), because that is what the rating is
      being read against. */
-  const live=cs.filter(c=>c.status!=='Declined');
+  /* "live" is signed and in force — contractIsLive, the one reading the Board's figure reads too (1 Dec 2026) */
+  const live=cs.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c)
+    :(c.status==='Signed'&&!c.archived&&!(typeof contractExpired==='function'&&contractExpired(c))));
+  /* THE BOOK (not declined, every stage) is what the stage tile, Jambo's coverage and the map's money count — "live" is
+     the compliance share's set, signed and in force; the two are never swapped (a fresh-eyes review, 1 Dec 2026) */
+  const book=cs.filter(c=>c.status!=='Declined');
   const clean=live.filter(c=>contractRisk(c)<60).length;
   const compliancePct=live.length?Math.round(clean/live.length*100):100;
   const REG_PROFILE={SE:'EU / GDPR', KE:'KICA / ODPC'};
@@ -531,7 +536,7 @@ function hmDashSlices(){
      the migration page's own worklist reads (migration.needsReview), so the
      tile and that page can never report different numbers. */
   const importQ=cs.filter(c=>c.migration&&c.migration.needsReview).length;
-  const cov=copilotCoverage(live);
+  const cov=copilotCoverage(book);
   /* ---- WHAT IS OWED, AND WHEN (J-2.1) ----
      openObligations is the ONE reading of what is still outstanding across the
      book — it drops Declined and archived contracts itself, exactly as the
@@ -573,7 +578,7 @@ function hmDashSlices(){
     /* THE THREE FROM THE PORTFOLIO ROW (DECIDE 2). Same readings, same doors as
        the fixed tiles they replace: the lifecycle tile keeps its composite
        face (lifeTile, drawn in its place by workTiles) and its stage doors. */
-    lifecycle:   {label:KPI_META.lifecycle,    val:Number(live.length).toLocaleString(jxLocale()),      delta:i18t('home_agreements_docs',{n:countAll,d:agreementsIn(cs).length}), sub:i18tn('home_live_by_stage',live.length,{n:live.length}), grad:G.steel, ic:'building', go:{stage:'all'}},
+    lifecycle:   {label:KPI_META.lifecycle,    val:Number(book.length).toLocaleString(jxLocale()),      delta:i18t('home_agreements_docs',{n:countAll,d:agreementsIn(cs).length}), sub:i18tn('home_live_by_stage',book.length,{n:book.length}), grad:G.steel, ic:'building', go:{stage:'all'}},
     importq:     {label:KPI_META.importq,      val:Number(importQ).toLocaleString(jxLocale()),          delta:importQ?i18t('home_import_waiting',{n:importQ}):i18t('home_import_none'), sub:i18t('home_back_catalogue'), grad:importQ?G.amber:G.steel, ic:'import', go:{nav:'migration'}},
     coverage:    {label:KPI_META.coverage,     val:Number(cov.unread).toLocaleString(jxLocale()),       delta:cov.total?[i18t('home_understood',{read:cov.read,total:cov.total}),cov.stale?i18t('home_changed_since',{n:cov.stale}):''].filter(Boolean).join(' · '):i18t('home_copilot_nothing_live'), sub:i18t('home_copilot_coverage_sub'), grad:cov.stale?G.ruby:G.steel, ic:'spark', go:{copilot:'unread'}},
     avgcycle:    {label:KPI_META.avgcycle,     val:avgCycle,                                          delta:cycles.length?i18t('home_signed_sampled',{n:cycles.length}):'—', get sub(){ return i18t('home_draft_to_signed'); }, grad:G.green, ic:'clock',    go:{stage:'Signed'}},
@@ -655,7 +660,7 @@ function hmDashSlices(){
   return { cs, money, m, countAll, valOf, dU, idleOf, STAGE_DEF, stages, expiring, rdd,
     decisions, waitingLongest, fmtDDay, highRisk, awaiting, awaitingCount, me, raisedByMe,
     canApproveSomeStep, myApprovals, newThisWeek, stalled, onExecuted, lapsed, expWithin,
-    exp30, exp60, exp90, expVal, expDelta, expSub, cycles, cycleIds, owedW, avgCycle, G, stageSub, live,
+    exp30, exp60, exp90, expVal, expDelta, expSub, cycles, cycleIds, owedW, avgCycle, G, stageSub, live, book,
     clean, compliancePct, REG_PROFILE, apprMineN, myReviews, myJoinAsks, myStaleDesks, KPI_CATALOG,
     negoLive, negoNeedsMe, importQ, cov, agreementsIn };
 }
@@ -831,7 +836,7 @@ function hmMapData(sl){
   const S = sl || hmDashSlices();
   const money = !!S.money;
   const cs = S.cs || [];
-  const live = S.live || [];
+  const live = S.book || S.live || [];   // the three stages the total adds: what has no rate is counted from the same set
 
   const stages = HM_MAP_STAGES.map(d=>{
     const s=(S.stages||[]).find(x=>x.k===d.k)||{ n:0, val:0 };

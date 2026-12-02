@@ -25,6 +25,8 @@ const LS_STAGE_WORD = { 'Draft': 'home_stage_drafting', 'Under Review': 'home_st
 const _lnN = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
 const _lnBook = () => (typeof hbBook === 'function') ? hbBook('all') : ((window.state && Array.isArray(state.contracts)) ? state.contracts.filter(c => c && !c.archived) : []);
 const _lnLive = () => _lnBook().filter(c => c.status !== 'Declined');
+/* LIVE MEANS SIGNED AND IN FORCE (owner's pick, 1 Dec 2026): the Board's own reading, never "not declined" */
+const _lnInForce = c => (typeof contractIsLive === 'function') ? !!contractIsLive(c) : !!(c && c.status === 'Signed' && !c.archived && !c.parentId);
 const lsMoneyOk = () => (typeof canViewValues !== 'function') || !!canViewValues();
 const lsMayAct = () => (typeof mayActOn !== 'function') || !!mayActOn(null);
 /* the renewal table's windows: this week, this month, and how far its timeline looks ahead */
@@ -181,7 +183,8 @@ const LS_READ = {
     const past = ag.filter(c => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ return false; } }).length;
     const overdue = (typeof hbOverdue === 'function') ? hbOverdue(X.cs).length : 0;
     const us = (typeof hbWaitingOnUs === 'function') ? hbWaitingOnUs(X.cs).length : 0;
-    const F = { live: X.live.length, ending, past, overdue, us };
+    /* "Live contracts" is the Board's figure, the ONE reading: signed and in force (contractIsLive; owner, 1 Dec 2026) */
+    const F = { live: X.cs.filter(_lnInForce).length, ending, past, overdue, us };
     const keys = ['live', 'ending', 'past', 'overdue'].concat(lsMayAct() ? ['us'] : []);
     return { type: 'table', head: ['ls_h_figure', 'ls_h_count'], rows: keys.map(k => Object.assign({ k, cells: [{ lk: 'hb_f_' + k }, { v: F[k] }], hot: (k === 'overdue' || k === 'past') && F[k] > 0 },
       LS_TARGETS['fig_' + k] ? { tk: 'fig_' + k, v: F[k] } : {})) };
@@ -345,14 +348,15 @@ const LS_READ = {
     if (X.where && (X.where.party || X.where.stage)) return { type: 'say', lk: 'ls_then_where' };
     const S = (typeof hbSnapsNow === 'function') ? hbSnapsNow() : null;
     if (S == null) return { type: 'say', lk: 'ls_then_wait' };
-    const cur = _lnMonthKey(new Date()), past = S.filter(s => s && s.month < cur && s.byFolder && typeof s.byFolder === 'object');
+    const cur = _lnMonthKey(new Date()), past = S.filter(s => s && s.month < cur && s.byFolder && typeof s.byFolder === 'object' && s.live != null);   // a picture kept before live meant signed says null, never compared
     if (!past.length) return { type: 'say', lk: 'ls_then_none' };
     const want = X.period && X.period.from, snap = want ? past.find(s => s.month === want) : past[past.length - 1];
     if (!snap) return { type: 'say', lk: 'ls_then_no_month', vars: { m: _lnMonthWord(want, true), list: past.slice(-6).map(s => _lnMonthWord(s.month, true)).join(', ') } };
     const F = (window.FOLDERS && typeof FOLDERS === 'object') ? FOLDERS : {};
     const only = X.where && X.where.stream ? String(X.where.stream) : '';
-    const keys = [...new Set(Object.keys(snap.byFolder).concat(X.live.map(x => String(x.folder || ''))))].filter(f => f && (!only || f === only));
-    const items = keys.map(f => { const L = X.live.filter(x => String(x.folder) === f), then = Number((snap.byFolder[f] || {}).live) || 0;
+    const now = X.cs.filter(_lnInForce);
+    const keys = [...new Set(Object.keys(snap.byFolder).concat(now.map(x => String(x.folder || ''))))].filter(f => f && (!only || f === only));
+    const items = keys.map(f => { const L = now.filter(x => String(x.folder) === f), then = Number((snap.byFolder[f] || {}).live) || 0;
       return { k: f, t: (F[f] && F[f].name) || f, names: [f, F[f] && F[f].name], then, n: L.length, ids: _lnIds(L) }; })
       .filter(x => x.then || x.n).sort((a, b) => b.n - a.n || b.then - a.then);
     if (!items.length) return null;

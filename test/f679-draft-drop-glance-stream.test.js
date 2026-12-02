@@ -276,7 +276,8 @@ describe('f679 (4) the drop area: the upload\'s own path, no pop-up', () => {
   test('4c the creator: the dialog reads its boxes as before; the drop names the file through fileTitleOf and arrives', () => {
     const up = strip(fnBody(CONTRACT, 'submitUpload'));
     assert.match(up, /const A=\(ans&&ans\.drop===true\)\?ans:null;/, 'a click passes an event, never drop');
-    assert.match(up, /const name=\(A\?'':fval\('up-name'\)\)\|\|_ctFileTitle\(file\.name\);/);
+    /* re-pointed 1 Dec 2026 (the in-house counsel test): the paper's own title first, the file's name where it says none */
+    assert.match(up, /const name=\(A\?'':fval\('up-name'\)\)\|\|_ctDocTitle\(wordHtml, extractedText\)\|\|_ctFileTitle\(file\.name\);/);
     assert.match(up, /const wantTriage=!!\(triageBox&&triageBox\.checked\)\|\|!!\(A&&A\.read\);/, 'no box means no reading — except the drop area\'s own promise');
     assert.match(up, /contractArrived\(c,\{ read:wantTriage \}\)/);
     assert.match(up, /setView\('workspace'\)/, 'the landing is roomArrivesOnHome\'s');

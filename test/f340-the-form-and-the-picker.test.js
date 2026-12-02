@@ -275,7 +275,7 @@ describe('f340 (5) the company standards are loaded before they are offered', ()
     assert.match(DRAFT_CODE, /function draftNoStandards\(cands\)\{[\s\S]{0,160}c\.kind === 'lib'/);
     assert.match(DRAFT_CODE, /pick\.kind!=='lib'&&draftNoStandards\(all\)/,
       'said only where the pick is not a standard AND there was none to be');
-    assert.match(DRAFT_CODE, /draftOffer\(pick, prefill, String\(\(r&&r\.why\)\|\|''\), cands\)/,
+    assert.match(DRAFT_CODE, /draftOffer\(pick, prefill, String\(\(r&&r\.why\)\|\|''\), cands[,)]/,
       'the card is handed the list it was chosen from');
     assert.equal((I18N.match(/\bdr_no_standards:/g) || []).length, 2, 'both books');
   });

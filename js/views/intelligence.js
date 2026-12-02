@@ -8897,7 +8897,7 @@ const EXPOSURE_KINDS = [
        business, not this one's. */
     /* the notice AS AMENDED (renewalNoticeOf; R18 fresh eyes): a signed amendment that lengthened it ends the exposure */
     hit: c => { const m=_expMeta(c); const n=(typeof renewalNoticeOf==='function')?Number(renewalNoticeOf(c)):Number(m.noticePeriodDays);
-      return m.renewalType === 'auto-renew' && isFinite(n) && n > 0 && n < EXPOSURE_NOTICE_DAYS; } },
+      return (m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true) && isFinite(n) && n > 0 && n < EXPOSURE_NOTICE_DAYS; } },
   { k:'lockin',
     get title(){ return i18t('int_exp_lockin'); },
     get sub(){ return i18t('int_exp_lockin_sub'); },

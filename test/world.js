@@ -43,6 +43,7 @@ const MODULES = [
      prints a contract's reference — so it is on every stage, before them. */
   'js/outside.js',
   'js/nda.js',
+  'js/precheck.js',
   'js/sharemail.js',
   'js/stdladder.js',   // the Ladder: a standard's rules (17 Nov 2026)
   'js/graphwhere.js',   // the graph's `where` predicate, one for both hosts (Copilot audit phase 4)
