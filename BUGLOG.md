@@ -24308,3 +24308,6 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed: on a phone the other side's Redlines was 114px wider than the screen. Root cause: the changes panel's fixed 493px; on a phone it is never wider than the page, and the foot wraps. Found because their link now lands there.
 - Open item for the owner: on a phone, their Redlines draws the changes but not the contract's paper (the paper's column is 0 wide). Until that layout is decided, a phone still lands on Where we are.
 - Re-pointed browser checks to tonight's rulings: round-delivery, round9, where-we-are, their-page-parties-and-notes, who-is-in-the-room, phone-fits, duties-card, round8, their-pages-as-ours; f757 (node).
+
+## Fixed (2 Dec 2026, owner: "1" — the Board's count and the Fill in page agree)
+- Fixed: the Board said "Fill in 2 details" and the Fill in page it opened said "1 needed". Root cause: the Board counts nobody named to sign (23 Oct ruling) and the page left signers out (28 Nov). The page now has a "Who signs" row while nobody is named — "Nobody named yet" with one button, Name who signs, opening the signing route — counted in its "needed". f1391.
