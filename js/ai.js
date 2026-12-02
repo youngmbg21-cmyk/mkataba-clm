@@ -1927,7 +1927,7 @@ function aiAnswer(qRaw){
       const v=folderContracts(f.id).filter(c=>c.status!=='Declined'&&!c.archived).reduce((s,c)=>s+aiAddable(c),0);
       return `<div class="flex items-center justify-between text-xs py-1.5 border-b border-brand-100/60 last:border-0"><span class="text-brand-800/70">${f.name}</span><span class="font-mono font-medium text-brand-900">${fmtMoneyShort(v)}</span></div>`;
     }).join('');
-    return { text:`Your active portfolio is worth <strong>${fmtMoney(m.totalValue)}</strong> across ${cs.filter(c=>c.status!=='Declined'&&!c.archived).length} live agreements. Breakdown by folder:`,
+    return { text:`Your active portfolio is worth <strong>${fmtMoney(m.totalValue)}</strong> across ${cs.filter(c=>c.status!=='Declined'&&!c.archived).length} agreements on the book (${cs.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c):(c.status==='Signed'&&!c.archived)).length} live: signed and in force). Breakdown by folder:`,
       cards:`<div class="rounded-xl border border-brand-100 bg-white px-3.5 py-1.5">${byFolder}</div>` };
   }
   // 7) highest / largest
@@ -2184,7 +2184,7 @@ const AI_PANEL_NAMES = (typeof window!=='undefined' && Array.isArray(window.PF_P
    list and the server must not take a tool description from a request. f290
    pins that the two say the same thing. */
 const AI_DEPENDENTS_TOOL_DESC = 'What depends on one contract — the blast radius if it ends. Returns its DIRECT dependents read off the record: the amendments and annexes filed under it, the payment steps on other contracts that wait on one of its obligations, and the live contracts naming the same counterparty — with the converted value on those contracts, what that total left out for want of a rate, and how many obligations on them are held right now. Use it for "what depends on", "what is affected if X ends / is terminated / lapses", "what hangs off X". It is not a transitive walk and never counts archived or declined contracts; say so if asked about second-order effects.';
-const AI_COUNTERPARTY_TOOL_DESC = 'One counterparty read across the whole live book — how many contracts, their converted value and share of the book, what that total left out for want of a rate, rounds per deal from the negotiation record, promises met on time (met over answered), and the payment terms on paper (side, days, standard, how many over). Use it for "how much do we do with X", "what share of the book is X", "how hard is X to negotiate with", "does X pay on time" — and say plainly that on-time is about our own obligations record and payment terms are what the paper says, never what was invoiced.';
+const AI_COUNTERPARTY_TOOL_DESC = 'One counterparty read across the whole book (every contract not declined or archived, signed or not — "live" alone means signed and in force) — how many contracts, their converted value and share of the book, what that total left out for want of a rate, rounds per deal from the negotiation record, promises met on time (met over answered), and the payment terms on paper (side, days, standard, how many over). Use it for "how much do we do with X", "what share of the book is X", "how hard is X to negotiate with", "does X pay on time" — and say plainly that on-time is about our own obligations record and payment terms are what the paper says, never what was invoiced.';
 const AI_PANEL_TOOL_DESC = 'Fetch the figures behind one chart on the Insights → Portfolio page, counted by the panel itself. Use it whenever the question names a panel ("workload runway", "renewal runway", "money held back", "promises still live", "won and lost") or asks WHY one of them looks the way it does. Returns the panel\'s buckets with, per bucket, its total, how many contracts are in it, the two or three contracts driving it, and a "why" block (how many have a real start date on file versus one defaulted to their signature date, how many start and end in the same month). Also returns an "excluded" block naming the work the chart could NOT place and the reason — quote that rather than presenting the total as everything. "workload runway" is about CONTRACTED WORK, never about staff capacity.';
 
 /* Words this product overloads. The model must never guess between two
@@ -2754,6 +2754,9 @@ function aiAnswerTrim(s){
   /* A STRAY TAG CLOSER AFTER IT (owner's screenshot, 1 Dec 2026: an answer ended `steps.">`): `>` or `/>` right after a
      closing quote at the very end is the leftover of markup, never prose — taken off, then the quote rule below */
   t=t.replace(/(["\u201d'])\s*\/?>\s*$/,'$1').trimEnd();
+  /* …and a JSON closing brace or bracket after it (the in-house counsel test, 1 Dec 2026) */
+  t=t.replace(/(["\u201d])\s*[\u007d\]]+\s*$/,(m,q)=>{ const n=re=>(t.match(re)||[]).length;
+    return (n(/\u007d/g)>n(/\u007b/g)||n(/\]/g)>n(/\[/g))?q:m; }).trimEnd();
   for(let i=0;i<2;i++){
     if(/"$/.test(t)&&((t.match(/"/g)||[]).length%2===1)){ t=t.slice(0,-1).trimEnd(); continue; }
     if(/\u201d$/.test(t)&&(t.match(/\u201d/g)||[]).length>(t.match(/\u201c/g)||[]).length){ t=t.slice(0,-1).trimEnd(); continue; }
@@ -3182,7 +3185,7 @@ function _localToolRun(name,a){
       const p=graphPartyStats(String(a.name||''));
       if(!p.found) return { name:a.name, found:false };
       return { name:p.name, found:true, contracts:p.contracts, ids:p.ids, valueInHomeCurrency:p.value, shareOfBook:p.share, valueLeftOut:p.missing, roundsPerDeal:p.rounds, promisesOnTime:p.onTime, paymentTerms:p.pay,
-        note:'Counted over the live book (not declined, not archived). Share is by converted value; on-time is met over answered and is a fraction, not a rate, below three answered; payment terms are what the paper says, not what was invoiced.' };
+        note:'Counted over the book (not declined, not archived, signed or not; never call this count "live", which means signed and in force). Share is by converted value; on-time is met over answered and is a fraction, not a rate, below three answered; payment terms are what the paper says, not what was invoiced.' };
     }
     if(name==='get_dependents'){
       if(typeof graphDependents!=='function') return { error:'the contract graph is not loaded in this window' };
@@ -3324,7 +3327,8 @@ function aiPortfolioFigures(){
   const live=rows.filter(c=>(c.status||'')!=='Declined');
   const byStatus={};
   live.forEach(c=>{ const k=c.status||'Draft'; byStatus[k]=(byStatus[k]||0)+1; });
-  const out={ total:rows.length, live:live.length, byStatus };
+  /* the BOOK (not declined) carries the stages and the value on paper; LIVE is signed and in force (contractIsLive) */
+  const out={ total:rows.length, book:live.length, live:rows.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c):(c.status==='Signed'&&!c.parentId)).length, byStatus };
   const money=(typeof canViewValues!=='function')||canViewValues();
   if(money){
     out.homeCurrency=jxCurrency();
@@ -3336,10 +3340,10 @@ function aiPortfolioFigures(){
 function aiPortfolioSays(f){
   if (!f) return '';
   const stages = Object.keys(f.byStatus || {}).map(k => `${f.byStatus[k]} ${String(k).toLowerCase()}`).join(', ');
-  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (not declined, not archived${stages ? `: ${stages}` : ''}) of ${f.total} on file.`;
+  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (signed and in force) of ${f.total} on file; ${f.book} on the book (not declined, not archived${stages ? `: ${stages}` : ''}).`;
   if (f.homeCurrency) {
     const left = Object.keys(f.valueLeftOut || {});
-    t += ` Value on paper across the live agreements, each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
+    t += ` Value on paper across the book (every stage), each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
     t += left.length ? ` Left out for want of a rate: ${left.map(k => `${f.valueLeftOut[k]} in ${k}`).join(', ')} — say so.` : ' Nothing left out.';
   }
   return t;

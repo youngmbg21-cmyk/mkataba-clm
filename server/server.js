@@ -6363,6 +6363,19 @@ function srvRenewalDecision(full, expiry) {
    operation before persist(), so no legitimate save arrives carrying a new
    Signed status against a stored record that was already Signed. */
 const isExecutedRow = c => !!(c && ((c.execution && c.execution.at) || c.hash || c.status === 'Signed'));
+/* LIVE MEANS SIGNED AND IN FORCE (the in-house counsel test, 1 Dec 2026; owner's pick "Signed only") — the browser's
+   contractIsLive, here: executed, not archived, not declined, not an amendment (it is part of its agreement), and not
+   past its end — unless it renews itself and nobody served notice or chose to let it lapse (srvRenewalDecision, the
+   overnight run's own reading). `end` is the end as amended where the caller has it (effExpiryReader). */
+const srvRenewsItself = c => { const m = (c && c.metadata) || {}; return m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true; };
+function srvContractIsLive(c, end, today) {
+  if (!c || c.archived || c.parentId || c.status === 'Declined' || !isExecutedRow(c)) return false;
+  const day = String(end || (c.metadata && c.metadata.expiryDate) || c.expiry || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= String(today || aiToday())) return true;
+  if (!srvRenewsItself(c)) return false;
+  const d = srvRenewalDecision(c, day);
+  return !(d && d.answer === 'lapse');
+}
 /* A NEW AGREEMENT IS READ BEFORE ANYTHING MOVES (owner, 1 Dec 2026: "never skip a process"): the browser's
    contractReadOwed (js/triage.js), read off the STORED record — marked readFirst, not signed, declined or archived, and
    no read that brought something back (an arrival reading with a step that answered, or the clause read). Asked by the
@@ -6964,8 +6977,10 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
     }
   }
   /* A NEW AGREEMENT NOT READ YET FILES NO CHANGE (owner, 1 Dec 2026): a difference against the stored record — a change
-     id it does not hold — is refused while the stored record still owes its read */
-  if (prev && srvReadOwed(prev)) {
+     id it does not hold — is refused while the stored record still owes its read. A save that CARRIES the read is not
+     owing it (2 Dec 2026, measured: saves are gathered, so the read and the first change reach the server in ONE save;
+     it was refused, and the page then loaded the stored copy back — the read and its risk scan lost) */
+  if (prev && srvReadOwed(prev) && srvReadOwed(c)) {
     const had = new Set((Array.isArray(prev.changes) ? prev.changes : []).map(x => x && String(x.id)));
     const added = (Array.isArray(c.changes) ? c.changes : []).filter(x => x && !had.has(String(x.id)));
     if (added.length) return res.status(409).json({
@@ -9641,10 +9656,13 @@ function graphWhereClean(w) {
    THE SERVER IS THE WALL. */
 function portfolioFigures(ctx) {
   const rows = copilotRows(ctx).filter(c => !c.archived);
+  /* the BOOK (not declined) carries the stages and the value on paper; LIVE is signed and in force (srvContractIsLive) */
   const live = rows.filter(c => (c.status || '') !== 'Declined');
+  const effOf = copilotEffExpiryOf(rows), today = aiToday();
+  const inForce = rows.filter(c => srvContractIsLive(c, effOf(c), today)).length;
   const byStatus = {};
   live.forEach(c => { const k = c.status || 'Draft'; byStatus[k] = (byStatus[k] || 0) + 1; });
-  const out = { total: rows.length, live: live.length, byStatus };
+  const out = { total: rows.length, book: live.length, live: inForce, byStatus };
   if (ctx.money) {
     out.homeCurrency = orgJx().currency;
     /* counted once, at its value as amended (Deep Check R18), the family read over the readable book */
@@ -9660,10 +9678,10 @@ function portfolioFigures(ctx) {
 function portfolioSays(f) {
   if (!f) return '';
   const stages = Object.keys(f.byStatus || {}).map(k => `${f.byStatus[k]} ${String(k).toLowerCase()}`).join(', ');
-  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (not declined, not archived${stages ? `: ${stages}` : ''}) of ${f.total} on file.`;
+  let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (signed and in force) of ${f.total} on file; ${f.book} on the book (not declined, not archived${stages ? `: ${stages}` : ''}).`;
   if (f.homeCurrency) {
     const left = Object.keys(f.valueLeftOut || {});
-    t += ` Value on paper across the live agreements, each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
+    t += ` Value on paper across the book (every stage), each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
     t += left.length ? ` Left out for want of a rate: ${left.map(k => `${f.valueLeftOut[k]} in ${k}`).join(', ')} — say so.` : ' Nothing left out.';
   }
   return t;
@@ -10320,6 +10338,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
 const DRAFT_SENTENCE_MAX = 2000;
 const DRAFT_CANDIDATES_MAX = 40;
 const DRAFT_FIELDS_MAX = 16;
+const DRAFT_NOT_APPLIED_MAX = 6;   // what a draft sentence asked for that the template has no box for, named back (f1367)
 /* The three shelves a template can come off, in the order the prompt below
    ranks them. Mirrors DRAFT_BUCKETS in js/draft.js — the browser sorts the
    list and this names it, and f270 pins the two as one set. */
@@ -10385,6 +10404,9 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
              beside the answer, so every fact Jambo fills shows where it came from, as the free reading's do */
           quote: { type: 'string', description: 'The exact words of what they typed that this answer was read from, copied character for character. Empty when no words of theirs say it.' },
         }, required: ['key', 'value'] } },
+        /* WHAT WAS NOT APPLIED IS SAID (the in-house counsel test, 1 Dec 2026; owner's pick): a part of the sentence
+           asking for something the chosen template has no question for is named, never dropped in silence */
+        not_applied: { type: 'array', maxItems: DRAFT_NOT_APPLIED_MAX, description: 'Each part of what they typed that asks for a term, a figure or a condition the chosen template has NO question for (a governing law, a non-compete, a payment period, a cap...), so it was not put into the draft. Copy their words exactly. Empty when everything they asked for has a box.', items: { type: 'string' } },
       },
       required: ['templateId', 'why', 'fields'],
     },
@@ -10431,7 +10453,18 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       .map(f => { const q = typeof f.quote === 'string' ? f.quote.trim().slice(0, 200) : '';
         const at = q ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
         return { key: f.key, value: String(f.value).trim().slice(0, 300), quote: at >= 0 ? said.slice(at, at + q.length) : '' }; });
-    res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, ...aiNotice(req, resp) });
+    /* only THEIR words are named back (a substring of the sentence, as typed); a model's paraphrase is dropped */
+    const notApplied = [];
+    (Array.isArray(out.not_applied) ? out.not_applied : []).forEach(w => {
+      const q = typeof w === 'string' ? w.trim().slice(0, 160) : '';
+      const at = q ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
+      /* words a filled box was read from were applied: never said as not applied too */
+      /* the SAME words, not a phrase that merely contains a filled box's quote ("Acme" hides nothing of "Acme's parent
+         company guarantee") */
+      const usedFor = fields.some(f => f.quote && f.quote.toLowerCase() === q.toLowerCase());
+      if (at >= 0 && !usedFor && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
+        if (!notApplied.some(x => x.toLowerCase() === t.toLowerCase())) notApplied.push(t); } });
+    res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -11591,6 +11624,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
   /* THE READER'S PLAN (the Dossier L+S, step 2, owner 23 Nov 2026): what the reader asked this read to look for, each
      answered with a point carrying its number (plan), or none — never invented; at most READ_PLAN_MAX, plain lines */
   const plan = readPlanClean(req.body && req.body.plan);
+  const role = readRoleClean(req.body && req.body.role);
   /* TWO STEPS (owner, 13 Oct 2026: "the loading is taking too long and ruining
      the user experience"): opening Clauses asks only for the LIST — the
      sections and, per point, its title, severity, section and one line — on
@@ -11606,7 +11640,10 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
           ref: { type: 'string', description: 'The clause or schedule number as printed.' },
         }, required: ['ref'] } },
       }, required: ['name', 'status', 'items'] } },
-      points: { type: 'array', maxItems: BREAKDOWN_POINTS_MAX, description: 'The points that matter most to the company, worst first.', items: { type: 'object', properties: {
+      /* THE READER'S OWN QUESTIONS HAVE ROOM OF THEIR OWN (the in-house counsel test, 1 Dec 2026: a plan of four said
+         "0 of 4 found" while the read found twelve points — the answers had to fit inside the same ten as the worst
+         points, and were the ones left out): the ten, plus one per question asked */
+      points: { type: 'array', maxItems: BREAKDOWN_POINTS_MAX + plan.length, description: 'The points that matter most to the company, worst first' + (plan.length ? ', then one point for each of the reader\'s own questions (THE READER ASKED) that is not already answered above.' : '.'), items: { type: 'object', properties: {
         clause: { type: 'string', description: 'The clause number as printed, e.g. "5" or "5.2". Empty when the point is something MISSING from the contract. Give the number even where the clause is in the contract but has no wording under it, and set blank.' },
         after: { type: 'string', description: 'Only for a missing point: the clause number it would sit after.' },
         region: { type: 'number', description: '1-based number of the section it belongs to.' },
@@ -11628,7 +11665,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
       }, required: ['title', 'stake', 'status'] } },
     }, required: ['regions'] } };
   const mine = side === 'theirs' ? 'the other party' : 'our side (the party using this system)';
-  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}\n\nCONTRACT:\n${aiDocText(req, text)}`;
+  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.\n\n${side === 'theirs' ? '' : readRoleSays(role)}${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'break_down' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -11652,7 +11689,13 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
     if (!regions.length) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before it could cut the contract into regions. Try again.' : 'Jambo could not split this wording into clauses this time.' });
     const links = (Array.isArray(block.input.links) ? block.input.links : []).map(l => ({ a: Math.round(Number(l && l.a)), b: Math.round(Number(l && l.b)), why: str(l && l.why, 120) }))
       .filter(l => l.a >= 1 && l.b >= 1 && l.a <= regions.length && l.b <= regions.length && l.a !== l.b && l.why).slice(0, 6);
-    const rawPts = (Array.isArray(block.input.points) ? block.input.points : []).filter(p => p && p.title && p.stake).slice(0, BREAKDOWN_POINTS_MAX);
+    /* the ten worst, and every answer to one of the reader's own questions besides (a question's answer needs no stake) */
+    const isPlanPt = p => { const n = Math.round(Number(p && p.plan)); return n >= 1 && n <= plan.length; };
+    const allPts = (Array.isArray(block.input.points) ? block.input.points : []).filter(p => p && p.title && (p.stake || isPlanPt(p)));
+    let worst = 0, asked = 0;
+    const rawPts = allPts.filter(p => isPlanPt(p) ? (++asked <= plan.length * 2) : (++worst <= BREAKDOWN_POINTS_MAX));   /* the model's own order kept */
+    /* the model's number of each point (1-based, its whole list) → its number among those kept */
+    const linkAt = new Map(); (Array.isArray(block.input.points) ? block.input.points : []).forEach((p, i) => { const k = rawPts.indexOf(p); if (k >= 0) linkAt.set(i + 1, k + 1); });
     const points = rawPts.map(p => {
       let quote = raw(p.quote, 600);
       if (quote && !hay.includes(amendNorm(quote))) { dropped++; quote = ''; }
@@ -11670,10 +11713,11 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
         trade: (Array.isArray(p.trade) ? p.trade : []).filter(t => t && t.give && t.get).slice(0, 3).map(t => ({ give: str(t.give, 160), get: str(t.get, 160) })),
         ask: str(p.ask, 900), quote,
         ...(Math.round(Number(p.plan)) >= 1 && Math.round(Number(p.plan)) <= plan.length ? { plan: Math.round(Number(p.plan)) } : {}),
-        links: (Array.isArray(p.links) ? p.links : []).map(n => Math.round(Number(n))).filter(n => n >= 1 && n <= rawPts.length).slice(0, 3) };
+        /* a link numbers the MODEL's list; kept points are renumbered, and a link to one left out is dropped (review, 1 Dec 2026) */
+        links: (Array.isArray(p.links) ? p.links : []).map(n => linkAt.get(Math.round(Number(n)))).filter(n => n >= 1).slice(0, 3) };
     });
     /* `lang`: the language it was written in, kept on the reading so a reader in another language is not served it (js/views/breakdown.js bdOf) */
-    res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, ...aiNotice(req, resp) });
+    res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, role, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -11683,6 +11727,28 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
    written to the contract (the page keeps what the reader applies). The contract's wording is not sent: the plan is the
    reader's ask, read against the paper later by the read itself. */
 const READ_PLAN_MAX = 8;
+/* OUR SIDE, SAID TO EVERY READ (the in-house counsel test, 1 Dec 2026: "Jambo reviewed the NDA as if we were the
+   discloser — we were receiving"; owner's pick: reuse Who pays whom and the NDA's direction, and Jambo states our side
+   at the top of each review). The browser sends what the RECORD says (ourSideOf: metadata.category, nda.dir); this is
+   the allow-list, never the model's guess. Read by POST /api/ai/breakdown and POST /api/ai/playbook alike. */
+const READ_ROLE_PAYS = ['customer', 'supplier'], READ_ROLE_NDA = ['mutual', 'ours', 'theirs'];
+function readRoleClean(v) {
+  const o = (v && typeof v === 'object') ? v : {};
+  return { pays: READ_ROLE_PAYS.includes(o.pays) ? o.pays : '', nda: READ_ROLE_NDA.includes(o.nda) ? o.nda : '' };
+}
+/* the side a STORED record says (the browser's ourSideOf): what a server-side check passes to the same sentence */
+const srvOurSideOf = c => readRoleClean({ pays: ((c && c.metadata) || {}).category, nda: (c && c.nda && c.nda.dir) || '' });
+function readRoleSays(role) {
+  const r = readRoleClean(role);
+  const pays = r.pays === 'customer' ? 'we are the CUSTOMER: we pay the other party for what they deliver'
+    : r.pays === 'supplier' ? 'we are the SUPPLIER: the other party pays us for what we deliver' : '';
+  const nda = r.nda === 'mutual' ? 'this NDA is MUTUAL: both sides share and both keep the other\'s information secret'
+    : r.nda === 'ours' ? 'this NDA is ONE-WAY and WE DISCLOSE: the other side keeps OUR information secret, so we want their duties strict and long'
+    : r.nda === 'theirs' ? 'this NDA is ONE-WAY and WE RECEIVE: WE keep THEIR information secret, so we want our duties narrow, clear and time-limited' : '';
+  const known = [pays, nda].filter(Boolean);
+  if (known.length) return `OUR SIDE (from the record, not to be second-guessed): ${known.join('; ')}. Judge every clause from that side — what exposes us, what hands the other side an edge — and never from the other party's seat.`;
+  return 'OUR SIDE IS NOT ON THE RECORD: do not guess which party we are from the order of the names or the wording. Where a point turns on which side we are, say so in its line ("if we are the one paying…") rather than assuming.';
+}
 function readPlanClean(v){
   return (Array.isArray(v) ? v : []).map(t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, READ_PLAN_MAX);
 }
@@ -12810,7 +12876,7 @@ function partyFactsFor(req, name) {
   const endOf = new Map(agreements.map(r => [r.id, eff(r) || null]));
   const ags = agreements.map(r => parsed.get(r.id));
   const ref = f => contractRef(f);
-  const live = ags.filter(f => f.status !== 'Declined' && !(endOf.get(f.id) && endOf.get(f.id) < today));
+  const live = ags.filter(f => srvContractIsLive(f, endOf.get(f.id), today));   // the ONE reading of live
   const ends = ags.filter(f => /^\d{4}-\d{2}-\d{2}/.test(String(endOf.get(f.id) || '')) && endOf.get(f.id) >= today)
     .sort((a, b) => String(endOf.get(a.id)).localeCompare(String(endOf.get(b.id)))).slice(0, 3).map(f => ({ ref: ref(f), name: f.name || '', day: endOf.get(f.id) }));
   const value = {};
@@ -15115,7 +15181,7 @@ function srvInParentVerdicts(c, verdicts){
   if (!Array.isArray(verdicts) || !(c && c.parentId && c.relation)) return verdicts;
   return verdicts.map(v => (v && v.status === 'missing') ? { ...v, status: 'na', inParent: true, escalate: false } : v);
 }
-async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before }, meter) {
+async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before, role }, meter) {
   /* Read BEFORE the tool, because the redline rule names the jurisdiction. */
   const J = orgJx();
   const tool = {
@@ -15145,7 +15211,7 @@ async function aiPlaybookVerdicts(key, { text, playbook, kind, note, before }, m
      and the route says when it was cut short anyway. */
   const asked = (Array.isArray(playbook && playbook.positions) ? playbook.positions.length : 0)
     + (Array.isArray(playbook && playbook.ranges) ? playbook.ranges.length : 0);
-  const prompt = `You are a contracts reviewer practising under ${J.adjective} law. Judge the DOCUMENT against the PLAYBOOK for a ${kind || 'contract'}. For every playbook position and range, return EXACTLY ONE verdict, in the order given, with its category copied word for word (aligned / deviation / missing / na) with a verbatim quote where present — one continuous run of text copied exactly, never two passages joined with "..." — the preferred position, and — for deviations or missing items — a suggested redline in the preferred wording.${AI_REDLINE_RULE(J.adjective)} A position that carries a range is judged against that figure; a position that carries a standard wording is judged against that wording. Use na only where the standard has no occasion in this kind of document at all; a standard the document simply leaves out is missing. Mark escalate=true where the playbook flags Legal approval. Return via playbook_review.${sendBackPrompt(note, before)}${note ? '\n\n' + AI_GOVERNANCE_RULE : ''}\n\nPLAYBOOK:\n${JSON.stringify(playbook || {})}\n\nDOCUMENT:\n${aiDocText(null, text)}`;
+  const prompt = `You are a contracts reviewer practising under ${J.adjective} law. Judge the DOCUMENT against the PLAYBOOK for a ${kind || 'contract'}. For every playbook position and range, return EXACTLY ONE verdict, in the order given, with its category copied word for word (aligned / deviation / missing / na) with a verbatim quote where present — one continuous run of text copied exactly, never two passages joined with "..." — the preferred position, and — for deviations or missing items — a suggested redline in the preferred wording.${AI_REDLINE_RULE(J.adjective)} A position that carries a range is judged against that figure; a position that carries a standard wording is judged against that wording. Use na only where the standard has no occasion in this kind of document at all; a standard the document simply leaves out is missing. Mark escalate=true where the playbook flags Legal approval. Return via playbook_review.\n\n${readRoleSays(role)}${sendBackPrompt(note, before)}${note ? '\n\n' + AI_GOVERNANCE_RULE : ''}\n\nPLAYBOOK:\n${JSON.stringify(playbook || {})}\n\nDOCUMENT:\n${aiDocText(null, text)}`;
   const resp = await anthropicMessages(key, 'deep', { max_tokens: pbReviewTokens(asked), tools: [tool], tool_choice: { type: 'tool', name: 'playbook_review' }, messages: [{ role: 'user', content: prompt }] }, { feature: (meter && meter.feature) || 'playbook', who: (meter && meter.who) || null });
   if (!resp.ok) return { ok: false, resp };
   const block = (resp.data.content || []).find(b => b.type === 'tool_use');
@@ -15170,8 +15236,9 @@ app.post('/api/ai/playbook', auth, editor, rlAiDeep, aiFeature('playbook'), aiBu
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const { text, playbook, kind } = req.body || {};
   if (!text || typeof text !== 'string') return res.status(400).json({ error: 'text is required' });
+  const role = readRoleClean(req.body && req.body.role);
   try {
-    const r = await aiPlaybookVerdicts(key, { text, playbook, kind }, { feature: 'playbook', who: aiWho(req) });
+    const r = await aiPlaybookVerdicts(key, { text, playbook, kind, role }, { feature: 'playbook', who: aiWho(req) });
     if (!r.ok) {
       if (r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
       return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
@@ -15179,7 +15246,7 @@ app.post('/api/ai/playbook', auth, editor, rlAiDeep, aiFeature('playbook'), aiBu
     /* `truncated` is the FACT beside the notice's sentence: the browser saves
        no check that was cut short (fix 3), so it has to be told, not left to
        read a notice. */
-    res.json({ verdicts: r.verdicts, truncated: !!(r.resp && r.resp.truncated), ...aiNotice(req, r.resp) });
+    res.json({ verdicts: r.verdicts, role, truncated: !!(r.resp && r.resp.truncated), ...aiNotice(req, r.resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
 
@@ -15839,7 +15906,7 @@ async function copilotPlaybookCheck(ctx, id, key, who) {
         + 'this contract as meeting every standard, and do not offer to run the check '
         + 'again until the document can be read.' };
   const r = await aiPlaybookVerdicts(key,
-    { text: wording, playbook: resolved, kind: resolved.label },
+    { text: wording, playbook: resolved, kind: resolved.label, role: srvOurSideOf(c) },
     { feature: 'chat', who: who || null });
   if (!r.ok) return { error: 'playbook review failed' + (r.resp && r.resp.status ? ' (provider ' + r.resp.status + ')' : '') };
   /* ---- AND AN EMPTY CHECK SAYS SO ---- (owner-reported 10 Sep 2026: Copilot
@@ -15912,7 +15979,7 @@ function copilotDependents(clientCtx, id) {
     valueOnDependents: (typeof d.value === 'number' && isFinite(d.value)) ? d.value : null, valueLeftOut: miss, obligationsHeld: n(d.held),
     note: 'Direct dependents only, read off the record. Not a transitive walk; archived and declined contracts are never counted.' };
 }
-const COPILOT_COUNTERPARTY_DESC = 'One counterparty read across the whole live book — how many contracts, their converted value and share of the book, what that total left out for want of a rate, rounds per deal from the negotiation record, promises met on time (met over answered), and the payment terms on paper (side, days, standard, how many over). Use it for "how much do we do with X", "what share of the book is X", "how hard is X to negotiate with", "does X pay on time" — and say plainly that on-time is about our own obligations record and payment terms are what the paper says, never what was invoiced.';
+const COPILOT_COUNTERPARTY_DESC = 'One counterparty read across the whole book (every contract not declined or archived, signed or not — "live" alone means signed and in force) — how many contracts, their converted value and share of the book, what that total left out for want of a rate, rounds per deal from the negotiation record, promises met on time (met over answered), and the payment terms on paper (side, days, standard, how many over). Use it for "how much do we do with X", "what share of the book is X", "how hard is X to negotiate with", "does X pay on time" — and say plainly that on-time is about our own obligations record and payment terms are what the paper says, never what was invoiced.';
 /* A LOOKUP on ctx.graph.parties, keyed by the folded name; the reading is the
    browser's graphPartyStats and the server computes nothing. */
 function copilotCounterparty(clientCtx, name) {
@@ -15930,7 +15997,7 @@ function copilotCounterparty(clientCtx, name) {
   const rounds = p.rounds && typeof p.rounds === 'object' ? { deals: n(p.rounds.deals) || 0, avg: n(p.rounds.avg) } : null;
   const pay = p.pay && typeof p.pay === 'object' ? { side: String(p.pay.side || '').slice(0, 12), days: n(p.pay.days), standard: n(p.pay.standard), over: n(p.pay.over) || 0, n: n(p.pay.n) || 0 } : null;
   return { name: String(p.name || key).slice(0, 120), found: true, contracts: n(p.contracts) || 0, valueInHomeCurrency: n(p.value), shareOfBook: n(p.share), valueLeftOut: miss, roundsPerDeal: rounds, promisesOnTime: ot, paymentTerms: pay,
-    note: 'Counted over the live book (not declined, not archived). Share is by converted value; on-time is met over answered and is a fraction, not a rate, below three answered; payment terms are what the paper says, not what was invoiced.' };
+    note: 'Counted over the book (not declined, not archived, signed or not; never call this count "live", which means signed and in force). Share is by converted value; on-time is met over answered and is a fraction, not a rate, below three answered; payment terms are what the paper says, not what was invoiced.' };
 }
 function copilotInsightsPanel(clientCtx, name) {
   const key = String(name || '');
@@ -17051,6 +17118,9 @@ function answerTrim(s) {
   /* a stray tag closer after a closing quote at the very end (`steps.">`, 1 Dec 2026): markup's leftover, never prose
      (the browser's twin, aiAnswerTrim) */
   t = t.replace(/(["\u201d'])\s*\/?>\s*$/, '$1').trimEnd();
+  /* …and a JSON closing brace or bracket after it (the in-house counsel test, 1 Dec 2026; the browser's twin, aiAnswerTrim) */
+  t = t.replace(/(["\u201d])\s*[\u007d\]]+\s*$/, (m, q) => { const n = re => (t.match(re) || []).length;
+    return (n(/\u007d/g) > n(/\u007b/g) || n(/\]/g) > n(/\[/g)) ? q : m; }).trimEnd();
   for (let i = 0; i < 2; i++) {
     if (/"$/.test(t) && ((t.match(/"/g) || []).length % 2 === 1)) { t = t.slice(0, -1).trimEnd(); continue; }
     if (/\u201d$/.test(t) && (t.match(/\u201d/g) || []).length > (t.match(/\u201c/g) || []).length) { t = t.slice(0, -1).trimEnd(); continue; }
@@ -23477,6 +23547,11 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
         ORDER BY created_at DESC LIMIT 1`).get(contractId, String(next.id));
     if (!ns || shareExpired(ns) || ns.sent_at) return;   // no link to release, or it already went
     if (!/.+@.+\..+/.test(String(ns.recipient_email || ''))) return;
+    /* a link made earlier goes only while one person still signs for one side (f1365): the route may have moved since —
+       held, and SAID on the signing card as not sent with the way forward (sent means sent) */
+    if (srvSidesClashOf(srvStoredContract(contractId))) {
+      try { db.prepare('UPDATE shares SET send_error=? WHERE token=?').run('One person signs for one side only — fix the signing route, then send again.', ns.token); } catch (_) {}
+      return; }
     let p = {}; try { p = JSON.parse(ns.payload) || {}; } catch (_) {}
     const mail = signerTurnEmail({ signer: next, plan: rt.plan, payload: p,
       link: shareUrl(req, ns.token), expiresAt: ns.expires_at,
@@ -23526,9 +23601,9 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
    are asked of a sealed record as this route always asked them; on one there
    is nothing unsent for them to find. */
 const SRV_LINK_ASKS = Object.freeze({
-  sign:      ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours'],
-  negotiate: ['hold', 'desk', 'reviewer', 'reviewgate', 'ours'],
-  view:      ['hold', 'desk', 'reviewer', 'reviewgate', 'ours'],
+  sign:      ['hold', 'desk', 'reviewer', 'reviewgate', 'asks', 'signapproval', 'approval', 'signcheck', 'value', 'address', 'ours', 'sides'],
+  negotiate: ['hold', 'desk', 'reviewer', 'reviewgate', 'ours', 'sides'],
+  view:      ['hold', 'desk', 'reviewer', 'reviewgate', 'ours', 'sides'],
   history:   ['hold', 'desk', 'reviewer', 'reviewgate'],
   status:    ['hold', 'desk', 'reviewer'],
   advise:    ['hold'],
@@ -23587,6 +23662,15 @@ function srvLinkRefusal(req, rvStored, purpose, opts) {
       `${String(o.email).trim()} belongs to ${who}, on our own side. A link for ${rvStored.counterparty || 'the other side'}`
       + ` has to go to someone at ${rvStored.counterparty || 'the other side'} — change their email and send again.` } };
   }
+  /* ONE PERSON, ONE SIDE (the in-house counsel test, 1 Dec 2026) — sidesClashOf's twin, off the STORED record */
+  if (asks.has('sides') && !sealed) {
+    const x = srvSidesClashOf(rvStored);
+    const them = rvStored.counterparty || 'the other side';
+    if (x) return { status: 409, body: { sidesClash: x.kind, error: x.kind === 'person'
+      ? `${x.who} is named to sign for both sides. One person signs for one side only — fix the signing route, then send.`
+      : x.kind === 'member' ? `${x.who} is one of ours, but is named to sign for ${them}. Their signer has to be someone at ${them} — fix the signing route, then send.`
+      : `This agreement names ${x.who} as both our company and the other side. Set our company on the agreement's details, then send.` } };
+  }
   /* A POINT STILL OPEN WITH THEM (B2, 8 Oct 2026): a signing link over one
      of our asks leaves them a page that cannot answer it and a negotiation
      link that has closed. Refused at the mint, named by clause, with the way
@@ -23619,6 +23703,24 @@ function srvLinkRefusal(req, rvStored, purpose, opts) {
 }
 /* WHOSE ON OUR SIDE IS THIS ADDRESS: a member of this workspace, or a
    signer for our side on the stored route — by name, or null. */
+/* the browser's sidesClashOf, off the stored record and the workspace's own people (one person, one side, 1 Dec 2026) */
+function srvSidesClashOf(stored) {
+  if (!stored) return null;
+  const norm = x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const plan = (Array.isArray(stored.signerPlan) ? stored.signerPlan : []).filter(x => x && x.name);
+  const ours = plan.filter(x => x.party !== 'counterparty'), theirs = plan.filter(x => x.party === 'counterparty');
+  /* one person is one address; a name decides only where one is missing, never a placeholder (the browser's own rule) */
+  const ph = x => /^(authori[sz]ed signatory|signatory|tbc|tbd|to be confirmed|director|managing director|ceo|name|signer|n\/a|-+)$/.test(norm(x));
+  const same = (a, b) => (!!a.email && !!b.email) ? norm(a.email) === norm(b.email) : (!ph(a.name) && norm(a.name) === norm(b.name));
+  const both = theirs.find(t => ours.some(o => same(o, t)));
+  if (both) return { kind: 'person', who: String(both.name) };
+  let users = []; try { users = db.prepare('SELECT name, email FROM users').all(); } catch (_) { users = []; }
+  const member = theirs.find(t => users.some(u => same(u, t)));
+  if (member) return { kind: 'member', who: String(member.name) };
+  const us = norm(stored.party || ((getSetting('org') || {}).name) || '');
+  if (us && us === norm(stored.counterparty)) return { kind: 'entity', who: String(stored.counterparty) };
+  return null;
+}
 function srvOurSideAddressOf(stored, email) {
   const e = String(email || '').trim().toLowerCase();
   if (!/.+@.+\..+/.test(e)) return null;
@@ -27405,7 +27507,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS book_snapshots (
   month TEXT PRIMARY KEY, taken_at TEXT NOT NULL, by_folder TEXT NOT NULL DEFAULT '{}')`);
 const BOOK_SNAPSHOTS_SHOWN = 36;
 function bookSnapshotTake(now) {
-  const month = isoDay(now || new Date()).slice(0, 7);
+  const month = (now ? isoDay(now) : aiToday()).slice(0, 7);   // the workspace's day, as the count below keeps it
   if (db.prepare('SELECT 1 FROM book_snapshots WHERE month=?').get(month)) return false;
   const rows = db.prepare('SELECT id, folder, status, value, parent_id, json FROM contracts').all();
   /* an empty book is not a picture: a new workspace waits for its contracts */
@@ -27414,11 +27516,16 @@ function bookSnapshotTake(now) {
   const recs = rows.map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
   /* counted once, at its value as amended (Deep Check R18) */
   const views = srvValueViews(recs.map(({ r, c }) => ({ ...c, id: r.id, parentId: c.parentId || r.parent_id || null, status: r.status, value: r.value, folder: r.folder })));
+  const { eff: effOfSnap } = effExpiryReader(rows, new Map(recs.map(({ r, c }) => [r.id, c])));
+  const snapDay = now ? isoDay(now) : aiToday();   // the workspace's day, as the month above
   for (const { r, c } of recs) {
     if (c.archived || r.status === 'Declined') continue;
     const f = String(r.folder || ''); const h = fxCounted(views.get(r.id));
-    const row = byFolder[f] || (byFolder[f] = { live: 0, value: 0 });
+    const row = byFolder[f] || (byFolder[f] = { live: 0, value: 0, inForce: 0 });
     row.live++; row.value += h.missing ? 0 : (Number(h.v) || 0);
+    /* signed and in force, the ONE reading of live (owner, 1 Dec 2026); a picture taken before has none, and is never
+       read as if it had (the route says null) */
+    if (srvContractIsLive({ ...c, status: r.status, parentId: c.parentId || r.parent_id || null }, effOfSnap(r), snapDay)) row.inForce++;
   }
   db.prepare('INSERT OR IGNORE INTO book_snapshots (month, taken_at, by_folder) VALUES (?,?,?)').run(month, new Date().toISOString(), JSON.stringify(byFolder));
   return true;
@@ -27432,10 +27539,15 @@ app.get('/api/book/snapshots', auth, (req, res) => {
   const rows = db.prepare('SELECT * FROM book_snapshots ORDER BY month DESC LIMIT ?').all(BOOK_SNAPSHOTS_SHOWN).reverse();
   res.json({ snapshots: rows.map(r => {
     let f = {}; try { f = JSON.parse(r.by_folder) || {}; } catch (_) {}
-    let live = 0, value = 0; const byFolder = {};
-    for (const [folder, x] of Object.entries(f)) { if (!inScope(scope, folder)) continue; live += Number(x.live) || 0; value += Number(x.value) || 0;
+    /* LIVE IS SIGNED AND IN FORCE (owner, 1 Dec 2026): a picture taken before that count was kept has none, so it says
+       null rather than its old count (drafts counted) under the new word */
+    const kept = !Object.keys(f).length || Object.values(f).some(x => x && Object.prototype.hasOwnProperty.call(x, 'inForce'));   // an empty picture counts nothing either way
+    let live = kept ? 0 : null, value = 0; const byFolder = {};
+    for (const [folder, x0] of Object.entries(f)) { if (!inScope(scope, folder)) continue;
+      const x = { live: kept ? (Number(x0.inForce) || 0) : null, value: Number(x0.value) || 0 };
+      if (kept) live += x.live; value += x.value;
       /* THEN AND NOW (owner, 28 Nov 2026): each stream this person may open, as the picture kept it — never another's */
-      byFolder[folder] = money ? { live: Number(x.live) || 0, value: Number(x.value) || 0 } : { live: Number(x.live) || 0 }; }
+      byFolder[folder] = money ? { live: x.live, value: x.value } : { live: x.live }; }
     const out = { month: r.month, takenAt: r.taken_at, live, byFolder };
     if (money) out.value = value;
     return out;
@@ -27818,7 +27930,10 @@ function srvAutoRenewTell(id, from) {
 }
 function runAutoRenewals(nowMs) {
   const today = srvDayOf(Number.isFinite(nowMs) ? nowMs : Date.now());   /* the workspace's day, as every overnight run (FE19-1) */
-  const rows = db.prepare(`SELECT id, json, folder, parent_id FROM contracts WHERE status='Signed' AND parent_id IS NULL AND json LIKE '%auto-renew%'`).all();
+  /* RENEWS ITSELF, THE ONE READING (the in-house counsel test, 1 Dec 2026: "contracts that auto-renewed show as past end
+     date"): the browser's contractRenewsItself counts renewalType 'auto-renew', autoRenew and autoRenewal alike; this
+     sweep read the first alone, so a contract marked either other way was never rolled forward */
+  const rows = db.prepare(`SELECT id, json, folder, parent_id FROM contracts WHERE status='Signed' AND parent_id IS NULL AND json LIKE '%auto%'`).all();
   if (!rows.length) return { checked: 0, renewed: 0 };
   const all = db.prepare("SELECT id, name, counterparty, expiry, status, parent_id, folder, json FROM contracts WHERE status!='Declined'").all();
   const parsed = new Map();
@@ -27828,7 +27943,7 @@ function runAutoRenewals(nowMs) {
   for (const row of rows) {
     const c = parsed.get(row.id); if (!c || c.archived) continue;
     const m = c.metadata || {};
-    if (m.renewalType !== 'auto-renew') continue;
+    if (!srvRenewsItself({ metadata: m })) continue;   // the browser's contractRenewsItself, one reading
     /* a renewal whose email the provider refused is told again on this run (FE19-2) */
     for (const x of (Array.isArray(c.autoRenewed) ? c.autoRenewed : [])) if (x && x.told === false) srvAutoRenewTell(row.id, x.from);
     const end = eff(all.find(r => r.id === row.id) || { id: row.id });
@@ -28057,6 +28172,10 @@ async function runReminders() {
        executed amendment still sets its parent's term, because archiving a
        child is filing, not un-signing it. */
     if (full.archived) continue;
+    /* ONLY AN AGREEMENT IN FORCE IS UP FOR RENEWAL — the browser's renewalInForce (owner-reported 20 Aug 2026), here too
+       (owner, 1 Dec 2026: a Draft was mailed "Renewal in 60 days"): a paper still drafted, in review or declined is
+       mailed nothing about renewing */
+    const inForce = isExecutedRow({ ...full, status: c.status });
     const meta = full.metadata || {};
     // an amendment does not fire its own renewal reminder — its parent does,
     // using the term the amendment set
@@ -28065,7 +28184,8 @@ async function runReminders() {
        own walls give; each group is told its own date, under its own once-only key. */
     const who = c.parent_id ? null : ownerOf(full, c.folder);
     const groups = new Map();
-    if (!c.parent_id) for (const a of [...new Set([who && who.email, ...admins].filter(Boolean))]) {
+    /* renewal mail only for a paper in force (above); its duties are reminded whatever its stage, as before */
+    if (!c.parent_id && inForce) for (const a of [...new Set([who && who.email, ...admins].filter(Boolean))]) {
       const u = userByMail(a);
       const sc = u ? folderScopeFor(u) : ADMIN_SCOPE;
       const e = effExpiry(c, k => inScope(sc, k.folder));
@@ -28588,7 +28708,8 @@ async function runDailyBriefs() {
       if (isAdminU) {
         /* only the amendments this member may open set the term they are told (R2-1) */
         const seesKid = k => inScope(scope, k.folder);
-        const expiry = r.parent_id ? null : effExpiry(r, seesKid);
+        /* only an agreement in force ends or owes notice (1 Dec 2026, runReminders' own rule): a draft is not "expiring" */
+        const expiry = (r.parent_id || !isExecutedRow({ ...(parsed.get(r.id) || {}), status: r.status })) ? null : effExpiry(r, seesKid);
         if (expiry) {
           const d = daysTo(expiry);
           if (d >= 0 && d <= 30) S.exp.push({ line: `"${r.name}" — ${expiry} (${d}d)`, id: r.id });
@@ -28816,7 +28937,7 @@ async function runPlaybookPrep() {
     const stop = agentMaySpend('paper');
     if (stop) { out[stop] = true; break; }
     try {
-      const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c) },
+      const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c), role: srvOurSideOf(c) },
         { feature: 'playbook', who: { id: String(owner.id), name: owner.name || String(owner.id) } });
       if (!res.ok) { bump('failed'); if (++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } continue; }
       streak = 0;
@@ -29527,7 +29648,7 @@ async function runImportQueue() {
       const stop2 = useAllowance ? null : agentMaySpend('import');
       if (resolved && !stop2 && q.text.length >= COPILOT_PB_TEXT_MIN) {
         try {
-          const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, q.text), playbook: resolved, kind: copilotContractKind(probe) },
+          const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, q.text), playbook: resolved, kind: copilotContractKind(probe), role: srvOurSideOf(probe) },
             { feature: 'playbook', who });
           if (v.ok && !v.resp.truncated && Array.isArray(v.verdicts))
             standards = { key: pkey, label: resolved.label, verdicts: v.verdicts, source: 'ai', overnight: true, at: now() };
@@ -29687,7 +29808,7 @@ async function paperRedo(cid, note, who, drawn) {
   if (wording.length < COPILOT_PB_TEXT_MIN) return { noText: true };
   const before = (c0.playbook && Array.isArray(c0.playbook.verdicts))
     ? c0.playbook.verdicts.map(v => ({ category: v.category, status: v.status })) : null;
-  const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c0), note, before },
+  const v = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c0), note, before, role: srvOurSideOf(c0) },
     { feature: 'playbook', who });
   if (!v.ok || v.resp.truncated || !Array.isArray(v.verdicts)) return { failed: true };
   /* Read back and written in one synchronous step, as a new version — the
@@ -30299,7 +30420,7 @@ async function runBookReading() {
     if (needCheck) {
       const stop = agentMaySpend('book'); if (stop) { out[stop] = true; break; }
       try {
-        const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c) }, { feature: 'playbook', who });
+        const res = await aiPlaybookVerdicts(key, { text: aiDocText(null, wording), playbook: resolved, kind: copilotContractKind(c), role: srvOurSideOf(c) }, { feature: 'playbook', who });
         if (!res.ok || res.resp.truncated || !Array.isArray(res.verdicts)) { bump('failed'); if (!res.ok && ++streak >= PREP_OUTAGE_STREAK) { out.outage = true; break; } continue; }
         streak = 0;
         const fresh = db.prepare('SELECT json FROM contracts WHERE id=?').get(r.id);

@@ -939,7 +939,13 @@ const CU_NDA_KEYS = ['inforce', 'unconfirmed', 'none'];
    ended — over the same items the row counts (cuView), so the mark never disagrees with the numbers */
 function cuStandingWords(v){
   const open = (v.active || []).some(c => c && c.negotiation && c.status !== 'Signed' && c.status !== 'Declined');
-  return open ? { tone: 'amber', kind: 'part', k: 'cu_st_nego' } : (v.active || []).length ? { tone: 'green', kind: 'done', k: 'cu_st_live' } : { tone: 'gray', kind: 'todo', k: 'cu_st_ended' };
+  /* "LIVE" IS SIGNED AND IN FORCE (owner's pick, 1 Dec 2026; contractIsLive): a party whose only papers are unsigned
+     is never marked Live */
+  const inForce = (v.active || []).some(c => (typeof contractIsLive === 'function') ? contractIsLive(c) : (c && c.status === 'Signed'));
+  return open ? { tone: 'amber', kind: 'part', k: 'cu_st_nego' }
+    : inForce ? { tone: 'green', kind: 'done', k: 'cu_st_live' }
+    : (v.active || []).length ? { tone: 'gray', kind: 'todo', k: 'cu_st_unsigned' }
+    : { tone: 'gray', kind: 'todo', k: 'cu_st_ended' };
 }
 function cuCellHtml(k, r, v, ndas){
   if (k === 'agreements') return `<td class="n">${v.items.length}</td>`;

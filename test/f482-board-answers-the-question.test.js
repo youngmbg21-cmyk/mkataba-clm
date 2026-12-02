@@ -179,7 +179,8 @@ describe('F482 (F) — Copilot is shown the board', () => {
     const w = world();
     const s = w.hbS(); s.path = ['q:show contract value over time'];
     const b = w.hbBoardNow();
-    assert.match(b, /Your book \(the six figures at the top\): 23 live contracts; KES 526M value under contract/);
+    /* RE-POINTED 1 Dec 2026 ("Live" is signed and in force): the count is the Board's own live figure */
+    assert.match(b, new RegExp('Your book \\(the six figures at the top\\): ' + w.hbBookData('all').figs.live.n + ' live contracts \\(signed and in force\\); KES 526M value on paper \\(every contract on the book, every stage\\)'));
     assert.match(b, /Open card: "All contracts"/);
     assert.match(b, /Headline over the chart: 9 contracts · KES 6M/);
     assert.match(b, /14 contracts not signed yet \(KES 520M\) are not drawn\./);

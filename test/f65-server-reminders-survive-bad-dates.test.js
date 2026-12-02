@@ -30,7 +30,7 @@
 */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHati, seedWorkspace, FOLDER_A } = require('./helpers');
+const { startHati, seedWorkspace, plantRecord, FOLDER_A } = require('./helpers');
 
 /* A day expressed the two ways a portfolio really holds it: the way a date
    picker writes it, and the way a person or a metadata extraction writes it. */
@@ -43,10 +43,12 @@ const humanDay = off => { const d = day(off); return `${d.getDate()} ${MONTHS[d.
 
 describe('F65 — the reminder sweep survives a date a person typed', () => {
   let h, W;
-  const put = (id, over) => W.admin.json('/api/contracts/' + id, { method: 'PUT', body: { contract: {
+  /* RE-POINTED 1 Dec 2026 (owner: a Draft was mailed "Renewal in 60 days"): only an agreement in force is mailed about
+     renewing, so these records are planted SIGNED — a status no PUT may set (a contract is signed by its signers) */
+  const put = (id, over) => plantRecord(h, {
     id, name: 'Cold chain haulage — ' + id, counterparty: 'Savannah Consumer Goods Limited',
-    folder: FOLDER_A, status: 'Under Review', fields: {}, metadata: {}, obligations: [],
-    audit: [], rounds: [], versions: [], signatures: [], comments: [], ...over } } });
+    folder: FOLDER_A, status: 'Signed', fields: {}, metadata: {}, obligations: [],
+    audit: [], rounds: [], versions: [], signatures: [], comments: [], ...over });
   const run = () => W.admin.raw('/api/reminders/run', { method: 'POST', body: {} });
   const subjects = async () => ((await W.admin.json('/api/outbox')).items || []).map(i => i.subject);
 
@@ -88,13 +90,23 @@ describe('F65 — the reminder sweep survives a date a person typed', () => {
   });
 
   test('an obligation whose due date a person typed still goes overdue', async () => {
-    await put('MK-OBL', { obligations: [{ id: 'ob_1', desc: 'Pay the quarterly minimum',
+    /* a paper in review is still reminded of its duties (only renewal mail asks for a paper in force) */
+    await put('MK-OBL', { status: 'Under Review', obligations: [{ id: 'ob_1', desc: 'Pay the quarterly minimum',
       due: humanDay(-1), status: 'open' }] });
     assert.equal((await run()).status, 200);
     assert.ok((await subjects()).some(s => /Obligation overdue: .*MK-OBL/.test(s)),
       'the notice that something has been missed is the whole point of tracking it');
   });
 
+  /* owner, 1 Dec 2026: "Renewal in 60 days: Freight & Distribution Agreement (Draft)" — a paper not in force is mailed
+     nothing about renewing (runReminders asks isExecutedRow, the browser's renewalInForce) */
+  test('a draft, a paper in review or a declined one is mailed nothing about renewing', async () => {
+    await put('MK-DRAFT', { status: 'Draft', metadata: { expiryDate: isoDay(90), noticePeriodDays: 30 } });
+    await put('MK-REVW', { status: 'Under Review', metadata: { expiryDate: isoDay(60) } });
+    assert.equal((await run()).status, 200);
+    const s = await subjects();
+    assert.ok(!s.some(x => /Renewal.*MK-DRAFT|Renewal.*MK-REVW/.test(x)), 'no renewal mail for a paper not in force');
+  });
   test('a value that is no kind of date is simply not a date — no reminder, no crash', async () => {
     await put('MK-TBC', { metadata: { expiryDate: 'to be confirmed', noticePeriodDays: 30 },
       obligations: [{ id: 'ob_2', desc: 'Review on completion', due: 'on completion of Phase 2', status: 'open' }] });

@@ -44,6 +44,31 @@ describe('f1195 (1) the server', () => {
     assert.match(body, /Math\.round\(Number\(p\.plan\)\) >= 1 && Math\.round\(Number\(p\.plan\)\) <= plan\.length \? \{ plan:/);
     assert.match(body, /lang: readLangOf\(req\), plan,/);
   });
+  /* the in-house counsel test, 1 Dec 2026: "0 of 4 found" while the read found twelve points — the answers had to fit
+     inside the same ten as the worst points and were the ones cut. AT THE PARENT this fails. */
+  test('the reader\'s own questions have room of their own: the ten worst, plus their answers, in the model\'s order', () => {
+    const i = SRV.indexOf("app.post('/api/ai/breakdown',"); const body = SRV.slice(i, SRV.indexOf('\n});', i));
+    assert.match(body, /points: \{ type: 'array', maxItems: BREAKDOWN_POINTS_MAX \+ plan\.length,/, 'the model may answer every question');
+    const m = body.match(/const isPlanPt = [\s\S]*?const rawPts = [^\n]*/);
+    assert.ok(m, 'the keeper is there');
+    const keep = new Function('plan', 'block', 'BREAKDOWN_POINTS_MAX', m[0] + '; return rawPts;');
+    const worst = Array.from({ length: 12 }, (_, k) => ({ title: 'w' + k, stake: 's' }));
+    const answers = [{ title: 'a1', plan: 1 }, { title: 'a2', plan: 2, missing: true }];
+    const kept = keep(['q1', 'q2'], { input: { points: worst.slice(0, 6).concat([answers[0]], worst.slice(6), [answers[1]]) } }, 10);
+    assert.equal(kept.filter(p => !p.plan).length, 10, 'the ten worst');
+    assert.deepEqual(kept.filter(p => p.plan).map(p => p.title), ['a1', 'a2'], 'every answer kept, a stake not needed');
+    assert.equal(kept.indexOf(answers[0]), 6, 'in the model\'s own order');
+    /* review, 1 Dec 2026: a link numbers the model's list — renumbered to the kept list, a link to a point left out dropped */
+    const m2 = body.match(/const isPlanPt = [\s\S]*?const linkAt = [^\n]*/);
+    assert.ok(m2, 'the renumbering is there');
+    const at = new Function('plan', 'block', 'BREAKDOWN_POINTS_MAX', m2[0] + '; return linkAt;');
+    const model = worst.slice(0, 6).concat([answers[0]], worst.slice(6), [answers[1]]);
+    const linkAt = at(['q1', 'q2'], { input: { points: model } }, 10);
+    assert.equal(linkAt.get(7), 7, 'the first answer keeps its place');
+    assert.equal(linkAt.get(13), undefined, 'a worst point past the ten is left out, its links dropped');
+    assert.equal(linkAt.get(14), 12, 'the last answer, after the cut, renumbered');
+    assert.match(body, /links: \(Array\.isArray\(p\.links\) \? p\.links : \[\]\)\.map\(n => linkAt\.get\(Math\.round\(Number\(n\)\)\)\)\.filter\(n => n >= 1\)/);
+  });
 });
 
 describe('f1195 (2) the page', () => {
@@ -73,7 +98,7 @@ describe('f1195 (2) the page', () => {
     assert.equal((PD.match(/\.readPlan = /g) || []).length, 0, 'the desk never writes the plan');
     assert.equal((BD.match(/c\.readPlan = /g) || []).length, 1, 'one writer (RE-POINTED 1 Dec 2026, f1375 G4-4: any assignment, a plan taken away too)');
     assert.match(strip(fnSrc(PD, 'pd2PlanApply')), /window\.readPlanSet\(c, \{ ask: P\.ask, items: P\.items\.slice\(\)/);
-    assert.match(strip(fnSrc(BD, 'bdRun')), /api\('ai\/breakdown', 'POST', plan\.length \? \{ text, plan \} : \{ text \}/);
+    assert.match(strip(fnSrc(BD, 'bdRun')), /api\('ai\/breakdown', 'POST', Object\.assign\(\{ text \}, plan\.length \? \{ plan \} : \{\}, role \? \{ role \} : \{\}\)/);
     assert.match(strip(fnSrc(BD, 'bdRun')), /plan: Array\.isArray\(r\.plan\) \? r\.plan : \[\]/);
   });
   test('the pop-up is the one Legora sheet, and offers a kept plan without applying it', () => {

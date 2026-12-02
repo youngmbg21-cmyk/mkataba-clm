@@ -364,17 +364,21 @@ test('f299 (10) the seven keys are in both dictionaries', () => {
    The map's Copilot added up 600 own-currency cards and a two-sided stream
    table. Now the route hands it the one figure the Home tile draws — same
    rows, same conversion, same live rule — and tells it to quote, not add. */
+/* LIVE IS SIGNED AND IN FORCE (owner, 1 Dec 2026; srvContractIsLive): the seed's signed agreements not yet ended */
+const liveOf = rows => { const t = new Date().toISOString().slice(0, 10); return rows.filter(c => !c.archived && !c.parentId && c.status === 'Signed' && !(String(c.expiry || '').slice(0, 10) && String(c.expiry).slice(0, 10) < t)); };
 test('f299 (11a) the graph prompt carries HaTi\'s own live count and converted total, and they are the Home tile\'s reading', async () => {
   const h = await startHati();
   try {
     const W = await seedWorkspace(h);
     const all = (await W.admin.json('/api/contracts?limit=1000')).rows;
     const live = all.filter(c => !c.archived && (c.status || '') !== 'Declined');
+    const inForce = liveOf(all);
     h.ai.reset();
     await W.admin.json('/api/ai/graph', { method: 'POST', body: { query: 'how much money is under management', contracts: [], total: 0 } });
     const sent = h.ai.lastPayloadText();
     assert.ok(sent.includes('VALUE UNDER MANAGEMENT'), 'the figure travels, with its definition');
-    assert.ok(sent.includes(`${live.length} live agreement`), `the live count is the Home tile's (${live.length}): ` + sent.slice(sent.indexOf('VALUE UNDER'), sent.indexOf('VALUE UNDER') + 300));
+    assert.ok(inForce.length < live.length, 'the fixture has unsigned papers, so the two counts differ');
+    assert.ok(sent.includes(`${inForce.length} live agreement`) && sent.includes(`${live.length} on the book`), `live is signed and in force (${inForce.length}), the book beside it (${live.length}): ` + sent.slice(sent.indexOf('VALUE UNDER'), sent.indexOf('VALUE UNDER') + 400));
     assert.ok(sent.includes(`of ${all.length} on file`), 'and the book\'s size beside it');
     /* Every seed contract states the workspace currency, so the converted
        total is the plain sum — the same number the Home tile prints. */
@@ -396,11 +400,11 @@ test('f299 (11b) THE SERVER IS THE WALL: a no-values reader\'s prompt carries th
     h.ai.reset();
     const mine = (await W.restricted.json('/api/contracts?limit=1000')).rows;
     const myLive = mine.filter(c => !c.archived && (c.status || '') !== 'Declined').length;
-    const all = (await W.admin.json('/api/contracts?limit=1000')).rows.filter(c => !c.archived && (c.status || '') !== 'Declined').length;
+    const all = (await W.admin.json('/api/contracts?limit=1000')).rows.filter(c => !c.archived && (c.status || '') !== 'Declined').length;   /* the book, scoped: "N on the book" */
     await W.restricted.json('/api/ai/graph', { method: 'POST', body: { query: 'how many contracts', contracts: [], total: 0 } });
     const rs = h.ai.lastPayloadText();
     assert.ok(myLive < all, 'the fixture narrows this reader');
-    assert.ok(rs.includes(`${myLive} live agreement`) && !rs.includes(`${all} live agreement`), 'the scoped reader is handed their own book, not the workspace\'s');
+    assert.ok(rs.includes(`${myLive} on the book`) && !rs.includes(`${all} on the book`), 'the scoped reader is handed their own book, not the workspace\'s');
   } finally { await h.stop(); }
 });
 test('f299 (11d) THE CHAT BRAIN CARRIES THE SAME FIGURE: the system block of /api/ai/chat names it, with the Home tile\'s numbers', async () => {
@@ -415,7 +419,7 @@ test('f299 (11d) THE CHAT BRAIN CARRIES THE SAME FIGURE: the system block of /ap
     assert.equal(r.wholeBook, false, 'the whole-book flag rides back as a boolean (the built-in stub sets none; answer-worklist-verify 6 drives a true one)');
     const sent = h.ai.lastPayloadText();
     assert.ok(sent.includes('VALUE UNDER MANAGEMENT'), 'the chat brain is handed the figure');
-    assert.ok(sent.includes(`${live.length} live agreement`) && sent.includes(sum.toLocaleString('en-US')), 'and it is the Home tile\'s reading');
+    assert.ok(sent.includes(`${liveOf(all).length} live agreement`) && sent.includes(`${live.length} on the book`) && sent.includes(sum.toLocaleString('en-US')), 'and it is the Board\'s reading');
     assert.ok(sent.includes('A REQUEST FOR THE WHOLE BOOK'), 'and the whole-book rule');
   } finally { await h.stop(); }
 });

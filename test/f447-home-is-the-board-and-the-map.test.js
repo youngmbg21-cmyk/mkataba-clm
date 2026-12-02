@@ -108,8 +108,9 @@ describe('F447 (2) — the lens is paySide\'s reading', () => {
   test('suppliers counts only supplier contracts; the unsided are counted, not guessed', () => {
     const { sb } = world();
     const sup = sb.hbBookData('suppliers'), cus = sb.hbBookData('customers');
-    assert.deepEqual(sup.figs.live.ids.sort(), ['MK-1', 'MK-6']);
-    assert.deepEqual(cus.figs.live.ids.sort(), ['MK-2', 'MK-4']);
+    /* RE-POINTED 1 Dec 2026 (owner: "Live" = signed and in force): MK-6 has ended, MK-4 is still in review */
+    assert.deepEqual(sup.figs.live.ids.sort(), ['MK-1']);
+    assert.deepEqual(cus.figs.live.ids.sort(), ['MK-2']);
     assert.equal(sup.unsided, 2, 'MK-3 and MK-5 say no side and belong to neither lens');
     for (const c of sb.state.contracts) assert.equal(sb.hbSideOf(c), sb.paySide(c), 'one reading: ' + c.id);
   });
@@ -414,7 +415,8 @@ describe('F447 (4) — what moved keeps one baseline a day', () => {
     const { sb, clock } = world({ today: '2026-10-01' });
     assert.equal(sb.hbSeenTick(sb.hbBookData('all')), null, 'a first visit has nothing to compare with');
     clock.today = '2026-10-02';
-    sb.state.contracts.push({ id: 'MK-8', name: 'New', counterparty: 'X', status: 'Draft', value: 1, audit: [] });
+    /* a SIGNED arrival moves "Live" (owner, 1 Dec 2026: Live is signed and in force) */
+    sb.state.contracts.push({ id: 'MK-8', name: 'New', counterparty: 'X', status: 'Signed', value: 1, expiry: day(300), audit: [] });
     const base = sb.hbSeenTick(sb.hbBookData('all'));
     assert.equal(base.at, '2026-10-01');
     const again = sb.hbSeenTick(sb.hbBookData('all'));
@@ -433,7 +435,7 @@ describe('F447 (5) — a watch is a bell row only while its line is crossed', ()
   test('above and below, and nothing when the number is on the right side', () => {
     const { sb } = world();
     const s = sb.hbS();
-    s.watches = [{ k: 'live', dir: 'above', n: 3 }, { k: 'past', dir: 'above', n: 4 }, { k: 'ending', dir: 'below', n: 2 }];
+    s.watches = [{ k: 'live', dir: 'above', n: 1 }, { k: 'past', dir: 'above', n: 4 }, { k: 'ending', dir: 'below', n: 2 }];   /* two live now: signed and in force */
     const al = sb.hbWatchAlerts();
     assert.deepEqual([...al.map(a => a.k)], ['live', 'ending']);
     assert.ok(al.every(a => typeof a.go === 'function' && a.text), 'every row is a door with words');

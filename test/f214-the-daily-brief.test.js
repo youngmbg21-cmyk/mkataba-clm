@@ -22,7 +22,7 @@
    All sends land on the recording mail stub. */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace, FOLDER_A, FOLDER_B } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantRecord, FOLDER_A, FOLDER_B } = require('./helpers');
 
 const isoDay = off => {
   const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off);
@@ -68,8 +68,10 @@ describe('F214 — the Daily Brief', () => {
       review: { requests: [{ id: 'REV-1', status: 'open', by: 'Amina Otieno',
         reviewer: { name: 'Unrestricted Legal' }, changeIds: ['CHG-1'], at: new Date().toISOString() }] } });
     // the admin's portfolio dates: expires in 20 days, 10 days' notice → decision in 10
-    await put('MK-DB-EXP', { name: 'Cold store lease — Athi River',
-      metadata: { expiryDate: isoDay(20), noticePeriodDays: 10 } });
+    /* SIGNED (re-pointed 1 Dec 2026: a draft's end date is not chased — only a contract in force ends) */
+    await plantRecord(h, { id: 'MK-DB-EXP', name: 'Cold store lease — Athi River', counterparty: 'Savannah Consumer Goods Limited',
+      folder: FOLDER_A, status: 'Signed', signedAt: isoDay(-200), fields: {}, metadata: { expiryDate: isoDay(20), noticePeriodDays: 10 },
+      obligations: [], audit: [], rounds: [], versions: [], signatures: [], comments: [] });
     // an overdue commitment NOBODY owns — the admin's to re-route
     await put('MK-DB-ORPHAN', { obligations: [{ id: 'ob_2', desc: 'Renew the forklift insurance',
       due: isoDay(-2), status: 'open', assignee: 'Somebody Wholeft' }] });

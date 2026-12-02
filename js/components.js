@@ -1968,6 +1968,10 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
       if (document.getElementById('st-jb-feed') && typeof window.stTalkReopen === 'function') window.stTalkReopen();
       else if (typeof window.renderIntelDock === 'function') window.renderIntelDock(); return; }
     const turn = t.closest('.jb-turn[data-jb-born]'); if (!turn) return;
+    /* SHOW MORE AND AN ASK-NEXT CHIP ARE THIS PANEL'S OWN (2 Dec 2026, measured: Show more on an answer Jambo gave on the
+       Board, read on the Approvals panel, left the page for the Board): the one handler above opens the answer where it is
+       read and asks through this panel's own box — never a trip to the host the answer was born in */
+    if (t.closest('[data-jb-more], [data-jb-ask]')) return;
     const born = turn.getAttribute('data-jb-born'), host = turn.getAttribute('data-jb-host');
     if (born === host || born === 'ai') return;
     const btn = t.closest('button, a, [role="button"], [data-ca-act]');

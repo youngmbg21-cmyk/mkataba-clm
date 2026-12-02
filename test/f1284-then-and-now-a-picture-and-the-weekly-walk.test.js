@@ -56,9 +56,11 @@ describe('f1284 (1) then and now', () => {
     const { win } = world();
     const b = win.lessonBoard('then_now', null, {});
     assert.equal(b.type, 'bars'); assert.equal(b.pair, true); assert.equal(b.thenMonth, mk(-1), 'the latest picture before this month');
-    assert.deepEqual(J(b.items.map(x => [x.k, x.then, x.n])), [['mktg', 2, 3], ['proc', 0, 1]]);
+    /* RE-POINTED 1 Dec 2026 (owner: "Live" is signed and in force): today's live per stream is A1 and P1, not every paper */
+    assert.deepEqual(J(b.items.map(x => [x.k, x.then, x.n])), [['mktg', 2, 1], ['proc', 0, 1]]);
     const d = frag(win.lessonBoardHtml(b, 0, 1e9));
-    assert.deepEqual([...d.querySelectorAll('.lsn-v')].map(v => v.textContent), ['2 → 3 · +1', '0 → 1 · +1']);
+    assert.deepEqual([...d.querySelectorAll('.lsn-v')].map(v => v.textContent).slice(1), ['0 → 1 · +1']);
+    assert.match(d.querySelectorAll('.lsn-v')[0].textContent, /^2 → 1 · \S1$/);
     assert.equal(d.querySelectorAll('.lsn-then').length, 2, 'then as an outline on every row');
     assert.ok(d.querySelector('.lsn-key .is-then') && d.querySelector('.lsn-key .is-most'), 'a key in words');
     assert.ok(d.querySelector('button.lsn-br.is-go[data-lsn-go="items:0"]'), 'today\'s bar is a door');
@@ -76,8 +78,9 @@ describe('f1284 (1) then and now', () => {
   test('the server sends each stream only where the reader may open it', () => {
     const S = fs.readFileSync(path.join(ROOT, 'server/server.js'), 'utf8');
     const route = S.slice(S.indexOf("app.get('/api/book/snapshots'"), S.indexOf('/* ---------- password reset'));
-    assert.match(route, /if \(!inScope\(scope, folder\)\) continue;[\s\S]{0,200}byFolder\[folder\] = /, 'byFolder only after the scope check');
-    assert.match(route, /money \? \{ live: Number\(x\.live\) \|\| 0, value: Number\(x\.value\) \|\| 0 \} : \{ live: Number\(x\.live\) \|\| 0 \}/, 'value only with money rights');
+    assert.match(route, /if \(!inScope\(scope, folder\)\) continue;[\s\S]{0,400}byFolder\[folder\] = /, 'byFolder only after the scope check');
+    assert.match(route, /money \? \{ live: x\.live, value: x\.value \} : \{ live: x\.live \}/, 'value only with money rights');
+    assert.match(route, /live: kept \? \(Number\(x0\.inForce\) \|\| 0\) : null/, 'live is the in-force count, null on a picture kept before it');
   });
 });
 
@@ -114,7 +117,7 @@ describe('f1284 (3) the weekly walk behind the bell', () => {
     assert.ok(L && L.week === win.lessonWeekKey());
     assert.deepEqual(J(L.steps.map(s => s.board && s.board.what)), ['book_figures', 'needs_you', 'ending_months']);
     const fb = L.steps[0].board; assert.equal(fb.head[fb.head.length - 1], 'ls_h_since');
-    const live = fb.rows.find(r => r.k === 'live'); assert.equal(live.cells[live.cells.length - 1].t, '+3', 'four live against one');
+    const live = fb.rows.find(r => r.k === 'live'); assert.equal(live.cells[live.cells.length - 1].t, '+1', 'two live (signed: A1, P1) against one');
     assert.match(L.steps[0].say, /^ls_week_s1:/);
     assert.equal(calls.pref[0].k, 'weekWalk'); assert.equal(calls.pref[0].v.st, 'started'); assert.deepEqual(calls.pref[0].v.base, { day: '2026-11-23', figs: { live: 1, ending: 0, past: 0, overdue: 0, us: 0 } });
     assert.equal(calls.hist.length, 1, 'pushed into the one conversation');
