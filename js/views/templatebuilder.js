@@ -250,6 +250,12 @@ async function openTemplateBuilder(tid, vid, opts = {}) {
   /* kept on the Shelf's paper: the Builder opens already holding them (the same press as Add N sections) */
   if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.add && _tb.outline && Array.isArray(_tb.outline.sections) && _tb.outline.sections.some(x => x.on))
     tbOutlineAdd({ walk: _tb.start.walk !== false });
+  /* BUILT FOR A REQUEST, JAMBO WRITES THE WHOLE FIRST DRAFT AT ONCE (brief 2 Dec 2026, Process B): the request's words
+     were the press that asked; Legal then edits section by section (nothing is written into the paper until Apply) */
+  if (_tb.start && _tb.start.kind === 'scratch' && _tb.said && typeof window.intakeBuildingFor === 'function' && window.intakeBuildingFor(tid)
+      && tbSections().length && tbSections().every(tbSectionOwes)) {
+    _tb.scope = 'all'; tbWholeStart(_tb.said);
+  }
   /* THE CONFLICT IS ASKED OVER THE SERVER'S OWN WORDING, never before it: the
      reader is being asked whether to put their draft back over what is on the
      screen, so what is on the screen has to be the version. */
@@ -1250,6 +1256,8 @@ function tbWholeAnswer(o) {
   if (w.at >= w.qs.length) { tbWholeWrite(); return; }
   tbPaintRail();
 }
+/* how many sections Jambo writes side by side in a whole first draft */
+const TB_WHOLE_AT_ONCE = 4;
 async function tbWholeWrite(o = {}) {
   const w = _tb && _tb.whole; if (!w) return;
   const me = _tb;
@@ -1266,10 +1274,12 @@ async function tbWholeWrite(o = {}) {
   w.items = targets.map(s => ({ k: s.k, st: 'wait' })); w.phase = 'writing'; w.stop = false; w.why = '';
   const sentence = (w.said + tbWholeAnswersText(w) + (w.change ? `\n\nNow change the whole draft: ${w.change}` : '') + tbPartyNamesSay()).slice(0, 2000);
   tbPaintRail(); tbPaintPaper();
-  for (const it of w.items) {
+  /* THE WHOLE FIRST DRAFT IN ONE GO (brief 2 Dec 2026, Process B: "each section takes about 30 seconds of waiting, 10+
+     minutes for 10+ sections"): TB_WHOLE_AT_ONCE sections are written side by side, each card landing as it comes */
+  const one = async it => {
     if (_tb !== me || _tb.whole !== w) return;
-    if (w.stop) { it.st = 'stopped'; continue; }
-    const sec = tbSectionAt(it.k); if (!sec) { it.st = 'fail'; it.why = i18t('tb_w_gone'); continue; }
+    if (w.stop) { it.st = 'stopped'; return; }
+    const sec = tbSectionAt(it.k); if (!sec) { it.st = 'fail'; it.why = i18t('tb_w_gone'); return; }
     it.st = 'busy'; tbPaintRail();
     const std = tbStandardFor(sec.head);
     try {
@@ -1298,7 +1308,9 @@ async function tbWholeWrite(o = {}) {
       if (e && (e.needsKey || e.kind === 'noKey' || e.spendLimit || e.dailyLimit || e.allowanceExhausted || e.status === 429 || e.status === 402)) { w.stop = true; w.why = it.why; }
     }
     tbPaintRail({ keep: true }); tbPaintPaper();
-  }
+  };
+  const queue = w.items.slice();
+  await Promise.all(Array.from({ length: Math.min(TB_WHOLE_AT_ONCE, queue.length) }, async () => { while (queue.length) await one(queue.shift()); }));
   if (_tb !== me || _tb.whole !== w) return;
   w.phase = 'ready'; w.change = '';
   tbPaintRail(); tbPaintPaper();
@@ -3132,7 +3144,12 @@ function tbMoreToggle() {
   const may = tbMayDelete();
   const el = document.createElement('div');
   el.id = 'tb-more-pop'; el.className = 'pd-acts-pop tb-more-pop'; el.setAttribute('role', 'menu');
-  el.innerHTML = `<button type="button" role="menuitem" class="pd-acts-r is-danger tb-more-r" data-tb-more="delete"${may ? '' : ` disabled title="${esc(i18t('tb_del_who'))}"`}>
+  /* ONE-OFF FIRST, TEMPLATE LATER (brief 2 Dec 2026, Process B): the contract is drafted from this paper as it stands,
+     nothing published to Our paper; after signing, the contract offers Save as a template */
+  const one = typeof window.mayMakeNewPaper !== 'function' || !!window.mayMakeNewPaper();
+  el.innerHTML = `<button type="button" role="menuitem" class="pd-acts-r tb-more-r" data-tb-more="oneoff"${one ? '' : ` disabled title="${esc(i18t('tb_oneoff_who'))}"`}>
+      <span><span class="tb-more-t">${esc(i18t('tb_oneoff'))}</span><span class="tb-more-s">${esc(i18t('tb_oneoff_sub'))}</span></span></button>`
+    + `<button type="button" role="menuitem" class="pd-acts-r is-danger tb-more-r" data-tb-more="delete"${may ? '' : ` disabled title="${esc(i18t('tb_del_who'))}"`}>
       <span><span class="tb-more-t">${esc(i18t('tb_del'))}</span><span class="tb-more-s">${esc(may ? i18t('tb_del_sub') : i18t('tb_del_who'))}</span></span></button>`;
   document.body.appendChild(el);
   const r = a.getBoundingClientRect();
@@ -3146,12 +3163,24 @@ if (typeof document !== 'undefined') {
     const t = e.target; if (!t || !t.closest) return;
     if (t.closest('#tb-more')) { e.preventDefault(); tbMoreToggle(); return; }
     const r = t.closest('#tb-more-pop [data-tb-more]');
-    if (r) { e.preventDefault(); if (r.disabled) return; tbMoreClose(); if (r.getAttribute('data-tb-more') === 'delete') tbDeleteAsk(); return; }
+    if (r) { e.preventDefault(); if (r.disabled) return; tbMoreClose(); const k = r.getAttribute('data-tb-more');
+      if (k === 'delete') tbDeleteAsk(); else if (k === 'oneoff') tbOneOffGo(); return; }
     if (!t.closest('#tb-more-pop')) tbMoreClose();
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && tbMoreClose()) { e.stopPropagation(); document.getElementById('tb-more')?.focus({ preventScroll: true }); } }, true);
 }
 /* THE ONE QUESTION: what goes (its sections, Jambo's unsaved drafts here), and that no contract used it */
+/* the contract drafted from this paper as it stands, unpublished (the server checks who may: new paper's right); the request
+   it was built for, if any, rides along (its words, its asker, the link) */
+async function tbOneOffGo() {
+  if (!_tb) return; const tid = _tb.tid;
+  try { await tbSave(true); } catch (e) { toast(tbSay(e), 'err'); return; }
+  const rid = (typeof window.intakeBuildingFor === 'function') ? window.intakeBuildingFor(tid) : null;
+  const req = rid && typeof window.intakeById === 'function' ? window.intakeById(rid) : null;
+  const pre = (req && typeof window.intakePrefillOf === 'function') ? window.intakePrefillOf(req) : {};
+  if (rid && typeof window.intakeHoldDraft === 'function') window.intakeHoldDraft(rid);
+  if (typeof window.tplLibCreate === 'function') return window.tplLibCreate(tid, Object.assign({}, pre, { oneOff: true }));
+}
 function tbDeleteAsk() {
   if (!_tb || tbEverPublished() || !tbMayDelete()) return;
   const secs = tbSections(), w = secs.filter(x => !tbSectionOwes(x)).length;

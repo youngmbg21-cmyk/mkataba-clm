@@ -24542,3 +24542,8 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (bug 6): after publishing a template built for a request, "Draft a contract from it" opened an empty form; the request is remembered through the Builder (`intakeBuildStart`/`intakeBuildBind`/`intakeBuildingFor`) and drafted from on that template (`intakeDraft(id, over)`).
 - Fixed (bug 15, no Requester role): the person who asked saw Hand back on their own request; never now.
 - Re-pointed: f1094 (2b), f1400 #1, f220 to the one Take & draft press and `intakeDraft(id, over)`.
+
+## 2 Dec 2026 — Request to contract, Step 2 round C (f1406)
+- Fixed (Process B, "10+ minutes for 10+ sections"): the whole first draft wrote one section at a time; four are written side by side (`TB_WHOLE_AT_ONCE`), and a paper built for a request is drafted whole by itself as it opens (cards wait for Apply).
+- Built (owner's decision 4): a one-off contract from paper not yet published — Builder › More › Draft a one-off contract (`tbOneOffGo`; server `oneOff` on POST /api/templates/:id/contracts, new-paper right asked, record `c.oneOff`); once signed, the contract's More menu offers Save as a template (opens the Builder; its Publish is the one door).
+- Fixed (found on the way, red at the parent): f907 (11) looked for a chip the Builder no longer draws; the panel's own Next section button is the one way on — re-pointed.

@@ -12330,6 +12330,11 @@ function roomMoreMenuHtml(c,opts={}){
                  where it keeps the contract's tables and files the standard
                  in the contract's own value stream. #ws-tpl and
                  ct_save_as_reusable are STALE; the key stays inert. */}
+          ${''/* SAVE AS A TEMPLATE, FOR A ONE-OFF ONCE SIGNED (owner, 2 Dec 2026, decision 4 "Yes"): a contract drafted from
+                 paper not yet published offers, after signing, to publish that paper — the Builder opens on it, and its own
+                 Publish (with its checks) is the one door; nothing is made here */}
+          ${(c.oneOff&&c.oneOff.templateId&&(c.status==='Signed'||(typeof negoExecuted==='function'&&negoExecuted(c)))&&typeof mayMakeNewPaper==='function'&&mayMakeNewPaper())?`
+          <button type="button" id="ws-oneoff-tpl" data-oneoff-tpl="${esc(c.oneOff.templateId)}">${icon('filenew','w-3.5 h-3.5')}${esc(i18t('ct_oneoff_tpl'))}</button>`:''}
           <hr>
           <div class="mgroup">${i18t('ct_export')}</div>
           ${''/* THE FILE'S OWN TWO ACTS, FROM THE DOCUMENT TAB'S STRIP (owner, 11 Oct
@@ -19996,3 +20001,8 @@ Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold
   docXrayLabel,docXraySpineHtml,docXraySpineRows,docXraySegH,XR_SEG_MIN,XR_SEG_MAX,docXraySecHtml,
   docReadSheet,docReadClauses,docReadSig,docReadAnchors,docReadPaint,
   docReadRun});
+/* the one-off's Save as a template: the Builder on its own paper (its Publish is the door) */
+if(typeof document!=='undefined' && !document._oneOffTplWired){ document._oneOffTplWired=true;
+  document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-oneoff-tpl]'):null; if(!b) return;
+    e.preventDefault(); if(typeof openTemplateBuilder==='function') openTemplateBuilder(b.getAttribute('data-oneoff-tpl')); });
+}
