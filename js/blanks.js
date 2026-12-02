@@ -618,8 +618,13 @@ function contractBlankSet(c, key, value, opts){
    ONE reading of "which contracts came from this template" and drops them
    already. A second filter written here is how two screens come to disagree
    about which contracts came from one template — its own note says so. */
+/* WHAT THE DEAL IS IS NEVER "USUAL" (user testing, 2 Dec 2026: Fill in suggested "silica sand" on a quicklime supply,
+   because three other supply contracts said it): the goods, how much, what it costs, who, where and when belong to
+   THIS deal; only a house position (days to pay, weeks of notice) has a usual answer */
+const BLANK_USUAL_NEVER = /material|product|goods|item|commodit|equipment|volume|quantit|qty|tonn|price|amount|fee|cost|value|name|party|address|e-?mail|phone|site|location|premises|vehicle|route|pack|descr|scope|(?:^|[a-z])date$|^date/i;
 function contractBlankUsual(c, key){
   if(!c || !key || typeof builtinUsageRows !== 'function') return null;
+  if(BLANK_USUAL_NEVER.test(String(key))) return null;
   let rows = [];
   try{ rows = builtinUsageRows(c.template) || []; }catch(_){ return null; }
   const tally = new Map();
@@ -724,7 +729,7 @@ if(typeof window !== 'undefined') Object.assign(window, {
   BLANK_USUAL_MIN, BLANK_MAX, BLANK_NEVER_FILLED,
   contractHasBlanks, contractBlanks, contractBlanksOpen, contractBoxesOpen, blankLabel,
   BLANK_NONE_REASONS, contractBlanksNone, contractOpenFieldNames,
-  contractBlankSet, blankLiveOf, contractBlankUsual, fillBlanksFromRecord, blanksAskPayload,
+  contractBlankSet, blankLiveOf, BLANK_USUAL_NEVER, contractBlankUsual, fillBlanksFromRecord, blanksAskPayload,
   OWN_RULE_RE, OWN_KEY_RE, ownBlanksOn, ownBlanksTouched, ownBlanksLive, ownBlanksWalk, ownBlanksRead, ownMadeOnOf,
   ownBlankSet, ownBlanksPaint, ownBlankPaint,
 });

@@ -35,6 +35,9 @@ before(async () => {
   made = await W.admin.json('/api/intake', { method: 'POST', body: {
     title: 'NDA for a new packaging supplier', need: 'Mutual NDA, two years, Kenyan law please.',
     folder: 'sales', files: [{ name: 'Polyflex profile.txt', mime: 'text/plain', dataUrl: dataUrl('our specs, page one') }] } });
+  /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): the editor below sees it because it was
+     handed to them */
+  await W.admin.json('/api/intake/' + made.request.id, { method: 'PATCH', body: { status: made.request.status, assignee: W.users.unrestricted.id } });
 });
 after(async () => { await h.stop(); });
 
@@ -49,7 +52,7 @@ describe('f652 (1)–(3) the file travels with the request, and only to who may 
     assert.ok(row && row.files.length === 1, 'the list carries it too');
     assert.ok(!('data' in row.files[0]), 'names and sizes only');
   });
-  test('2 an editor in its stream gets the very bytes back, as an attachment', async () => {
+  test('2 the editor it is handed to gets the very bytes back, as an attachment', async () => {
     const f = made.request.files[0];
     const got = await W.unrestricted.raw(`/api/intake/${made.request.id}/files/${f.id}`);
     assert.equal(got.status, 200);
@@ -60,6 +63,8 @@ describe('f652 (1)–(3) the file travels with the request, and only to who may 
     const f = made.request.files[0];
     const got = await W.restricted.raw(`/api/intake/${made.request.id}/files/${f.id}`);
     assert.equal(got.status, 404);
+    const inStream = await W.novalues.raw(`/api/intake/${made.request.id}/files/${f.id}`);
+    assert.equal(inStream.status, 404, 'nor an editor in its stream it was not handed to (owner, 2 Dec 2026)');
     const stranger = await W.unrestricted.raw(`/api/intake/${made.request.id}/files/IKF-nothing`);
     assert.equal(stranger.status, 404, 'and a file id that is not this request\'s is not found');
   });

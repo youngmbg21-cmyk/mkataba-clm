@@ -24605,3 +24605,16 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (4): the Requests page matched papers before the company's library had loaded, so Raw Material Supply was missing from "Paper that fits" and requests were filed in no stream; the list and the form wait for it.
 - Fixed (5, owner's pick "Sign in first"): the tracking link was a page anybody holding the address could read; it now opens the request in HaTi behind sign-in (`#request=`, `intakeLinkGo`); the public page is gone.
 - Fixed (older reds on main): brain words for four request steps, both books; the two-step words written the house way; a server sentence's quoting (f904); two checks re-pointed to code that had moved (f1091, f1363).
+
+## USER TESTING, 2 DEC 2026 — SECOND REQUEST ROUND (f1415)
+- Fixed (U1, serious): "SEK 1.2M a year" became "monthly lease charge of SEK 1 200 000", twelve times too much; a figure said for one period never answers a box asked for another, on both Jambo fill routes, and Jambo is told so (`amountPeriodClash`, `AI_PERIOD_RULE`). Nothing is divided or multiplied.
+- Fixed (U2, serious): Pallet Pool was offered for a raw material ask; Jambo is now offered only the papers that fit the words (drafting reader and the one-press fill), the company material words are known (sand, silica, quicklime…), and a company standard counts only for the same kind of agreement.
+- Fixed (U3, serious): "No paper fits" looped back to itself; Start from one of our papers opens New agreement on Our paper, with the request's words and link carried.
+- Fixed (U4, serious; owner's ruling "Asker, handler, admins"): editors read colleagues' requests; now only the asker, whoever holds it and the admins see one, on every route (`intakeMaySee`). Handbook updated: admins are told and share requests out.
+- Fixed (U5, serious): Word and PDF downloads went out before Jambo's read because they asked a different "read" than Share; one reading now (`readGateOwed` in `readGateAsk`, the read run when owed).
+- Fixed (U6): Share stayed grey after the read until a refresh; the paper's line is drawn again when the read lands.
+- Fixed (U7): how much (with its period, never turned yearly), response time (days as hours) and what is supplied are read off the words.
+- Fixed (U8): Fill in suggested a deal's own facts from other contracts (material, volume, price, names, dates) and called filled rows "owed"; both stopped (`BLANK_USUAL_NEVER`).
+- Fixed (U9): Start from one of our papers opened the wrong tab and lost the typed words when switching tabs.
+- Fixed (U10): the request's Sent step stayed unticked after the draft went to the person who asked.
+- Fixed (beyond the request): the other company's name said twice is one name; an approval asked only because no exchange rate is on file says so, on the road to signing and on Approvals, with where an admin adds the rate.

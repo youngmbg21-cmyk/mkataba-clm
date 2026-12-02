@@ -231,8 +231,14 @@ async function draftRead(given){
     /* A CALLER MAY NAME THE LIST; otherwise it is read HERE, at the press.
        The door passes nothing, deliberately — see the note above. */
     if(!given && typeof tplLibReady==='function') await tplLibReady();
-    const cands=given||draftCandidates();
-    if(!cands.length){ draftSay(out, i18t('wz_no_templates_role')); return; }
+    const all=given||draftCandidates();
+    if(!all.length){ draftSay(out, i18t('wz_no_templates_role')); return; }
+    /* HE CHOOSES ONLY AMONG THE CLOSEST BY THE WORDS (user testing, 2 Dec 2026: "Raw material supply…" got Pallet Pool
+       Rental twice): where the words name a paper, only the papers that share the most of them go to Jambo — the same
+       narrowing as the New agreement sheet's (naJamboFill) */
+    const scoreOf=c=>(typeof window.caDraftScore==='function')?window.caDraftScore(sentence,c):0;
+    const topN=Math.max(0,...all.map(scoreOf));
+    const cands=topN>0?all.filter(c=>scoreOf(c)===topN):all;
     const r=await api('ai/draft','POST',{ sentence, candidates:cands.map(c=>({ id:c.id, name:c.name, blurb:c.blurb, fields:c.fields, kind:c.kind })) });
     const pick=cands.find(c=>c.id===(r&&r.templateId));
     if(!pick){ draftNothingFits(out, sentence, String((r&&r.why)||''), String((r&&r.closestName)||'')); return; }
@@ -250,7 +256,7 @@ async function draftRead(given){
       const opts=Array.isArray(f.opts)?f.opts.map(o=>(o&&typeof o==='object')?String(o.v):String(o)):null;
       const bad=(opts&&opts.length&&!opts.includes(v))||(f.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))||((f.type==='number'||f.type==='num')&&!/^-?\d+(?:\.\d+)?$/.test(v));   // templates say 'num'
       if(bad){ left.push({ box:String(f.label||f.key), v }); delete prefill[f.key]; } }
-    draftOffer(pick, prefill, String((r&&r.why)||''), cands, left);
+    draftOffer(pick, prefill, String((r&&r.why)||''), all, left);
   }catch(e){
     /* A refusal SAYS which — no key, a provider that said no, a rate limit —
        where the reader is looking, and leaves the sentence they typed alone. */
@@ -495,6 +501,41 @@ function draftWordsRead(sentence){
      of the eleven Incoterms rules, with the place after it where one is named ("DAP Stockholm", "FCA Mombasa port") */
   m = new RegExp('\\b' + DRAFT_INCOTERM_RE + '\\b(?:\\s+(?:incoterms?(?:\\s*20\\d\\d)?\\s*,?\\s*)?([A-ZÅÄÖ][A-Za-zÅÄÖåäö\\-]+(?:\\s+[A-ZÅÄÖ][A-Za-zÅÄÖåäö\\-]+)?))?').exec(s);
   if (m){ const term = (m[1] + (m[2] ? ' ' + m[2] : '')).trim(); add('delivery', term, m[0], { deliveryTerm: term, incoterm: m[1] }); }
+  /* HOW MUCH, AND FOR HOW LONG (user testing, 2 Dec 2026: "500 tonnes of silica sand per month" — neither the volume nor
+     the sand was picked up): the amount, its unit and its period as said. A paper's tonnes-a-year box takes it only
+     when it was said a year; a monthly figure is shown, never multiplied into a yearly one (the server's
+     AI_PERIOD_RULE, the same rule for Jambo) */
+  const UNIT = '(tonnes?|tons?|metric\\s+tonnes?|mt|kg|kilos?|litres?|liters?|units?|pieces?|pcs|bags?|pallets?|containers?|trucks?|loads?|cartons?|bottles?)';
+  const PER = '(?:\\s*(per\\s+(?:year|annum|month|week|day)|a\\s+(?:year|month|week|day)|each\\s+(?:year|month|week)|yearly|annually|monthly|weekly|daily|p\\.?\\s?a\\.?|om\\s+året|per\\s+(?:år|månad|vecka)|i\\s+månaden))?';
+  m = new RegExp('\\b(' + DRAFT_AMOUNT_RE + ')\\s*' + UNIT + '\\b' + PER, 'i').exec(s);
+  let qtyAt = null;
+  if (m){
+    const n = draftAmountNum(m[1], ''), per = String(m[3] || '').toLowerCase();
+    if (n > 0){
+      const year = /year|annum|annual|p\.?\s?a|året|år/.test(per);
+      const what = m[0].trim();
+      add('volume', what, what, Object.assign({ quantity: what }, year && /^(?:metric\s+)?(?:tonnes?|tons?|mt)$/i.test(m[2]) ? { volume: String(n) } : {}));
+      qtyAt = { start: m.index, end: m.index + m[0].length - (m[3] ? m[3].length : 0), per: !!m[3], n, tonnes: /^(?:metric\s+)?(?:tonnes?|tons?|mt)$/i.test(m[2]) };
+    }
+  }
+  /* THE RESPONSE TIME: "response time 24 hours", "respond within 4 hours", "response within 2 days" — in hours */
+  m = /\b(?:respon(?:se|d|ds|ding)(?:\s+time)?|call[\s-]?out|on[\s-]?site\s+within|svarstid)\s*(?:of|is|:|=|-|within|in|inom)?\s*(?:within\s+)?(\d{1,3})\s*(hours?|hrs?|h|days?|timmar|dagar)\b/i.exec(s);
+  if (m){ const n = Number(m[1]) * (/^(?:day|dag)/i.test(m[2]) ? 24 : 1);
+    if (n > 0) add('response', i18tn('na_rd_hours', n, { n }), m[0], { respHrs: String(n), responseHours: String(n) }); }
+  /* WHAT IS BOUGHT, RIGHT AFTER ITS AMOUNT: "500 tonnes of silica sand" — the strongest saying of it */
+  if (qtyAt){
+    const after = s.slice(qtyAt.end).match(/^\s+(?:of\s+)?([A-Za-zÅÄÖåäö][A-Za-zÅÄÖåäö-]*(?:\s+[a-zåäö][a-zåäö-]*){0,3}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b|\bover\b|\bper\b|\ba\s+(?:year|month|week|day)\b|\beach\b|\bevery\b|\bmonthly\b|\byearly\b|\bannually\b|\bweekly\b|\bdaily\b))/);
+    const what = after ? after[1].trim() : '';
+    if (what && what.length >= 3 && !/^(?:per|a|an|the|each|every|monthly|yearly|annually|weekly|daily)$/i.test(what)){
+      add('product', what, after[0].trim(), { packType: what, product: what, material: what, goods: what });
+      /* the period said after the goods ("500 tonnes of silica sand per month") is the amount's period */
+      const v = out.find(f => f.k === 'volume'), tail = s.slice(qtyAt.end + after[0].length);
+      const pm = v && !qtyAt.per ? new RegExp('^' + PER).exec(tail) : null;
+      if (pm && pm[1]){ const span = s.slice(qtyAt.start, qtyAt.end + after[0].length + pm[0].length).trim();
+        v.say = (v.say + ' ' + pm[0].trim()).trim(); v.quote = span; v.put = { quantity: v.say };
+        if (/year|annum|annual|p\.?\s?a|året|år/i.test(pm[1]) && qtyAt.tonnes) v.put.volume = String(qtyAt.n); }
+    }
+  }
   /* WHAT IS SUPPLIED: "the supply of corrugated cartons", "supplying PET preforms" — the words up to the next comma,
      to whichever of the papers' own boxes names it (packaging, product, material, equipment) */
   m = /\b(?:supply|supplying|deliver(?:y|ing)|provision)\s+of\s+([A-Za-zÅÄÖåäö0-9][^,.;:()\n]{2,60}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b))/i.exec(s);
@@ -507,6 +548,8 @@ function draftWordsRead(sentence){
     const PATS = [
       /\b(?:materials?|products?|goods|commodity|item|items)\s*(?::|=|-|\bis\b|\bare\b|\bwill be\b)\s*([A-Za-zÅÄÖåäö][^,.;:()\n]{2,50}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bwith\b|\bworth\b))/i,
       /\b(?:supplying|supplies|supply|deliver(?:s|ing)?|sell(?:s|ing)?|buy(?:ing)?|purchas(?:e|ing))\s+(?:us\s+|to\s+us\s+)?(?:with\s+)?(?:\d[\d.,]*\s*(?:tonnes?|tons?|kg|kilos?|litres?|liters?|units?|bags?|pallets?|containers?)\s+(?:of\s+)?)?([A-Za-zÅÄÖåäö][^,.;:()\n]{2,50}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bevery\b|\beach\b|\bmonthly\b|\bstarting\b|\buntil\b|\bagreement\b))/i,
+      /* "we need quicklime for the kilns", "we require 3 forklifts": what is needed, never what it is for */
+      /\b(?:need|needs|require|requires|order|orders|ordering)\s+(?:some\s+|more\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,2}?)(?=\s*(?:[,.;:()\n]|$|\bfor\b|\bfrom\b|\bat\b|\bto\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
       /\bfor\s+(?:the\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,3})(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
     ];
     for (const re of PATS){

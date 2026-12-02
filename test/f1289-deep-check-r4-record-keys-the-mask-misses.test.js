@@ -37,6 +37,9 @@ test('a request\'s stated value does not reach an editor without money', async (
   const made = await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Coast listing', need: 'A supply deal', counterparty: 'Naivas',
     folder: 'sales', answers: { party: 'Naivas Supermarkets', value: '91000000' } } });
   assert.ok(made && (made.id || made.request), 'control: request filed ' + JSON.stringify(made).slice(0, 160));
+  /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): the editor sees it once it is handed to them */
+  const rq = made.request || made;
+  await W.admin.json('/api/intake/' + rq.id, { method: 'PATCH', body: { status: rq.status, assignee: W.users.novalues.id } });
   const r = await W.novalues.raw('/api/intake');
   assert.match(r.text, /Coast listing/, 'control: they see the request');
   assert.ok(!/91000000/.test(r.text), 'the request\'s stated value reached them');

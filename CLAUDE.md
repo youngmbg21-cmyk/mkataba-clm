@@ -271,7 +271,7 @@ Built on every page by its own `…Five` (`pd2CardFiveHtml`, `rlFiveHead`, `hbRd
 ## THE SAP BENCHMARK, BATCH 1 — THE LISTS
 - `.sap-page`: page head ONE white card (`.ph-card`, `.ph-top`, `.ph-foot`). `hatiSearch` (GET /api/hati-search, tool `search_hati`): walls at search time (folderScopeFor, cnOut, `tplVisibleTo`).
 ## THE SAP BENCHMARK, BATCH 2 — THE LIBRARY PAGES
-- REQUESTS (`ikTabViews`, `iknStateOf`, `ikBase`); attachments `IK_FILES_MAX` 3 × 5 MB (`intake_files`). Fit WITHOUT AI (`ikFitOf`). L+S: chips + Asked by (`_iknBy`, `iknAskers`); one table, no row buttons (`iknRowHtml`, `iknBadgeHtml`, `iknStepsHtml`); `iknAdvQuestion`, `iknAdvAbout`; panel no cards (`iknPanelLs`); `iknHandOn`.
+- REQUESTS (`ikTabViews`, `iknStateOf`, `ikBase`); SEEN BY ASKER, HOLDER, ADMINS (owner, 2 Dec 2026; `intakeMaySee`): admins share them out; attachments `IK_FILES_MAX` 3 × 5 MB (`intake_files`). Fit WITHOUT AI (`ikFitOf`). L+S: chips + Asked by (`_iknBy`, `iknAskers`); one table, no row buttons (`iknRowHtml`, `iknBadgeHtml`, `iknStepsHtml`); `iknAdvQuestion`, `iknAdvAbout`; panel no cards (`iknPanelLs`); `iknHandOn`.
 - IMPORT (`migTabViews`): row CHOOSES (`migPickSet`); `migFormOf`, writer `migFileIt` → `applyReviewedMeta`; `migCheckOpen`. Looks UNSIGNED → parked (`migLooksUnsigned`), never sealed. `migNlFigsHtml`, `migSureOf`, `MIGN_FIG_TONE`.
 - THE CHECK, A CALM TABLE: chips with counts; Fact · What HaTi will file · where read · Status (`migCkTableHtml`, `migCkFacts`, `migDocHtml`); owed facts answered IN the row (`migCkPartyCands`, `data-mig-renews`), Keep for the sitting (`_migKept`); presses via `[data-mig-f]`; panel `migCheckSideHtml`, `migCkPaint`.
 ## THE SAP BENCHMARK, BATCH 3 — THE CONTRACT ROOM

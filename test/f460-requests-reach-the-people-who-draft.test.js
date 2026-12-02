@@ -36,10 +36,12 @@ describe('f460 (1) the people who draft are told a request was raised', () => {
     mail.reset();
     await W.unrestricted.json('/api/intake', { method: 'POST', body: {
       title: 'Cold store agreement', need: 'We need space for the new line.', folder: FOLDER_B } });
-    await settle(() => newMails().length >= 2);
+    await settle(() => newMails().length >= 1);
     const to = newMails().map(m => m.to).sort();
     assert.ok(to.includes('admin@example.co.ke'), 'the admin is told');
-    assert.ok(to.includes('novalues@example.co.ke'), 'an editor whose streams include it is told');
+    /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): an admin shares a new request out, so an
+       editor is not mailed a colleague's words */
+    assert.ok(!to.includes('novalues@example.co.ke'), 'an editor is not told of a colleague\'s request');
     assert.ok(!to.includes(ASKER), 'nobody is told about their own act');
     assert.ok(!to.includes('restricted@example.co.ke'), 'a colleague who cannot see that stream is not told');
     assert.equal(to.length, new Set(to).size, 'one mail each');
@@ -48,12 +50,12 @@ describe('f460 (1) the people who draft are told a request was raised', () => {
     assert.match(m.text, /space for the new line/, 'it carries what they need');
   });
   test('1b a colleague who switched these mails off is not written to', async () => {
-    await W.novalues.json('/api/me/prefs', { method: 'PUT', body: { notifyIntake: false } });
+    await W.admin.json('/api/me/prefs', { method: 'PUT', body: { notifyIntake: false } });
     mail.reset();
     await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'Haulage', need: 'Trucks.' } });
-    await settle(() => newMails().length >= 1);
-    assert.ok(!newMails().some(m => m.to === 'novalues@example.co.ke'));
-    await W.novalues.json('/api/me/prefs', { method: 'PUT', body: { notifyIntake: true } });
+    await settle(() => newMails().length >= 1, 800);
+    assert.ok(!newMails().some(m => m.to === 'admin@example.co.ke'));
+    await W.admin.json('/api/me/prefs', { method: 'PUT', body: { notifyIntake: true } });
   });
 });
 

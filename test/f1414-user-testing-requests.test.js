@@ -32,9 +32,13 @@ describe('f1414 1 an unfiled request is not every editor\'s', () => {
     assert.equal((await W.restricted.raw('/api/intake/' + mine.id, { method: 'PATCH', body: { status: 'accepted' } })).status, 404);
     assert.equal((await W.restricted.raw('/api/intake/' + mine.id + '/ask', { method: 'POST', body: { question: 'Which depot?' } })).status, 404);
   });
-  test('whoever sees the whole workspace does, and picks it up', async () => {
+  /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): an editor who sees every stream no longer
+     reads a colleague's request; an admin does and shares it out */
+  test('an admin sees it and shares it out; an editor seeing every stream does not', async () => {
+    const A = (await W.admin.json('/api/intake')).requests.map(r => r.id);
+    assert.ok(A.includes(mine.id) && A.includes(theirs.id));
     const L = (await W.unrestricted.json('/api/intake')).requests.map(r => r.id);
-    assert.ok(L.includes(mine.id) && L.includes(theirs.id));
+    assert.ok(!L.includes(mine.id) && !L.includes(theirs.id));
   });
   test('one rule, every route', () => {
     const S = R('server/server.js');

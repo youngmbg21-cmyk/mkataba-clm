@@ -82,15 +82,20 @@ describe('F220 — the front door, against a real server', () => {
     assert.equal(out.request.status, 'withdrawn');
   });
 
-  test('the requester sees their own and nobody else\'s; an editor sees the queue', async () => {
+  /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): the queue is an admin's to share out; an
+     Editor sees their own requests and those handed to them, never a colleague's words */
+  test('the requester sees their own and nobody else\'s; an admin sees the queue', async () => {
     await W.restricted.json('/api/intake', { method: 'POST', body: {
       title: 'Somebody else\'s ask', need: 'Not the viewer\'s business.', folder: FOLDER_A } });
     const asViewer = await viewer.json('/api/intake');
     assert.ok(asViewer.requests.every(x => x.by.id === viewerId),
       'a viewer sees exactly what they asked for');
+    const asAdmin = await W.admin.json('/api/intake');
+    assert.ok(asAdmin.requests.some(x => /packaging supplier/i.test(x.title)),
+      'an admin sees the queue — that is what they share out');
     const asEditor = await W.unrestricted.json('/api/intake');
-    assert.ok(asEditor.requests.some(x => /packaging supplier/i.test(x.title)),
-      'an editor sees the queue — that is what they act on');
+    assert.ok(!asEditor.requests.some(x => /packaging supplier/i.test(x.title)),
+      'an editor does not see a colleague\'s request that was not handed to them');
   });
 
   test('scope is scope, in both directions', async () => {
@@ -104,9 +109,11 @@ describe('F220 — the front door, against a real server', () => {
     assert.equal(intoHidden.status, 403, 'and cannot file one INTO such a stream either');
   });
 
-  test('an editor turns a request into a draft, and the request points at it', async () => {
-    const q = await W.unrestricted.json('/api/intake');
+  test('an editor it is handed to turns it into a draft, and the request points at it', async () => {
+    const q = await W.admin.json('/api/intake');
     const req = q.requests.find(x => /packaging supplier/i.test(x.title));
+    /* the admin hands it on (owner's ruling, 2 Dec 2026); then it is the editor's to see and act on */
+    await W.admin.json('/api/intake/' + req.id, { method: 'PATCH', body: { status: req.status, assignee: W.users.unrestricted.id } });
     // the client creates the contract through the ordinary path; this is the link
     const done = await W.unrestricted.json('/api/intake/' + req.id, { method: 'PATCH', body: {
       status: 'done', contractId: 'MK-A1' } });
@@ -121,7 +128,7 @@ describe('F220 — the front door, against a real server', () => {
   test('a declined request carries the reason back to the person who asked', async () => {
     const r = await viewer.json('/api/intake', { method: 'POST', body: {
       title: 'Sponsorship deal', need: 'For the football club.' } });
-    await W.unrestricted.json('/api/intake/' + r.request.id, { method: 'PATCH', body: {
+    await W.admin.json('/api/intake/' + r.request.id, { method: 'PATCH', body: {
       status: 'declined', note: 'We are not doing sponsorships this year — ask Finance.' } });
     const seen = (await viewer.json('/api/intake')).requests.find(x => x.id === r.request.id);
     assert.equal(seen.status, 'declined');

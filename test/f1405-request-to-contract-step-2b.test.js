@@ -51,7 +51,8 @@ describe('f1405 bug 6 the request stays attached through the Builder', () => {
     W.F.intakeBuildDone(); assert.equal(W.F.ikBuildRead(), null);
   });
   test('the no-fit way starts it, the Builder binds it, Draft a contract from it drafts from the request', () => {
-    assert.match(IK, /closeModal\(\);\n\s*intakeBuildStart\(r\.id\);/);
+    assert.match(IK, /closeModal\(\);\n\s*intakeNoFitOpen\(r, asked, w, got\);/);
+    assert.match(IK, /if\(w\.ours\) return intakeOpenHeld\(r, \(\)=>openNewAgreement\(base\)\);\n\s*intakeBuildStart\(r\.id\);/);
     assert.match(R('js/views/newstandard.js'), /if \(typeof window\.intakeBuildBind === 'function'\) window\.intakeBuildBind\(tid\);/);
     assert.match(R('js/views/templatebuilder.js'), /const rid = \(typeof window\.intakeBuildingFor === 'function'\) \? window\.intakeBuildingFor\(tid\) : null;\n\s*if \(rid && typeof window\.intakeDraft === 'function'\)\{ closeModal\(\); return window\.intakeDraft\(rid, \{ kind: 'lib', id: tid,/);
     assert.match(IK, /const fit=\(over&&over\.id\)\?Object\.assign\(\{ strong:true \}, over\):ikFitOf\(r\);/);

@@ -30,10 +30,15 @@ const readGateOk = st => !st || !st.gate || st.state === 'ok' || st.state === 'r
 const readGateSay = st => i18t(st && st.state === 'stale' ? 'srv_rg_stale' : st && st.state === 'unknown' ? 'rg_unknown' : 'srv_rg_first');
 /* THE ONE ASK BEFORE A DOOR: true where it may open; otherwise the sheet that says why, with Read now (and, where Jambo
    cannot read, Send anyway… with a reason), and false */
+/* ONE ANSWER TO "HAS JAMBO READ IT?" (user testing, 2 Dec 2026: "PDF and Word downloads work before Jambo's read, even
+   though Share is locked"): Share stands grey while the new contract's own read is owed (contractReadOwed), so every
+   door this asks for holds then too — never one door shut and the next one open on the same contract */
+const readGateOwed = c => { try { return !!(c && typeof window.contractReadOwed === 'function' && window.contractReadOwed((typeof getContract === 'function' && getContract(c.id)) || c)); } catch (_){ return false; } };
 async function readGateAsk(c){
   const st = await readGateState(c, { fresh: true });
-  if (readGateOk(st)) return true;
-  readGateSheet(c, st);
+  const owed = readGateOwed(c);
+  if (readGateOk(st) && !owed) return true;
+  readGateSheet(c, readGateOk(st) ? { state: 'none', gate: true } : st);
   return false;
 }
 function readGateSheet(c, st){
@@ -62,7 +67,14 @@ function readGateSheet(c, st){
    changed (and the filled-in answers), stamped on the version the server holds */
 async function readGateRead(c){
   const st = await readGateState(c, { fresh: true });
-  if (readGateOk(st)) return true;
+  if (readGateOk(st)){
+    if (!readGateOwed(c)) return true;
+    /* the server has its stamp but the contract's own read is still owed: that read, the one Share waits for */
+    try { if (typeof readOnce === 'function') await readOnce(c); } catch (e){ toast(i18t('rg_failed', { why: (e && e.message) || '' }), 'err'); return false; }
+    if (readGateOwed(c)){ toast(readGateSay({ state: 'none' }), 'warn'); return false; }
+    try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(c.id, true); } catch (_){}
+    return true;
+  }
   try {
     if (st.state === 'none' || !(st.changed && st.changed.length) && !st.fillsChanged){
       if (typeof readOnce === 'function') await readOnce(c, { again: st.state === 'stale' });
@@ -76,6 +88,7 @@ async function readGateRead(c){
   readGateForget(c.id);
   const after = await readGateState(c, { fresh: true });
   if (!readGateOk(after)){ toast(readGateSay(after), 'warn'); return false; }
+  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(c.id, true); } catch (_){}
   return true;
 }
 /* JAMBO READS AGAIN BY HIMSELF, ONLY WHAT CHANGED (owner, 2 Dec 2026: "re-read only the paragraphs that changed … waits
@@ -107,5 +120,5 @@ async function readAutoRun(id){
   try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(id, true); } catch (_){}
   return true;
 }
-const READ_GATE_API = { READ_AUTO_IDLE_MS, readAutoSoon, readAutoRun, READ_GATE_KEEP_MS, readGateOn, readGateForget, readGateState, readGateOk, readGateSay, readGateAsk, readGateSheet, readGateRead };
+const READ_GATE_API = { readGateOwed, READ_AUTO_IDLE_MS, readAutoSoon, readAutoRun, READ_GATE_KEEP_MS, readGateOn, readGateForget, readGateState, readGateOk, readGateSay, readGateAsk, readGateSheet, readGateRead };
 if (typeof window !== 'undefined') Object.assign(window, READ_GATE_API);
