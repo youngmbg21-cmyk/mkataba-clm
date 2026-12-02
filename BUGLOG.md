@@ -24528,3 +24528,9 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (found on the way): two boxes from Round 3 had no hint words (turnaround days, the answer to the asker); they have.
 - Left alone: the Warehousing template's "$" is in the owner's own template, not HaTi's code — edit it in the Builder.
 - Left alone: copying an existing share link is not gated; that link only exists after a gated share.
+
+## 2 Dec 2026 — Request to contract, Step 2 round A (priorities 1–3; f1404)
+- Owner's decisions (flow approved): no Requester role; a published template without a signature block is BLOCKED (to build in round F); the requester's link lasts 7 days; "Save as a template" offered after signing for a contract built from nothing; Jambo reads every contract by himself; the "From a request" picker the Stripe way (round D).
+- Fixed (bug 1): a template's party blanks ("Counterparty", "Warehouse Operator Legal Name", "Depositor Legal Name") stayed empty; the other company's name and ours fill them by the side of the money on the record (`tplPartyFact`), never guessed when no side is set; each filled blank says where it came from — the asker's request or the form (`form.from`, `pd2FilledFrom`, `pd2FilledFromSay`).
+- Fixed (bug 2): a new round on the same link and handing the paper out to be signed elsewhere went without Jambo's read; both wait now, on the server (PUT /api/shares/:token/payload, POST …/handover hand/send) and the browser (`reshareToLastRecipient`, `openHandoverWindow`).
+- Built (owner, reverses 27 Nov "read on a press" and 1 Dec "opens on Plan"): Jambo reads a new contract as it arrives (`READ_ON_ARRIVAL` in `contractArrived`), and a saved change a minute after typing stops, only the changed paragraphs (`readAutoSoon`/`readAutoRun`); Read again reads at once, "Read again with a plan" opens the Plan tab; the Plan tab is never first. Handbook rewritten (Upload, Plan the read).
