@@ -2092,6 +2092,14 @@ function sayClauseByName(c, name){
   const hits = L.filter(x => x && x.clauseId && words.every(w => head(x).includes(w)));
   return hits.length === 1 ? hits[0] : (hits.find(x => head(x).replace(/^[\s\d.()]+/, '').trim() === name) || null);
 }
+/* A NUMBER ON A LINE OF ITS OWN ("3.2 Maintenance and Repairs.") is a title; the change is to the wording under it — the
+   next clause, when that one carries no number of its own */
+function sayWordingOf(c, cl){
+  if (!cl || !cl.num || String(cl.text || '').replace(/\s+/g, ' ').trim().length > 90) return cl;
+  let L = []; try { L = typeof negoClauseList === 'function' ? negoClauseList(c) : []; } catch (_){ L = []; }
+  const i = L.findIndex(x => x && String(x.clauseId) === String(cl.clauseId)), nx = i >= 0 ? L[i + 1] : null;
+  return (nx && nx.clauseId && !nx.num && !nx.headingText) ? nx : cl;
+}
 function sayContractHere(){
   /* the contract on Home's paper (as the links line reads it, components.js jamboWayCid), else the one held open */
   try { const pc = (typeof window.pdOnPaper === 'function' && window.pdOnPaper() && typeof window.pdContract === 'function') ? window.pdContract() : null;
@@ -2119,6 +2127,7 @@ function jamboSayGo(q){
   let cl = null;
   try { cl = s.refs.length ? negoClauseByRef(c, s.refs[0], { init: true }) : sayClauseByName(c, s.name); } catch (_){ cl = null; }
   if (!cl || !cl.clauseId) return say(s.refs.length ? 'say_no_clause' : 'say_no_name', { ref: s.refs[0] || '', name: s.name });
+  cl = sayWordingOf(c, cl);
   openRedlineWorkbench(c.id, { from: 'say', land: { clauseId: String(cl.clauseId), say: s.q } });
   return true;
 }
@@ -5069,7 +5078,7 @@ function caHomeRun(q, a){
 Object.assign(window, { CA_GO_LEAD, CA_AND_JOIN, CA_AND_TAIL, CA_AND_PLACES, CA_AND_WORDS, CA_AND_NARROWS, CA_AND_SAY_MAX, caAndPlaceAt, caNarrowOf, caSayCut, caReadPlaceAnd, caReadGoPlace,
   caRefCanon, caRefNum, CA_FIND_PICKS, CA_FIND_TERMS_MAX, CA_FIND_NOUN, CA_FIND_MANY, CA_FIND_LEAD, CA_FIND_SKIP, caBookIndex, caFindTerms, caContractOf, CA_CONTRACT_ACTS, caContractActOf, CA_CONTRACT_FRAME, CA_CONTRACT_ASKS, CA_CONTRACT_BRING,
   caReadContract, caReadNarrowOnly, caUnderstand, caLeavesFor, caUnderstandSay, caGoNarrowed, caMapNarrow, caNarrowSay, caBriefKept, caBriefOpen, caPickCardHtml, caPickPress, caHomeRun });
-Object.assign(window, { JB_PAGE_PLACES, JB_DRAFT_NOT, jamboDraftAsk, jamboDraftGo, SAY_NUM_RE, SAY_NAME_RE, SAY_ALL_RE, sayEditOf, sayClauseByName, jamboSayGo, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
+Object.assign(window, { JB_PAGE_PLACES, JB_DRAFT_NOT, jamboDraftAsk, jamboDraftGo, SAY_NUM_RE, SAY_NAME_RE, SAY_ALL_RE, sayEditOf, sayClauseByName, sayWordingOf, jamboSayGo, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
   caEchoHtml, caPlaceGo, CA_TRAIL_MAX, caPlaceNow, caTrailPush, caTrailSeen, caTrailTop, caTrailLabel, caTrailBack, caBackRowHtml, caHomeFace, caHomeWall, caRoomTab, CA_GO, caGoSay, caGo, caGoRepaint,
   caPlaceRows, caPlaceRun, CA_CARD_WORDS, caIsCardWord, caTakesWords, caHandHome, caAskAnywhere, CA_SL_MAX, CA_SL_TALL, caSlRead, caSlPaint, caSlClose, caSlTake, caGoCardHtml, caGoPress, CA_CHIPS, CA_CHIPS_WALL, CA_CHIP_WALL_WORD, caChipLead });
 /* ANSWER WHERE YOU STAND (the imports trial): published after its definitions */

@@ -109,3 +109,26 @@ test('6 the words, in both books', () => {
     'ce_say_undone', 'say_which', 'say_no_contract', 'say_viewer', 'say_signed', 'say_no_clause', 'say_no_name', 'say_narrow'])
     assert.equal((I18.match(new RegExp('\\n\\s+' + k + ':', 'g')) || []).length, 2, k + ' in both books');
 });
+
+/* 7 · FOUND ON THE OWNER'S LEASE (2 Dec 2026: "change clause 3.2" said "This contract has no clause 3.2"): the Articles were
+   the headings ("ARTICLE III: …", no digit), so the shared lookup read no number, and 3.2 lived inside Article III's
+   words. negoClauseByRef now reads "Article/Section N" (Roman too) and a paragraph that opens with the number — the
+   lookup every door shares (the Clauses tab's Start redlining, "Open 8.3", the Playbook's "Amend Section N", say it). */
+test('7 a lease numbered by Articles: 3.2 is found, 3.1 never takes 3.12, a title line opens its wording', () => {
+  const { buildWorld, supplyContract } = require('./world');
+  const w = buildWorld({ playbook: true, negotiationView: true, contractView: true }).win;
+  const mk = h => `${h('ARTICLE II: RENT')}<p>2.1 Base Rent.</p><p>Tenant pays rent.</p>${h('ARTICLE III: USE OF PREMISES AND MAINTENANCE')}<p>3.12 Signs.</p><p>No signs.</p><p>3.1 Permitted Use.</p><p>Retail only.</p><p>3.2 Maintenance and Repairs.</p><p>Tenant keeps the interior clean.</p>${h('ARTICLE IV: INSURANCE')}<p>4.1 Tenant Insurance.</p><p>Insure.</p>`;
+  const heads = supplyContract({ id: 'MK-469', redlineText: mk(t => `<h2>${t}</h2>`) });
+  const g = (c, r) => { const x = w.negoClauseByRef(c, r, { init: true }); return x ? String(x.headingText || x.text).slice(0, 18) : null; };
+  assert.equal(g(heads, '3.2'), 'ARTICLE III: USE O'); assert.equal(g(heads, '3'), 'ARTICLE III: USE O');
+  assert.equal(g(heads, '4'), 'ARTICLE IV: INSURA'); assert.equal(g(heads, '5'), null);
+  const paras = supplyContract({ id: 'MK-470', redlineText: mk(t => `<p>${t}</p>`) });
+  assert.equal(g(paras, '3.1'), '3.1 Permitted Use.'); assert.equal(g(paras, '3.12'), '3.12 Signs.');
+  assert.equal(g(paras, '3'), 'ARTICLE III: USE O');
+  assert.equal(w.negoRomanNum('III'), 3); assert.equal(w.negoRomanNum('IX'), 9); assert.equal(w.negoRomanNum('abc'), 0);
+  /* the title line "3.2 Maintenance and Repairs." opens the wording under it */
+  const cl = w.negoClauseByRef(paras, '3.2', { init: true });
+  const wordingOf = new Function('negoClauseList', fnOf(CA, 'sayWordingOf') + '; return sayWordingOf;')(c => w.negoClauseList(c));
+  assert.equal(wordingOf(paras, cl).text, 'Tenant keeps the interior clean.');
+  assert.match(fnOf(CA, 'jamboSayGo'), /cl = sayWordingOf\(c, cl\);/);
+});
