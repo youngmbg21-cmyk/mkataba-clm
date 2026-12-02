@@ -153,6 +153,7 @@ function tbTouch() {
   const first = !_tb.dirty;
   _tb.dirty = true;
   _tb.restoredAt = null;   /* typing over a restored draft makes it this sitting's */
+  tbAutoSoon();
   if (first) return void tbKeepNow();
   tbKeepCancel();
   _tbKeepTimer = setTimeout(() => { _tbKeepTimer = null; if (!_tb) return; tbKeepNow(); tbPatchDirty(); }, TB_DRAFT_MS);
@@ -505,6 +506,7 @@ function tbAddBlock(type, content) {
   if (type === 'branding' && _tb.blocks.some(b => b.blockType === 'branding')) { toast(i18t('tb_already_header'), 'err'); return null; }
   const b = { blockType: type, content: content != null ? content : (type === 'signature_block' ? 'Company' : ''), _k: ++_tb.seq };
   _tb.blocks.push(b);
+  if (b.content) tbMarkersAdopt();
   tbTouch();
   return b;
 }
@@ -1398,6 +1400,7 @@ async function tbAccept(k, idx) {
   a.after = tbBlocksSig();
   const receipt = i18t(tbPaperNo(sec) ? 'tb_pb_applied' : 'tb_pb_applied_un', { n: tbPaperNo(sec), head: sec.head || i18t('tb_untitled') });
   tbTurn(k, { who: 'ai', receipt });
+  tbMarkersAdopt();
   tbPaintPaper(); tbPatchDirty();
   tbBlanksRun(k, a.text);
   const nx = _tb.walk ? tbNextEmpty(k) : null;
@@ -1486,6 +1489,51 @@ function tbReplaceWords(indices, find, repl, asText) {
   }
   return n;
 }
+/* ---- EVERY BLANK JAMBO WRITES HAS ITS FIELD (user testing, 2 Dec 2026: "Publishing failed with about 12 marker without
+   a field errors"): a {{marker}} in wording Jambo wrote (Apply, a library clause, a whole-contract card) becomes a
+   field at once — its name and kind read off the marker, or off the blank he proposed for it — so publishing never
+   stops on a marker HaTi itself put there. "Fix all blanks" does the same for every marker left (one typed by hand);
+   "Not a blank" turns a marker back into plain words. ---- */
+const TB_MARK_RE = /\{\{\s*([a-z0-9_.]+)\s*\}\}/gi;
+const TB_KEY_DATE = /(^|_)(date|day|start|end|expiry|expires|effective|commencement|signed|signing)(_|$)/i;
+const TB_KEY_NUM = /(^|_)(amount|value|fee|fees|price|rate|days|weeks|months|years|qty|quantity|volume|count|percent|pct|cap|limit|sum|total)(_|$)/i;
+const tbMarkerWords = key => { const w = String(key || '').replace(/[._]+/g, ' ').trim(); return w ? w.charAt(0).toUpperCase() + w.slice(1) : ''; };
+function tbMarkerField(key) {
+  const p = (_tb.proposed || []).find(q => q && q.key === key);
+  const type = p ? p.type : TB_KEY_DATE.test(key) ? 'date' : TB_KEY_NUM.test(key) ? 'number' : 'short_text';
+  return { fieldKey: key, label: (p && p.label) || tbMarkerWords(key), section: '', fieldType: type,
+    control: p && p.opts && p.opts.length ? 'guided' : 'free', options: (p && p.opts) || [], required: !!(p && p.required),
+    defaultValue: '', helpText: '', detectionConfidence: 'manual', humanReviewed: true };
+}
+/* the markers the wording carries that no field answers, in paper order (every block, not only sections) */
+function tbMarkersUnfielded() {
+  if (!_tb) return [];
+  const have = new Set((_tb.fields || []).map(f => f.fieldKey)), out = [];
+  (_tb.blocks || []).forEach(b => { String((b && b.content) || '').replace(TB_MARK_RE, (m, k) => { if (!have.has(k) && !out.includes(k)) out.push(k); return m; }); });
+  return out;
+}
+/* a field for each of them; the proposal it answers is put away. Returns how many were made. */
+function tbMarkersAdopt() {
+  const keys = tbMarkersUnfielded(); if (!keys.length) return 0;
+  keys.forEach(k => { _tb.fields.push(tbMarkerField(k)); _tb.proposed = (_tb.proposed || []).filter(q => q.key !== k); });
+  tbTouch();
+  return keys.length;
+}
+function tbFixAllBlanks() {
+  const n = tbMarkersAdopt();
+  tbPaint();
+  toast(n ? i18tn('tb_fix_all_done', n, { n }) : i18t('tb_fix_all_none'), 'ok');
+  return n;
+}
+/* NOT A BLANK: the marker becomes the plain words it stood for, everywhere the wording carries it, and no field is made */
+function tbMarkerToWords(key, words) {
+  const w = String(words || tbMarkerWords(key)).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+  const re = new RegExp('\\{\\{\\s*' + String(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\}\\}', 'g');
+  let n = 0;
+  (_tb.blocks || []).forEach(b => { const was = String(b.content || ''); const now = was.replace(re, () => { n++; return w; }); if (now !== was) b.content = now; });
+  if (n) tbTouch();
+  return n;
+}
 function tbKeepBlank(i) {
   const p = (_tb.proposed || [])[i]; if (!p) return;
   const sec = tbSectionAt(p.k);
@@ -1499,7 +1547,12 @@ function tbKeepBlank(i) {
   _tb.proposed.splice(i, 1);
   tbTouch(); tbPaint();
 }
-function tbDropBlank(i) { (_tb.proposed || []).splice(i, 1); tbPaint(); }
+function tbDropBlank(i) {
+  const p = (_tb.proposed || [])[i]; if (!p) return;
+  /* a proposal for a marker already in the wording ("{{customer}}") leaves plain words behind, never the code */
+  if (!_tb.fields.some(f => f.fieldKey === p.key)) tbMarkerToWords(p.key, p.label);
+  _tb.proposed.splice(i, 1); tbPaint();
+}
 
 
 /* ---- WHAT THE SCREEN DRAWS. Counting is not drawing: every figure below is
@@ -2443,10 +2496,11 @@ function tbBlanksLaneHtml() {
   const notRows = f === 'fields' ? '' : notYet.map(x => {
     const i = tbSections().findIndex(y => y.k === x.sec.k), no = i >= 0 ? tbOutlineNo(x.sec, i) : '';
     return `<tr><td><span class="tb-bl">${esc(x.key)}</span> ${tbBadgeHtml('amber', i18t('tb_bl_notyet'))}<span class="tb-olt-i">${esc((no && no !== '·' ? '§' + no + ' ' : '§ ') + (x.sec.head || '') + ' · ' + x.near)}</span></td>
-      <td class="tb-olt-s"><button type="button" class="ui-btn ui-btn-sm" data-tb-bl-make="${esc(x.key)}">${esc(i18t('tb_bl_make'))}</button></td></tr>`;
+      <td class="tb-olt-s"><span class="tb-blacts"><button type="button" class="ui-btn ui-btn-sm" data-tb-bl-make="${esc(x.key)}">${esc(i18t('tb_bl_make'))}</button><button type="button" class="ui-btn ui-btn-sm" data-tb-bl-not="${esc(x.key)}">${esc(i18t('tb_pb_not_blank'))}</button></span></td></tr>`;
   }).join('');
+  const fixAll = notYet.length ? `<div class="tb-bladd"><button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-tb-fix-all>${esc(i18tn('tb_fix_all', notYet.length, { n: notYet.length }))}</button></div>` : '';
   const table = fieldRows || notRows ? `<table class="tb-olt is-tab"><tbody>${notRows}${fieldRows}</tbody></table>` : '';
-  return `${first}${proposed}${chips || table ? `<p class="tb-small" style="margin-top:0">${esc(i18t('tb_bl_lead'))}</p>` : ''}${chips}${table || (proposed || first ? '' : tbAiHtml(i18t('tb_no_fields')))}
+  return `${first}${proposed}${chips || table ? `<p class="tb-small" style="margin-top:0">${esc(i18t('tb_bl_lead'))}</p>` : ''}${fixAll}${chips}${table || (proposed || first ? '' : tbAiHtml(i18t('tb_no_fields')))}
     <div class="tb-bladd"><button type="button" id="tb-addfield" class="ui-link">+ ${esc(i18t('tb_bl_add_hand'))}</button></div>`;
 }
 function tbScopeHtml() {
@@ -3434,6 +3488,8 @@ function tbWire() {
     if ((b = hit('[data-tb-olf]'))) { tbOlFilter(b.getAttribute('data-tb-olf')); return; }
     if ((b = hit('[data-tb-blf]'))) { _tb.blF = b.getAttribute('data-tb-blf'); tbPaintRail({ keep: true }); return; }
     if ((b = hit('[data-tb-bl-make]'))) { tbFieldModal(null, b.getAttribute('data-tb-bl-make')); return; }
+    if ((b = hit('[data-tb-bl-not]'))) { tbMarkerToWords(b.getAttribute('data-tb-bl-not')); tbPaint(); return; }
+    if (hit('[data-tb-fix-all]')) { tbFixAllBlanks(); return; }
     /* JAMBO'S PANEL (round 21): ‹ Jambo / his tab — his own words, nothing in
        hand; › folds the panel to the edge, its strip opens it again */
     if (hit('[data-tb-jambo]')) { _tb.tab = 'build'; tbFocus(null); return; }
@@ -3741,19 +3797,49 @@ function tbLeave(then) {
     : Promise.resolve(true)).then(ok => { if (ok) go(); });
 }
 
-async function tbSave(quiet) {
+async function tbSave(quiet, o = {}) {
+  const me = _tb; if (!me) return false;
+  /* what is sent, so a change typed while it is on its way is not called saved (it is saved by the next turn) */
+  const sig = tbDraftBase(me.blocks, me.fields);
   try {
-    await api(`templates/${_tb.tid}/versions/${_tb.vid}`, 'PUT', {
-      blocks: _tb.blocks.map((b, i) => tbBlockOut(b, i)),
-      fields: _tb.fields.map((f, i) => ({ ...f, orderIndex: i, humanReviewed: true })),
-    });
+    await api(`templates/${me.tid}/versions/${me.vid}`, 'PUT', {
+      blocks: me.blocks.map((b, i) => tbBlockOut(b, i)),
+      fields: me.fields.map((f, i) => ({ ...f, orderIndex: i, humanReviewed: true })),
+    }, o.auto ? { quiet: true } : undefined);
+    if (_tb !== me) return true;
     /* The version now holds exactly this, so the kept draft is spent: leaving
        it behind would put these same words back on the next open as though
        they were unsaved, and a later one over a colleague's save. */
-    tbDraftSettled();
-    if (!quiet) { toast(i18t('tb_draft_saved')); tbPatchDirty(); }
+    if (tbDraftBase(me.blocks, me.fields) === sig) tbDraftSettled(); else tbAutoSoon();
+    me.autoFail = null;
+    if (!quiet) { toast(i18t('tb_draft_saved')); }
+    tbPatchDirty();
     return true;
-  } catch (e) { toast(e.message, 'err'); return false; }
+  } catch (e) {
+    /* the quiet save says a failure once a sitting and tries again; a pressed Save says it every time */
+    if (!o.auto) toast(e.message, 'err');
+    else if (_tb === me) { if (!me.autoFail) toast(i18t('tb_auto_failed'), 'warn'); me.autoFail = String((e && e.message) || '') || 'failed'; tbAutoSoon(TB_AUTOSAVE_RETRY_MS); }
+    return false;
+  }
+}
+/* ---- THE SERVER KEEPS THE DRAFT TOO, BY ITSELF (user testing, 2 Dec 2026: "Builder drafts must save to the server
+   automatically, not only in this browser"; a save once failed with "could not be reached") ----
+   A few seconds after the last change the version is saved quietly through the ONE save (tbSave, auto). A failure is
+   said ONCE a sitting and tried again; the browser's kept draft stands meanwhile, so nothing typed is lost. */
+const TB_AUTOSAVE_MS = 4000;
+const TB_AUTOSAVE_RETRY_MS = 15000;
+let _tbAutoTimer = null;
+function tbAutoSoon(ms) {
+  if (_tbAutoTimer) clearTimeout(_tbAutoTimer);
+  const me = _tb;
+  _tbAutoTimer = setTimeout(() => { _tbAutoTimer = null; if (_tb === me) tbAutoSave(); }, ms || TB_AUTOSAVE_MS);
+}
+async function tbAutoSave() {
+  const me = _tb;
+  if (!me || !me.dirty || me.saving || !me.tid || !me.vid) return false;
+  if (typeof API_MODE === 'function' && !API_MODE()) return false;
+  me.saving = true;
+  try { return await tbSave(true, { auto: true }); } finally { me.saving = false; }
 }
 
 /* Publish goes THROUGH the Design step — never around it (decision 2 in
@@ -3769,6 +3855,8 @@ function tbPublish() {
   tbPublishAsk(open);
 }
 async function tbPublishGo() {
+  /* no marker HaTi put in the wording stops a publish: each has its field before the save */
+  tbMarkersAdopt();
   if (!await tbSave(true)) return;
   return tbLookAsk();
 }
@@ -4005,7 +4093,9 @@ async function tbPaintBranding() {
 
 /* The readings are published and the screen is not: a check drives tbSections
    and tbCoverage over a block list it wrote itself, with no builder open. */
-Object.assign(window, { tbScopeAll, tbScopeLabel, tbScopeToggle, tbWholeStart, tbWholeAnswer, tbWholeWrite, tbWholeStop, tbWholeApplyAll, tbWholeDiscardAll, tbWholeOneByOne, tbWholePending, tbWholeLaneHtml, TB_WHOLE_Q_MAX, tbOlFilter, tbApplyZoom, tbMoreBtnHtml, tbMoreToggle, tbMoreClose, tbDeleteAsk, tbEverPublished, tbMayDelete, tbLookAsk, tbPublishedLand, tbDesignStepGo, openTemplateBuilder, tbCardWording, TB_BLOCK_META, TB_PB_KEY, TB_ASK_MAX, TB_BLANK_TYPE, TB_RAIL_MIN, TB_CHIP_ASK,
+Object.assign(window, {
+  TB_AUTOSAVE_MS, TB_AUTOSAVE_RETRY_MS, tbAutoSoon, tbAutoSave,
+  TB_MARK_RE, tbMarkerWords, tbMarkerField, tbMarkersUnfielded, tbMarkersAdopt, tbFixAllBlanks, tbMarkerToWords, tbScopeAll, tbScopeLabel, tbScopeToggle, tbWholeStart, tbWholeAnswer, tbWholeWrite, tbWholeStop, tbWholeApplyAll, tbWholeDiscardAll, tbWholeOneByOne, tbWholePending, tbWholeLaneHtml, TB_WHOLE_Q_MAX, tbOlFilter, tbApplyZoom, tbMoreBtnHtml, tbMoreToggle, tbMoreClose, tbDeleteAsk, tbEverPublished, tbMayDelete, tbLookAsk, tbPublishedLand, tbDesignStepGo, openTemplateBuilder, tbCardWording, TB_BLOCK_META, TB_PB_KEY, TB_ASK_MAX, TB_BLANK_TYPE, TB_RAIL_MIN, TB_CHIP_ASK,
   tbSplit, tbFitSplit, tbWireSplit, TB_SPLIT_KEY, TB_FMIN, TB_FMAX, TB_LEFT_MIN, TB_RIGHT_MIN, TB_GAP,
   tbSections, tbSectionText, tbDropExtraBody, tbKindOf, tbLibraryFor, tbLibraryOffers, tbCoverage, tbCoverageOf, tbFinderOf, tbSectionFor, tbMarksOf, tbMarksHtml, tbPbKey, tbStandardFor, tbPrecedentFor,
   tbFocus, tbSetTab, tbRailFits, tbNextEmpty, tbQuestionFor, tbChipsHtml, tbReadEditable, tbPaint, tbPaintRail, tbSend, tbAccept, tbOutlineAdd, tbTurn, tbSetWalk,

@@ -583,32 +583,73 @@ async function intakeClaimDraft(c){
     try{ toast((e&&e.message)||i18t('ik_failed'),'warn'); }catch(_){} }
   return true;
 }
+/* the words a request was asked in, as one sentence for the drafting sheet's reader */
+function intakeAskedOf(r){
+  if(!r) return '';
+  return [r.title, r.need].map(x=>String(x||'').trim()).filter(Boolean).join('. ').slice(0,(typeof DRAFT_SENTENCE_MAX==='number')?DRAFT_SENTENCE_MAX:2000);
+}
 async function intakeDraft(id){
   if(!canEdit()){ if(typeof draftWallToast==='function') draftWallToast(); else toast(i18t('ap_viewers_no_create'),'err'); return; }
   const r=(_intake.list||[]).find(x=>x.id===id); if(!r) return;
+  /* A DRAFTED REQUEST OPENS ITS DRAFT (user testing, 2 Dec 2026: "a second click creates a duplicate"): once a contract is
+     named, Start the draft is Open the draft — it never makes a second one */
+  if(r.contractId){ if(typeof openWorkspace==='function') openWorkspace(r.contractId); return; }
   /* the paper Jambo's line names (ikFitOf) — read, never asked of a model */
-  const pick=ikFitOf(r);
+  const fit=ikFitOf(r);
   if(typeof openNewAgreement!=='function') return;
-  const prefill=(typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{};
-  intakeHoldDraft(r.id);
-  openNewAgreement({ pick:pick?{ kind:pick.kind, id:pick.id }:null, prefill, backLabel:i18t('nav_intake') });
+  /* THE REQUEST'S OWN WORDS ARE READ AS A SENTENCE TO JAMBO IS (user testing, 2 Dec 2026: Wanjiru asked for 45-day
+     payment, 2 years, DAP Stockholm and the form showed 30 days, today and no end — Legal "had to retype everything"):
+     the one free reader (draftWordsRead) over its title and words, the request's own answers winning where both speak */
+  const asked=intakeAskedOf(r);
+  /* NOTHING FITS, NOTHING IS PICKED (user testing, 2 Dec 2026: a pallet pooling request became a property lease): only a
+     paper the ask names itself (fit.strong) is chosen; otherwise the three ways to new paper we already have, the
+     request's words carried into each (owner's pick, "Existing ways in") */
+  if(!fit||!fit.strong) return intakeNoFitAsk(r, asked);
+  const facts=(typeof draftWordsRead==='function')?draftWordsRead(asked):[];
+  const prefill=Object.assign({}, (typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{},
+    (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{});
+  intakeOpenHeld(r, ()=>openNewAgreement({ pick:{ kind:fit.kind, id:fit.id }, prefill, asked, fromRequest:r.id, backLabel:i18t('nav_intake'),
+    words:{ who:String(r.counterparty||''), facts, what:String(fit.name||'') } }));
   /* LAND ON IT: the form opens on the paper chosen, lit */
-  if(pick&&typeof landOn==='function') landOn('#na-root .na-pick.on', { block:'nearest' });
-  /* The hold belongs to the screen: Create keeps it long enough to land,
-     every other way out drops it. */
-  const root=document.getElementById('na-root');
-  if(!root || typeof MutationObserver!=='function'){ return; }
+  if(typeof landOn==='function') landOn('#na-root .na-pick.on', { block:'nearest' });
+}
+/* THE THREE WAYS TO NEW PAPER, ASKED (one Legora sheet, the first chosen; Continue opens it with the request's words) */
+const IK_NOFIT_WAYS=[ { k:'scratch', start:'scratch' }, { k:'template', start:'template' }, { k:'upload', start:'template', tab:'upload' } ];
+function intakeNoFitAsk(r, asked){
+  if(typeof lgpOpen!=='function'){ return intakeOpenHeld(r, ()=>openNewAgreement({ newPaper:true, start:'scratch', said:asked, backLabel:i18t('nav_intake') })); }
+  const row=(w,i)=>`<label class="lgp-tick is-radio"><input type="radio" name="ik-nofit" value="${esc(w.k)}"${i?'':' checked'}/>
+    <span class="lgp-tl">${esc(i18t('ik_nofit_'+w.k))}<span class="lgp-tsub">${esc(i18t('ik_nofit_'+w.k+'_d'))}</span></span></label>`;
+  lgpOpen({ id:'ik-nofit', title:i18t('ik_nofit_t'), sub:i18t('ik_nofit_s',{ title:r.title||'' }),
+    html:`<div class="lgp-list">${IK_NOFIT_WAYS.map(row).join('')}</div>`,
+    primary:{ label:i18t('act_continue'), attr:'id="ik-nofit-go"' }, cancelAttr:'data-dlg-cancel', focus:false });
+  document.getElementById('ik-nofit-go')?.addEventListener('click',()=>{
+    const k=(document.querySelector('input[name="ik-nofit"]:checked')||{}).value;
+    const w=IK_NOFIT_WAYS.find(x=>x.k===k); if(!w) return;
+    closeModal();
+    intakeOpenHeld(r, ()=>openNewAgreement({ newPaper:true, start:w.start, tab:w.tab||null, said:asked, backLabel:i18t('nav_intake') }));
+  });
+  return true;
+}
+/* THE HOLD BELONGS TO THE SCREEN, WHICHEVER COPY OF IT IS UP (user testing, 2 Dec 2026: MK-519 was made from Start the
+   draft and the request "never learned about it"): the hold was tied to the one #na-root element drawn first, so a sheet
+   drawn again (a paper picked, the page re-laid) read as "left without Create" and the request was let go. It is kept
+   while any New agreement sheet stands; Create or Skip pressed on any of them keeps it long enough to land; the sheet
+   gone with neither drops it. */
+function intakeOpenHeld(r, open){
+  intakeHoldDraft(r.id);
+  open();
+  if(typeof MutationObserver!=='function') return;
   let pressed=false;
-  root.addEventListener('click',e=>{ if(e.target&&e.target.closest&&e.target.closest('#na-create,#na-skip')) pressed=true; },true);
+  const onPress=e=>{ const t=e.target; if(t&&t.closest&&t.closest('#na-root #na-create, #na-root #na-skip')) pressed=true; };
+  document.addEventListener('click', onPress, true);
   try{
-    const mr=document.getElementById('modal-root')||document.body;
     const ob=new MutationObserver(()=>{
-      if(document.getElementById('na-root')===root) return;
-      ob.disconnect();
+      if(document.getElementById('na-root')) return;
+      ob.disconnect(); document.removeEventListener('click', onPress, true);
       if(!pressed){ if(intakeHeldDraft()===r.id) intakeHoldDraft(null); return; }
       setTimeout(()=>{ if(intakeHeldDraft()===r.id) intakeHoldDraft(null); }, IK_HOLD_AFTER_CREATE_MS);
     });
-    ob.observe(mr,{ childList:true, subtree:true });
+    ob.observe(document.body,{ childList:true, subtree:true });
   }catch(_){}
 }
 /* ---- ITS CONTRACT LEFT DRAFTING: THE REQUEST IS DONE ----
@@ -2027,7 +2068,18 @@ function iknPanelLs(r, may){
   const btn = (k, label, attr, title) => `<button type="button" class="ui-btn ${k ? 'ui-btn-primary ' : ''}ikn-lg-b${k ? ' is-k' : ''}" ${attr}${title ? ` title="${E(title)}"` : ''}>${E(label)}</button>`;
   let acts = '';
   if (r._adv) acts = btn(1, i18t('ik_act_open_advice'), `data-ikn-adv="${E(r.id)}"`);
-  else if (c) acts = btn(1, i18t('ikn_open_contract'), `data-ikn-open="${E(c.id)}"`);
+  else if (r.contractId){
+    /* BACK TO THE PERSON WHO ASKED (user testing, 2 Dec 2026): the asker answers what was sent them (Looks right black,
+       Change this); an editor sends the draft to them to check (black while it is the next step), the contract a grey
+       door beside it; one black button a panel */
+    const chk = r.check || null, ask = intakeCheckAsk(r), send = intakeCheckMaySend(r, may);
+    const again = !!(chk && chk.state === 'change');
+    if (ask) acts = btn(1, i18t('ikn_ok'), `data-ikn-ok="${E(r.id)}"`) + btn(0, i18t('ikn_change'), `data-ikn-change="${E(r.id)}"`)
+      + (c ? btn(0, i18t('ikn_open_contract'), `data-ikn-open="${E(c.id)}"`) : '');
+    else if (send) acts = btn(1, i18t(again ? 'ikn_check_again' : 'ikn_check_send', { first: first || i18t('ikn_back_them') }), `data-ikn-check="${E(r.id)}"`)
+      + (c ? btn(0, i18t('ikn_open_contract'), `data-ikn-open="${E(c.id)}"`) : '');
+    else if (c) acts = btn(1, i18t('ikn_open_contract'), `data-ikn-open="${E(c.id)}"`);
+  }
   else if (!r.contractId && may){
     if (!held) acts = btn(1, i18t('ikn_take'), `data-ikn-pick="${E(r.id)}"`) + btn(0, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost'));
     else if (mineHeld) acts = btn(1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost')) + btn(0, i18t('ikn_hand_on'), `data-ikn-hand="${E(r.id)}"`);
@@ -2047,6 +2099,8 @@ function iknPanelLs(r, may){
     if (c) row(i18t('ikn_rd_became'), `<button type="button" class="ikn-lg-a" data-ikn-open="${E(c.id)}">${E([c.name || '', ref(c)].filter(Boolean).join(' · '))}</button>`);
     else if (!r.contractId){ const fit = ikFitOf(r); row(i18t('ikn_rd_fits'), E(fit && fit.strong ? fit.name : i18t('ikn_fit_none')), fit && fit.strong ? '' : 'quiet'); }
     if (typeof _ikRx === 'function' && _ikRx('IK_THEIR_PAPER').test(`${r.title || ''} ${r.need || ''}`)) row(i18t('ikn_rd_theirs'), E(i18t('ikn_rd_theirs_v')));
+    if (r.check && r.check.note) row(i18t('ikn_rd_check_note'), E(r.check.note));
+    if (r.check && r.check.answer) row(i18t('ikn_rd_check_answer'), E(r.check.answer), r.check.state === 'change' ? 'amber' : '');
     if (r.lane) row(i18t('ikn_rd_lane'), E(r.lane));
     if (r.folder && window.FOLDERS && FOLDERS[r.folder]) row(i18t('ikn_rd_stream'), E(FOLDERS[r.folder].name));
     const who = iknByMe(r) ? '' : full;
@@ -2068,6 +2122,13 @@ function iknPanelLs(r, may){
     const dMe = holder ? iknIsMe(holder) : !!(dWho && typeof currentUser === 'function' && currentUser() && String(currentUser().name || '') === dWho);
     if (dWho) add(dMe ? i18t('ikn_tl_you_drafted') : i18t('ikn_tl_drafted', { who: dWho.split(/\s+/)[0] }), iknDay(r.decidedAt), 'asked');
     if (c) add(i18t('ikn_tl_became', { name: [c.name || '', ref(c)].filter(Boolean).join(' · ') }), iknDay(r.decidedAt), 'done');
+    const chk = r.check;
+    if (chk){
+      const sentTo = byMe ? i18t('ikn_tl_check_you') : i18t('ikn_tl_check_sent', { who: first || '—' });
+      add(sentTo, iknDay(chk.at), chk.state === 'sent' ? 'held' : 'done');
+      if (chk.state === 'sent') add(byMe ? i18t('ikn_tl_check_yours') : i18t('ikn_tl_check_wait', { who: first || '—' }), nx, 'next');
+      else add(i18t((chk.state === 'ok' ? 'ikn_tl_check_ok' : 'ikn_tl_check_change') + (byMe ? '_you' : ''), { who: first || '—' }), iknDay(chk.answeredAt), chk.state === 'ok' ? 'done' : 'late');
+    }
   } else if (held){
     /* the day it was taken, where the server stamped one (takenAt, P-32 review); an older request says no day */
     add(mineHeld ? i18t('ikn_tl_you_took') : i18t('ikn_tl_took', { who: String(r.assignee.name || '').split(/\s+/)[0] }), iknDay(r.takenAt), 'held');
@@ -2154,6 +2215,9 @@ if (typeof document !== 'undefined' && !document._iknWired){ document._iknWired 
     if ((el = t.closest('[data-ikn-adv]'))){ e.preventDefault(); e.stopPropagation(); if (typeof window.openAdviceModal === 'function') window.openAdviceModal(el.getAttribute('data-ikn-adv')); return; }
     if (t.closest('[data-ikn-adv-board]')){ e.preventDefault(); e.stopPropagation(); setView('advice'); return; }
     if ((el = t.closest('[data-ikn-draft]'))){ e.preventDefault(); e.stopPropagation(); intakeDraft(el.getAttribute('data-ikn-draft')); return; }
+    if ((el = t.closest('[data-ikn-check]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckSend(el.getAttribute('data-ikn-check')); return; }
+    if ((el = t.closest('[data-ikn-ok]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckAnswer(el.getAttribute('data-ikn-ok'), true); return; }
+    if ((el = t.closest('[data-ikn-change]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckAnswer(el.getAttribute('data-ikn-change'), false); return; }
     if ((el = t.closest('[data-ikn-hand]'))){ e.preventDefault(); e.stopPropagation(); iknHandOn(el.getAttribute('data-ikn-hand')); return; }
     if (t.closest('[data-ikn-by-clear]')){ e.preventDefault(); _iknBy = ''; _iknSel = null; renderIntake({ rows: true }); ikPlaceKeep(); return; }
     if ((el = t.closest('[data-ikn-pick]'))){ e.preventDefault(); e.stopPropagation(); intakePick(el.getAttribute('data-ikn-pick')); return; }
@@ -2400,6 +2464,60 @@ function ikPaintRows(){
 }
 
 /* ---- THE TWO ACTS, AND THE LINK ---- */
+/* ---- BACK TO THE PERSON WHO ASKED (user testing, 2 Dec 2026: "There's no deliver step") ----
+   ONE reading of who may do what (the server asks the same: POST /api/intake/:id/check and …/check/answer):
+   the asker answers what was sent them; an editor who is not the asker sends a drafted request's draft to them. */
+const intakeCheckAsk = r => !!(r && r.check && r.check.state === 'sent' && iknByMe(r));
+const intakeCheckMaySend = (r, may) => !!(r && may && !iknByMe(r) && r.contractId && ['drafted', 'done'].includes(r.status)
+  && !(r.check && r.check.state === 'sent'));
+/* the rows that wait on the reader: an answer they owe (asker), a change asked of what they sent (sender) */
+function intakeCheckRows(){
+  const me = _ikMe(); if (!me || me.id == null) return [];
+  return (_intake.list || []).filter(r => r && r.check && (
+      (r.check.state === 'sent' && r.by && String(r.by.id) === String(me.id))
+      || (r.check.state === 'change' && r.check.by && String(r.check.by.id) === String(me.id))))
+    .map(r => Object.assign({}, r, { _check: r.check.state === 'sent' ? 'ask' : 'change' }));
+}
+function intakeCheckSend(id){
+  const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r) return;
+  const first = ikFirst(r.by && r.by.name) || i18t('ikn_back_them');
+  if (typeof lgpOpen !== 'function') return;
+  lgpOpen({ id: 'ik-check', title: i18t('ikn_check_t', { first }), sub: i18t('ikn_check_s'),
+    html: `<label class="lgp-row"><span class="lgp-l">${esc(i18t('ikn_check_note'))}</span><textarea id="ik-check-note" rows="4" maxlength="2000" placeholder="${esc(i18t('ikn_check_note_ph'))}"></textarea></label>`,
+    primary: { label: i18t('ikn_check_send', { first }), attr: 'id="ik-check-go"' }, cancelAttr: 'data-dlg-cancel' });
+  document.getElementById('ik-check-go')?.addEventListener('click', async ev => {
+    const b = ev.currentTarget; if (b.disabled) return; b.disabled = true;
+    if (typeof busySet === 'function') busySet(b, i18t('ikn_check_sending'));
+    try {
+      const out = await api('intake/' + encodeURIComponent(r.id) + '/check', 'POST', { note: (document.getElementById('ik-check-note') || {}).value || '' });
+      closeModal(); await loadIntake(); renderIntake();
+      const m = out && out.mail;
+      toast(m && !m.emailSent ? i18t('ikn_check_sent_nomail', { first }) : i18t('ikn_check_sent', { first }), m && !m.emailSent ? 'warn' : 'ok');
+    } catch (e){ b.disabled = false; toast((e && e.message) || i18t('ik_failed'), 'err'); }
+  });
+}
+async function intakeCheckAnswer(id, ok){
+  const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r) return;
+  const send = async note => {
+    try {
+      await api('intake/' + encodeURIComponent(r.id) + '/check/answer', 'POST', { ok, note: note || '' });
+      await loadIntake(); renderIntake();
+      toast(i18t(ok ? 'ikn_ans_ok_done' : 'ikn_ans_change_done'), 'ok');
+      return true;
+    } catch (e){ toast((e && e.message) || i18t('ik_failed'), 'err'); return false; }
+  };
+  if (ok) return send('');
+  if (typeof lgpOpen !== 'function') return;
+  lgpOpen({ id: 'ik-change', title: i18t('ikn_change_t'), sub: i18t('ikn_change_s'),
+    html: `<label class="lgp-row"><span class="lgp-l">${esc(i18t('ikn_change_l'))}</span><textarea id="ik-change-note" rows="4" maxlength="2000" data-need placeholder="${esc(i18t('ikn_change_ph'))}"></textarea></label>`,
+    primary: { label: i18t('ikn_change_go'), attr: 'id="ik-change-go"' }, cancelAttr: 'data-dlg-cancel' });
+  document.getElementById('ik-change-go')?.addEventListener('click', async ev => {
+    const note = String((document.getElementById('ik-change-note') || {}).value || '').trim();
+    if (!note){ toast(i18t('ikn_change_say'), 'warn'); return; }
+    ev.currentTarget.disabled = true;
+    if (await send(note)) closeModal(); else ev.currentTarget.disabled = false;
+  });
+}
 async function intakePatch(id, body){
   try{
     await api('intake/'+encodeURIComponent(id),'PATCH',body);
@@ -2474,7 +2592,7 @@ async function intakeTrackCopy(id){
 Object.assign(window,{ikPlace,iknPanelLs,iknHandOn,iknAdvAbout,iknTitleOf,iknRows,ikPlacePut,iknTabSet,ikWithListHtml,ikFilesCellHtml,INTAKE_STATUS,IK_LIVE,IK_ROADS,IK_TONE,IK_MEDIAN_MIN,IK_STOPPED,
   ikKnownCounterparty,intakeRoad,intakeStoppedAt,intakeMinutes,
   intakeMedianDays,intakePromise,intakePastDue,intakeTrackUrl,intakeLanes,intakeLaneFor,
-  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft,intakeClaimDraft,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
+  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft,intakeClaimDraft,intakeAskedOf,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
   intakeMine,intakeQueue,intakeCount,loadIntake,
   intakeStatusKey,intakePickLabel,intakeTakeOver,intakeStage,intakeFinishedThisMonth,intakePromiseSay,
   ikPaintHead,ikAfterRender,renderIntakeInspector,ikPanelOpts,ikAdvicePanelOpts,ikAdviceRows,ikFilesHtml,intakeFileGet,IK_FILES_MAX,IK_FILE_MAX_MB,ikActs,ikStatusSay,ikFilters,

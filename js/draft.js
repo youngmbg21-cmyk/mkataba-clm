@@ -400,6 +400,8 @@ const DRAFT_MONTHS = { jan:0, january:0, januari:0, feb:1, february:1, februari:
   nov:10, november:10, dec:11, december:11 };
 /* Kenya's own ways of writing it (KSh, Kshs, shillings) read as KES, as kr and kronor read as SEK (1 Dec 2026) */
 const DRAFT_CUR_RE = '(SEK|KES|KSHS|KSH|EUR|USD|GBP|NOK|DKK|kr|kronor|shillings?|€|\\$|£)';
+/* the eleven Incoterms 2020 rules, as a request or a paper names them */
+const DRAFT_INCOTERM_RE = '(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)';
 const draftNumOf = w => { const x = String(w || '').toLowerCase(); return /^\d+$/.test(x) ? Number(x) : (DRAFT_NUM_WORDS[x] || 0); };
 /* ---- AN AMOUNT AS IT IS WRITTEN, EVERY DIGIT KEPT (fix brief, 2 Dec 2026, #1: "SEK 2,000,000" was read as 2000) ----
    The numeral's whole run is read: thousands may be grouped by a comma, a point or a space ("2,000,000", "2.000.000",
@@ -483,6 +485,14 @@ function draftWordsRead(sentence){
       out.find(f => f.k === 'value').cur = cur;
     }
   }
+  /* THE DELIVERY TERM (user testing, 2 Dec 2026: a request for "DAP Stockholm" reached a form that never heard it): one
+     of the eleven Incoterms rules, with the place after it where one is named ("DAP Stockholm", "FCA Mombasa port") */
+  m = new RegExp('\\b' + DRAFT_INCOTERM_RE + '\\b(?:\\s+(?:incoterms?(?:\\s*20\\d\\d)?\\s*,?\\s*)?([A-ZÅÄÖ][A-Za-zÅÄÖåäö\\-]+(?:\\s+[A-ZÅÄÖ][A-Za-zÅÄÖåäö\\-]+)?))?').exec(s);
+  if (m){ const term = (m[1] + (m[2] ? ' ' + m[2] : '')).trim(); add('delivery', term, m[0], { deliveryTerm: term, incoterm: m[1] }); }
+  /* WHAT IS SUPPLIED: "the supply of corrugated cartons", "supplying PET preforms" — the words up to the next comma,
+     to whichever of the papers' own boxes names it (packaging, product, material, equipment) */
+  m = /\b(?:supply|supplying|deliver(?:y|ing)|provision)\s+of\s+([A-Za-zÅÄÖåäö0-9][^,.;:()\n]{2,60}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b))/i.exec(s);
+  if (m){ const what = m[1].trim(); add('product', what, m[0], { packType: what, product: what, material: what, goods: what }); }
   /* THEIR EMAIL: an address in the sentence goes to the sheet's Their email box, which every paper has (fix brief,
      2 Dec 2026, #7: "email young.mbagaya@yahoo.com" was said "Not applied (this paper has no box for it)") */
   m = /(?:^|[\s(<:,;])([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})(?=$|[\s)>.,;:!?])/.exec(s);
@@ -551,4 +561,4 @@ function draftStreamLastWith(party){
 function draftCurrencyOf(sentence){ const f = draftWordsRead(sentence).find(x => x.k === 'value'); return (f && /^[A-Z]{3}$/.test(f.cur || '')) ? f.cur : ''; }
 function draftWordsPrefill(facts){ return (facts || []).reduce((p, f) => Object.assign(p, f.put || {}), {}); }
 
-Object.assign(window,{DRAFT_STREAM_PREFIX,draftStreamFor,draftStreamLastWith,DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,draftCurrencyOf,draftAmountNum,DRAFT_AMOUNT_RE,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});
+Object.assign(window,{DRAFT_STREAM_PREFIX,draftStreamFor,draftStreamLastWith,DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,draftCurrencyOf,DRAFT_INCOTERM_RE,draftAmountNum,DRAFT_AMOUNT_RE,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});
