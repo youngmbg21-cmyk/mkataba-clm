@@ -79,7 +79,7 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
       dots: [...document.querySelectorAll('.pol-dot')].map(d => d.textContent),
       note: (document.querySelector('.pol-note') || {}).innerText || '',
       acts: [...document.querySelectorAll('.pol-note')[0].querySelectorAll('[data-pol-act]')].map(b => b.dataset.polAct),
-      send: (document.getElementById('pol-send') || {}).textContent || '', sendOff: (document.getElementById('pol-send') || {}).disabled,
+      send: (document.getElementById('pol-send') || {}).textContent || '', sendOff: (b => !!(b && (b.disabled || b.getAttribute('aria-disabled') === 'true')))(document.getElementById('pol-send')),   /* RE-POINTED 1 Dec 2026: a waiting Send back is grey with its reason, and heard (aria-disabled) */
       later: !!document.getElementById('pol-later') })) : null;
     check('2a the black bar, the tabs with the count, Download Word and More', !!S && /Parcelway Logistics Ltd · your view of .+ with Highland Corporate Ltd/.test(S.bar) && /Erik Lindqvist/.test(S.bar)
       /* RE-POINTED 22 Nov 2026 (the P-44 review, the owner's picked drawing "the other side's page, the Legora + Stripe

@@ -88,11 +88,15 @@ const DEAL = {
     const g = await gctx.newPage();
     g.on('pageerror', e => errs.push('guest: ' + e.message));
     await g.goto(h.base + '/#share=t:' + tokB, { waitUntil: 'networkidle' });
+    /* RE-POINTED 1 Dec 2026 (owner's pick after the beta test): their link lands on the contract; the shared sheet is
+       Where we are, one press away */
+    await until(g, () => !!document.getElementById('pt-tab-where'), null, 15000);
+    await g.evaluate(() => document.getElementById('pt-tab-where').click());
     /* RE-POINTED 22 Nov 2026 (the P-44 review, the owner's picked drawing "the other side's page, the Legora + Stripe way":
        Where we are is the drawn page — the "For you" band, the four stops, Still open · Settled over one table — and the
        parties stand in its side panel's "Who is in it", each with what it does; portalOutWhereHtml, off dealStands) */
     const landed = await until(g, () => !!document.querySelector('#pt-where-pane .pol-where') && !!document.querySelector('.pol-side-page .pol-pp'), null, 15000);
-    ok('1a their page lands on the shared sheet', landed);
+    ok('1a their page shows the shared sheet on Where we are', landed);
     const s = await g.evaluate(async () => {
       const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
       const rows = () => [...document.querySelectorAll('#pt-where-pane .pol-w-t tbody tr')].map(tr => ({ t: txt(tr), refused: !!tr.querySelector('.pol-ob.is-red'), taken: !!tr.querySelector('.pol-ob.is-grn') }));
@@ -137,6 +141,8 @@ const DEAL = {
     const j = await jctx.newPage();
     j.on('pageerror', e => errs.push('juno: ' + e.message));
     await j.goto(h.base + '/#share=t:' + tokA, { waitUntil: 'networkidle' });
+    await until(j, () => !!document.getElementById('pt-tab-where'), null, 15000);
+    await j.evaluate(() => document.getElementById('pt-tab-where').click());
     await until(j, () => !!document.querySelector('#pt-where-pane .pol-where'), null, 15000);
     const jo = await j.evaluate(() => ({ open: [...document.querySelectorAll('#pt-where-pane .pol-w-t tbody tr')].map(x => x.textContent.replace(/\s+/g, ' ').trim()),
       party: PORTAL_OPTS.payload && PORTAL_OPTS.payload.party,

@@ -37,7 +37,8 @@ const FOUND = [
     await open(); const c2 = await cardText();
     /* RE-POINTED 23 Nov 2026 (owner, "Duties, end to end"): one door whatever the state — "3 to decide · 0 on the contract · Open"
        RE-POINTED 24 Nov 2026 (What stands, L+S, f1204): the row reads "To decide · 3 duties to decide · 0 on the contract · Open" */
-    check('2a found: "3 to decide · 0 on the contract · Open"', !!(c2 && c2.k === 'review' && /3 dut(?:y|ies) to decide/.test(c2.t) && /0 on the contract/.test(c2.t) && /Open/.test(c2.t)), JSON.stringify(c2));
+    /* RE-POINTED 1 Dec 2026 (beta test: the row said "Open" twice): its press says View */
+    check('2a found: "3 to decide · 0 on the contract · View"', !!(c2 && c2.k === 'review' && /3 dut(?:y|ies) to decide/.test(c2.t) && /0 on the contract/.test(c2.t) && /View/.test(c2.t)), JSON.stringify(c2));
     const order = await us.evaluate(() => { const d = document.querySelector('#ig-dock [data-pd2-dl-open]'), k = document.querySelector('#ig-dock [data-pd2-dtc]'), f = document.querySelector('#ig-dock .pd2-facts');
       return !!(d && k && f && (d.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING) && (k.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING)); });
     check('2b it sits under Where the deal stands and above the facts', order);

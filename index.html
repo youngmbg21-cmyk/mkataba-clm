@@ -22190,6 +22190,7 @@
   html.lg-new .ctf-sp{flex:1}
   html.lg-new .ctf-pill{height:var(--ctl-h-lg);padding:0 16px;border:0;border-radius:999px;background:var(--surface-2);font:inherit;font-size:13.5px;font-weight:var(--w-label);color:var(--color-text);cursor:pointer}
   html.lg-new .ctf-new{height:var(--ctl-h-lg);border-radius:999px;padding:0 16px;gap:8px}
+  html.lg-new .ctf-upload{height:var(--ctl-h-lg);border-radius:999px;padding:0 16px;gap:8px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}
   html.lg-new .ctf-bar{margin-bottom:24px}
   html.lg-new .ctf-hint{font-size:12px;margin-left:8px;white-space:nowrap}
   html.lg-new .ctf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
@@ -22976,6 +22977,17 @@
   html.lg-out .pol-ft-say{flex:1;min-width:0;font-size:13px;font-weight:var(--w-label)}
   html.lg-out .pol-send{height:var(--ctl-h-sm);padding:0 16px;border:0;border-radius:999px;background:var(--color-text);color:var(--color-surface);font:inherit;font-size:13px;font-weight:var(--w-label);cursor:pointer;white-space:nowrap}
   html.lg-out .pol-send:disabled{background:var(--surface-2);color:var(--color-quiet);cursor:default}
+  html.lg-out .pol-send.is-waiting{background:var(--surface-2);color:var(--color-quiet)}
+  html.lg-out .pol-ft-say.is-why{color:var(--st-amber-fg)}
+  /* ON A PHONE THE FOOT WRAPS (beta test, 1 Dec 2026: Ask {org} a question made the row 114px wider than a phone): the line
+     takes its own row, the three presses the next; nothing leaves the side */
+  @media screen and (max-width:767px){
+    html.lg-out #pw-page[data-pt-tab="redlines"] .pw-mount > .pol-foot{flex-wrap:wrap;row-gap:8px;padding:8px 16px}
+    html.lg-out .pol-foot .pol-ft-say{flex:1 1 100%}
+    /* …and the changes panel is never wider than the phone (its 493px made Redlines 114px wider than the screen; unseen
+       while their link landed on Where we are) */
+    html.lg-out #pw-page{--pol-side-w:min(493px, 100%)}
+  }
   /* P-44 REVIEW (22 Nov 2026), THEIR PAGE AS DRAWN — the bell on the black bar with its red count; ONE right panel under
      the bar with Alerts · Notes as tabs, its x, no scrim (the page stays lit); the alerts' chips, bar and rows with their
      own button */

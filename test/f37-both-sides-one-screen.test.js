@@ -407,6 +407,7 @@ describe('an action by one side shows up on the other', () => {
     const o = await negotiated();
     let v = counterpartyView(o.c);
     /* the shared sheet's facts row (4 Oct 2026) carries the round and what is settled */
+    v.p.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.match(v.$('#pt-where-pane .pol-w-chips').textContent.replace(/\s+/g, ' '), /Still open\s*3\s*Settled\s*0/);   /* RE-POINTED 22 Nov 2026 (P-44 review): the drawn chips carry the counts; no figures row */
     assert.match(o.ownerDoc().querySelector('#nego-progress').textContent, /0 of 3 resolved/);
 
@@ -423,6 +424,7 @@ describe('an action by one side shows up on the other', () => {
     }
     // the owner's page repainted itself; Erik's repaints from a fresh read of the link
     v = counterpartyView(o.c);
+    v.p.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.match(v.$('#pt-where-pane .pol-w-chips').textContent.replace(/\s+/g, ' '), /Still open\s*0\s*Settled\s*3/);   /* RE-POINTED 22 Nov 2026 (P-44 review) */
     assert.match(o.ownerDoc().querySelector('#nego-progress').textContent, /3 of 3 resolved/);
   });
@@ -815,6 +817,7 @@ describe('the durable link keeps showing current state', () => {
     assert.equal(p.win.document.querySelectorAll('[data-nego-card]').length, 3,
       'three asks are live on his table');
     /* the shared sheet's facts row (4 Oct 2026) carries the round and what is settled */
+    p.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.match(p.win.document.querySelector('#pt-where-pane .pol-w-chips').textContent.replace(/\s+/g, ' '), /Still open\s*3\s*Settled\s*0/);   /* RE-POINTED 22 Nov 2026 (P-44 review) */
 
     // Wanjiru answers everything, then the SAME link is refreshed in place
@@ -839,6 +842,7 @@ describe('the durable link keeps showing current state', () => {
     assert.ok([...liveNego(p.win).querySelectorAll('#rl-cp-body .rl-cp-who')]
       .some(t => /adopted/.test(t.textContent || '')),
       'the decisions are in the clause panel now');
+    p.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.match(p.win.document.querySelector('#pt-where-pane .pol-w-chips').textContent.replace(/\s+/g, ' '), /Still open\s*0\s*Settled\s*3/);   /* RE-POINTED 22 Nov 2026 (P-44 review) */
   });
 
