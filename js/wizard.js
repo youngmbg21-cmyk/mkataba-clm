@@ -938,6 +938,8 @@ function openNewAgreement(o){
      describe what you need", Skip the questions) is drawn only on the phone. */
   const one=!(typeof mPhone==='function'&&mPhone());
   const asked=String(o.asked||'').slice(0,(typeof DRAFT_SENTENCE_MAX==='number')?DRAFT_SENTENCE_MAX:2000);
+  /* the currency the sentence said its amount in (naCurDress, naCurStamp) */
+  const sentCur=(typeof draftCurrencyOf==='function')?draftCurrencyOf(asked):'';
   /* OUR PAPER OR THEIRS, on the sheet's own two tabs (never a card or a menu before it) */
   let paper=(o.paper==='theirs'||o.paper==='kept')?'theirs':'ours', theirFile=null;
   /* what the free reader found in the words (draftWordsRead), each with the words it came from */
@@ -1503,6 +1505,7 @@ function openNewAgreement(o){
       api=(typeof createFromCustomTemplate==='function')?createFromCustomTemplate(id, prefill, hostOpts):null; }
     const nAll=api?api.count:0;
     dress(host);
+    naCurDress(host);
     naCarryWrite(host, kept);
     naStreamAsk(host);
     naRowsUp();
@@ -1831,10 +1834,31 @@ function openNewAgreement(o){
     if(btn&&typeof busySet==='function') busySet(btn,i18t('na_creating'));
     /* made from the one sheet, it lands on its Dossier (pdLandOnDossier) */
     if(one&&typeof pdLandOnDossier==='function') pdLandOnDossier(true);
+    const before=(typeof state!=='undefined'&&state)?state.activeId:null;
     try{ await fn(); }catch(_){ /* the act says its own refusal */ }
+    naCurStamp(before);
     _naBusy=false; root._naBusy=false;
     if(document.getElementById('na-root')){ _naClaimed=false; if(one&&typeof pdLandOnDossier==='function') pdLandOnDossier(false);
       if(btn) btn.innerHTML=was; acts.forEach(b=>{ b.disabled=false; }); light(); } };
+  /* THE AMOUNT KEEPS THE CURRENCY IT WAS SAID IN (user testing, 2 Dec 2026: "KES 3.5 million" was stored, and written
+     into the contract, as SEK 3 500 000): the sentence's currency (draftCurrencyOf) names the value box, and the
+     contract Create makes is stamped in it — every reader of its money (fmtMoneyOf → contractCurrency) follows */
+  function naCurDress(host){
+    const home=String((typeof jxCurrency==='function'&&jxCurrency())||'').toUpperCase();
+    if(!host||!sentCur||!home||sentCur===home||typeof document.createTreeWalker!=='function') return;
+    /* the value box's label names the workspace's currency ("Contract value (SEK)"): it names the one said instead */
+    const tw=document.createTreeWalker(host, 4);
+    for(let n; (n=tw.nextNode());){ if(n.parentElement&&n.parentElement.closest('select,option,textarea')) continue;
+      if(n.nodeValue.includes('('+home+')')) n.nodeValue=n.nodeValue.split('('+home+')').join('('+sentCur+')'); }
+  }
+  function naCurStamp(before){
+    if(!sentCur||typeof state==='undefined'||!state||state.activeId===before) return;
+    const c=(typeof getContract==='function')?getContract(state.activeId):null; if(!c) return;
+    c.metadata=c.metadata||{}; c.metadata.confidence=c.metadata.confidence||{};
+    if(String(c.metadata.currency||'').toUpperCase()===sentCur) return;
+    c.metadata.currency=sentCur; c.metadata.confidence.currency='high';
+    if(typeof persist==='function') persist(c);
+  }
   const createOurs=goCreate(()=>api.create());
   /* From scratch's Create (round 6): its own listener, before the sheet's one (which stays the one door to create) */
   document.getElementById('na-create')?.addEventListener('click', ev=>{
