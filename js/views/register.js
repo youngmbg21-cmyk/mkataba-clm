@@ -4509,17 +4509,28 @@ function regLsListPanelHtml(){
    Nothing chosen: the same parts over every folder. Read off the folders; no AI. */
 function regFoldersLsPanelHtml(rows, head){
   const pick=rows.find(x=>x.fid===_ctfPick)||null;
-  const L=(pick?pick.cs:rows.flatMap(x=>x.cs)).filter(c=>c&&!c._codeNamed);
-  const need=L.filter(c=>{ try{ return (needsYouOf(c)||[]).length>0; }catch(_){ return false; } });
+  /* THE PANEL SAYS THE PAGE'S NUMBERS (user testing, 2 Dec 2026: "the Contracts panel said 231/167 against 222/121 on the
+     page"): the same contracts the table counts (code-named ones included, as the table does), and Need you read off the
+     Board's own things (regFolderSummaryData's needIds) — never a second reading of what each contract owes */
+  /* the panel DRAWS no code-named row (f1135), but its two figures COUNT them, as the page's do */
+  const LA=(pick?pick.cs:rows.flatMap(x=>x.cs)).filter(Boolean);
+  const L=LA.filter(c=>c&&!c._codeNamed);
+  let SD=null; try{ SD=regFolderSummaryData(LA, []); }catch(_){ SD=null; }
+  const NI=SD?SD.needIds:null;
+  const need=L.filter(c=>{ try{ return NI?NI.has(c.id):(needsYouOf(c)||[]).length>0; }catch(_){ return false; } });
+  /* over every folder, the two figures are the page's own: All (regLandingAllOf — the archived left out) and the Board's
+     things that need you (needThings); a folder chosen, its own contracts and those of them that need you */
+  let allN=LA.length; if(!pick){ try{ allN=regLandingAllOf().n; }catch(_){ allN=LA.length; } }
+  const needN=(!pick&&SD&&SD.needThings!=null)?SD.needThings:(NI?LA.filter(c=>NI.has(c.id)).length:need.length);
   const owes=regLsOwesWords(regLsOwes(L));
-  const badge=need.length?`<span class="reg-badge is-amber ctls-b"><i></i>${esc(i18tn('rfg_need', need.length, { n:need.length }))}</span>`
+  const badge=needN?`<span class="reg-badge is-amber ctls-b"><i></i>${esc(i18tn('rfg_need', needN, { n:needN }))}</span>`
     :(L.length&&L.every(c=>regLsStandOf(c)==='signed')?`<span class="reg-badge is-green ctls-b">\u2713 ${esc(i18t('rfg_all_signed'))}</span>`:'');
   const dots=L.length?regLsDotsHtml(L):'';
   const secs=[[i18t('ctls_h_where'),L.length?regLsBarHtml(L):''],[i18t('ctf_when_end'),dots],[i18t('ctls_h_needs'),regLsNeedRowsHtml(L)]];
   const attrs=`data-ctls="folders"${pick?` data-ctls-pick="${esc(pick.fid)}"`:''}`;
   if(pick) return regLsFrame('ctls-folders', attrs, { badge, head:pick.name, sub:[i18tn('ctf_n_contracts', L.length, { n:L.length }), owes].filter(Boolean).join(' \u00b7 ')+'.',
     acts:`<button type="button" class="ui-btn ui-btn-primary ctls-go" data-ctf-folder="${esc(pick.fid)}" data-ctf-open>${esc(i18t('ctls_open_folder'))}</button>${need.length?`<button type="button" class="ctls-lnk" data-rfp-only="${esc(need.map(c=>String(c.id)).join(','))}" data-rfp-label="${esc(i18t('ctf_fig_need'))}">${esc(i18tn('ctf_show_need',need.length,{ n:need.length }))}</button>`:''}`, secs });
-  return regLsFrame('ctls-folders', attrs, { badge, head:`${L.length} ${i18tn('rfg_contracts', L.length)} ${i18tn('rfg_in_folders', rows.length, { n:rows.length })}.`, sub:head||'', secs });
+  return regLsFrame('ctls-folders', attrs, { badge, head:`${allN} ${i18tn('rfg_contracts', allN)} ${i18tn('rfg_in_folders', rows.length, { n:rows.length })}.`, sub:head||'', secs });
 }
 if(typeof document!=='undefined'&&!document._ctlsWired){ document._ctlsWired=true;
   document.addEventListener('click',e=>{

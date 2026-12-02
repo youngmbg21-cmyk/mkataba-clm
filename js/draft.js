@@ -499,6 +499,28 @@ function draftWordsRead(sentence){
      to whichever of the papers' own boxes names it (packaging, product, material, equipment) */
   m = /\b(?:supply|supplying|deliver(?:y|ing)|provision)\s+of\s+([A-Za-zÅÄÖåäö0-9][^,.;:()\n]{2,60}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b))/i.exec(s);
   if (m){ const what = m[1].trim(); add('product', what, m[0], { packType: what, product: what, material: what, goods: what }); }
+  /* …AND THE OTHER WAYS PEOPLE SAY IT (user testing, 2 Dec 2026: "Material supplied showed as not said yet although I
+     wrote silica sand"): "material: silica sand", "supplying silica sand", "to supply us silica sand", "for silica sand"
+     — the words named as what is bought, never a word about the deal itself (a year, us, the agreement) */
+  if (!out.some(f => f.k === 'product')){
+    const NOT = /^(?:a|an|the|us|our|you|your|them|their|it|this|that|\d|one|two|three|year|years|month|months|day|days|agreement|contract|raw|materials?|goods|products?|supply|services?)\b/i;
+    const PATS = [
+      /\b(?:materials?|products?|goods|commodity|item|items)\s*(?::|=|-|\bis\b|\bare\b|\bwill be\b)\s*([A-Za-zÅÄÖåäö][^,.;:()\n]{2,50}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bwith\b|\bworth\b))/i,
+      /\b(?:supplying|supplies|supply|deliver(?:s|ing)?|sell(?:s|ing)?|buy(?:ing)?|purchas(?:e|ing))\s+(?:us\s+|to\s+us\s+)?(?:with\s+)?(?:\d[\d.,]*\s*(?:tonnes?|tons?|kg|kilos?|litres?|liters?|units?|bags?|pallets?|containers?)\s+(?:of\s+)?)?([A-Za-zÅÄÖåäö][^,.;:()\n]{2,50}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bevery\b|\beach\b|\bmonthly\b|\bstarting\b|\buntil\b|\bagreement\b))/i,
+      /\bfor\s+(?:the\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,3})(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
+    ];
+    for (const re of PATS){
+      const g = new RegExp(re.source, 'gi');
+      for (let x; (x = g.exec(s));){
+        const what = String(x[1] || '').trim().replace(/\s+(?:agreement|contract)$/i, '');
+        /* a company is who supplies, never what (Silica Mining Ltd) */
+        if (what.length < 3 || NOT.test(what) || /\b(?:agreement|contract)\b/i.test(what)
+          || /\b(?:ltd|limited|ab|inc|llc|llp|plc|gmbh|oy|as|bv|co|corp|company)\.?$/i.test(what) || /^[A-ZÅÄÖ][\w&'-]*(?:\s+[A-ZÅÄÖ][\w&'-]*)+$/.test(what)) continue;
+        add('product', what, x[0], { packType: what, product: what, material: what, goods: what }); break;
+      }
+      if (out.some(f => f.k === 'product')) break;
+    }
+  }
   /* THEIR EMAIL: an address in the sentence goes to the sheet's Their email box, which every paper has (fix brief,
      2 Dec 2026, #7: "email young.mbagaya@yahoo.com" was said "Not applied (this paper has no box for it)") */
   m = /(?:^|[\s(<:,;])([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})(?=$|[\s)>.,;:!?])/.exec(s);

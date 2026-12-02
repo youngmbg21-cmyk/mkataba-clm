@@ -24587,3 +24587,13 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Built: "Send to <name> to check" on the contract page too, in its More menu right after Delete this draft (the request's own door, `intakeCheckSend`).
 - Built (Part C 3): each line of the list before you send carries its fix — Fill in · Fill in the details · Fill from <name>'s request (only what is still empty, `rdFillFromRequest`) · Send to <name> to check (`rdFixHtml`, all three drawings of the list).
 - Re-pointed placement only: the menu row sits after Delete this draft (f1188), the new name off the published-names run f678 pins.
+
+## 2 Dec 2026 — User testing: the raw material supply test (f1413)
+- Fixed (1, serious): "a raw material supply agreement" picked Pallet Pool Rental on "year" and "our"; the matcher no longer counts words that say nothing about which paper, counts each word once, a word in the paper's name double, and alike in words the paper used most leads (`caDraftWords`, `caDraftScore`, `caDraftRank`; `uses` on every candidate).
+- Fixed (2, serious): PDF and Word from the More menu went out unread — the browser let a door through whenever it could not ask the server's read state, and a file has no server behind it; an unknown state now holds the door and says so; Download original asks too.
+- Fixed (3): an approval under "Value ≥ SEK 5M" on a KES 3.5M contract — with no KES→SEK rate on file the rule asks to be safe (W2-1); the approval now says so and where an admin sets the rate. Owner asked whether such a rule should stay quiet instead.
+- Fixed (4): what is supplied ("silica sand") is read in more ways, never a company; the panel beside Fill in counts this sitting's typing.
+- Fixed (5): Fill in drew SEK for a KES contract; a contract is born in the currency said.
+- Fixed (6): a template built from nothing took the request's words as its description; it says "Use for a <name>".
+- Fixed (7): one Needs you number — the Board catches up on every count refresh; the Contracts panel says the page's figures, still drawing no code-named row.
+- Re-pointed: f1401 (description), f1398 (the currency stamp is the net).
