@@ -120,8 +120,11 @@ describe('f1401 #11 #12 the Builder', () => {
     assert.match(TB, /_tb\.template = Object\.assign\(\{\}, _tb\.template, \{ category: r\.template\.category \}\);/);
     assert.doesNotMatch(TB, /_tb\.template = r\.template;/);
   });
-  test('a template started from nothing keeps what it is for as its description', () => {
-    assert.match(R('js/views/newstandard.js'), /origin: 'built_in_hati',\n        description: String\(st\.said \|\| ''\)\.trim\(\)\.slice\(0, 2000\) \}\);/);
+  /* RE-POINTED 2 Dec 2026 (f1413, user testing: "the Pallet Pool template's description is the request text I typed"):
+     what it is for, said from its own name — never one deal's words */
+  test('a template started from nothing says what it is for, never the request\'s words', () => {
+    assert.match(R('js/views/newstandard.js'), /description: i18t\('ns_desc_from_name', \{ name: nameOf\(\) \|\| i18t\('ns_untitled'\) \}\) \}\);/);
+    assert.doesNotMatch(R('js/views/newstandard.js'), /description: String\(st\.said/);
   });
 });
 

@@ -34168,6 +34168,8 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
          is read as pay from the first save — never deal value (fxIsPay). */
       else if (String(t.category || '') === 'employment') put('category', 'employment');
       if (Number(b.value) > 0) put('value', Number(b.value));
+      /* the currency the person said the value in (user testing, 2 Dec 2026: KES on a SEK workspace) */
+      if (/^[A-Z]{3}$/.test(String(b.currency || ''))) put('currency', String(b.currency));
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.effDate || ''))) put('effectiveDate', String(b.effDate));
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.expiry || ''))) put('expiryDate', String(b.expiry));
       return m;

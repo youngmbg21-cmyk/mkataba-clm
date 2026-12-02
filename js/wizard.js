@@ -497,6 +497,7 @@ function createFromWizard(tid, vars, opts){
      (js/participants.js), which keeps the record's copy in step. */
   if(cpEmail){ if(window.contactSet) contactSet(c,{ main:true, email:cpEmail }); else c.counterpartyEmail=cpEmail; }
   applyTemplateValues(c, vars, values);
+  { const cur=contractCurrencyTake(); if(cur){ c.metadata=c.metadata||{}; c.metadata.currency=cur; c.metadata.confidence=c.metadata.confidence||{}; c.metadata.confidence.currency='high'; } }
   if(t.valueType==='none'){ c.value=0; c.valueType='none'; }
   c._loaded=true; c._light=false; c._v=0;
   if(window.contractOwnerStamp) contractOwnerStamp(c);
@@ -938,6 +939,11 @@ function naFromReqToggle(btn){
 }
 /* THE CURRENCY A SENTENCE SAID ITS AMOUNT IN, KEPT ON THE CONTRACT IT MADE (user testing, 2 Dec 2026: "KES 3.5 million"
    was stored as SEK): the one writer, outside the New agreement pop-up, which itself mints and saves nothing (f345) */
+/* the currency the next contract made is born in ('' = the workspace's): set by the New agreement sheet around its
+   Create, read once by the creation (createFromWizard here, tplLibCreate for a company template) */
+let _naBornCur='';
+function contractCurrencyNext(cur){ _naBornCur=/^[A-Z]{3}$/.test(String(cur||''))?String(cur):''; }
+function contractCurrencyTake(){ const c=_naBornCur; return c; }
 function contractCurrencySaid(id, cur){
   const c=(typeof getContract==='function')?getContract(id):null; if(!c||!/^[A-Z]{3}$/.test(String(cur||''))) return false;
   c.metadata=c.metadata||{}; c.metadata.confidence=c.metadata.confidence||{};
@@ -1907,7 +1913,12 @@ function openNewAgreement(o){
     /* made from the one sheet, it lands on its Dossier (pdLandOnDossier) */
     if(one&&typeof pdLandOnDossier==='function') pdLandOnDossier(true);
     const before=(typeof state!=='undefined'&&state)?state.activeId:null;
+    /* THE CONTRACT IS BORN IN THE CURRENCY SAID (user testing, 2 Dec 2026: "Fill-in shows SEK 3 500 000; the normal view
+       shows KES"): handed to the creation itself, so the paper it opens on (straight in Fill in) is drawn in it; the
+       stamp after stays as the net for a door that does not read it */
+    contractCurrencyNext(sentCur);
     try{ await fn(); }catch(_){ /* the act says its own refusal */ }
+    contractCurrencyNext('');
     naCurStamp(before);
     _naBusy=false; root._naBusy=false;
     if(document.getElementById('na-root')){ _naClaimed=false; if(one&&typeof pdLandOnDossier==='function') pdLandOnDossier(false);
@@ -2276,4 +2287,4 @@ function naPickFromDraft(pick, prefill){
   return true;
 }
 
-Object.assign(window,{contractCurrencySaid,naFromReqRows,naFromReqTableHtml,naFromReqToggle,naFromReqClose,naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});
+Object.assign(window,{contractCurrencySaid,contractCurrencyNext,contractCurrencyTake,naFromReqRows,naFromReqTableHtml,naFromReqToggle,naFromReqClose,naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});

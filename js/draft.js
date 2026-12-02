@@ -81,8 +81,12 @@ function draftNoStandards(cands){
 
 function draftCandidates(){
   const out=[];
+  /* how often the company has used each paper: alike in words, the most used leads (caDraftRank) */
+  const usesOf=(kind,id)=>{ try{ if(kind==='lib'){ const t=(typeof tplLibPublished==='function'?tplLibPublished():[]).find(x=>String(x.id)===String(id)); return Number(t&&t.contractsCreated)||0; }
+    if(kind==='mine') return Number((typeof templateUsage==='function'?templateUsage(id):{}).count)||0;
+    return (typeof builtinUsageCount==='function')?builtinUsageCount(id):0; }catch(_){ return 0; } };
   const push=(kind,id,name,blurb,fields)=>{ const k=String(id||''); if(!k||!name) return;
-    out.push({ kind, id:k, name:String(name), blurb:String(blurb||''),
+    out.push({ kind, id:k, name:String(name), blurb:String(blurb||''), uses:usesOf(kind,k),
       fields:(fields||[]).filter(f=>f&&f.key).map(f=>({ key:String(f.key), label:String(f.label||f.key),
         /* AN OPTION IS A {v,l} PAIR HERE TOO. `f.opts.map(String)` sent the
            model "[object Object]" three times over for "Which side are we

@@ -893,9 +893,11 @@ function nsLgScratch(o = {}) {
     try {
       const cats = typeof templateCategories === 'function' ? templateCategories().map(c => c.id) : ['sales', 'procurement', 'employment', 'nda', 'other'];
       const d = st.d;
-      /* what it is for (a request's own words, when it came from one) is its description from the start */
+      /* A TEMPLATE'S DESCRIPTION IS WHAT IT IS FOR, NEVER ONE DEAL'S WORDS (user testing, 2 Dec 2026: "the Pallet Pool
+         template's description is the request text I typed in the earlier test" — and those words, "our", "year", then
+         matched every later request to it): it says "Use when …" for the kind of paper it is, from its own name */
       const made = await nsCreate({ name: nameOf() || i18t('ns_untitled'), category: d && cats.includes(d.category) ? d.category : 'other', origin: 'built_in_hati',
-        description: String(st.said || '').trim().slice(0, 2000) });
+        description: i18t('ns_desc_from_name', { name: nameOf() || i18t('ns_untitled') }) });
       /* THE BUILDER OPENS ALREADY HOLDING THE SECTIONS KEPT HERE: the same outline, the unticked named, added at once */
       const off = (st.list || []).filter(x => !x.on).map(x => x.heading);
       const noteOf = id => { const l = (st.nb || []).find(x => x.id === id); return l && l.mode === 'note' ? String(l.note || '').trim() : ''; };

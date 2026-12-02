@@ -12950,7 +12950,9 @@ function roomMenuWire(c){
      (js/views/newstandard.js). Leaving the listener behind is how a removed
      row comes back the next time somebody re-adds the markup. */
   document.getElementById('ws-pdf')?.addEventListener('click',()=>exportPDF(c));
-  document.getElementById('ws-dl-original')?.addEventListener('click',()=>{
+  document.getElementById('ws-dl-original')?.addEventListener('click',async ()=>{
+    /* a file taken out is a file that can be sent: Jambo reads first, as for PDF and Word (user testing, 2 Dec 2026) */
+    if(typeof readGateOn==='function'&&readGateOn()&&!(await readGateAsk(c))) return;
     const a=document.createElement('a'); a.href=docFileUrl(c); a.download=String((c.upload||{}).fileName||'contract');
     document.body.appendChild(a); a.click(); a.remove(); });
   document.getElementById('ws-reread')?.addEventListener('click',e=>rereadUploadText(c, e.currentTarget));

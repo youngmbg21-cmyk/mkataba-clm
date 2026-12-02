@@ -18,13 +18,16 @@ async function readGateState(c, o){
   if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ /* the state is asked anyway */ }
   let st = null;
   try { st = await api('contracts/' + encodeURIComponent(k) + '/read-state', 'GET', null, { quiet: true }); } catch (_){ st = null; }
-  if (!st) return { state: 'ok', gate: false };   // the server's own refusal stands behind every door
+  /* NOT KNOWN IS NOT READ (user testing, 2 Dec 2026: "Share is locked, but the More menu still lets you download it as
+     PDF or Word"): a Word or PDF file has no server behind it to refuse, so a state HaTi could not ask holds the door
+     and says so; Read now asks again */
+  if (!st) return { state: 'unknown', gate: true };
   _rgState.set(k, { at: Date.now(), st });
   return st;
 }
 const readGateOk = st => !st || !st.gate || st.state === 'ok' || st.state === 'read' || st.state === 'skipped';
 /* the sentence a held door says */
-const readGateSay = st => i18t(st && st.state === 'stale' ? 'srv_rg_stale' : 'srv_rg_first');
+const readGateSay = st => i18t(st && st.state === 'stale' ? 'srv_rg_stale' : st && st.state === 'unknown' ? 'rg_unknown' : 'srv_rg_first');
 /* THE ONE ASK BEFORE A DOOR: true where it may open; otherwise the sheet that says why, with Read now (and, where Jambo
    cannot read, Send anyway… with a reason), and false */
 async function readGateAsk(c){
