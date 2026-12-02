@@ -165,7 +165,7 @@ describe('F220 — the screen, pinned at the source', () => {
      form" is where a call is spent, its cost said on it. */
   test('the choice is read, never asked of a model, and the person still owns it', () => {
     const fn = src.slice(src.indexOf('async function intakeDraft'), src.indexOf('function intakeContractSent'));
-    assert.match(fn, /const pick=ikFitOf\(r\);/, 'the paper the panel names');
+    assert.match(fn, /const fit=ikFitOf\(r\);/, 'the paper the panel names');
     assert.ok(!/ai\/template|intakeSuggestTemplate/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'no model is asked from this page (comments aside)');
     /* RE-POINTED 4 Oct 2026: every shelf, company standards first — the
        candidates are draft-from-a-sentence's own, and the drafting screen

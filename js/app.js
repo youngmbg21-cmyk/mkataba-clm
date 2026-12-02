@@ -3168,6 +3168,12 @@ function buildAlerts(){
         ()=>{ if(window.intakeGoTo) intakeGoTo(r.id); else setView('intake'); },
         { sub:[who?i18t('al_request_by',{who}):'', age].filter(Boolean).join(' \u00b7 ') });
     });
+    /* A DRAFT SENT BACK TO ITS ASKER, AND A CHANGE THEY ASKED (2 Dec 2026): the same kind, to whoever it waits on
+       (intakeCheckRows), gone once answered */
+    if(typeof window.intakeCheckRows==='function') intakeCheckRows().forEach(r=>{
+      push('request',null,i18t(r._check==='ask'?'al_ik_check':'al_ik_change',{title:String(r.title||'')}),
+        ()=>{ if(window.intakeGoTo) intakeGoTo(r.id); else setView('intake'); }, { rid:r.id });
+    });
     /* AND A DRAFT A LANE MADE FOR THIS READER (4 Oct 2026): the same kind,
        to the draft's owner only, until it leaves Drafting. The door is the
        draft's Overview where the book holds it — where a new draft lands and

@@ -52,14 +52,16 @@ describe('f1388 (1) a drafting sentence opens the one form from any box', () => 
     for (const k of ['jamboPageGo(q)', 'igBoardTalkAsk(q)', 'igPageTalkAsk(q)'])
       assert.match(f, new RegExp('opts\\.typed&&!draftAsk&&[^\\n]*' + k.replace(/[()]/g, '\\$&')), k);
   });
-  test('Kenya\'s money words read as KES; another currency is said, never put in', () => {
+  /* RE-POINTED 2 Dec 2026 (user testing round 5, f1398: "KES 3.5 million" was stored as SEK): an amount in another
+     currency is put in WITH its currency, and the new contract is stamped in it — never dropped, never turned */
+  test('Kenya\'s money words read as KES; another currency is put in with its own currency', () => {
     const W = reader('KES');
     const v = q => (W.draftWordsRead(q).find(f => f.k === 'value') || {}).put;
-    assert.deepEqual({ ...v('worth 2M shillings') }, { value: '2000000' });
-    assert.deepEqual({ ...v('Ksh 500k deal') }, { value: '500000' });
-    assert.deepEqual({ ...v('for 3,000,000 kshs') }, { value: '3000000' });
-    assert.deepEqual({ ...v('worth 5M sek') }, {}, 'SEK in a KES workspace is said, not put in');
-    assert.deepEqual({ ...reader('SEK').draftWordsRead('worth 5M sek').find(f => f.k === 'value').put }, { value: '5000000' });
+    assert.deepEqual({ ...v('worth 2M shillings') }, { value: '2000000', currency: 'KES' });
+    assert.deepEqual({ ...v('Ksh 500k deal') }, { value: '500000', currency: 'KES' });
+    assert.deepEqual({ ...v('for 3,000,000 kshs') }, { value: '3000000', currency: 'KES' });
+    assert.deepEqual({ ...v('worth 5M sek') }, { value: '5000000', currency: 'SEK' }, 'SEK in a KES workspace keeps SEK');
+    assert.deepEqual({ ...reader('SEK').draftWordsRead('worth 5M sek').find(f => f.k === 'value').put }, { value: '5000000', currency: 'SEK' });
   });
 });
 

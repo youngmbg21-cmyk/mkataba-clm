@@ -1526,3 +1526,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## STREAM ACCESS, PEOPLE, RE-FILING (2 Dec 2026)
 - f1399 — rename a stream on its own sheet; refusals said; old name back on a server refusal; an Editor adds, never renames; the Handbook says it. Also re-pointed: f1396 #18 (four doors, a promise of false).
+
+## REQUESTS — REQUEST TO CONTRACT (2 Dec 2026)
+- f1400: draft linked to its request; Send to requester and its answer (who must not); request words into the form; nothing fits = three ways; Jambo's markers get fields, Fix all blanks, Not a blank leaves words; Builder autosave.

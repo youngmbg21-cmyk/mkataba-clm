@@ -92,6 +92,10 @@ describe('f799 (4) the lane\'s mark, and the landing', () => {
     assert.match(COMP, /\n\s+lane:'<path d="[^"]+"\/>',/);
   });
   test('4b Start the draft lands on the paper it chose (landOn), and only when it chose one', () => {
-    assert.match(strip(decl(IK, 'intakeDraft')), /if\(pick&&typeof landOn==='function'\) landOn\('#na-root \.na-pick\.on', \{ block:'nearest' \}\);/);
+    /* RE-POINTED 2 Dec 2026 (f1400 #6): it chooses a paper only where the ask names one (fit.strong), and only then lands */
+    const d = strip(decl(IK, 'intakeDraft'));
+    assert.match(d, /if\(!fit\|\|!fit\.strong\) return intakeNoFitAsk\(r, asked\);/);
+    assert.match(d, /if\(typeof landOn==='function'\) landOn\('#na-root \.na-pick\.on', \{ block:'nearest' \}\);/);
+    assert.ok(d.indexOf('intakeNoFitAsk(r, asked)') < d.indexOf("landOn('#na-root .na-pick.on'"), 'lands only after a paper was chosen');
   });
 });

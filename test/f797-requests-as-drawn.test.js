@@ -417,6 +417,9 @@ describe('f797 (12) the panel\'s acts do what they say', () => {
     const calls = []; x.win.openNewAgreement = o => calls.push(o);
     x.win.intakePrefillOf = () => ({});
     await x.win.intakeDraft('REQ-1042');
+    /* RE-POINTED 2 Dec 2026 (f1400 #6): no paper named in the ask, so the three ways are asked first; Continue opens the
+       form, and it carries the way back too */
+    if (!calls.length){ const go = x.d.getElementById('ik-nofit-go'); assert.ok(go, 'the three ways are asked'); go.click(); }
     assert.equal(calls[0].backLabel, 'Requests');
     assert.match(R('js/wizard.js'), /back:o\.backLabel\|\|''/);
     assert.match(R('js/core.js'), /b\.textContent='‹ '\+page\.back;/);
@@ -437,7 +440,8 @@ describe('f797 (13) second check: a fit is said only where the ask names the pap
       by: { id: 'u8', name: 'Achieng Odhiambo' } }] }));
     x.win.renderIntake();
     const say = txt(x.d.querySelector('#ins-panel .ik-fit .jl-bub'));
-    assert.match(say, /^Our Equipment Lease is the closest on our paper: Achieng's words name “plant”\./, say);
+    /* RE-POINTED 2 Dec 2026 (f1400 #6): the closest is said and nothing is chosen for it */
+    assert.match(say, /^Our Equipment Lease is the closest on our paper: Achieng's words name “plant”, but not the paper itself, so nothing is chosen\./, say);
     assert.ok(!/departs/.test(say));
   });
   test('13b a word in the paper\'s own name is a fit', () => {

@@ -810,6 +810,17 @@ addColumnIfMissing('intake_requests', 'track_token', 'TEXT');
    cleaned by intakeAnswersClean (js/intakelanes.js) on the way in, so nothing
    outside that list is ever stored. Counterparty and stream stay columns. */
 addColumnIfMissing('intake_requests', 'answers', 'TEXT');
+/* BACK TO THE PERSON WHO ASKED (user testing, 2 Dec 2026: "There's no deliver step … Hand back is a decline"): the
+   draft sent to the asker to check, beside the request's own status (drafted stays drafted until the contract leaves
+   Drafting). check_state 'sent' (with them) · 'ok' (Looks right) · 'change' (Change this); check_note our words with it;
+   check_answer theirs; check_by who sent it. Written only by POST /api/intake/:id/check and …/check/answer. */
+addColumnIfMissing('intake_requests', 'check_state', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_note', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_at', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_by_id', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_by_name', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_answer', 'TEXT');
+addColumnIfMissing('intake_requests', 'check_answered_at', 'TEXT');
 /* A REQUEST'S FILES (SAP benchmark, batch 2): what the asker attached — a
    brief, a quote, the other side's draft. Its own table so the list route
    never carries the bytes; the list says name and size, the bytes come back
@@ -14219,7 +14230,10 @@ const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: 
   assignee: r.assignee_id ? { id: r.assignee_id, name: r.assignee_name || '' } : null,
   takenAt: r.assignee_id && r.taken_at ? r.taken_at : null,
   promisedAt: r.promised_at || null, lane: r.lane || null,
-  trackToken: r.track_token || null, answers: intakeAnswersOf(r), files: intakeFilesOf(r.id) });
+  trackToken: r.track_token || null, answers: intakeAnswersOf(r), files: intakeFilesOf(r.id),
+  check: r.check_state ? { state: r.check_state, note: r.check_note || '', at: r.check_at || null,
+    by: r.check_by_id ? { id: r.check_by_id, name: r.check_by_name || '' } : null,
+    answer: r.check_answer || '', answeredAt: r.check_answered_at || null } : null });
 /* Names and sizes only — never the bytes (see intake_files). */
 function intakeFilesOf(id) {
   try { return db.prepare('SELECT id, name, mime, size FROM intake_files WHERE request_id=? ORDER BY created_at').all(id); }
@@ -14464,6 +14478,75 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   if (status2 !== r.status && ['accepted', 'declined', 'done'].includes(status2) && r.by_id !== req.user.id)
     notifyIntakeDecision(after, req.user, req);
   res.json({ ok: true, request: intakeRowFor(after, req.user) });
+});
+
+/* ---- SEND TO THE PERSON WHO ASKED, AND THEIR ANSWER (user testing, 2 Dec 2026) ----
+   The draft goes back to the asker to check the business terms before it goes out: "Send to requester" with a short
+   note (an editor who may see the request; the request drafted, its contract on file and one the asker can open —
+   else the way forward is said), mailed to the asker with the app's link (nothing secret), and kept on the request
+   until answered. The ASKER alone answers — Looks right, or Change this with what to change — and whoever sent it is
+   told. Hand back stays a decline. */
+const IK_CHECK_NOTE_MAX = 2000;
+function intakeCheckOpenable(r) {
+  if (!r || !r.contract_id) return { ok: false, error: 'Draft the contract first, then send it to them.' };
+  const ct = db.prepare('SELECT id,folder,status FROM contracts WHERE id=?').get(String(r.contract_id));
+  if (!ct) return { ok: false, error: 'The draft this request names is not on file.' };
+  const asker = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id);
+  if (!asker) return { ok: false, error: 'The person who asked is no longer a member.' };
+  if (!inScope(folderScopeFor(asker), ct.folder))
+    return { ok: false, error: `${asker.name || 'The person who asked'} cannot open the stream this draft is filed in. Ask an admin to give them access, or file the draft where they can see it.`, askerWalled: true };
+  return { ok: true, ct, asker };
+}
+app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
+  const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
+  if (!r || (r.folder && !inScope(folderScopeFor(req.user), r.folder) && r.by_id !== req.user.id))
+    return res.status(404).json({ error: 'Request not found' });
+  if (!srvMayAct(req.user)) return res.status(403).json({ error: 'Viewers can raise and withdraw requests, not decide them' });
+  if (r.by_id === req.user.id) return res.status(400).json({ error: 'This is your own request: there is nobody to send it back to.' });
+  if (!['drafted', 'done'].includes(r.status)) return res.status(409).json({ error: 'Draft the contract first, then send it to them.' });
+  const O = intakeCheckOpenable(r);
+  if (!O.ok) return res.status(409).json({ error: O.error, askerWalled: !!O.askerWalled });
+  const note = clean((req.body || {}).note).slice(0, IK_CHECK_NOTE_MAX);
+  const at = now();
+  db.prepare('UPDATE intake_requests SET check_state=?, check_note=?, check_at=?, check_by_id=?, check_by_name=?, check_answer=NULL, check_answered_at=NULL, updated_at=? WHERE id=?')
+    .run('sent', note, at, req.user.id, req.user.name || '', at, r.id);
+  let mail = null;
+  const u = O.asker;
+  if (/.+@.+\..+/.test(String(u.email || ''))) {
+    const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
+    const vars = { title: r.title || '', who: req.user.name || '' };
+    const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_ik_check_lead', vars)}\n`
+      + (note ? `\n${tFor(L, 'mail_ik_check_note', { note: mailQuoteCut(note) })}\n` : '')
+      + `\n${contractUrl(req, r.contract_id)}\n\n${tFor(L, 'mail_ik_check_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
+    mail = mailReport(await sendEmail(u.email, tFor(L, 'mail_ik_check_subject', vars), body, `request check: ${r.id}`));
+  }
+  const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
+  res.json({ ok: true, request: intakeRowFor(after, req.user), mail });
+});
+app.post('/api/intake/:id/check/answer', auth, passwordCurrent, async (req, res) => {
+  const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
+  if (!r || r.by_id !== req.user.id) return res.status(404).json({ error: 'Request not found' });
+  if (r.check_state !== 'sent') return res.status(409).json({ error: 'Nothing waits for your answer on this request.' });
+  const b = req.body || {};
+  const ok = b.ok === true;
+  const answer = clean(b.note).slice(0, IK_CHECK_NOTE_MAX);
+  if (!ok && !answer) return res.status(400).json({ error: 'Say what to change.' });
+  const at = now();
+  db.prepare('UPDATE intake_requests SET check_state=?, check_answer=?, check_answered_at=?, updated_at=? WHERE id=?')
+    .run(ok ? 'ok' : 'change', answer, at, at, r.id);
+  let mail = null;
+  const to = r.check_by_id ? db.prepare('SELECT * FROM users WHERE id=?').get(r.check_by_id) : null;
+  if (to && /.+@.+\..+/.test(String(to.email || ''))) {
+    const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
+    const vars = { title: r.title || '', who: req.user.name || '' };
+    const k = ok ? 'ok' : 'change';
+    const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_ans_lead_' + k, vars)}\n`
+      + (answer ? `\n${tFor(L, 'mail_ik_check_note', { note: mailQuoteCut(answer) })}\n` : '')
+      + (r.contract_id ? `\n${contractUrl(req, r.contract_id)}\n` : '') + `\n${tFor(L, 'mail_automated_notice')}`;
+    mail = mailReport(await sendEmail(to.email, tFor(L, 'mail_ik_ans_subject_' + k, vars), body, `request answer: ${r.id}`));
+  }
+  const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
+  res.json({ ok: true, request: intakeRowFor(after, req.user), mail });
 });
 
 /* ---- THE PEOPLE WHO DRAFT ARE TOLD A REQUEST WAS RAISED (4 Oct 2026, the
@@ -14902,12 +14985,17 @@ const TRACK_STAGE = {
      to the other side yet. Done is the moment it does. */
   drafted:   { word: 'Drafted, not yet sent',   tone: '#1F4D3B', dot: '#1F4D3B' },
   done:      { word: 'Drafted and sent',        tone: '#1F4D3B', dot: '#3A8A62' },
+  /* BACK WITH THE PERSON WHO ASKED (2 Dec 2026): the draft is theirs to check in HaTi — this page never shows it */
+  check_sent:   { word: 'Draft ready for you to check in HaTi', tone: '#8A5A0A', dot: '#D4A017' },
+  check_ok:     { word: 'You confirmed the draft',              tone: '#1F4D3B', dot: '#3A8A62' },
+  check_change: { word: 'You asked for a change',               tone: '#8A5A0A', dot: '#D4A017' },
   declined:  { word: 'Declined',                tone: '#8F2A22', dot: '#C2453B' },
   withdrawn: { word: 'Withdrawn',               tone: '#6E6E73', dot: '#AEAEB2' },
 };
 function trackPageHtml(r) {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-  const st = TRACK_STAGE[(r.status === 'open' && r.assignee_id) ? 'held' : r.status] || TRACK_STAGE.open;
+  const st = TRACK_STAGE[(r.status === 'open' && r.assignee_id) ? 'held'
+    : (r.status === 'drafted' && r.check_state) ? 'check_' + r.check_state : r.status] || TRACK_STAGE.open;
   const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
   const row = (k, v) => v ? `<tr><td style="padding:5px 18px 5px 0;color:#6E6E73;white-space:nowrap">${e(k)}</td><td style="padding:5px 0;color:#1D1D1F">${e(v)}</td></tr>` : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">

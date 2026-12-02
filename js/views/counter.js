@@ -593,6 +593,10 @@ function cnRows(){
   notes.forEach(n => out.push({ k: 'note', kind: 'mynote', urgent: String(n.reviewBy || '') < today, n }));
   let reqs = []; try { reqs = (typeof intakeAlertRows === 'function') ? (intakeAlertRows() || []) : []; } catch (_){ reqs = []; }
   reqs.forEach(r => out.push({ k: 'req', kind: 'request', urgent: false, r }));
+  /* A DRAFT SENT BACK TO ITS ASKER, AND A CHANGE THEY ASKED (user testing, 2 Dec 2026): tracked until answered — the
+     asker's row while it waits on them, the sender's while a change waits on them (intakeCheckRows) */
+  let checks = []; try { checks = (typeof intakeCheckRows === 'function') ? (intakeCheckRows() || []) : []; } catch (_){ checks = []; }
+  checks.forEach(r => out.push({ k: 'req', kind: 'request', urgent: false, r }));
   /* a watch Jambo kept for you that has fired (the bell's 'watch' rows, js/jambopress.js) */
   let wts = []; try { wts = (typeof watchesFired === 'function') ? (watchesFired() || []) : []; } catch (_){ wts = []; }
   wts.forEach(w => out.push({ k: 'watch', kind: 'watch', urgent: false, w }));
@@ -695,6 +699,7 @@ function cnReqWhat(r){
 function cnNeedShort(y){
   if (y.k === 'note') return y.urgent ? _cnT('cn_sh_mynote_late') : _cnT('cn_sh_mynote');
   if (y.k === 'watch') return _cnT('wt_sh');
+  if (y.k === 'req' && y.r && y.r._check) return _cnT(y.r._check === 'ask' ? 'cn_sh_ik_check' : 'cn_sh_ik_change');
   if (y.k === 'req'){ const what = cnReqWhat(y.r), who = _cnWho(_cnFirst((y.r && y.r.by && y.r.by.name) || ''));
     return what ? _cnT('cn_sh_request_what', { ...who, what }) : _cnT('cn_sh_request', who); }
   const x = y.x, c = x.c, it = x.it, cp = String(c.counterparty || c.name || '').trim(), n = it.n || 1;
@@ -1046,7 +1051,9 @@ function ndParts(r){
   }
   if (y.k === 'req'){
     const R = y.r || {}, who = (R.by && R.by.name) || '';
-    P.title = _cnT('cn_need_request', { ..._cnWho(_cnFirst(who)), title: R.title || '' });
+    P.title = R._check === 'ask' ? _cnT('cn_need_ik_check', { title: R.title || '' })
+      : R._check === 'change' ? _cnT('cn_need_ik_change', { first: _cnFirst(who), title: R.title || '' })
+      : _cnT('cn_need_request', { ..._cnWho(_cnFirst(who)), title: R.title || '' });
     P.deal = R.counterparty || '';
     P.who = who;
     P.when = r.age != null ? days(r.age) : '';
