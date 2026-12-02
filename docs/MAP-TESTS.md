@@ -1545,3 +1545,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - test/f1409-request-to-contract-step-2f.test.js (title and signature before publish, signature blocks; Use the defined name; heading never takes the marker; annex missing)
 - test/f1410-request-to-contract-step-2g.test.js (badge reads the check; the requester's 7-day link end to end; due line; People & roles)
 - test/f1411-request-to-contract-step-2h.test.js (draft in its template's stream; Jambo: no names, blanks, heading rename; gap, currency, two signature blocks)
+- test/f1412-request-to-contract-step-2i.test.js (new draft opens in Fill in; Send to the asker from the contract; fixes on the list before you send)

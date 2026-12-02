@@ -42306,3 +42306,4 @@ Round E: Cancel fixed at its root for every sheet (lgpCancelAttr); a typing box 
 Round F: owner's 'Block it' built (client check + server refusal); Use the defined name everywhere; annex check; heading marker. Playbook defaults for blanks not built (no data behind it).
 Round G: the requester's link built as decided (7 days, status + draft only, form press); due line; People & roles; bug 11 badge.
 Round H: last of the brief — bug 9 stream, bug 12 Jambo's instructions + heading rename, bug 16 checks (the template itself is the owner's data).
+Round I: the three pieces the owner said yes to after round H; the Fill-in landing covers every new draft (owner corrected a request-only first pass).
