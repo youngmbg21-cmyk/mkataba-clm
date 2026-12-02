@@ -4023,7 +4023,11 @@ function tbPubWire(step, x = {}) {
   }
   if (step === 3) {
     const tid = x.tid || (st && st.tid);
-    on('tb-pub-draft', () => { if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid } }); });
+    /* a paper built for a request drafts FROM THAT REQUEST (bug 6): its words in the form, linked to it, never picked again */
+    on('tb-pub-draft', () => {
+      const rid = (typeof window.intakeBuildingFor === 'function') ? window.intakeBuildingFor(tid) : null;
+      if (rid && typeof window.intakeDraft === 'function'){ closeModal(); return window.intakeDraft(rid, { kind: 'lib', id: tid, name: (st && st.name) || '' }); }
+      if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid } }); });
     on('tb-pub-shelf', () => { closeModal(); if (typeof openTemplateLibDetail === 'function') openTemplateLibDetail(tid); });
   }
 }

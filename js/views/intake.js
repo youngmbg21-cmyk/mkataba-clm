@@ -610,6 +610,7 @@ async function intakeClaimDraft(c){
   const rid=_ikHold.id; _ikHold=null;
   const r=(_intake.list||[]).find(x=>x.id===rid)||null;
   c.intakeRequestId=rid;
+  { const b=ikBuildRead(); if(b && b.rid===rid) intakeBuildDone(); }
   try{ logAudit(c,'Requested',`Raised from request ${rid} by ${(r&&r.by&&r.by.name)||'a colleague'}: ${(r&&r.title)||''}`); }catch(_){}
   try{ persist(c); }catch(_){}
   try{
@@ -627,14 +628,34 @@ function intakeAskedOf(r){
   if(!r) return '';
   return [r.title, r.need].map(x=>String(x||'').trim()).filter(Boolean).join('. ').slice(0,(typeof DRAFT_SENTENCE_MAX==='number')?DRAFT_SENTENCE_MAX:2000);
 }
-async function intakeDraft(id){
+/* TAKE & DRAFT (brief 2 Dec 2026, Process A: "it takes the request, picks the matched template, fills from the request
+   and creates the draft in one step"): taken by the presser through the one writer (intakePatch), then the one draft door */
+async function intakeTakeDraft(id){
+  const r=(_intake.list||[]).find(x=>x.id===id); if(!r) return;
+  const me=(typeof currentUser==='function')?currentUser():null;
+  if(me && !(r.assignee&&r.assignee.id) && intakeMayTake(r, typeof canEdit==='function'&&canEdit())){
+    if(!(await intakePatch(id,{ status:r.status, assignee:me.id }))) return;
+  }
+  return intakeDraft(id);
+}
+/* THE REQUEST STAYS ATTACHED THROUGH THE BUILDER (brief 2 Dec 2026, bug 6: "Draft a contract from it" after publishing
+   opened the form empty): a request with no paper of ours that goes to be built is remembered until its template is
+   published; Draft a contract from it then drafts FROM THE REQUEST on that template. Kept in this browser, two weeks. */
+const IK_BUILD_KEY='hati.v1.ikBuilding', IK_BUILD_DAYS=14;
+function ikBuildRead(){ try{ const x=JSON.parse(localStorage.getItem(IK_BUILD_KEY)||'null'); return x&&x.rid&&(Date.now()-Number(x.at||0))<IK_BUILD_DAYS*864e5?x:null; }catch(_){ return null; } }
+function intakeBuildStart(rid){ try{ localStorage.setItem(IK_BUILD_KEY, JSON.stringify({ rid:String(rid), tid:null, at:Date.now() })); }catch(_){} }
+function intakeBuildBind(tid){ const x=ikBuildRead(); if(!x||x.tid||!tid) return; x.tid=String(tid); try{ localStorage.setItem(IK_BUILD_KEY, JSON.stringify(x)); }catch(_){} }
+function intakeBuildingFor(tid){ const x=ikBuildRead(); if(!x) return null; if(x.tid&&tid&&x.tid!==String(tid)) return null;
+  const r=(_intake.list||[]).find(y=>y.id===x.rid); return (r&&!r.contractId)?x.rid:null; }
+function intakeBuildDone(){ try{ localStorage.removeItem(IK_BUILD_KEY); }catch(_){} }
+async function intakeDraft(id, over){
   if(!canEdit()){ if(typeof draftWallToast==='function') draftWallToast(); else toast(i18t('ap_viewers_no_create'),'err'); return; }
   const r=(_intake.list||[]).find(x=>x.id===id); if(!r) return;
   /* A DRAFTED REQUEST OPENS ITS DRAFT (user testing, 2 Dec 2026: "a second click creates a duplicate"): once a contract is
      named, Start the draft is Open the draft — it never makes a second one */
   if(r.contractId){ if(typeof openWorkspace==='function') openWorkspace(r.contractId); return; }
-  /* the paper Jambo's line names (ikFitOf) — read, never asked of a model */
-  const fit=ikFitOf(r);
+  /* the paper Jambo's line names (ikFitOf) — read, never asked of a model; or the template just built for it */
+  const fit=(over&&over.id)?Object.assign({ strong:true }, over):ikFitOf(r);
   if(typeof openNewAgreement!=='function') return;
   /* THE REQUEST'S OWN WORDS ARE READ AS A SENTENCE TO JAMBO IS (user testing, 2 Dec 2026: Wanjiru asked for 45-day
      payment, 2 years, DAP Stockholm and the form showed 30 days, today and no end — Legal "had to retype everything"):
@@ -665,6 +686,7 @@ function intakeNoFitAsk(r, asked){
     const k=(document.querySelector('input[name="ik-nofit"]:checked')||{}).value;
     const w=IK_NOFIT_WAYS.find(x=>x.k===k); if(!w) return;
     closeModal();
+    intakeBuildStart(r.id);
     intakeOpenHeld(r, ()=>openNewAgreement({ newPaper:true, start:w.start, tab:w.tab||null, said:asked, backLabel:i18t('nav_intake') }));
   });
   return true;
@@ -2123,11 +2145,15 @@ function iknPanelLs(r, may){
     /* NOT ONE'S OWN (owner, 2 Dec 2026, item 18 "No new role"): the person who asked never takes their own request — a
        colleague does; they still start the draft if they edit (intakeMayTake) */
     const take = intakeMayTake(r, may);
-    if (!held) acts = (take ? btn(1, i18t('ikn_take'), `data-ikn-pick="${E(r.id)}"`) : '') + btn(take ? 0 : 1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost'));
+    /* TAKE & DRAFT, ONE PRESS (brief 2 Dec 2026, Process A): a request nobody holds is taken and its draft started at
+       once — the matched paper picked, the request's words in the form (intakeTakeDraft) */
+    if (!held) acts = take ? btn(1, i18t('ikn_take_draft'), `data-ikn-takedraft="${E(r.id)}"`, i18t('ikn_start_cost'))
+      : btn(1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost'));
     else if (mineHeld) acts = btn(1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost')) + btn(0, i18t('ikn_hand_on'), `data-ikn-hand="${E(r.id)}"`);
     else acts = btn(1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost')) + (take ? btn(0, intakePickLabel(r), `data-ikn-pick="${E(r.id)}"`) : '');
     /* HAND BACK (owner's pick, 17 Nov 2026: "Bring it back"): the decline with its reason, a quiet link after the two */
-    if (r.status === 'open') acts += `<button type="button" class="ikn-lg-back" data-ikn-back="${E(r.id)}" title="${E(i18t('ikn_back_cost', { who: ikFirst(full) || i18t('ikn_back_them') }))}">${E(i18t('ik_act_hand_back'))}</button>`;
+    /* never on one's own request (brief 2 Dec 2026, bug 15): the person who asked does not hand their own ask back */
+    if (r.status === 'open' && !byMe) acts += `<button type="button" class="ikn-lg-back" data-ikn-back="${E(r.id)}" title="${E(i18t('ikn_back_cost', { who: ikFirst(full) || i18t('ikn_back_them') }))}">${E(i18t('ik_act_hand_back'))}</button>`;
   }
   /* ONE QUESTION, ASKED AND ANSWERED IN THE PANEL (target process, 2 Dec 2026) */
   if (!r._adv && r.question && !r.question.answeredAt && byMe) acts = btn(1, i18t('ikn_ans_btn'), `data-ikn-answer="${E(r.id)}"`) + acts.replace('ui-btn-primary ', '').replace(' is-k', '');
@@ -2280,6 +2306,7 @@ if (typeof document !== 'undefined' && !document._iknWired){ document._iknWired 
     if ((el = t.closest('[data-ikn-change]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckAnswer(el.getAttribute('data-ikn-change'), false); return; }
     if ((el = t.closest('[data-ikn-hand]'))){ e.preventDefault(); e.stopPropagation(); iknHandOn(el.getAttribute('data-ikn-hand')); return; }
     if (t.closest('[data-ikn-by-clear]')){ e.preventDefault(); _iknBy = ''; _iknSel = null; renderIntake({ rows: true }); ikPlaceKeep(); return; }
+    if ((el = t.closest('[data-ikn-takedraft]'))){ e.preventDefault(); e.stopPropagation(); intakeTakeDraft(el.getAttribute('data-ikn-takedraft')); return; }
     if ((el = t.closest('[data-ikn-pick]'))){ e.preventDefault(); e.stopPropagation(); intakePick(el.getAttribute('data-ikn-pick')); return; }
     if ((el = t.closest('[data-ikn-back]'))){ e.preventDefault(); e.stopPropagation(); intakeSetStatus(el.getAttribute('data-ikn-back'), 'declined'); return; }
     if ((el = t.closest('[data-ikn-cp]'))){ e.preventDefault(); e.stopPropagation(); if (typeof window.cuOpenCustomer === 'function'){ cuOpenCustomer(el.getAttribute('data-ikn-cp'));
@@ -2757,7 +2784,7 @@ async function intakeTrackCopy(id){
 Object.assign(window,{ikPlace,iknPanelLs,iknHandOn,iknAdvAbout,iknTitleOf,iknRows,ikPlacePut,iknTabSet,ikWithListHtml,ikFilesCellHtml,INTAKE_STATUS,IK_LIVE,IK_ROADS,IK_TONE,IK_MEDIAN_MIN,IK_STOPPED,
   ikKnownCounterparty,intakeRoad,intakeStoppedAt,intakeMinutes,
   intakeMedianDays,intakePromise,intakePastDue,intakeTrackUrl,intakeLanes,intakeLaneFor,
-  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft, intakeHeldBy,intakeClaimDraft,intakeAskedOf,intakeDraftable,IK_READY_KEYS,intakeReadiness,intakeAskMay,intakeAskOpen,intakeAnswerOpen,IK_TARGET_DEFAULT,intakeTargets,intakeStageOf,intakeLateHeldRows,intakeOfContract,intakeSendHold,intakeWordsFill,intakeFitFolder,intakeMayTake,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
+  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft, intakeHeldBy,intakeTakeDraft,IK_BUILD_KEY,intakeBuildStart,intakeBuildBind,intakeBuildingFor,intakeBuildDone,intakeClaimDraft,intakeAskedOf,intakeDraftable,IK_READY_KEYS,intakeReadiness,intakeAskMay,intakeAskOpen,intakeAnswerOpen,IK_TARGET_DEFAULT,intakeTargets,intakeStageOf,intakeLateHeldRows,intakeOfContract,intakeSendHold,intakeWordsFill,intakeFitFolder,intakeMayTake,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
   intakeMine,intakeQueue,intakeCount,loadIntake,
   intakeStatusKey,intakePickLabel,intakeTakeOver,intakeStage,intakeFinishedThisMonth,intakePromiseSay,
   ikPaintHead,ikAfterRender,renderIntakeInspector,ikPanelOpts,ikAdvicePanelOpts,ikAdviceRows,ikFilesHtml,intakeFileGet,IK_FILES_MAX,IK_FILE_MAX_MB,ikActs,ikStatusSay,ikFilters,

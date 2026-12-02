@@ -165,7 +165,7 @@ describe('F220 — the screen, pinned at the source', () => {
      form" is where a call is spent, its cost said on it. */
   test('the choice is read, never asked of a model, and the person still owns it', () => {
     const fn = src.slice(src.indexOf('async function intakeDraft'), src.indexOf('function intakeContractSent'));
-    assert.match(fn, /const fit=ikFitOf\(r\);/, 'the paper the panel names');
+    assert.match(fn, /const fit=\(over&&over\.id\)\?Object\.assign\(\{ strong:true \}, over\):ikFitOf\(r\);/, 'the paper the panel names (or the one just built for it, f1405)');
     assert.ok(!/ai\/template|intakeSuggestTemplate/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'no model is asked from this page (comments aside)');
     /* RE-POINTED 4 Oct 2026: every shelf, company standards first — the
        candidates are draft-from-a-sentence's own, and the drafting screen
@@ -174,7 +174,7 @@ describe('F220 — the screen, pinned at the source', () => {
   });
 
   test('every act still asks canEdit, and the form is open to everyone', () => {
-    assert.match(src, /async function intakeDraft\(id\)\{\s*\n\s*if\(!canEdit\(\)\)/,
+    assert.match(src, /async function intakeDraft\(id, over\)\{\s*\n\s*if\(!canEdit\(\)\)/,
       'drafting is an editor\'s act');
     /* the slice ends where the shelf begins (intakeSuggestTemplate, its old end, retired 19 Oct 2026) */
     const form = src.slice(src.indexOf('function openIntakeForm'), src.indexOf('function ikShelfOf'));
