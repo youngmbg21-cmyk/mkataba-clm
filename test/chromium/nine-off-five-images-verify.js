@@ -61,7 +61,7 @@ const MARK = cid => {
     const tid = tpl.template.id; const d = await W.admin.json('/api/templates/' + tid); const tv = d.versions[0].id;
     await W.admin.json(`/api/templates/${tid}/versions/${tv}`, { method: 'PUT', body: { blocks: [
       { orderIndex: 0, blockType: 'heading', content: name },
-      { orderIndex: 1, blockType: 'fixed_text', content: 'Between {{org_name}} and {{provider}}.' }],
+      { orderIndex: 1, blockType: 'fixed_text', content: 'Between {{org_name}} and {{provider}}.' }, { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: a place to sign */],
       fields: [{ fieldKey: 'org_name', label: 'Our company', fieldType: 'short_text' },
         /* REQUIRED, deliberately: tplFormOpenFields counts what a contract
            still OWES, and a field nobody has to answer is not owed. */

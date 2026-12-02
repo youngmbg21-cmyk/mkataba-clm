@@ -1542,3 +1542,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - test/f1406-request-to-contract-step-2c.test.js (whole draft side by side; one-off contract; Save as a template after signing)
 - test/f1407-request-to-contract-step-2d.test.js (picker the Stripe way; one pop-up at a time; dropdown in a pop-up; Publish refusals in the dialog; filters seen)
 - test/f1408-request-to-contract-step-2e.test.js (Cancel closes every sheet; typed dates in the picker; the stream saves first time)
+- test/f1409-request-to-contract-step-2f.test.js (title and signature before publish, signature blocks; Use the defined name; heading never takes the marker; annex missing)

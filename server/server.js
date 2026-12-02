@@ -33604,10 +33604,12 @@ app.post('/api/templates/:id/versions/:vid/publish', auth, paperMaker, passwordC
         problems.push(`The wording still mentions “${m[1]}” but no field with that name exists — remove the marker from the wording, or add the field back`);
     }
   }
+  /* NO PLACE TO SIGN, NO PUBLISH (owner, 2 Dec 2026, "Block it"; brief bug 14): a template without a signature block
+     makes contracts nobody can sign properly; the Builder's check says it first, with Add signature block */
+  if (!blocks.some(b => b.block_type === 'signature_block') && !fields.some(f => f.field_type === 'signature_name_title'))
+    problems.push('No signature block — add one before publishing, so contracts from this template have somewhere to sign');
   if (problems.length) return res.status(400).json({ error: problems[0], problems });
   const warnings = [];
-  if (!blocks.some(b => b.block_type === 'signature_block') && !fields.some(f => f.field_type === 'signature_name_title'))
-    warnings.push('No signature block — contracts from this template will have nowhere to sign');
   for (const f of fields) {
     // signature/stamp fields live in the signing flow, never inline — only
     // typed fields are expected to sit somewhere in the wording

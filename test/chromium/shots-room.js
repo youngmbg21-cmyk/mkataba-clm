@@ -50,8 +50,7 @@ async function shot(page, name, note){
       { orderIndex: 6, blockType: 'heading', content: '4. Governing law' },
       { orderIndex: 7, blockType: 'fixed_text', content: 'This Agreement is governed by the laws of Kenya and each party submits to the exclusive jurisdiction of its courts.' },
       { orderIndex: 8, blockType: 'heading', content: '5. Termination' },
-      { orderIndex: 9, blockType: 'fixed_text', content: 'Either party may terminate this Agreement for material breach on sixty (60) days written notice.' },
-    ], fields: [] } });
+      { orderIndex: 9, blockType: 'fixed_text', content: 'Either party may terminate this Agreement for material breach on sixty (60) days written notice.' },{ orderIndex: 10, blockType: 'signature_block', content: 'Company' } /* f1409: a place to sign */], fields: [] } });
   await W.admin.json(`/api/templates/${tid}/versions/${vid}/publish`, { method: 'POST', body: {} });
 
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });

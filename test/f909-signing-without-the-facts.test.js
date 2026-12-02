@@ -99,7 +99,7 @@ describe('f909 (1) the automatic "no money" stamp is gone', () => {
     const vid = d.versions[0].id;
     await w.admin.json(`/api/templates/${id}/versions/${vid}`, { method: 'PUT', body: {
       blocks: [{ orderIndex: 0, blockType: 'heading', content: name.toUpperCase() },
-               { orderIndex: 1, blockType: 'fixed_text', content: 'Article 1. The parties agree as follows.' }],
+               { orderIndex: 1, blockType: 'fixed_text', content: 'Article 1. The parties agree as follows.' }, { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: publishing needs a place to sign (owner, 2 Dec 2026) */],
       fields: [] } });
     await w.admin.json(`/api/templates/${id}/versions/${vid}/publish`, { method: 'POST', body: { changeNote: 'v1' } });
     return id;

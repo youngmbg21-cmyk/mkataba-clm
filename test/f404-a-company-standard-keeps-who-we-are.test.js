@@ -35,7 +35,7 @@ describe('f404 — the company-standard door keeps both answers', () => {
     await w.admin.json(`/api/templates/${tplId}/versions/${vid}`, { method: 'PUT', body: {
       blocks: [{ orderIndex: 0, blockType: 'heading', content: 'DISTRIBUTION AGREEMENT' },
         { orderIndex: 1, blockType: 'field_group', content: 'Supplier: {{org_name}}' },
-        { orderIndex: 2, blockType: 'fixed_text', content: 'Article 1. The Distributor shall distribute.' }],
+        { orderIndex: 2, blockType: 'fixed_text', content: 'Article 1. The Distributor shall distribute.' }, { orderIndex: 3, blockType: 'signature_block', content: 'Company' } /* f1409: publishing needs a place to sign (owner, 2 Dec 2026) */],
       fields: [{ fieldKey: 'org_name', label: 'Our company', fieldType: 'short_text', required: true, defaultValue: '{{org.company_name}}' }] } });
     await w.admin.json(`/api/templates/${tplId}/versions/${vid}/publish`, { method: 'POST', body: { changeNote: 'v1' } });
   });

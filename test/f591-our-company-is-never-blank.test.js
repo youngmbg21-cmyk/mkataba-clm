@@ -33,8 +33,7 @@ describe('f591 (1) — {{org.company_name}} falls back to the workspace name', (
     await w.admin.json(`/api/templates/${tplId}/versions/${vid}`, { method: 'PUT', body: {
       blocks: [
         { orderIndex: 0, blockType: 'heading', content: 'SUPPLY FORM' },
-        { orderIndex: 1, blockType: 'field_group', content: 'Between {{org_name}} (the Client) and {{client_name}}.' },
-      ],
+        { orderIndex: 1, blockType: 'field_group', content: 'Between {{org_name}} (the Client) and {{client_name}}.' },{ orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: publishing needs a place to sign (owner, 2 Dec 2026) */],
       fields: [
         { fieldKey: 'org_name', label: 'Our company', fieldType: 'short_text', required: false, defaultValue: '{{org.company_name}}' },
         { fieldKey: 'client_name', label: 'Client name', fieldType: 'short_text', required: true },

@@ -118,7 +118,7 @@ describe('f104 — contract from template', () => {
     const nv = await w.admin.json(`/api/templates/${tplId}/versions`, { method: 'POST' });
     await w.admin.json(`/api/templates/${tplId}/versions/${nv.versionId}`, { method: 'PUT', body: {
       blocks: [{ orderIndex: 0, blockType: 'heading', content: 'COMPLETELY DIFFERENT WORDING' },
-        { orderIndex: 1, blockType: 'fixed_text', content: 'New payment terms: everything is due yesterday.' }],
+        { orderIndex: 1, blockType: 'fixed_text', content: 'New payment terms: everything is due yesterday.' }, { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: publishing needs a place to sign (owner, 2 Dec 2026) */],
       fields: [{ fieldKey: 'client_name', label: 'Client name', fieldType: 'short_text', required: true }] } });
     await w.admin.json(`/api/templates/${tplId}/versions/${nv.versionId}/publish`, { method: 'POST', body: {
       changeNote: 'Everything changed' } });

@@ -530,7 +530,8 @@ describe('f376 (5) the name, category and value stream are at the top of the bui
 
   test('PUBLISH ASKS ONCE (decision 2): every open item is a row with its own door, and "Publish anyway" still goes on', async () => {
     const calls = [];
-    const win = builderPage({ blocks: [['heading', 'Parties']], globals: { FOLDERS, tplLibMetaModal: (t, o) => calls.push(o && o.focus) } });
+    /* RE-POINTED 2 Dec 2026 (f1409, bug 14: a title and a place to sign are checked first): the paper has both */
+    const win = builderPage({ blocks: [['heading', 'Supply Agreement'], ['field_group', 'This agreement is made between the parties.'], ['heading', 'Parties'], ['signature_block', 'Company']], globals: { FOLDERS, tplLibMetaModal: (t, o) => calls.push(o && o.focus) } });
     await win.openTemplateBuilder('tpl_1', 'tv_1');
     win.document.getElementById('tb-publish').dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
     const root = win.document.getElementById('modal-root');
@@ -559,7 +560,7 @@ describe('f376 (5) the name, category and value stream are at the top of the bui
   });
 
   test('and with nothing open, Publish asks nothing', async () => {
-    const win = builderPage({ blocks: [['heading', 'Parties'], ['field_group', 'Between the parties.']], template: { folder: 'proc' }, globals: { FOLDERS } });
+    const win = builderPage({ blocks: [['heading', 'Supply Agreement'], ['field_group', 'Between the parties.'], ['signature_block', 'Company']], template: { folder: 'proc' }, globals: { FOLDERS } });
     await win.openTemplateBuilder('tpl_1', 'tv_1');
     win.__run('resolvePlaybook = () => ({ positions: [], ranges: [], label: "" })');
     assert.equal(win.tbOpenItems().length, 0);
