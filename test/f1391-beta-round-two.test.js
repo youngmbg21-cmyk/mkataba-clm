@@ -67,7 +67,7 @@ describe('f1391 — 12 · the other side types on the paper', () => {
   });
   test('our own seat keeps the edit room: typing on the paper is their page\'s only', () => {
     const NG = strip(R('js/views/negotiation.js'));
-    assert.match(NG, /opts\.inlineEdit && side === 'counterparty' && rlInlineOpenClause\(host, clauseId\)/);
+    assert.match(NG, /opts\.inlineEdit && side === 'counterparty' && rlInlineOpenClause\(host, clauseId, extra && extra\.changeId\)/);
     assert.match(strip(R('js/views/portal.js')), /inlineEdit:true/);
   });
 });
@@ -101,7 +101,7 @@ describe('f1391 — Jambo, first day and the notes', () => {
   const world = () => {
     const user = { id: 'u', name: 'Amina', role: 'admin', email: 'a@x.co' };
     const w = buildWorld({ intelView: true, registerView: true, user }).win;
-    w.state = { contracts: [{ id: 'MK-BT1', contractNo: 'MK-BT1', name: 'Milk Supply Agreement', counterparty: 'Nandi Dairy', status: 'Under Review', folder: 'proc', audit: [], metadata: {} }], settings: {}, view: 'register' };
+    w.state = { contracts: [{ id: 'MK-BT1', contractNo: 'MK-BT1', name: 'Milk Supply Agreement', counterparty: 'Nandi Dairy', counterpartyContact: 'Erik Kiprop', status: 'Under Review', folder: 'proc', audit: [], metadata: {} }], settings: {}, view: 'register' };
     w.FOLDERS = { proc: { id: 'proc', name: 'Procurement' } };
     w.getContract = id => w.state.contracts.find(c => c.id === id) || null; w.contractRef = c => c.contractNo || c.id;
     w.currentUser = () => user; w.isAdmin = () => true;
@@ -119,6 +119,9 @@ describe('f1391 — Jambo, first day and the notes', () => {
     assert.equal(went[0].cid, 'MK-BT1');
     assert.equal(w.jamboSendGo('should I send it to Erik?'), false, 'a question stays the brain\'s');
     assert.equal(w.jamboSendGo('share this with @Grace'), false, 'a colleague by @ stays the pass');
+    /* the reviewer's cases: not a send */
+    for (const q of ['send me a list of contracts due to renew', 'share your view on how to handle clause 5', 'forward the summary to my boss', 'send it to someone at the bank'])
+      assert.equal(w.jamboSendGo(q), false, q);
     assert.match(strip(R('js/copilotacts.js')), /if \(jamboSendGo\(q\)\) return true;\s*if \(jamboClauseGo\(q\)\) return true;/, 'both run before the brain, in jamboPageGo');
   });
   test('8 · "show me the payment clause" lands on that clause; "what does it say" stays a question', () => {
@@ -127,6 +130,8 @@ describe('f1391 — Jambo, first day and the notes', () => {
     assert.equal(w.jamboClauseGo('Show me the payment clause'), true);
     assert.equal(went[0].nav.k, 'clause'); assert.equal(went[0].nav.topic, 'payment');
     assert.equal(w.jamboClauseGo('what does the payment clause say?'), false);
+    for (const q of ['show me contracts with a liability clause over 1M', 'find all contracts with a section on GDPR', 'where is the termination clause and is it fair?'])
+      assert.equal(w.jamboClauseGo(q), false, q);
   });
   test('2 · "I\'m new. What should I do first today?" is the instructor\'s first steps, never the brain', () => {
     const w = buildWorld({ user: { id: 'u', name: 'Grace', role: 'legal', email: 'g@x.co' } }).win;
@@ -141,6 +146,9 @@ describe('f1391 — Jambo, first day and the notes', () => {
     const was = {}; for (const k of Object.keys(put)){ was[k] = global[k]; global[k] = put[k]; }
     assert.equal(T.teachGuideOf('How do I upload a new contract from my computer?'), '2.2');
     assert.ok(T.teachGuideOf('Where do I find my duties?'), 'a where-do-I question is a how-to too');
+    assert.equal(T.teachGuideOf('Where do I see the renewal date of the Milk Supply agreement?'), null, 'a fact of one contract is the brain\'s');
+    /* the reviewer's cases: the chapter finder keeps longest-word-wins */
+    assert.equal(T.teachGuideOf('how can I send a contract for signing'), '4.3');
     for (const k of Object.keys(put)) global[k] = was[k];
   });
   test('1 · after signing in with the temporary password, the choose-your-password screen does not ask for it again', () => {

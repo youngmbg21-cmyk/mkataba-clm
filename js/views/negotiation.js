@@ -3938,9 +3938,13 @@ function wireNegotiationTab(c, opts = {}){
      re-rendering the embedded tab instead would quietly replace a full-window
      mode with a panel. */
   const again = () => {
+    /* A REDRAW KEEPS THE WORDS BEING TYPED ON THE PAPER (reviewer, 2 Dec 2026): a clause half-typed in place is carried
+       across the repaint and put back, still unsaved */
+    const kept = rlInlineHold();
     if (opts.onChange) opts.onChange(c);
     if (typeof opts.rerender === 'function') opts.rerender();
     else renderNegotiationTab(c, opts);
+    rlInlineGiveBack(kept);
   };
   /* The same test the working pane's own clause tools use (`editable`, in
      negoDocHtml): the baseline is a reference, and a reader with no right to
@@ -5005,11 +5009,12 @@ function wireNegotiationTab(c, opts = {}){
        Propose a change, a card's Counter, a press in the wording — opens that clause for typing in place, its changes
        tracked, Save or Discard before another clause. Their own new clause still opens the page. */
     const openEditor = (clauseId, extra) => {
-      if (opts && opts.inlineEdit && side === 'counterparty' && rlInlineOpenClause(host, clauseId)) return true;
+      if (opts && opts.inlineEdit && side === 'counterparty' && rlInlineOpenClause(host, clauseId, extra && extra.changeId)) return true;
       return !!(window.rlOpenClauseEditor
         && rlOpenClauseEditor(c, clauseId,
           { ...opts, side, again, by: opts && opts.by, typing: true, ...(extra || {}) }));
     };
+    if (!(opts && opts.inlineEdit && side === 'counterparty')) host._rlInlineCtx = null;
     if (opts && opts.inlineEdit && side === 'counterparty'){
       host._rlInlineCtx = { c, opts, side, again };
       if (!host.dataset.rlInlineWired){
@@ -19468,6 +19473,21 @@ function rlInlineCountTo(nodes, range){
   }
   return n;
 }
+/* the clause being typed in, held across a repaint (rlInlineHold) and put back after it (rlInlineGiveBack) */
+function rlInlineHold(){
+  if (!rlInlineDirty()) return null;
+  const st = _rlInline;
+  return { clauseId: st.seed.clauseId, html: rlInlineHtml(st.box), hostId: st.host && st.host.id, changeId: st.want || '' };
+}
+function rlInlineGiveBack(k){
+  if (!k || typeof document === 'undefined') return false;
+  const host = (k.hostId && document.getElementById(k.hostId)) || null;
+  if (!host || !rlInlineOpenClause(host, k.clauseId, k.changeId)) return false;
+  const st = _rlInline; if (!st || !st.box) return false;
+  st.box.innerHTML = window.rlHangRichHtml ? rlHangRichHtml(k.html) : k.html;
+  rlInlineTyped();
+  return true;
+}
 function rlInlineEnd(restore){
   const st = _rlInline; _rlInline = null;
   if (!st) return;
@@ -19494,7 +19514,7 @@ function rlInlineClick(ev, host){
   if (t.closest('#clause-editor') || (typeof window.clauseEditorOpen === 'function' && clauseEditorOpen())) return;
   const down = host._rlInlineDown; host._rlInlineDown = null;
   if (down && Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 4) return;   /* a drag, not a click */
-  if (t.closest('button, a, input, textarea, select, .rl-clause-top, .rl-sug-box, [data-nego-editor]')) return;
+  if (t.closest('button, a, input, textarea, select, [role="button"], .rl-pt, .rl-note-hl, [data-rl-note-open], .rl-clause-top, .rl-sug-box, [data-nego-editor]')) return;
   const sel = window.getSelection && window.getSelection();
   if (sel && !sel.isCollapsed) return;                          /* a highlight is its own gesture */
   const section = t.closest('[data-nego-working]');
@@ -19502,15 +19522,15 @@ function rlInlineClick(ev, host){
   if (rlInlineOpen(host, section, ev) === 'editor' && typeof host._rlOpenEditor === 'function') host._rlOpenEditor(section.getAttribute('data-nego-working'));
 }
 /* a clause opened for typing by its id, from a door (Edit, Propose a change, Counter): the caret at its end */
-function rlInlineOpenClause(host, clauseId){
+function rlInlineOpenClause(host, clauseId, changeId){
   if (!host || !clauseId) return false;
   const css = v => (window.CSS && CSS.escape) ? CSS.escape(v) : v;
   const section = host.querySelector(`.rl-paper [data-nego-working="${css(String(clauseId))}"]`);
   if (!section) return false;
   if (_rlInline && _rlInline.section === section && _rlInline.box.isConnected){ try{ _rlInline.box.focus(); }catch(_){} return true; }
-  return rlInlineOpen(host, section, null) === true;
+  return rlInlineOpen(host, section, null, changeId) === true;
 }
-function rlInlineOpen(host, section, ev){
+function rlInlineOpen(host, section, ev, changeId){
   const ctx = host && host._rlInlineCtx;
   if (!ctx || !ctx.c || !section) return false;
   const o = ctx.opts || {};
@@ -19531,6 +19551,8 @@ function rlInlineOpen(host, section, ev){
   const seed = ceInlineSeed(ctx.c, clauseId, ctx.side);
   if (!seed) return false;
   if (seed.proposed) return 'editor';
+  /* a card's Counter names its change: in place only when it is the clause's lead ask, else the clause page (reviewer) */
+  if (changeId && !(seed.lead && String(seed.lead.id) === String(changeId)) && !(seed.on && String(seed.on.id) === String(changeId))) return 'editor';
   if (seed.under){ if (window.toast) toast(i18t('ce_under_deletion'), 'warn'); return true; }
   const saved = [...section.children].filter(n => !(n.matches && n.matches('.rl-clause-top, .rl-sug-box')));
   if (!saved.length) return false;
@@ -19553,8 +19575,9 @@ function rlInlineOpen(host, section, ev){
   /* A COUNTER STARTS FROM THEIR WORDING, PLAIN (owner, 2 Dec 2026: the other side's "35" landed between our struck
      "thirty" and our "forty-five"): on their seat, a clause under our proposal opens on our proposed words without
      our marks, and what they type is marked against those words; Save files it on top of ours (seed.on) */
-  const paint = (ctx.side === 'counterparty' && seed.on) ? Object.assign({}, seed, { on: null, base: String(seed.text || '') }) : seed;
-  _rlInline = { host, section, box, saved, seed, paint, start: '', typed: false, ctx, keptAt: 0, acts: null };
+  const onWords = seed.on ? String(seed.on.newText != null ? seed.on.newText : (seed.text || '')) : '';
+  const paint = (ctx.side === 'counterparty' && seed.on) ? Object.assign({}, seed, { on: null, base: onWords }) : seed;
+  _rlInline = { host, section, box, saved, seed, paint, want: changeId || '', start: '', typed: false, ctx, keptAt: 0, acts: null };
   _rlInline.start = rlInlineHtml(box);
   try{ box.focus({ preventScroll: true }); }catch(_){ try{ box.focus(); }catch(_e){} }
   if (at == null && !ev) at = String(box.textContent || '').length;   /* a door: the caret at the clause's end */
@@ -19628,8 +19651,8 @@ async function rlInlineSave(){
   try{ if (o.persist !== false && window.persist) persist(c); }catch(_){}
   if (window.toast) toast(i18t('ce_filed', { id: ch.id }), 'ok');
   try{ if (typeof ctx.again === 'function') ctx.again(); }catch(_){}
-  /* THEIR SAVE ASKS "WHY THIS CHANGE?" — and ours opens the note on the
-     change — through the one reading every filing door asks. */
+  /* FILING NEVER ASKS FOR A NOTE (owner, 24 Nov 2026): the one reading every filing door asks, which answers null on
+     every seat */
   try{
     const ask = rlNoteAskAfterFile(c, ch, { side: ctx.side, author: o.by || undefined, persist: o.persist });
     if (ask && ask.then) ask.then(out => { if (out && typeof ctx.again === 'function') try{ ctx.again(); }catch(_){} });
@@ -23964,7 +23987,7 @@ function redlineSyncProxies(host){
   });
 }
 
-if (typeof window !== 'undefined') Object.assign(window, { rlInlineOpen, rlInlineOpenClause, RL_ZOOM_BASE, rlWithEditorDoor, rlHeadNumHtml, rlLinkedIs, rlLinkForget, rlOnePressOf, rlOnePressCounter, rlFigureSwap, rlNumWords });
+if (typeof window !== 'undefined') Object.assign(window, { rlInlineHold, rlInlineGiveBack, rlInlineOpen, rlInlineOpenClause, RL_ZOOM_BASE, rlWithEditorDoor, rlHeadNumHtml, rlLinkedIs, rlLinkForget, rlOnePressOf, rlOnePressCounter, rlFigureSwap, rlNumWords });
 if (typeof window !== 'undefined') Object.assign(window, { RL_PLAIN_FIG, rlPlainFigs, rlPlainFigureOf, rlPlainReasonOf, rlAskColleague });
 if (typeof window !== 'undefined') Object.assign(window, { negoAfterPaint, negoTurnBannerHtml, rlSignNamesPaint, rlLiveHere, rlLiveRepaint, rlStartLivePoll, rlHomeTakesIt, rlReviewDoor, rlReviewDoorState, rlLandWhenReady, RL_LAND_TRIES, RL_LAND_MS, paperZcFit, rlCameFrom, rlCameFromSet, rlBackToClauses, rlLandOn, rlRoundPrepLineHtml, rlUnsentList, rlAddClauseBtnHtml, rlAddClause, rlEditClauseBtnHtml, rlClauseInView, rlEditClausePress,
   rlInlineClick, rlInlineSave, rlInlineDirty, rlInlineOn, rlInlineEnd,

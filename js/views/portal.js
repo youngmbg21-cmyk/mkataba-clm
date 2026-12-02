@@ -3126,6 +3126,7 @@ function portalSignature(d){
 /* Is the reader in the middle of something a repaint would destroy? */
 function portalBusy(){
   try{
+    if(typeof window.rlInlineDirty==='function' && rlInlineDirty()) return true;   // a clause typed on the paper, not saved
     if(Object.keys(PORTAL_CLAUSE_EDITS).length) return true;      // clauses rewritten, not sent
     if(Object.keys(PORTAL_NEGO_DECISIONS).length
       || Object.keys(PORTAL_NEGO_PROPOSED).length
@@ -5426,7 +5427,8 @@ if (typeof document !== 'undefined' && !document._polWired){
         if (ext && window.rlNpSetRoom) rlNpSetRoom(ext.key); } catch (_){}
       if (typeof portalPanelTab === 'function') portalPanelTab('notes'); else portalOpenNotes({});
       return; }
-    /* SAVE BEFORE YOU MOVE ON: a clause still being typed in holds Send back and every other door until Save or Discard */
+    /* SAVE BEFORE YOU MOVE ON: a clause still being typed in holds Send back's panel too (the send itself is held in
+       portalRespond, the one gate) */
     if (t.closest('#pol-send, #pol-send-go') && typeof window.rlInlineDirty === 'function' && rlInlineDirty()){ ev.preventDefault();
       if (typeof toast === 'function') toast(i18t('ng_inline_finish_first'), 'warn'); return; }
     if (t.closest('#pol-send[aria-disabled="true"]')){ ev.preventDefault();
@@ -6204,6 +6206,8 @@ function portalErrText(e, fallback, kept){
   return m || fallback || i18t('po_something_went_wrong');
 }
 async function portalRespond(p, action, extra){
+  /* SAVE BEFORE YOU MOVE ON, AT THE ONE SEND (reviewer, 2 Dec 2026): every way to send back passes here */
+  if(typeof window.rlInlineDirty==='function' && rlInlineDirty()){ if(typeof toast==='function') toast(i18t('ng_inline_finish_first'),'warn'); return; }
   /* THE SAME REFUSAL THE SERVER MAKES, one layer earlier — the wall is on the
      server (POST /api/shares/:token/respond), and this is here so a reader who
      somehow reaches a signing control on a review link is told why in words

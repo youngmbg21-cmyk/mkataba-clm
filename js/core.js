@@ -2612,8 +2612,8 @@ async function doLogin(){
          temporary password again straight after signing in with it): in memory only, read once by the choose-your-
          password screen, never stored; a refresh asks for it as before */
       _liTempPass=pass;
-      await loadBootstrap();
-      toastsClear(); startApp();
+      try{ await loadBootstrap(); toastsClear(); startApp(); }
+      finally{ _liTempPass=''; }   // read synchronously by the choose-your-password screen inside startApp, then gone
       toast(`Karibu tena, ${REMOTE.me.name.split(' ')[0]}`);
     }catch(e){ err.textContent=e.message; err.classList.remove('hidden'); }
     finally{ _loginBusy=false; const g=document.getElementById('li-go'); if(g) g.disabled=false; }

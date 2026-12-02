@@ -458,6 +458,11 @@ function teachGuideOf(q){
   const m = raw.match(TEACH_GUIDE_RE); if (!m) return null;
   const rest = raw.slice(m[0].length).replace(/[?.!]+$/, '').trim();
   if (rest.length < 3 || TEACH_GUIDE_NOT.test(rest)) return null;
+  /* "where do I see the renewal date of the Milk agreement" asks for a FACT of one contract, not a way around HaTi: a
+     where-question that names a contract, a deal or a party ("of the …", "for …", "agreement", "deal") is the brain's
+     (reviewer, 2 Dec 2026) */
+  if (/^\s*(?:please\s+|can you\s+|could you\s+|would you\s+|kan du\s+)?(?:where|var)\b/i.test(raw)
+    && /\b(?:of|for|in|on) (?:the |our |their |my )?[A-Z0-9]|\b(?:agreement|deal|contract|lease|nda|avtal(?:et)?)\b|\b[A-Z]{2,4}-\w*\d/.test(rest)) return null;
   if (typeof hbkFind !== 'function') return null;
   const lang = _thLang(), other = lang === 'sv' ? 'en' : 'sv';
   const hit = hbkFind(rest, lang) || hbkFind(raw, lang) || hbkFind(rest, other) || hbkFind(raw, other);

@@ -285,7 +285,7 @@ const HANDBOOK_CHAPTERS = [
       { en: 'Jambo speaks first in his panel: what he read and the doors that follow. Then fill in the details.', sv: 'Jambo talar först i sin panel: vad han läste och dörrarna som följer. Fyll sedan i uppgifterna.', short: { en: 'Read what Jambo found', sv: 'Läs vad Jambo hittade' } }],
     tip: { en: 'One file at a time. A file with no structure stores no body. A contract in a private stream is read only when you press.', sv: 'En fil i taget. En fil utan struktur lagrar ingen text. Ett avtal i en privat ström läses bara när du trycker.' },
     cost: { en: 'The read\'s cost is said before it runs', sv: 'Läsningens kostnad sägs innan den körs' }, doors: ['upload'], acts: [],
-    words: { en: ['upload', 'upload a document', 'upload a file', 'upload a contract', 'upload an agreement', 'upload agreement', 'from my computer', 'drop a file', 'their draft', 'pdf', 'word file'], sv: ['ladda upp', 'ladda upp ett dokument', 'släpp en fil', 'deras utkast'] },
+    words: { en: ['upload', 'upload a document', 'upload a file', 'upload a contract', 'upload a new contract', 'upload a new agreement', 'upload an agreement', 'upload agreement', 'from my computer', 'drop a file', 'their draft', 'pdf', 'word file'], sv: ['ladda upp', 'ladda upp ett dokument', 'släpp en fil', 'deras utkast'] },
     shots: [
       { go: [{ place: 'contracts' }, { fn: 'pdDropDoor' }], boxes: [{ sel: '#pd-drop [data-pd-drop-pick]', step: 1 }, { sel: '#pd-drop-stream', step: 1 }], cap: { en: 'The pop-up card: Choose a file, and its stream asked first (1).', sv: 'Popup-kortet: Välj en fil, och dess ström frågas först (1).' } }] },
 
@@ -1261,14 +1261,10 @@ function hbkStem(s, lang){
 }
 function hbkFind(q, lang){
   const t = ' ' + hbkStem(String(q || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim(), lang) + ' ';
-  /* THE ACT NAMED FIRST WINS (beta test, 2 Dec 2026: "how do I upload a new contract from my computer" opened New
-     agreement, its "new contract" being longer than Upload's "upload"): a chapter word that opens the question is the
-     thing asked for and beats any longer word later in it; otherwise the longest word wins, as before */
   let best = null;
-  const score = ww => (t.indexOf(ww) === 0 ? 1000 : 0) + ww.length;
   for (const c of HANDBOOK_CHAPTERS){
     const words = (c.words && c.words[lang]) || [];
-    for (const w of words){ const ww = ' ' + hbkStem(String(w), lang) + ' '; if (t.includes(ww) && (!best || score(ww) > best.len)) best = { c, len: score(ww), word: w }; }
+    for (const w of words){ const ww = ' ' + hbkStem(String(w), lang) + ' '; if (t.includes(ww) && (!best || ww.length > best.len)) best = { c, len: ww.length, word: w }; }
   }
   return best ? { k: best.c.k, word: best.word } : null;
 }

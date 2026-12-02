@@ -2301,7 +2301,8 @@ describe('f245 (19) — one press reaches typing AND the strip', () => {
        two of them come to disagree. */
     assert.match(NEGO_CODE, /const openEditor = \(clauseId, extra\)/,
       'the reading is a named thing, not a phrase repeated at three presses');
-    assert.match(NEGO_CODE, /openEditor = [\s\S]{0,200}?typing: true/,
+    /* RE-POINTED 2 Dec 2026 (owner's pick, beta fix 12: their seat types on the paper; ours still does not) */ 
+    assert.match(NEGO_CODE, /openEditor = [\s\S]{0,400}?typing: true/,
       'and what it says is that the reader asked to edit');
     const calls = NEGO_CODE.match(/rlOpenClauseEditor\(c,/g) || [];
     assert.equal(calls.length, 1,
