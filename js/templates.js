@@ -586,6 +586,7 @@ function mintTemplateObligations(c){ return 0; }
    reloaded. This is the getter trap CLAUDE.md names, and dropping the cache is
    the other half of it: a frozen list is a frozen label. */
 const _tplCloneField = f => Object.defineProperties({}, Object.getOwnPropertyDescriptors(f));
+const TEMPLATE_DELIVERY = { PK:{ label:'Delivery term (Incoterms)', ph:'e.g. DAP Stockholm' } };
 function builtinTemplateFields(tid){
   const t=TEMPLATES[tid]; if(!t) return [];
   const out=TEMPLATE_BASE_FIELDS
@@ -610,6 +611,9 @@ function builtinTemplateFields(tid){
      holds a figure, so a creation-time answer that did not also reach the
      clause would leave the page printing the 90 default over a different
      recorded number. */
+  /* THE DELIVERY TERM IS ASKED where the paper prints one (user testing, 2 Dec 2026: "add a delivery-term field") */
+  const deliv=TEMPLATE_DELIVERY[tid];
+  if(deliv) out.push({ key:'deliveryTerm', label:deliv.label, type:'text', maps:'', required:false, def:'', ph:deliv.ph });
   const notice=(typeof TEMPLATE_NOTICE!=='undefined')?TEMPLATE_NOTICE[tid]:null;
   if(notice) out.push({ key:notice.key, label:notice.label||'Termination notice (days)', type:'num',
     maps:'noticePeriodDays', required:false, def:notice.def, ph:notice.def });
@@ -621,4 +625,4 @@ Object.values(TEMPLATES).forEach(t=>{
   Object.defineProperty(t,'fields',{ get(){ return builtinTemplateFields(t.id); }, enumerable:false, configurable:true });
 });
 
-Object.assign(window,{TEMPLATE_BASE_FIELDS,TEMPLATE_PAY,TEMPLATE_NOTICE,TEMPLATE_OBLIGATIONS,templateObligationDue,mintTemplateObligations,templateDutyProposals,builtinTemplateFields,FOLDERS,folderNameKey,folderNamesNear,folderNearName,TEMPLATES,addCustomFolder,folderColor,visibleFolders,folderLegendHtml,folderOptionsHtml,rebuildFolderSelect,promptNewFolder,promptNewName,bindFolderSelect,saveCustomFolders,foldersFromSettings,valueStreamsSaved,saveValueStreams,saveFilingSettings,renameCustomFolder,removeCustomFolder,shareCustomFolder});
+Object.assign(window,{TEMPLATE_DELIVERY,TEMPLATE_BASE_FIELDS,TEMPLATE_PAY,TEMPLATE_NOTICE,TEMPLATE_OBLIGATIONS,templateObligationDue,mintTemplateObligations,templateDutyProposals,builtinTemplateFields,FOLDERS,folderNameKey,folderNamesNear,folderNearName,TEMPLATES,addCustomFolder,folderColor,visibleFolders,folderLegendHtml,folderOptionsHtml,rebuildFolderSelect,promptNewFolder,promptNewName,bindFolderSelect,saveCustomFolders,foldersFromSettings,valueStreamsSaved,saveValueStreams,saveFilingSettings,renameCustomFolder,removeCustomFolder,shareCustomFolder});

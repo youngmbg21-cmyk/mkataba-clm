@@ -255,10 +255,12 @@ const jxStampDuty = () => jx().stampDuty;
 const jxDataProtection = () => jx().dataProtection;
 const jxStandardsBody = () => jx().standardsBody;
 const jxPlaybookLabel = () => jx().playbookLabel;
-const jxPreferredLaw = () => `This Agreement is governed by the laws of ${jx().name} and the parties `
-  + `submit to the exclusive jurisdiction of ${jx().forum} (or ${jx().arbitration}).`;
-const jxFallbackLaw = () => `This Agreement is governed by the laws of ${jx().name}; disputes may be `
-  + `referred to ${jx().arbitration}.`;
+/* ONE FORUM, SAID ONCE (user testing, 2 Dec 2026: "unclear dispute wording: courts (or arbitration)"): the position is
+   arbitration — the default the owner's tester asked for where the other side may be abroad; the fallback the courts */
+const jxPreferredLaw = () => `This Agreement is governed by the laws of ${jx().name}, and any dispute arising out of `
+  + `or in connection with it shall be finally resolved by ${jx().arbitration}.`;
+const jxFallbackLaw = () => `This Agreement is governed by the laws of ${jx().name}, and the parties submit to the `
+  + `exclusive jurisdiction of ${jx().forum}.`;
 
 /* ---------- what the built-in templates ask the pack for ----------
    Plain readers, so a template clause reads as a sentence with a hole in it
