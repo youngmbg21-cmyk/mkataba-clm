@@ -4098,6 +4098,7 @@ function pdActsToggle(id, anchor, opts){
   const a = anchor || document.getElementById('ig-actions');
   if (pdActsPopOpen() && _pdActsPop.id === String(id) && _pdActsPop.anchor === a){ pdActsPopClose(); return true; }
   pdActsPopClose();
+  if (typeof window.popOneOpen === 'function') window.popOneOpen(pdActsPopClose);
   const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c || !a) return false;
   const short = !!(opts && opts.short);
   const html = short ? (pdActsShortHtml(c) || pdActsPopHtml(c)) : pdActsPopHtml(c); if (!html) return false;

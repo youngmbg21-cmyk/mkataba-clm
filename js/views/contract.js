@@ -12897,7 +12897,8 @@ function roomMenuWire(c){
     const shut=()=>{ menu.classList.add('hidden'); btn.setAttribute('aria-expanded','false'); };
     btn.addEventListener('click',e=>{ e.stopPropagation();
       const open=menu.classList.toggle('hidden');
-      btn.setAttribute('aria-expanded',open?'false':'true'); });
+      btn.setAttribute('aria-expanded',open?'false':'true');
+      if(!open&&typeof window.popOneOpen==='function') window.popOneOpen(shut); });
     menu.addEventListener('click',()=>setTimeout(shut,0));
     /* ---- THE PRESS OUTSIDE THE MENU IS HEARD ONCE, NOT ONCE PER PAINT (26 Sep
        2026, the overnight clean-up) ----

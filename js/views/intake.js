@@ -617,6 +617,7 @@ async function intakeClaimDraft(c){
     /* THE DRAFT IS ON FILE BEFORE THE REQUEST NAMES IT (Deep Check R22-7): the server links only a contract it holds */
     if(typeof flushSaves==='function' && typeof API_MODE==='function' && API_MODE()) await flushSaves();
     await api('intake/'+encodeURIComponent(rid),'PATCH',{ status:'drafted', contractId:c.id });
+    iknMovedSet(rid, 'drafted');
     await loadIntake();
     if(window.updateSidebarCounts) updateSidebarCounts();
   }catch(e){ /* the draft exists either way; the request is not linked, and that is said (Deep Check R22-7) */
@@ -1899,6 +1900,18 @@ function iknRows(){
   const list = all.filter(r => ikHit(r, q) && on(r) && by(r));
   return { all, list, tabAll: all.filter(r => on(r)), n: k => { const keep = _ikn; _ikn = k; const x = all.filter(r => on(r)).length; _ikn = keep; return x; } };
 }
+/* A REQUEST THAT LEFT THE TAB SAYS WHERE IT WENT (brief 2 Dec 2026, bug 22: "a request that moves from Open to Drafted
+   seems to vanish … show a small note (Moved to Drafted – view)"): the owner asked for this line. Set when a draft is
+   made from a request (intakeClaimDraft), said under the tabs while the reader stands on a tab it is no longer on, and
+   gone once they press View or another tab, or after ten minutes */
+let _iknMoved = null;
+const IKN_MOVED_MS = 10 * 60 * 1000;
+function iknMovedSet(id, to){ _iknMoved = id ? { id:String(id), to, at:Date.now() } : null; }
+function iknMovedHtml(){
+  const m = _iknMoved; if (!m || Date.now() - m.at > IKN_MOVED_MS || _ikn === m.to || _ikn === 'all') return '';
+  const r = ((_intake && _intake.list) || []).find(x => x && x.id === m.id); if (!r) return '';
+  return `<p class="ikn-moved" role="status">${esc(i18t('ikn_moved', { title: r.title || r.id, to: i18t('ikn_tab_' + m.to) }))} <button type="button" class="ui-link" data-ikn-tab="${esc(m.to)}" data-ikn-moved-go>${esc(i18t('ikn_moved_go'))}</button></p>`;
+}
 /* "+ ASKED BY" (P-32): the asker one request names — a person's id, else their name as written (advice has no id) */
 let _iknBy = '';
 function iknByKey(r){ const b = (r && r.by) || {}; return b.id != null && b.id !== '' ? 'id:' + b.id : 'n:' + String(b.name || '').trim().toLowerCase(); }
@@ -2084,7 +2097,7 @@ function iknRender(host, o){
       <div class="cun-head"><h2 class="ctf-h">${esc(i18t('nav_intake'))}</h2><span class="ctf-sp"></span>
         <button type="button" id="ik-new" class="ui-btn ui-btn-primary ctf-new">${typeof icon === 'function' ? icon('plus', 'w-3.5 h-3.5') : ''}${esc(i18t('ik_ask_btn'))}</button></div>
       <label class="apn-ask ikn-ask is-filter">${typeof icon === 'function' ? icon('search', 'w-3.5 h-3.5') : ''}<input id="ikn-q" type="search" autocomplete="off" placeholder="${esc(i18t('lh_filter_ph'))}" aria-label="${esc(i18t('lh_filter_ph'))}" value="${esc(ikFilters().q || '')}"></label>
-      <div class="apn-bar ikn-bar" data-lh-seat="intake-nl">${tabs.filter(t => t[2] || t[0] === 'open' || t[0] === _ikn).map(t => `<button type="button" class="apn-tab is-chip${_ikn === t[0] ? ' is-on' : ''}${_ikn === t[0] && t[0] !== 'open' ? ' is-narrow' : ''}" data-ikn-tab="${t[0]}">${t[0] === 'open' ? '<i class="apn-cd is-amber" aria-hidden="true"></i>' : ''}${esc(t[1])} <span>${t[2]}</span></button>`).join('')}<span class="ikn-by-w">${iknByChipHtml(iknAskers(R.tabAll))}</span></div>
+      <div class="apn-bar ikn-bar" data-lh-seat="intake-nl">${tabs.filter(t => t[2] || t[0] === 'open' || t[0] === _ikn).map(t => `<button type="button" class="apn-tab is-chip${_ikn === t[0] ? ' is-on' : ''}${_ikn === t[0] && t[0] !== 'open' ? ' is-narrow' : ''}" data-ikn-tab="${t[0]}">${t[0] === 'open' ? '<i class="apn-cd is-amber" aria-hidden="true"></i>' : ''}${esc(t[1])} <span>${t[2]}</span></button>`).join('')}<span class="ikn-by-w">${iknByChipHtml(iknAskers(R.tabAll))}</span></div>${iknMovedHtml()}
       <div class="cu-scroll"><table class="apn-table cun-table ikn-table" data-list-seat="${esc(IK_SEAT)}">${C.colg}
         ${C.th}
         <tbody>${R.list.map(r => iknRowHtml(r, may, C.keys)).join('') || `<tr><td colspan="${C.n}" class="apn-none">${esc(i18t('ik_queue_empty'))}</td></tr>`}</tbody></table></div>
@@ -2296,7 +2309,7 @@ if (typeof document !== 'undefined' && !document._iknWired){ document._iknWired 
   document.addEventListener('click', e => {
     if (typeof state === 'undefined' || state.view !== 'intake') return;
     const t = e.target && e.target.closest ? e.target : null; if (!t) return; let el;
-    if ((el = t.closest('[data-ikn-tab]'))){ e.preventDefault(); _ikn = el.getAttribute('data-ikn-tab'); renderIntake({ rows: true }); return; }
+    if ((el = t.closest('[data-ikn-tab]'))){ e.preventDefault(); _ikn = el.getAttribute('data-ikn-tab'); _iknMoved = null; renderIntake({ rows: true }); return; }
     if ((el = t.closest('[data-ikn-adv]'))){ e.preventDefault(); e.stopPropagation(); if (typeof window.openAdviceModal === 'function') window.openAdviceModal(el.getAttribute('data-ikn-adv')); return; }
     if (t.closest('[data-ikn-adv-board]')){ e.preventDefault(); e.stopPropagation(); setView('advice'); return; }
     if ((el = t.closest('[data-ikn-draft]'))){ e.preventDefault(); e.stopPropagation(); intakeDraft(el.getAttribute('data-ikn-draft')); return; }
@@ -2785,7 +2798,7 @@ async function intakeTrackCopy(id){
 Object.assign(window,{ikPlace,iknPanelLs,iknHandOn,iknAdvAbout,iknTitleOf,iknRows,ikPlacePut,iknTabSet,ikWithListHtml,ikFilesCellHtml,INTAKE_STATUS,IK_LIVE,IK_ROADS,IK_TONE,IK_MEDIAN_MIN,IK_STOPPED,
   ikKnownCounterparty,intakeRoad,intakeStoppedAt,intakeMinutes,
   intakeMedianDays,intakePromise,intakePastDue,intakeTrackUrl,intakeLanes,intakeLaneFor,
-  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft, intakeHeldBy,intakeTakeDraft,IK_BUILD_KEY,intakeBuildStart,intakeBuildBind,intakeBuildingFor,intakeBuildDone,intakeById,intakeClaimDraft,intakeAskedOf,intakeDraftable,IK_READY_KEYS,intakeReadiness,intakeAskMay,intakeAskOpen,intakeAnswerOpen,IK_TARGET_DEFAULT,intakeTargets,intakeStageOf,intakeLateHeldRows,intakeOfContract,intakeSendHold,intakeWordsFill,intakeFitFolder,intakeMayTake,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
+  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft, intakeHeldBy,intakeTakeDraft,IK_BUILD_KEY,intakeBuildStart,intakeBuildBind,intakeBuildingFor,intakeBuildDone,intakeById,iknMovedSet,iknMovedHtml,IKN_MOVED_MS,intakeClaimDraft,intakeAskedOf,intakeDraftable,IK_READY_KEYS,intakeReadiness,intakeAskMay,intakeAskOpen,intakeAnswerOpen,IK_TARGET_DEFAULT,intakeTargets,intakeStageOf,intakeLateHeldRows,intakeOfContract,intakeSendHold,intakeWordsFill,intakeFitFolder,intakeMayTake,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
   intakeMine,intakeQueue,intakeCount,loadIntake,
   intakeStatusKey,intakePickLabel,intakeTakeOver,intakeStage,intakeFinishedThisMonth,intakePromiseSay,
   ikPaintHead,ikAfterRender,renderIntakeInspector,ikPanelOpts,ikAdvicePanelOpts,ikAdviceRows,ikFilesHtml,intakeFileGet,IK_FILES_MAX,IK_FILE_MAX_MB,ikActs,ikStatusSay,ikFilters,

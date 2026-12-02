@@ -3665,6 +3665,7 @@ function dragDialog(panel, opts = {}){
    second surface is one line — but every other `<select>` in the product still
    drops the system's own list until somebody asks. */
 let _selMenuEl = null, _selMenuFor = null, _selMenuBound = false;
+let _selMenuWas = -1;
 function selectMenuClose(){
   if (_selMenuEl && _selMenuEl.parentNode) _selMenuEl.parentNode.removeChild(_selMenuEl);
   _selMenuEl = null; _selMenuFor = null;
@@ -3688,6 +3689,7 @@ function selectMenuOpen(sel){
   const same = _selMenuFor === sel;
   selectMenuClose();
   if (same) return false;                       /* the press that opens it closes it */
+  if (typeof window.popOneOpen === 'function') window.popOneOpen(selectMenuClose);
   const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, ch =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const box = document.createElement('div');
@@ -3718,12 +3720,22 @@ function selectMenuOpen(sel){
   const r = _selMenuAnchor(sel);
   /* Placed under the control, and flipped above it where there is no room —
      measured against the window rather than assumed. */
-  const mh = box.offsetHeight, mw = box.offsetWidth;
-  const below = window.innerHeight - r.bottom;
-  box.style.top = (below < mh + 8 && r.top > mh + 8) ? (r.top - mh - 4) + 'px' : (r.bottom + 4) + 'px';
+  /* INSIDE A POP-UP, THE LIST NEVER COVERS ITS BUTTONS (brief 2 Dec 2026, bug 20: the stream list in Template details
+     covered Description and Save / Cancel): the room is the pop-up's own, above its foot row; a longer list scrolls in
+     that room, and with too little room below it opens above the control, still inside the pop-up */
+  const dlg = sel.closest ? sel.closest('.lgp, [role="dialog"], .modal-card, #modal-root > *') : null;
+  const foot = dlg ? dlg.querySelector('.lgp-ft, .lgp-foot, .dlg-foot, [data-dlg-foot], footer') : null;
+  const floorY = foot ? foot.getBoundingClientRect().top - 6 : window.innerHeight - 8;
+  const roofY = dlg ? Math.max(8, dlg.getBoundingClientRect().top + 6) : 8;
+  let mh = box.offsetHeight; const mw = box.offsetWidth;
+  const below = floorY - r.bottom - 4, above = r.top - 4 - roofY;
+  const up = below < Math.min(mh, 160) && above > below;
+  const room = Math.max(96, up ? above : below);
+  if (mh > room){ box.style.maxHeight = room + 'px'; box.style.overflowY = 'auto'; mh = room; }
+  box.style.top = up ? (r.top - mh - 4) + 'px' : (r.bottom + 4) + 'px';
   box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8)) + 'px';
   box.style.minWidth = Math.round(r.width) + 'px';
-  _selMenuEl = box; _selMenuFor = sel;
+  _selMenuEl = box; _selMenuFor = sel; _selMenuWas = sel.selectedIndex;
   box.addEventListener('pointerdown', ev => ev.preventDefault());
   box.addEventListener('click', ev => {
     const b = ev.target && ev.target.closest ? ev.target.closest('[data-sm]') : null;
@@ -3765,7 +3777,12 @@ function _selMenuArmDoc(){
   /* ESCAPE CLOSES THE LIST, AND ONLY THE LIST (6 Oct 2026): a native select's
      pane swallows its Escape, so the page under it never hears one. Ours did
      not, and an Escape on the list in Edit with Copilot left the whole page. */
-  document.addEventListener('keydown', ev => { if (_selMenuEl && ev.key === 'Escape'){ selectMenuClose(); ev.stopPropagation(); ev.preventDefault(); } }, true);
+  /* AND ESCAPE CHANGES NOTHING (brief 2 Dec 2026, bug 20: "pressing Escape changed the selection"): a key typed while
+     the list was open may have moved the select under it; Escape puts back what was chosen when the list opened */
+  document.addEventListener('keydown', ev => { if (_selMenuEl && ev.key === 'Escape'){ const sel = _selMenuFor, was = _selMenuWas; selectMenuClose(); ev.stopPropagation(); ev.preventDefault();
+    if (sel && was >= 0 && sel.selectedIndex !== was){ sel.selectedIndex = was; sel.dispatchEvent(new Event('change', { bubbles: true })); } } }, true);
+  /* a key typed into the select under an open list does not move it: the list is what is being chosen from */
+  document.addEventListener('keydown', ev => { if (_selMenuEl && _selMenuFor && ev.target === _selMenuFor && ev.key !== 'Escape' && ev.key !== 'Tab'){ ev.preventDefault(); } }, true);
   window.addEventListener('resize', selectMenuClose);
   /* THE MENU'S OWN SCROLL IS NOT A PAGE SCROLL (Young reported it 23 Sep
      2026: "I am unable to scroll in the pop up without the drop down
@@ -4003,6 +4020,7 @@ function datePickClose(back){
 }
 function datePickOpen(inp,face){
   datePickClose(false);
+  if(typeof window.popOneOpen==='function') window.popOneOpen(()=>datePickClose(false));
   const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const cur=_dpValue.get.call(inp);
   const today=new Date(); today.setHours(0,0,0,0);

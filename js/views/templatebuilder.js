@@ -2572,7 +2572,12 @@ function tbBlanksLaneHtml() {
   }).join('');
   const fixAll = notYet.length ? `<div class="tb-bladd"><button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-tb-fix-all>${esc(i18tn('tb_fix_all', notYet.length, { n: notYet.length }))}</button></div>` : '';
   const table = fieldRows || notRows ? `<table class="tb-olt is-tab"><tbody>${notRows}${fieldRows}</tbody></table>` : '';
-  return `${first}${proposed}${chips || table ? `<p class="tb-small" style="margin-top:0">${esc(i18t('tb_bl_lead'))}</p>` : ''}${fixAll}${chips}${table || (proposed || first ? '' : tbAiHtml(i18t('tb_no_fields')))}
+  /* THE CHIPS ON TOP, AND THEY STAY (brief 2 Dec 2026, bug 22: "put the All / Fields / Not yet a field chips at the top,
+     keep them visible while scrolling, and show the count of items needing action"): one sticky row before everything
+     the tab lists, saying how many still need a decision */
+  const owed = notYet.length + ((_tb.proposed || []).length);
+  const top = chips ? `<div class="tb-blf-top">${chips}${owed ? `<span class="tb-blf-owed">${esc(i18tn('tb_bl_owed', owed, { n: owed }))}</span>` : ''}</div>` : '';
+  return `${top}${first}${proposed}${chips || table ? `<p class="tb-small" style="margin-top:0">${esc(i18t('tb_bl_lead'))}</p>` : ''}${fixAll}${table || (proposed || first ? '' : tbAiHtml(i18t('tb_no_fields')))}
     <div class="tb-bladd"><button type="button" id="tb-addfield" class="ui-link">+ ${esc(i18t('tb_bl_add_hand'))}</button></div>`;
 }
 function tbScopeHtml() {
@@ -3051,12 +3056,19 @@ function tbPublishAskHtml(items) {
   const h = tbHeadFacts();
   return lgpHtml(tbPubOpts(1, { items, name: h.name }));
 }
+/* what the server refused at Publish, grouped as one list at the top of the check (bug 21); Show goes to the Blanks tab,
+   where every field the server asks about is answered */
+function tbPubRefusedHtml(list) {
+  const L = Array.isArray(list) ? list : []; if (!L.length) return '';
+  return `<div class="tb-del-ls tb-pub-refused" role="alert"><p class="lgp-sub" style="margin:0 0 var(--s-2);color:var(--danger)">${esc(i18tn('tb_pub_refused', L.length, { n: L.length }))}</p>`
+    + L.map(x => `<div class="tb-del-l"><i style="background:var(--danger)"></i><span>${esc(x)}</span><span class="sp"></span><button type="button" class="ui-link" data-tb-pq-refused>${esc(i18t('tb_pq_show'))}</button></div>`).join('') + `</div>`;
+}
 function tbPubNames() { return [i18t('tb_ps_check'), i18t('tb_ps_look'), i18t('tb_ps_shelf')]; }
 function tbPubOpts(step, st) {
   const steps = { names: tbPubNames(), at: step };
   if (step === 1) return { id: 'tb-pub', steps, title: i18t('tb_pq_title', { name: st.name, n: _tb.versionNumber }),
     sub: st.items.length ? i18tn('tb_pq_lead', st.items.length, { n: st.items.length }) : i18t('tb_pq_lead_none'),
-    html: tbPubLines(st.items), primary: { label: st.items.length ? i18t('tb_pq_go') : i18t('of_next'), attr: 'id="tb-pq-go"' },
+    html: tbPubRefusedHtml(st.refused) + tbPubLines(st.items), primary: { label: st.items.length ? i18t('tb_pq_go') : i18t('of_next'), attr: 'id="tb-pq-go"' },
     cancelAttr: 'id="tb-pq-keep"', cancelLabel: i18t('tb_pq_keep') };
   if (step === 2) {
     const has = !!(st.org && st.org.designId), v = _tb.versionNumber;
@@ -3140,6 +3152,7 @@ function tbMoreClose() { const el = document.getElementById('tb-more-pop'); if (
   const b = document.getElementById('tb-more'); if (b) b.setAttribute('aria-expanded', 'false'); return !!el; }
 function tbMoreToggle() {
   if (tbMoreClose()) return;
+  if (typeof window.popOneOpen === 'function') window.popOneOpen(tbMoreClose);
   const a = document.getElementById('tb-more'); if (!a || !_tb) return;
   const may = tbMayDelete();
   const el = document.createElement('div');
@@ -4020,6 +4033,7 @@ function tbPubWire(step, x = {}) {
       else if (it.kind === 'clash' && it.f.kind === 'company') { const n = tbCompanyToBlank(it.f.name); tbPaint(); toast(i18tn('tb_pq_blanked', n, { n, name: it.f.name }), 'ok'); }
       else if (it.kind === 'clash' && it.k != null) tbFocus(it.k, { scroll: true });
     }));
+    document.querySelectorAll('#tb-pub [data-tb-pq-refused]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); closeModal(); tbSetTab('blanks'); }));
     on('tb-pq-keep', () => closeModal());
     on('tb-pq-go', () => { tbPublishGo(); });
     return;
@@ -4040,12 +4054,18 @@ function tbPubWire(step, x = {}) {
       try {
         /* design: null = this paper wears no look of its own: its stream's, else the company's */
         const r = await api(`templates/${_tb.tid}/versions/${_tb.vid}/publish`, 'POST', { changeNote, design: null });
-        (r.warnings || []).forEach(w => toast(w, 'warn'));
+        /* its warnings said once, in one alert (bug 21), never one each */
+        const W = (r.warnings || []).filter(Boolean);
+        if (W.length) toast(W.length > 1 ? i18tn('tb_pub_warn_n', W.length - 1, { first: W[0], n: W.length - 1 }) : W[0], 'warn');
+        st.refused = null;
         if (typeof tplLibRefresh === 'function') { try { await tplLibRefresh(); } catch (_) { /* the landing still opens */ } }
         tbPublishedLand(_tb.tid, st.name, r.versionNumber);
       } catch (err) {
         go.disabled = false; go.textContent = i18t('tb_look_publish');
-        ((err.data && err.data.problems) || [err.message]).forEach(p => toast(p, 'err'));
+        /* ONE LIST IN THE DIALOG, NEVER A PILE OF ALERTS (brief 2 Dec 2026, bug 21: "about 10 red messages piled on top of
+           the dialog and the Publish button"): the server's refusals go back to the check step, grouped, each with Show */
+        st.refused = ((err.data && err.data.problems) || [err.message]).map(x => String(x || '')).filter(Boolean);
+        lgpRepaint(tbPubOpts(1, Object.assign(st, { items: tbOpenItems() }))); tbPubWire(1);
       }
     });
     return;

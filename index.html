@@ -18224,6 +18224,30 @@
   #na-root.na-one .na-askbox:focus-within{border-color:var(--color-neutral-500)}
   #na-root.na-one .na-askbox .na-say{flex:1 1 auto;min-width:0;border:0;outline:0;resize:none;background:transparent;font:inherit;font-size:var(--t-body);line-height:1.5;color:var(--color-text);padding:4px 0;min-height:24px}
   #na-root.na-one .na-askbox .na-say::placeholder{color:var(--color-neutral-600)}
+  /* FROM A REQUEST, THE STRIPE WAY (owner's pick, 2 Dec 2026): its own row above the ask box, a pill with the count; the
+     table opens in place under it, over the page, never over the pill itself */
+  #na-root .na-fromreq-row{position:relative;margin:0 0 var(--s-3)}
+  #na-root .na-fromreq-pill{display:inline-flex;align-items:center;gap:var(--s-2);height:var(--ctl-h-lg);padding:0 var(--s-3);border-radius:999px;border:1px solid var(--color-neutral-300);background:var(--color-surface);color:var(--color-text);font:inherit;font-size:var(--t-md);font-weight:var(--w-label);cursor:pointer;white-space:nowrap}
+  #na-root .na-fromreq-pill:hover{background:var(--row-hover)}
+  #na-root .na-fromreq-pill.is-open{border-color:var(--color-accent-600);background:var(--color-accent-50)}
+  #na-root .na-fromreq-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--color-accent-600);color:var(--color-surface);font-size:var(--t-label);font-weight:var(--w-strong)}
+  #na-root .na-fr-pop{position:absolute;left:0;top:calc(100% + 6px);z-index:var(--z-menu);width:min(640px,100%);max-height:360px;overflow:auto;background:var(--color-surface);border:1px solid var(--color-neutral-200);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:var(--s-2) 0}
+  #na-root .na-fr-top{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-1) var(--s-4) var(--s-2)}
+  #na-root .na-fr-q{flex:1 1 auto;min-width:0;height:var(--ctl-h-lg);border:1px solid var(--color-neutral-200);border-radius:8px;padding:0 var(--s-3);font:inherit;font-size:var(--t-md);color:var(--color-text);background:var(--color-surface);outline:0}
+  #na-root .na-fr-chip{height:var(--ctl-h);padding:0 var(--s-3);border-radius:999px;border:1px solid var(--color-neutral-200);background:var(--color-surface);font:inherit;font-size:var(--t-label);color:var(--color-text);cursor:pointer;white-space:nowrap}
+  #na-root .na-fr-chip.is-on{background:var(--filter-on-bg);border-color:var(--filter-on-edge);color:var(--filter-on-ink)}
+  #na-root :is(.na-fr-th,.na-fr-tr){display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1.1fr) minmax(0,1.5fr) 72px;gap:var(--s-3);align-items:center;padding:var(--s-2) var(--s-4)}
+  #na-root .na-fr-th{font-size:var(--t-label);color:var(--color-neutral-600);border-top:1px solid var(--color-neutral-100)}
+  #na-root .na-fr-tr{width:100%;border:0;border-top:1px solid var(--color-neutral-100);background:transparent;font:inherit;font-size:var(--t-md);color:var(--color-text);text-align:left;cursor:pointer}
+  #na-root .na-fr-tr:hover{background:var(--row-hover)}
+  #na-root .na-fr-tr > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #na-root .na-fr-t{font-weight:var(--w-label)}
+  #na-root :is(.na-fr-th,.na-fr-tr) .is-num{text-align:right;font-variant-numeric:tabular-nums}
+  #na-root .na-fr-tr .is-late{color:var(--danger);font-weight:var(--w-label)}
+  #na-root .na-fr-badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:var(--t-label);font-weight:var(--w-label);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  #na-root .na-fr-badge.is-ok{background:var(--st-green-bg);color:var(--st-green-fg)}
+  #na-root .na-fr-badge.is-amb{background:var(--st-amber-bg);color:var(--st-amber-fg)}
+  #na-root .na-fr-none{margin:0;padding:var(--s-3) var(--s-4);color:var(--color-neutral-600);font-size:var(--t-md)}
   #na-root.na-one .na-rail{display:flex;flex-direction:column;gap:6px}
   #na-root.na-one .na-step{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   #na-root.na-one .na-step b{font-size:var(--t-label);font-weight:var(--w-label);color:var(--color-neutral-600)}
@@ -26500,6 +26524,10 @@
   html.lg-new #tb-page .tb-olt-r{display:block;margin-top:2px;color:var(--color-quiet);font-size:12.5px}
   html.lg-new #tb-page .tb-olt-act{margin-top:6px}
   html.lg-new #tb-page .tb-chiprow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--s-3)}
+  /* the Blanks tab's chips on top and kept in sight while its list scrolls (bug 22), with the count still owed */
+  html.lg-new #tb-page .tb-blf-top{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);margin:0 0 var(--s-3);padding:var(--s-2) 0;background:var(--color-surface);border-bottom:1px solid var(--color-neutral-100)}
+  html.lg-new #tb-page .tb-blf-top .tb-chiprow{margin:0}
+  html.lg-new #tb-page .tb-blf-owed{margin-left:auto;font-size:var(--t-label);font-weight:var(--w-label);color:var(--st-amber-fg);white-space:nowrap}
   html.lg-new #tb-page .tb-chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--color-divider);background:var(--color-surface);font:inherit;font-size:13px;color:var(--color-quiet);cursor:pointer;white-space:nowrap}
   html.lg-new #tb-page .tb-chip b{font-weight:var(--w-label);color:var(--color-text)}
   html.lg-new #tb-page .tb-chip.is-on{background:var(--filter-on-bg);border-color:var(--filter-on-edge);color:var(--filter-on-ink)} html.lg-new #tb-page .tb-chip.is-on b{color:var(--filter-on-ink)}
@@ -26680,6 +26708,15 @@
   html.lg-new .ikn-page .ikn-by.is-set{border-style:solid;border-color:var(--filter-on-edge);background:var(--filter-on-bg);color:var(--filter-on-ink)}
   html.lg-new .ikn-page .ikn-by.is-set span{color:inherit}
   html.lg-new .ikn-page .ikn-by .reg-chip-sel{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+  /* THE FILTERS ARE PLAINLY BUTTONS (brief 2 Dec 2026, bug 22: "make the Open / Mine / Drafted chips clearly clickable
+     (stronger contrast, a selected state)"; "+ Asked by should look like a filter button, not plain text"): solid edges,
+     dark words, the chosen one in the applied-filter colour; + Asked by a solid outlined pill */
+  html.lg-new .ikn-page .ikn-bar .apn-tab.is-chip{border:1px solid var(--color-neutral-400);color:var(--color-text);background:var(--color-surface)}
+  html.lg-new .ikn-page .ikn-bar .apn-tab.is-chip:hover{background:var(--row-hover)}
+  html.lg-new .ikn-page .ikn-bar .apn-tab.is-chip.is-on{border-color:var(--filter-on-edge);background:var(--filter-on-bg);color:var(--filter-on-ink);font-weight:var(--w-strong)}
+  html.lg-new .ikn-page .ikn-by{border-style:solid;border-color:var(--color-neutral-400);color:var(--color-text);background:var(--color-surface)}
+  html.lg-new .ikn-page .ikn-by:hover{background:var(--row-hover)}
+  html.lg-new .ikn-page .ikn-moved{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-2) 0 0;font-size:var(--t-meta);color:var(--color-neutral-600)}
   html.lg-new .ikn-page .apn-card .ikn-table th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:var(--w-label);color:var(--color-neutral-400);padding:8px 10px;border-bottom:1px solid var(--color-divider)}
   html.lg-new .ikn-page .apn-card .ikn-table th.ikn-wait-h, html.lg-new .ikn-page .apn-card .ikn-table td.ikn-wait{text-align:right}
   html.lg-new .ikn-page .apn-card .ikn-table td{padding:11px 10px;vertical-align:middle;border-bottom-color:var(--rule-faint);overflow-wrap:normal}
