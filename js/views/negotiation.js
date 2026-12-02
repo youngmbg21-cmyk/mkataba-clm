@@ -15829,11 +15829,29 @@ function negoClauseByRef(c, ref, opts){
   if (!c.negotiation && !(opts && opts.init)) return null;
   let list = [];
   try{ list = (typeof negoClauseList === 'function') ? negoClauseList(c) : []; }catch(_){ list = []; }
-  const numOf = cl => { const m = /^\s*\(?(\d+(?:\.\d+)*)/.exec(String((cl && (cl.headingText || cl.num)) || '')); return m ? m[1] : ''; };
+  /* A HEADING'S NUMBER: "4.", "4.2", or the paper's own "ARTICLE III" / "Section 4" / "Clause 7" (owner, 2 Dec 2026: "change
+     clause 3.2" on a lease whose Articles are its headings said "no clause 3.2" — "ARTICLE III" carries no digit, so no
+     number was ever read, and 3.2 lives inside that Article's words) */
+  const numOf = cl => { const t = String((cl && (cl.headingText || cl.num)) || '');
+    const m = /^\s*\(?(\d+(?:\.\d+)*)/.exec(t); if (m) return m[1];
+    /* the word form is read off a headingless line too ("ARTICLE III: …" written as a plain paragraph) — never a bare figure */
+    const w = /^\s*(?:article|section|clause|part|artikel|avsnitt|klausul)\s+([ivxlc]+|\d+)\b/i.exec(t || (cl && cl.headingless ? String(cl.text || '') : ''));
+    return w ? (/^\d+$/.test(w[1]) ? w[1] : String(negoRomanNum(w[1]) || '')) : ''; };
   const exact = list.find(cl => numOf(cl) === r);
   if (exact) return exact;
+  /* A PARAGRAPH THAT OPENS WITH THE NUMBER, inside a clause's words ("3.2 Maintenance and Repairs." under ARTICLE III) */
+  const esc = r.replace(/\./g, '\\.');
+  const inside = new RegExp('(?:^|\\n|>)\\s*\\(?' + esc + '(?!\\.?\\d)[.)]?\\s');
+  const held = list.find(cl => cl && inside.test(String(cl.bodyHtml || '') + '\n' + String(cl.text || '')));
+  if (held) return held;
   return list.filter(cl => numOf(cl) && r.startsWith(numOf(cl) + '.'))
     .sort((a, b) => numOf(b).length - numOf(a).length)[0] || null;
+}
+/* a Roman number ("III" → 3); 0 when it is not one */
+function negoRomanNum(s){
+  const v = { i: 1, v: 5, x: 10, l: 50, c: 100 }, t = String(s || '').toLowerCase(); let n = 0;
+  for (let i = 0; i < t.length; i++){ const a = v[t[i]], b = v[t[i + 1]] || 0; if (!a) return 0; n += a < b ? -a : a; }
+  return n;
 }
 function rlAlsoHtml(a, clauseId, k){
   if (!a || !a.ref || !a.words) return '';
@@ -23969,7 +23987,7 @@ if (typeof window !== 'undefined') Object.assign(window, { negoAfterPaint, negoT
   rlLadderGoClause,
   negoBlanksOpen, negoBlanksAsk, negoBlanksFill, NG_BLANKS_NAMED,
   rlOwnerOpenActions, rlOwnerOpenTotal, rlJumpHtml,
-  negoClauseByRef, rlAlsoHtml, rlPbFindClause, rlPlaybookProposals, rlPbWordingLabel, rlFilePlaybookProposal, rlOpenPlaybookReview,
+  negoClauseByRef, negoRomanNum, rlAlsoHtml, rlPbFindClause, rlPlaybookProposals, rlPbWordingLabel, rlFilePlaybookProposal, rlOpenPlaybookReview,
   rlPrepareRedlines, rlPrepareRowHtml, rlEmptyColumnActsHtml, rlFirstClauseId,
   rlHiddenFrom, rlMsgVisible, redlineEmbed, negoIsRedeciding, rlSeatAlertsHtml,
   RL_CARD_FILTERS, rlCardFilter, rlSetCardFilter, rlCardFilterPass,
