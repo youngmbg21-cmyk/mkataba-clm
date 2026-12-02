@@ -4135,10 +4135,12 @@ function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
     return { t:i18t('ctls_next_end',{ name:x.c.name||x.c.id, d:regDotDate(x.e) }), h:nxHtml(x.c.name||x.c.id, regDotDate(x.e), ' \u00b7 '), amb:x.n!=null&&x.n<=CTF_VIEW_DAYS }; };
   const trs=rows.map(x=>{ const nx2=nextOf(x.cs); return `<tr data-ctf-folder="${esc(x.fid)}" tabindex="0"${x.fid===_ctfPick?' class="is-sel"':''}><td><b class="ctf-name">${esc(x.name)}</b>${x.desc?`<span class="ctf-desc">${esc(x.desc)}</span>`:''}</td><td class="ctf-n">${x.r.n}</td>
     <td>${x.r.needN?`<span class="reg-badge is-amber ctls-b"><i></i>${x.r.needN} ${esc(i18tn('ctf_t_need',x.r.needN,{ n:x.r.needN }))}</span>`:'<span class="reg-dash">—</span>'}</td><td>${mix(x.cs)}</td><td class="ctf-next${nx2.amb?' is-amb':''}" title="${esc(nx2.t)}">${nx2.h}</td></tr>`; }).join('');
-  const last=ended.map(c=>({ c, e:regLsEndOf(c) })).filter(x=>x.e).sort((a,b)=>b.e.localeCompare(a.e))[0];
-  const endNext=last?i18t('ctls_ended_next',{ name:last.c.name||last.c.id, d:regDotDate(last.e) }):'\u2014';
+  /* the shelf's latest: the last that truly ENDED (its day passed); else one closed early, said so with no day */
+  const last=ended.map(c=>({ c, e:regLsEndOf(c) })).filter(x=>x.e&&!(regLsDaysTo(x.e)>0)).sort((a,b)=>b.e.localeCompare(a.e))[0];
+  const shut=last?null:ended[0]||null;
+  const endNext=last?i18t('ctls_ended_next',{ name:last.c.name||last.c.id, d:regDotDate(last.e) }):shut?i18t(regLsShelfWord(shut)+'_next',{ name:shut.name||shut.id }):'\u2014';
   const endNextH=last?(()=>{ const w=i18t('ctls_ended_next',{ name:'\u0001', d:'\u0002' }), i=w.indexOf('\u0001'), j=w.indexOf('\u0002');
-    return i>=0&&j>i?`<span class="ctf-nx">${esc(w.slice(0,i))}<span class="ctf-nx-n">${esc(last.c.name||last.c.id)}</span><span class="ctf-nx-d">${esc(w.slice(i+1,j))}${esc(regDotDate(last.e))}${esc(w.slice(j+1))}</span></span>`:esc(endNext); })():'\u2014';
+    return i>=0&&j>i?`<span class="ctf-nx">${esc(w.slice(0,i))}<span class="ctf-nx-n">${esc(last.c.name||last.c.id)}</span><span class="ctf-nx-d">${esc(w.slice(i+1,j))}${esc(regDotDate(last.e))}${esc(w.slice(j+1))}</span></span>`:esc(endNext); })():shut?`<span class="ctf-nx"><span class="ctf-nx-n">${esc(endNext)}</span></span>`:'\u2014';
   const endTr=ended.length?`<tr data-ctf-ended tabindex="0"><td><b class="ctf-name">${esc(i18t('ctf_ended'))}</b><span class="ctf-desc">${esc(i18t('ctls_shelf_desc'))}</span></td><td class="ctf-n">${ended.length}</td><td><span class="reg-dash">—</span></td><td><span class="ctf-tbar"><i class="is-e" style="width:100%"></i></span></td><td class="ctf-next" title="${esc(endNext)}">${endNextH}</td></tr>`:'';
   const newTr=isAdmin?`<tr data-ctf-new tabindex="0" class="is-new"><td><b class="ctf-name">+ ${esc(i18t('ctf_new'))}</b><span class="ctf-desc">${esc(i18t('ctf_new_s'))}</span></td><td></td><td></td><td></td><td></td></tr>`:'';
   const table=`<div class="ctf-sec"><h4 class="ctf-cap">${esc(i18t('ctfv_folders'))}</h4><table class="ctf-ftable"><thead><tr><th>${esc(i18t('ctf_col_folder'))}</th><th class="ctf-n">${esc(i18t('ctf_fig_all'))}</th><th>${esc(i18t('reg_col_needs'))}</th><th>${esc(i18t('ctls_h_where'))}</th><th>${esc(i18t('ctf_col_next'))}</th></tr></thead><tbody>${trs}${endTr}${newTr}</tbody></table></div>`;
@@ -4311,6 +4313,8 @@ function regLsSigned(c){ try{ return typeof negoExecuted==='function'?!!negoExec
    END AS AMENDED — contractExpired's one reading (effectiveExpiry: a signed amendment's term, an automatic renewal),
    the one the Parties page, the Dossier and every Amend door ask. It read the agreement's own stored end date, so a deal
    its signed amendment carries on sat on the Ended shelf and out of its folder. */
+/* how a contract left the book before its end day: closed (Declined) or put away (archived) — the i18n key */
+function regLsShelfWord(c){ return c&&c.archived&&c.status!=='Declined'?'ctls_put_away':'ctls_closed'; }
 function regLsEnded(c){
   if(!c) return false;
   if(c.archived||c.status==='Declined') return true;
@@ -4366,6 +4370,9 @@ function regLsEndsHtml(c){
   const e=regLsEndOf(c); if(!e) return '<span class="reg-dash">\u2014</span>';
   /* the day itself is the row's DATE, in the figure face at the label rung (.reg-day, regDotDate's own dress) */
   const d=regDotDate(e), n=regLsDaysTo(e), day=`<span class="reg-day">${esc(d)}</span>`;
+  /* CLOSED EARLY IS NOT "ENDED <a day still to come>" (BUGLOG 2 Dec 2026): a closed or put-away contract whose end day
+     has not come says how it left the book, never a future day as if it had passed (regLsShelfWord) */
+  if(regLsEnded(c)&&n!=null&&n>0) return `<span class="ctls-g">${esc(i18t(regLsShelfWord(c)))}</span>`;
   if(regLsEnded(c)||(n!=null&&n<0)) return `<span class="ctls-g">${esc(i18t('ctls_ended_on',{ d:'\u0000' })).replace('\u0000',day)}</span>`;
   if(n!=null&&n<=CTF_VIEW_DAYS) return `<span class="ctls-amb">${day} \u00b7 ${esc(i18tn('ctls_in_days',n,{ n }))}</span>`;
   return day;
