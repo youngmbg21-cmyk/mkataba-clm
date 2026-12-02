@@ -497,6 +497,8 @@ async function tplLibCreate(id, essentials) {
       folder: essentials.folder || '',
       termYears: essentials.termYears || '', payDays: essentials.payDays || '', noticeDays: essentials.noticeDays || '', deliveryTerm: essentials.deliveryTerm || '',
       fromRequestBy: (typeof window.intakeHeldBy === 'function' && window.intakeHeldBy()) || '',
+      /* a one-off from paper not yet published (Process B): the server checks the right to write new paper */
+      ...(essentials.oneOff ? { oneOff: true } : {}),
     } : {});
     if (r.uid) window.uid = r.uid; // keep the client's MK-counter in step with the server's
     const c = typeof migrateContract === 'function' ? migrateContract(r.contract) : r.contract;
@@ -1565,7 +1567,7 @@ function tplFormPopover(c, idx, anchor) {
   try { input?.focus(); } catch (_) {}
 }
 
-Object.assign(window, { tplLibExtrasOf, tplFormSigned, tplDtPanelPaint, tplDtApplyZoom, tplDtTab, tplDtBlanksOf, tplDtBlankPick, TPL_DT_TABS, tplDtStyle, tplDtMenuShut, tplFormInputHtml, newPaperBlocked, newPaperBlockLine, newPaperBlock, tplLibCategoryOptions, tplLibCatStreamRowHtml,
+Object.assign(window, { tplLibCreate, tplLibExtrasOf, tplFormSigned, tplDtPanelPaint, tplDtApplyZoom, tplDtTab, tplDtBlanksOf, tplDtBlankPick, TPL_DT_TABS, tplDtStyle, tplDtMenuShut, tplFormInputHtml, newPaperBlocked, newPaperBlockLine, newPaperBlock, tplLibCategoryOptions, tplLibCatStreamRowHtml,
   /* The whole cached list, drafts included, for surfaces that render company
      templates as rows of their own (the Templates page's library table)
      rather than through renderCompanyTemplatesSection's card grid. */

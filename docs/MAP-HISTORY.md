@@ -42300,3 +42300,4 @@ page). Round A: party blanks fill by the side of the money (never guessed), each
 the hand-out wait for the read; the automatic reads; Read again / Read again with a plan.
 Round B: Take & draft (one press); the request kept through the Builder in this browser for two weeks, bound to the
 template made from it, so Draft a contract from it drafts from the request; no Hand back on one's own request.
+Round C: whole first draft four sections at a time, started by itself for a request's paper; one-off contract from unpublished paper; Save as a template on the signed one-off (owner's decision 4).

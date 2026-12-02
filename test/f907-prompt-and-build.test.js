@@ -666,7 +666,9 @@ describe('f907 (11) — what the screen prints', () => {
     /* RE-POINTED 2 Dec 2026 (user testing, f1401 #11: "Apply moves to the next section by itself. That makes Next section
        skip one"): Apply stays on its section; the chip under the receipt is the one way on, to the next empty one */
     assert.doesNotMatch(out.rail, /selected>1\. Definitions<\/option>/, 'Apply stays on its section');
-    assert.match(out.rail, /data-tb-next="\d+"[^>]*>[^<]*Definitions/, 'and the next empty section is one press away');
+    /* RE-POINTED 2 Dec 2026 (f1406, found red at the parent): the one way on is the panel's own Next section button,
+       aimed at Definitions (block 3), the next empty section */
+    assert.match(out.rail, /class="[^"]*tb-nextbtn"[^>]*data-tb-next="3"/, 'and the next empty section is one press away');
   });
 
   test('the walk’s question is HaTi’s own — no read', () => {

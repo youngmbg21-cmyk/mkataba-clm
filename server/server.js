@@ -33950,10 +33950,16 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
   const t = tplGet(req.params.id);
   if (!tplVisibleTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
   if (t.status === 'archived') return res.status(409).json({ error: `“${t.name}” is archived — it cannot spawn new contracts` });
-  const pub = tplPublishedVersion(t.id);
-  if (t.status !== 'published' || !pub) return res.status(409).json({ error: `“${t.name}” is a draft — publish it before creating contracts from it` });
-
   const b = req.body || {};
+  /* ONE-OFF FIRST, TEMPLATE LATER (brief 2 Dec 2026, Process B): a contract drafted from paper not yet published — its
+     latest draft — only by someone who may write new paper (the paperMaker's own two questions); the template stays off
+     Our paper until it is published (after signing, the contract offers Save as a template) */
+  const oneOff = !!b.oneOff && t.status === 'draft';
+  if (oneOff && (!['admin', 'legal'].includes(req.user.role) || !mayMakeNewPaperRow(req.user)))
+    return res.status(403).json({ error: 'You may draft from any approved template, but not from paper that is not yet published. Ask an administrator.' });
+  const pub = oneOff ? db.prepare('SELECT * FROM template_versions WHERE template_id=? ORDER BY version_number DESC LIMIT 1').get(t.id) : tplPublishedVersion(t.id);
+  if (!pub || (!oneOff && t.status !== 'published')) return res.status(409).json({ error: `“${t.name}” is a draft — publish it before creating contracts from it` });
+
   const scope = folderScopeFor(req.user);
   /* THE TEMPLATE'S OWN STREAM FIRST (Deep Check R21-4): "Skip" sends none, and the answer the box already held is the
      template's stream — the category's stream only where the template has none the maker may see. A PRIVATE STREAM'S
@@ -34082,8 +34088,10 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
     })(),
     comments: [],
     audit: [{ at: now(), user: req.user.name, action: 'Created',
-      detail: `Created from template “${t.name}” v${pub.version_number} (${t.id})` }],
+      detail: oneOff ? `Drafted as a one-off from paper not yet published, “${t.name}” (${t.id})` : `Created from template “${t.name}” v${pub.version_number} (${t.id})` }],
     signatures: [], obligations: [], rounds: [],
+    /* the paper it was drafted from, unpublished: after signing it offers Save as a template */
+    ...(oneOff ? { oneOff: { templateId: t.id } } : {}),
   };
   /* THE FORM'S ANSWERS REACH THE PAPER (user testing, 2 Dec 2026: "values in the draft form must fill the matching blanks
      in the contract automatically"): the term, payment and notice days and the delivery term asked on the way in join
