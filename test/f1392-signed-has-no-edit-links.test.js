@@ -25,6 +25,7 @@ test('1 the Clauses tab draws no Start redlining once the wording is frozen', ()
   const reds = strip(BD).match(/data-stk-redline="/g) || [];
   const guarded = strip(BD).match(/\(typeof negoWordingFrozen === 'function' && negoWordingFrozen\(c\)\) \? '' : `<button type="button" class="stk-a is-go is-link" data-stk-redline=/g) || [];
   assert.equal(guarded.length, 2); assert.equal(reds.length, guarded.length, 'every Start redlining is guarded');
+  assert.match(strip(BD), /\? \(typeof negoWordingFrozen === 'function' && negoWordingFrozen\(c\)\) \? '' : `<button type="button" class="stk-a is-go is-link" data-stk-fill=/, 'a blank\'s Fill it in too');
 });
 
 test('2 the notes beside the paper draw no Redline or Draft on a contract signed by one side', () => {
