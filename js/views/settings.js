@@ -2394,7 +2394,10 @@ function stLsTeamPanel(){
   /* WHO MUST USE IT (fix brief, 2 Dec 2026, #13): admins always; everyone where an admin ticks it (the server reads
      appSettings.twoStepAll, srvTwoStepAll) — the switch an admin's alone, a colleague reads the rule */
   const tsAll=!!(state&&state.settings&&state.settings.twoStepAll), adm=(typeof isAdmin==='function')&&isAdmin();
-  const rule=`<p class="st-ls-small">${esc(i18t('st_ls_two_admins'))}</p>`+(adm
+  /* off for now (owner, 2 Dec 2026): while the server's rule is off, no line and no switch — a switch that does nothing
+     is never drawn */
+  const tsRule=!!((typeof currentUser==='function'&&currentUser())||{}).twoStepRule;
+  const rule=!tsRule?'':`<p class="st-ls-small">${esc(i18t('st_ls_two_admins'))}</p>`+(adm
     ?`<label class="st-ls-small" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-st-ts-all${tsAll?' checked':''}/>${esc(i18t('st_ls_two_all'))}</label>`
     :(tsAll?`<p class="st-ls-small">${esc(i18t('st_ls_two_all_on'))}</p>`:''));
   const bar=`<div class="st-ls-bar" aria-hidden="true"><i style="flex:${two}" class="is-green"></i><i style="flex:${n-two}"></i></div><p class="st-ls-small">${esc(two?i18t('st_ls_two_some',{ n:two, m:n }):i18t('st_ls_two_none',{ n }))}</p>${rule}`;

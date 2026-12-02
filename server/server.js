@@ -388,6 +388,8 @@ const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role,
   twoStep: !!u.totp_secret,
   /* this person must turn it on before acting (srvTwoStepOwed, #13); a colleague's copy loses it (admin-only field) */
   twoStepOwed: srvTwoStepOwed(u),
+  /* whether the company's two-step rule is switched on at all (off for now, owner 2 Dec 2026) */
+  twoStepRule: srvTwoStepRuleOn(),
   /* Three states travel as three values — null, 'none' or a number — because
      collapsing "nobody decided" into "no limit" is what the completeness chip
      exists to tell apart. */
@@ -4535,9 +4537,11 @@ const auth = (req, res, next) => {
 /* TWO-STEP SIGN-IN IS REQUIRED OF AN ADMIN, AND OF EVERYONE WHERE THE COMPANY SAYS SO (fix brief, 2 Dec 2026, #13; owner's
    pick "Admins must; setting for all", the setting off by default): such an account reads, but makes no change until
    its two-step sign-in is on — asked here, beside the temporary password, by every route that acts. Turning it on
-   (/api/me/totp/*) is `auth` only, so the way forward is never shut. HATI_TWO_STEP_REQUIRED=off is the test harness's
-   (as HATI_AGENTS_AUTO); a test of the rule turns it back on. */
-const srvTwoStepRuleOn = () => String(process.env.HATI_TWO_STEP_REQUIRED || '').toLowerCase() !== 'off';
+   (/api/me/totp/*) is `auth` only, so the way forward is never shut.
+   OFF FOR NOW (owner, 2 Dec 2026: "turn this off for now", over the set-up screen): the rule waits until the server is
+   started with HATI_TWO_STEP_REQUIRED=on; off, nobody is asked and the People panel draws neither the line nor the
+   switch (me.twoStepRule). */
+const srvTwoStepRuleOn = () => String(process.env.HATI_TWO_STEP_REQUIRED || '').toLowerCase() === 'on';
 const srvTwoStepAll = () => { try { return !!(getSetting('appSettings') || {}).twoStepAll; } catch (_) { return false; } };
 const srvTwoStepOwed = u => !!u && !u.totp_secret && srvTwoStepRuleOn() && (u.role === 'admin' || srvTwoStepAll());
 const passwordCurrent = (req, res, next) => {
