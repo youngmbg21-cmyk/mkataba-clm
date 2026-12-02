@@ -1941,8 +1941,10 @@ describe('f245 (18) — the Changes tab is gone, and Redlined shows redlines', (
     /* RE-POINTED 24 Nov 2026 (owner, the Editor as a tab): another Dossier tab on the editor's panel leaves through it too */
     /* RE-POINTED 25 Nov 2026 (review of #1002/#1004: the Editor tab's fold arrow and its links line leave through the
        guard too — two more doors, both asking) */
-    assert.equal((CODE.match(/ceLeaveGuard\(/g) || []).length, 13,
-      'twelve callers and the declaration \u2014 no thirteenth door written past it');
+    /* RE-POINTED 2 Dec 2026 (f1393, say the change): a filed change's "Send to …" leaves the editor for the Send screen
+       through the guard too — the thirteenth door, asking */
+    assert.equal((CODE.match(/ceLeaveGuard\(/g) || []).length, 14,
+      'thirteen callers and the declaration \u2014 no fourteenth door written past it');
     assert.match(CODE, /if \(k === 'ed'\) return;[\s\S]{0,300}?ceLeaveGuard\(\(\) => \{ rlCloseClauseEditor\(\);/, 'the tab row asks first');
     /* RE-POINTED 11 Nov 2026 (owner: back from the editor goes to Clauses where the trip began there): a trip
        from Clauses leaves through rlBackToClauses, which asks the same guard before it shuts the page */

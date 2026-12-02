@@ -16221,8 +16221,11 @@ function docThreadNavSync(){
      look"): the open row with no finding has no Start redlining of the deep read's; it gets one, the same door
      (data-th-pg="redline": the clause found by its number or heading, the editor opened on it) */
   { const row = card.querySelector(`.doc-th-rows [data-th-row="${_docThreadOn}"].is-open`);
-    card.querySelectorAll('.doc-th-lred').forEach(x => { if (!row || !row.contains(x) || row.querySelector('[data-stk-redline]')) x.remove(); });
-    if (row && !row.querySelector('[data-stk-redline]') && !row.querySelector('.doc-th-lred') && typeof mayActOn === 'function' && mayActOn(thLiveContract())){
+    /* …and NONE ON A SIGNED CONTRACT (owner, 2 Dec 2026: "when a contract has been signed, there should be no links to
+       editing the contract"): frozen wording draws no Start redlining here, and one left from before is taken away */
+    const lc = thLiveContract(), frozen = !!(lc && typeof negoWordingFrozen === 'function' && negoWordingFrozen(lc));
+    card.querySelectorAll('.doc-th-lred').forEach(x => { if (frozen || !row || !row.contains(x) || row.querySelector('[data-stk-redline]')) x.remove(); });
+    if (row && !frozen && !row.querySelector('[data-stk-redline]') && !row.querySelector('.doc-th-lred') && typeof mayActOn === 'function' && mayActOn(lc)){
       const at = row.querySelector('.doc-th-in') || row;
       at.insertAdjacentHTML('beforeend', `<div class="doc-th-lred"><button type="button" class="stk-a is-go is-link" data-th-pg="redline">${esc(i18t('stk_start_red'))}</button></div>`); } }
   /* NO FOOT LINE (owner, 24 Nov 2026: "delete the highlighted area … only for this tab so we can better utilize the

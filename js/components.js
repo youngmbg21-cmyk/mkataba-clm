@@ -675,7 +675,18 @@ function jamboWaysHere(){
      panel"): while his conversation shows, the line carries no 🎛️ */
   const remote = k === 'board' && typeof window.hbBoardHelloOn === 'function' && window.hbBoardHelloOn()
     && !(typeof window.jamboTalkUp === 'function' && window.jamboTalkUp());
-  return { k, doors: (remote ? ['hbremote'] : []).concat(teach ? ['teachhere'] : [], row.d.filter(d => d !== k && (face || !JB_WAY_FACES.has(d)))) };
+  return { k, doors: (remote ? ['hbremote'] : []).concat(teach ? ['teachhere'] : [], row.d.filter(d => d !== k && (face || !JB_WAY_FACES.has(d)) && !jamboWayGoneSigned(d))) };
+}
+/* A SIGNED CONTRACT HAS NO EDITING LINKS (owner, 2 Dec 2026: "when a contract has been signed, there should be no links
+   to editing the contract"; reverses "grey with why" for these): once any signature stands (negoWordingFrozen) the
+   contract's Redline and Fill in links are not drawn at all — an Amendment is the way to change a signed deal */
+const JB_WAYS_EDIT = new Set(['redline', 'fill']);
+function jamboWayGoneSigned(d){
+  if (!JB_WAYS_EDIT.has(d)) return false;
+  try {
+    const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
+    return !!(c && typeof window.negoWordingFrozen === 'function' && window.negoWordingFrozen(c));
+  } catch (_){ return false; }
 }
 /* A DEAD BUTTON WEARING A LIVE ONE'S CLOTHES IS GREY, WITH ITS REASON (owner, 27 Nov 2026: "grey them out"): on THEIR paper
    (every upload) "fill in" has nothing of ours to fill unless a detail of our record is owed (pdFillGo opens that form) */

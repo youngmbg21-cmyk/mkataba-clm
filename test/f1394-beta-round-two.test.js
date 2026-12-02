@@ -1,5 +1,5 @@
 /* ============================================================
-   f1392 — the beta fix plan, round two (owner's picks and suggestions, 2 Dec 2026)
+   f1394 — the beta fix plan, round two (owner's picks and suggestions, 2 Dec 2026)
    ============================================================
    12 · the other side types on the paper, clause by clause: Edit, Propose a change, Counter and a press in the
         wording open the clause in place; Save or Discard before another clause; Send back waits too.
@@ -31,7 +31,7 @@ function theirPage(over = {}){
 }
 const clauseIds = v => v.$$('#pt-nego .rl-paper [data-nego-working]').map(s => s.getAttribute('data-nego-working')).filter(id => id !== 'front');
 
-describe('f1392 — 12 · the other side types on the paper', () => {
+describe('f1394 — 12 · the other side types on the paper', () => {
   test('a door onto a clause opens it in place, on their page; the clause page is not opened', () => {
     const v = theirPage();
     let page = 0; const real = v.win.rlOpenClauseEditor; v.win.rlOpenClauseEditor = () => { page++; return true; };
@@ -72,7 +72,7 @@ describe('f1392 — 12 · the other side types on the paper', () => {
   });
 });
 
-describe('f1392 — 10 · a counter starts from our proposed words, plain', () => {
+describe('f1394 — 10 · a counter starts from our proposed words, plain', () => {
   test('Counter on our proposal opens the clause on the proposed words, without our struck words in the box', async () => {
     /* our proposal filed for real on our seat (the one funnel), then carried to their page by the real payload */
     const W = buildWorld({ negotiationView: true }).win;
@@ -97,7 +97,7 @@ describe('f1392 — 10 · a counter starts from our proposed words, plain', () =
   });
 });
 
-describe('f1392 — Jambo, first day and the notes', () => {
+describe('f1394 — Jambo, first day and the notes', () => {
   const world = () => {
     const user = { id: 'u', name: 'Amina', role: 'admin', email: 'a@x.co' };
     const w = buildWorld({ intelView: true, registerView: true, user }).win;
@@ -172,7 +172,7 @@ describe('f1392 — Jambo, first day and the notes', () => {
   });
 });
 
-describe('f1392 — beta run 4 · Edit opens the clause in front of them, and its menu closes', () => {
+describe('f1394 — beta run 4 · Edit opens the clause in front of them, and its menu closes', () => {
   test('the clause most in view wins over one whose last line shows at the top', () => {
     const v = theirPage();
     const host = v.$('#pt-nego');
@@ -199,7 +199,7 @@ describe('f1392 — beta run 4 · Edit opens the clause in front of them, and it
   });
 });
 
-describe('f1392 — beta run 4 · the "I\'m new" welcome is never folded', () => {
+describe('f1394 — beta run 4 · the "I\'m new" welcome is never folded', () => {
   test('the welcome carries its mark on every path, and a long turn without it still folds', () => {
     const w = buildWorld({ intelView: true }).win;
     const long = 'x'.repeat(2000);
@@ -213,7 +213,7 @@ describe('f1392 — beta run 4 · the "I\'m new" welcome is never folded', () =>
   });
 });
 
-describe('f1392 — "where do I …" names a place: the place answers, lit, before a chapter', () => {
+describe('f1394 — "where do I …" names a place: the place answers, lit, before a chapter', () => {
   test('where do I change my language? is the Language row, not a Handbook chapter; a where with no place stays the chapter\'s', () => {
     const user = { id: 'u_test', name: 'Test User', role: 'admin', email: 't@x.co' };
     const w = buildWorld({ intelView: true, registerView: true, user }).win;
@@ -226,7 +226,7 @@ describe('f1392 — "where do I …" names a place: the place answers, lit, befo
   });
 });
 
-describe('f1392 — their save on the paper names the clause, never our change code', () => {
+describe('f1394 — their save on the paper names the clause, never our change code', () => {
   test('the filed message says the clause\'s name on their seat', async () => {
     const v = theirPage();
     const toasts = []; v.win.toast = (m, k) => toasts.push([m, k]);
@@ -245,7 +245,7 @@ describe('f1392 — their save on the paper names the clause, never our change c
   });
 });
 
-describe('f1392 — the spell check at Save, on the paper too', () => {
+describe('f1394 — the spell check at Save, on the paper too', () => {
   test('a first Save lists the misspelt new words and files nothing; a suggestion goes in; Save as written files', async () => {
     const v = theirPage();
     v.win.spellLoadFrom(R('vendor/en-words-1.txt'));
