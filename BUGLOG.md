@@ -24554,3 +24554,8 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (bug 20, at the root, the shared dropdown): a list inside a pop-up covered its Save/Cancel; its room now ends above the foot row and a longer list scrolls; Escape put a typed change through — it now puts back what was chosen when the list opened, and keys typed into the select under an open list move nothing.
 - Fixed (bug 21): the server's Publish refusals were one red alert each, piled over the dialog; they are one list in the check step with Show; warnings one alert.
 - Fixed (bug 22): Requests' chips and + Asked by looked like text — solid buttons, the chosen one in the applied-filter colour; a request that left the tab says where it went with View (owner-asked line); the Builder's Blanks chips are on top, sticky, with the count still owed.
+
+## 2 Dec 2026 — Request to contract, Step 2 round E (f1408)
+- Fixed (bug 4, at the root, every sheet): a sheet that marked its Cancel `data-dlg-cancel` without wiring it by its own id lost the one close (`data-lgp-close`) — Send the draft to … to check, Jambo reads first, the no-fit ways and three more; Cancel now always closes (`lgpCancelAttr`), Escape already did.
+- Fixed (bug 5, everywhere a date is picked): HaTi's own date picker takes a date typed the way people write one (box on top, the one reader `tplDateRead`, a bad one said); the paper's Fill box was fixed in MK-520.
+- Fixed (bug 7): the Template details stream "took three tries" — its list covered Save, so the press chose a row; the list now ends above the foot row (round D, bug 20).

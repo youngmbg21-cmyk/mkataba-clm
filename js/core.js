@@ -4040,7 +4040,13 @@ function datePickOpen(inp,face){
     for(let i=0;i<42;i++){ const d=new Date(start); d.setDate(start.getDate()+i); const k=iso(d);
       const cls=['dp-day']; if(d.getMonth()!==m) cls.push('dp-other'); if(k===cur) cls.push('is-on'); if(k===iso(today)) cls.push('is-today');
       days+=`<button type="button" class="${cls.join(' ')}" data-dp-day="${k}" tabindex="${k===iso(focusDay)?0:-1}"${out(d)?' disabled':''}>${d.getDate()}</button>`; }
-    pop.innerHTML=`<div class="dp-head"><button type="button" class="dp-nav" data-dp-m="-1" aria-label="${i18t('dp_prev')}">‹</button>
+    /* A DATE TYPED THE WAY PEOPLE WRITE ONE (brief 2 Dec 2026, bug 5: "accept common date formats"): the picker's own box on
+       top — 2027-03-01, 1 Mar 2027, 01/03/2027 — read by the one reader (tplDateRead); Enter takes it, a date it cannot read
+       is said under it and nothing is set */
+    const typed=pop.querySelector('#dp-typed'), had=typed?typed.value:'';
+    const hadE=String(had).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+    pop.innerHTML=`<div class="dp-type"><input type="text" id="dp-typed" class="dp-typed" placeholder="${i18t('dp_type_ph')}" value="${hadE}" aria-label="${i18t('dp_type_ph')}" autocomplete="off"><p class="dp-type-bad" hidden>${i18t('dp_type_bad')}</p></div>
+      <div class="dp-head"><button type="button" class="dp-nav" data-dp-m="-1" aria-label="${i18t('dp_prev')}">‹</button>
       <span class="dp-title">${first.toLocaleDateString(loc,{month:'long',year:'numeric'})}</span>
       <button type="button" class="dp-nav" data-dp-m="1" aria-label="${i18t('dp_next')}">›</button></div>
       <div class="dp-grid">${head}${days}</div>
@@ -4055,6 +4061,11 @@ function datePickOpen(inp,face){
     pop.style.top=Math.max(8,below?r.bottom+4:r.top-h-4)+'px';
     pop.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px'; };
   place(); focusNow();
+  pop.addEventListener('keydown',ev=>{ if(ev.key!=='Enter'||!ev.target||ev.target.id!=='dp-typed') return; ev.preventDefault(); ev.stopPropagation();
+    const k=(typeof window.tplDateRead==='function')?window.tplDateRead(ev.target.value):'';
+    const bad=pop.querySelector('.dp-type-bad');
+    if(!k||out(new Date(k+'T00:00:00'))){ if(bad) bad.hidden=false; return; }
+    pick(k); });
   pop.addEventListener('click',ev=>{
     const d=ev.target.closest('[data-dp-day]'); if(d && !d.disabled){ pick(d.dataset.dpDay); return; }
     const n=ev.target.closest('[data-dp-m]'); if(n){ focusDay.setDate(1); focusDay.setMonth(focusDay.getMonth()+Number(n.dataset.dpM)); draw(); place(); focusNow(); return; }

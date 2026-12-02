@@ -2594,8 +2594,18 @@ function lgpHtml(o){
   const note = o.note ? `<span class="lgp-note">${E(o.note)}</span>` : '';
   const prim = o.primary ? `<button type="submit" class="ui-btn ui-btn-primary lgp-go${o.primary.danger ? ' is-danger' : ''}" ${o.primary.attr || ''}>${E(o.primary.label)}</button>` : '';
   const alt = o.alt ? `<button type="button" class="ui-btn" ${o.alt.attr || ''}>${E(o.alt.label)}</button>` : '';
-  const cancel = o.noCancel ? '' : `<button type="button" class="ui-btn" ${o.cancelAttr || 'data-lgp-close'}>${E(o.cancelLabel || _lgpT('lgp_cancel'))}</button>`;
+  const cancel = o.noCancel ? '' : `<button type="button" class="ui-btn" ${lgpCancelAttr(o.cancelAttr)}>${E(o.cancelLabel || _lgpT('lgp_cancel'))}</button>`;
   return `<form class="lgp" ${o.id ? `id="${E(o.id)}"` : ''} ${o.attr || ''} novalidate>${head}${body}<div class="lgp-ft">${left}${note}<span class="lgp-sp"></span>${prim}${alt}${cancel}</div></form>`;
+}
+/* CANCEL ALWAYS CLOSES (brief 2 Dec 2026, bug 4: "Cancel doesn't work in Send the draft to [requester] to check … only ×
+   closes it"): a sheet that marked its Cancel for the SAP foot (data-dlg-cancel) without wiring it by its own id lost
+   data-lgp-close, the one close every sheet's Cancel answers to. A Cancel with no id of its own keeps it; one with an id
+   is closed by its own handler, as before. */
+function lgpCancelAttr(a){
+  const s = String(a || '').trim();
+  if (!s) return 'data-lgp-close';
+  if (/\bdata-lgp-close\b/.test(s) || /\bid\s*=/.test(s)) return s;
+  return s + ' data-lgp-close';
 }
 function lgpOpen(o){
   if (typeof openModal !== 'function') return null;
@@ -2625,7 +2635,7 @@ function lgpStepsHtml(o){
   const foot = `<div class="lgp-ft"><button type="button" class="ui-btn lgp-back" data-lgp-back ${o.backAttr || ''} hidden>‹ ${E(_lgpT('lgp_back'))}</button>${o.leftHtml || ''}<span class="lgp-sp"></span>`
     + `<button type="button" class="ui-btn ui-btn-primary lgp-go" data-lgp-next ${o.nextAttr || ''}>${E(o.nextLabel || _lgpT('of_next'))}</button>`
     + (o.primary ? `<button type="button" class="ui-btn ui-btn-primary lgp-go" data-lgp-act ${o.primary.attr || ''} hidden>${E(o.primary.label)}</button>` : '')
-    + (o.noCancel ? '' : `<button type="button" class="ui-btn" ${o.cancelAttr || 'data-lgp-close'}>${E(o.cancelLabel || _lgpT('lgp_cancel'))}</button>`) + '</div></form>';
+    + (o.noCancel ? '' : `<button type="button" class="ui-btn" ${lgpCancelAttr(o.cancelAttr)}>${E(o.cancelLabel || _lgpT('lgp_cancel'))}</button>`) + '</div></form>';
   return lgpHtml(Object.assign({}, o, { primary: null, back: null, left: null, note: '', attr: `data-lgp-steps ${o.attr || ''}` })).replace(/<div class="lgp-ft">[\s\S]*$/, () => foot);
 }
 function lgpStepGo(form, n, names){
@@ -2757,4 +2767,4 @@ if (typeof document !== 'undefined'){
 }
 Object.assign(window, { popListFloat, POP_LIST_Z });
 Object.assign(window, { LGP_WAVE_HTML, POP_WAVE_FRAME, POP_WAVE_TITLE, lgpWaveSweep, popWaveFit, lgpWaveWatch });
-Object.assign(window, { popOneOpen, LGP_W, LGP_PAGE, lgpHtml, lgpRowHtml, lgpListHtml, lgpOpen, lgpRepaint, lgpStepsHtml, lgpStepGo });
+Object.assign(window, { lgpCancelAttr, popOneOpen, LGP_W, LGP_PAGE, lgpHtml, lgpRowHtml, lgpListHtml, lgpOpen, lgpRepaint, lgpStepsHtml, lgpStepGo });
