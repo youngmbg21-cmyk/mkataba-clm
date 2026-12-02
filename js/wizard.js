@@ -1547,7 +1547,7 @@ function openNewAgreement(o){
      before), the term its label, the third column what filled the box — the
      words of your sentence quoted, "You typed it", the paper's own default, or
      amber "Not said yet" where a needed box is empty. */
-  const NA_FACT_OF={ counterparty:'with', payDays:'pay', paymentDays:'pay', creditDays:'pay', noticeDays:'notice', value:'value', effDate:'start', expiry:'term', purpose:'for' };
+  const NA_FACT_OF={ counterparty:'with', payDays:'pay', paymentDays:'pay', creditDays:'pay', noticeDays:'notice', value:'value', effDate:'start', expiry:'term', purpose:'for', cpemail:'email' };
   const naFactFor=k=>{ const fk=NA_FACT_OF[k]; if(!fk) return null;
     if(fk==='with'){ const who=String((o.words&&o.words.who)||'').trim(); return who?{ val:who, quote:naQuoteOf(who) }:null; }
     if(fk==='for'){ const p=String((o.words&&o.words.purpose)||'').trim(); return p?{ val:p, quote:naQuoteOf(p) }:null; }
@@ -1694,7 +1694,8 @@ function openNewAgreement(o){
     if(!here()) return;
     const c=list.find(x=>String(x.id)===String(r&&r.templateId||''));
     if(!c){ naJb.state='none'; line(sel?'':esc(i18t('na_jb_none')), 'quiet'); repaint(); return; }
-    const keys=new Set((c.fields||[]).map(f=>f.key));
+    /* the sheet's Their email box is every paper's (fix brief, 2 Dec 2026, #7): his address answer lands in it */
+    const keys=new Set((c.fields||[]).map(f=>f.key).concat(['cpemail']));
     const got=(Array.isArray(r.fields)?r.fields:[]).filter(f=>f&&keys.has(f.key)&&String(f.value||'').trim());
     /* the reader moved to another paper while he read: his answers were for the one asked about, so none are written */
     if(sel&&!(sel.kind===kOf(c)&&String(sel.id)===String(c.id))){ naJb.state='done'; line(''); repaint(); return; }
@@ -1722,6 +1723,8 @@ function openNewAgreement(o){
       /* a box already answered (the free reading, the paper, the reader) keeps its answer */
       if(v&&!drawnWith&&!(b.tagName==='INPUT'&&b.type!=='date'&&v==='0')&&v!==f.val) return;
       if(b.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(f.val)) return void refused.push(k);
+      /* an amount written with thousands marks ("2,000,000", "2 000 000") is read by the one amount rule, every digit kept */
+      if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)&&typeof draftAmountNum==='function'){ const n=draftAmountNum(f.val); if(n>0) f.val=String(n); }
       if(b.type==='number'&&!/^-?\d+(?:\.\d+)?$/.test(f.val)) return void refused.push(k);
       if(v!==f.val){ b.value=f.val; b.dispatchEvent(new Event('input',{ bubbles:true })); b.dispatchEvent(new Event('change',{ bubbles:true })); }
       naJb.facts[k]=f; });

@@ -217,7 +217,7 @@ function openTemplateFillModal(t, prefill, ho){
              the negotiation room, and again by the share dialog. */}
       <label style="display:block">
         <span style="display:block;font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-700);margin-bottom:var(--s-1)">${i18t('lib_their_email')}</span>
-        <input id="tf-cpemail" type="email" placeholder="${(typeof jxEg==='function'&&jxEg('theirEmail'))||'them@company.co.ke'}" style="width:100%;height:var(--field-h,28px);border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);padding:0 var(--field-pad-x,10px);font:inherit;font-size:var(--t-body);outline:none"/></label>
+        <input id="tf-cpemail" type="email" value="${_tplEsc(String((prefill&&prefill.cpemail)||'')).replace(/"/g,'&quot;')}" placeholder="${(typeof jxEg==='function'&&jxEg('theirEmail'))||'them@company.co.ke'}" style="width:100%;height:var(--field-h,28px);border:var(--fld-edge);border-bottom:var(--fld-under);background:var(--fld-bg);border-radius:var(--fld-r);padding:0 var(--field-pad-x,10px);font:inherit;font-size:var(--t-body);outline:none"/></label>
       ${sideHtml}
       ${''/* WHERE IT IS FILED (Young ruled 18 Sep 2026). Hand-written beside
              the other two record facts for the same reason they are: a saved
@@ -285,7 +285,7 @@ function openTemplateFillModal(t, prefill, ho){
       const it=f.type==='date'?'date':(f.type==='num'?'number':'text'), n=need(f, f.def);
       return { id, html:line(k, `<input id="${id}" class="lgp-in${n.cls}" type="${it}" autocomplete="off"${n.attr} value="${q(f.def||'')}" placeholder="${q(f.ph||'')}">`) }; };
     const party={ id:'tf-party', html:line(key(E(i18t('tf_our_party'))), `<input id="tf-party" class="lgp-in" type="text" autocomplete="off" value="${q((typeof FIRST_PARTY!=='undefined'&&FIRST_PARTY)||'')}" placeholder="${q(i18t('tf_our_party_ph'))}">`) };
-    const email={ id:'tf-cpemail', html:line(key(E(i18t('lib_their_email'))), `<input id="tf-cpemail" class="lgp-in" type="email" autocomplete="off" placeholder="${q((typeof jxEg==='function'&&jxEg('theirEmail'))||'them@company.co.ke')}">`) };
+    const email={ id:'tf-cpemail', html:line(key(E(i18t('lib_their_email'))), `<input id="tf-cpemail" class="lgp-in" type="email" autocomplete="off" value="${q((prefill&&prefill.cpemail)||'')}" placeholder="${q((typeof jxEg==='function'&&jxEg('theirEmail'))||'them@company.co.ke')}">`) };
     /* who pays whom is three presses, never a label round buttons (a label would press the first one) */
     const side=sideF?{ id:'tf-side', html:`<div class="lgp-row is-tall">${key(E(sideF.label))}<span class="lgp-v">${(typeof payWhoHtml==='function')?payWhoHtml('tf-side', sideF.def||''):''}</span></div>` }:null;
     const folder={ id:'tf-folder', html:line(key(E(i18t('tl_stream'))), `<select id="tf-folder" class="lgp-in">${(typeof folderOptionsHtml==='function') ? folderOptionsHtml(t.folder||null, false, { reach:true }) : ''}</select>`) };
@@ -3053,7 +3053,8 @@ function tplnLastOf(card){
   const d = last.d;
   let mon = ''; try { mon = d ? d.toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined, { month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : ''; } catch (_){ mon = ''; }
   if (/invalid/i.test(mon)) mon = '';
-  const who = String(last.c.counterparty || '').trim().split(/\s+/)[0] || '';
+  /* the company's whole name, never its first word read as a person (fix brief, 2 Dec 2026, #16) */
+  const who = String(last.c.counterparty || '').trim();
   return { cs, word: [who, mon].filter(Boolean).join(' \u00b7 '), who, mon };
 }
 /* ---- OUR PAPER: SHELVES, THEN THE LEGORA WAY (owner's pick by prototype, 17 Nov 2026: "I LIKE the shelves landing

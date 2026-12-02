@@ -499,8 +499,9 @@ function contractBlanks(c){
 
 /* Which of them are still OPEN — the panel's count, the reading's worklist,
    and the one arithmetic behind both so they cannot report different numbers.
-   A blank carrying the drafting's own inline default (`N('payDays',30)` draws
-   30) is NOT open: the page states a figure and the reader has it. */
+   A blank whose paper states a figure is NOT open. A template's example is
+   no figure: on a draft `N('payDays',30)` draws an empty box hinting "e.g. 30"
+   (fix brief, 2 Dec 2026, #2), so it is open until someone answers it. */
 const contractBlanksOpen = c => contractBlanks(c).filter(b => !String(b.value||'').trim());
 
 /* ---- THE EMPTY BOXES IN OUR OWN PAPER, WHICH A SIGNATURE MAY NOT SEAL AS A

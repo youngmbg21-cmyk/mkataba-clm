@@ -56,9 +56,10 @@ describe('f757 (1) the head', () => {
     const h = m.$('#share-lead-title');
     assert.ok(h, 'the head is drawn');
     /* THE NEW LOOK IS THE ONLY LOOK (owner, 16 Nov 2026): "Send to Nordvik", the contract quieter beside it */
-    assert.equal(h.childNodes[0].textContent.trim(), 'Send to Nordvik', 'to whom, by the first word of their name');
+    /* RE-POINTED 2 Dec 2026 (fix brief #16): their contact's name where recorded, else the company's WHOLE name */
+    assert.equal(h.childNodes[0].textContent.trim(), 'Send to Nordvik Logistik AB', 'to whom, by their whole name');
     assert.match(m.win.shareLeadTitle({ id: 'MK-1', name: 'Pilot', counterparty: 'Nordvik Logistik AB', negotiation: { round: 2, turn: 'counterparty' } }, { lines: [{}] }, 'negotiate'),
-      /^Send to Nordvik <span class="sh-hd-to">/, 'a round with changes: the same head');
+      /^Send to Nordvik Logistik AB <span class="sh-hd-to">/, 'a round with changes: the same head');
     assert.ok(m.txt('#share-lead-title .sh-hd-to').length > 0, 'which contract, quieter');
     assert.ok(m.$('.sh-hd .sh-hd-acts'), 'Send and Cancel stand in the head where the screen is a page');
   });

@@ -1478,7 +1478,7 @@ function aiHereSays(){
   const out=[];
   const c=aiOnScreenContract();
   if(c){
-    out.push(i18t('ai_here_contract',{ ref:aiRefOf(c), title:c.title||'', party:c.counterparty||'—', status:c.status?String(c.status):'—' }));
+    out.push(i18t('ai_here_contract',{ ref:aiRefOf(c), title:c.title||'', party:c.counterparty||'—', status:(typeof contractStatusOf==='function'?contractStatusOf(c):c.status)||'—' }));
     if(page) out.push(i18t('ai_here_on',{ page }));
   } else if(page) out.push(i18t('ai_here_page',{ page }));
   else out.push(i18t('ai_here_none'));
@@ -1875,7 +1875,7 @@ function aiAnswer(qRaw){
     if(!c) c=cs.find(x=>q.includes(x.counterparty.toLowerCase().split(' ')[0]) && x.counterparty);
     if(!c) c=cs.find(x=>x.name.toLowerCase().split(' ').some(w=>w.length>4&&q.includes(w)));
     if(c){
-      return { text:`${i18t('ai_summary_line',{name:`<strong>${esc(c.name)}</strong>`,id:esc((window.contractRef?contractRef(c):c.id)),kind:isUpload(c)?i18t('ai_an_external_doc'):i18t('ai_a_kind',{kind:cKind(c)}),who:esc(c.counterparty||i18t('ai_no_counterparty_yet')),folder:esc(FOLDERS[c.folder].name)})} ${i18t('ai_value_label')} <strong>${!isMonetary(c)?i18t('ai_non_monetary'):(c.value?(window.fmtMoneyOf?fmtMoneyOf(c):fmtMoney(c.value))+(c.valueType==='estimated'?i18t('ai_estimated'):''):i18t('ai_not_set'))}</strong> · Status: <strong>${c.status}</strong> · Last action ${c.lastAction}. ${c.status==='Signed'?'It is fully executed with an SHA-256 seal and verified IPRS + PKI compliance.':c.status==='Under Review'?'It is waiting on counterparty action — compliance checks are '+((c.compliance.iprs&&c.compliance.pki)?'complete':'still open')+'.':c.status==='Draft'?'It is still in draft — fill the counterparty and value to move it into review.':'It was declined and is closed without signature.'} There are ${c.comments.length} comments on the thread.${(()=>{ if(!c.scan) return ' It has not been Jambo-scanned yet.'; const o=openFindings(c); return o.length?` Jambo scan shows <strong>${o.length} open finding${o.length===1?'':'s'}</strong> (worst: ${SEV_META[worstSevOf(o)].label.toLowerCase()}).`:' Jambo scan is clean — no open findings.'; })()}`,
+      return { text:`${i18t('ai_summary_line',{name:`<strong>${esc(c.name)}</strong>`,id:esc((window.contractRef?contractRef(c):c.id)),kind:isUpload(c)?i18t('ai_an_external_doc'):i18t('ai_a_kind',{kind:cKind(c)}),who:esc(c.counterparty||i18t('ai_no_counterparty_yet')),folder:esc(FOLDERS[c.folder].name)})} ${i18t('ai_value_label')} <strong>${!isMonetary(c)?i18t('ai_non_monetary'):(c.value?(window.fmtMoneyOf?fmtMoneyOf(c):fmtMoney(c.value))+(c.valueType==='estimated'?i18t('ai_estimated'):''):i18t('ai_not_set'))}</strong> · Status: <strong>${c.status}</strong> · Last action ${c.lastAction}. ${(window.contractStatusOf?contractStatusOf(c):c.status)==='Signed'?'It is fully executed with an SHA-256 seal and verified IPRS + PKI compliance.':(window.contractStatusOf?contractStatusOf(c):c.status)==='Under Review'?'It is waiting on counterparty action — compliance checks are '+((c.compliance.iprs&&c.compliance.pki)?'complete':'still open')+'.':(window.contractStatusOf?contractStatusOf(c):c.status)==='Draft'?'It is still in draft — fill the counterparty and value to move it into review.':'It was declined and is closed without signature.'} There are ${c.comments.length} comments on the thread.${(()=>{ if(!c.scan) return ' It has not been Jambo-scanned yet.'; const o=openFindings(c); return o.length?` Jambo scan shows <strong>${o.length} open finding${o.length===1?'':'s'}</strong> (worst: ${SEV_META[worstSevOf(o)].label.toLowerCase()}).`:' Jambo scan is clean — no open findings.'; })()}`,
         cards:aiCards([c]) };
     }
   }
@@ -2099,7 +2099,7 @@ function aiPortfolioSnapshot(){
       if(ea) return -1; if(eb) return 1;
       return (window.fxRankDesc||((a,b)=>Number(b.value||0)-Number(a.value||0)))(a,b); })
     .slice(0,AI_SNAPSHOT_CAP)
-    .map(c=>`  ${(window.contractRef?contractRef(c):c.id)} · ${c.name} · ${c.counterparty||'—'} · ${c.status}`
+    .map(c=>`  ${(window.contractRef?contractRef(c):c.id)} · ${c.name} · ${c.counterparty||'—'} · ${(typeof contractStatusOf==='function'?contractStatusOf(c):c.status)}`
       +`${c.value?' · '+money(c.value):''}${exp(c)?' · expires '+exp(c):''}`);
   return [
     `PORTFOLIO (${cs.length} contracts). By status — ${byStatus}.`,

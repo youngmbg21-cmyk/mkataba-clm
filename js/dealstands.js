@@ -341,16 +341,18 @@ function dpStages(c, D){
   const arrived = String((c && c.upload && c.upload.uploadedAt) || (c && (c.createdAt || c.created)) || '');
   const read = !!(c && ((c.briefRead && typeof c.briefRead === 'object' && Object.keys(c.briefRead).length) || c.triage));
   const fill = !dpBlankLeft(c);
-  const neg = !!(D && (D.total || (c && c.negotiation)));
+  /* ONE ORDER, NEVER BACK (fix brief, 2 Dec 2026, #9): Negotiate stands until the wording is agreed, Fill comes after it
+     and is ticked only once nothing is left to fill, Sign after both — the Dossier's own reading (dossierNowStage) */
+  const agreed = !!(D && D.agreed), executed = !!(D && D.executed);
   /* a new agreement not read yet stands at Read, nothing after it lit (owner, 1 Dec 2026; js/triage.js's one reading, in
      the browser — the server's page has no such reading and draws as before) */
   const owed = typeof contractReadOwed === 'function' && !!contractReadOwed(c);
   return [
     { k: 'arrive', state: 'done', at: arrived },
     { k: 'read', state: owed ? 'now' : read ? 'done' : 'later' },
-    { k: 'nego', state: owed ? 'later' : D && D.agreed ? 'done' : neg ? 'now' : 'later', round: D ? D.round : 1, move: dpShort(D && D.move && D.move.party) },
-    { k: 'fill', state: fill ? 'done' : 'later' },
-    { k: 'sign', state: D && D.executed ? 'done' : D && D.agreed ? 'now' : 'later' },
+    { k: 'nego', state: owed ? 'later' : agreed ? 'done' : 'now', round: D ? D.round : 1, move: dpShort(D && D.move && D.move.party) },
+    { k: 'fill', state: executed ? 'done' : owed || !agreed ? 'later' : fill ? 'done' : 'now' },
+    { k: 'sign', state: executed ? 'done' : agreed && fill ? 'now' : 'later' },
     { k: 'live', state: D && D.executed ? 'now' : 'later' }
   ];
 }

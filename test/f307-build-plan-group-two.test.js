@@ -537,7 +537,8 @@ describe('f307 (6) — the Word file is what the sender chose', () => {
     const ref = 'MK-307';
     /* THE NEW LOOK IS THE ONLY LOOK (owner, 16 Nov 2026): the contract's head is the new look's "Send to Nordfrakt",
        the contract quieter beside it; the record keeps its own words */
-    const CONTRACT = 'Send to Nordfrakt Warehousing and Logistics Services Agreement';
+    /* RE-POINTED 2 Dec 2026 (fix brief #16): the company's whole name, never its first word read as a person */
+    const CONTRACT = 'Send to Nordfrakt Logistik AB Warehousing and Logistics Services Agreement';
     assert.equal(title(), CONTRACT, 'the contract: to whom, and which');
     m.$('#share-other').click();
     m.$('[data-share-kind="history"]').click();

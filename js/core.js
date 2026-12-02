@@ -496,10 +496,18 @@ function contractPartiallySigned(c){
    keep working on Draft/Under Review/Signed/Declined exactly as before.
    Partially-signed outranks Expired: a contract missing a signature was
    never fully in force, and "Expired" would read as "it was". */
+/* ---- ONE STATUS, EVERY PAGE AND JAMBO (fix brief, 2 Dec 2026, #10: MK-196 read "(Draft)" on the Board while Jambo
+   treated it as signed) ----
+   A record executed by ANY of its stores — the Signed status, the seal (hash) or an execution stamp, negoExecuted's own
+   three — is Signed, whatever older word it still carries; Declined stays Declined. Every label reads it (contractStage,
+   contractStatusChip, contractStatusMeta); the server's twin is srvStatusOf (what Jambo is told). The stored status is
+   never rewritten here. */
+const contractStatusOf = c => !c ? '' : c.status === 'Declined' ? 'Declined'
+  : (c.status === 'Signed' || !!c.hash || !!(c.execution && c.execution.at)) ? 'Signed' : c.status;
 const contractStage = c => contractOnHold(c) ? 'On hold'
   : contractPartiallySigned(c) ? 'Partially signed'
   : contractExpired(c) ? 'Expired'
-  : cpReadyToSign(c) ? 'Ready to sign' : (c&&c.status);
+  : cpReadyToSign(c) ? 'Ready to sign' : contractStatusOf(c);
 /* ---- THEY HAVE SAID THEY ARE READY (owner-asked 23 Aug 2026) ----
    A THIRD DISPLAY OVERLAY, on exactly the footing of the two beside it: the
    STORED status is untouched, so every filter, every query and the server go on
@@ -598,7 +606,7 @@ const contractStatusChip = c => contractOnHold(c)
      sentence for anybody who hovers. */
   : cpReadyToSign(c)
   ? `<span class="reg-stg" title="${i18t('status_cp_ready')}" style="color:${READY_META.tx}"><i style="background:${READY_META.dot}"></i>${READY_META_SHORT.label}</span>`
-  : statusChip(c&&c.status);
+  : statusChip(contractStatusOf(c));
 // The status chip (Chambers, 21 Oct 2026): a dot and a word in the tone, no
 // wash — the same dress as contractStatusDotHtml, sized by .reg-stg > i in
 // HaTi's own sheet; the separate share dot (shareDot) still sits outside it.
@@ -632,7 +640,7 @@ const contractStatusMeta = c => contractOnHold(c) ? HOLD_META
   : contractPartiallySigned(c) ? PARTIAL_META
   : contractExpired(c) ? EXPIRED_META
   : cpReadyToSign(c) ? READY_META
-  : (STATUS_META[c && c.status] || STATUS_META.Draft);
+  : (STATUS_META[contractStatusOf(c)] || STATUS_META.Draft);
 const contractStatusTextHtml = (c, more) => {
   const m = contractStatusMeta(c);
   /* out with them, the head says for how long — "With them for signature ·
@@ -2151,6 +2159,10 @@ const mayDecideStandards = (u) => { const p=(u===undefined)?currentUser():u;
 const contractIsLive = c => !!c && !c.archived && !c.parentId && c.status !== 'Declined'
   && (c.status === 'Signed' || !!(typeof negoExecuted === 'function' && negoExecuted(c)))
   && !(typeof contractExpired === 'function' && contractExpired(c.status === 'Signed' ? c : Object.assign({}, c, { status: 'Signed' })));
+/* A COLLEAGUE'S ADDRESS IN A PICKER IS AN ADMIN'S TO SEE (fix brief, 2 Dec 2026, #12; owner's pick "Name + role, email to
+   admins"): every list that offers our own people to pick (a reviewer, the desk, our signer) shows each by name and role;
+   the address only to an admin. ONE rule, asked by each picker's row. */
+const colleagueEmailShown = () => { try{ return typeof isAdmin === 'function' && !!isAdmin(); }catch(_){ return false; } };
 const mayTakeCopy = (u) => { const p=(u===undefined)?currentUser():u;
   return !!p && (p.role==='admin' || p.takeCopy===true); };
 const mayHoldContract = (u) => { const p=(u===undefined)?currentUser():u;
@@ -2715,6 +2727,56 @@ function renderMustChangePassword(){
      nothing) */
   authRoot.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); document.getElementById('cp-go').click(); } }));
 }
+/* ---- TWO-STEP SIGN-IN, TURNED ON BEFORE ANYTHING ELSE (fix brief, 2 Dec 2026, #13; owner's pick "Admins must; setting
+   for all") ----
+   An admin, or everyone where the company says so, without two-step sign-in meets this one screen after the password,
+   as a temporary password meets its own: the key for their authenticator app, the code that proves it, then their ten
+   recovery codes once. The server is the wall (srvTwoStepOwed refuses every change); this is the way through it. Sign
+   out is the one other door. */
+function renderTwoStepRequired(){
+  const authRoot=document.getElementById('auth-root');
+  const shell=document.getElementById('app-shell');
+  shell.classList.add('hidden'); shell.style.display='none';
+  const me=(REMOTE&&REMOTE.me)||{};
+  const F='width:100%;min-height:38px;border:1px solid var(--color-divider);background:var(--color-surface);border-radius:var(--radius);padding:var(--s-2) 11px;font-size:var(--t-body);font-family:var(--font-body);color:var(--color-text);outline:none;margin-bottom:var(--s-3)';
+  const card=inner=>`<div style="min-height:100vh;display:grid;place-items:center;background:var(--color-bg);padding:0 var(--s-4);">
+      <div id="tsr-card" style="background:var(--color-surface);border:1px solid var(--color-divider);box-shadow:var(--shadow-lg);border-radius:var(--radius);padding:30px;max-width:27rem;width:100%;">${inner}
+        <p style="text-align:center;margin:var(--s-4) 0 0"><button type="button" class="ui-link" id="tsr-out">${esc(i18t('tsr_sign_out'))}</button></p></div></div>`;
+  const wireOut=()=>document.getElementById('tsr-out')?.addEventListener('click',()=>{ try{ logout(); }catch(_){ location.reload(); } });
+  const head=`<h1 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:20px;color:var(--color-text);margin:0 0 6px;">${esc(i18t('tsr_title'))}</h1>
+        <p style="font-size:var(--t-body);color:var(--color-neutral-700);margin:0 0 var(--s-4);line-height:1.55;">${esc(i18t(me.role==='admin'?'tsr_why_admin':'tsr_why_all'))}</p>`;
+  authRoot.innerHTML=card(`${head}<button id="tsr-start" class="ui-btn ui-btn-lg ui-btn-primary" style="width:100%">${esc(i18t('tsr_start'))}</button>
+        <p id="tsr-err" class="hidden" style="text-align:center;font-size:var(--t-meta);color:var(--st-ruby-dot);margin-top:var(--s-3);"></p>`);
+  wireOut();
+  const fail=m=>{ const e=document.getElementById('tsr-err'); if(e){ e.textContent=m; e.classList.remove('hidden'); } };
+  document.getElementById('tsr-start').addEventListener('click',async()=>{
+    const go=document.getElementById('tsr-start'); if(go.disabled) return; go.disabled=true;
+    let st=null; try{ st=await api('me/totp/start','POST',{}); }catch(e){ go.disabled=false; return fail((e&&e.message)||i18t('ts_failed')); }
+    authRoot.innerHTML=card(`${head}<p style="font-size:var(--t-meta);color:var(--color-neutral-700);margin:0 0 var(--s-2);line-height:1.5">${esc(i18t('ts_enrol_msg'))}</p>
+        <p id="tsr-key" style="font-family:var(--font-mono);letter-spacing:.14em;word-break:break-all;user-select:all;margin:0 0 var(--s-3);color:var(--color-text)">${esc(st.secret||'')}</p>
+        <p style="font-size:var(--t-meta);color:var(--color-neutral-700);margin:0 0 var(--s-2);line-height:1.5">${esc(i18t('ts_enrol_code_msg'))}</p>
+        <input id="tsr-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" style="${F}"/>
+        <button id="tsr-confirm" class="ui-btn ui-btn-lg ui-btn-primary" style="width:100%">${esc(i18t('ts_confirm'))}</button>
+        <p id="tsr-err" class="hidden" style="text-align:center;font-size:var(--t-meta);color:var(--st-ruby-dot);margin-top:var(--s-3);"></p>`);
+    wireOut();
+    const code=document.getElementById('tsr-code'); try{ code.focus(); }catch(_){}
+    const confirm=async()=>{
+      const b=document.getElementById('tsr-confirm'); if(b.disabled) return; b.disabled=true;
+      let r=null; try{ r=await api('me/totp/verify','POST',{ code:String(code.value||'').trim() }); }
+      catch(e){ b.disabled=false; return fail((e&&e.message)||i18t('ts_failed')); }
+      if(REMOTE&&REMOTE.me){ REMOTE.me.twoStep=true; REMOTE.me.twoStepOwed=false; }
+      authRoot.innerHTML=card(`<h1 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:20px;color:var(--color-text);margin:0 0 6px;">${esc(i18t('ts_recovery_title'))}</h1>
+        <p style="font-size:var(--t-body);color:var(--color-neutral-700);margin:0 0 var(--s-3);line-height:1.55;">${esc(i18t('ts_recovery_msg'))}</p>
+        <div id="tsr-codes" style="display:grid;grid-template-columns:1fr 1fr;column-gap:var(--s-4);font-family:var(--font-mono);font-size:var(--t-body);letter-spacing:.08em;user-select:all;margin-bottom:var(--s-4)">${
+          ((r&&r.recovery)||[]).map(cd=>`<span style="border-bottom:1px solid var(--color-divider);padding:10px 0">${esc(cd)}</span>`).join('')}</div>
+        <button id="tsr-done" class="ui-btn ui-btn-lg ui-btn-primary" style="width:100%">${esc(i18t('ts_done'))}</button>`);
+      wireOut();
+      document.getElementById('tsr-done').addEventListener('click',()=>{ toast(i18t('ts_on_done'),'ok'); startApp(); });
+    };
+    document.getElementById('tsr-confirm').addEventListener('click',confirm);
+    code.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); confirm(); } });
+  });
+}
 function startApp(){
   /* Armed once, on the body, before anything is painted: the wire is
      delegated, so every select the product ever draws is covered by this one
@@ -2723,6 +2785,7 @@ function startApp(){
   if(REMOTE && REMOTE.me && REMOTE.me.prefs && REMOTE.me.prefs.mustChangePassword){
     renderMustChangePassword(); return;
   }
+  if(REMOTE && REMOTE.me && REMOTE.me.twoStepOwed){ renderTwoStepRequired(); return; }
   FIRST_PARTY = getOrg().name;
   /* BEFORE THE FIRST RENDER, not after: this is the moment the signed-in user
      is known, and langId() reads through them. Painting the shell first and
@@ -5678,7 +5741,8 @@ if(typeof document!=='undefined' && document.addEventListener) document.addEvent
   e.preventDefault();
   const c=(typeof getContract==='function')?getContract(b.getAttribute('data-sh-nl-write')):null; if(!c) return;
   window._shNlWrite=String(c.id);
-  const who=String(fval('sh-name')||'').trim().split(/\s+/)[0]||String(c.counterparty||'').split(/\s+/)[0];
+  /* a person typed in the name box goes by their first name; else their contact or the company's whole name (#16) */
+  const who=String(fval('sh-name')||'').trim().split(/\s+/)[0]||theirSendName(c);
   /* f1041: straight to Jambo — never the typing reader, which heard "send" and opened the send screen */
   if(typeof window.igAskBrain==='function') igAskBrain(i18t('sh_nl_write_q', { who }), { note:true });
   else if(typeof intelAsk==='function') intelAsk(i18t('sh_nl_write_q', { who }), { typed:true });
@@ -6700,7 +6764,7 @@ function shareStripePaint(c, st, who){
   const paperOk=!(rd && rd.classList.contains('is-block'));
   const m=4, ok=(held?0:1)+(paperOk?1:0)+(off?0:1)+1;
   const r=(c.negotiation && Number(c.negotiation.round)) || 1;
-  const short=String(c.counterparty||'').trim().split(/\s+/)[0] || String(who||'');
+  const short=theirSendName(c) || String(who||'');
   const C=94.25, dash=(C*ok/m).toFixed(2);
   put(ring, `<svg class="sh-sp-svg" width="44" height="44" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke-width="5" class="sh-sp-track"/><circle cx="18" cy="18" r="15" fill="none" stroke-width="5" class="sh-sp-fill${ok===m?' is-all':''}" stroke-dasharray="${dash} ${C}" transform="rotate(-90 18 18)"/></svg><div class="sh-sp-rw"><b>${esc(i18t('sh_sp_ring', { n:ok, m }))}</b><span>${esc(i18t('sh_sp_sub', { r, who:short }))}</span></div>`, true);
   /* how it goes: drafted, reviewed, this send, their reply — only for a send that carries wording */
@@ -6708,9 +6772,18 @@ function shareStripePaint(c, st, who){
   if(how){
     const words=p!=='history' && p!=='status' && p!=='colleague';
     const li=(cls, a, b)=>`<li class="${cls}"><i aria-hidden="true"></i><span>${esc(a)}${b?` <em>· ${esc(b)}</em>`:''}</span></li>`;
+    /* REVIEWED ONLY WHERE SOMEONE REVIEWED (fix brief, 2 Dec 2026, #8: "Reviewed – nothing held back ✓" on a paper
+       nobody looked at): ticked once a colleague's review came back; out with a colleague = in review, not ticked;
+       never asked = said so, not ticked. Read off the review record itself (reviewRequests / reviewOpenList). */
+    let rvOpen=0, rvBack=false;
+    try{ rvOpen=(typeof reviewOpenList==='function') ? reviewOpenList(c).length : 0;
+      rvBack=(typeof reviewRequests==='function') && reviewRequests(c).some(r=>r && r.status==='returned'); }catch(_){ rvOpen=0; rvBack=false; }
+    const rvStep=rvOpen ? li('', i18t('sh_sp_t_inreview'), held ? i18tn('sh_sp_held_n', held, { n:held }) : '')
+      : rvBack ? li('is-done', i18t('sh_sp_t_reviewed'), held ? i18tn('sh_sp_held_n', held, { n:held }) : i18t('sh_sp_held_none'))
+      : li('', i18t('sh_sp_t_notreviewed'), held ? i18tn('sh_sp_held_n', held, { n:held }) : '');
     const v=!words ? '' : `<p class="sh-sp-h6">${esc(i18t('sh_sp_how'))}</p><ul class="sh-sp-tl">${
       li('is-done', i18t('sh_sp_t_drafted'), n ? i18tn('sh_sp_goes_n', n, { n }) : '')}${
-      li('is-done', i18t('sh_sp_t_reviewed'), held ? i18tn('sh_sp_held_n', held, { n:held }) : i18t('sh_sp_held_none'))}${
+      rvStep}${
       li('is-now', i18t('sh_sp_t_send', { who:short }), i18t('sh_sp_t_now'))}${
       li('', i18t('sh_sp_t_reply'), i18t('sh_sp_t_board'))}</ul>`;
     put(how, v, true); how.hidden=!v;
@@ -6772,7 +6845,7 @@ function shareLeadTitle(c, s, purposeSel){
     : i18t('sh_hd_contract');
   /* THE NEW LOOK, AS DRAWN: "Send to Parcelway" and, quieter, "Parcel Delivery SaaS · your 2 answers to their round 2" */
   if(typeof newLookOn==='function' && newLookOn() && purposeSel!=='history' && purposeSel!=='status'){
-    const short=String(c.counterparty||'').trim().split(/\s+/)[0]||who;
+    const short=theirSendName(c)||who;
     let A=null; try{ A=(typeof shareAnswersOf==='function')?shareAnswersOf(c, c):null; }catch(_){ A=null; }
     const n=((A&&A.lines)||[]).length, r=(c.negotiation&&Number(c.negotiation.round))||1;
     const sub=n?i18tn('sh_nl_sub', n, { name:c.name||ref, n, r }):(c.name||ref);
@@ -7942,6 +8015,14 @@ function reachTake(c, r){
    longer needs the dialog — before it existed, the only record of who to write
    to was a share that had not been created yet, so the first send always had to
    stop and ask. */
+/* WHO A SEND IS ADDRESSED TO, IN WORDS (fix brief, 2 Dec 2026, #16: "Send to Mbagaya" — the first word of "Mbagaya
+   Minerals Ltd" read as a person): their main contact's own name where one is recorded and is not the company's, else
+   the company's WHOLE name. Never one word cut off a company. */
+function theirSendName(c){
+  const co=String((c&&c.counterparty)||'').trim();
+  let n=''; try{ const m=(typeof contactMain==='function') ? contactMain(c) : null; n=String((m&&m.name)||'').trim(); }catch(_){ n=''; }
+  return (n && n.toLowerCase()!==co.toLowerCase()) ? n : co;
+}
 function counterpartyContact(c, shares){
   /* A prior share wins outright, however it was sent. lastShareRecipient
      already requires one of name/email/phone, and a copy-link share carries
@@ -11999,7 +12080,7 @@ function endOrPauseOpen(c, opts = {}){
 Object.assign(window,{END_ANSWERS,endOrPauseAnswers,endOrPauseOffered,endOrPauseOpen});
 
 Object.assign(window,{modalLayered,closeModalAll,closeModalAllGuarded,modalUnderRoot});
-Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,shareWent,shareHandOver,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,mayTakeCopy,contractTypeRead,CKIND_SAYS_NOTHING,contractIsLive,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,sidesClashOf,SIDES_PLACEHOLDER,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
+Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusOf,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,theirSendName,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,shareWent,shareHandOver,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,mayTakeCopy,colleagueEmailShown,contractTypeRead,CKIND_SAYS_NOTHING,contractIsLive,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,sidesClashOf,SIDES_PLACEHOLDER,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderTwoStepRequired,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
 
 /* ============================================================
    THE SEND SCREEN'S FORM, CARRIED WHOLE (owner, 13 Nov 2026, the flash survey)

@@ -326,8 +326,9 @@ function heuristicExtract(text){
   dates.sort();
   if(dates.length){ set(m,'effectiveDate',dates[0],'low'); if(dates.length>1) set(m,'expiryDate',dates[dates.length-1],'low'); }
   // value: KES / Kshs / USD amounts
-  const val = t.match(/\b(?:KES|Kshs?|USD|US\$|\$)\s*([\d,]+(?:\.\d+)?)\s*(million|m|bn|billion)?/i);
-  if(val){ let n=Number(val[1].replace(/,/g,'')); const u=(val[2]||'').toLowerCase(); if(u==='million'||u==='m') n*=1e6; if(u==='bn'||u==='billion') n*=1e9; set(m,'value',n,'low'); const cur=/usd|\$/i.test(val[0])?'USD':(typeof jxCurrency==='function'?jxCurrency():'KES'); set(m,'currency',cur,'low'); }
+  /* every digit kept (fix brief, 2 Dec 2026, #1): "2.000.000" and "2 000 000" are two million, read by draft.js's one amount rule */
+  const val = t.match(/\b(?:KES|Kshs?|USD|US\$|\$)\s*(\d{1,3}(?:[,.\s\u00a0]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:\.\d+)?)\s*(million|m|bn|billion)?/i);
+  if(val){ let n=(typeof window!=='undefined'&&typeof window.draftAmountNum==='function')?window.draftAmountNum(val[1]):Number(val[1].replace(/,/g,'')); const u=(val[2]||'').toLowerCase(); if(u==='million'||u==='m') n*=1e6; if(u==='bn'||u==='billion') n*=1e9; set(m,'value',n,'low'); const cur=/usd|\$/i.test(val[0])?'USD':(typeof jxCurrency==='function'?jxCurrency():'KES'); set(m,'currency',cur,'low'); }
   // governing law
   const gl = t.match(/govern(?:ed|ing)[^.]*\blaws?\s+of\s+([A-Z][A-Za-z &]+?)[.,\n)]/i);
   if(gl) set(m,'governingLaw',gl[1].trim().replace(/\s+the\s+$/i,''),'low');

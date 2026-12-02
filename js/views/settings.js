@@ -2391,7 +2391,13 @@ function stLsTeamHtml(){
 function stLsTeamPanel(){
   const rows=stLsTeamRows(), n=rows.length, ok=rows.filter(r=>!r.gap).length;
   const two=rows.filter(r=>r.u.twoStep===true).length;
-  const bar=`<div class="st-ls-bar" aria-hidden="true"><i style="flex:${two}" class="is-green"></i><i style="flex:${n-two}"></i></div><p class="st-ls-small">${esc(two?i18t('st_ls_two_some',{ n:two, m:n }):i18t('st_ls_two_none',{ n }))}</p>`;
+  /* WHO MUST USE IT (fix brief, 2 Dec 2026, #13): admins always; everyone where an admin ticks it (the server reads
+     appSettings.twoStepAll, srvTwoStepAll) — the switch an admin's alone, a colleague reads the rule */
+  const tsAll=!!(state&&state.settings&&state.settings.twoStepAll), adm=(typeof isAdmin==='function')&&isAdmin();
+  const rule=`<p class="st-ls-small">${esc(i18t('st_ls_two_admins'))}</p>`+(adm
+    ?`<label class="st-ls-small" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-st-ts-all${tsAll?' checked':''}/>${esc(i18t('st_ls_two_all'))}</label>`
+    :(tsAll?`<p class="st-ls-small">${esc(i18t('st_ls_two_all_on'))}</p>`:''));
+  const bar=`<div class="st-ls-bar" aria-hidden="true"><i style="flex:${two}" class="is-green"></i><i style="flex:${n-two}"></i></div><p class="st-ls-small">${esc(two?i18t('st_ls_two_some',{ n:two, m:n }):i18t('st_ls_two_none',{ n }))}</p>${rule}`;
   const need=rows.filter(r=>r.gap).slice(0,6).map(r=>r.gap.invited
     ? { mark:'', markText:'✉️', tone:'amber', t:stNameOf(r.u), s:i18t('st_ls_resend_s'), attr:`data-st-resend="${PB_ATTR(r.u.id)}"` }
     : { mark:'', markText:'👤', tone:'amber', t:stNameOf(r.u), s:r.gap.t, attr:`data-st-panel="person:${PB_ATTR(r.u.id)}"` });
@@ -7061,7 +7067,7 @@ async function stTwoStepToggle(){
     const errEl=document.getElementById('ts-err');
     try{
       const r=await api('me/totp/verify','POST',{ code });
-      const u2=currentUser(); if(u2) u2.twoStep=true;
+      const u2=currentUser(); if(u2){ u2.twoStep=true; u2.twoStepOwed=false; }
       closeModal();
       // the ten one-time codes, shown exactly ONCE — the server keeps hashes
       /* the ten codes as quiet lines, two across; I have saved them the one black button (its ✕ the same press) */
@@ -8468,8 +8474,11 @@ function stPaintFolders(){
   host.querySelectorAll('[data-st-frename]').forEach(inp=>inp.addEventListener('change',()=>{
     const id=inp.getAttribute('data-st-frename'), name=inp.value.trim();
     if(!name || !FOLDERS[id]) { stPaintFolders(); return; }
+    /* a name nearly another stream's is said, never kept (fix brief, 2 Dec 2026, #18) */
+    const near=(typeof folderNearName==='function')?folderNearName(name,id):null;
+    if(near){ toast(i18t('st_sw_new_near',{name:near.name}),'warn'); stPaintFolders(); return; }
     if(typeof renameCustomFolder==='function') renameCustomFolder(id,name);
-    toast(i18t('st_p_folders_renamed',{name})); stPaintFolders();
+    toast(i18t('st_p_folders_renamed',{name}),'ok'); stPaintFolders();
   }));
   host.querySelectorAll('[data-st-fdel]').forEach(b=>b.addEventListener('click',async()=>{
     const id=b.getAttribute('data-st-fdel'), f=FOLDERS[id]; if(!f) return;
@@ -8494,6 +8503,9 @@ function stPaintFolders(){
     const inp=document.getElementById('st-folder-new'); const name=(inp?.value||'').trim();
     if(!name){ stDrawerRefuse(i18t('st_p_folders_add')); return; }
     if(typeof addCustomFolder!=='function') return;
+    const same=Object.values(FOLDERS).find(x=>x&&String(x.name).toLowerCase()===name.toLowerCase());
+    const near=!same&&(typeof folderNearName==='function')?folderNearName(name):null;
+    if(near){ stDrawerRefuse(i18t('st_sw_new_near',{name:near.name})); return; }
     const f=addCustomFolder(name); if(inp) inp.value='';
     stDrawerClearRefusal(); toast(i18t('st_p_folders_added',{name:(f&&f.name)||name})); stPaintFolders();
   };
@@ -8561,6 +8573,8 @@ function stNewStreamDrawer(){
       if(typeof addCustomFolder!=='function') return;
       const had=Object.values(FOLDERS).find(f=>f&&String(f.name).toLowerCase()===name.toLowerCase());
       if(had){ stDrawerRefuse(i18t('st_sw_new_had',{ name:had.name })); return; }
+      const near=(typeof folderNearName==='function')?folderNearName(name):null;
+      if(near){ stDrawerRefuse(i18t('st_sw_new_near',{ name:near.name })); return; }
       const f=addCustomFolder(name); if(!f) return;
       toast(i18t('st_p_folders_added',{ name:f.name }),'ok');
       stDrawerOpen('stream:'+f.id);
@@ -12015,3 +12029,13 @@ function stnPaint(admin){
   if(typeof insWatchWidth==='function') insWatchWidth();
   if(typeof setActiveNav==='function') setActiveNav('team');
 }
+
+/* THE COMPANY'S TWO-STEP RULE, ONE DELEGATED LISTENER (fix brief, 2 Dec 2026, #13): the switch on the People panel saves
+   appSettings.twoStepAll (an admin's settings save; the server reads it in srvTwoStepAll) */
+if(typeof document!=='undefined') document.addEventListener('change',e=>{
+  const t=e.target; if(!t||!t.matches||!t.matches('[data-st-ts-all]')) return;
+  if(!(typeof isAdmin==='function'&&isAdmin())){ t.checked=!t.checked; return; }
+  state.settings=state.settings||{}; state.settings.twoStepAll=!!t.checked;
+  if(typeof saveSettings==='function') saveSettings();
+  toast(i18t(t.checked?'st_ls_two_all_on':'st_ls_two_all_off'),'ok');
+});

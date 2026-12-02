@@ -401,6 +401,33 @@ const DRAFT_MONTHS = { jan:0, january:0, januari:0, feb:1, february:1, februari:
 /* Kenya's own ways of writing it (KSh, Kshs, shillings) read as KES, as kr and kronor read as SEK (1 Dec 2026) */
 const DRAFT_CUR_RE = '(SEK|KES|KSHS|KSH|EUR|USD|GBP|NOK|DKK|kr|kronor|shillings?|€|\\$|£)';
 const draftNumOf = w => { const x = String(w || '').toLowerCase(); return /^\d+$/.test(x) ? Number(x) : (DRAFT_NUM_WORDS[x] || 0); };
+/* ---- AN AMOUNT AS IT IS WRITTEN, EVERY DIGIT KEPT (fix brief, 2 Dec 2026, #1: "SEK 2,000,000" was read as 2000) ----
+   The numeral's whole run is read: thousands may be grouped by a comma, a point or a space ("2,000,000", "2.000.000",
+   "2 000 000"); where both a comma and a point stand, the LAST one is the decimal mark ("1,250.50", "1.250,50"); one mark
+   followed by exactly three digits groups thousands ("2,500" = 2500), by one or two digits it is a decimal ("1.5M").
+   A word after it multiplies (k, m, million, miljoner, thousand, tusen). Returns 0 for what is not an amount. */
+const DRAFT_AMOUNT_RE = '\\d{1,3}(?:(?:,|\\.|\\s|\\u00a0|\\u202f)\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?(?!\\d)';
+function draftAmountNum(raw, mult){
+  let t = String(raw == null ? '' : raw).trim().replace(/[\s\u00a0\u202f]+/g, ' ');
+  if (!/^\d[\d ,.]*$/.test(t)) return 0;
+  t = t.replace(/ (?=\d{3}(?!\d))/g, '');
+  if (/ /.test(t)) return 0;
+  const lastC = t.lastIndexOf(','), lastP = t.lastIndexOf('.');
+  let n;
+  if (lastC >= 0 && lastP >= 0){
+    const dec = lastC > lastP ? ',' : '.', grp = dec === ',' ? '.' : ',';
+    n = Number(t.split(grp).join('').replace(dec, '.'));
+  } else {
+    const mark = lastC >= 0 ? ',' : (lastP >= 0 ? '.' : '');
+    const parts = mark ? t.split(mark) : [t];
+    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) n = parts.every((x, i) => i === 0 || x.length === 3) ? Number(parts.join('')) : NaN;
+    else n = Number(parts.join('.'));
+  }
+  if (!isFinite(n) || n <= 0) return 0;
+  const m = String(mult || '').toLowerCase();
+  if (/^(k|thousand|tusen)$/.test(m)) n *= 1e3; else if (/^(m|mn|million|millions|miljon|miljoner)$/.test(m)) n *= 1e6;
+  return Math.round(n * 100) / 100;
+}
 function draftWordsRead(sentence){
   const s = String(sentence || '');
   const out = [];
@@ -439,14 +466,14 @@ function draftWordsRead(sentence){
   }
   if (start) add('start', (typeof fmtDocDate === 'function') ? fmtDocDate(start) : start, startQ, { effDate: start });
   /* VALUE: a currency beside an amount ("SEK 1.2M", "1,200,000 kr", "€500k") */
-  m = new RegExp(DRAFT_CUR_RE + '\\s?(\\d[\\d,.\\s]*?\\d|\\d)\\s?(k|m|mn|million|miljoner|miljon|thousand|tusen)?\\b', 'i').exec(s)
-    || new RegExp('\\b(\\d[\\d,.\\s]*?\\d|\\d)\\s?(k|m|mn|million|miljoner|miljon|thousand|tusen)?\\s?' + DRAFT_CUR_RE + '(?![A-Za-z])', 'i').exec(s);
+  const MULT = '(k|m|mn|millions?|miljoner|miljon|thousand|tusen)';
+  m = new RegExp(DRAFT_CUR_RE + '\\s?(' + DRAFT_AMOUNT_RE + ')(?:\\s?' + MULT + ')?(?![A-Za-z])', 'i').exec(s)
+    || new RegExp('\\b(' + DRAFT_AMOUNT_RE + ')(?:\\s?' + MULT + ')?\\s?' + DRAFT_CUR_RE + '(?![A-Za-z])', 'i').exec(s);
   if (m){
     const curFirst = /^\D/.test(m[0]);
     const cur = String(curFirst ? m[1] : m[3]).toUpperCase().replace(/^KRONOR$|^KR$/, 'SEK').replace(/^KSHS?$|^SHILLINGS?$/, 'KES').replace('€', 'EUR').replace('$', 'USD').replace('£', 'GBP');
     const raw = String(curFirst ? m[2] : m[1]), mult = String((curFirst ? m[3] : m[2]) || '').toLowerCase();
-    let num = Number(raw.replace(/\s/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.'));
-    if (/^(k|thousand|tusen)$/.test(mult)) num *= 1e3; else if (/^(m|mn|million|miljon|miljoner)$/.test(mult)) num *= 1e6;
+    const num = draftAmountNum(raw, mult);
     if (num > 0){
       const home = String((typeof jxCurrency === 'function' && jxCurrency()) || '').toUpperCase();
       const same = !home || home === cur;
@@ -454,6 +481,10 @@ function draftWordsRead(sentence){
       add('value', same ? shown : i18t('na_rd_value_elsewhere', { v: shown, home }), m[0], same ? { value: String(Math.round(num)) } : {});
     }
   }
+  /* THEIR EMAIL: an address in the sentence goes to the sheet's Their email box, which every paper has (fix brief,
+     2 Dec 2026, #7: "email young.mbagaya@yahoo.com" was said "Not applied (this paper has no box for it)") */
+  m = /(?:^|[\s(<:,;])([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})(?=$|[\s)>.,;:!?])/.exec(s);
+  if (m) add('email', m[1], m[1], { cpemail: m[1] });
   return out;
 }
 /* ---- WHICH STREAM IT IS FILED IN, READ — NEVER GUESSED (owner, 1 Dec 2026: "jambo should already be highlighting or
@@ -516,4 +547,4 @@ function draftStreamLastWith(party){
 /* every value the reading found, as one prefill (each form takes only the boxes it declares) */
 function draftWordsPrefill(facts){ return (facts || []).reduce((p, f) => Object.assign(p, f.put || {}), {}); }
 
-Object.assign(window,{DRAFT_STREAM_PREFIX,draftStreamFor,draftStreamLastWith,DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});
+Object.assign(window,{DRAFT_STREAM_PREFIX,draftStreamFor,draftStreamLastWith,DRAFT_BUCKETS,draftNoStandards,draftBucket,draftBucketLabel,draftBucketRank,draftCandidates,draftApplyPrefill,draftPrefillFor,draftFilledLabels,draftAiReady,openDraftFromSentence,draftRead,draftOffer,draftNothingFits,draftHandOff,DRAFT_SENTENCE_MAX,draftWordsRead,draftWordsPrefill,draftAmountNum,DRAFT_AMOUNT_RE,DRAFT_NUM_WORDS,DRAFT_MONTHS,draftNumOf});

@@ -2036,11 +2036,13 @@ function signerRouteWindow(c, plan, back){
   const comboShow=input=>{
     comboHide();
     const t=srFold(input.value);
-    const list=members.filter(u=>!t || srFold([u.name,u.email,titleOf(u)].join(' ')).includes(t)).slice(0,8);
+    /* our people by name and title; the address only to an admin (#12, colleagueEmailShown) */
+    const mailShown=typeof colleagueEmailShown==='function'&&colleagueEmailShown();
+    const list=members.filter(u=>!t || srFold([u.name,mailShown?u.email:'',titleOf(u)].join(' ')).includes(t)).slice(0,8);
     const box=document.createElement('div');
     box.className='sr-cbl'; box.id='sp-cbl-'+input.getAttribute('data-sp-id'); box.setAttribute('role','listbox');
     box.innerHTML=`<div class="sr-mh">${esc1(i18t('ap_sr_team'))}</div>`+(list.length ? list.map((u,i)=>
-      `<button type="button" role="option" class="sr-cbi${i===0?' on':''}" data-sp-pick="${esc1(u.id)}" tabindex="-1" aria-selected="${i===0?'true':'false'}"><span class="sr-av us" aria-hidden="true">${esc1(ini(u.name))}</span><span class="sr-cbt"><b>${esc1(u.name||u.email)}</b><small>${esc1([titleOf(u),u.email].filter(Boolean).join(' · '))}</small></span></button>`).join('')
+      `<button type="button" role="option" class="sr-cbi${i===0?' on':''}" data-sp-pick="${esc1(u.id)}" tabindex="-1" aria-selected="${i===0?'true':'false'}"><span class="sr-av us" aria-hidden="true">${esc1(ini(u.name))}</span><span class="sr-cbt"><b>${esc1(u.name||(mailShown?u.email:'')||'')}</b><small>${esc1([titleOf(u),mailShown?u.email:''].filter(Boolean).join(' · '))}</small></span></button>`).join('')
       : `<div class="sr-cbn">${esc1(i18t('ap_sr_no_match'))}</div>`);
     input.parentNode.appendChild(box); input.setAttribute('aria-expanded','true');
     combo={ input, box, i:0 };
