@@ -24455,3 +24455,7 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (#23): Jambo said a contract outside the person's folders "does not exist"; he now says he cannot find it in the folders they can see (both hosts).
 - Re-pointed f149, f193, f1388, f1236, f1369 to the new behaviour.
 - Left open: #14 (blank page on a very long upload — needs the file to reproduce; raising the 200,000-character read limit is the owner's call), #20 (colleague emails readable by non-admins — touches about 20 places, its own round).
+
+## 2 Dec 2026 — One Source of Truth assessment (found on the way while photographing the pages)
+- Fixed (f1398): the Negotiations side panel, with nothing in play, said "All 3 contracts are signed." on a book of seven (two drafting, two in review). The count is the signed ones only, so the sentence now says "3 contracts are signed." — both books (English and Swedish).
+- Asked, not fixed (needs the owner's ruling): "signed" is counted two ways — Contracts' panel says "7 contracts, 2 signed" while its Signed tab, Approvals and Negotiations say 3 (an ended contract counted or not).
