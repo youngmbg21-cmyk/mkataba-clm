@@ -42305,3 +42305,4 @@ Round D: the picker built as the owner picked (the Stripe way, photographed at t
 Round E: Cancel fixed at its root for every sheet (lgpCancelAttr); a typing box in the date picker; bug 7 traced to the list covering Save (bug 20).
 Round F: owner's 'Block it' built (client check + server refusal); Use the defined name everywhere; annex check; heading marker. Playbook defaults for blanks not built (no data behind it).
 Round G: the requester's link built as decided (7 days, status + draft only, form press); due line; People & roles; bug 11 badge.
+Round H: last of the brief — bug 9 stream, bug 12 Jambo's instructions + heading rename, bug 16 checks (the template itself is the owner's data).

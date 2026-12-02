@@ -4581,7 +4581,12 @@ const AI_TEMPLATE_RULE = () =>
   + '{{notice_days}}, {{eff_date}}). Do not invent figures that were not asked for: where a '
   + 'number is genuinely part of the position (a statutory period, an agreed cap), write it '
   + 'out in words and figures as a contract would. Prefer five to ten blanks in a section, '
-  + 'never one in every sentence.';
+  + 'never one in every sentence. '
+  /* NO COMPANY'S NAME IN A TEMPLATE, AND A BLANK ASKED IS A BLANK (brief 2 Dec 2026, bug 12: "it hard-coded Nordic Pallet
+     Pool AB after being asked for a blank"): the paper is used again for other deals */
+  + 'Never write a particular company\'s or person\'s name into the wording, even one the drafter mentions: the other '
+  + 'company is {{counterparty}} or its role word ("the Pool Operator"). When the drafter asks for something to be a '
+  + 'blank, it is a blank: that ask wins over anything else they said.';
 
 async function copilotProposeTemplate(o){
   const head = String(o.heading || '').trim();
@@ -4614,6 +4619,9 @@ async function copilotProposeTemplate(o){
     existing ? `\nThe section already reads:\n"""\n${existing}\n"""\nRewrite it.` : '',
     '',
     AI_TEMPLATE_RULE(),
+    /* RENAMING THE HEADING IS HIS TO DO WHEN ASKED (bug 12: "it said it couldn't rename a heading") */
+    'If the drafter asks to rename this section, start "proposedText" with one line "HEADING: <the new heading>" '
+      + '(plain words, no number), then the wording. Otherwise never write that line.',
     '',
     'In "advice", say in one plain sentence WHAT YOU KEPT and what you changed — for example '
       + 'which of the company\'s own wording you carried over and what you renamed. Never a '
@@ -4632,8 +4640,12 @@ async function copilotProposeTemplate(o){
      and a section being written for the first time has no passage to measure
      against — so only the restated heading is taken off, which is the one
      correction this room needs. */
-  return { ...parsed, placement: 'replace',
-    proposedText: aiDropRestatedHeading(String(parsed.proposedText || ''), head, existing) };
+  /* a new heading asked for rides on its own line, taken off the wording and handed back as `heading` */
+  let txt = String(parsed.proposedText || ''), renamed = '';
+  const hm = /^\s*HEADING:\s*(.+?)\s*(?:\n|$)/i.exec(txt);
+  if (hm){ renamed = hm[1].replace(/^\s*(?:\d+(?:\.\d+)*\.?|[ivxlc]+\.)\s+/i, '').slice(0, 120); txt = txt.slice(hm[0].length); }
+  return { ...parsed, placement: 'replace', ...(renamed ? { heading: renamed } : {}),
+    proposedText: aiDropRestatedHeading(txt, head, existing) };
 }
 
 async function copilotPropose(opts){

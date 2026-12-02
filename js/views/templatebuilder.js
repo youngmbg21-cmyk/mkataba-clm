@@ -1164,7 +1164,8 @@ async function tbDraft(k, said, o = {}) {
     } else {
       tbTurn(k, { who: 'ai', text: String(made.advice || '').trim(),
         card: { src: lib ? i18t('tb_pb_src_lib') : i18t('tb_pb_src_ai'), tone: lib ? 'lib' : 'ai',
-          text: String(made.proposedText).trim(), asked: said, read: _tb.reads, before, rests: tbRestsLine(sec, lib) } });
+          text: String(made.proposedText).trim(), asked: said, read: _tb.reads, before, rests: tbRestsLine(sec, lib),
+          ...(made.heading ? { heading: String(made.heading) } : {}) } });
     }
   } catch (e) { if (_tb !== me) return; tbTurn(k, { who: 'ai', text: tbSay(e), tone: 'amber' }); }
   _tb.busy = null; _tb.refine = null; _tb.ctx = [];
@@ -1293,7 +1294,7 @@ async function tbWholeWrite(o = {}) {
       else {
         it.idx = tbThread(sec.k).length;
         tbTurn(sec.k, { who: 'ai', text: String((d && d.note) || '').trim(), card: { src: i18t('tb_pb_src_ai'), tone: 'ai', whole: true,
-          text, asked: w.said, read: _tb.reads, before: tbSectionText(sec), rests: tbRestsLine(sec, null) } });
+          text, asked: w.said, read: _tb.reads, before: tbSectionText(sec), rests: tbRestsLine(sec, null), ...(d && d.heading ? { heading: String(d.heading) } : {}) } });
         it.st = 'done';
         if (d && d.truncated) it.cut = true;
         /* ITS NOTEBOOK, SAID (Deep Check R21-F4, fresh eyes): a section proposed from a Notebook document the reader may
@@ -1447,6 +1448,9 @@ async function tbAccept(k, idx) {
   delete _tb.blocks[bi].format;
   tbDropExtraBody(sec, bi);
   tbTouch();
+  /* the heading Jambo was asked to rename (bug 12): the section's own heading block takes the new words */
+  if (a.heading && sec.headIndex != null && _tb.blocks[sec.headIndex] && _tb.blocks[sec.headIndex].blockType === 'heading') {
+    _tb.blocks[sec.headIndex].content = a.heading; delete _tb.blocks[sec.headIndex].format; }
   a.applied = true;
   a.after = tbBlocksSig();
   const receipt = i18t(tbPaperNo(sec) ? 'tb_pb_applied' : 'tb_pb_applied_un', { n: tbPaperNo(sec), head: sec.head || i18t('tb_untitled') });
@@ -2988,7 +2992,7 @@ function tbClashes() {
   const ours = [];
   try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) ours.push(ORG_BRANDING.companyName); } catch (_) { /* none */ }
   try { if (typeof window.FIRST_PARTY === 'string') ours.push(window.FIRST_PARTY); } catch (_) { /* none */ }
-  return wordingClashes(tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k })), { template: true, ours });
+  return wordingClashes(tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k })), { template: true, ours, currency: (typeof jxCurrency === 'function' ? jxCurrency() : '') });
 }
 /* A COMPANY'S NAME BECOMES THE COUNTERPARTY'S BLANK (#13): every place it stands, through the one blank rule */
 function tbCompanyToBlank(name) {
@@ -3056,6 +3060,10 @@ function tbOpenItems() {
   if (!_tb.blocks.some(b => b.blockType === 'signature_block') && !_tb.fields.some(f => f.fieldType === 'signature_name_title'))
     out.unshift({ kind: 'sig', tone: 'red', blocks: true });
   if (!tbHasTitle()) out.unshift({ kind: 'title', tone: 'amb' });
+  /* TWO PLACES TO SIGN (brief 2 Dec 2026, bug 16: the Warehousing template had two signature blocks): said, Show goes to
+     the second */
+  const sigs = _tb.blocks.map((b, i) => b.blockType === 'signature_block' ? i : -1).filter(i => i >= 0);
+  if (sigs.length > 1) out.push({ kind: 'sig2', tone: 'amb', n: sigs.length, at: sigs[1] });
   return out;
 }
 /* the paper's title is its first heading (templateFormDocHtml prints it as the h1): a title only when it reads as one —
@@ -3080,6 +3088,7 @@ const TB_PQ_NAMED = 3;   /* missing clauses named in the row before "…" — th
 function tbOpenItemLine(it) {
   if (it.kind === 'sig') return i18t('tb_pq_sig');
   if (it.kind === 'title') return i18t('tb_pq_title_missing');
+  if (it.kind === 'sig2') return i18t('tb_pq_sig2', { n: it.n });
   if (it.kind === 'stream') return i18t('tb_pq_stream');
   if (it.kind === 'empty') return it.n === 1 ? i18t('tb_pq_empty_one', { head: it.head || i18t('tb_untitled') }) : i18t('tb_pq_empty_other', { n: it.n, head: it.head || i18t('tb_untitled') });
   if (it.kind === 'cands') return i18tn('tb_pq_cands', it.n, { n: it.n });
@@ -4093,6 +4102,7 @@ function tbPubWire(step, x = {}) {
       else if (it.kind === 'clash' && it.f.kind === 'company') { const n = tbCompanyToBlank(it.f.name); tbPaint(); toast(i18tn('tb_pq_blanked', n, { n, name: it.f.name }), 'ok'); }
       else if (it.kind === 'clash' && it.f.kind === 'names' && tbNamesFixWords(it)) { const n = tbNamesUseDefined(it.f); tbPaint(); toast(i18tn('tb_pq_named', n, { n }), 'ok'); }
       else if (it.kind === 'clash' && it.k != null) tbFocus(it.k, { scroll: true });
+      else if (it.kind === 'sig2') { const el = document.querySelectorAll('.tb-sig')[1]; if (el && typeof window.landOn === 'function') window.landOn(el, { block: 'center', focus: false }); }
     }));
     document.querySelectorAll('#tb-pub [data-tb-pq-refused]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); closeModal(); tbSetTab('blanks'); }));
     on('tb-pq-keep', () => closeModal());
