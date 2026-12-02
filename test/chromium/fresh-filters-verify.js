@@ -119,7 +119,7 @@ function book(){
       const btn = document.querySelector('[data-hm-go="needsyou"]');
       return { ids: [...new Set(list.map(x => x.cid))].sort(),
         seeAll: !!btn, n: btn ? Number((/(\d+)/.exec(btn.textContent) || [])[1]) : null,
-        draftDoor: !!document.querySelector('#hb-board .hb-stagekey [data-hb-dig="st:Draft"]') };
+        draftDoor: !!document.querySelector('#hb-board .hb-stagekey [data-hb-dig="st:drafting"]') };
     });
     /* RE-POINTED 28 Sep 2026 (Young: "lets add just this part to the home
        page and discard the current 2 cards"): Home's decisions card and its
@@ -134,11 +134,12 @@ function book(){
       await page.waitForSelector(`.hb-sheet [data-hb-stage="${k}"]`, { timeout: 5000 }).catch(() => {});
       await page.click(`.hb-sheet [data-hb-stage="${k}"]`).catch(() => {});
     };
-    if (dd.draftDoor) await openStage('Draft');
+    /* RE-POINTED 2 Dec 2026 (owner: the book's parts, js/bookcount.js): the stages are drafting · review · live · ended */
+    if (dd.draftDoor) await openStage('drafting');
     await page.waitForTimeout(1100);
     const a1 = await onContracts();
     check('A1 the stage bar opens Contracts on Drafting (control — the first press works either way)',
-      a1.view === 'contracts-place' && a1.stage === 'Draft' && a1.rows.join(',') === 'MK-D1,MK-D2',
+      a1.view === 'contracts-place' && a1.stage === 'drafting' && a1.rows.join(',') === 'MK-D1,MK-D2',
       `${a1.view} · stage ${a1.stage} · ${a1.rows.join(', ')}`);
     await page.screenshot({ path: path.join(OUT, '01-drafting-from-the-map.png') });
 
@@ -177,19 +178,19 @@ function book(){
       `stream ${b0.type} · query "${b0.query}"`);
 
     await goHome();
-    const signedN = await page.evaluate(() => { const s = (window.hbBookData ? hbBookData('all') : { stages: [] }).stages.find(x => x.k === 'Signed');
+    const signedN = await page.evaluate(() => { const s = (window.hbBookData ? hbBookData('all') : { stages: [] }).stages.find(x => x.k === 'live');
       return s ? s.n : null; });
-    const hasSigned = await page.locator('#hb-board .hb-stagekey [data-hb-dig="st:Signed"]').count();
-    if (hasSigned) await openStage('Signed');
+    const hasSigned = await page.locator('#hb-board .hb-stagekey [data-hb-dig="st:live"]').count();
+    if (hasSigned) await openStage('live');
     await page.waitForTimeout(1100);
     const b1 = await onContracts();
     await page.screenshot({ path: path.join(OUT, '03-signed-from-the-map.png') });
     check('B1 the stage bar lands on its whole stage — the number on the bar',
-      b1.view === 'contracts-place' && b1.stage === 'Signed' && b1.rows.length === signedN,
+      b1.view === 'contracts-place' && b1.stage === 'live' && b1.rows.length === signedN,
       `bar said ${signedN} · list shows ${b1.rows.length} (${b1.rows.join(', ') || 'nothing'})`);
     check('B2 and the stream, the search and the named set left behind are gone',
       /* the Stage chip stands for the stage the door chose (Part 8); no other chip stands */
-      b1.type === 'all' && b1.query === '' && b1.onlyIds === null && b1.lit.filter(l => l !== 'stage').length === 0 && b1.tab === 'Signed',
+      b1.type === 'all' && b1.query === '' && b1.onlyIds === null && b1.lit.filter(l => l !== 'stage').length === 0 && b1.tab === 'live',
       `stream ${b1.type} · query "${b1.query}" · named set ${JSON.stringify(b1.onlyIds)} · lit ${JSON.stringify(b1.lit)} · tab ${b1.tab}`);
     check('B3 the list\'s box no longer says "Raw" over a list it does not narrow',
       b1.box === '', `box "${b1.box}"`);
@@ -199,13 +200,13 @@ function book(){
     await goHome();
     /* RE-POINTED 17 Nov 2026 (#762; owner's ruling: + Filter stays gone): the stage is chosen by the Board's stage door,
        the one way a stage is picked in the new look (it lands on that stage's list) */
-    if (hasSigned) await openStage('Signed');
+    if (hasSigned) await openStage('live');
     await page.waitForTimeout(900);
     await page.fill('[data-lh-seat="contracts"] input[data-lh-q]', 'Naiv');
     await page.waitForTimeout(700);
     const c2 = await onContracts();
     check('C2 typed while Contracts is on screen, the search keeps the stage chosen there (control)',
-      c2.stage === 'Signed' && c2.query === 'Naiv' && c2.rows.join(',') === 'MK-S3',
+      c2.stage === 'live' && c2.query === 'Naiv' && c2.rows.join(',') === 'MK-S3',
       `stage ${c2.stage} · query "${c2.query}" · ${c2.rows.join(', ') || 'nothing'}`);
 
     /* ================ D. THE PHONE'S TILE ================================= */

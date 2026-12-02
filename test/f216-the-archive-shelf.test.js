@@ -130,7 +130,9 @@ describe('F216 — the client\'s rules, pinned at the source', () => {
     const reg = read('js/views/register.js');
     /* RE-POINTED 21 Nov 2026 (P-31, as drawn): on the new look's Contracts place the shelf is the landing's "Ended &
        archived" (regLsEnded: put away, declined, or signed and past its end); elsewhere it is the archived alone */
-    assert.match(reg, /if\(R\.view==='archived'\) cs=cs\.filter\(c=>regNl\(\)\?regLsEnded\(c\):!!c\.archived\);\s*\n\s*else cs=cs\.filter\(c=>!c\.archived\);/,
+    /* RE-POINTED 2 Dec 2026 (owner: the book's numbers, js/bookcount.js): on the new look a declined contract leaves All for
+       the shelf as well, so All counts the book */
+    assert.match(reg, /if\(R\.view==='archived'\) cs=cs\.filter\(c=>regNl\(\)\?regLsEnded\(c\):!!c\.archived\);[\s\S]{0,400}?else cs=cs\.filter\(c=>!c\.archived&&!\(regNl\(\)&&c\.status==='Declined'\)\);/,
       'one pair of lines: the view shows the shelf, everything else excludes it');
     assert.match(reg, /\{k:'archived',\s*get label\(\)\{ return i18t\('reg_view_archived'\); \}\}/,
       'and the view is offered where the saved views live');

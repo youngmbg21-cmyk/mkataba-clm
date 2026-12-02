@@ -232,8 +232,9 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b);
       stages: document.querySelectorAll('#hb-book .hb-stagekey button').length }));
     /* RE-POINTED 11 Oct 2026 (owner: "only 5 cards", each person may swap them) */
     /* RE-POINTED (P-39, owner's pick 20 Nov 2026: never more than four figure cards; Value under contract not in the usual four) */
-    check('3b Your book draws its four figure cards and all three stages',
-      drawn.figs === 4 && drawn.stages === 3, JSON.stringify(drawn));
+    /* RE-POINTED 2 Dec 2026 (owner: "Drafting · In review · Live · Ended", js/bookcount.js) */
+    check('3b Your book draws its four figure cards and all four parts of the book',
+      drawn.figs === 4 && drawn.stages === 4, JSON.stringify(drawn));
 
     /* ======= 3c. THE STAGES WEAR THE CONTRACTS LIST'S OWN COLOURS ========
        "The color code of the drafting, review and executed should match the
@@ -248,9 +249,11 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b);
       renderDashboard();
       const bg = e => e ? getComputedStyle(e).backgroundColor : null;
       const out = {};
+      /* RE-POINTED 2 Dec 2026: the bar's parts are the book's (drafting · review · live); each wears its status's dot */
+      const PART = { 'Draft': 'drafting', 'Under Review': 'review', 'Signed': 'live' };
       for (const k of ['Draft', 'Under Review', 'Signed']) {
-        const seg = document.querySelector(`#hb-book .hb-stagebar [data-hb-dig="st:${k}"]`);
-        const leg = document.querySelector(`#hb-book .hb-stagekey [data-hb-dig="st:${k}"] i`);
+        const seg = document.querySelector(`#hb-book .hb-stagebar [data-hb-dig="st:${PART[k]}"]`);
+        const leg = document.querySelector(`#hb-book .hb-stagekey [data-hb-dig="st:${PART[k]}"] i`);
         out[k] = { bar: bg(seg), square: bg(leg) };
       }
       return out;

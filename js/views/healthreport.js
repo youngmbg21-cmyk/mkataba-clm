@@ -84,8 +84,11 @@ function healthReportData(){
   const ag=(typeof agreementsIn==='function')?agreementsIn(live):live;
 
   const withExp=ag.map(c=>({c,e:exp(c)})).filter(x=>x.e).map(x=>({...x,d:dU(x.e)}));
-  const expiring90=withExp.filter(x=>x.d>=0&&x.d<=90).sort((a,b)=>a.d-b.d);
-  const lapsed=withExp.filter(x=>x.d<0&&x.c.status==='Signed');
+  /* ENDING and ENDED are the book's one reading (owner, 2 Dec 2026; js/bookcount.js): live and ending within 90 days;
+     signed and past its end (a self-renewing contract rolls on) — what the Board, Contracts and Jambo say */
+  const _bk=(typeof bookCountHere==='function')?bookCountHere(live):null, _bkEnd=new Set(_bk?_bk.ids.ending:[]), _bkGone=new Set(_bk?_bk.ids.ended:[]);
+  const expiring90=withExp.filter(x=>_bk?_bkEnd.has(x.c.id):(x.d>=0&&x.d<=90)).sort((a,b)=>a.d-b.d);
+  const lapsed=withExp.filter(x=>_bk?_bkGone.has(x.c.id):(x.d<0&&x.c.status==='Signed'));
   const win=n=>expiring90.filter(x=>x.d<=n).length;
 
   const idleOf=c=>{ const t=Date.parse(c.lastAction); return isNaN(t)?0:Math.max(0,Math.floor((Date.now()-t)/86400000)); };

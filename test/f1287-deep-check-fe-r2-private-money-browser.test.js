@@ -29,12 +29,14 @@ test('cunMoney (Parties list, "On paper") adds the private contract', () => {
 });
 test('regFolderRead (the Folders tiles) adds the private contract', () => {
   const ctx = vm.createContext({ ...JX, canViewValues: () => true, needsYouOf: () => [], negoExecuted: c => c.status === 'Signed' });
+  /* the book's numbers are js/bookcount.js's, on every page (2 Dec 2026) */ vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/bookcount.js'), 'utf8'), ctx);
   vm.runInContext(fnText('js/views/register.js', 'regFolderFig') + '\n' + fnText('js/views/register.js', 'regFolderRead'), ctx);
   const r = vm.runInContext('regFolderRead', ctx)([priv, open]);
   assert.equal(r.val, 1000, `regFolderRead counted ${r.val}: the private contract's money was added`);
 });
 test('the private stream\'s OWN tile shows its own total to the people it names (owner, 29 Nov 2026)', () => {
   const ctx = vm.createContext({ ...JX, canViewValues: () => true, needsYouOf: () => [], negoExecuted: c => c.status === 'Signed' });
+  /* the book's numbers are js/bookcount.js's, on every page (2 Dec 2026) */ vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/bookcount.js'), 'utf8'), ctx);
   vm.runInContext(fnText('js/views/register.js', 'regFolderFig') + '\n' + fnText('js/views/register.js', 'regFolderRead'), ctx);
   const r = vm.runInContext('regFolderRead', ctx)([priv]);
   assert.equal(r.val, 85000000, 'the stream\'s own tile counts its own money');

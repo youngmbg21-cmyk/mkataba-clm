@@ -69,12 +69,13 @@ describe('f151 — the snapshot, the report and the screens count the same thing
   });
 
   test('the expiry windows agree between prompt, report and arithmetic', () => {
-    // arithmetic: MK-1 in 10d, MK-5 declined (out), MK-2 in 45d, MK-4 in 80d
+    /* RE-POINTED 2 Dec 2026 (owner: ending = live and ending, js/bookcount.js): MK-1 signed in 10d ends; MK-2 (in review)
+       and MK-4 (a draft) have planned dates, not endings; MK-5 declined is out */
     const m = snap.match(/Expiring: (\d+) within 30 days, (\d+) within 60, (\d+) within 90\./);
     assert.ok(m, 'the snapshot names its expiry windows: ' + snap.split('\n')[4]);
-    assert.deepEqual(m.slice(1).map(Number), [1, 2, 3]);
+    assert.deepEqual(m.slice(1).map(Number), [1, 1, 1]);
     const d = w.healthReportData();
-    assert.equal(d.win30, 1); assert.equal(d.win60, 2); assert.equal(d.win90, 3);
+    assert.equal(d.win30, 1); assert.equal(d.win60, 1); assert.equal(d.win90, 1);
   });
 
   test('the total live value in the prompt is the sum the register would show', () => {
@@ -105,7 +106,7 @@ describe('f151 — the snapshot, the report and the screens count the same thing
     const by = Object.fromEntries(h.deductions.map(x => [x.key, x.n]));
     assert.equal(by.hr_ded_overdue, 1, 'one overdue obligation');
     assert.equal(by.hr_ded_lapsed, 1, 'MK-3 lapsed while Signed');
-    assert.equal(by.hr_ded_expiring, 3, 'three live expiries inside 90 days');
+    assert.equal(by.hr_ded_expiring, 1, 'RE-POINTED 2 Dec 2026: one live contract ends inside 90 days (a draft and a paper in review have planned dates)');
     assert.equal(by.hr_ded_idle, 1, 'MK-2 has sat in review for 20 days');
   });
 

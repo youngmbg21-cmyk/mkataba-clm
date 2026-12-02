@@ -491,7 +491,7 @@ describe('one figure, both hosts', () => {
       { id: 'MK-3', name: 'c', status: 'Declined', value: 999 }, { id: 'MK-4', name: 'd', status: 'Signed', value: 7, archived: { at: 'x' } }];
     const win = brain(contracts, { fxHomeValue: c => Number(c.value) || 0, fxMissing: () => ({}) });
     const g = win.aiPortfolioFigures();
-    assert.deepEqual(JSON.parse(JSON.stringify(g)), { total: 3, book: 2, live: 1, byStatus: { Signed: 1, Draft: 1 }, homeCurrency: 'KES', valueTotalInHomeCurrency: 150, valueLeftOut: {} });   /* RE-POINTED 1 Dec 2026: live is signed and in force (MK-1); the book (2) carries the stages and the value */
+    /* RE-POINTED 2 Dec 2026 (owner: the book's numbers, js/bookcount.js): the four parts and the ending travel too */ assert.deepEqual(JSON.parse(JSON.stringify(g)), { total: 3, book: 2, live: 1, byStatus: { Signed: 1, Draft: 1 }, parts: { total: 2, drafting: 1, review: 0, live: 1, ended: 0, ending: 0 }, homeCurrency: 'KES', valueTotalInHomeCurrency: 150, valueLeftOut: {} });   /* RE-POINTED 1 Dec 2026: live is signed and in force (MK-1); the book (2) carries the stages and the value */
     win.canViewValues = () => false;
     assert.ok(!('homeCurrency' in win.aiPortfolioFigures()), 'no money for a reader who may not see values');
   });

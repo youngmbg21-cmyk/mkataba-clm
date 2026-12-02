@@ -33,7 +33,9 @@ function graphWhereHit(k, w, reads){
   if (w.counterparty != null && !list(w.counterparty).some(x => fold(k.counterparty).includes(x))) return false;
   if (w.valueAbove != null){ if (typeof k.value !== 'number' || !(k.value >= Number(w.valueAbove))) return false; }
   if (w.valueBelow != null){ if (typeof k.value !== 'number' || !(k.value <= Number(w.valueBelow))) return false; }
-  if (w.expiringWithinDays != null){ if (!k.expiry) return false; const d = daysUntil(k.expiry); if (d == null || isNaN(d) || d < 0 || d > Number(w.expiringWithinDays)) return false; }
+  /* ending = LIVE and ending soon (owner, 2 Dec 2026; js/bookcount.js): signed, its end as amended (the card's expiry is
+     the end as amended) between today and the days asked — never a draft's planned date */
+  if (w.expiringWithinDays != null){ if (!k.expiry || String(k.status || '') !== 'Signed' || k.parentId) return false; const d = daysUntil(k.expiry); if (d == null || isNaN(d) || d < 0 || d > Number(w.expiringWithinDays)) return false; }
   if (w.signedFrom != null){ if (!k.signedAt || k.signedAt < String(w.signedFrom).slice(0, 10)) return false; }
   if (w.signedTo != null){ if (!k.signedAt || k.signedAt > String(w.signedTo).slice(0, 10)) return false; }
   if (w.overdueObligations != null){ if (!!w.overdueObligations !== (k.overdue > 0)) return false; }

@@ -59,7 +59,8 @@ function computeReports(){
   const totalValue=active.reduce((s,c)=>s+_v(c),0);
   const pipeTotal=Object.values(pipeline).reduce((a,b)=>a+b,0);
   const pipeMonthsN=Object.keys(pipeline).length;
-  const expiring90=agreementsIn(cs).filter(c=>{ const exp=effectiveExpiry(c); return exp&&c.status!=='Declined'&&!c.archived&&daysUntil(exp)>=0&&daysUntil(exp)<=90; }).length;
+  /* live and ending within 90 days, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) */
+  const expiring90=(typeof bookCountHere==='function')?bookCountHere(cs).ending:agreementsIn(cs).filter(c=>{ const exp=effectiveExpiry(c); return exp&&c.status!=='Declined'&&!c.archived&&daysUntil(exp)>=0&&daysUntil(exp)<=90; }).length;
   const risks=cs.map(c=>contractRisk(c)).filter(n=>typeof n==='number'&&!isNaN(n));
   const avgRisk=risks.length?risks.reduce((a,b)=>a+b,0)/risks.length:null;
   const highRisk=cs.filter(c=>contractRisk(c)>=70).length;

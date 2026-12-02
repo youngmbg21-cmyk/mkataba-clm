@@ -106,7 +106,9 @@ describe('F66 — a hand-typed expiry is a date on every screen that reads it', 
     assert.equal(total, 4800000,
       'money attached to a contract expiring in six weeks cannot be missing from '
       + 'the twelve-month forecast because of how somebody typed the date');
-    assert.equal(r.expiring90, 1);
+    /* RE-POINTED 2 Dec 2026 (owner: ending = live and ending, js/bookcount.js): a paper in review has a planned date,
+       never an ending — its money still sits in the pipeline above */
+    assert.equal(r.expiring90, 0);
   });
 
   test('sorting by expiry puts it where its date says, not behind the undated', () => {

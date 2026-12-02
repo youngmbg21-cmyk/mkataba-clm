@@ -355,7 +355,8 @@ const SHELL_ICONS = [
     check('the "View full register" button is still gone', head.link === false);
     check('and its words are gone with it', head.text === false);
     check('a stage with nothing in it is greyed, never a door to an empty list', head.zeroGrey);
-    check('all three stages are drawn', head.stages === 3, `${head.stages} blocks`);
+    /* RE-POINTED 2 Dec 2026 (owner: the book's four parts, js/bookcount.js) */
+    check('all four parts of the book are drawn', head.stages === 4, `${head.stages} blocks`);
     check('the register is still reachable from the stages', head.live > 0,
       `${head.live} of ${head.stages} are doors`);
 

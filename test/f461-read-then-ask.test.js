@@ -300,8 +300,11 @@ describe('F461 (D) — every enlarged card reads', () => {
     const big = dig(w, 'f:value', true), t = text(big);
     assert.match(big, /hb-dig is-big|hb-dig[^"]* is-big/);
     assert.match(t, /Most of the value, .+ \(84%\), sits in .+, across 4 contracts\./);
-    assert.match(t, /: .+ \(16%\), across 7 contracts\./);
-    assert.match(big, /class="hb-read-n" data-hb-dig="st:Under Review"[^>]*>4</);
+    /* RE-POINTED 2 Dec 2026 (owner: "Drafting · In review · Live · Ended", js/bookcount.js): the signed share is said as
+       its two parts — live and ended — never one "Executed" beside a smaller Live */
+    assert.match(t, /Live: .+ \(12%\), across 5 contracts\./);
+    assert.match(t, /Ended: .+ \(5%\), across 2 contracts\./);
+    assert.match(big, /class="hb-read-n" data-hb-dig="st:review"[^>]*>4</);
     assert.match(big, /data-hb-dd-on="f:value"/);
   });
   test('the six ready-made panels: enlarged, each opens with a reading and the one ask; at normal size nothing changes', () => {

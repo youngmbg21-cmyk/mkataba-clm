@@ -81,6 +81,7 @@ import './handbook.js';        // THE HANDBOOK: the instruction book as data, on
 import './navmap.js';          // navigable by typing: the things inside the places, read and landed (22 Oct 2026)
 import './teach.js';           // Jambo the instructor: "I'm new" said by the person turns teaching on (owner, 23 Nov 2026)
 import './pricerise.js';       // a price rise read off the paper becomes a duty, warned before it takes effect (owner, 1 Dec 2026)
+import './bookcount.js';       // the book's numbers, one definition each: every page and Jambo count alike (owner, 2 Dec 2026)
 import './views/calendar.js';
 import './views/mynotes.js';
 import './views/notebook.js';   // the Notebook: documents Jambo may quote (owner's pick, 23 Nov 2026)
@@ -978,7 +979,8 @@ function navCounts(){
     let pipeline = 0, migration = 0;
     for(let i=0;i<cs.length;i++){
       const c = cs[i]; if(!c) continue;
-      if(c.status === 'Under Review') pipeline++;
+      /* in review is the book's one reading (owner, 2 Dec 2026; js/bookcount.js): sent or negotiated, never archived */
+      if(typeof bookStageHere==='function' ? bookStageHere(c)==='review' : c.status === 'Under Review') pipeline++;
       if(c.migration && c.migration.needsReview) migration++;
     }
     let negotiations = 0;

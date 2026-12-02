@@ -69,8 +69,9 @@ function wkRecordSnapshot(){
     contracts:live.length, value:live.reduce((a,c)=>a+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0),
     findings:live.reduce((a,c)=>a+find(c),0),
     uncategorised:live.filter(c=>!((c.metadata||{}).category)).length,
-    expiringSoon:live.filter(c=>{ const e=(typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry);
-      const d=e&&typeof daysUntil==='function'?daysUntil(e):null; return d!=null&&d>=0&&d<=30; }).length };
+    /* live and ending within 30 days, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) */
+    expiringSoon:live.filter(c=>(typeof bookEndingWithin==='function'&&typeof bookBrowserOpts==='function')?bookEndingWithin(c,30,bookBrowserOpts()):(()=>{ const e=(typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry);
+      const d=e&&typeof daysUntil==='function'?daysUntil(e):null; return d!=null&&d>=0&&d<=30; })()).length };
   const all=wkSnapshots().filter(s=>s.week!==snap.week);
   all.push(snap);
   _wkLsSet(WK_SNAP_KEY, all.slice(-26));        // half a year is plenty to hold
@@ -105,9 +106,12 @@ function weeklyData(){
       w:(f.sev==='high'?900:f.sev==='med'?400:150)+Math.min(v/1e6,300),
       /* named by the ONE short title (riskTitleOf), as the health report is */
       title:(typeof riskTitleOf==='function')?riskTitleOf({ src:'scan', id:f.id, kind:f.kind||'', title:String(f.title||'') }):(f.title||''), why:'finding' }));
-    if(d!=null&&d<0) actions.push({ c, kind:'expired', w:700+Math.min(v/1e6,300),
+    /* ended = signed and past its end; ending = live and ending — the book's one reading (owner, 2 Dec 2026; js/bookcount.js),
+       never a draft's planned date */
+    const st=(typeof bookStageHere==='function')?bookStageHere(c):null;
+    if(st?st==='ended':(d!=null&&d<0)) actions.push({ c, kind:'expired', w:700+Math.min(v/1e6,300),
       title:'', why:'expired' });
-    else if(d!=null&&d<=WK_HORIZON) actions.push({ c, kind:'ending', w:500+Math.min(v/1e6,300),
+    else if((st?st==='live':true)&&d!=null&&d>=0&&d<=WK_HORIZON) actions.push({ c, kind:'ending', w:500+Math.min(v/1e6,300),
       title:'', why:'ending' });
     if(((typeof window.contractRenewsItself==='function')?!!contractRenewsItself(c):((c.metadata&&c.metadata.renewalType)==='auto-renew')) && d!=null && d>=0 && d<=60)
       actions.push({ c, kind:'autorenew', w:450+Math.min(v/1e6,300), title:'', why:'autorenew' });

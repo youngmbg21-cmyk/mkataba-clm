@@ -141,9 +141,14 @@ describe('F690 (7, 8) — the Board\'s wording and tiles', () => {
 describe('F690 (9) — ending means signed (owner, 16 Oct 2026: "Signed contracts only")', () => {
   const HOME = read('js/views/home.js'), REG = read('js/views/register.js');
   test('the Board\'s tile, Home\'s reading, the Contracts filter and the monthly email ask Signed', () => {
-    assert.match(strip(bodyOf(HB, 'hbBookData')), /const ending = agreements\.filter\(c => c\.status === 'Signed'\)/);
-    assert.match(strip(HOME), /const expiring=agreementsIn\(cs\)[^\n]*x\.c\.status==='Signed'\)/);
-    assert.match(strip(REG), /const expWithin=n=>c=>\{ if\(c\.parentId\|\|c\.status!=='Signed'\) return false;/);
-    assert.match(SERVER, /if \(r\.status !== 'Signed'\) continue;   \/\* ending means signed/);
+    /* RE-POINTED 2 Dec 2026 (owner: one definition each, js/bookcount.js): ending is LIVE and ending — signed, in force —
+       asked of the one reading by the Board, Home and the Contracts filter */
+    const BK = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/bookcount.js'), 'utf8');
+    assert.match(BK, /function bookEndingWithin\(c, days, o\)\{\s*if \(bookStageOf\(c, o\) !== 'live'\) return false;/);
+    assert.match(BK, /const _bkExecuted = c => !!\(c && \(c\.status === 'Signed' \|\| c\.hash \|\| \(c\.execution && c\.execution\.at\)\)\);/);
+    assert.match(strip(bodyOf(HB, 'hbBookData')), /const ending = B\.ids\.ending\.map/);
+    assert.match(strip(HOME), /const expiring=agreementsIn\(cs\)\.filter\(c=>_bk\?_bkEnd\.has\(c\.id\)/);
+    assert.match(strip(REG), /const expWithin=n=>c=>\(typeof bookEndingWithin==='function'&&typeof bookBrowserOpts==='function'\)\?bookEndingWithin\(c,n,bookBrowserOpts\(\)\)/);
+    assert.match(SERVER, /if \(!bookEndingWithin\(k, BOOK_ENDING_DAYS, mOpts\)\) continue;/, 'the monthly email asks the same reading');
   });
 });

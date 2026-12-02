@@ -1507,3 +1507,9 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
   back (Dossier and deal page); #10 one status (contractStatusOf = srvStatusOf); #12 colleague addresses to admins only;
   #13 two-step required (server walls, set-up screen, company rule); #16 never a company's first word; #18 near-duplicate
   stream names refused (browser and server). Re-pointed: f156 (part of an address searches for an admin), f307, f757.
+- f1396 #5 — THE BOOK'S NUMBERS (js/bookcount.js): one fixed book counted by the Board (hbBookData), Home (hmDashSlices),
+  the lessons (LS_READ.book_figures), Contracts (head chips, landing figures, "Where all N stand", its bar, the list's All,
+  90-day and Ended views, Needs you tab) and Jambo on both hosts (aiPortfolioFigures; the server's system block) — all
+  8 · 2 · 2 · 3 · 1 · 1; Needs you = the Board's things (27) on Contracts too. Re-pointed: f1014, f1230, f1287, f1350,
+  f216, f381, f382, f447, f448, f461, f690, f719, f1366, f305, f151, f66, f693; browser fresh-filters, home-page 3b/3c,
+  type-and-symbols, walk-through 9a.

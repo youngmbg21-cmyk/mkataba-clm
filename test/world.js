@@ -69,6 +69,7 @@ const MODULES = [
   'js/dealduties.js',   // who does what: the one duty reading both sides tick
   'js/teach.js',        // Jambo the instructor: "I'm new" (owner, 23 Nov 2026)
   'js/pricerise.js',    // a price rise is warned before it takes effect (owner, 1 Dec 2026)
+  'js/bookcount.js',    // the book's numbers, one definition each (owner, 2 Dec 2026)
   'js/presence.js',     // who has this contract open right now (idea 5)
   'js/docx.js',
   'js/docxwrite.js',

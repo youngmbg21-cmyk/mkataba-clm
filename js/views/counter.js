@@ -627,6 +627,30 @@ function cnLand(sel, gone){ if (typeof landOn === 'function') try { landOn(sel, 
    row — and every other reader (the panel button, the Guide, Explorer's Your day, Jambo's panels) asks this one number,
    so no door says a figure its list does not show. The setup row is the Board's own door (hbSetupDoorHtml), not a row. */
 function counterNeedsCount(){ try { return ndOnBoard(ndRead()).n; } catch (_){ return 0; } }
+/* NEEDS YOU COUNTS THINGS, EVERYWHERE (owner, 2 Dec 2026: "Things, everywhere"; "her Board says 27 things need her, while
+   her Contracts page says Need you 0"): the Board's own rows (ndOnBoard(ndRead())) — n is counterNeedsCount, and each row
+   that sits on a contract is counted against it, so Contracts' Needs you tab, its figure and each folder's badge are the
+   Board's rows, and the list behind the tab is the contracts they sit on. A row on no contract (a request, a reminder,
+   a note of your own) counts in n and opens from the Board. */
+function ndRowCids(r){
+  if (!r) return [];
+  if (r.g === 'jambo') return [String(_ndCid(r.it) || '')].filter(Boolean);
+  if (r.bundle) return (r.bundle || []).map(y => String((y && y.x && y.x.c && y.x.c.id) || '')).filter(Boolean);
+  const y = r.y;
+  if (y && y.k === 'c') return [String((y.x && y.x.c && y.x.c.id) || '')].filter(Boolean);
+  if (y && y.k === 'watch' && y.hit) return [String(y.hit.cid || '')].filter(Boolean);
+  if (r.al && r.al.id && typeof getContract === 'function' && getContract(r.al.id)) return [String(r.al.id)];
+  return [];
+}
+function counterNeedsByContract(){
+  const out = { n: 0, byCid: new Map() };
+  try {
+    const B = ndOnBoard(ndRead()); out.n = B.n;
+    B.jambo.concat(B.you).forEach(r => { const per = r.bundle ? 1 : (typeof newLookOn === 'function' && newLookOn()) ? 1 : (r.n || 1);
+      ndRowCids(r).forEach(cid => out.byCid.set(cid, (out.byCid.get(cid) || 0) + per)); });
+  } catch (_){ /* no reading, nothing said */ }
+  return out;
+}
 
 /* A ROW'S TITLE SAYS THE ACT ("Answer an approval for Jonas"); the rest of
    the row is the one desk's (ndParts) */
@@ -1637,4 +1661,4 @@ if (typeof document !== 'undefined' && !window._cnWired){
 Object.assign(window, { dkTrailNow, DK_MID_OPEN, DK_MID_WORD, dkMidSplit, deskTrailKeyNow, dkTrailDropMid, dkMidReopen, ndAlAge, ND_AL_WAITS, dkHistPush, dkHistPop, dkHistSync, dkLeavePageThen, deskStepBack, counterWorkByAgent, cnRows, cnNeedShort, cnReqWhat, CN_REQ_WHAT_RE, cnLand,
   deskShellOn, DK_KEY, DK_RECENT, DK_SETTLE_MS, deskKeyNow, deskTabLabel, deskPageName, deskSheetUp, deskSheetFrom, deskSheetBackTo, deskTabsSync, deskRecentRows, deskRecentHtml, deskBarPaint, deskRecentToggle, deskBackTarget, deskGoBack, deskTabOpen, deskTabClose, deskGoCounter, dkHomeHere, DK_HOME_KEY,
   ndRowGo, cnCompanyGo, ND_PAGE, ND_BUNDLE_MIN, ND_MERGE, ND_KINDS, ND_NEWS, ndIsNews, ndAlerts, ndAlCovered, ndPieces, ndJamboFor, ndRead, ndOnBoard, ndWaitCounts, ndParts, ndSumWords, ndAvHtml, ndSapKeyOf, ndSapMarkHtml, ndKindOfRow, ndKindHtml, CN2_RANK, cn2Rows, cn2Say, cn2Greet, cn2Name, cn2QuoteOf, cn2QuoteHtml, ndWaitedDays, ndPanelHtml, ndBellNlHtml, ndTintOf, ndBoardHtml, ndBoardRowsHtml, ndRowsRepaint, ndShow, ndOpenBoard, ndPlace, ndPlacePut, ndBundleGo, ndFolded, ndFoldSet, ndFoldArrowHtml, ndFoldBtnHtml, ndFoldApply,
-  CN_ROWS, counterNeedsCount, ndPriceOf, ndIsPrice, ndPriceBadge, ndPriceQuoteHtml, ndPricePickKey, ndPricePanelHtml, ndPriceGo });
+  CN_ROWS, counterNeedsCount, ndRowCids, counterNeedsByContract, ndPriceOf, ndIsPrice, ndPriceBadge, ndPriceQuoteHtml, ndPricePickKey, ndPricePanelHtml, ndPriceGo });

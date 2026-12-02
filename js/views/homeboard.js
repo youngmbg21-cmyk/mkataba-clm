@@ -65,9 +65,9 @@ const HB_FIGS = [
   { k: 'us',      word: 'hb_f_us',      tip: 'hb_f_us_tip',      tone: 'warn' },
   /* figures a person may pick instead (owner, 11 Oct 2026: "only 5 cards, but
      a small settings feature to add other KPI cards while removing one") */
-  { k: 'drafting', word: 'hb_f_drafting', tip: 'hb_f_drafting_tip', tone: '', stage: 'Draft' },
-  { k: 'review',   word: 'hb_f_review',   tip: 'hb_f_review_tip',   tone: '', stage: 'Under Review' },
-  { k: 'signed',   word: 'hb_f_signed',   tip: 'hb_f_signed_tip',   tone: '', stage: 'Signed' },
+  { k: 'drafting', word: 'hb_f_drafting', tip: 'hb_f_drafting_tip', tone: '', stage: 'drafting' },
+  { k: 'review',   word: 'hb_f_review',   tip: 'hb_f_review_tip',   tone: '', stage: 'review' },
+  { k: 'signed',   word: 'hb_f_signed',   tip: 'hb_f_signed_tip',   tone: '' },
   /* WHAT WE PAY AGAINST HOW WE ARE PAID (owner picked "figures in the picker",
      11 Oct 2026): js/payterms.js's own reading (payTermsData) — the averages
      weighted by value, sides by the contract's category — never counted here */
@@ -366,25 +366,27 @@ function hbBookData(lens, opts){
   const cs = (opts && opts.whole) ? hbBook(lens || 'all') : hbCounted(lens || 'all');
   const live = cs.filter(c => c.status !== 'Declined');
   const money = hbMoneyOk();
-  const agreements = (typeof agreementsIn === 'function') ? agreementsIn(cs) : cs;
-  const ending = agreements.filter(c => c.status === 'Signed')   /* signed only (owner, 16 Oct 2026), as hmDashSlices */
-    .map(c => ({ c, d: hbDays((typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : c.expiry) }))
-    .filter(x => x.d != null && x.d >= 0 && x.d <= 90).sort((a, b) => a.d - b.d).map(x => x.c);
-  const past = agreements.filter(c => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ return false; } });
+  /* THE BOOK'S NUMBERS, ONE DEFINITION EACH (owner, 2 Dec 2026, js/bookcount.js): Live, Ending in 90 days, Ended (past
+     its end date) and the four stages Drafting · In review · Live · Ended — which add up to "Where all N stand" — are
+     the shared count's, as on Contracts, the phone and in Jambo's answers. The Board narrows only WHICH contracts (its
+     lens, the question it is answering); never how they are counted. */
+  const B = (typeof bookCountHere === 'function') ? bookCountHere(cs) : { total: 0, drafting: 0, review: 0, live: 0, ended: 0, ending: 0, ids: { total: [], drafting: [], review: [], live: [], ended: [], ending: [] } };
+  const byId = new Map(cs.map(c => [c.id, c]));
+  const endOf = c => (typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : null) || c.expiry;
+  const ending = B.ids.ending.map(id => byId.get(id)).filter(Boolean)
+    .sort((a, b) => String(endOf(a) || '').localeCompare(String(endOf(b) || '')));
+  const past = B.ids.ended.map(id => byId.get(id)).filter(Boolean);
   const overdue = hbOverdue(cs);
   const us = hbWaitingOnUs(cs);
   const val = money ? hbValueOf(live) : { v: null, left: 0 };
-  const STG = (window.HM_MAP_STAGES || [{ k: 'Draft' }, { k: 'Under Review' }, { k: 'Signed' }]);
-  const stages = STG.map(s => {
-    const list = live.filter(c => c.status === s.k);
-    return { k: s.k, word: s.word || '', tone: (typeof hmStageTone === 'function') ? hmStageTone(s.k) : '',
+  const stages = HB_BOOK_STAGES.map(s => {
+    const list = B.ids[s.k].map(id => byId.get(id)).filter(Boolean);
+    return { k: s.k, word: s.word, tone: (typeof hmStageTone === 'function') ? hmStageTone(s.k) : '',
       n: list.length, v: money ? hbValueOf(list).v : null, ids: list.map(c => c.id) };
   });
   const unsided = (lens && lens !== 'all') ? hbBook('all').filter(c => !hbSideOf(c)).length : 0;
-  /* "Live" is signed and in force (contractIsLive, the one reading; owner, 1 Dec 2026) — the stages and the value still
-     read the whole book that is not declined */
-  const inForce = cs.filter(c => (typeof contractIsLive === 'function') ? contractIsLive(c)
-    : (c.status === 'Signed' && !c.archived && !(typeof contractExpired === 'function' && contractExpired(c))));
+  const inForce = B.ids.live.map(id => byId.get(id)).filter(Boolean);
+  const signedIds = B.ids.live.concat(B.ids.ended);
   return { lens: lens || 'all', whole: !!(opts && opts.whole), money, unsided,
     figs: {
       live:    { n: inForce.length, ids: inForce.map(c => c.id) },
@@ -393,9 +395,10 @@ function hbBookData(lens, opts){
       past:    { n: past.length, ids: past.map(c => c.id) },
       overdue: { n: overdue.length, ids: overdue.map(o => o.id || (o.cid + ':' + (o.title || ''))), rows: overdue },
       us:      { n: us.length, ids: us.map(c => c.id) },
-      drafting: hbStageFig(stages, 'Draft'),
-      review:   hbStageFig(stages, 'Under Review'),
-      signed:   hbStageFig(stages, 'Signed'),
+      drafting: hbStageFig(stages, 'drafting'),
+      review:   hbStageFig(stages, 'review'),
+      /* signed by everyone: live or ended (the bar shows the two apart) */
+      signed:   { n: signedIds.length, ids: signedIds },
       ...hbPayFigs(),
     },
     stages };
@@ -423,6 +426,13 @@ function hbPayKpiHtml(P){
     return `<button type="button" class="hb-payk-i${tone}" ${f.none ? 'disabled' : `data-hb-dig="f:${k}"`} title="${_hbE(i18t(k === 'paygap' && f.gap != null ? (f.gap < 0 ? 'hb_f_paygap_good' : f.gap > 0 ? 'hb_f_paygap_bad' : 'hb_f_paygap_tip') : 'hb_f_' + k + '_tip'))}"><span class="hb-payk-l">${_hbE(i18t(word))}</span><span class="hb-payk-n">${_hbE(n)}</span></button>`; };
   return `<div class="hb-payk">${one('wewait', 'hb_f_wewait')}${one('wepay', 'hb_f_wepay')}${one('paygap', 'hb_f_paygap')}</div>`;
 }
+/* THE FOUR PARTS OF THE BOOK, IN ORDER (owner, 2 Dec 2026: "Drafting · In review · Live · Ended") */
+const HB_BOOK_STAGES = [
+  { k: 'drafting', word: 'home_stage_drafting' },
+  { k: 'review',   word: 'home_stage_in_review' },
+  { k: 'live',     word: 'home_stage_live' },
+  { k: 'ended',    word: 'home_stage_ended' },
+];
 function hbStageFig(stages, k){ const st = (stages || []).find(x => x.k === k); return { n: st ? st.n : 0, ids: st ? st.ids.slice() : [] }; }
 function hbFigNumber(d, k){ const f = d.figs[k]; return k === 'value' ? (f.v || 0) : f.n; }
 
@@ -830,7 +840,7 @@ function hbDigData(key, lens){
     return { key, kind: 'list', word: 'hb_f_' + a, fig: a, ids: F.ids, n: F.n, chart, fixed: a === 'live' ? [] : ['status'] };
   }
   if (k === 'st'){
-    const s = B.stages.find(x => x.k === a); if (!s) return null;
+    const s = B.stages.find(x => x.k === (HB_STAGE_WAS[a] || a)); if (!s) return null;
     /* the whole book's stage opens Contracts ON THAT STAGE (regGoFiltered), the
        door the old Home's stage bar was; a lens's stage is a named set */
     return { key, kind: 'list', crumb: s.word ? i18t(s.word) : a, title: s.word ? i18t(s.word) : a, ids: s.ids, n: s.n,
@@ -1563,7 +1573,10 @@ function hbThenWord(month){
   try { return new Date(hbThenDay() + 'T00:00:00').toLocaleDateString((typeof langLocale === 'function') ? langLocale() : undefined,
     month ? { month: 'long' } : { day: 'numeric', month: 'long' }); } catch (_){ return hbThenDay(); }
 }
-const HB_STAGE_FIG = { 'Draft': 'drafting', 'Under Review': 'review', 'Signed': 'signed' };
+/* the four parts' figures; the status words a stored trail or an old card may still name read their old figures */
+const HB_STAGE_FIG = { drafting: 'drafting', review: 'review', live: 'live', ended: 'past', 'Draft': 'drafting', 'Under Review': 'review', 'Signed': 'signed' };
+/* a stage named by its old status word (a press kept in a trail before 2 Dec 2026) reads its part of the book */
+const HB_STAGE_WAS = { 'Draft': 'drafting', 'Under Review': 'review', 'Signed': 'live' };
 function hbStageThen(d, k){ const f = HB_STAGE_FIG[k]; const h = f ? hbFigSeries(f, d) : []; return h.length >= 2 ? h[0].v : null; }
 function hbBookHtml(d, moved, since){
   const chosen = hbFigsChosen(d.money);
