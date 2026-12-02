@@ -24381,3 +24381,7 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 
 ## Fixed (2 Dec 2026, owner: "1" — the Board's count and the Fill in page agree)
 - Fixed: the Board said "Fill in 2 details" and the Fill in page it opened said "1 needed". Root cause: the Board counts nobody named to sign (23 Oct ruling) and the page left signers out (28 Nov). The page now has a "Who signs" row while nobody is named — "Nobody named yet" with one button, Name who signs, opening the signing route — counted in its "needed". f1391.
+
+## Fixed (2 Dec 2026, owner: "when a contract has been signed, there should be no links to editing the contract")
+- Fixed: a signed contract still showed links that edit the wording — "Start redlining" under a clause on the Clauses tab (the one in the owner's picture), Start redlining on Jambo's finding cards (grey), Redline and Draft on the notes beside the paper, Redline and Fill in above Jambo's box, the Redline and Edit chips, the Check against table's Redline presses, and Edit with Jambo on selected words. Root cause: each door asked its own question — some only "fully signed?", some none — instead of the one check, "is any signature on it?" (negoWordingFrozen). Every one now asks it and is simply not drawn. Reverses "grey with its reason" for these links on a signed contract. Reading presses (Deep dive, Ask, Mark reviewed, Amend) stay. f1392.
+- Fixed on the way: a contract signed by only one side still offered Draft on the paper's notes (they asked "fully signed?" only).

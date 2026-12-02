@@ -9463,7 +9463,8 @@ function pd2Notes(c){
   let L = []; try { L = (typeof riskOpenOf === 'function') ? riskOpenOf(c) : []; } catch (_){ L = []; }
   L.filter(it => it && it.quote).forEach(it => out.push({ tone: 'risk', k: (typeof riskTitleOf === 'function') ? riskTitleOf(it) : String(it.title || ''),
     w: (typeof riskWhyOf === 'function') ? riskWhyOf(it) : '',
-    acts: `<button type="button" class="ui-link" data-pd2-go="redline" data-pd2-key="${E(it.key)}">${E(_pdT('pd2_n_redline'))}</button> · <button type="button" class="ui-link" data-pd2-go="dive" data-pd2-key="${E(it.quote)}">${E(_pdT('pd2_n_dive'))}</button> <span class="pd2-q">${E(_pdTn('pd2_n_calls', c.breakdown ? 1 : 2, { n: c.breakdown ? 1 : 2 }))}</span>`,
+    /* a signed contract draws no Redline link (owner, 2 Dec 2026); Deep dive only reads */
+    acts: `${(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) ? '' : `<button type="button" class="ui-link" data-pd2-go="redline" data-pd2-key="${E(it.key)}">${E(_pdT('pd2_n_redline'))}</button> · `}<button type="button" class="ui-link" data-pd2-go="dive" data-pd2-key="${E(it.quote)}">${E(_pdT('pd2_n_dive'))}</button> <span class="pd2-q">${E(_pdTn('pd2_n_calls', c.breakdown ? 1 : 2, { n: c.breakdown ? 1 : 2 }))}</span>`,
     at: { text: [String(it.quote).replace(/\s+/g, ' ').trim().slice(0, 60)] } }));
   return out.concat(pd2StdNotes(c));
 }
@@ -9476,7 +9477,8 @@ function pd2StdNotes(c){
   const E = _pdE, out = [];
   const V = (c && c.playbook && Array.isArray(c.playbook.verdicts)) ? c.playbook.verdicts : [];
   if (!V.length) return out;
-  const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoExecuted === 'function' && negoExecuted(c));
+  /* signed by one side is frozen too (owner, 2 Dec 2026: no links to editing a signed contract) */
+  const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   const go = k => may ? `<button type="button" class="ui-link" data-pd2-go="std-draft">${E(_pdT(k))}</button>` : '';
   const say = v => (typeof pbVerdictWords === 'function') ? String(pbVerdictWords(v) || '') : String(v.position || '');
   /* REDLINED IS NOT AGREED (owner, 30 Nov 2026): a standard our redline meets is no longer "Not in the contract" nor
@@ -9677,7 +9679,8 @@ function pd2RedPointAnswers(c, cv, x){
   if (!P || !P.pts.length) return [];
   const E = _pdE, out = [], { unsent, plain } = x;
   const answerOf = pd2PointRedlineOf(c);
-  const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoExecuted === 'function' && negoExecuted(c));
+  /* signed by one side is frozen too (owner, 2 Dec 2026: no links to editing a signed contract) */
+  const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   const cut = q => q.length > 70 ? q.slice(0, 70).replace(/\s+\S*$/, '') + ' …' : q;
   P.pts.forEach(({ p, at }) => {
     const el = P.rows[at] && P.rows[at].el; if (!el) return;
@@ -9711,7 +9714,8 @@ function pd2RedStdAnswers(c, cv, x){
   const E = _pdE, out = [], { unsent, sec, plain } = x;
   const norm = t => plain(t).toLowerCase();
   const cut = q => q.length > 70 ? q.slice(0, 70).replace(/\s+\S*$/, '') + ' …' : q;
-  const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoExecuted === 'function' && negoExecuted(c));
+  /* signed by one side is frozen too (owner, 2 Dec 2026: no links to editing a signed contract) */
+  const may = (typeof canEdit !== 'function' || canEdit()) && !(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   const metBy = pd2StdRedlineOf(c);
   V.filter(v => v && v.category && (v.status === 'deviation' || v.status === 'missing')).forEach(v => {
     const q = plain(v.quote), qn = norm(q).slice(0, 60);

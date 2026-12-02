@@ -19755,7 +19755,8 @@ function rlPaperSelOffer(ctx){
     && window.rlEditorTakesIt && rlEditorTakesIt(side, opts || {}));
   const single = !!(clauseId && takes);
   if (!theirs) acts.push({ id: 'ask', label: i18t('ng_sel_ask') });
-  if (!theirs && single) acts.push({ id: 'edit', label: i18t('ng_sel_edit') });
+  /* a signed contract offers no Edit (owner, 2 Dec 2026: no links to editing once signed); Ask only reads */
+  if (!theirs && single && !(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c))) acts.push({ id: 'edit', label: i18t('ng_sel_edit') });
   const cqId = ctx.commentClauseId || clauseId || null;
   /* LIVE NOTES A: our seat's Comment is "Add a note" with its rooms; their seat keeps Comment */
   if (cqId && notesMayWrite(c, opts || {})){

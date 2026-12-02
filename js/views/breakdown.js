@@ -501,6 +501,8 @@ function stkReviewWhy(){ return (typeof canEdit === 'function' && !canEdit()) ? 
    existing door, stkRedlineGo, greyed with its reason), Deep dive, and Mark
    reviewed (the server's record; struck and "Reviewed · <name>" once done,
    with Undo). */
+/* A SIGNED CONTRACT HAS NO EDITING LINKS (owner, 2 Dec 2026): once the wording is frozen (any signature, executed or
+   handed over) Start redlining is not drawn at all — not greyed; Deep dive and Mark reviewed stay, they only read */
 function stkCardHtml(c, p, i, redWhy){
   const by = (p.bys || [p.by]).map(k => i18t('stk_by_' + k)).join(' · ');
   const markWhy = stkReviewWhy(), busy = !!_stk.marking[p.key];
@@ -521,7 +523,7 @@ function stkCardHtml(c, p, i, redWhy){
     ${p.stdPos && p.by !== 'std' ? `<div class="stk-std" title="${_bdE(p.stdPos)}">${_bdE(i18t('stk_our_std', { pos: p.stdPos }))}</div>` : ''}
     <div class="stk-cacts">${p.blank
       ? `<button type="button" class="stk-a is-go is-link" data-stk-fill="${i}"${dis(typeof canEdit === 'function' && !canEdit() ? i18t('stk_review_viewer') : (typeof window.pd2Sealed === 'function' && window.pd2Sealed(c)) ? i18t('pd2_n_blank_signed_w') : (typeof window.pd2FillHeldWhy === 'function' && window.pd2FillHeldWhy(c) === 'theirs') ? i18t('pd2_fill_theirs') : (typeof window.pd2FillHeldWhy === 'function' && window.pd2FillHeldWhy(c) === 'signed' && window.pd2FillFrozenSay) ? window.pd2FillFrozenSay(c) : '')}>${_bdE(i18t('stk_fill_it'))}</button>`
-      : `<button type="button" class="stk-a is-go is-link" data-stk-redline="${i}"${dis(redWhy)}>${_bdE(i18t('stk_start_red'))}</button><button type="button" class="stk-a is-link" data-stk-dive="${i}">${_bdE(i18t('stk_deep'))}</button>`}<span class="stk-mks">${mark}</span></div></div>`;
+      : `${(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) ? '' : `<button type="button" class="stk-a is-go is-link" data-stk-redline="${i}"${dis(redWhy)}>${_bdE(i18t('stk_start_red'))}</button>`}<button type="button" class="stk-a is-link" data-stk-dive="${i}">${_bdE(i18t('stk_deep'))}</button>`}<span class="stk-mks">${mark}</span></div></div>`;
 }
 /* ---- ONE "WHAT TO WATCH" PER CLAUSE (owner picked "One list", 11 Nov 2026) ----
    A clause with two or more points to watch drew a card each, every one with its own Start redlining · Deep
@@ -557,7 +559,7 @@ function stkGroupHtml(c, ids, shown, redWhy){
   return `<div class="stk-line stk-card is-mq stk-group is-${worst}${open.length ? '' : ' is-done'}" data-stk-keys="${_bdE(ps.map(p => p.key).join(' '))}">
     <p class="stk-st stk-ghead"><b class="stk-watch">${_bdE(i18t('stk_watch_h'))}</b> · ${_bdE(i18tn('stk_watch_n', ps.length, { n: ps.length }))}</p>
     <ul class="stk-glist">${lines}</ul>
-    <div class="stk-cacts"><button type="button" class="stk-a is-go is-link" data-stk-redline="${ids[0]}"${dis(redWhy)}>${_bdE(i18t('stk_start_red'))}</button><button type="button" class="stk-a is-link" data-stk-dive="${open.length ? open[0] : ids[0]}">${_bdE(i18t('stk_deep'))}</button><span class="stk-mks">${mark}</span></div></div>`;
+    <div class="stk-cacts">${(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) ? '' : `<button type="button" class="stk-a is-go is-link" data-stk-redline="${ids[0]}"${dis(redWhy)}>${_bdE(i18t('stk_start_red'))}</button>`}<button type="button" class="stk-a is-link" data-stk-dive="${open.length ? open[0] : ids[0]}">${_bdE(i18t('stk_deep'))}</button><span class="stk-mks">${mark}</span></div></div>`;
 }
 /* the words at a row's right: the worst live verdict and how many, in its ink */
 function stkRowWords(live){

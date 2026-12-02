@@ -1538,11 +1538,14 @@ function caSignerOwed(c){
 }
 /* the owed step that stands for a ladder step: answering is redlining, naming a signer is the way to signing */
 const CA_OWED_FOR = { answer: 'redline', signer: 'sign' };
+/* the steps that change the wording: never offered once it is frozen (a signature stands) */
+const CA_EDIT_STEPS = new Set(['redline', 'edit', 'fill']);
 function caNextSteps(c){
   if (!c) return [];
   const face = (typeof pdFaceNow === 'function') ? pdFaceNow() : '';
   const here = CA_NEXT_FACE[face] || '';
   const executed = !!(typeof negoExecuted === 'function' && negoExecuted(c));
+  const frozen = executed || !!(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   /* THE NEW LOOK'S REDLINES FACE, AS DRAWN: its own four links — each presses a door the face already has */
   if (face === 'red' && !executed && typeof pd2On === 'function' && pd2On()) return CA_RED_LINKS.slice();
   /* DOSSIER L+S (22 Nov 2026): on the new look Amend is the Dossier card's own button on a signed agreement, so it leaves
@@ -1557,7 +1560,9 @@ function caNextSteps(c){
   const covered = new Set(owed.map(k => CA_OWED_FOR[k]).filter(Boolean));
   if (!executed && caSignerOwed(c)) covered.add('sign');
   return owed.concat(ladder, ['history', 'share'])
-    .filter((k, i, all) => all.indexOf(k) === i && k !== here && CA_OWED_FOR[k] !== here && !covered.has(k) && !caChipShut(c, k))
+    .filter((k, i, all) => all.indexOf(k) === i && k !== here && CA_OWED_FOR[k] !== here && !covered.has(k) && !caChipShut(c, k)
+      /* signed by one side, not yet executed: no Redline or Edit chip either (owner, 2 Dec 2026) */
+      && !(frozen && CA_EDIT_STEPS.has(k)))
     .slice(0, CA_NEXT_MAX);
 }
 /* a step's words: a place word Jambo reads (ca_w_*), or the ones that press
@@ -3050,10 +3055,12 @@ function caCmdCheckHtml(c, d, K){
   const R = (K && K.res) || {}, rows = Array.isArray(R.rows) ? R.rows : [];
   const met = rows.filter(r => r.status === 'met').length, partly = rows.filter(r => r.status === 'partly').length, missing = rows.filter(r => r.status === 'missing').length;
   const gaps = rows.filter(r => r.status !== 'met' && r.fix);
+  /* a signed contract draws no Redline press (owner, 2 Dec 2026); the reading stands */
+  const frozen = !!(c && typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   const row = (r, i) => `<tr><td><b>${_caE(r.asks)}</b>${r.ref ? `<small>${_caE(r.ref)}</small>` : ''}</td>`
     + `<td>${r.says ? `<q>${_caE(r.says)}</q>` : `<span class="ca-ck-none">${_caE(_caT('ca_ck_says_none'))}</span>`}${r.clause ? `<small>${_caE(_caT('ca_ck_clause', { n: r.clause }))}</small>` : ''}</td>`
     + `<td><span class="ca-cmd-bd is-${CA_CHECK_TONE[r.status] || 'grey'}">${_caE(_caT('ca_ck_st_' + r.status))}</span></td>`
-    + `<td>${r.status !== 'met' && r.fix ? `<button type="button" class="ca-cmd-go" data-ca-ck-red="${i}"${r.clause ? '' : ` disabled title="${_caE(_caT('ca_ck_no_clause'))}"`}>${_caE(_caT('ca_ck_redline'))}</button>` : ''}</td></tr>`;
+    + `<td>${r.status !== 'met' && r.fix && !frozen ? `<button type="button" class="ca-cmd-go" data-ca-ck-red="${i}"${r.clause ? '' : ` disabled title="${_caE(_caT('ca_ck_no_clause'))}"`}>${_caE(_caT('ca_ck_redline'))}</button>` : ''}</td></tr>`;
   const cut = [R.contractCut ? _caT('ca_ck_cut_contract') : '', R.docCut ? _caT('ca_ck_cut_doc') : ''].filter(Boolean).join(' ');
   return `<div class="ca-cmd-turn is-check" data-cid="${_caE(c.id)}" data-doc="${_caE(d.id)}">`
     + `<div class="ca-ck-head">${caCmdCheckRing(met, rows.length)}<div><b>${_caE(_caT('ca_ck_lead', { n: met, of: rows.length, kind: R.kind || _caT('ca_ck_kind') }))}</b>`
@@ -3062,7 +3069,7 @@ function caCmdCheckHtml(c, d, K){
     + `<tbody>${rows.map(row).join('')}</tbody></table></div>`
     + (cut ? `<p class="ca-cmd-more">${_caE(cut)}</p>` : '')
     + `<div class="ca-cmd-bar" data-ca-ck-bar><button type="button" class="ca-cmd-seen" data-ca-ck-show>${_caE(_caT('ca_ck_show'))}</button>`
-    + (gaps.length ? `<button type="button" class="ca-cmd-seen is-ink" data-ca-ck-draft>${_caE(_caT(gaps.length === 1 ? 'ca_ck_draft_1' : 'ca_ck_draft', { n: gaps.length }))}</button>` : '') + `</div>`
+    + (gaps.length && !frozen ? `<button type="button" class="ca-cmd-seen is-ink" data-ca-ck-draft>${_caE(_caT(gaps.length === 1 ? 'ca_ck_draft_1' : 'ca_ck_draft', { n: gaps.length }))}</button>` : '') + `</div>`
     + `<p class="ca-cmd-from">${_caE(_caT('ca_ck_from', { ref: caRef(c), doc: String(d.name || ''), when: K && K.at ? caCmdWhenSaid(K.at) : '' }))} <button type="button" class="ca-cmd-go" data-ca-ck-again>${_caE(_caT('ca_ck_again'))}</button></p></div>`;
 }
 async function caCmdCheck(host, c, d, again){
