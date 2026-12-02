@@ -1497,3 +1497,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## THE DETAILS TAB — THE ONE PLACE A CONTRACT IS FILLED IN — who signs on the Fill in page (2 Dec 2026)
 - f1391: the page's rows `pdFormSheetRows` (details + one signers row while nobody is named), no box, the one door
   (`data-pd-fm-signers` → `openSignerPlanEditor`), a Viewer no button, counted under the title, in the door, the chips.
+
+## THE HANDBOOK — HOW TO DO EACH THING (2 Dec 2026)
+- f1395 — a word a chapter claims is one it says (known synonyms only shrink); Your language (7.7) and Events out (7.8) found in both books; "two-step" and "page numbers" find their chapters; a long chapter answers the one step a question points at. Also re-pointed: f1189 (12).
