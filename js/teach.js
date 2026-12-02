@@ -137,7 +137,7 @@ function teachSay(q){
   const turn = teachTurn(q);
   if (turn){ try { teachSet(turn.ask); } catch (_){} return turn; }
   /* HaTi's own words ("what is a dossier?"), free for everyone; "what can I do here?" while teaching is on */
-  const w = teachWordTurn(q) || (teachOn() && teachHereAsked(q) ? teachHereTurn() : null) || teachHowTurn(teachHowOf(q));
+  const w = teachWordTurn(q) || (teachOn() && teachHereAsked(q) ? teachHereTurn() : null) || (k => teachHowTurn(k, q))(teachHowOf(q));
   if (w){ try { teachDid('ask'); } catch (_){} }
   return w;
 }
@@ -489,14 +489,39 @@ function teachHowOf(q){
     return k && teachWalkSteps(teachChapter(k)).length ? k : null;
   } catch (_){ return null; }
 }
-function teachHowTurn(k){
+/* ONE QUESTION, ITS ONE STEP (owner, 2 Dec 2026: "how do I turn on two-step sign-in" was answered with every step of a
+   chapter that holds six things): where the question's own words point at one step of the chapter more than at any
+   other, the answer is that step, with "Step i of n", a walk starting there and "All n steps" for the rest. Words that
+   say nothing about WHICH step (how, change, settings …) are not counted; a tie, or a chapter of three steps or fewer, is the list. */
+const TEACH_STEP_SKIP = new Set(('how what where when which does this that with from have want need make change turn switch setting settings '
+  + 'page please help into about there their they your mine would could should hati jambo show find '
+  + 'hur vad var när vilken ändra byta slå inställning inställningar sidan kan jag min mitt mina det den och för med till ska vill hjälp').split(' '));
+function teachStepFocus(c, q){
+  const steps = teachWalkSteps(c); if (steps.length < 4) return 0;
+  const toks = [...new Set(String(q || '').toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(w => w.length >= 4 && !TEACH_STEP_SKIP.has(w)))];
+  if (!toks.length) return 0;
+  const stem = w => w.length > 6 ? w.slice(0, -2) : w;
+  const hit = (t, w) => { const at = t.indexOf(stem(w)); return at === 0 || (at > 0 && !/[\p{L}\p{N}]/u.test(t[at - 1])); };
+  /* a word in the step's own short name (what the step is FOR) weighs more than one in passing: an overview naming
+     every setting never outvotes the step about one */
+  const sc = steps.map(st => { const t = teachPlain(st).toLowerCase(), sh = st && st.short ? teachPlain(st.short).toLowerCase() : '';
+    return toks.reduce((n, w) => n + (hit(t, w) ? 1 : 0) + (sh && hit(sh, w) ? 2 : 0), 0); });
+  const best = Math.max(...sc); if (best < 1 || sc.filter(x => x === best).length > 1) return 0;
+  return sc.indexOf(best) + 1;
+}
+function teachHowTurn(k, q){
   const c = k ? teachChapter(k) : null, steps = teachWalkSteps(c); if (!steps.length) return null;
-  const list = steps.map((st, j) => `<li class="teach-how-i"><i>${j + 1}</i><div>${teachRich(st)}</div></li>`).join('');
-  const html = `<div class="teach-step teach-how" data-teach-how="${_thE(c.k)}">`
-    + `<div class="teach-top"><span class="teach-badge">${_thE(_thT('teach_how_badge', { n: steps.length }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span></div>`
-    + `<p class="teach-how-time">${_thE(_thT('teach_how_time', { n: teachMinutes(steps) }))}</p>`
+  const n = steps.length, i = q ? teachStepFocus(c, q) : 0;
+  const shown = i ? [[steps[i - 1], i]] : steps.map((st, j) => [st, j + 1]);
+  const list = shown.map(([st, no]) => `<li class="teach-how-i"><i>${no}</i><div>${teachRich(st)}</div></li>`).join('');
+  const html = `<div class="teach-step teach-how" data-teach-how="${_thE(c.k)}"${i ? ` data-teach-how-step="${i}"` : ''}>`
+    + `<div class="teach-top"><span class="teach-badge">${_thE(i ? _thT('teach_step_of', { i, n }) : _thT('teach_how_badge', { n }))}</span><span class="teach-title">${_thE(teachPlain(c.title))}</span></div>`
+    + `<p class="teach-how-time">${_thE(_thT('teach_how_time', { n: teachMinutes(i ? [steps[i - 1]] : steps) }))}</p>`
     + `<ol class="teach-how-list">${list}</ol></div>`;
-  return { ask: 'how', walk: c.k, html, read: _thRead(), choices: [
+  return { ask: 'how', walk: c.k, html, read: _thRead(), choices: i ? [
+    { label: _thT('teach_walk'), teach: 'step', k: c.k, i, lead: true },
+    { label: _thT('teach_all_steps', { n }), teach: 'how', k: c.k },
+    { label: _thT('teach_read'), nav: { k: 'chapter', chapter: c.k } }] : [
     { label: _thT('teach_walk'), teach: 'walk', k: c.k, lead: true },
     { label: _thT('teach_read'), nav: { k: 'chapter', chapter: c.k } }] };
 }
@@ -597,6 +622,8 @@ function teachChoicePress(c){
   if (c.teach === 'start'){ const t = teachSay("I'm new"); return teachPush(t); }
   if (c.teach === 'walk') return teachPush(teachStepTurn(c.k, 1));
   if (c.teach === 'step') return teachPush(teachStepTurn(c.k, c.i));
+  /* "All n steps" under a one-step answer: the chapter's whole list */
+  if (c.teach === 'how') return teachPush(teachHowTurn(c.k));
   if (c.teach === 'done') return teachPush(teachDoneTurn(c.k));
   if (c.teach === 'here') return teachPush(teachHereTurn());
   if (c.teach === 'stop'){ const wk = _walk && _walk.k; teachMarkOff(); _walk = null; return teachPush(Object.assign({ html: _thLines([_thT('teach_stopped')]), read: _thRead() }, wk ? { walk: wk } : {})); }
@@ -699,7 +726,7 @@ function teachTasksGroup(){
 
 const TEACH_API = { TEACH_HINT_DAYS, TEACH_STATES, TEACH_STEPS, teachNorm, teachRead, teachState, teachOn, teachSeat, teachChoices, teachTurn, teachSet, teachSay, teachTakes, teachHintOn, teachPh, teachHintSweep,
   TEACH_WORDS, teachWordOf, teachWordTurn, TEACH_HERE_RE, teachHereAsked, teachHereChapters, teachHereTurn,
-  TEACH_FN_DOORS, TEACH_MAG, teachZoomHtml, teachZoomOpen, teachZoomClose, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, teachPicOf, teachFadeIn, teachClampSync, TEACH_WHERE, TEACH_CLAMP_AT, TEACH_WPM, TEACH_STEP_S, teachMinutes, teachTlItemHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
+  TEACH_FN_DOORS, TEACH_MAG, teachZoomHtml, teachZoomOpen, teachZoomClose, TEACH_HOW_MOVE, TEACH_GUIDE_RE, TEACH_GUIDE_NOT, teachGuideOf, teachHowOf, teachHowTurn, teachStepFocus, TEACH_STEP_SKIP, TEACH_PLACES, teachRich, teachStepShort, teachStepHtml, teachPicOf, teachFadeIn, teachClampSync, TEACH_WHERE, TEACH_CLAMP_AT, TEACH_WPM, TEACH_STEP_S, teachMinutes, teachTlItemHtml, teachChapter, teachPlain, teachWalkSteps, teachMarksOf, teachFind, teachMarkOn, teachMarkOff, teachStepTurn, teachDoneTurn, teachPush, teachMarkKeep, teachShow, teachChoicePress,
   TEACH_TASKS, TEACH_DONE_KEYS, teachDoneSet, teachTasks, teachDid, teachTasksGroup };
 if (typeof window !== 'undefined') Object.assign(window, TEACH_API);
 if (typeof module !== 'undefined' && module.exports) module.exports = TEACH_API;
