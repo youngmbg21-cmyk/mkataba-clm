@@ -6261,7 +6261,7 @@ function ceSayHtml(t, i){
     const them = String((_ceC && _ceC.counterparty) || '').trim();
     return `<div class="ce-ai ce-said is-filed"><div class="ce-say-row"><span class="ce-tbadge k-ok"><i></i>${_cee(_cet('ce_say_filed'))}</span><span class="ce-say-mut">${_cee(_cet('ce_say_filed_w', { where }))}</span>${_ceSay.chId ? `<button type="button" class="ui-link" data-ce-say="undo">${_cee(_cet('ce_sug_undo'))}</button>` : ''}</div>
       <hr class="ce-say-hr"><p class="ce-say-mut">${_cee(_cet('ce_say_next'))}</p>
-      <div class="ce-say-acts"><button type="button" class="ui-btn ui-btn-primary" data-ce-say="send">${_cee(them ? _cet('ce_say_send', { who: them }) : _cet('ce_say_send_x'))}</button><button type="button" class="ui-btn" data-ce-say="other">${_cee(_cet('ce_say_other'))}</button></div></div>`;
+      <div class="ce-say-acts"><button type="button" class="ui-btn ui-btn-primary" data-ce-say="send">${_cee(them ? _cet('ce_say_send', { who: them }) : _cet('ce_say_send_x'))}</button><button type="button" class="ui-btn" data-ce-say="other">${_cee(_cet('ce_say_another'))}</button></div></div>`;
   }
   if (st !== 'offer') return `<div class="ce-ai">${t.text ? `<p class="t">${_cee(t.text)}</p>` : ''}${ceAiFootHtml(t)}</div>`;
   const rows = ceSayHunks(card._was != null ? card._was : _ceBase, card.text);

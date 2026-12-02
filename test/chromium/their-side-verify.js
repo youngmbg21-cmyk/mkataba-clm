@@ -9,7 +9,7 @@
      2  their head wears the room head's shape — the state word, the key on the
         control row with its swatches actually painted — and the contract did
         not move down for it;
-     3  their Counter opens the clause editor, and nothing on it says Copilot;
+     3  their Counter opens the clause on the paper to type in (fix 12, 2 Dec 2026), and nothing there says Jambo;
      4  a Save with misspelt new words lists them beside the Save, a suggestion
         goes in, "Save as written" files, and the draft is held on their page
         (Send all appears) — the spell check is real, fetched from /vendor;
@@ -102,24 +102,24 @@ const press = (page, sel) => page.evaluate(s => { const el = document.querySelec
     head.docTop != null && head.headBottom != null && head.docTop - head.headBottom <= 80,
     `head ends ${head.headBottom}, paper starts ${head.docTop}`);
 
-  /* ---- 3 · Counter opens the editor, with no Copilot ---- */
+  /* ---- 3 · Counter opens their clause ON THE PAPER, with no Copilot ----
+     RE-POINTED 2 Dec 2026 (owner, fix 12: "land on the page and edit just like on a word document … to move on from each
+     clause, you have to press save"; reverses 28 Sep's "their Counter opens the clause editor"): the clause itself
+     becomes the typing box; no editing page, so no rail, no ask box, nothing that says Jambo */
   const counterSel = '#rl-changes-col [data-rl-band="awaiting"] ~ .rl-card [data-rl-cp-editor-row], #rl-changes-col .rl-card [data-rl-cp-editor-row]';
   const pressed = await press(page, counterSel);
-  check('3a their row carries a door onto the editor', pressed);
-  const open = pressed && await until(page, () => !!document.getElementById('clause-editor'));
-  check('3b the clause editor opens for them', open);
+  check('3a their row carries a door onto the clause', pressed);
+  const open = pressed && await until(page, () => !!document.querySelector('#pt-nego .rl-paper .rl-inline-box[contenteditable="true"]'));
+  check('3b their clause opens to type in, on the paper', open);
   if (open){
-    const ce = await page.evaluate(() => {
-      const r = document.querySelector('#clause-editor .ce-rail');
-      return { copilot: /Jambo/.test(r ? r.textContent : ''), ask: !!document.getElementById('ce-ask'),
-        tabs: [...document.querySelectorAll('#clause-editor [data-ce-tab]')].map(b => b.getAttribute('data-ce-tab')) };
-    });
-    check('3c nothing on the rail says Copilot', !ce.copilot);
-    check('3d no ask box, no conversation, no scan', !ce.ask && !ce.tabs.includes('chat') && !ce.tabs.includes('scan'), ce.tabs.join(','));
+    const ce = await page.evaluate(() => ({ page: !!document.getElementById('clause-editor'), ask: !!document.getElementById('ce-ask'),
+      jambo: /Jambo/.test((document.querySelector('#pt-nego .rl-inline-typing, #pt-nego .rl-paper') || {}).textContent || '') }));
+    check('3c no editing page opens over it', !ce.page);
+    check('3d no ask box, nothing that says Jambo', !ce.ask && !ce.jambo);
 
-    /* ---- 4 · the spell check at Save ---- */
+    /* ---- 4 · the spell check at Save, on the paper ---- */
     const typed = await page.evaluate(() => {
-      const box = document.getElementById('ce-clausebody');
+      const box = document.querySelector('#pt-nego .rl-inline-box');
       if (!box) return false;
       box.focus();
       const sel = window.getSelection(); const r = document.createRange();
@@ -129,42 +129,31 @@ const press = (page, sel) => page.evaluate(s => { const el = document.querySelec
     check('4a the clause is open for typing', typed);
     if (typed){
       await page.keyboard.type(' Any disputte goes to arbitraton.');
-      await page.evaluate(() => { const h = document.querySelector('#clause-editor .ce-ah-cl'); if (h) h.click(); document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
-      await until(page, () => { const b = document.querySelector('#ce-railfoot [data-ce-act="save"]'); return b && !b.disabled; });
-      await press(page, '#ce-railfoot [data-ce-act="save"]');
-      const listed = await until(page, () => !!document.querySelector('#ce-spell .sp-row'), null, 15000);
+      const SAVE = '#pt-nego .rl-inline-acts [data-rl-inline="save"]';
+      await until(page, s => !!document.querySelector(s), SAVE);
+      await press(page, SAVE);
+      const listed = await until(page, () => !!document.querySelector('#pt-nego .rl-inline-spell .sp-row'), null, 15000);
       check('4b the Save lists the misspelt new words', listed);
-      const sp = await page.evaluate(() => ({
-        words: [...document.querySelectorAll('#ce-spell .sp-w')].map(x => x.textContent),
-        fix: (document.querySelector('#ce-spell [data-sp-fix]') || {}).textContent || '',
-        label: (document.querySelector('#ce-railfoot [data-ce-act="save"]') || {}).textContent || '' }));
+      const sp = await page.evaluate(s => ({
+        words: [...document.querySelectorAll('#pt-nego .rl-inline-spell .sp-w')].map(x => x.textContent),
+        fix: (document.querySelector('#pt-nego .rl-inline-spell [data-sp-fix]') || {}).textContent || '',
+        label: (document.querySelector(s) || {}).textContent || '' }), SAVE);
       check('4c both slips, and only those', sp.words.join(',') === 'disputte,arbitraton', sp.words.join(','));
       check('4d each carries a suggestion', sp.fix === 'dispute', sp.fix);
       check('4e the Save now says it files as written', /Save as written/.test(sp.label), sp.label);
       await page.screenshot({ path: path.join(OUT, '02-spell-list.png') });
-      await press(page, '#ce-spell [data-sp-fix]');
-      await until(page, () => document.querySelectorAll('#ce-spell .sp-row').length === 1);
+      await press(page, '#pt-nego .rl-inline-spell [data-sp-fix]');
+      await until(page, () => document.querySelectorAll('#pt-nego .rl-inline-spell .sp-row').length === 1);
       const after = await page.evaluate(() => ({
-        rows: document.querySelectorAll('#ce-spell .sp-row').length,
-        fixed: /Any dispute goes/.test((document.querySelector('#ce-doc') || {}).textContent || '') }));
+        rows: document.querySelectorAll('#pt-nego .rl-inline-spell .sp-row').length,
+        fixed: /Any dispute goes/.test((document.querySelector('#pt-nego .rl-inline-box') || {}).textContent || '') }));
       check('4f a suggestion goes into the wording and leaves the list', after.rows === 1 && after.fixed, JSON.stringify(after));
-      await press(page, '#ce-railfoot [data-ce-act="save"]');
-      await until(page, () => !document.querySelector('#ce-spell .sp-row'));
-      /* A SAVE ASKS WHY (Young, 29 Sep 2026) — see where-we-are-verify. Here
-         the reason is skipped; the question must have come up. */
-      /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): on the outside look a save on their seat asks as
-         ours does (owner, 8 Nov 2026: "mimic what is in the owner side") — the Notes drawer opens with the change pinned,
-         its way out "Skip" (rlNoteAskAfterFile → portalOpenNotes({pin:true})); the old "Why this change?" pop-up is the
-         old look's */
+      await press(page, SAVE);
+      await until(page, () => !document.querySelector('#pt-nego .rl-inline-box'));
+      /* RE-POINTED 24 Nov 2026 (owner: "Just file and move on") — the save asks nothing */
       const why = await until(page, () => !!document.getElementById('pd-input') || (() => { const n = document.getElementById('pt-notes');
         const pin = n && n.querySelector('[data-rl-np-pin]'); return !!n && n.classList.contains('open') && !!pin && pin.getClientRects().length > 0; })(), null, 4000);
-      /* RE-POINTED 24 Nov 2026 (owner: "Just file and move on") — the save asks nothing */
       check('4h the save asks for no reason — filing never asks for a note', !why);
-      if (await page.$('#pd-cancel')) await press(page, '#pd-cancel');
-      else if (await page.$('#pt-notes [data-rl-np-unpin]')) await press(page, '#pt-notes [data-rl-np-unpin]');
-      await until(page, () => !document.getElementById('pd-input') && !document.querySelector('#pt-notes [data-rl-np-pin]'), null, 2000);
-      await press(page, '#clause-editor [data-ce-act="close"]');
-      await until(page, () => !document.getElementById('clause-editor'));
       const held = await until(page, () => !!document.querySelector('.rl-unsent-go'));
       check('4g "Save as written" filed it, and it is held on their page to send', held);
       await page.screenshot({ path: path.join(OUT, '03-after-save.png') });

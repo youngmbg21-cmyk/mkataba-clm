@@ -194,16 +194,17 @@ const press = (page, sel) => page.evaluate(s => { const el = document.querySelec
   /* ---- 11 · Edit from another tab (Young, 3 Oct 2026: "half the page not
      being what redline page should look like") ---- */
   const edited = await press(page, '#pt-edit');
-  const ed = edited && await until(page, () => !!document.getElementById('ce-clausebody'));
+  /* RE-POINTED 2 Dec 2026 (owner, fix 12): their Edit opens the clause on the paper itself, no editing page */
+  const ed = edited && await until(page, () => !!document.querySelector('#pt-nego .rl-inline-box[contenteditable="true"]'));
   const e11 = await page.evaluate(() => ({ tab: document.getElementById('pw-page').dataset.ptTab,
     whereHidden: (document.getElementById('pt-where-pane') || {}).hidden, inert: !!(document.getElementById('pt-nego') || {}).inert,
     col: (() => { const c = document.getElementById('rl-changes-col'); if (!c) return null; const r = c.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + 80); return !!(at && c.contains(at)); })() }));
-  check('11a Edit pressed on Where we are opens the editor', !!ed, JSON.stringify(e11));
+  check('11a Edit pressed on Where we are opens a clause to type in, on the Redlines paper', !!ed, JSON.stringify(e11));
   check('11b on the Redlines tab, the other tab\'s pane gone and the contract live', e11.tab === 'redlines' && e11.whereHidden === true && !e11.inert, JSON.stringify(e11));
   check('11c with their Redlines column beside it, painted where it stands', e11.col === true, JSON.stringify(e11));
   await page.screenshot({ path: path.join(OUT, '05-edit-from-where.png') });
-  await press(page, '#ce-page [data-ce-act="close"], [data-ce-act="close"]');
-  await until(page, () => !document.getElementById('ce-clausebody'), null, 3000);
+  await page.keyboard.press('Escape');   /* nothing typed: Escape lets the clause go */
+  await until(page, () => !document.querySelector('#pt-nego .rl-inline-box'), null, 3000);
 
   /* ---- 12 · their Notes panel is ours (Young, 3 Oct 2026: "the notes panel
      in counterparty should resemble the owner side") ---- */
@@ -233,32 +234,31 @@ const press = (page, sel) => page.evaluate(s => { const el = document.querySelec
   /* ---- 6 · a reason after Save ---- */
   await press(page, '#pt-tab-redlines');
   const counter = await press(page, '#rl-changes-col .rl-card [data-rl-cp-editor-row]');
-  check('6a a row opens the clause editor', counter);
-  const open = counter && await until(page, () => !!document.getElementById('ce-clausebody'));
+  check('6a a row opens its clause to type in', counter);
+  /* RE-POINTED 2 Dec 2026 (owner, fix 12): on the paper, Save beside the clause */
+  const open = counter && await until(page, () => !!document.querySelector('#pt-nego .rl-inline-box[contenteditable="true"]'));
   if (open){
     await page.evaluate(() => {
-      const box = document.getElementById('ce-clausebody'); box.focus();
+      const box = document.querySelector('#pt-nego .rl-inline-box'); box.focus();
       const sel = window.getSelection(); const r = document.createRange();
       r.selectNodeContents(box); r.collapse(false); sel.removeAllRanges(); sel.addRange(r);
     });
     await page.keyboard.type(' Deliveries are made on working days.');
-    await until(page, () => { const b = document.querySelector('#ce-railfoot [data-ce-act="save"]'); return b && !b.disabled; });
-    await press(page, '#ce-railfoot [data-ce-act="save"]');
+    await until(page, () => !!document.querySelector('#pt-nego [data-rl-inline="save"]'));
+    await press(page, '#pt-nego [data-rl-inline="save"]');
     /* A spell list may stand first; its "Save as written" files. */
     /* RE-POINTED 24 Nov 2026 (owner: "Just file and move on and the notes will be a separate matter"): their save files
        the change and asks nothing — no "Why this change?", no Notes drawer pinned */
     const filed6 = await until(page, () => {
-      const b = document.querySelector('#ce-railfoot [data-ce-act="save"]');
-      if (document.querySelector('#ce-spell .sp-row') && b) b.click();
+      const b = document.querySelector('#pt-nego [data-rl-inline="save"]');
+      if (document.querySelector('#pt-nego .rl-inline-spell .sp-row') && b) b.click();
       try { const raw = localStorage.getItem('hati.negoHeld.harness-token'); const h = raw ? JSON.parse(raw) : null;
         return Object.values((h && h.proposed) || {}).some(x => /working days/.test(String(x.newText || ''))); } catch (_){ return false; }
     }, null, 15000);
     const quiet6 = await page.evaluate(() => !document.getElementById('pd-input') && !document.querySelector('#pt-notes [data-rl-np-pin]')
       && !(document.getElementById('pt-notes') || { classList: { contains: () => false } }).classList.contains('open'));
     check('6b Save files their change and asks no reason (filing never asks for a note)', filed6 && quiet6, JSON.stringify({ filed6, quiet6 }));
-    await press(page, '#clause-editor [data-ce-act="close"]');
-    await until(page, () => !document.getElementById('clause-editor'));
-  } else check('6b Save files their change and asks no reason', false, 'the editor did not open');
+  } else check('6b Save files their change and asks no reason', false, 'the clause did not open to type in');
 
   /* ---- 9 · round two (Young: "implement all", 29 Sep 2026) ---- */
   const turn = await page.evaluate(() => (document.getElementById('pt-turn') || {}).textContent || '');

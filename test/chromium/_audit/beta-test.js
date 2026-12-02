@@ -291,7 +291,9 @@ async function playTask(page, persona, task, errors){
 function reportMd(results, summary, note){
   const L = [];
   L.push('# HaTi beta test — played by Claude', '');
-  L.push(`Run on ${new Date().toISOString().slice(0, 10)}, screen ${VIEW.width}×${VIEW.height}, Jambo answering with real AI.`, '');
+  /* which HaTi was tested, so two runs can be compared (GitHub gives the commit; a local run says so) */
+  const sha = String(process.env.GITHUB_SHA || '').slice(0, 7), ref = String(process.env.GITHUB_REF_NAME || '');
+  L.push(`Run on ${new Date().toISOString().slice(0, 10)}, screen ${VIEW.width}×${VIEW.height}, Jambo answering with real AI${sha ? `, HaTi at ${sha}${ref ? ` (${ref})` : ''}` : ', a local copy of HaTi'}.`, '');
   if (note) L.push('**' + note + '**', '');
   if (summary) L.push('## What to improve first', '', summary, '');
   for (const p of results){

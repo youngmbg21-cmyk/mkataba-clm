@@ -105,7 +105,7 @@ test('5 the L+S panel: faint on the clause, before → after, Apply files throug
 });
 
 test('6 the words, in both books', () => {
-  for (const k of ['ce_say_status', 'ce_say_tag', 'ce_say_n_one', 'ce_say_n_other', 'ce_say_filed', 'ce_say_filed_w', 'ce_say_send', 'ce_say_other', 'ce_say_mine',
+  for (const k of ['ce_say_status', 'ce_say_tag', 'ce_say_n_one', 'ce_say_n_other', 'ce_say_filed', 'ce_say_filed_w', 'ce_say_send', 'ce_say_another', 'ce_say_mine',
     'ce_say_undone', 'say_which', 'say_no_contract', 'say_viewer', 'say_signed', 'say_no_clause', 'say_no_name', 'say_narrow'])
     assert.equal((I18.match(new RegExp('\\n\\s+' + k + ':', 'g')) || []).length, 2, k + ' in both books');
 });

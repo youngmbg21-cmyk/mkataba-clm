@@ -13,7 +13,7 @@
      5  a highlight still offers Edit with Copilot (the full editor);
      6  the Document tab is never edited: a Draft's blanks take no typing;
      7  at 820px Edit clause opens the clause panel instead;
-     8  THEIR page: no pen, a click in their wording opens nothing, their
+     8  THEIR page: no pen, a click in their wording opens that clause to type in (fix 12), their
         Edit at the top is the door;
      9  no page errors.
    AT THE PARENT 2 and 8c fail (a click typed in place) and 3, 4 and 7 fail
@@ -259,7 +259,10 @@ const endOf = (page, sel) => page.evaluate(sel => {
       if (at8) await cp.mouse.click(at8.x, at8.y);
       await cp.waitForTimeout(500);
       const box8 = await cp.evaluate(() => !!document.querySelector('.redline-page .rl-inline-box, .redline-page .rl-paper [contenteditable="true"]'));
-      ok('8c a click in their wording opens nothing to type in', !!at8 && !box8);
+      /* RE-POINTED 2 Dec 2026 (owner, fix 12: the other side types on the paper as in a Word document, Save per clause;
+         reverses "a click in their wording opens nothing"): a press in their wording opens that clause to type in */
+      const box8in = await cp.evaluate(s => !!document.querySelector(s + ' .rl-inline-box[contenteditable="true"]'), sel3);
+      ok('8c a click in their wording opens that clause to type in, on the paper', !!at8 && box8 && box8in);
       const edit8 = await cp.evaluate(() => { const b = document.getElementById('pt-edit'); return b ? b.textContent.trim() : null; });
       ok('8d their Edit at the top is the door', /Edit/.test(edit8 || ''), edit8);
       await cp.screenshot({ path: path.join(OUT, '8-their-page.png') });

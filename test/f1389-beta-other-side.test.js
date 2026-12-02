@@ -98,7 +98,7 @@ describe('f1389 — the empty column says the way in they really have', () => {
     const txt = (p.win.document.querySelector('#pt-nego .rl-cards-empty') || {}).textContent || '';
     assert.ok(txt, 'the empty column is drawn');
     assert.doesNotMatch(txt, /button on any clause/, 'no pencil that is never drawn');
-    assert.match(txt, /Propose a change/);
+    assert.match(txt, /Press in a clause and type/);   /* RE-POINTED 2 Dec 2026: they type on the paper (fix 12) */
   });
 });
 

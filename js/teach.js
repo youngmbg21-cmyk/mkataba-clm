@@ -59,6 +59,9 @@ const TEACH_ON_RE = new RegExp('^(?:' + [
   /* "I'm new", "I am new here", "I'm a new user", "I'm new to HaTi" */
   "(?:i'?m|i am|im) (?:a |quite |totally |brand )?new(?: (?:here|user|member|person|starter|joiner|to hati|to this|to the app|on hati|at this))*",
   "new (?:here|user|to hati)",
+  /* "I'm new. What should I do first today?" — the beta test's first words: the newcomer and the question together
+     are still the first steps, never a folded answer from the brain (owner, 2 Dec 2026) */
+  "(?:i'?m|i am|im) (?:a )?new(?: here| user)? (?:so |and )?(?:what (?:should|do|can|must) i do(?: first)?(?: today| now)?|where (?:do|should|can) i (?:start|begin)|what (?:now|next)|what first|help me)",
   /* "teach me", "show me around", "where do I start" */
   "teach me(?: (?:hati|how hati works|how this works|how to use hati|the ropes|the basics))?",
   "show me (?:around|the ropes|the basics|how hati works|how this works)",
@@ -69,6 +72,7 @@ const TEACH_ON_RE = new RegExp('^(?:' + [
   "i (?:have|'ve) never used (?:hati|this) before|i don'?t know how (?:to use )?(?:hati|this) works?",
   /* svenska */
   "jag är (?:helt )?ny(?: (?:här|användare|på hati|i hati))?",
+  "jag är (?:helt )?ny(?: här)? (?:så |och )?(?:vad (?:ska|bör|kan) jag göra(?: först)?(?: idag| nu)?|var (?:ska|börjar) jag(?: börja)?|vad nu)",
   "ny här|lär mig(?: hati)?|visa mig runt|var börjar jag|hur börjar jag|hur kommer jag igång|min första dag(?: här)?",
 ].join('|') + ')$');
 const TEACH_OFF_RE = new RegExp('^(?:' + [
@@ -264,7 +268,7 @@ function teachWalkSteps(c){ if (!c) return []; const how = Array.isArray(c.how) 
    inside a card that is not open yet outlines the button that opens it */
 const TEACH_FN_DOORS = {
   /* the Contracts page's own Upload first (beta test, 1 Dec 2026: the walk landed on Contracts with nothing to press) */
-  pdDropDoor: ['[data-ctf-upload]', '[data-jb-way="upload"]', '[data-ca-chip="upload"]'],
+  pdDropDoor: ['[data-hb-upload]', '[data-ctf-upload]', '[data-jb-way="upload"]', '[data-ca-chip="upload"]'],
   openNewAgreement: ['[data-hb-draft]', '[data-jb-way="draft"]', '[data-ca-chip="draft"]'],
 };
 function teachMarksOf(c, i){
@@ -445,7 +449,7 @@ const TEACH_HOW_MOVE = / (get to|go to|get back to|komma till|gå till|ta mig ti
    Swedish twins) followed by something to DO in HaTi gets the chapter's own steps — ahead of the door that would just
    open the page ("how do I create a new contract" used to open New agreement with no steps). A lesson about one's
    own data ("walk me through my renewals", walkAsked) and a chart (askRouteOf) are not directions. */
-const TEACH_GUIDE_RE = /^\s*(?:please\s+|can you\s+|could you\s+|would you\s+|kan du\s+)?(?:how (?:do|can|should|would|could|will) (?:i|we|one|you)|how to|how does one|walk (?:me|us) through(?: how(?: to| do i| i)?)?|take (?:me|us) through(?: how to)?|talk (?:me|us) through(?: how to)?|run (?:me|us) through(?: how to)?|show (?:me|us) how(?: to| do i| can i| i can| we)?|guide (?:me|us)(?: through| on| to| in| how to)?|help (?:me|us)(?: to| with)?|teach (?:me|us)(?: how)?(?: to)?|explain how(?: to| do i| i can)?|tell (?:me|us) how(?: to| do i)?|what are the steps (?:to|for)|what(?:'s| is) the way to|steps (?:to|for)|hur (?:gör|kan|ska|skulle) (?:jag|vi|man)|hur \S+ (?:jag|vi|man)|visa (?:mig|oss) hur(?: man| jag)?|guida (?:mig|oss)(?: genom| i)?|hjälp (?:mig|oss)(?: att| med)?|lär (?:mig|oss)(?: hur)?(?: man)?|gå igenom hur(?: man)?|vilka är stegen för att)\b[\s,:]*/i;
+const TEACH_GUIDE_RE = /^\s*(?:please\s+|can you\s+|could you\s+|would you\s+|kan du\s+)?(?:where (?:do|can|should) (?:i|we) (?:find|see|go to|go for|change|set|turn on|turn off|add|get)|where (?:is|are) the (?:button|page|setting|place) (?:to|for)|var (?:hittar|ser|ändrar) (?:jag|vi)|how (?:do|can|should|would|could|will) (?:i|we|one|you)|how to|how does one|walk (?:me|us) through(?: how(?: to| do i| i)?)?|take (?:me|us) through(?: how to)?|talk (?:me|us) through(?: how to)?|run (?:me|us) through(?: how to)?|show (?:me|us) how(?: to| do i| can i| i can| we)?|guide (?:me|us)(?: through| on| to| in| how to)?|help (?:me|us)(?: to| with)?|teach (?:me|us)(?: how)?(?: to)?|explain how(?: to| do i| i can)?|tell (?:me|us) how(?: to| do i)?|what are the steps (?:to|for)|what(?:'s| is) the way to|steps (?:to|for)|hur (?:gör|kan|ska|skulle) (?:jag|vi|man)|hur \S+ (?:jag|vi|man)|visa (?:mig|oss) hur(?: man| jag)?|guida (?:mig|oss)(?: genom| i)?|hjälp (?:mig|oss)(?: att| med)?|lär (?:mig|oss)(?: hur)?(?: man)?|gå igenom hur(?: man)?|vilka är stegen för att)\b[\s,:]*/i;
 const TEACH_GUIDE_NOT = /\b(?:approach|handle|negotiate|respond|reply|argue|push back|liability|indemnit\w*|clause|wording|hantera|bemöta|förhandla|klausul|ansvar)\b|\b[A-Za-z]{2,5}-[A-Za-z0-9]*\d/i;
 function teachGuideOf(q){
   const raw = String(q || '').trim(); if (!raw || raw.length > 200) return null;
@@ -454,6 +458,22 @@ function teachGuideOf(q){
   const m = raw.match(TEACH_GUIDE_RE); if (!m) return null;
   const rest = raw.slice(m[0].length).replace(/[?.!]+$/, '').trim();
   if (rest.length < 3 || TEACH_GUIDE_NOT.test(rest)) return null;
+  /* "where do I see the renewal date of the Milk agreement" asks for a FACT of one contract, not a way around HaTi: a
+     where-question that names a contract, a deal or a party ("of the …", "for …", "agreement", "deal") is the brain's
+     (reviewer, 2 Dec 2026) */
+  if (/^\s*(?:please\s+|can you\s+|could you\s+|would you\s+|kan du\s+)?(?:where|var)\b/i.test(raw)
+    && /\b(?:of|for|in|on) (?:the |our |their |my )?[A-Z0-9]|\b(?:agreement|deal|contract|lease|nda|avtal(?:et)?)\b|\b[A-Z]{2,4}-\w*\d/.test(rest)) return null;
+  /* "where do I change my language?" names a PLACE the navigation reader already knows (a Settings row, a page): the
+     reader lands on it, lit, which is more than a chapter (jambo-map-verify 1b, 2 Dec 2026) */
+  if (/^\s*(?:please\s+|can you\s+|could you\s+|would you\s+|kan du\s+)?(?:where|var)\b/i.test(raw) && typeof navNorm === 'function'){
+    try {
+      const t = navNorm(raw);
+      for (const f of ['navReadPage', 'navReadPlace', 'navReadSettings', 'navReadStTitle']){
+        const r = typeof window !== 'undefined' && typeof window[f] === 'function' ? window[f](raw, t) : null;
+        if (r && r.kind === 'go') return null;
+      }
+    } catch (_){ /* the reader stays silent: the chapter answers */ }
+  }
   if (typeof hbkFind !== 'function') return null;
   const lang = _thLang(), other = lang === 'sv' ? 'en' : 'sv';
   const hit = hbkFind(rest, lang) || hbkFind(raw, lang) || hbkFind(rest, other) || hbkFind(raw, other);
@@ -520,7 +540,7 @@ function teachDoneTurn(k){
 function teachPush(turn){
   if (!turn || typeof window === 'undefined') return false;
   const A = window.ai; if (!A || !Array.isArray(A.history)) return false;
-  const m = Object.assign({ role: 'assistant', host: 'ai', text: turn.html, read: turn.read || _thRead() }, turn.choices && turn.choices.length ? { choices: turn.choices } : {}, turn.walk ? { walk: turn.walk } : {});
+  const m = Object.assign({ role: 'assistant', host: 'ai', text: turn.html, read: turn.read || _thRead() }, turn.choices && turn.choices.length ? { choices: turn.choices } : {}, turn.walk ? { walk: turn.walk } : {}, turn.ask ? { teachHello: true } : {});
   /* ONE CARD A WALK: the next step of the same walk takes the place of the walk's card while that card is still the
      newest thing said; once anything else has been said after it, the walk goes on below, in the order it happened */
   const last = A.history[A.history.length - 1];

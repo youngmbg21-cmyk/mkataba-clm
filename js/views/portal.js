@@ -2104,6 +2104,9 @@ function portalOpenEditor(){
   /* EDIT OPENS THE CLAUSE THE READER IS ON (beta test, 1 Dec 2026: Erik pressed Edit to answer the liability clause and
      always landed on clause 1). The clause last pointed at, pressed or highlighted (portalReaderClauseSet), else the first
      clause in view, else the first clause. */
+  /* AND THE MENU IT WAS PRESSED IN CLOSES (beta run 4, 2 Dec 2026: Erik pressed More → Edit and the menu stayed open
+     over the paper, so he thought Edit had done nothing). */
+  const pop=document.getElementById('pol-pop'); if(pop && !pop.hidden){ pop.hidden=true; const m=document.getElementById('pol-more'); if(m) m.setAttribute('aria-expanded','false'); }
   const id=portalReaderClause(host);
   if(!id) return false;
   return host._rlOpenEditor(id, { typing:false });
@@ -2118,8 +2121,13 @@ function portalReaderClause(host){
   const all=[...host.querySelectorAll('#rl-doc [data-clause]:not([data-clause="front"])')];
   const sc=host.querySelector('#nego-scroll-work') || host;
   const top=sc.getBoundingClientRect ? sc.getBoundingClientRect().top : 0;
-  const inView=all.find(el=>{ const r=el.getBoundingClientRect(); return r.bottom>top+8 && r.height>0; });
-  const el=inView || all[0];
+  /* THE CLAUSE MOST IN VIEW, not the first one touching the top (beta run 4, 2 Dec 2026: Erik scrolled to Liability and
+     Edit opened Payment, whose last line still showed at the top). */
+  const r0=sc.getBoundingClientRect ? sc.getBoundingClientRect() : { top:0, bottom:(window.innerHeight||0) };
+  const bot=Math.min(r0.bottom||0, window.innerHeight||r0.bottom||0) || r0.bottom;
+  let el=null, best=0;
+  for(const e of all){ const r=e.getBoundingClientRect(); const seen=Math.min(r.bottom, bot)-Math.max(r.top, top); if(seen>best+0.5){ best=seen; el=e; } }
+  el=el || all[0];
   return el ? el.getAttribute('data-clause') : '';
 }
 /* Delegated once: the header is repainted by every verb-slot refill. */
@@ -2836,6 +2844,9 @@ function wirePortalNego(c, p){
     noAi:true,
     /* No pencil on the paper: the wording is typed in only after Edit. */
     noPaperPencil:true,
+    /* THEY TYPE ON THE PAPER (owner, 2 Dec 2026, fix 12): a press in a clause, Edit, Propose a change and Counter open
+       that clause for typing in place; Save or Discard before another (rlInlineOpen) */
+    inlineEdit:true,
     /* No Copilot on this page. A highlight inside ONE clause makes it the reader's clause and puts the Propose door
        beside it (beta test, 1 Dec 2026: selecting the liability clause's words did nothing at all). */
     selMenu(ctx){ if(!ctx || ctx.spans || !ctx.clauseId) return; portalReaderClauseSet(ctx.clauseId);
@@ -3123,6 +3134,7 @@ function portalSignature(d){
 /* Is the reader in the middle of something a repaint would destroy? */
 function portalBusy(){
   try{
+    if(typeof window.rlInlineDirty==='function' && rlInlineDirty()) return true;   // a clause typed on the paper, not saved
     if(Object.keys(PORTAL_CLAUSE_EDITS).length) return true;      // clauses rewritten, not sent
     if(Object.keys(PORTAL_NEGO_DECISIONS).length
       || Object.keys(PORTAL_NEGO_PROPOSED).length
@@ -5423,6 +5435,10 @@ if (typeof document !== 'undefined' && !document._polWired){
         if (ext && window.rlNpSetRoom) rlNpSetRoom(ext.key); } catch (_){}
       if (typeof portalPanelTab === 'function') portalPanelTab('notes'); else portalOpenNotes({});
       return; }
+    /* SAVE BEFORE YOU MOVE ON: a clause still being typed in holds Send back's panel too (the send itself is held in
+       portalRespond, the one gate) */
+    if (t.closest('#pol-send, #pol-send-go') && typeof window.rlInlineDirty === 'function' && rlInlineDirty()){ ev.preventDefault();
+      if (typeof toast === 'function') toast(i18t('ng_inline_finish_first'), 'warn'); return; }
     if (t.closest('#pol-send[aria-disabled="true"]')){ ev.preventDefault();
       const left = _polCtx ? portalOutAsks(_polCtx.c).filter(x => !portalOutDecided(x)) : [];
       if (left.length){ if (portalOutFace() !== 'red'){ _polFace = 'red'; portalOutPaint(_polCtx.c, _polCtx.p); } portalGoToChange(left[0].id); }
@@ -6198,6 +6214,8 @@ function portalErrText(e, fallback, kept){
   return m || fallback || i18t('po_something_went_wrong');
 }
 async function portalRespond(p, action, extra){
+  /* SAVE BEFORE YOU MOVE ON, AT THE ONE SEND (reviewer, 2 Dec 2026): every way to send back passes here */
+  if(typeof window.rlInlineDirty==='function' && rlInlineDirty()){ if(typeof toast==='function') toast(i18t('ng_inline_finish_first'),'warn'); return; }
   /* THE SAME REFUSAL THE SERVER MAKES, one layer earlier — the wall is on the
      server (POST /api/shares/:token/respond), and this is here so a reader who
      somehow reaches a signing control on a review link is told why in words

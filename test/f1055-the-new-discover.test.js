@@ -75,7 +75,8 @@ test('f1055 (3) the read goes where New read chose, says where and how many, and
 });
 
 test('f1055 (4) the Board\'s door: Discover in Jambo\'s green with his spark, between Explorer and Draft agreement', () => {
-  assert.match(HB, /\$\{hbExplorerBtnHtml\(\)\}\$\{hbDiscoverBtnHtml\(\)\}\$\{hbDraftBtnHtml\(\)\}/);
+  /* RE-POINTED 2 Dec 2026: Upload agreement between Discover and Draft agreement (owner's pick, beta fix 4) */
+  assert.match(HB, /\$\{hbExplorerBtnHtml\(\)\}\$\{hbDiscoverBtnHtml\(\)\}\$\{hbUploadBtnHtml\(\)\}\$\{hbDraftBtnHtml\(\)\}/);
   assert.match(fnBody(HB, 'hbDiscoverBtnHtml'), /class="hb-btn is-sm hb-discover-go" data-hb-discover[\s\S]*icon\('sparkle'/);
   assert.match(HB, /on\('\[data-hb-discover\]'\)\)\{ discoverOpen\(\); return; \}/);
   /* RE-POINTED 1 Dec 2026 (owner: "discover should be the lighter green and draft should be the solid green") */

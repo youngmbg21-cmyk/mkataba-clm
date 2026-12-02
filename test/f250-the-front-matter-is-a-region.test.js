@@ -242,7 +242,9 @@ describe('f250 (8) — one control, the pencil every clause already has', () => 
     assert.ok(!/class="rl-cp-pill"/.test(head), 'no pen on the region either');
     assert.match(head, /data-nego-working="front"/, 'the region is a door like every clause');
     const SRCN = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/views/negotiation.js'), 'utf8');
-    assert.match(SRCN, /rl-paper-head'\)[^\n]*\n\s*if \(typeof host\._rlOpenEditor === 'function'\) host\._rlOpenEditor\(clauseId\)/, 'a click in it opens the editor on it');
+/* RE-POINTED 2 Dec 2026 (owner's pick, beta fix 12: their seat types on the paper; ours still does not) */ 
+    assert.match(SRCN, /rl-paper-head'\)[^\n]*return 'editor';/, 'the region is never typed in place');
+    assert.match(SRCN, /rlInlineOpen\(host, section, ev\) === 'editor' && typeof host\._rlOpenEditor === 'function'\) host\._rlOpenEditor\(/, 'a click in it opens the editor on it');
     assert.ok(sink.some(x => /data-rl-cp-for="front"/.test(x)),
       'with a body waiting for it in the panel');
   });

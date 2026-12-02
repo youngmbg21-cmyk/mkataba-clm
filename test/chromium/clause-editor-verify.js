@@ -1121,16 +1121,18 @@ const dismissNote = async pg => {
     b.click(); return { none: false };
   });
   await pause(500);
-  const edOpen = await p.evaluate(() => { const ed = document.getElementById('clause-editor');
-    return !!ed && ed.classList.contains('is-theirs') && !!document.querySelector('#share-root #rl-changes-col'); });
+  /* RE-POINTED 2 Dec 2026 (owner, fix 12): their Edit opens the clause ON THE PAPER, beside their Redlines column; no
+     editing page opens over it */
+  const edOpen = await p.evaluate(() => !document.getElementById('clause-editor')
+    && !!document.querySelector('#share-root #pt-nego .rl-paper .rl-inline-box[contenteditable="true"]') && !!document.querySelector('#share-root #rl-changes-col'));
   await p.keyboard.press('Escape');
   await answerLeave(p);
   await pause(400);
-  const back = await p.evaluate(() => ({ ed: !!document.getElementById('clause-editor'),
+  const back = await p.evaluate(() => ({ ed: !!document.getElementById('clause-editor') || !!document.querySelector('#share-root .rl-inline-box'),
     head: !document.body.classList.contains('pw-editing') }));
-  ck('11f their Edit button opens the editor beside their Redlines column',
+  ck('11f their Edit button opens the clause on the paper, beside their Redlines column',
      !theirPanel.none && edOpen, `button ${!theirPanel.none}, editor ${edOpen}`);
-  ck('11g Escape closes the editor and gives their header back',
+  ck('11g Escape lets the untouched clause go, and their header stands',
      !back.ed && back.head, `editor ${back.ed}, header back ${back.head}`);
   /* The clause panel this stage carried in from section 10 is shut as the old
      11g's second Escape shut it, so section 12 starts where it always did. */

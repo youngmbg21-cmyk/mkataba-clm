@@ -3,7 +3,7 @@
    Behind the company's own setting "new look for people outside" (outsideLookOn).
      1 · Redlines: our cards stand in the right-hand panel under Redlines · Where we are · Notes; one road of four stops
      2 · a card, its note beside the paper and its clause are lit together, pressed from either
-     3 · Counter opens our clause page with our trail (no Jambo); Save opens our Notes drawer on the change, two rooms
+     3 · Counter opens their clause on the paper (fix 12, 2 Dec 2026), no Jambo; Save asks nothing; their Notes has two rooms
          (their team · us) and the pin's room switch; no change code (CHG-…) reaches their screen
      4 · their team's note travels on the link and is served only to their party's links: never to our seat nor the
          waiting count
@@ -95,15 +95,24 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
 
   /* 3 */
   try {
+    /* RE-POINTED 2 Dec 2026 (owner, fix 12: "land on the page and edit just like on a word document … press save"):
+       their Counter opens the clause ON THE PAPER, no clause page and so no trail; Save beside it files it */
     await p.evaluate(() => { const b = [...document.querySelectorAll('.pol-note [data-pol-act="counter"]')][1]; if (b) b.click(); });
-    const up = await until(p, () => !!document.querySelector('#ce-rowhead:not([hidden])'), null, 10000);
-    const trail = up ? await p.evaluate(() => document.querySelector('#ce-rowhead').textContent.replace(/\s+/g, ' ').trim()) : '';
+    const BOX = '#pt-nego .rl-paper .rl-inline-box[contenteditable="true"]';
+    const up = await until(p, s => !!document.querySelector(s), BOX, 10000);
+    const trail = up ? await p.evaluate(s => { const sec = document.querySelector(s).closest('[data-nego-working]');
+      return { page: !!document.getElementById('clause-editor'), jambo: /Jambo/.test(sec ? sec.textContent : '') }; }, BOX) : null;
     /* 9a · the clause's name is shown, not typed, on their seat (they may not rename our clause); the words go in the wording */
-    const headTyped = await p.evaluate(() => { const h = document.getElementById('ce-clausehead'); return !!(h && h.isContentEditable); });
-    const box = await p.$('[contenteditable="true"]');
-    const boxId = box ? await box.evaluate(e => e.id) : null;
+    const headTyped = await p.evaluate(s => { const sec = document.querySelector(s) && document.querySelector(s).closest('[data-nego-working]');
+      const h = sec && sec.querySelector('.rl-clause-h'); return !!(h && h.isContentEditable); }, BOX);
+    const box = await p.$(BOX);
+    const boxId = box ? 'inline' : null;
     if (box){ await box.click(); await p.keyboard.press('Control+End'); await p.keyboard.type(' Seven months is our limit.'); }
-    await p.click('#ce-railfoot button.p').catch(() => {});
+    /* Save beside the clause; a spell list may stand first, and its "Save as written" files */
+    for (let i = 0; i < 3 && await p.$(BOX); i++){
+      await p.click('#pt-nego [data-rl-inline="save"]').catch(() => {});
+      await until(p, s => !document.querySelector(s) || !!document.querySelector('#pt-nego .rl-inline-spell .sp-row'), BOX, 5000);
+    }
     /* RE-POINTED 24 Nov 2026 (owner: "Just file and move on"): Save files and asks nothing — no drawer pinned; their
        team's notes are opened from their own Notes, as any time */
     await p.waitForTimeout(1500);
@@ -113,10 +122,10 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
     const D = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pt-notes :is(.rl-np-tab, .rl-np-room)')].map(t => t.textContent.replace(/\s+/g, ' ').trim()),
       pinRooms: [...document.querySelectorAll('#pt-notes [data-rl-np-pin-room]')].map(b => b.textContent.trim()),
       codes: /\bCHG-\d+/.test((document.getElementById('pt-notes') || {}).innerText + ' ' + (document.getElementById('toast-root') || {}).innerText) }));
-    check('3 · Counter opens our clause page with our trail and no Jambo; Save asks nothing, and their Notes has two rooms; no change code',
+    check('3 · Counter opens their clause on the paper, no clause page and no Jambo; Save asks nothing, and their Notes has two rooms; no change code',
       /* RE-POINTED 22 Nov 2026 (P-44 review, as drawn: the rooms read "With Highland · Your team", the other side's first;
          since 1 Dec 2026 the drawer lands in the room shared with us; 4 below chooses their team's room first) */
-      up && /Redlines/.test(trail) && !/Jambo/.test(trail) && open && D.tabs.length === 2 && D.tabs.some(t => /your team/i.test(t)) && !D.codes, { trail, D });
+      up && !!trail && !trail.page && !trail.jambo && open && D.tabs.length === 2 && D.tabs.some(t => /your team/i.test(t)) && !D.codes, { trail, D });
     /* 4 · their team's note — RE-POINTED 1 Dec 2026 (beta test: their first note had gone to their own team, never to
        us): the drawer now lands in the room shared with us, so a note for their team is written after choosing
        "Your team only" */
@@ -129,12 +138,11 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
     const waiting = await us.evaluate(async () => { const r = await api('messages/waiting'); return (r.items || []).length; });
     check('4 · their team\'s note travels on their link, and never reaches our seat or the waiting count',
       mine.some(x => /^their-team:Sofia/.test(x)) && !ours.some(x => /Sofia/.test(x)) && waiting === 0, { mine, ours, waiting });
-    await p.evaluate(() => { try { portalNotesClose(); } catch (_){} const b = document.querySelector('#ce-rowhead .ce-rowback'); if (b) b.click(); });
-    await until(p, () => !document.querySelector('#ce-rowhead:not([hidden])'), null, 8000);
+    await p.evaluate(() => { try { portalNotesClose(); } catch (_){} });
     await until(p, () => /Seven months is our limit/.test(document.body.innerText), null, 8000);
     const paper = await p.evaluate(() => ({ fmt: [...document.querySelectorAll('.nego-note.fmt')].filter(e => e.offsetParent).length, words: /Seven months is our limit/.test(document.body.innerText) }));
-    check('9a · their clause page: the name is shown, not a box; what they type lands in the wording, never "Formatting only"',
-      !headTyped && boxId === 'ce-clausebody' && paper.words && paper.fmt === 0, { headTyped, boxId, paper });
+    check('9a · their clause on the paper: the name is shown, not a box; what they type lands in the wording, never "Formatting only"',
+      !headTyped && boxId === 'inline' && paper.words && paper.fmt === 0, { headTyped, boxId, paper });
   } catch (e) { check('3/4', false, String(e).slice(0, 200)); }
 
   /* 5 */

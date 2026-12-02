@@ -8,14 +8,9 @@
 
      1  their landing: Edit at the top, no pencil on the paper, the column's
         rows keep their buttons;
-     2  Edit opens the editor on their page: the Redlines column stays beside
-        it, the foot (Discard / Save) is pinned under the column, the header
-        stands down, the wall line stays in view;
-     3  the save symbol: hidden until typing, then a drawn disk with no word,
-        its hover "Save · Ctrl+S"; Ctrl+S files it and a tick shows, then goes;
-     4  a column press with unfiled typing asks "Leave this clause?"; leaving
-        drops only the unfiled words and the press goes through;
-     5  Exit gives their header back;
+     2–5  (re-pointed 2 Dec 2026, fix 12) Edit opens the clause on the paper;
+        Discard · Save come with typing; HaTi's underline = the Save's list;
+        Ctrl+S files; another clause waits until this one is saved or discarded;
      6  OUR seat: the same symbol, Ctrl+S and tick;
      and, on both seats, Save and Discard are live while the caret is still in
      the words (3a2, 6a2), a misspelt defined term is caught (6e), and a
@@ -215,198 +210,73 @@ const symbol = page => page.evaluate(() => {
   check('1c their rows keep every button — Accept, Reject, Counter, Edit — and offer no Ladder',
     ['Accept', 'Reject', 'Counter', 'Edit'].every(v => land.verbs.includes(v)) && !land.verbs.includes('Ladder'), [...new Set(land.verbs)].join(','));
 
-  /* ---- 2 · Edit opens the editing page beside the column ---- */
+  /* ---- 2–5 · THEIR SEAT TYPES ON THE PAPER ----
+     RE-POINTED 2 Dec 2026 (owner, fix 12: "land on the page and edit just like on a word document but in order to move
+     on from each clause, you have to press save"; reverses 28 Sep's editing page on their side). Edit opens the clause
+     in front of them ON THE PAPER; Save · Discard come with the first keystroke; HaTi's red underline and the Save's
+     list are the same words; Ctrl+S files; another clause waits until this one is saved or discarded; the head never
+     stands down, since no page opens over it. */
+  const BOX = '#pt-nego .rl-paper .rl-inline-box[contenteditable="true"]';
+  if (await page.$('#pol-more')) { await page.click('#pol-more'); await pause(200); }
   if (!(await press(page, '#pt-edit'))) check('2 the Edit button can be pressed', false, 'missing');
-  const opened = await until(page, () => { const e = document.getElementById('clause-editor'); return !!e && e.classList.contains('is-theirs'); });
-  if (!opened){
-    check('2 Edit opens the editing page on their page', false, 'no editor');
-    await browser.close(); srv.close();
-    console.log(`\n${results.filter(r => r.pass).length} of ${results.length} passed`);
-    process.exit(1);
-  }
-  await pause(300);
-  const ed = await page.evaluate(() => {
-    const pg = document.getElementById('clause-editor');
-    const side = document.querySelector('#pt-nego #rl-side');
-    const rail = pg && pg.querySelector('.ce-rail');
-    const wall = document.querySelector('#pt-nego #rl-banner');
-    const r = pg.getBoundingClientRect(), s = side.getBoundingClientRect(), f = rail.getBoundingClientRect();
-    const w = wall && wall.getBoundingClientRect();
-    const at = (x, y) => document.elementFromPoint(x, y);
-    const colSeen = side.contains(at(s.left + s.width / 2, s.top + 30));
-    const footBtns = [...rail.querySelectorAll('.ce-railfoot button')].map(b => b.textContent.trim());
-    const typing = pg.querySelector('.ce-typing');
-    return { theirs: pg.classList.contains('is-theirs'), right: Math.round(r.right), colLeft: Math.round(s.left), colSeen,
-      footUnder: Math.abs(f.left - s.left) < 2 && Math.abs(f.width - s.width) < 2 && f.bottom <= s.bottom + 1 && f.top > s.top,
-      footBtns, head: getComputedStyle(document.querySelector('.pw-id')).display,
-      wall: !!w && w.height > 0 && w.bottom <= r.top, typing: !!typing,
-      symbolShown: [...pg.querySelectorAll('.rl-cp-pill-save')].some(b => getComputedStyle(b).visibility !== 'hidden'),
-      /* A PAINTED ring: style none/hidden draws nothing whatever width the
-         browser reports — CI's Chromium reports the declared width (30 Sep 2026). */
-      ring: [...pg.querySelectorAll('#ce-doc .rl-clause')].some(c => { const cs = getComputedStyle(c);
-        return cs.outlineStyle !== 'none' && cs.outlineStyle !== 'hidden' && parseFloat(cs.outlineWidth) > 0; }) };
-  });
+  const opened = await until(page, s => !!document.querySelector(s), BOX, 5000);
+  const ed = await page.evaluate(s => ({ page: !!document.getElementById('clause-editor'),
+    pop: !((document.getElementById('pol-pop') || { hidden: true }).hidden),
+    acts: !!document.querySelector('#pt-nego .rl-inline-acts'),
+    head: getComputedStyle(document.querySelector('.pw-id') || document.body).display,
+    inPaper: !!(document.querySelector(s) && document.querySelector(s).closest('[data-nego-working]')) }), BOX);
   await page.screenshot({ path: path.join(OUT, '02-editing.png') });
-  check('2a the editor opens on their page and stops short of their Redlines column',
-    ed.theirs && ed.right <= ed.colLeft && ed.colSeen, JSON.stringify({ right: ed.right, col: ed.colLeft, seen: ed.colSeen }));
-  /* RE-POINTED 5 Oct 2026: the foot's words are "Discard" and "File"/"Save" (one row of feet) */
-  /* RE-POINTED 11 Oct 2026: the foot's Discard retired with the one-panel
-     change (10 Oct); Save (or File) is the foot's act, under the column. */
-  check('2b Save sits under the column, and the retired Discard is not on the foot', ed.footUnder
-    && !ed.footBtns.includes('Discard') && ed.footBtns.some(t => /^(Save|File)/.test(t)), ed.footBtns.join(','));
-  /* REVERSED 29 Sep 2026 (Young said yes): the "Your table" strip is gone on
-       the ordinary live link; its promise rides the Send all hover and heads
-       the check before Send. What is measured now is that it is NOT there. */
-  check('2c their header stands down, and no strip stands above the page', ed.head === 'none' && !ed.wall,
-    JSON.stringify({ head: ed.head, wall: ed.wall }));
-  /* A clause with no marks opens ready to type (the editor's arrival rule,
-     "nothing to hide"); what the owner asked is that it LOOKS clean. */
-  check('2d a clean page: no outline round a clause, no save symbol showing', !ed.ring && !ed.symbolShown,
-    JSON.stringify({ ring: ed.ring, symbol: ed.symbolShown }));
+  check('2a Edit opens a clause to type in, on the paper, and no editing page', opened && ed.inPaper && !ed.page, JSON.stringify(ed));
+  check('2b More closes behind it, and nothing to save shows before typing', !ed.pop && !ed.acts, JSON.stringify(ed));
+  check('2c their head stays', ed.head !== 'none', ed.head);
+  /* the caret at the clause's end, then real keys */
+  const focus = () => page.evaluate(s => { const b = document.querySelector(s); if (!b) return false; b.focus();
+    const r = document.createRange(); r.selectNodeContents(b); r.collapse(false); const g = getSelection(); g.removeAllRanges(); g.addRange(r); return true; }, BOX);
+  if (opened){
+    await focus();
+    await page.keyboard.type(' Paid promptly.');
+    const acts = await until(page, () => !!document.querySelector('#pt-nego .rl-inline-acts [data-rl-inline="save"]'), null, 3000);
+    const btns = await page.evaluate(() => [...document.querySelectorAll('#pt-nego .rl-inline-acts button')].map(b => b.textContent.trim()));
+    check('3a the first keystroke brings Discard · Save beside the clause', acts && btns.includes('Discard') && btns.some(t => /^Save/.test(t)), btns.join(','));
+    await pause(600);   /* an ABSENCE cannot be waited for: one underline beat (SPELL_UNDERLINE_MS) and a little */
+    const clean = await page.evaluate(() => { const h = CSS.highlights && CSS.highlights.get('hati-spell'); return h ? h.size : 0; });
+    check('3b correctly spelt words carry no underline', clean === 0, clean);
+    await page.keyboard.type(' The Provdier recieves.');
+    const ul = await until(page, () => { const h = CSS.highlights && CSS.highlights.get('hati-spell'); return !!h && h.size >= 2; }, null, 6000);
+    const ulw = await page.evaluate(s => { const h = CSS.highlights && CSS.highlights.get('hati-spell'); const b = document.querySelector(s);
+      return { words: h ? [...h].map(r => r.toString()) : [], native: b ? b.spellcheck : null }; }, BOX);
+    check('3c misspelt words carry HaTi\'s red underline, not the browser\'s', ul && ulw.words.join(',') === 'Provdier,recieves' && ulw.native === false, JSON.stringify(ulw));
+    await page.keyboard.press('Control+s');
+    const listed = await until(page, () => /Provdier/.test((document.querySelector('#pt-nego .rl-inline-spell') || {}).textContent || ''), null, 8000);
+    const sp = await page.evaluate(() => ({ list: ((document.querySelector('#pt-nego .rl-inline-spell') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+      save: ((document.querySelector('#pt-nego [data-rl-inline="save"]') || {}).textContent || '').trim() }));
+    check('3d Ctrl+S lists the same words, the term as a suggestion, and files nothing yet', listed && /Provider/.test(sp.list) && /as written/i.test(sp.save), JSON.stringify(sp));
+    await press(page, '#pt-nego [data-rl-inline="save"]');
+    const filed = await until(page, s => !document.querySelector(s), BOX, 6000);
+    const after = await page.evaluate(() => ({ filed: /Paid promptly/.test(JSON.stringify((window.CONTRACT && window.CONTRACT.changes) || []))
+      || /Paid promptly/.test((document.getElementById('rl-changes-col') || {}).textContent || ''),
+      ul: !!(CSS.highlights && CSS.highlights.has('hati-spell')) }));
+    check('3e Save as written files it, the box closes, the underline goes', filed && after.filed && !after.ul, JSON.stringify({ filed, ...after }));
 
-  /* ---- 3 · the symbol on their seat ---- */
-  const inTheirs = await clickInto(page, /Late payments/);
-  const rest = await symbol(page);
-  check('3a the symbol is out of sight before anything is typed', inTheirs && !!rest && rest.vis === 'hidden', JSON.stringify(rest));
-  await page.keyboard.type(' Paid promptly.');
-  await until(page, () => document.getElementById('clause-editor').classList.contains('ce-typed'), null, 2000);
-  const theirFoot = await footNow(page);
-  check('3a2 their seat: while the caret is still in the words, Save under the column is live',
-    theirFoot.focused && theirFoot.save === false && theirFoot.discard === null, JSON.stringify(theirFoot));
-  const cleanUl = await underlined(page);
-  check('3a3 their seat: correctly spelt words carry no underline', cleanUl.words.length === 0 && cleanUl.native === false, JSON.stringify(cleanUl));
-  const typed = await symbol(page);
-  check('3b once typed it shows: a drawn disk, no word, "Save · Ctrl+S" on the hover',
-    !!typed && typed.vis === 'visible' && typed.svg && typed.word === '' && typed.tip === 'Save · Ctrl+S', JSON.stringify(typed));
-  if (typed){ await page.mouse.move(typed.x, typed.y); await pause(250); }
-  const tipPainted = await page.evaluate(() => { const b = document.querySelector('#clause-editor .rl-cp-pill-save');
-    return b ? getComputedStyle(b, '::after').content : ''; });
-  check('3c the hover paints the words', /Save · Ctrl\+S/.test(tipPainted), tipPainted);
-  await page.screenshot({ path: path.join(OUT, '03-symbol-hover.png') });
-  await page.keyboard.press('Control+s');
-  const tick = await until(page, () => !!document.querySelector('#clause-editor .ce-saved-tick'), null, 3000);
-  /* A SAVE ASKS WHY (Young, 29 Sep 2026); skipped here — see where-we-are-verify. */
-  /* RE-POINTED 10 Oct 2026 (the sixteen red after the pop-ups, item 16): on
-     GitHub's slower runner this question arrived after the 3 s the wait gave
-     it, so section 4's typing went into ITS box, never the clause's — and with
-     nothing unfiled there is rightly nothing to ask. A save on their seat
-     always asks why, so the wait asks for that state, bounded and longer. */
-  if (await until(page, () => !!document.getElementById('pd-input'), null, 10000)){
-    await press(page, '#pd-cancel');
-    await until(page, () => !document.getElementById('pd-input'), null, 4000);
+    /* ---- 4 · another clause waits until this one is saved or discarded ---- */
+    const ids = await page.evaluate(() => [...document.querySelectorAll('#pt-nego .rl-paper [data-nego-working]')].map(x => x.getAttribute('data-nego-working')).filter(x => x !== 'front'));
+    await page.evaluate(id => document.getElementById('pt-nego')._rlOpenEditor(id), ids[0]);
+    const one = await until(page, s => !!document.querySelector(s), BOX, 4000);
+    if (one){ await focus(); await page.keyboard.type(' Always.'); }
+    /* the message is read where it is said (toast), not from the page's text: this harness draws no toast root */
+    await page.evaluate(() => { window.__toasts = []; const t = window.toast; window.toast = function(m, k, o){ window.__toasts.push(String(m)); return t && t.apply(this, arguments); }; });
+    await page.evaluate(id => document.getElementById('pt-nego')._rlOpenEditor(id), ids[ids.length - 1]);
+    await until(page, () => (window.__toasts || []).some(m => /Save or discard/i.test(m)), null, 3000);
+    const held = await page.evaluate(([a, b]) => ({ first: !!document.querySelector(`#pt-nego [data-nego-working="${a}"] .rl-inline-box`),
+      second: !!document.querySelector(`#pt-nego [data-nego-working="${b}"] .rl-inline-box`),
+      said: (window.__toasts || []).some(m => /Save or discard/i.test(m)) }), [ids[0], ids[ids.length - 1]]);
+    await page.screenshot({ path: path.join(OUT, '05-save-first.png') });
+    check('4a with words typed, another clause does not open, and it says why', one && held.first && !held.second && held.said, JSON.stringify(held));
+    await press(page, '#pt-nego [data-rl-inline="discard"]');
+    const gone = await until(page, s => !document.querySelector(s), BOX, 3000);
+    const kept = await page.evaluate(() => /Always\./.test((document.querySelector('#pt-nego .rl-paper') || {}).textContent || ''));
+    check('4b Discard drops the words and lets go', gone && !kept, JSON.stringify({ gone, kept }));
   }
-  await page.screenshot({ path: path.join(OUT, '04-saved-tick.png') });
-  const saved = await page.evaluate(() => ({ dirty: clauseEditorDirty(),
-    typed: document.getElementById('clause-editor').classList.contains('ce-typed'),
-    words: /Paid promptly/.test(document.getElementById('ce-doc').textContent) }));
-  check('3d Ctrl+S files it, the tick shows, the symbol goes', tick && !saved.dirty && !saved.typed && saved.words,
-    JSON.stringify({ tick, ...saved }));
-
-  /* ---- 4 · a column press with unfiled typing asks ---- */
-  /* SLOW-RUNNER WAITS (10 Oct 2026, "get main to green"): on GitHub's runner
-     this section's press went through WITHOUT the question while 4b found the
-     typed words gone — the shape of the 3d save still settling (its tick, its
-     "Why this change?", its repaint) after the typing began, so the repaint
-     took the words and there was rightly nothing unfiled to ask about. Each
-     wait below asks for the STATE it needs, bounded; none is a fixed pause. */
-  await until(page, () => !document.getElementById('pd-input') && !document.getElementById('confirm-overlay')
-    && !document.querySelector('#clause-editor .ce-saved-tick'), null, 10000);
-  /* …and the typed words really STAY in the clause's box, counted as unfiled.
-     MEASURED on GitHub's runner, 10 Oct 2026: the caret was in the box
-     (focus "ce-clausebody") yet the words were gone and nothing was unfiled —
-     a late repaint after the 3d save replaced the box after the keys landed.
-     So the stage clicks in and types again until the words hold, bounded at
-     three tries; a retry is SAID, because a repaint that wipes typing is
-     worth a person's eye (BUGLOG, "noticed, not fixed", 10 Oct 2026). */
-  /* WHO TOOK THE TYPING (26 Oct 2026, flag C of the flow report): from here
-     on, every DOM write is followed by one question — is the clause's box a
-     different element, or has it lost the words just typed? — and the answer
-     is kept with the code that did it. Measured locally (normal speed, six
-     times slower, a slow word list, typing during the save) nothing wipes the
-     words; if GitHub's runner ever does, the stage check below prints WHICH
-     code rebuilt the box instead of only saying that the words are gone. */
-  await page.evaluate(() => {
-    window.__boxLog = []; window.__boxT0 = performance.now();
-    window.__boxNow = document.getElementById('ce-clausebody');
-    window.__boxText = window.__boxNow ? window.__boxNow.textContent : '';
-    const look = how => {
-      const b = document.getElementById('ce-clausebody'), t = b ? b.textContent : '';
-      const lost = /Always\./.test(window.__boxText) && !/Always\./.test(t);
-      if (b !== window.__boxNow || lost) window.__boxLog.push({ t: Math.round(performance.now() - window.__boxT0), how,
-        rebuilt: b !== window.__boxNow, lost,
-        by: String(new Error().stack).split('\n').slice(3, 8).map(s => s.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ') });
-      window.__boxNow = b; window.__boxText = t;
-    };
-    const wrap = (proto, name) => { const f = proto[name]; proto[name] = function(){ const r = f.apply(this, arguments); look(name); return r; }; };
-    const wrapSet = (proto, name) => { const d = Object.getOwnPropertyDescriptor(proto, name);
-      Object.defineProperty(proto, name, { ...d, set(v){ d.set.call(this, v); look(name); } }); };
-    wrapSet(Element.prototype, 'innerHTML'); wrapSet(Element.prototype, 'outerHTML');
-    ['replaceChild', 'removeChild', 'appendChild', 'insertBefore'].forEach(n => wrap(Node.prototype, n));
-    ['replaceWith', 'remove', 'insertAdjacentHTML', 'replaceChildren'].forEach(n => wrap(Element.prototype, n));
-  });
-  let typedIn = false, tries = 0;
-  while (!typedIn && tries < 3){
-    tries++;
-    await clickInto(page, /Late payments/);
-    let inBox = await until(page, () => { const a = document.activeElement;
-      return !!(a && a.closest && a.closest('#ce-clausebody')); }, null, 4000);
-    /* A CLICK THAT DID NOT LAND IN THE BOX IS HELPED, AND SAID (26 Oct 2026): on a
-       slow GitHub runner the click once left the focus on the page three times
-       running. What this section tests is the column's question over unfiled
-       typing, not the click (section 3 tests that), so the stage does what the
-       editor's own ceFocusTyping does — the box takes the focus and the caret
-       goes to its end — and prints that it had to. */
-    if (!inBox){
-      inBox = await page.evaluate(() => { const box = document.getElementById('ce-clausebody'); if (!box) return false;
-        try { box.focus({ preventScroll: true }); } catch (_){ box.focus(); }
-        const r = document.createRange(); r.selectNodeContents(box); r.collapse(false);
-        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-        const a = document.activeElement; return !!(a && a.closest && a.closest('#ce-clausebody')); });
-      console.log(`   note: try ${tries}: the click left the focus outside the box; the box took it itself (${inBox ? 'held' : 'no box to focus'})`);
-    }
-    await page.keyboard.type(' Always.');
-    /* A WAIT ASKS FOR THE STATE, BOUNDED: the typed words are in the box and
-       the editor itself counts them as unfiled — the very reading the
-       column's guard asks before it raises the question. */
-    typedIn = await until(page, () => /Always\./.test((document.getElementById('ce-doc') || {}).textContent || '')
-      && ((window.ceBoxDirty && ceBoxDirty()) || (window.clauseEditorDirty && clauseEditorDirty())), null, 4000);
-  }
-  if (tries > 1) console.log(`   note: the typing had to be made ${tries} times before it held in the box`);
-  /* the press is made only on unfiled typing that is really in the clause's
-     box — otherwise the stage, not the product, is what failed, and it says so */
-  check('4 · stage: the typing is in the clause\u2019s box before the press', typedIn,
-    typedIn ? null : 'the typed words never reached the box: ' + JSON.stringify(await page.evaluate(() => ({
-      question: !!document.getElementById('pd-input'),
-      inBox: /Always\./.test((document.getElementById('ce-doc') || {}).textContent || ''),
-      dirty: !!(window.clauseEditorDirty && clauseEditorDirty()),
-      focus: (document.activeElement && (document.activeElement.id || document.activeElement.className || document.activeElement.tagName)) || '',
-      /* what rebuilt the box, or took the words out of it, while they were being typed */
-      boxLog: (window.__boxLog || []).filter(e => e.lost || e.rebuilt).slice(-6) }))));
-  const pressed = await page.evaluate(() => { const b = [...document.querySelectorAll('#rl-changes-col button')]
-    .find(x => x.textContent.trim() === 'Accept'); if (!b) return false; b.click(); return true; });
-  const asked = await until(page, () => !!document.getElementById('confirm-overlay'), null, 8000);
-  const askWords = await page.evaluate(() => (document.getElementById('confirm-overlay') || {}).textContent || '');
-  await page.screenshot({ path: path.join(OUT, '05-leave-ask.png') });
-  check('4a a press on their column with unfiled typing asks "Leave this clause?"',
-    pressed && asked && /Leave this clause\?/.test(askWords) && /Leave and lose it/.test(askWords), askWords.replace(/\s+/g, ' ').slice(0, 80));
-  await press(page, '#cf-ok');
-  await until(page, () => !document.getElementById('confirm-overlay'), null, 2000);
-  await pause(500);
-  const left = await page.evaluate(() => ({ dirty: clauseEditorDirty(),
-    kept: /Paid promptly/.test(document.getElementById('ce-doc').textContent),
-    lost: !/Always\./.test(document.getElementById('ce-doc').textContent),
-    accepted: /Accepted/.test(document.getElementById('rl-changes-col').textContent) }));
-  check('4b leaving drops only the unfiled words, and the press goes through', !left.dirty && left.kept && left.lost && left.accepted,
-    JSON.stringify(left));
-
-
-  /* ---- 5 · Exit gives the header back ---- */
-  await page.evaluate(() => { const b = document.querySelector('#clause-editor [data-ce-act="close"], #clause-editor .ce-exit'); if (b) b.click(); });
-  await until(page, () => !document.getElementById('clause-editor'), null, 3000);
-  const out = await page.evaluate(() => ({ ed: !!document.getElementById('clause-editor'),
-    cls: document.body.classList.contains('pw-editing'), head: getComputedStyle(document.querySelector('.pw-id')).display,
-    panel: !!(window.rlCpOpenId && rlCpOpenId()) }));
-  check('5 Exit closes the page and their header comes back', !out.ed && !out.cls && out.head !== 'none', JSON.stringify(out));
 
   /* ---- 7 · the narrow window's clause panel underlines too ---- */
   await page.setViewportSize({ width: 900, height: 900 });

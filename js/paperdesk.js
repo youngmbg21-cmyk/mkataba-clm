@@ -7174,12 +7174,13 @@ function dossierNextOf(c, D, focus){
     const share = owed.find(r => r.kind === 'share'), asks = owed.filter(r => r.kind === 'ask').reduce((n, r) => n + dossierRowN(r), 0);
     if (asks){ head = _pdTn('dos_nx_asks', asks, { n: asks }); go('data-pd-glance="redline"', _pdT('dos_go_reply')); }
     else if (share){ head = _pdTn('dos_nx_share', share.n, { n: share.n }); go('data-pd-glance="share"', _pdT('dos_go_send')); }
-    else { head = _pdTn('dos_nx_nego', s.n, { n: s.n }); go('data-pd-glance="redline"', _pdT('dos_go_open')); }
+    /* THE BUTTON SAYS WHERE IT GOES (beta test, 2 Dec 2026: a black "Open" on a contract already open confused a newcomer) */
+    else { head = _pdTn('dos_nx_nego', s.n, { n: s.n }); go('data-pd-glance="redline"', _pdT('dos_go_redlines')); }
   } else if (focus === 'sign' && s.n){
     if (owed.some(r => r.kind === 'signer')){ head = _pdT('dos_nx_signer'); if (may) go(`data-pd-og-route="${_pdE(c.id)}"`, _pdT('dos_go_name')); }
-    else { head = _pdTn('dos_nx_sign', s.n, { n: s.n }); go('data-pd-glance="sign"', _pdT('dos_go_open')); }
+    else { head = _pdTn('dos_nx_sign', s.n, { n: s.n }); go('data-pd-glance="sign"', _pdT('dos_go_before_sign')); }
   } else if (focus === 'live' && s.n){
-    head = _pdTn('dos_nx_live', s.n, { n: s.n }); go('data-pd-glance-tab="oblig"', _pdT('dos_go_open'));
+    head = _pdTn('dos_nx_live', s.n, { n: s.n }); go('data-pd-glance-tab="oblig"', _pdT(s.n === 1 ? 'dos_go_duty' : 'dos_go_duties'));
   } else {
     head = D.owedN ? _pdT('dos_nx_here_none') : (pd2Sealed(c) ? _pdT('pd2_live_none') : _pdT('dos_owed_none'));
   }

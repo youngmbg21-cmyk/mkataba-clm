@@ -214,8 +214,12 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
       const host = [scope, ...scope.querySelectorAll('*')].find(e => typeof e._rlOpenEditor === 'function');
       if (!host) return 'no editor door';
       host._rlOpenEditor(id, { typing: true });
-      for (let i = 0; i < 30 && !document.getElementById('ce-clausebody'); i++) await wait(100);
-      const box = document.getElementById('ce-clausebody');
+      /* RE-POINTED 2 Dec 2026 (owner, fix 12): on their page the clause opens ON THE PAPER (.rl-inline-box) with Save
+         beside it; our seat keeps the clause page. The same Direct Edit drives either. */
+      const inlineBox = () => scope.querySelector('.rl-inline-box[contenteditable="true"]');
+      for (let i = 0; i < 30 && !document.getElementById('ce-clausebody') && !inlineBox(); i++) await wait(100);
+      const inline = inlineBox();
+      const box = document.getElementById('ce-clausebody') || inline;
       if (!box) return 'no editor';
       box.focus();
       const rx = new RegExp(replaceRe);
@@ -227,6 +231,14 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
       const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg);
       document.execCommand('insertText', false, replacement);
       await wait(300);
+      if (inline){
+        /* Save beside the clause; a spell list may stand first, and its "Save as written" files */
+        for (let i = 0; i < 3 && inlineBox(); i++){
+          const sv = scope.querySelector('[data-rl-inline="save"]'); if (!sv) return 'no save';
+          sv.click(); for (let k = 0; k < 20 && inlineBox() && !scope.querySelector('.rl-inline-spell .sp-row'); k++) await wait(100);
+        }
+        return inlineBox() ? 'not saved' : 'ok';
+      }
       const save = document.querySelector('#clause-editor [data-ce-act="save"]');
       if (!save) return 'no save';
       save.click();

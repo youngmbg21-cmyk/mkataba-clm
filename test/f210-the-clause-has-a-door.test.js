@@ -214,7 +214,8 @@ describe('f210 (2a) — the pencil\'s door, and the two cases that keep the pane
   test('our seat, at a usable width, draws no pen — the paper reads, Edit clause is the door', async () => {
     const p = await bench();
     assert.equal(pills(page(p)).length, 0, 'no pen on the paper');
-    assert.doesNotMatch(SRC, /addEventListener\('click', ev => rlInlineClick\(ev, host\)\)/, 'a click in the wording types nothing');
+/* RE-POINTED 2 Dec 2026 (owner's pick, beta fix 12: their seat types on the paper; ours still does not) */ 
+    assert.match(SRC, /if \(opts && opts\.inlineEdit && side === 'counterparty'\)\{[\s\S]{0,400}addEventListener\('click', ev => rlInlineClick\(ev, host\)\)/, 'a click in the wording types nothing on our seat: only their page binds it');
     assert.match(SRC, /data-rl-edit-clause="\$\{to\}"/, 'Edit clause is drawn');
     const narrow = pills(page(p, { narrow: true }))[0];
     assert.ok(narrow && narrow.hasAttribute('data-rl-cp-open') && !narrow.hasAttribute('data-rl-cp-editor'),
@@ -1581,7 +1582,9 @@ describe('f210 (13) — a clause you proposed is editable too', () => {
        carries is its wording; a clause WE proposed is typed in through the
        editor's own revise path, so a click in it opens the editor on it. */
     assert.ok(!proposed.querySelector('.rl-cp-pill'), 'no pen on it either');
-    assert.match(SRC, /seed\.proposed\)\{[^}]*_rlOpenEditor\(clauseId\)/, 'a click in it opens the editor on its own clause');
+/* RE-POINTED 2 Dec 2026 (owner's pick, beta fix 12: their seat types on the paper; ours still does not) */ 
+    assert.match(SRC, /if \(seed\.proposed\) return 'editor';/, 'a clause we proposed is never typed in place');
+    assert.match(SRC, /=== 'editor' && typeof host\._rlOpenEditor === 'function'\) host\._rlOpenEditor\(/, 'a click in it opens the editor on its own clause');
   });
 
   test('and the panel behind it says AS PROPOSED, because nothing stands yet', async () => {

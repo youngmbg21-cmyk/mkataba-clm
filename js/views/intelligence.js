@@ -3356,7 +3356,7 @@ async function intelAsk(qRaw, opts){
   /* "I'M NEW" (owner, 23 Nov 2026; js/teach.js): the person says so, Jambo answers in HaTi's own words, free,
      with the first steps as chips — read before the brain and before any reader that takes "new" for a draft */
   if(typeof window.teachSay==='function'){ const tt=teachSay(q);
-    if(tt){ intel.history.push({role:'user', text:q}, Object.assign({role:'assistant', host:'ai', text:tt.html, read:tt.read}, tt.choices?{ choices:tt.choices }:{})); renderIntelDock(); return; }
+    if(tt){ intel.history.push({role:'user', text:q}, Object.assign({role:'assistant', host:'ai', text:tt.html, read:tt.read}, tt.choices?{ choices:tt.choices }:{}, tt.ask?{ teachHello:true }:{})); renderIntelDock(); return; }
     if(typeof window.teachDid==='function') teachDid('ask'); }
   /* WALK ME THROUGH IT (js/walkplan.js walkAsked): a lesson about one's data is the conversation's, ahead of the
      Board's and the page's own readers, which would take "my contracts" for a place or a picture */
