@@ -1,5 +1,5 @@
 /* ============================================================
-   f1391 — the beta fix plan, round two (owner's picks and suggestions, 2 Dec 2026)
+   f1392 — the beta fix plan, round two (owner's picks and suggestions, 2 Dec 2026)
    ============================================================
    12 · the other side types on the paper, clause by clause: Edit, Propose a change, Counter and a press in the
         wording open the clause in place; Save or Discard before another clause; Send back waits too.
@@ -31,7 +31,7 @@ function theirPage(over = {}){
 }
 const clauseIds = v => v.$$('#pt-nego .rl-paper [data-nego-working]').map(s => s.getAttribute('data-nego-working')).filter(id => id !== 'front');
 
-describe('f1391 — 12 · the other side types on the paper', () => {
+describe('f1392 — 12 · the other side types on the paper', () => {
   test('a door onto a clause opens it in place, on their page; the clause page is not opened', () => {
     const v = theirPage();
     let page = 0; const real = v.win.rlOpenClauseEditor; v.win.rlOpenClauseEditor = () => { page++; return true; };
@@ -72,7 +72,7 @@ describe('f1391 — 12 · the other side types on the paper', () => {
   });
 });
 
-describe('f1391 — 10 · a counter starts from our proposed words, plain', () => {
+describe('f1392 — 10 · a counter starts from our proposed words, plain', () => {
   test('Counter on our proposal opens the clause on the proposed words, without our struck words in the box', async () => {
     /* our proposal filed for real on our seat (the one funnel), then carried to their page by the real payload */
     const W = buildWorld({ negotiationView: true }).win;
@@ -97,7 +97,7 @@ describe('f1391 — 10 · a counter starts from our proposed words, plain', () =
   });
 });
 
-describe('f1391 — Jambo, first day and the notes', () => {
+describe('f1392 — Jambo, first day and the notes', () => {
   const world = () => {
     const user = { id: 'u', name: 'Amina', role: 'admin', email: 'a@x.co' };
     const w = buildWorld({ intelView: true, registerView: true, user }).win;
