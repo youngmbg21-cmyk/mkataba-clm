@@ -1,11 +1,11 @@
-/* f1398 — THE NEGOTIATIONS PANEL NEVER SAYS "ALL" OF A PART (found on the way, 2 Dec 2026, while photographing the
+/* f1400 — THE NEGOTIATIONS PANEL NEVER SAYS "ALL" OF A PART (found on the way, 2 Dec 2026, while photographing the
    pages for the One Source of Truth assessment)
    ============================================================================
    With nothing in play, the Negotiations side panel said "All 3 contracts are signed." on a book of seven — two
    drafting, two in review. The count is jov5Signed(), the signed contracts only, so "All" claimed something the number
    does not know. The sentence now says the count alone, in both books.
    AT THE PARENT (06cf1ec) both checks fail: the English and Swedish sentences begin "All {n}" / "Alla {n}".
-   Run: node --test test/f1398-negotiations-panel-never-says-all-signed.test.js */
+   Run: node --test test/f1400-negotiations-panel-never-says-all-signed.test.js */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

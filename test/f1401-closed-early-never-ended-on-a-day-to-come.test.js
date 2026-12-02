@@ -1,4 +1,4 @@
-/* f1399 — CLOSED EARLY IS NOT "ENDED <A DAY STILL TO COME>" (found on the way, 2 Dec 2026, photographing the Contracts
+/* f1401 — CLOSED EARLY IS NOT "ENDED <A DAY STILL TO COME>" (found on the way, 2 Dec 2026, photographing the Contracts
    landing for the streams-with-layers drawings)
    ============================================================================
    A contract closed (Declined) or put away (archived) before its end day sits on the Ended shelf (regLsEnded). The
@@ -6,7 +6,7 @@
    ended 28 Feb 2027" — on 2 Dec 2026. Now a shelf contract whose day has not come says how it left ("closed", "put
    away"), and the shelf row names the last that truly ended, else the one closed early, with no day.
    AT THE PARENT (d14e4e4) the first two checks fail: "ended" is printed with the future day.
-   Run: node --test test/f1399-closed-early-never-ended-on-a-day-to-come.test.js */
+   Run: node --test test/f1401-closed-early-never-ended-on-a-day-to-come.test.js */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildWorld } = require('./world');
