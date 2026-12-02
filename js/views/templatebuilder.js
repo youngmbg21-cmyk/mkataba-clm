@@ -1587,6 +1587,13 @@ function tbKeepBlank(i) {
   _tb.proposed.splice(i, 1);
   tbTouch(); tbPaint();
 }
+/* every proposal kept, from the last back, so each index still names its row */
+function tbKeepAllBlanks() {
+  const n = (_tb.proposed || []).length;
+  for (let i = n - 1; i >= 0; i--) tbKeepBlank(i);
+  if (n) toast(i18tn('tb_keep_all_done', n, { n }), 'ok');
+  return n;
+}
 function tbDropBlank(i) {
   const p = (_tb.proposed || [])[i]; if (!p) return;
   /* a proposal for a marker already in the wording ("{{customer}}") leaves plain words behind, never the code */
@@ -2337,6 +2344,19 @@ function tbTurnHtml(t, i, sec) {
 function tbProposedRowHtml(k) {
   const list = (_tb.proposed || []).map((p, i) => ({ p, i })).filter(x => k == null || x.p.k === k);
   if (!list.length) return '';
+  /* KEEP ALL, BY SECTION (user testing, 2 Dec 2026: "Deciding on 45 blanks one click at a time is too much"): on the
+     Blanks tab the proposals stand under their section's name, with one Keep all over them */
+  if (k == null && list.length > 1) {
+    const secs = tbSections(), order = secs.map(x => x.k);
+    const groups = new Map();
+    list.slice().sort((a, b) => order.indexOf(a.p.k) - order.indexOf(b.p.k)).forEach(x => { const g = groups.get(x.p.k) || []; g.push(x); groups.set(x.p.k, g); });
+    const head = sk => { const sec = secs.find(x => x.k === sk); return sec ? (sec.head || i18t('tb_untitled')) : i18t('tb_untitled'); };
+    return `<div class="tb-keepall"><button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-tb-keep-all>${esc(i18tn('tb_keep_all', list.length, { n: list.length }))}</button></div>`
+      + [...groups].map(([sk, L]) => `<p class="tb-small" style="margin:8px 0 2px">${esc(head(sk))}</p>` + tbProposedListHtml(L)).join('');
+  }
+  return tbProposedListHtml(list);
+}
+function tbProposedListHtml(list) {
   return `<ul class="tb-rows" style="margin:0 0 12px">${list.map(({ p, i }) => `<li>
       <span class="tb-bl">${esc(p.label)}</span><span class="st">{{${esc(p.key)}}} · ${esc((window.FIELD_LIB && FIELD_LIB[p.type] && FIELD_LIB[p.type].label) || p.type)}</span><span class="g"></span>
       <button type="button" data-tb-keep="${i}">${i18t('tb_pb_keep')}</button><button type="button" class="x" data-tb-drop="${i}">${i18t('tb_pb_not_blank')}</button></li>`).join('')}</ul>`;
@@ -2462,7 +2482,7 @@ function tbCandsCardHtml() {
       <span class="it">${i18tn('tb_c_places', r.places, { n: r.places })}</span></span></label></li>`).join('')}</ul>
       ${!C.all && C.rows.length > TB_CAND_SHOWN ? `<button type="button" class="tb-more" data-tb-cand-all>${i18tn('tb_c_more', C.rows.length - TB_CAND_SHOWN, { n: C.rows.length - TB_CAND_SHOWN })}</button>` : ''}`;
     const n = C.rows.filter(r => r.on).length;
-    html += `<div class="av"><button type="button" class="p" data-tb-cand-make ${n ? '' : 'disabled'}>${n ? i18tn('tb_c_make', n, { n }) : i18t('tb_c_tick')}</button>
+    html += `<div class="av">${C.rows.length > 1 && n < C.rows.length ? `<button type="button" data-tb-cand-keepall>${esc(i18tn('tb_keep_all', C.rows.length, { n: C.rows.length }))}</button>` : ''}<button type="button" class="p" data-tb-cand-make ${n ? '' : 'disabled'}>${n ? i18tn('tb_c_make', n, { n }) : i18t('tb_c_tick')}</button>
       <span class="cost">${i18t('tb_c_follows')}</span></div></div>`;
   }
   if (C.notes.length || C.leave.length) {
@@ -3627,6 +3647,8 @@ function tbWire() {
     /* ---- the one door's first moves (24 Sep 2026) ---- */
     if (hit('[data-tb-cand-all]')) { if (_tb.cands) { _tb.cands.all = true; tbPaintRail({ keep: true }); } return; }
     if (hit('[data-tb-cand-make]')) { tbMakeBlanks(); return; }
+    if (hit('[data-tb-cand-keepall]')) { if (_tb.cands) { _tb.cands.rows.forEach(r => { r.on = true; }); tbMakeBlanks(); } return; }
+    if (hit('[data-tb-keep-all]')) { tbKeepAllBlanks(); return; }
     if ((b = hit('[data-tb-note-rm]'))) { tbCandNote(b.getAttribute('data-tb-note-rm'), true); return; }
     if ((b = hit('[data-tb-note-keep]'))) { tbCandNote(b.getAttribute('data-tb-note-keep'), false); return; }
     if ((b = hit('[data-tb-putback]'))) { tbPutBack(b.getAttribute('data-tb-putback')); return; }
@@ -4167,6 +4189,7 @@ async function tbPaintBranding() {
 /* The readings are published and the screen is not: a check drives tbSections
    and tbCoverage over a block list it wrote itself, with no builder open. */
 Object.assign(window, {
+  tbKeepAllBlanks, tbProposedListHtml,
   tbDefinedNames, tbPartyNamesSay, tbClashes, tbCompanyToBlank,
   TB_TOPIC_STOP, tbLibScore, tbLibHomeIs, tbLibOnePerTopic,
   TB_AUTOSAVE_MS, TB_AUTOSAVE_RETRY_MS, tbAutoSoon, tbAutoSave,

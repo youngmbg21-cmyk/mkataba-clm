@@ -821,6 +821,15 @@ addColumnIfMissing('intake_requests', 'check_by_id', 'TEXT');
 addColumnIfMissing('intake_requests', 'check_by_name', 'TEXT');
 addColumnIfMissing('intake_requests', 'check_answer', 'TEXT');
 addColumnIfMissing('intake_requests', 'check_answered_at', 'TEXT');
+/* ONE QUESTION TO THE PERSON WHO ASKED (target process, 2 Dec 2026: "Legal can tap Ask Wanjiru to send her a single
+   question, so Legal doesn't chase by email"): asked by an editor, answered by the asker, tracked until answered.
+   Written only by POST /api/intake/:id/ask and …/ask/answer. */
+addColumnIfMissing('intake_requests', 'ask_q', 'TEXT');
+addColumnIfMissing('intake_requests', 'ask_at', 'TEXT');
+addColumnIfMissing('intake_requests', 'ask_by_id', 'TEXT');
+addColumnIfMissing('intake_requests', 'ask_by_name', 'TEXT');
+addColumnIfMissing('intake_requests', 'ask_answer', 'TEXT');
+addColumnIfMissing('intake_requests', 'ask_answered_at', 'TEXT');
 /* A REQUEST'S FILES (SAP benchmark, batch 2): what the asker attached — a
    brief, a quote, the other side's draft. Its own table so the list route
    never carries the bytes; the list says name and size, the bytes come back
@@ -8440,6 +8449,13 @@ app.put('/api/settings', auth, admin, (req, res) => {
   /* WHO SAVED A LANE, AND WHO IT NAMES, ARE THE SERVER'S WORD — see
      srvLanesStamp. */
   if (Array.isArray(incoming.intakeLanes)) incoming.intakeLanes = srvLanesStamp(incoming.intakeLanes, stored.intakeLanes, req.user);
+  /* A REQUEST'S TURNAROUND TARGETS (owner's pick, 2 Dec 2026: taken 2 · drafted 5 · checked 3 days): whole days, 0 to 60
+     (0 = no target for that stage); absent keeps what is stored */
+  if ('intakeTargets' in incoming) {
+    const t = incoming.intakeTargets && typeof incoming.intakeTargets === 'object' ? incoming.intakeTargets : {};
+    const d = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 60 ? n : undefined; };
+    incoming.intakeTargets = Object.fromEntries(['take', 'draft', 'check'].map(k => [k, d(t[k])]).filter(x => x[1] !== undefined));
+  } else if ('intakeTargets' in stored) incoming.intakeTargets = stored.intakeTargets;
   /* THE MAILROOM'S BACKUP PERSON, THE SAME WAY (owner, 22 Oct 2026: "Documents
      email should always have a person assigned to them directly"): who it
      names and who saved it are the server's word, by the lanes' own stamp. */
@@ -14233,7 +14249,9 @@ const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: 
   trackToken: r.track_token || null, answers: intakeAnswersOf(r), files: intakeFilesOf(r.id),
   check: r.check_state ? { state: r.check_state, note: r.check_note || '', at: r.check_at || null,
     by: r.check_by_id ? { id: r.check_by_id, name: r.check_by_name || '' } : null,
-    answer: r.check_answer || '', answeredAt: r.check_answered_at || null } : null });
+    answer: r.check_answer || '', answeredAt: r.check_answered_at || null } : null,
+  question: r.ask_q ? { q: r.ask_q, at: r.ask_at || null, by: r.ask_by_id ? { id: r.ask_by_id, name: r.ask_by_name || '' } : null,
+    answer: r.ask_answer || '', answeredAt: r.ask_answered_at || null } : null });
 /* Names and sizes only — never the bytes (see intake_files). */
 function intakeFilesOf(id) {
   try { return db.prepare('SELECT id, name, mime, size FROM intake_files WHERE request_id=? ORDER BY created_at').all(id); }
@@ -14454,6 +14472,8 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
       const u = db.prepare('SELECT id,name,role FROM users WHERE id=?').get(want);
       if (!u) return res.status(400).json({ error: 'No such member' });
       if (!srvMayAct(u)) return res.status(400).json({ error: `${u.name} is a Viewer and cannot hold a request. Choose a member who edits.`, viewerNamed: true });
+      /* NOT ONE'S OWN (owner, 2 Dec 2026, item 18): the person who asked never holds their own request */
+      if (String(u.id) === String(r.by_id) && String(u.id) !== String(r.assignee_id || '')) return res.status(400).json({ error: 'The person who asked cannot take their own request. A colleague takes it.', ownAsk: true });
       if (String(u.id) !== String(r.assignee_id || '')) takenAt = now();
       asgId = u.id; asgName = u.name || '';
     }
@@ -14522,6 +14542,47 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
   }
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
   res.json({ ok: true, request: intakeRowFor(after, req.user), mail });
+});
+app.post('/api/intake/:id/ask', auth, passwordCurrent, async (req, res) => {
+  const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
+  if (!r || (r.folder && !inScope(folderScopeFor(req.user), r.folder) && r.by_id !== req.user.id))
+    return res.status(404).json({ error: 'Request not found' });
+  if (!srvMayAct(req.user)) return res.status(403).json({ error: 'Viewers can raise and withdraw requests, not decide them' });
+  if (r.by_id === req.user.id) return res.status(400).json({ error: 'This is your own request: there is nobody to send it back to.' });
+  if (!['open', 'accepted', 'drafted'].includes(r.status)) return res.status(409).json({ error: 'This request is closed.' });
+  const q = clean((req.body || {}).question).slice(0, IK_CHECK_NOTE_MAX);
+  if (!q) return res.status(400).json({ error: 'Write the question.' });
+  if (r.ask_q && !r.ask_answered_at) return res.status(409).json({ error: 'A question is already waiting for their answer.' });
+  const at = now();
+  db.prepare('UPDATE intake_requests SET ask_q=?, ask_at=?, ask_by_id=?, ask_by_name=?, ask_answer=NULL, ask_answered_at=NULL, updated_at=? WHERE id=?')
+    .run(q, at, req.user.id, req.user.name || '', at, r.id);
+  let mail = null;
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id);
+  if (u && /.+@.+\..+/.test(String(u.email || ''))) {
+    const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
+    const vars = { title: r.title || '', who: req.user.name || '' };
+    const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_ik_ask_lead', vars)}\n\n${mailQuoteCut(q)}\n\n${tFor(L, 'mail_ik_ask_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
+    mail = mailReport(await sendEmail(u.email, tFor(L, 'mail_ik_ask_subject', vars), body, `request question: ${r.id}`));
+  }
+  res.json({ ok: true, request: intakeRowFor(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), req.user), mail });
+});
+app.post('/api/intake/:id/ask/answer', auth, passwordCurrent, async (req, res) => {
+  const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
+  if (!r || r.by_id !== req.user.id) return res.status(404).json({ error: 'Request not found' });
+  if (!r.ask_q || r.ask_answered_at) return res.status(409).json({ error: 'Nothing waits for your answer on this request.' });
+  const answer = clean((req.body || {}).answer).slice(0, IK_CHECK_NOTE_MAX);
+  if (!answer) return res.status(400).json({ error: 'Write your answer.' });
+  const at = now();
+  db.prepare('UPDATE intake_requests SET ask_answer=?, ask_answered_at=?, updated_at=? WHERE id=?').run(answer, at, at, r.id);
+  let mail = null;
+  const to = r.ask_by_id ? db.prepare('SELECT * FROM users WHERE id=?').get(r.ask_by_id) : null;
+  if (to && /.+@.+\..+/.test(String(to.email || ''))) {
+    const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
+    const vars = { title: r.title || '', who: req.user.name || '' };
+    const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_asked_lead', vars)}\n\n${mailQuoteCut(answer)}\n\n${tFor(L, 'mail_automated_notice')}`;
+    mail = mailReport(await sendEmail(to.email, tFor(L, 'mail_ik_asked_subject', vars), body, `request answer: ${r.id}`));
+  }
+  res.json({ ok: true, request: intakeRowFor(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), req.user), mail });
 });
 app.post('/api/intake/:id/check/answer', auth, passwordCurrent, async (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
@@ -14989,12 +15050,16 @@ const TRACK_STAGE = {
   check_sent:   { word: 'Draft ready for you to check in HaTi', tone: '#8A5A0A', dot: '#D4A017' },
   check_ok:     { word: 'You confirmed the draft',              tone: '#1F4D3B', dot: '#3A8A62' },
   check_change: { word: 'You asked for a change',               tone: '#8A5A0A', dot: '#D4A017' },
+  signed:       { word: 'Signed',                               tone: '#1F4D3B', dot: '#3A8A62' },
   declined:  { word: 'Declined',                tone: '#8F2A22', dot: '#C2453B' },
   withdrawn: { word: 'Withdrawn',               tone: '#6E6E73', dot: '#AEAEB2' },
 };
 function trackPageHtml(r) {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-  const st = TRACK_STAGE[(r.status === 'open' && r.assignee_id) ? 'held'
+  /* ONE TIMELINE, ASKED TO SIGNED (target process, 2 Dec 2026): a request whose contract is signed says so */
+  const ct = r.contract_id ? db.prepare('SELECT status FROM contracts WHERE id=?').get(r.contract_id) : null;
+  const signed = !!(ct && ct.status === 'Signed');
+  const st = TRACK_STAGE[signed ? 'signed' : (r.status === 'open' && r.assignee_id) ? 'held'
     : (r.status === 'drafted' && r.check_state) ? 'check_' + r.check_state : r.status] || TRACK_STAGE.open;
   const day = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return String(d).slice(0, 10); } };
   const row = (k, v) => v ? `<tr><td style="padding:5px 18px 5px 0;color:#6E6E73;white-space:nowrap">${e(k)}</td><td style="padding:5px 0;color:#1D1D1F">${e(v)}</td></tr>` : '';

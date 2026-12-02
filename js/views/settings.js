@@ -7978,7 +7978,15 @@ const SET_PANELS={
             <span>${esc(i18t('set_lane_known'))}</span></label>
         </div>${laneMaxHtml(x)}
       </div>`;
-      return `<div id="st-lanes" style="display:flex;flex-direction:column;gap:var(--s-3)">${L.map(row).join('')}</div>
+      /* THE TURNAROUND TARGETS (owner's pick, 2 Dec 2026: 2 · 5 · 3 days), saved with the lanes (intakeTargets) */
+      const T=(typeof intakeTargets==='function')?intakeTargets():{ take:2, draft:5, check:3 };
+      const tbox=(k,lbl)=>`<label style="display:flex;align-items:center;gap:7px;font-size:var(--t-meta)"><span>${esc(i18t(lbl))}</span>
+        <input id="st-ikt-${k}" type="number" min="0" max="60" step="1" value="${esc(String(T[k]))}" style="${window.RV_FLD||ST_INPUT}width:64px"/></label>`;
+      const targets=`<div id="st-ik-targets" style="display:flex;flex-direction:column;gap:var(--s-2);margin-bottom:var(--s-4)">
+        <b style="font-size:var(--t-meta)">${esc(i18t('set_ik_targets'))}</b>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--s-3)">${tbox('take','set_ik_t_take')}${tbox('draft','set_ik_t_draft')}${tbox('check','set_ik_t_check')}</div>
+        <p class="st-note" style="margin:0">${esc(i18t('set_ik_t_note'))}</p></div>`;
+      return `${targets}<div id="st-lanes" style="display:flex;flex-direction:column;gap:var(--s-3)">${L.map(row).join('')}</div>
         <div style="display:flex;gap:var(--s-2);margin-top:var(--s-3)">
           <button id="st-lane-add" style="${ST_BTN_SM}">${esc(i18t('set_lane_add'))}</button>
           <button id="st-lane-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
@@ -8036,6 +8044,8 @@ const SET_PANELS={
         stDrawerClearRefusal();
         try{
           state.settings=state.settings||{}; state.settings.intakeLanes=all;
+          const tv=k=>{ const n=Math.round(Number((document.getElementById('st-ikt-'+k)||{}).value)); return Number.isFinite(n)&&n>=0&&n<=60?n:undefined; };
+          state.settings.intakeTargets=Object.fromEntries(['take','draft','check'].map(k=>[k,tv(k)]).filter(x=>x[1]!==undefined));
           await stSaveSettingsNow();
           toast(i18t('set_lanes_saved'),'ok');
           stRepaintRow('lanes');

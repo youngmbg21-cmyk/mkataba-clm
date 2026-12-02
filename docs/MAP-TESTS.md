@@ -1530,3 +1530,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 ## REQUESTS — REQUEST TO CONTRACT (2 Dec 2026)
 - f1400: draft linked to its request; Send to requester and its answer (who must not); request words into the form; nothing fits = three ways; Jambo's markers get fields, Fix all blanks, Not a blank leaves words; Builder autosave.
 - f1401: one library clause a topic; the wording check (clashcheck.js) in the Builder and Send screen; party names; Apply stays; details not overwritten; company name → blank; no duplicate playbook section; the Packaging Supply paper; contract currency on the paper.
+- f1402: own request never taken; one question asked and answered (who must not); targets cleaned; stage and late reading; the send hold; form filled from words; stream from the paper; whole-draft review; Keep all; panel rows, timeline, From a request.

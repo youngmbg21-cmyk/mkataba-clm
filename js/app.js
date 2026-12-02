@@ -3171,8 +3171,13 @@ function buildAlerts(){
     });
     /* A DRAFT SENT BACK TO ITS ASKER, AND A CHANGE THEY ASKED (2 Dec 2026): the same kind, to whoever it waits on
        (intakeCheckRows), gone once answered */
+    /* A REQUEST YOU HOLD, PAST ITS DRAFTING TARGET (owner, 2 Dec 2026) */
+    if(typeof window.intakeLateHeldRows==='function') intakeLateHeldRows().forEach(r=>{
+      push('request',null,i18t('al_ik_late',{title:String(r.title||''),n:(typeof intakeTargets==='function'?intakeTargets().draft:5)}),
+        ()=>{ if(window.intakeGoTo) intakeGoTo(r.id); else setView('intake'); }, { rid:r.id, late:true });
+    });
     if(typeof window.intakeCheckRows==='function') intakeCheckRows().forEach(r=>{
-      push('request',null,i18t(r._check==='ask'?'al_ik_check':'al_ik_change',{title:String(r.title||'')}),
+      push('request',null,i18t(r._check==='ask'?'al_ik_check':r._check==='q'?'al_ik_q':'al_ik_change',{title:String(r.title||'')}),
         ()=>{ if(window.intakeGoTo) intakeGoTo(r.id); else setView('intake'); }, { rid:r.id });
     });
     /* AND A DRAFT A LANE MADE FOR THIS READER (4 Oct 2026): the same kind,

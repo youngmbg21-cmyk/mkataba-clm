@@ -24506,3 +24506,12 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (found on the way): every built-in paper printed the workspace's currency, so round 5's KES contract was still written in SEK on the paper; it prints the contract's own currency now.
 - Fixed (found on the way): two checks red on main since Round 1 (tbSave's shape, the identical-wording rule) re-pointed.
 - Left alone: the Raw Material Supply paper still says "delivered DDP" outright — not in the report; said to the owner.
+
+## 2 Dec 2026 — Request to contract, Round 3 and the target process (f1402)
+- Fixed (#16): the request form's step 2 did not read the words; leaving step 1 fills the empty other-company, value and date boxes by the same free reader (`intakeWordsFill`).
+- Fixed (#17): requests were saved with no stream; one with none takes the stream of the paper its words name, where the asker may file (`intakeFitFolder`).
+- Fixed (#18, owner's pick "No new role"): the asker saw Take it / Take it over on their own request; never now, on the page or the server (`intakeMayTake`; PATCH refuses `ownAsk`).
+- Fixed (#19): a fresh draft could not be sent for review ("nothing to review"); a draft with no change yet goes to review whole (`reviewWholeOk`, `reviewAsk` {whole}).
+- Fixed (#20): Keep all on the proposed blanks (grouped by section) and on the likely blanks (`tbKeepAllBlanks`, `data-tb-cand-keepall`).
+- Built (target process, owner's picks): the send holds until the asker says Looks right, with Send it anyway (`intakeSendHold` in contractReadiness); turnaround targets 2 · 5 · 3 days, set on Request lanes (`intakeTargets`, settings `intakeTargets` cleaned on the server), late on the stage owner's Needs you and bell (`intakeStageOf`, `intakeLateHeldRows`); one question to the asker and their answer (POST /api/intake/:id/ask, …/ask/answer); the details known on each request (`intakeReadiness`); the request's timeline runs on to Sent and Signed, the tracking page says Signed; New agreement's From a request (`intakeDraftable`).
+- Re-pointed: f1133, f1380 G5-5 (a colleague, never the asker, holds the request) and f1400's desk-row line (late against the target).

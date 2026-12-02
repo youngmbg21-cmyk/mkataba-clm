@@ -91,7 +91,8 @@ describe('f1380 group 5 on the server', () => {
   });
 
   test('G5-5 a request: only its stream\'s people take it; one in a private stream the admin is not named on is counted, not listed', async () => {
-    const q = await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'Sales distributor NDA', need: 'An NDA for the new distributor', folder: H.FOLDER_B } });
+    /* RE-POINTED 2 Dec 2026 (owner, item 18, f1402): the asker never holds their own request, so a colleague asks and U holds it */
+    const q = await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Sales distributor NDA', need: 'An NDA for the new distributor', folder: H.FOLDER_B } });
     const qid = (q.request || q).id;
     await W.unrestricted.json('/api/intake/' + qid, { method: 'PATCH', body: { status: 'open', assignee: String(U().id) } });
     const r = await W.admin.json('/api/users/' + U().id + '/handover', { method: 'POST', body: { items: [{ kind: 'request', ref: qid, to: W.users.restricted.id }] } }).catch(e => ({ err: e }));

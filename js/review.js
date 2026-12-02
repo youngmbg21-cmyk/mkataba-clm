@@ -619,7 +619,11 @@ function reviewAsk(c, o = {}){
   const name = String(who.name || '').trim();
   if (!name){ _rvSay(i18t('rv_pick_someone'), 'err'); return null; }
   const scope = reviewScope(c);
-  if (!scope.all.length){ _rvSay(i18t('rv_nothing_to_review'), 'err'); return null; }
+  /* THE WHOLE DRAFT (user testing, 2 Dec 2026, item 19: "A fresh draft can't be Sent for review — nothing to review
+     blocks it"): a draft with no change yet goes to review whole; the review holds no change, and the reviewer hands
+     it back when they have read it (reviewWholeOk) */
+  const whole = !scope.all.length && !!o.whole && reviewWholeOk(c);
+  if (!scope.all.length && !whole){ _rvSay(i18t('rv_nothing_to_review'), 'err'); return null; }
   /* ---- WHICH CHANGES, NOT ALL OF THEM ----
      A review used to sweep in everything outstanding, which is wrong about how
      people actually escalate: you are uneasy about the indemnity, not about all
@@ -632,7 +636,7 @@ function reviewAsk(c, o = {}){
      outstanding cannot be reviewed, whatever the caller believes. */
   const want = Array.isArray(o.ids) && o.ids.length ? new Set(o.ids.map(String)) : null;
   const chosen = want ? scope.all.filter(x => want.has(String(x.id))) : scope.all;
-  if (!chosen.length){ _rvSay(i18t('rv_pick_changes'), 'err'); return null; }
+  if (!chosen.length && !whole){ _rvSay(i18t('rv_pick_changes'), 'err'); return null; }
   const me = _rvMe();
   const by = String(o.by || (me && me.name) || 'System');
   const byId = (me && me.id) || null;
@@ -806,6 +810,13 @@ function reviewCancel(c, o = {}){
 }
 
 /* ---------- marking one change ---------- */
+/* a draft not yet sent and not signed, with no change to review and no whole-draft review already open */
+function reviewWholeOk(c){
+  if (!c || String(c.status || 'Draft') !== 'Draft') return false;
+  try { if (typeof window.negoWordingFrozen === 'function' && window.negoWordingFrozen(c)) return false; } catch (_){ return false; }
+  if (reviewScope(c).all.length) return false;
+  return !reviewOpenList(c).some(r => !(r.changeIds || []).length);
+}
 function reviewMark(c, changeId, verdict, o = {}){
   const chFor = (window.negoChangeById ? window.negoChangeById(c, changeId) : null)
     || (c.changes || []).find(x => x && x.id === changeId);
@@ -1730,7 +1741,7 @@ function reviewAskModalHtml(c, opts = {}){
     ${scope.all.length ? `<div class="lgp-row"><span class="lgp-k">${_rvE(i18t('rv_changes_k'))}</span><span class="lgp-v">
       <span id="rv-pick-say" style="flex:1;min-width:0">${_rvE(i18t('rv_pick_of', { n: picked, all: scope.all.length }))}</span>
       <button type="button" class="lgp-use" id="rv-pick-open">${_rvE(i18t('rv_pick_open'))}</button></span></div>`
-      : `<p class="lgp-small">${_rvE(i18t('rv_nothing_to_review'))}</p>`}
+      : reviewWholeOk(c) ? `<p class="lgp-small">${_rvE(i18t('rv_whole_draft'))}</p>` : `<p class="lgp-small">${_rvE(i18t('rv_nothing_to_review'))}</p>`}
   </div>
   ${scope.all.length ? `<div id="rv-pick-screen" hidden>
     <div class="lgp-lfoot">
@@ -1742,7 +1753,7 @@ function reviewAskModalHtml(c, opts = {}){
   </div>
   <div class="lgp-ft">
     <button type="button" class="ui-btn lgp-back" id="rv-pick-back" hidden>‹ ${_rvE(i18t('lgp_back'))}</button><span class="lgp-sp"></span>
-    <button type="button" id="rv-send" class="ui-btn ui-btn-primary lgp-go"${(!people.length || !scope.all.length) ? ' disabled' : ''}>${_rvE(i18t('rv_send_btn'))}</button>
+    <button type="button" id="rv-send" class="ui-btn ui-btn-primary lgp-go"${(!people.length || (!scope.all.length && !reviewWholeOk(c))) ? ' disabled' : ''}>${_rvE(i18t('rv_send_btn'))}</button>
     <button type="button" data-dlg-cancel id="rv-cancel-modal" class="ui-btn">${_rvE(i18t('act_cancel'))}</button>
   </div></form>`;
 }
@@ -1924,7 +1935,7 @@ function openReviewAskModal(c, opts = {}){
        — so "Email them as well" never emailed anybody and the trail blamed
        the requester for choosing to tell them themselves. */
     const wantMail = !!(document.getElementById('rv-email') || {}).checked;
-    const rv = reviewAsk(c, { reviewer: u || {}, note, due: dueV, ids: chosen() });
+    const rv = reviewAsk(c, { reviewer: u || {}, note, due: dueV, ids: chosen(), whole: !reviewScope(c).all.length });
     if (!rv) return;
     _rvSave(c);
     window.closeModal();
@@ -2237,7 +2248,7 @@ function reviewWireCards(c, host, opts = {}){
 Object.assign(window, {
   REVIEW_VERDICTS, REVIEW_VERDICTS_OURS, REVIEW_VERDICTS_THEIRS, REVIEW_VERDICT_RECORD,
   REVIEW_GATE_DEFAULT, reviewVerdictIsAdvice, reviewVerdictLabel,
-  reviewInit, reviewRequests, reviewOpenOf, reviewLastOf, reviewScope, reviewSideOf,
+  reviewInit, reviewRequests, reviewOpenOf, reviewLastOf, reviewScope, reviewWholeOk, reviewSideOf,
   reviewOn, reviewStale, reviewCurrent, reviewHeld, reviewCleared, reviewHeldIds, reviewSendable,
   reviewIsReviewer, reviewIsRequester, reviewCandidates,
   reviewMaySee, reviewMayCancel, reviewOutNameFor, reviewVerdictByFor,

@@ -113,7 +113,8 @@ describe('f1400 #2 the page: who sees which button; Needs you and the bell', () 
     assert.deepEqual(W3.F.intakeCheckRows(), [], 'answered: nothing waits');
   });
   test('the rows join the one desk and the bell', () => {
-    assert.match(R('js/views/counter.js'), /checks = \(typeof intakeCheckRows === 'function'\) \? \(intakeCheckRows\(\) \|\| \[\]\) : \[\]; \} catch \(_\)\{ checks = \[\]; \}\n  checks\.forEach\(r => out\.push\(\{ k: 'req', kind: 'request', urgent: false, r \}\)\);/);
+    /* RE-POINTED 2 Dec 2026 (f1402: a row past its target is late on its owner's desk) */
+    assert.match(R('js/views/counter.js'), /checks\.forEach\(r => out\.push\(\{ k: 'req', kind: 'request', urgent: r\._check === 'ask' && ikLate\(r\), r \}\)\);/);
     assert.match(R('js/app.js'), /if\(typeof window\.intakeCheckRows==='function'\) intakeCheckRows\(\)\.forEach/);
   });
 });

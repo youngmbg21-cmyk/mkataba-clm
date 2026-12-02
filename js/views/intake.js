@@ -288,7 +288,7 @@ function ikRowHtml(r, opts={}){
      "Pick it up" puts the presser's own name on the row — never a picker of
      colleagues, because holding a request is something you do, not something
      you assign to somebody else. */
-  if(may&&IK_LIVE.includes(r.status)) acts.push(`<button class="ui-btn ui-btn-sm" data-ik-pick="${esc(r.id)}">${
+  if(intakeMayTake(r,may)&&IK_LIVE.includes(r.status)) acts.push(`<button class="ui-btn ui-btn-sm" data-ik-pick="${esc(r.id)}">${
     esc(intakePickLabel(r))}</button>`);
   if(may&&IK_LIVE.includes(r.status)) acts.push(`<button class="ui-btn ui-btn-sm" data-ik-promise="${esc(r.id)}">${
     esc(r.promisedAt?i18t('ik_act_repromise'):i18t('ik_act_promise'))}</button>`);
@@ -409,6 +409,42 @@ function intakeTitleFrom(sentence){
   const cut=line.slice(0,80), sp=cut.lastIndexOf(' ');
   return (sp>40?cut.slice(0,sp):cut).replace(/[,;:.\s]+$/,'')+'\u2026';
 }
+/* ---- THE ASK'S OWN WORDS FILL WHAT THEY SAY (user testing, 2 Dec 2026, item 16: "The request's counterparty and value
+   aren't pre-filled from the text on step 2") ----
+   Leaving step 1, the free reader that reads a sentence to Jambo (draftWordsRead, caDraftWith) reads the title and the
+   words; only an EMPTY box is filled — the other company, the value, the start and end — and each stays editable. */
+function intakeWordsFill(){
+  const g=id=>(document.getElementById(id)||{value:''}).value.trim();
+  const words=[g('ik-title'), g('ik-need')].filter(Boolean).join('. ');
+  if(!words) return 0;
+  const facts=(typeof draftWordsRead==='function')?draftWordsRead(words):[];
+  const P=(typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{};
+  let who=''; try{ who=(typeof window.caDraftWith==='function')?String(window.caDraftWith(words)||'').trim():''; }catch(_){ who=''; }
+  const put=(id,v)=>{ const el=document.getElementById(id); if(!el||!v||String(el.value||'').trim()) return 0;
+    el.value=String(v); el.dispatchEvent(new Event('input',{ bubbles:true })); el.dispatchEvent(new Event('change',{ bubbles:true })); return 1; };
+  let n=put('ik-cp', who);
+  n+=put(ikFieldId('value'), P.value); n+=put(ikFieldId('effDate'), P.effDate); n+=put(ikFieldId('expiry'), P.expiry);
+  /* FILED WHERE ITS PAPER IS (item 17): the stream of the paper the words name, where none was chosen */
+  n+=put('ik-folder', intakeFitFolder({ title:g('ik-title'), need:g('ik-need') }));
+  return n;
+}
+/* ---- A REQUEST IS FILED IN ITS PAPER'S STREAM (user testing, 2 Dec 2026, item 17: "Requests are saved with no
+   folder"): the stream of the paper the ask names (ikFitOf, strong only), so only that stream's people see it; none
+   named, none filed (the server's rule: a request with no stream is every editor's) */
+function intakeFitFolder(r){
+  const fit=ikFitOf(r); if(!fit||!fit.strong) return '';
+  let t=null;
+  try{
+    if(fit.kind==='tid') t=(typeof TEMPLATES==='object'&&TEMPLATES)?TEMPLATES[fit.id]:null;
+    else if(fit.kind==='lib') t=(typeof tplLibPublished==='function'?tplLibPublished():[]).find(x=>String(x.id)===String(fit.id))||null;
+    else t=(typeof customTemplates==='function'?customTemplates():[]).find(x=>String(x.id)===String(fit.id))||null;
+  }catch(_){ t=null; }
+  const f=t&&t.folder?String(t.folder):'';
+  /* a stream the asker may file in, and only one this workspace has */
+  if(!f||!(window.FOLDERS&&FOLDERS[f])) return '';
+  if(typeof canAccessFolder==='function'&&!canAccessFolder(f)) return '';
+  return f;
+}
 function openIntakeForm(pre){
   const streams=(typeof visibleFolders==='function')?visibleFolders():Object.values(FOLDERS||{});
   /* THE ONE EDIT POP-UP IN THREE STEPS (lgp; owner, 19 Nov 2026: "Fix all batches"; it was the SAP pop-up of 10 Oct
@@ -460,6 +496,7 @@ function openIntakeForm(pre){
     const err=document.getElementById('ik-err'); if(err) err.hidden=true;
     if(ikAt()===1 && (!(document.getElementById('ik-title')||{value:''}).value.trim()||!(document.getElementById('ik-need')||{value:''}).value.trim())){
       if(err){ err.textContent=i18t('ik_need_both'); err.hidden=false; } return; }
+    if(ikAt()===1) intakeWordsFill();
     ikGo(ikAt()+1); });
   document.getElementById('ik-back')?.addEventListener('click',()=>ikGo(ikAt()-1));
   ikGo(1);
@@ -488,7 +525,7 @@ function openIntakeForm(pre){
         rd.onload=()=>res({ name:fl.name, mime:fl.type||'application/octet-stream', dataUrl:String(rd.result||'') });
         rd.onerror=()=>rej(new Error(i18t('ik_file_unread',{ name:fl.name }))); rd.readAsDataURL(fl); })));
       const made=await api('intake','POST',{ title:g('ik-title'), need:g('ik-need'),
-        counterparty:g('ik-cp'), folder:g('ik-folder'), answers, files });
+        counterparty:g('ik-cp'), folder:g('ik-folder')||intakeFitFolder({ title:g('ik-title'), need:g('ik-need') }), answers, files });
       closeModal();
       await loadIntake();
       /* A lane may have drafted it in the same breath — read it as it lands. */
@@ -1362,7 +1399,7 @@ function ikActs(r, asker){
   if(may&&live) acts.push({ k:'promise', label:r.promisedAt?i18t('ik_act_repromise'):i18t('ik_act_promise'), title:i18t('ik_promise_msg'), run:()=>intakePromiseAsk(r.id) });
   if(may&&r.status==='open') acts.push({ k:'decline', label:i18t('ik_act_hand_back'), title:i18t('ik_decline_msg'), run:()=>intakeSetStatus(r.id,'declined') });
   if(openAct&&(r.status==='done'||r.status==='drafted')) acts.unshift(...doorActs());
-  if(may&&live) menu.push(insMenuItemHtml({ k:'pick', label:intakePickLabel(r) }));
+  if(intakeMayTake(r,may)&&live) menu.push(insMenuItemHtml({ k:'pick', label:intakePickLabel(r) }));
   if(live&&(ikIsMine(r)||(typeof isAdmin==='function'&&isAdmin()))) menu.push(insMenuItemHtml({ k:'withdraw', label:i18t('ik_act_withdraw'), says:i18t('ik_withdraw_msg') }));
   if(track) menu.push(insMenuItemHtml({ k:'track', label:i18t('ik_act_copy_track'), icon:'link', says:i18t('ik_track_title') }));
   return { acts, menu:menu.join('') };
@@ -2081,12 +2118,18 @@ function iknPanelLs(r, may){
     else if (c) acts = btn(1, i18t('ikn_open_contract'), `data-ikn-open="${E(c.id)}"`);
   }
   else if (!r.contractId && may){
-    if (!held) acts = btn(1, i18t('ikn_take'), `data-ikn-pick="${E(r.id)}"`) + btn(0, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost'));
+    /* NOT ONE'S OWN (owner, 2 Dec 2026, item 18 "No new role"): the person who asked never takes their own request — a
+       colleague does; they still start the draft if they edit (intakeMayTake) */
+    const take = intakeMayTake(r, may);
+    if (!held) acts = (take ? btn(1, i18t('ikn_take'), `data-ikn-pick="${E(r.id)}"`) : '') + btn(take ? 0 : 1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost'));
     else if (mineHeld) acts = btn(1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost')) + btn(0, i18t('ikn_hand_on'), `data-ikn-hand="${E(r.id)}"`);
-    else acts = btn(1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost')) + btn(0, intakePickLabel(r), `data-ikn-pick="${E(r.id)}"`);
+    else acts = btn(1, i18t('ikn_start'), `data-ikn-draft="${E(r.id)}"`, i18t('ikn_start_cost')) + (take ? btn(0, intakePickLabel(r), `data-ikn-pick="${E(r.id)}"`) : '');
     /* HAND BACK (owner's pick, 17 Nov 2026: "Bring it back"): the decline with its reason, a quiet link after the two */
     if (r.status === 'open') acts += `<button type="button" class="ikn-lg-back" data-ikn-back="${E(r.id)}" title="${E(i18t('ikn_back_cost', { who: ikFirst(full) || i18t('ikn_back_them') }))}">${E(i18t('ik_act_hand_back'))}</button>`;
   }
+  /* ONE QUESTION, ASKED AND ANSWERED IN THE PANEL (target process, 2 Dec 2026) */
+  if (!r._adv && r.question && !r.question.answeredAt && byMe) acts = btn(1, i18t('ikn_ans_btn'), `data-ikn-answer="${E(r.id)}"`) + acts.replace('ui-btn-primary ', '').replace(' is-k', '');
+  else if (!r._adv && intakeAskMay(r, may)) acts += btn(0, i18t('ikn_ask_btn', { first: first || i18t('ikn_back_them') }), `data-ikn-ask="${E(r.id)}"`);
   /* READ FROM THE ASK: plain label rows */
   const rows = [], row = (k, vHtml, tone) => rows.push(`<div class="ikn-rd"><span>${E(k)}</span><b${tone ? ` class="is-${tone}"` : ''}>${vHtml}</b></div>`);
   const cp = String(r.counterparty || '').trim();
@@ -2099,6 +2142,13 @@ function iknPanelLs(r, may){
     if (c) row(i18t('ikn_rd_became'), `<button type="button" class="ikn-lg-a" data-ikn-open="${E(c.id)}">${E([c.name || '', ref(c)].filter(Boolean).join(' · '))}</button>`);
     else if (!r.contractId){ const fit = ikFitOf(r); row(i18t('ikn_rd_fits'), E(fit && fit.strong ? fit.name : i18t('ikn_fit_none')), fit && fit.strong ? '' : 'quiet'); }
     if (typeof _ikRx === 'function' && _ikRx('IK_THEIR_PAPER').test(`${r.title || ''} ${r.need || ''}`)) row(i18t('ikn_rd_theirs'), E(i18t('ikn_rd_theirs_v')));
+    /* WHAT IS KNOWN, AND THE TURNAROUND (target process, 2 Dec 2026) */
+    const RD = intakeReadiness(r);
+    if (RD && !r.contractId) row(i18t('ikn_rd_known'), E(i18t('ikn_rd_known_v', { n: RD.n, of: RD.of }) + (RD.missing.length ? ' · ' + i18t('ikn_rd_missing', { list: RD.missing.join(', ') }) : '')), RD.missing.length ? 'amber' : '');
+    const SG = intakeStageOf(r);
+    if (SG.stage && SG.target) row(i18t('ik_tgt_row'), E(i18t('ik_tgt_' + SG.stage, { t: SG.target, d: SG.days == null ? '—' : SG.days }) + (SG.late ? ' · ' + i18t('ik_tgt_late', { n: SG.over }) : '')), SG.late ? 'amber' : '');
+    if (r.question) row(i18t('ikn_rd_q'), E(r.question.q), r.question.answeredAt ? '' : 'amber');
+    if (r.question && r.question.answer) row(i18t('ikn_rd_qa'), E(r.question.answer));
     if (r.check && r.check.note) row(i18t('ikn_rd_check_note'), E(r.check.note));
     if (r.check && r.check.answer) row(i18t('ikn_rd_check_answer'), E(r.check.answer), r.check.state === 'change' ? 'amber' : '');
     if (r.lane) row(i18t('ikn_rd_lane'), E(r.lane));
@@ -2123,12 +2173,18 @@ function iknPanelLs(r, may){
     if (dWho) add(dMe ? i18t('ikn_tl_you_drafted') : i18t('ikn_tl_drafted', { who: dWho.split(/\s+/)[0] }), iknDay(r.decidedAt), 'asked');
     if (c) add(i18t('ikn_tl_became', { name: [c.name || '', ref(c)].filter(Boolean).join(' · ') }), iknDay(r.decidedAt), 'done');
     const chk = r.check;
+    /* ONE TIMELINE, ASKED TO SIGNED (target process, 2 Dec 2026): the contract's own steps follow the request's */
+    const signed = c && typeof negoExecuted === 'function' && negoExecuted(c);
+    const out = c && !signed && c.status && c.status !== 'Draft';
     if (chk){
       const sentTo = byMe ? i18t('ikn_tl_check_you') : i18t('ikn_tl_check_sent', { who: first || '—' });
       add(sentTo, iknDay(chk.at), chk.state === 'sent' ? 'held' : 'done');
       if (chk.state === 'sent') add(byMe ? i18t('ikn_tl_check_yours') : i18t('ikn_tl_check_wait', { who: first || '—' }), nx, 'next');
       else add(i18t((chk.state === 'ok' ? 'ikn_tl_check_ok' : 'ikn_tl_check_change') + (byMe ? '_you' : ''), { who: first || '—' }), iknDay(chk.answeredAt), chk.state === 'ok' ? 'done' : 'late');
     }
+    if (out || signed) add(i18t('ikn_tl_out', { party: String((c && c.counterparty) || '').trim() || i18t('ikn_tl_other_side') }), '', 'done');
+    if (signed) add(i18t('ikn_tl_signed'), iknDay((c && (c.signedAt || (c.execution && c.execution.at))) || ''), 'done');
+    else if (c && !out) add(i18t(chk && chk.state === 'ok' ? 'ikn_tl_out_next' : 'ikn_tl_signed_next'), nx, 'next');
   } else if (held){
     /* the day it was taken, where the server stamped one (takenAt, P-32 review); an older request says no day */
     add(mineHeld ? i18t('ikn_tl_you_took') : i18t('ikn_tl_took', { who: String(r.assignee.name || '').split(/\s+/)[0] }), iknDay(r.takenAt), 'held');
@@ -2215,6 +2271,8 @@ if (typeof document !== 'undefined' && !document._iknWired){ document._iknWired 
     if ((el = t.closest('[data-ikn-adv]'))){ e.preventDefault(); e.stopPropagation(); if (typeof window.openAdviceModal === 'function') window.openAdviceModal(el.getAttribute('data-ikn-adv')); return; }
     if (t.closest('[data-ikn-adv-board]')){ e.preventDefault(); e.stopPropagation(); setView('advice'); return; }
     if ((el = t.closest('[data-ikn-draft]'))){ e.preventDefault(); e.stopPropagation(); intakeDraft(el.getAttribute('data-ikn-draft')); return; }
+    if ((el = t.closest('[data-ikn-ask]'))){ e.preventDefault(); e.stopPropagation(); intakeAskOpen(el.getAttribute('data-ikn-ask')); return; }
+    if ((el = t.closest('[data-ikn-answer]'))){ e.preventDefault(); e.stopPropagation(); intakeAnswerOpen(el.getAttribute('data-ikn-answer')); return; }
     if ((el = t.closest('[data-ikn-check]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckSend(el.getAttribute('data-ikn-check')); return; }
     if ((el = t.closest('[data-ikn-ok]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckAnswer(el.getAttribute('data-ikn-ok'), true); return; }
     if ((el = t.closest('[data-ikn-change]'))){ e.preventDefault(); e.stopPropagation(); intakeCheckAnswer(el.getAttribute('data-ikn-change'), false); return; }
@@ -2464,6 +2522,75 @@ function ikPaintRows(){
 }
 
 /* ---- THE TWO ACTS, AND THE LINK ---- */
+/* ---- EACH STAGE HAS A TARGET AND AN OWNER (owner's picks, 2 Dec 2026: "2 · 5 · 3 days"; "Owner of the stage", bell and
+   Needs you, no email) ----
+   ONE reading of where a request stands against its promised turnaround: taken within `take` days of being asked
+   (owner: the editors who may take it), drafted within `draft` days of being taken (owner: who holds it), checked
+   within `check` days of being sent back (owner: the person who asked). An admin sets the days on Request lanes
+   (state.settings.intakeTargets); 0 is no target. Nothing is stored by reading it. */
+const IK_TARGET_DEFAULT = { take:2, draft:5, check:3 };
+function intakeTargets(){
+  let t={}; try{ t=(state.settings&&state.settings.intakeTargets)||{}; }catch(_){ t={}; }
+  const n=(v,d)=>{ const x=Number(v); return Number.isFinite(x)&&x>=0?Math.round(x):d; };
+  return { take:n(t.take,IK_TARGET_DEFAULT.take), draft:n(t.draft,IK_TARGET_DEFAULT.draft), check:n(t.check,IK_TARGET_DEFAULT.check) };
+}
+function intakeStageOf(r, now){
+  if(!r||r._adv) return { stage:null, late:false };
+  const T=intakeTargets(), at=now||Date.now();
+  const days=iso=>{ const t=Date.parse(String(iso||'')); return Number.isFinite(t)?Math.max(0,Math.floor((at-t)/864e5)):null; };
+  let stage=null, since=null, owner=null;
+  if(r.check&&r.check.state==='sent'){ stage='check'; since=r.check.at; owner=r.by&&r.by.id; }
+  else if(!r.contractId&&IK_LIVE.includes(r.status)&&r.assignee&&r.assignee.id){ stage='draft'; since=r.takenAt||r.createdAt; owner=r.assignee.id; }
+  else if(!r.contractId&&r.status==='open'){ stage='take'; since=r.createdAt; owner=null; }
+  if(!stage) return { stage:null, late:false };
+  const d=days(since), target=T[stage];
+  return { stage, since, owner, days:d, target, late:!!(target&&d!=null&&d>target), over:(target&&d!=null)?Math.max(0,d-target):0 };
+}
+/* the requests the reader holds that are past their drafting target (their Needs you and bell, until drafted) */
+function intakeLateHeldRows(){
+  const me=_ikMe(); if(!me||me.id==null||typeof canEdit!=='function'||!canEdit()) return [];
+  return (_intake.list||[]).filter(r=>{ const S=intakeStageOf(r); return S.stage==='draft'&&S.late&&String(S.owner)===String(me.id); })
+    .map(r=>Object.assign({}, r, { _late:'draft' }));
+}
+/* ---- HOW MUCH OF WHAT THE PAPER NEEDS IS KNOWN (target process, 2 Dec 2026: "8 of 10 details known – missing …") ----
+   The form's own facts (the other company, their email, the value, start, end, who pays whom, the stream), each known
+   when the asker typed it or their words say it (the same free reader); nothing is guessed. */
+const IK_READY_KEYS=['counterparty','cpemail','value','effDate','expiry','side','folder'];
+function intakeReadiness(r){
+  if(!r||r._adv) return null;
+  const a=r.answers||{};
+  const P=(typeof draftWordsPrefill==='function'&&typeof draftWordsRead==='function')?draftWordsPrefill(draftWordsRead(intakeAskedOf(r))):{};
+  const has=k=>k==='counterparty'?!!String(r.counterparty||'').trim():k==='folder'?!!r.folder:!!String(a[k]||P[k]||'').trim();
+  const lbl=k=>{ const f=(intakeFormFields()||[]).find(x=>x&&x.key===k); return String((f&&f.label)||k).replace(/\s*\([^)]*\)\s*$/,''); };
+  const known=IK_READY_KEYS.filter(has), missing=IK_READY_KEYS.filter(k=>!has(k));
+  return { n:known.length, of:IK_READY_KEYS.length, missing:missing.map(lbl) };
+}
+/* the open requests this reader may draft: not drafted yet, live, never their own ask taken on themselves (an editor may
+   still draft what they asked — intakeDraft lets them), the oldest first */
+function intakeDraftable(){
+  if(typeof canEdit!=='function'||!canEdit()) return [];
+  return (_intake.list||[]).filter(r=>r&&!r._adv&&!r.contractId&&IK_LIVE.includes(r.status))
+    .sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+}
+/* THE REQUEST A CONTRACT WAS DRAFTED FOR, or null (its contract named on the request, or the request on the contract) */
+function intakeOfContract(c){
+  if(!c) return null;
+  return (_intake.list||[]).find(x=>x&&!x._adv&&((x.contractId&&String(x.contractId)===String(c.id))||(c.intakeRequestId&&String(x.id)===String(c.intakeRequestId))))||null;
+}
+/* ---- THE ASKER CONFIRMS BEFORE IT GOES OUT (owner's pick, 2 Dec 2026: "Hold, with send anyway") ----
+   A contract drafted for a colleague's request waits for their Looks right before it goes to the other side: a hold
+   on the Send screen's one list (contractReadiness), with its Send it anyway tick. Not where the asker sent it
+   themselves, nor once they confirmed. Returns the sentence, or ''. */
+function intakeSendHold(c){
+  const r=intakeOfContract(c); if(!r||!r.by||!r.by.id) return '';
+  const me=_ikMe(); if(me&&String(me.id)===String(r.by.id)) return '';
+  const first=ikFirst(r.by.name)||i18t('ikn_back_them');
+  const st=r.check&&r.check.state;
+  if(st==='ok') return '';
+  if(st==='sent') return i18t('ik_hold_waiting',{ first });
+  if(st==='change') return i18t('ik_hold_change',{ first });
+  return i18t('ik_hold_unsent',{ first });
+}
 /* ---- BACK TO THE PERSON WHO ASKED (user testing, 2 Dec 2026: "There's no deliver step") ----
    ONE reading of who may do what (the server asks the same: POST /api/intake/:id/check and …/check/answer):
    the asker answers what was sent them; an editor who is not the asker sends a drafted request's draft to them. */
@@ -2476,7 +2603,38 @@ function intakeCheckRows(){
   return (_intake.list || []).filter(r => r && r.check && (
       (r.check.state === 'sent' && r.by && String(r.by.id) === String(me.id))
       || (r.check.state === 'change' && r.check.by && String(r.check.by.id) === String(me.id))))
-    .map(r => Object.assign({}, r, { _check: r.check.state === 'sent' ? 'ask' : 'change' }));
+    .map(r => Object.assign({}, r, { _check: r.check.state === 'sent' ? 'ask' : 'change' }))
+    /* a question waits on the person who asked, until they answer it */
+    .concat((_intake.list || []).filter(r => r && r.question && !r.question.answeredAt && r.by && String(r.by.id) === String(me.id))
+      .map(r => Object.assign({}, r, { _check: 'q' })));
+}
+const intakeAskMay = (r, may) => !!(r && may && !iknByMe(r) && ['open', 'accepted', 'drafted'].includes(r.status) && !(r.question && !r.question.answeredAt));
+function intakeAskOpen(id){
+  const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r || typeof lgpOpen !== 'function') return;
+  const first = ikFirst(r.by && r.by.name) || i18t('ikn_back_them');
+  const R = intakeReadiness(r);
+  const ph = R && R.missing.length ? i18t('ikn_ask_ph_missing', { list: R.missing.slice(0, 3).join(', ') }) : i18t('ikn_askq_ph');
+  lgpOpen({ id: 'ik-ask', title: i18t('ikn_ask_t', { first }), sub: i18t('ikn_ask_s'),
+    html: `<label class="lgp-row"><span class="lgp-l">${esc(i18t('ikn_ask_l'))}</span><textarea id="ik-ask-q" rows="3" maxlength="2000" data-need placeholder="${esc(ph)}"></textarea></label>`,
+    primary: { label: i18t('ikn_ask_go'), attr: 'id="ik-ask-go"' }, cancelAttr: 'data-dlg-cancel' });
+  document.getElementById('ik-ask-go')?.addEventListener('click', async ev => {
+    const q = String((document.getElementById('ik-ask-q') || {}).value || '').trim(); if (!q){ toast(i18t('srv_ik_ask_write'), 'warn'); return; }
+    ev.currentTarget.disabled = true;
+    try { await api('intake/' + encodeURIComponent(r.id) + '/ask', 'POST', { question: q }); closeModal(); await loadIntake(); renderIntake(); toast(i18t('ikn_ask_sent', { first }), 'ok'); }
+    catch (e){ ev.currentTarget.disabled = false; toast((e && e.message) || i18t('ik_failed'), 'err'); }
+  });
+}
+function intakeAnswerOpen(id){
+  const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r || !r.question || typeof lgpOpen !== 'function') return;
+  lgpOpen({ id: 'ik-ans', title: i18t('ikn_ans_t'), sub: r.question.q,
+    html: `<label class="lgp-row"><span class="lgp-l">${esc(i18t('ikn_ans_l'))}</span><textarea id="ik-ans-a" rows="3" maxlength="2000" data-need></textarea></label>`,
+    primary: { label: i18t('ikn_ans_go'), attr: 'id="ik-ans-go"' }, cancelAttr: 'data-dlg-cancel' });
+  document.getElementById('ik-ans-go')?.addEventListener('click', async ev => {
+    const a = String((document.getElementById('ik-ans-a') || {}).value || '').trim(); if (!a){ toast(i18t('srv_ik_ans_write'), 'warn'); return; }
+    ev.currentTarget.disabled = true;
+    try { await api('intake/' + encodeURIComponent(r.id) + '/ask/answer', 'POST', { answer: a }); closeModal(); await loadIntake(); renderIntake(); toast(i18t('ikn_ans_done'), 'ok'); }
+    catch (e){ ev.currentTarget.disabled = false; toast((e && e.message) || i18t('ik_failed'), 'err'); }
+  });
 }
 function intakeCheckSend(id){
   const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r) return;
@@ -2545,6 +2703,8 @@ async function intakePick(id){
 }
 /* THE WORD ON THE ONE CONTROL: pick it up, put it down, or take it over. One
    reading, asked by the row and by the panel. */
+/* ONE READING of who may take a request: an editor, never the person who asked it (the server asks the same) */
+function intakeMayTake(r, may){ return !!(may && r && !ikIsMine(r)); }
 function intakePickLabel(r){
   const me=(typeof currentUser==='function')?currentUser():null;
   if(r&&r.assignee&&r.assignee.id&&me&&r.assignee.id===me.id) return i18t('ik_act_drop');
@@ -2592,7 +2752,7 @@ async function intakeTrackCopy(id){
 Object.assign(window,{ikPlace,iknPanelLs,iknHandOn,iknAdvAbout,iknTitleOf,iknRows,ikPlacePut,iknTabSet,ikWithListHtml,ikFilesCellHtml,INTAKE_STATUS,IK_LIVE,IK_ROADS,IK_TONE,IK_MEDIAN_MIN,IK_STOPPED,
   ikKnownCounterparty,intakeRoad,intakeStoppedAt,intakeMinutes,
   intakeMedianDays,intakePromise,intakePastDue,intakeTrackUrl,intakeLanes,intakeLaneFor,
-  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft,intakeClaimDraft,intakeAskedOf,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
+  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft,intakeClaimDraft,intakeAskedOf,intakeDraftable,IK_READY_KEYS,intakeReadiness,intakeAskMay,intakeAskOpen,intakeAnswerOpen,IK_TARGET_DEFAULT,intakeTargets,intakeStageOf,intakeLateHeldRows,intakeOfContract,intakeSendHold,intakeWordsFill,intakeFitFolder,intakeMayTake,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
   intakeMine,intakeQueue,intakeCount,loadIntake,
   intakeStatusKey,intakePickLabel,intakeTakeOver,intakeStage,intakeFinishedThisMonth,intakePromiseSay,
   ikPaintHead,ikAfterRender,renderIntakeInspector,ikPanelOpts,ikAdvicePanelOpts,ikAdviceRows,ikFilesHtml,intakeFileGet,IK_FILES_MAX,IK_FILE_MAX_MB,ikActs,ikStatusSay,ikFilters,
