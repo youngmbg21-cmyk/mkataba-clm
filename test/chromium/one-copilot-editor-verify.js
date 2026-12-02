@@ -262,7 +262,10 @@ const QUAL_NEW = 'The Supplier shall supply the goods to the agreed specificatio
     /* ============ 2. FROM A CLAUSE ============ */
     await press(page, '[data-ce-tab="chat"]');
     await until(page, () => document.querySelector('[data-ce-tab="chat"].is-on') ? true : null);
-    await page.evaluate(() => ceAsk('Make the supply clause firmer'));
+    /* RE-POINTED 2 Dec 2026 (SAY THE CHANGE, owner's pick L+S, f1393): "Make the supply clause firmer" is now a say
+       sentence — it runs on the clause at once (ceSayRun), its own face, tested by f1393. The conversation's Suggested
+       wording card is asked here in words that are a question, not a say sentence */
+    await page.evaluate(() => ceAsk('Could the supply wording be firmer?'));
     const ch = await until(page, () => document.querySelector('#ce-lane .ce-card.ce-sug .av[data-ce-card]:not([data-ce-card^="rk"])') ? true : null, null, 10000);
     check(!!ch, '2- the conversation has a Suggested wording card');
     const C = await railNow();

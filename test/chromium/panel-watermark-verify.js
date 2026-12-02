@@ -124,8 +124,12 @@ const READ = () => {
       await new Promise(r => setTimeout(r, 600));
       /* RE-POINTED 1 Dec 2026 (#1177, owner's pick "A short answer, then the presses"): a long answer folds after three
          lines, so the reader's Show more is pressed first and the opened answer gives the talk its room to scroll */
-      const more = [...p.querySelectorAll('[data-jb-more]')].pop(); if (more) { more.click(); await new Promise(r => setTimeout(r, 300)); }
-      const sc = p.querySelector('#jl-talk-sc'); if (!sc) return { missing: 'the talk scroller' };
+      const more = [...p.querySelectorAll('[data-jb-more]')].pop(); if (more) more.click();
+      /* A WAIT ASKS FOR THE STATE, BOUNDED (2 Dec 2026: red one run in two — on a slow runner the opened answer was not
+         laid out 300ms after the press, so the talk had no room to scroll yet): the talk is asked until it has room */
+      let sc = null;
+      for (let k = 0; k < 40; k++){ sc = p.querySelector('#jl-talk-sc'); if (sc && sc.scrollHeight - sc.clientHeight > 130) break; await new Promise(r => setTimeout(r, 100)); }
+      if (!sc) return { missing: 'the talk scroller' };
       const ty = () => { const W = window.__wmOf(p); if (W.layers) { const t = String(W.a.translate || '').split(' '); return Math.round(parseFloat(t[1] || '0') || 0); }
         const m = W.a.transform; const v = /matrix\(([^)]+)\)/.exec(m); return v ? Math.round(parseFloat(v[1].split(',')[5])) : 0; };
       sc.scrollTop = 0; await new Promise(r => setTimeout(r, 150)); const at0 = ty();
