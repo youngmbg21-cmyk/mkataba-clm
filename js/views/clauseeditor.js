@@ -3453,7 +3453,7 @@ function ceRowSub(){
   let lead = '';
   if (_ceLead && _ceLead.authorSide !== 'counterparty') lead = _cet('ce_row_yours');
   else if (t){
-    const who = String((_ceC && _ceC.counterparty) || '').trim().split(/\s+/)[0] || _cet('ce_prep_them');
+    const who = String((_ceC && _ceC.counterparty) || '').trim() || _cet('ce_prep_them');   /* the whole name, never its first word (#16) */
     const fig = window.shareFigureOf ? shareFigureOf(ceWords(t.newText || ''), ceWords(t.oldText || '')) : null;
     const say = fig ? (fig.unit === '%' ? fig.n + '%' : [fig.n, fig.unit].filter(Boolean).join(' ')) : '';
     lead = say ? _cet('ce_row_asks_fig', { who, fig: say }) : _cet('ce_row_asks', { who });

@@ -538,6 +538,8 @@ function reviewCandidates(c){
    who could not rule if they wanted to, and your own name are three different
    mistakes and each one says which it is. */
 const _rvEmail = s => String(s || '').trim().toLowerCase();
+/* #12: a colleague's address shows in a picker only to an admin (core.js's colleagueEmailShown, the one rule) */
+const _rvMail = () => (typeof window !== 'undefined' && typeof window.colleagueEmailShown === 'function') ? !!window.colleagueEmailShown() : false;
 const _rvIsEmailish = s => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(String(s || '').trim());
 
 /* The list under the field: everyone who matches, best first. Capped by the
@@ -548,7 +550,9 @@ function reviewSearchPeople(q, limit, c){
   const s = String(q || '').trim().toLowerCase();
   if (!s) return { hits: all.slice(0, limit || 8), total: all.length };
   const score = u => {
-    const n = String(u.name || '').toLowerCase(), e = _rvEmail(u.email);
+    /* an address is searched by who may see it; anyone may still type a whole address they already have */
+    const n = String(u.name || '').toLowerCase(), e = _rvMail() ? _rvEmail(u.email) : '';
+    if (!e && _rvEmail(u.email) === s) return 0;
     if (e === s || n === s) return 0;                       // exact
     if (n.startsWith(s) || e.startsWith(s)) return 1;       // begins with
     if (n.indexOf(s) >= 0 || e.indexOf(s) >= 0) return 2;   // contains
@@ -562,16 +566,19 @@ function reviewSearchPeople(q, limit, c){
 
 /* What a typed string resolves to. Returns { ok, user } or { ok:false, why },
    where `why` is a sentence rather than a code — it is printed as-is. */
-function reviewResolvePerson(q, c){
+function reviewResolvePerson(q, c, pickedId){
   const raw = String(q || '').trim();
   if (!raw) return { ok: false, why: i18t('rv_pick_someone') };
+  /* a person chosen off the list stands while the box still says their name (the list shows no address, #12) */
+  const chosen = pickedId != null && pickedId !== '' ? (window.getUsers ? window.getUsers() : []).find(u => u && String(u.id) === String(pickedId)) : null;
   /* Accept what the list itself puts in the box ("Name — address"), so a value
      that was chosen and then re-read still resolves. */
   const typed = raw.indexOf('<') >= 0 ? raw.slice(raw.indexOf('<') + 1).replace('>', '').trim() : raw;
   const s = typed.toLowerCase();
   const all = (window.getUsers ? window.getUsers() : []);
   const me = _rvMe();
-  let hit = all.find(u => u && _rvEmail(u.email) === s)
+  let hit = (chosen && String(chosen.name || '').trim().toLowerCase() === s ? chosen : null)
+    || all.find(u => u && _rvEmail(u.email) === s)
     || all.find(u => u && String(u.name || '').trim().toLowerCase() === s);
   if (!hit){
     /* One unambiguous partial match is a match. Two are a question. */
@@ -1620,8 +1627,8 @@ function reviewPersonRowHtml(u, active, prefix){
     style="display:flex;gap:9px;align-items:baseline;padding:7px 11px;cursor:pointer;
     background:${active ? 'var(--color-accent-100)' : 'transparent'}">
     <span style="flex:none;font-size:var(--t-body);font-weight:var(--w-strong);color:var(--color-text)">${_rvE(u.name)}</span>
-    <span style="flex:1;min-width:0;font-size:var(--t-label);font-family:var(--font-mono);color:var(--color-neutral-600);
-      overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_rvE(u.email || '')}</span>
+    <span style="flex:1;min-width:0;font-size:var(--t-label);${_rvMail() ? 'font-family:var(--font-mono);' : ''}color:var(--color-neutral-600);
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_rvE(_rvMail() ? (u.email || '') : (u.title || ''))}</span>
     <span style="flex:none;font-size:var(--t-label);color:var(--color-neutral-500)">${
       _rvE(u.role ? (window.roleName ? window.roleName(u.role) : u.role) : '')}</span>
   </li>`;
@@ -1793,16 +1800,18 @@ function reviewWirePicker(c, cfg = {}){
       say.style.color = 'var(--color-neutral-600)';
       return;
     }
-    const r = resolve(box.value, c);
+    const r = resolve(box.value, c, box.dataset.rvPickId);
     pick = r.ok ? r.user : null;
     hid.value = r.ok ? r.user.id : '';
-    say.textContent = r.ok ? i18t('rv_who_ok', { who: r.user.name, email: r.user.email || '' }) : r.why;
+    say.textContent = r.ok ? (_rvMail() && r.user.email ? i18t('rv_who_ok', { who: r.user.name, email: r.user.email }) : i18t('rv_who_ok_name', { who: r.user.name })) : r.why;
     say.style.color = r.ok ? 'var(--st-green-fg)' : 'var(--st-amber-fg)';
   };
   const choose = id => {
     const u = (window.getUsers ? window.getUsers() : []).find(x => x && String(x.id) === String(id));
     if (!u) return;
-    box.value = u.email ? (u.name + ' <' + u.email + '>') : u.name;
+    /* the box says the name; the pick is held by id, so two colleagues of one name never mix (#12: no address shown) */
+    box.value = (_rvMail() && u.email) ? (u.name + ' <' + u.email + '>') : u.name;
+    box.dataset.rvPickId = String(u.id);
     active = u.id; open = false;
     tell(); paint(); box.focus();
   };

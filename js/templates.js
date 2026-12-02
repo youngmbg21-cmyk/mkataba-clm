@@ -102,11 +102,36 @@ function slugifyFolder(name){
    `+ New value stream…` is not a second implementation: both doors land here,
    exactly as the two Prepare-redlines buttons land on one handler. It writes
    the COMPANY's list; `saveValueStreams` is the one writer. */
+/* ---- A NAME NEARLY THE SAME AS ONE WE HAVE IS NOT A NEW STREAM (fix brief, 2 Dec 2026, #18: "Leasing 6 Rental" stood
+   beside "Leasing & Rental") ----
+   Two names are one when their LETTERS are one — case, digits, marks and "and"/"och"/"&" set aside — or, for a name of
+   six letters or more, when one letter is all that differs (a typo). ONE reading; the server's twin is srvFolderNear,
+   which refuses a new near twin on the company's list. Returns the stream it is near, or null. */
+const folderNameKey = n => String(n || '').toLowerCase().replace(/&/g, ' ').replace(/\b(?:and|och)\b/g, ' ').replace(/[^a-z\u00c0-\u024f]+/g, '');
+function folderNamesNear(a, b){
+  const x = folderNameKey(a), y = folderNameKey(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  if (Math.min(x.length, y.length) < 6 || Math.abs(x.length - y.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < x.length && j < y.length){
+    if (x[i] === y[j]){ i++; j++; continue; }
+    if (++d > 1) return false;
+    if (x.length > y.length) i++; else if (y.length > x.length) j++; else { i++; j++; }
+  }
+  return d + (x.length - i) + (y.length - j) <= 1;
+}
+function folderNearName(name, exceptId){
+  const n = String(name || '').trim(); if (!n) return null;
+  return Object.values(FOLDERS).find(f => f && f.id !== exceptId && folderNamesNear(f.name, n)) || null;
+}
 function addCustomFolder(name){
   name=String(name||'').trim(); if(!name) return null;
   // reuse an existing folder with the same name (case-insensitive) rather than duplicate
   const existing=Object.values(FOLDERS).find(f=>f.name.toLowerCase()===name.toLowerCase());
   if(existing) return existing;
+  /* a near twin is refused by the one writer; its callers say so first (folderNearName) */
+  if(folderNearName(name)) return null;
   const used=Object.values(FOLDERS).map(f=>(f.color||'').toLowerCase());
   const color=CUSTOM_FOLDER_COLORS.find(c=>!used.includes(c.toLowerCase())) || CUSTOM_FOLDER_COLORS[Object.keys(FOLDERS).length%CUSTOM_FOLDER_COLORS.length];
   const id=slugifyFolder(name);
@@ -121,6 +146,7 @@ function addCustomFolder(name){
 function renameCustomFolder(id, name){
   name=String(name||'').trim();
   const f=FOLDERS[id]; if(!f||!f.custom||!name) return false;
+  if(folderNearName(name, id)) return false;
   f.name=name; saveValueStreams(); return true;
 }
 function removeCustomFolder(id){
@@ -228,7 +254,11 @@ function promptNewName(o){
     const undrag = window.dragDialog ? window.dragDialog(ov.querySelector('[role="dialog"]')) : null;
     const input=ov.querySelector('#nf-name'); setTimeout(()=>input.focus(),30);
     const done=v=>{ if(undrag){ try{ undrag(); }catch(e){} } ov.remove(); resolve(v); };
-    const save=()=>{ const name=input.value.trim(); if(!name){ ov.querySelector('#nf-err').style.display='block'; return; } done(o.make(name)); };
+    const err=ov.querySelector('#nf-err');
+    const save=()=>{ const name=input.value.trim(); if(!name){ err.textContent=i18t('fo_enter_name'); err.style.display='block'; return; }
+      /* a name the list already holds, nearly (#18): said here, nothing made */
+      const near=o.near?o.near(name):null; if(near){ err.textContent=near; err.style.display='block'; return; }
+      done(o.make(name)); };
     ov.querySelector('#nf-save').addEventListener('click',save);
     ov.querySelector('#nf-cancel').addEventListener('click',()=>done(null));
     ov.querySelector('#nf-scrim').addEventListener('click',()=>done(null));
@@ -242,7 +272,9 @@ function promptNewName(o){
    until today. */
 function promptNewFolder(){
   return promptNewName({ title:i18t('fo_new_stream'), sub:i18t('fo_new_stream_sub'),
-    placeholder:i18t('fo_new_stream_eg'), ok:i18t('fo_create_stream'), make:addCustomFolder });
+    placeholder:i18t('fo_new_stream_eg'), ok:i18t('fo_create_stream'), make:addCustomFolder,
+    near:name=>{ const had=Object.values(FOLDERS).find(f=>f.name.toLowerCase()===name.toLowerCase()); if(had) return '';
+      const f=folderNearName(name); return f?i18t('st_sw_new_near',{ name:f.name }):''; } });
 }
 /* Wire a "file under" <select> so choosing "＋ Create new stream…" opens the
    prompt, adds the folder and re-selects it — works in views and inside modals. */
@@ -579,4 +611,4 @@ Object.values(TEMPLATES).forEach(t=>{
   Object.defineProperty(t,'fields',{ get(){ return builtinTemplateFields(t.id); }, enumerable:false, configurable:true });
 });
 
-Object.assign(window,{TEMPLATE_BASE_FIELDS,TEMPLATE_PAY,TEMPLATE_NOTICE,TEMPLATE_OBLIGATIONS,templateObligationDue,mintTemplateObligations,templateDutyProposals,builtinTemplateFields,FOLDERS,TEMPLATES,addCustomFolder,folderColor,visibleFolders,folderLegendHtml,folderOptionsHtml,rebuildFolderSelect,promptNewFolder,promptNewName,bindFolderSelect,saveCustomFolders,foldersFromSettings,valueStreamsSaved,saveValueStreams,saveFilingSettings,renameCustomFolder,removeCustomFolder,shareCustomFolder});
+Object.assign(window,{TEMPLATE_BASE_FIELDS,TEMPLATE_PAY,TEMPLATE_NOTICE,TEMPLATE_OBLIGATIONS,templateObligationDue,mintTemplateObligations,templateDutyProposals,builtinTemplateFields,FOLDERS,folderNameKey,folderNamesNear,folderNearName,TEMPLATES,addCustomFolder,folderColor,visibleFolders,folderLegendHtml,folderOptionsHtml,rebuildFolderSelect,promptNewFolder,promptNewName,bindFolderSelect,saveCustomFolders,foldersFromSettings,valueStreamsSaved,saveValueStreams,saveFilingSettings,renameCustomFolder,removeCustomFolder,shareCustomFolder});

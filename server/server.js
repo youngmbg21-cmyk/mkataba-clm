@@ -386,6 +386,8 @@ const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role,
   // the FACT that two-step is on; never the secret (WO-6). Admin-only on
   // other people's rows, like every operational grant beside it.
   twoStep: !!u.totp_secret,
+  /* this person must turn it on before acting (srvTwoStepOwed, #13); a colleague's copy loses it (admin-only field) */
+  twoStepOwed: srvTwoStepOwed(u),
   /* Three states travel as three values — null, 'none' or a number — because
      collapsing "nobody decided" into "no limit" is what the completeness chip
      exists to tell apart. */
@@ -421,7 +423,7 @@ const publicUser = u => ({ id: u.id, name: u.name, email: u.email, role: u.role,
    and nobody else's. Stripped from every colleague's copy at the bootstrap —
    see the note there. A new per-person setting belongs on this list the day it
    is added; f202 fails if one of these ever reaches a non-admin again. */
-const ADMIN_ONLY_USER_FIELDS = ['folderAccess', 'signCap', 'reviewChecked', 'reviewerId', 'overseerId', 'overseerOn', 'overseerBackupId', 'overseerWhen', 'twoStep', 'newPaper', 'reFile', 'pwAt', 'roleBy', 'holdContracts', 'decideStandards', 'takeCopy'];
+const ADMIN_ONLY_USER_FIELDS = ['folderAccess', 'signCap', 'reviewChecked', 'reviewerId', 'overseerId', 'overseerOn', 'overseerBackupId', 'overseerWhen', 'twoStep', 'twoStepOwed', 'newPaper', 'reFile', 'pwAt', 'roleBy', 'holdContracts', 'decideStandards', 'takeCopy'];
 
 /* ---------- per-contract storage (scales to large portfolios) ----------
    Each contract is its own row with its own version. Lists return a light
@@ -4530,9 +4532,21 @@ const auth = (req, res, next) => {
    templateManager never asked it (the filing lists and the template list were written on a temporary password), and
    chat, search, the graph, the Board's analyst, plan and settings-why spent the company's AI money under a credential
    the member had not chosen. */
+/* TWO-STEP SIGN-IN IS REQUIRED OF AN ADMIN, AND OF EVERYONE WHERE THE COMPANY SAYS SO (fix brief, 2 Dec 2026, #13; owner's
+   pick "Admins must; setting for all", the setting off by default): such an account reads, but makes no change until
+   its two-step sign-in is on — asked here, beside the temporary password, by every route that acts. Turning it on
+   (/api/me/totp/*) is `auth` only, so the way forward is never shut. HATI_TWO_STEP_REQUIRED=off is the test harness's
+   (as HATI_AGENTS_AUTO); a test of the rule turns it back on. */
+const srvTwoStepRuleOn = () => String(process.env.HATI_TWO_STEP_REQUIRED || '').toLowerCase() !== 'off';
+const srvTwoStepAll = () => { try { return !!(getSetting('appSettings') || {}).twoStepAll; } catch (_) { return false; } };
+const srvTwoStepOwed = u => !!u && !u.totp_secret && srvTwoStepRuleOn() && (u.role === 'admin' || srvTwoStepAll());
 const passwordCurrent = (req, res, next) => {
   if (userPrefs(req.user).mustChangePassword)
     return res.status(403).json({ error: 'Set your own password before making changes', mustChangePassword: true });
+  if (srvTwoStepOwed(req.user))
+    return res.status(403).json({ error: req.user.role === 'admin'
+      ? 'Turn on two-step sign-in before making changes — every admin uses it. Settings › You › Two-step sign-in.'
+      : 'Turn on two-step sign-in before making changes — your company asks everyone to. Settings › You › Two-step sign-in.', twoStepRequired: true });
   next();
 };
 /* THE ONE QUESTION, ON THE SERVER (owner, 20 Nov 2026; the browser's twin is mayActOn): may this member act — be
@@ -4994,6 +5008,9 @@ app.post('/api/me/totp/verify', auth, (req, res) => {
 });
 app.post('/api/me/totp/disable', auth, (req, res) => {
   if (!req.user.totp_secret) return res.status(400).json({ error: 'Two-step sign-in is not on' });
+  /* required of this person (#13): it stays on — the lock is not theirs to take off */
+  if (srvTwoStepOwed({ ...req.user, totp_secret: null }))
+    return res.status(403).json({ error: req.user.role === 'admin' ? 'Every admin uses two-step sign-in, so it stays on.' : 'Your company asks everyone to use two-step sign-in, so it stays on.', twoStepRequired: true });
   const code = (req.body || {}).code;
   const ok = totpOk(req.user.totp_secret, code) || totpSpendRecovery(req.user, code);
   if (!ok) return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to turn this off' });
@@ -6363,6 +6380,9 @@ function srvRenewalDecision(full, expiry) {
    operation before persist(), so no legitimate save arrives carrying a new
    Signed status against a stored record that was already Signed. */
 const isExecutedRow = c => !!(c && ((c.execution && c.execution.at) || c.hash || c.status === 'Signed'));
+/* ONE STATUS, EVERY PAGE AND JAMBO (fix brief, 2 Dec 2026, #10) — the browser's contractStatusOf: a record executed by
+   any of its stores is Signed whatever older word it carries; Declined stays Declined. What Jambo is told reads it. */
+const srvStatusOf = c => !c ? '' : c.status === 'Declined' ? 'Declined' : isExecutedRow(c) ? 'Signed' : String(c.status || '');
 /* LIVE MEANS SIGNED AND IN FORCE (the in-house counsel test, 1 Dec 2026; owner's pick "Signed only") — the browser's
    contractIsLive, here: executed, not archived, not declined, not an amendment (it is part of its agreement), and not
    past its end — unless it renews itself and nobody served notice or chose to let it lapse (srvRenewalDecision, the
@@ -8316,6 +8336,9 @@ app.put('/api/settings', auth, admin, (req, res) => {
   // sends folderAccess explicitly (the dedicated endpoint, the setup seed, or a
   // direct API call) still writes it.
   if (!('folderAccess' in incoming) && 'folderAccess' in stored) incoming.folderAccess = stored.folderAccess;
+  /* the company's two-step rule (#13) is a wall too: a blob saved from a copy older than it never takes it off */
+  if (!('twoStepAll' in incoming) && 'twoStepAll' in stored) incoming.twoStepAll = stored.twoStepAll;
+  if ('twoStepAll' in incoming) incoming.twoStepAll = incoming.twoStepAll === true;
   /* PRIVATE STREAMS ARE WRITTEN BY THEIR OWN ROUTE ONLY (17 Oct 2026): whatever
      this blob carries, the stored list stands — a stale copy saved from another
      tab must not open a private stream or drop a named person. */
@@ -8988,6 +9011,22 @@ app.put('/api/settings/sign-folders', auth, admin, (req, res) => {
    AN ALLOW-LIST, NOT THE BODY. Only the keys HaTi reads are stored, each
    bounded, so a client cannot park arbitrary shape in appSettings under a name
    every dropdown in the product reads. */
+/* js/templates.js's folderNamesNear, here: one name when the letters are one (case, digits, marks and and/och/& set aside),
+   or for six letters or more when one letter is all that differs */
+const srvFolderKey = n => String(n || '').toLowerCase().replace(/&/g, ' ').replace(/\b(?:and|och)\b/g, ' ').replace(/[^a-z\u00c0-\u024f]+/g, '');
+function srvFolderNear(a, b) {
+  const x = srvFolderKey(a), y = srvFolderKey(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  if (Math.min(x.length, y.length) < 6 || Math.abs(x.length - y.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < x.length && j < y.length) {
+    if (x[i] === y[j]) { i++; j++; continue; }
+    if (++d > 1) return false;
+    if (x.length > y.length) i++; else if (y.length > x.length) j++; else { i++; j++; }
+  }
+  return d + (x.length - i) + (y.length - j) <= 1;
+}
 const FILING_MAX = 60;
 const filingRows = (v, keys) => (Array.isArray(v) ? v : []).slice(0, FILING_MAX)
   .map(r => {
@@ -9007,8 +9046,17 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   if (b.templateCategories != null && !Array.isArray(b.templateCategories))
     return res.status(400).json({ error: 'templateCategories must be an array' });
   const s = getSetting('appSettings') || {};
+  /* A NEW NAME NEARLY ANOTHER'S IS REFUSED (fix brief, 2 Dec 2026, #18) — only a name this save brings or changes, so
+     a list that already holds two (made before this rule) is never stuck: the admin tidies them in their own time */
+  const streams = filingRows(b.valueStreams, ['ic', 'color', 'desc']);
+  const before = new Map((Array.isArray(s.valueStreams) ? s.valueStreams : []).map(v => [String(v.id), String(v.name || '')]));
+  for (const v of streams) {
+    if (before.get(v.id) === v.name) continue;
+    const twin = streams.find(o => o !== v && srvFolderNear(o.name, v.name));
+    if (twin) return res.status(400).json({ error: `"${v.name}" is nearly the same as the stream "${twin.name}". Use "${twin.name}", or choose a clearly different name.`, nearStream: twin.id });
+  }
   setSetting('appSettings', { ...s,
-    valueStreams: filingRows(b.valueStreams, ['ic', 'color', 'desc']),
+    valueStreams: streams,
     templateCategories: filingRows(b.templateCategories, []) });
   res.json({ ok: true });
 });
@@ -10294,7 +10342,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
       required: ['ranked','answer']
     }
   };
-  const body = scored.map(c => ({ id: c.id, name: c.name, kind: c.kind, counterparty: c.counterparty, value: c.value, status: c.status, expiry: c.expiry || '', clauses: String(c.text || '').slice(0, 6000) }));
+  const body = scored.map(c => ({ id: c.id, name: c.name, kind: c.kind, counterparty: c.counterparty, value: c.value, status: srvStatusOf(c), expiry: c.expiry || '', clauses: String(c.text || '').slice(0, 6000) }));
   const prompt = `${AI_GOVERNANCE_RULE}\n\nYou advise which existing contract to use as the TEMPLATE for a new one.\n\nToday's date: ${today}\n\nUser request: "${query}"\n\nCandidate contracts, each with full clause text (JSON):\n${JSON.stringify(body)}\n\nJudge fit on: clause structure and completeness for the requested deal type, quality of terms, whether it was executed (Signed is battle-tested), and how close the counterparty/commercial shape is to the request. Rank the top 3 via the recommend_template tool with a one-line reason each.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'recommend_template' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'template', who: aiWho(req) });
@@ -10343,6 +10391,7 @@ const DRAFT_NOT_APPLIED_MAX = 6;   // what a draft sentence asked for that the t
    ranks them. Mirrors DRAFT_BUCKETS in js/draft.js — the browser sorts the
    list and this names it, and f270 pins the two as one set. */
 const DRAFT_BUCKET_WORD = { lib:'company standard', mine:'saved template', builtin:'HaTi template' };
+const DRAFT_EMAIL_KEY = 'cpemail';
 app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
@@ -10376,7 +10425,11 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
              answers with the value the box stores. */
           ...(Array.isArray(f.opts) && f.opts.length ? { one_of: f.opts.slice(0, 20).map(o => (o && typeof o === 'object')
             ? { value: String(o.v == null ? '' : o.v).slice(0, 60), means: String(o.l == null ? o.v : o.l).slice(0, 80) }
-            : { value: String(o).slice(0, 60), means: String(o).slice(0, 80) }) } : {}) })),
+            : { value: String(o).slice(0, 60), means: String(o).slice(0, 80) }) } : {}) }))
+        /* EVERY PAPER'S SHEET ASKS THEIR EMAIL (fix brief, 2 Dec 2026, #7: an address in the sentence was said "Not
+           applied (this paper has no box for it)" beside the sheet's own Their email box) */
+        .concat((Array.isArray(c.fields) ? c.fields : []).some(f => f && f.key === DRAFT_EMAIL_KEY) ? []
+          : [{ key: DRAFT_EMAIL_KEY, asks: 'Their email (the other side\'s email address)', type: 'email' }]),
     }));
   if (!cands.length) return res.status(400).json({ error: 'candidates are required' });
   const today = aiToday();   // the workspace's day, as every count and check keeps it (Deep Check FE30-1)
@@ -10440,12 +10493,16 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
        about what was read. */
     const keys = new Set(chosen.fields.map(f => f.key));
     const seen = new Set();
+    /* an email box takes an address only (one in their own words), never a guess */
+    const emailOk = f => f.key !== DRAFT_EMAIL_KEY || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(f.value || '').trim())
+      && said.toLowerCase().includes(String(f.value).trim().toLowerCase()));
     const fields = (Array.isArray(out.fields) ? out.fields : [])
       .filter(f => f && typeof f.key === 'string' && keys.has(f.key))
       /* A BLANK IS NOT AN ANSWER, and it is dropped BEFORE the de-duplication
          rather than after: the other way round an empty first entry marks the
          key seen and swallows the real answer behind it. */
       .filter(f => typeof f.value === 'string' && f.value.trim())
+      .filter(emailOk)
       .filter(f => (seen.has(f.key) ? false : (seen.add(f.key), true)))
       .slice(0, DRAFT_FIELDS_MAX)
       /* a quote is kept only where it IS their words (a substring of the sentence, as typed); anything else is dropped,
@@ -10461,7 +10518,9 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       /* words a filled box was read from were applied: never said as not applied too */
       /* the SAME words, not a phrase that merely contains a filled box's quote ("Acme" hides nothing of "Acme's parent
          company guarantee") */
-      const usedFor = fields.some(f => f.quote && f.quote.toLowerCase() === q.toLowerCase());
+      const usedFor = fields.some(f => f.quote && f.quote.toLowerCase() === q.toLowerCase())
+        /* an address is the Their email box's, which every sheet has: never "no box for it" */
+        || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(q);
       if (at >= 0 && !usedFor && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
         if (!notApplied.some(x => x.toLowerCase() === t.toLowerCase())) notApplied.push(t); } });
     res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
@@ -15316,7 +15375,7 @@ function copilotCard(ctx, id) {
   const card = {
     id: c.id, contractNo: c.contractNo || undefined, name: c.name || c.id, counterparty: c.counterparty || '',
     value: Number(c.value) || 0, valueType: c.valueType || 'standard',
-    status: c.status || '', folder: c.folder || '', template: c.template || '',
+    status: srvStatusOf(c), folder: c.folder || '', template: c.template || '',
     source: c.source || '', expiry: c.expiry || '', openFindings: open.length,
   };
   if (!ctx.money) { delete card.value; delete card.valueType; }
@@ -15341,7 +15400,7 @@ function copilotDetail(ctx, id) {
     folder: c.folder || '', template: c.template || '', isUpload: c.source === 'upload',
     value: Number(c.value) || 0, monetary: c.valueType !== 'none', valueType: c.valueType || 'standard',
     ...copilotMoneyOf(c),
-    status: c.status || '', effectiveDate: (c.fields && c.fields.effDate) || '',
+    status: srvStatusOf(c), effectiveDate: (c.fields && c.fields.effDate) || '',
     expiry: c.expiry || '', daysUntilExpiry: d,
     openFindings: open.map(f => ({ severity: f.sev, kind: f.kind, title: f.title, why: f.why })),
     // Whole-document read (up to COPILOT_TEXT_CAP chars) so Copilot can
@@ -15599,7 +15658,7 @@ function copilotList(ctx, filter = {}) {
   const off = Math.max(0, Math.floor(Number(filter.offset) || 0));
   const shown = cs.slice(off, off + 40).map(c => {
     const d = copilotDaysUntil(c.expiry);
-    const row = { id: c.id, contractNo: c.contractNo || undefined, name: c.name || c.id, counterparty: c.counterparty || '', folder: c.folder || '', status: c.status || '', value: Number(c.value) || 0, ...copilotMoneyOf(c), expiry: c.expiry || '', daysUntilExpiry: d, openFindings: copilotOpenFindings(c).length, ...(c.migration ? { imported: true } : {}) };
+    const row = { id: c.id, contractNo: c.contractNo || undefined, name: c.name || c.id, counterparty: c.counterparty || '', folder: c.folder || '', status: srvStatusOf(c), value: Number(c.value) || 0, ...copilotMoneyOf(c), expiry: c.expiry || '', daysUntilExpiry: d, openFindings: copilotOpenFindings(c).length, ...(c.migration ? { imported: true } : {}) };
     if (!ctx.money) copilotStripMoney(row);
     return row;
   });
@@ -15658,7 +15717,7 @@ function copilotCardOf(c, briefIds, effOf) {
   try { const n = copilotNegotiation(c); if (n && n.active) move = n.turn === 'counterparty' ? 'them' : 'you'; } catch (_) {}
   return { id: c.id, contractNo: c.contractNo || undefined, name: c.name || c.id, counterparty: c.counterparty || '', folder: c.folder || '', kind: copilotContractKind(c),
     /* a salary carries no deal value, so it never matches a money cut (fxIsPay) */
-    status: c.status || '', value: fxIsPay(c) ? null : (Number(c.value) || 0), expiry: (effOf && effOf(c)) || c.expiry || '', signedAt: contractSignedOn(c) || '',
+    status: srvStatusOf(c), value: fxIsPay(c) ? null : (Number(c.value) || 0), expiry: (effOf && effOf(c)) || c.expiry || '', signedAt: contractSignedOn(c) || '',
     overdue, offStandard, read, move, archived: !!c.archived,
     /* brought in on the Import page — its import record, as the browser's card (and CA_HERE_FACTS) reads it */
     imported: !!c.migration,

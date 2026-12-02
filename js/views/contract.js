@@ -3856,8 +3856,14 @@ function docBody(c, opts){
   const f=c.fields||{};
   const D=id=>fDate(id,f[id]);                    // date field
   const T=(id,ph)=>fText(id,f[id],ph);            // text field
-  const N=(id,def,ph)=>fNum(id,(f[id]??def),ph);  // number field (with default)
-  const M=(id,def,ph)=>fMoney(id,(f[id]??def),ph);// an amount in shillings
+  /* AN EXAMPLE IS A HINT, NEVER A TERM (fix brief, 2 Dec 2026, #2: "an estimated 5000 metric tonnes" stood in a
+     draft whose maker never named a volume, and the Dossier counted it filled). A number nobody gave stays a
+     blank, the template's example only its hint ("e.g. 5000"), so it is listed to fill. A paper that has already
+     left drafting keeps the figure it went out with: what the other side read is never rewritten. */
+  const keepEg=!!c.status&&c.status!=='Draft';
+  const egOf=(def,ph)=>ph||(def==null||def===''||def===0?'':i18t('ct_eg_num',{v:def}));
+  const N=(id,def,ph)=>fNum(id,(f[id]??(keepEg?def:undefined)),egOf(def,ph));  // number field (its example a hint)
+  const M=(id,def,ph)=>fMoney(id,(f[id]??(keepEg?def:undefined)),egOf(def,ph));// an amount in shillings
   /* The term the record holds — see docTermSpan above. Null means the record
      does not know it, and every clause below falls back to its years blank. */
   const TERM=docTermSpan(c);

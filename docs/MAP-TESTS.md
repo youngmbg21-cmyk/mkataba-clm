@@ -1500,3 +1500,10 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE HANDBOOK — HOW TO DO EACH THING (2 Dec 2026)
 - f1395 — a word a chapter claims is one it says (known synonyms only shrink); Your language (7.7) and Events out (7.8) found in both books; "two-step" and "page numbers" find their chapters; a long chapter answers the one step a question points at. Also re-pointed: f1189 (12).
+
+## THE FIX BRIEF FROM USER TESTING (2 Dec 2026)
+- f1396 — #1 amounts keep every digit (SEK and KES, every format); #2 a template example is a hint, the volume open; #7 an
+  email fills Their email (reader, route, sheet, library forms); #8 Reviewed only where reviewed; #9 the stage never steps
+  back (Dossier and deal page); #10 one status (contractStatusOf = srvStatusOf); #12 colleague addresses to admins only;
+  #13 two-step required (server walls, set-up screen, company rule); #16 never a company's first word; #18 near-duplicate
+  stream names refused (browser and server). Re-pointed: f156 (part of an address searches for an admin), f307, f757.

@@ -411,7 +411,10 @@ function deskSearchPeople(q, limit, c){
   const s = String(q || '').trim().toLowerCase();
   if (!s) return { hits: all.slice(0, limit || 8), total: all.length };
   const score = u => {
-    const n = String(u.name || '').toLowerCase(), e = _dkEmail(u.email);
+    /* an address is searched by who may see it (#12, colleagueEmailShown); a whole address typed still finds them */
+    const mail = typeof window.colleagueEmailShown === 'function' && !!window.colleagueEmailShown();
+    const n = String(u.name || '').toLowerCase(), e = mail ? _dkEmail(u.email) : '';
+    if (!e && _dkEmail(u.email) === s) return 0;
     if (e === s || n === s) return 0;
     if (n.startsWith(s) || e.startsWith(s)) return 1;
     if (n.indexOf(s) >= 0 || e.indexOf(s) >= 0) return 2;
@@ -429,13 +432,16 @@ function deskSearchPeople(q, limit, c){
    sentences, because "not a member", "a viewer", "already on this desk", "the
    lead" and "no such person" are five different mistakes and a single grey
    "invalid" tells you which of them you made: none. */
-function deskResolvePerson(q, c){
+function deskResolvePerson(q, c, pickedId){
   const raw = String(q || '').trim();
   if (!raw) return { ok: false, why: i18t('dk_pick_someone') };
+  /* a person chosen off the list stands while the box still says their name (the list shows no address, #12) */
+  const chosen = pickedId != null && pickedId !== '' ? (window.getUsers ? window.getUsers() : []).find(u => u && String(u.id) === String(pickedId)) : null;
   const typed = raw.indexOf('<') >= 0 ? raw.slice(raw.indexOf('<') + 1).replace('>', '').trim() : raw;
   const s = typed.toLowerCase();
   const all = (window.getUsers ? window.getUsers() : []);
-  let hit = all.find(u => u && _dkEmail(u.email) === s)
+  let hit = (chosen && String(chosen.name || '').trim().toLowerCase() === s ? chosen : null)
+    || all.find(u => u && _dkEmail(u.email) === s)
     || all.find(u => u && String(u.name || '').trim().toLowerCase() === s);
   if (!hit){
     const near = all.filter(u => u && (String(u.name || '').toLowerCase().indexOf(s) >= 0

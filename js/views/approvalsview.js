@@ -1003,7 +1003,7 @@ function apnLeadHtml(r, acts){
      apInsActs) — every word a reading this page already makes */
   if(typeof jamboOverviewHtml==='function') return apnLeadFiveHtml(r, rule);
   const money=!(typeof canViewValues==='function'&&!canViewValues());
-  const cp=String(c.counterparty||'').split(/\s+/)[0];
+  const cp=String(c.counterparty||'').trim();   /* the whole name, never its first word (#16) */
   const row=(k,v,src)=>`<div class="apn-pr"><b>${esc(k)}</b><span>${v}</span><i>${esc(src||'')}</i></div>`;
   /* AS DRAWN: each standard the paper departs from (its own words, its §), the standards' reading with its day, the
      value with the reader's signing cap and whether the asker's covers it — all read off the record, no call */

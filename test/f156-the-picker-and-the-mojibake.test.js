@@ -54,10 +54,12 @@ function crowd(n){
   return out;
 }
 
-function world(people){
-  const w = buildWorld({ user: ME });
+function world(people, me){
+  const w = buildWorld({ user: me || ME });
   w.win.state = { settings: {}, contracts: [] };
   w.win.getUsers = () => people || [ME, BOSS, TWIN, VIEW];
+  /* core.js is not on this stage: its one rule (colleagueEmailShown = an admin; pinned by f1396 #12) stands in */
+  w.win.colleagueEmailShown = () => (me || ME).role === 'admin';
   w.win.userById = id => (people || [ME, BOSS, TWIN, VIEW]).find(u => u.id === id) || null;
   return w.win;
 }
@@ -153,11 +155,18 @@ describe('f156 · finding somebody among hundreds', () => {
     assert.ok(hits.indexOf('Achieng Wafula') >= 0, 'both people called Achieng');
   });
 
-  test('and on the email, which is what you usually have in your hand', () => {
-    const win = world(crowd(400));
+  /* RE-POINTED 2 Dec 2026 (fix brief #12, owner's pick "Name + role, email to admins"): part of an address searches
+     only for an admin, who sees the addresses; anyone else still finds a colleague by a whole address they already have */
+  test('and on the email, for an admin, who sees the addresses', () => {
+    const win = world(crowd(400), BOSS);
     const hits = win.reviewSearchPeople('a.wafula@', 8).hits;
     assert.equal(hits.length, 1);
     assert.equal(hits[0].name, 'Achieng Wafula');
+  });
+  test('not on part of an address for anyone else; a whole address still finds them', () => {
+    const win = world(crowd(400));
+    assert.equal(win.reviewSearchPeople('a.wafula@', 8).hits.length, 0);
+    assert.equal(win.reviewSearchPeople('a.wafula@wanjiru.co.ke', 8).hits[0].name, 'Achieng Wafula');
   });
 
   test('an exact match sorts above a partial one', () => {
