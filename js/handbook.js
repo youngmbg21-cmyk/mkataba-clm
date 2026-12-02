@@ -1131,7 +1131,7 @@ const HANDBOOK_CHAPTERS = [
       { en: 'Re-filing a contract to another stream is an admin\'s act, delegable per person.', sv: 'Att flytta ett avtal till en annan ström är en admins handling, delegerbar per person.', short: { en: 'Re-file to another stream', sv: 'Flytta till en annan ström' } }],
     tip: { en: 'The server is the wall: the browser only shows what the server already filtered.', sv: 'Servern är muren: webbläsaren visar bara det servern redan filtrerat.' },
     cost: _hbkFree, doors: ['privstreams', 'keeping', 'company'], acts: [],
-    words: { en: ['streams', 'private streams', 'who can see', 'filing', 'categories', 'retention', 'keeping'], sv: ['strömmar', 'privata strömmar', 'vem kan se', 'arkivering', 'kategorier', 'bevarande', 'gallring'] },
+    words: { en: ['streams', 'private streams', 'who can see', 'filing', 'categories'], sv: ['strömmar', 'privata strömmar', 'vem kan se', 'arkivering', 'kategorier'] },
     shots: [
       { go: [{ view: 'team' }, { fn: 'settingsGoPage', args: ['streams'] }], boxes: [{ sel: '[data-st-panel="stream:new"]', step: 1 }, { sel: '#st-sw-tb', step: 1 }], cap: { en: 'The streams, and a new one (1).', sv: 'Strömmarna, och en ny (1).' } }] },
 
@@ -1151,7 +1151,7 @@ const HANDBOOK_CHAPTERS = [
       { en: 'There is one look for everyone, with no switch: every person, every role, the sign-in page and the pages the other side opens.', sv: 'Det finns ett utseende för alla, utan brytare: varje person, varje roll, inloggningssidan och sidorna den andra parten öppnar.', short: { en: 'One look for everyone', sv: 'Ett utseende för alla' } }],
     tip: { en: 'The sign-in limiter counts wrong guesses, not attempts.', sv: 'Inloggningsbegränsaren räknar fel gissningar, inte försök.' },
     cost: _hbkFree, doors: [], acts: [],
-    words: { en: ['switches', 'two-step', 'link code', 'guest code', 'away', 'stand-in', 'out of office', 'desk rule', 'language', 'my data', 'backup', 'export', 'download a copy', 'copy of my contracts'], sv: ['brytare', 'tvåsteg', 'länkkod', 'gästkod', 'borta', 'ersättare', 'frånvaro', 'språk', 'mina data', 'säkerhetskopia', 'exportera', 'ladda ned en kopia'] },
+    words: { en: ['switches', 'two-step', 'link code', 'guest code', 'away', 'stand-in', 'out of office', 'desk rule', 'my data', 'backup', 'export', 'download a copy', 'copy of my contracts'], sv: ['brytare', 'tvåsteg', 'länkkod', 'gästkod', 'borta', 'ersättare', 'frånvaro', 'mina data', 'säkerhetskopia', 'exportera', 'ladda ned en kopia'] },
     shots: [
       { go: [{ view: 'team' }, { fn: 'sddGo', args: ['rules'] }, { waitFor: '.stn-page[data-sdd-area="rules"] #sdd-review' }], boxes: [{ sel: '#sdd-head .sdd-title', step: 2 }, { sel: '#sdd-review', step: 1 }], cap: { en: 'Each area is its own page (2); each row is its own door, its switch saying on or off (1).', sv: 'Varje område är en egen sida (2); varje rad är sin egen dörr, dess brytare säger på eller av (1).' } },
       { go: [{ view: 'team' }, { fn: 'sddGo', args: ['you'] }, { waitFor: '#sdd-away' }], boxes: [{ sel: '#sdd-away', step: 3 }, { sel: '#sdd-twostep', step: 4 }], cap: { en: 'When you\'re away (3) and two-step sign-in (4), both in the You area.', sv: 'När du är borta (3) och tvåstegsinloggning (4), båda under Du.' } }] },
@@ -1184,8 +1184,8 @@ const HANDBOOK_CHAPTERS = [
       { en: '{ui:st_p_lessons}: sentences typed in a Jambo box that he could not place, after which the person went elsewhere themselves. No name is kept and each goes after 90 days. {ui:st_lessons_teach} says which page the words mean, and from then on they move straight there; {ui:st_lessons_fine} lets one go.', sv: '{ui:st_p_lessons}: meningar skrivna i en Jambo-ruta som han inte kunde placera, varefter personen själv gick någon annanstans. Inget namn sparas och var och en försvinner efter 90 dagar. {ui:st_lessons_teach} säger vilken sida orden betyder, och därefter flyttar de direkt dit; {ui:st_lessons_fine} släpper en.', short: { en: 'Teach Jambo unplaced sentences', sv: 'Lär Jambo oplacerade meningar' } },
       { en: 'Agent levels: {ui:st_agents_lv_ask} for everyone to start; Just do it is the admin\'s, and only for the link-only agent.', sv: 'Agentnivåer: {ui:st_agents_lv_ask} för alla till att börja med; Gör det bara är adminens, och bara för länkagenten.', short: { en: 'Set agent levels', sv: 'Ställ in agentnivåer' } }],
     tip: { en: 'Jambo guides through the rules, never around them: he says the rule, who lifts it and the proper step.', sv: 'Jambo leder genom reglerna, aldrig runt dem: han säger regeln, vem som lyfter den och rätt steg.' },
-    cost: _hbkFree, doors: ['budget', 'webhooks'], acts: [],
-    words: { en: ['jambo settings', 'spend', 'budget', 'ai cost', 'company facts', 'navigation', 'agent levels', 'webhooks', 'teach jambo'], sv: ['jambos inställningar', 'kostnad', 'budget', 'företagsfakta', 'navigering', 'agentnivåer', 'lär jambo'] },
+    cost: _hbkFree, doors: ['budget'], acts: [],
+    words: { en: ['jambo settings', 'spend', 'budget', 'ai cost', 'company facts', 'navigation', 'agent levels', 'teach jambo'], sv: ['jambos inställningar', 'kostnad', 'budget', 'företagsfakta', 'navigering', 'agentnivåer', 'lär jambo'] },
     shots: [
       { go: [{ view: 'team' }, { fn: 'sddGo', args: ['jambo'] }, { waitFor: '#sdd-engine' }], boxes: [{ sel: '#sdd-engine', step: 1 }, { sel: '#sdd-lessons', step: 3 }, { sel: '#sdd-agents', step: 4 }], cap: { en: 'In the Jambo area: his engine (1), his lessons (3) and his agents (4), each a row that is its own door.', sv: 'Under Jambo: hans motor (1), hans lärdomar (3) och hans agenter (4), var och en en rad som är sin egen dörr.' } },
       { go: [{ view: 'team' }, { fn: 'openSettingsAt', args: ['platform', 'facts'] }, { waitFor: '#fa-panel .fa-q' }], boxes: [{ sel: '#fa-panel .fa-q', step: 2 }, { sel: '[data-fa-go]', step: 2 }], cap: { en: 'Company facts: each kept question and its rule; read the ones already here (2).', sv: 'Företagsfakta: varje sparad fråga och dess regel; läs de som redan finns (2).' } }] },
@@ -1215,12 +1215,45 @@ const HANDBOOK_CHAPTERS = [
       { en: '{ui:cl_hist_tab}: every change since this round, newest first: when, what changed and how the paper reads now, by whom, its status, and its act ({ui:cl_hist_approve}, {ui:cl_hist_send_back}, {ui:cl_hist_see}, {ui:cl_hist_go_back}, which proposes the old values again and waits the same way). The panel shows before and after, who it reaches and its trail. A waiting change is on the other admins\' Needs you and bell until it is decided; its author hears the answer on the bell.', sv: '{ui:cl_hist_tab}: varje ändring sedan denna omgång, nyast först: när, vad som ändrades och hur papperet lyder nu, av vem, dess status och dess åtgärd ({ui:cl_hist_approve}, {ui:cl_hist_send_back}, {ui:cl_hist_see}, {ui:cl_hist_go_back}, som föreslår de gamla värdena igen och väntar på samma sätt). Panelen visar före och efter, vilka det når och dess spår. En väntande ändring står i de andra adminernas Behöver dig och klocka tills den är beslutad; den som föreslog den får svaret i klockan.', short: { en: 'See the history of changes', sv: 'Se ändringshistoriken' } }],
     tip: { en: 'The paper\'s look wins, then the stream\'s, then the company\'s. Signed paper keeps the look it was signed in; until then it follows its stream. Admins only.', sv: 'Papperets utseende gäller först, sedan flödets, sedan företagets. Undertecknat papper behåller sitt utseende; till dess följer det sitt flöde. Bara administratörer.' },
     cost: _hbkFree, doors: ['settings'], acts: [],
-    words: { en: ['company look', 'letterhead', 'logo', 'branding', 'look by stream', 'house style'], sv: ['företagets utseende', 'brevhuvud', 'logotyp', 'avtalsdesign', 'varumärke'] },
+    words: { en: ['company look', 'letterhead', 'logo', 'branding', 'look by stream', 'house style', 'page numbers', 'cover page', 'signature block', 'header', 'footer'], sv: ['företagets utseende', 'brevhuvud', 'logotyp', 'avtalsdesign', 'varumärke', 'sidnummer', 'försättsblad', 'signaturblock', 'sidhuvud', 'sidfot'] },
     shots: [
       /* RE-POINTED 24 Nov 2026 (the look's table grew a row per part through rounds 2–5, past a third of the window: a box
          is a place to look, never a whole panel) — step 3 boxes the table's first part row */
       { go: [{ view: 'team' }, { fn: 'clGo' }, { waitFor: '#cl-parts' }], boxes: [{ sel: '#cl-ask', step: 2 }, { sel: '#cl-parts tbody tr[data-cl-part]', step: 3 }, { sel: '#cl-pv', step: 4 }], cap: { en: 'The sentence box (2), a row of the table of parts (3), and one page of one of your own contracts, alone in the side panel (4).', sv: 'Meningsrutan (2), en rad i tabellen med delarna (3) och en sida av ett av era egna avtal, ensam i sidopanelen (4).' } },
     ] },
+
+  /* YOUR LANGUAGE HAS ITS OWN CHAPTER (owner, 2 Dec 2026: "how do i change the language in my settings" was answered with
+     the six switches of 7.3, which claimed the word and never said it) */
+  { k: '7.7', part: 'settings', round: 2,
+    title: { en: 'Change your language', sv: 'Byt ditt språk' },
+    eyebrow: { en: 'Settings › {ui:sdd_a_you} · everyone', sv: 'Inställningar › {ui:sdd_a_you} · alla' },
+    what: { en: 'HaTi speaks English or Svenska to you. It is your own choice, kept on your own profile: it changes HaTi for you only, never for a colleague, and never the contracts.', sv: 'HaTi talar engelska eller svenska med dig. Det är ditt eget val, sparat på din egen profil: det ändrar HaTi bara för dig, aldrig för en kollega och aldrig avtalen.' },
+    when: [{ en: 'You would rather read HaTi in Swedish, or in English.', sv: 'Du vill hellre läsa HaTi på svenska, eller på engelska.' }],
+    path: ['door:settings', { en: '{ui:sdd_a_you}', sv: '{ui:sdd_a_you}' }, { en: '{ui:st_you_lang}', sv: '{ui:st_you_lang}' }],
+    how: [{ en: 'Open {door:settings} and press {ui:sdd_a_you}.', sv: 'Öppna {door:settings} och tryck på {ui:sdd_a_you}.', short: { en: 'Open You in Settings', sv: 'Öppna Du i Inställningar' } },
+      { en: 'On the row {ui:st_you_lang}, press English or Svenska. HaTi changes at once and keeps your choice the next time you sign in.', sv: 'På raden {ui:st_you_lang}, tryck på English eller Svenska. HaTi byter direkt och minns ditt val nästa gång du loggar in.', short: { en: 'Press your language', sv: 'Tryck på ditt språk' } },
+      { en: 'Months and days follow your language; numbers and money follow the company\'s market. Contract wording is never translated.', sv: 'Månader och dagar följer ditt språk; tal och belopp följer företagets marknad. Avtalens text översätts aldrig.', short: { en: 'What changes, what does not', sv: 'Vad som ändras och inte' } }],
+    tip: { en: 'Before you sign in, the sign-in page has its own language choice; on a phone the same choice is under your name.', sv: 'Innan du loggar in har inloggningssidan sitt eget språkval; på en telefon finns samma val under ditt namn.' },
+    cost: _hbkFree, doors: ['settings'], acts: [],
+    words: { en: ['language', 'change language', 'change the language', 'swedish', 'svenska', 'english'], sv: ['språk', 'byt språk', 'ändra språk', 'svenska', 'engelska', 'english'] },
+    shots: [
+      { go: [{ view: 'team' }, { fn: 'sddGo', args: ['you'] }, { waitFor: '#sdd-lang' }], boxes: [{ sel: '#sdd-lang', step: 2 }], cap: { en: 'Your language, on the You page (2).', sv: 'Ditt språk, på sidan Du (2).' } }] },
+
+  /* EVENTS OUT HAS ITS OWN CHAPTER (2 Dec 2026, f1395: "webhooks" was claimed by Jambo's settings, 7.5, which never said them;
+     they live under Mail and intake) */
+  { k: '7.8', part: 'settings', round: 2,
+    title: { en: 'Events out: tell another system when something happens', sv: 'Händelser ut: meddela ett annat system när något händer' },
+    eyebrow: { en: 'Settings › {ui:sdd_a_mail} › {ui:st_p_hooks} · admins', sv: 'Inställningar › {ui:sdd_a_mail} › {ui:st_p_hooks} · admins' },
+    what: { en: '{ui:st_hooks_sub}', sv: '{ui:st_hooks_sub}' },
+    when: [{ en: 'Your finance or ticketing system should hear when a contract is signed or a duty falls due.', sv: 'Ert ekonomi- eller ärendesystem ska få veta när ett avtal undertecknas eller en skyldighet förfaller.' }],
+    path: ['door:settings', { en: '{ui:sdd_a_mail}', sv: '{ui:sdd_a_mail}' }, { en: '{ui:st_p_hooks}', sv: '{ui:st_p_hooks}' }],
+    how: [{ en: 'Admin: open {door:settings}, press {ui:sdd_a_mail}, then the row {ui:st_p_hooks} (webhooks).', sv: 'Admin: öppna {door:settings}, tryck på {ui:sdd_a_mail}, sedan raden {ui:st_p_hooks} (webhooks).', short: { en: 'Open Events out', sv: 'Öppna Händelser ut' } },
+      { en: 'Type the address in {ui:st_hooks_url}, leave ticked the events it should hear, and press {ui:st_hooks_add}. The secret that signs each delivery is shown once: copy it to the other system.', sv: 'Skriv adressen i {ui:st_hooks_url}, låt de händelser den ska höra vara ikryssade och tryck på {ui:st_hooks_add}. Hemligheten som signerar varje leverans visas en gång: kopiera den till det andra systemet.', short: { en: 'Add an address', sv: 'Lägg till en adress' } }],
+    tip: { en: '{ui:st_hooks_note}', sv: '{ui:st_hooks_note}' },
+    cost: _hbkFree, doors: ['webhooks'], acts: [],
+    words: { en: ['webhooks', 'webhook', 'events out', 'tell another system'], sv: ['webhooks', 'webhook', 'händelser ut', 'meddela ett annat system'] },
+    shots: [
+      { go: [{ view: 'team' }, { fn: 'sddGo', args: ['mail'] }, { waitFor: '#sdd-webhooks' }], boxes: [{ sel: '#sdd-webhooks', step: 1 }], cap: { en: 'Events out, under Mail and intake (1).', sv: 'Händelser ut, under E-post och inflöde (1).' } }] },
 ];
 
 /* ---------- READERS (no DOM) ---------- */
@@ -1259,12 +1292,15 @@ function hbkStem(s, lang){
   if (lang !== 'en') return t;
   return t.split(' ').map(w => w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + 'y' : w.length > 3 && /[^s'u]s$/.test(w) ? w.slice(0, -1) : w).join(' ');
 }
+/* ONE CLEANING FOR BOTH SIDES (2 Dec 2026: the question lost its hyphens, a chapter's "two-step" kept them, so "two-step
+   sign-in" could never find its chapter): the question and every chapter word are read the same way */
+const hbkClean = (s, lang) => hbkStem(String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim(), lang);
 function hbkFind(q, lang){
-  const t = ' ' + hbkStem(String(q || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim(), lang) + ' ';
+  const t = ' ' + hbkClean(q, lang) + ' ';
   let best = null;
   for (const c of HANDBOOK_CHAPTERS){
     const words = (c.words && c.words[lang]) || [];
-    for (const w of words){ const ww = ' ' + hbkStem(String(w), lang) + ' '; if (t.includes(ww) && (!best || ww.length > best.len)) best = { c, len: ww.length, word: w }; }
+    for (const w of words){ const ww = ' ' + hbkClean(w, lang) + ' '; if (t.includes(ww) && (!best || ww.length > best.len)) best = { c, len: ww.length, word: w }; }
   }
   return best ? { k: best.c.k, word: best.word } : null;
 }

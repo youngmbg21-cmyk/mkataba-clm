@@ -350,7 +350,8 @@ describe('f1189 (12) a how-to the Handbook answers is answered in its steps, fre
   test('the shared first reader takes it, and draws every step with its marks and the walk', () => {
     const src = strip(R('js/teach.js'));
     assert.ok(/function teachTakes\(q\)\{[^\n]*teachHowOf\(q\)/.test(src), 'every box asks teachTakes/teachSay first');
-    assert.ok(/teachHowTurn\(teachHowOf\(q\)\)/.test(src), 'teachSay answers it');
+    /* RE-POINTED 2 Dec 2026 (f1395): the question is handed on too, so the answer can open on its one step */
+    assert.ok(/\(k => teachHowTurn\(k, q\)\)\(teachHowOf\(q\)\)/.test(src), 'teachSay answers it');
     const t = T.teachHowTurn('2.3'), n = global.hbkChapterOf('2.3').how.length;
     assert.equal((t.html.match(/class="teach-how-i"/g) || []).length, n, 'every step');
     assert.ok(/<span class="teach-btn">/.test(t.html) && /teach-amb/.test(t.html), 'with its marks');
