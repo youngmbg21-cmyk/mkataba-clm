@@ -20,7 +20,7 @@ test('f1356 (1) the link: only once read, only for who may act, never on a signe
   assert.equal(mk()(c, { read: false }), '', 'not read yet: the line offers Read it instead');
   assert.equal(mk({ may: false })(c, { read: true }), '', 'a Viewer reads only');
   assert.equal(mk({ sealed: true })(c, { read: true }), '', 'a signed paper is not read again');
-  assert.match(mk({ busy: true })(c, { read: true }), / disabled>/, 'grey while a read runs');
+  assert.match(mk({ busy: true })(c, { read: true }), / disabled aria-disabled="true" title="bd_reading">/, 'grey while a read runs, with its reason (RE-POINTED 1 Dec 2026, f1375 G4-5)');
 });
 
 test('f1356 (2) both card feet carry it beside Watch the read', () => {
@@ -31,7 +31,7 @@ test('f1356 (2) both card feet carry it beside Watch the read', () => {
 test('f1356 (3) a press reads it all afresh: the arrival reading with again, the clause read whatever is kept', () => {
   const ro = fn(BD, 'readOnce');
   assert.match(ro, /const again = !!\(o && o\.again\);/);
-  assert.match(ro, /again \? \{ asked: true, again: true \}/);
+  assert.match(ro, /again \? \{ asked: true, again: true, fresh: true \}/, 'RE-POINTED 1 Dec 2026 (f1375 G4-1): the brief is read afresh too');
   assert.match(ro, /if \(!kept \|\| planMoved \|\| again\) parts\.push\(stkRun/);
   assert.match(fn(PD, 'pd2PlanRead'), /window\.readOnce\(c, again \? \{ again: true \} : undefined\)/);
 });

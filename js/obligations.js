@@ -3648,6 +3648,12 @@ function _obPlusDays(iso, n){
 function obligationReachable(m, c){
   return (m && (!c || typeof canAccessFolder !== 'function' || canAccessFolder(c.folder || '', m))) ? m : null;
 }
+/* A PRICE RISE'S FIRST MAIL GOES PRICE_WARN_DAYS AHEAD (js/pricerise.js; the server's runOurPromises and runReminders,
+   new-changes check G5-7, 1 Dec 2026): its step leads the "Next:" line wherever the duty's reminders are said */
+function obPriceSteps(o, who){
+  const n = (typeof window !== 'undefined' && Number(window.PRICE_WARN_DAYS)) || 0;
+  return (o && o.origin === 'price' && n > 7) ? [[-n, who]] : [];
+}
 function obligationReminderSay(o, c){
   if(obState(o) === 'done') return _obEsc(i18t('ob_rem_done'));
   const due = obligationDue(o);
@@ -3684,7 +3690,7 @@ function obligationReminderSay(o, c){
   if(!m && !ow) return `<span class="ins-nobody">${_obEsc(i18t('ob_rem_nobody'))}</span> ${_obEsc(i18t('ob_rem_nobody_more'))}` + next([[1, admins]]);
   const who = m || ow;
   const first = String(who.name || '').trim().split(/\s+/)[0] || who.name || '';
-  return _obEsc(i18t(m ? 'ob_rem_ours' : 'ob_rem_ours_owner', { who: who.name || first })) + next([[-7, first], [0, first], [1, first]]);
+  return _obEsc(i18t(m ? 'ob_rem_ours' : 'ob_rem_ours_owner', { who: who.name || first })) + next(obPriceSteps(o, first).concat([[-7, first], [0, first], [1, first]]));
 }
 /* WHO IS WRITTEN TO ABOUT A DUTY OWED TO US, AND WHEN — the server's runReminders, read once for the sentence and the
    one line: [days from the due day, who] in order */
@@ -3709,7 +3715,7 @@ function obTheirsPlan(o, c){
   const m = obligationReachable(obligationReminderTo(o), c);
   const first = m ? (String(m.name || '').trim().split(/\s+/)[0] || m.name || '') : '';
   const admins = i18t('ob_rem_admins');
-  const steps = (theirOn ? [[-7, cp], [0, cp]] : []).concat(m ? [[-7, first], [0, first], [1, first], [4, admins]] : [[1, admins]])
+  const steps = (theirOn ? [[-7, cp], [0, cp]] : []).concat(m ? obPriceSteps(o, first).concat([[-7, first], [0, first], [1, first], [4, admins]]) : [[1, admins]])
     .sort((a, b) => a[0] - b[0]);
   return { cp, theirOn, m, first, steps };
 }
@@ -3738,7 +3744,7 @@ function obligationReminderLine(o, c){
   const who = m || ow;
   const first = String(who.name || '').trim().split(/\s+/)[0] || who.name || '';
   const d = daysUntil(due);
-  const hit = [[-7], [0], [1]].find(([k]) => d + k >= 0);
+  const hit = obPriceSteps(o).concat([[-7], [0], [1]]).find(([k]) => d + k >= 0);
   return hit ? _obEsc(i18t('ob_rem_next', { date: obDay(_obPlusDays(due, hit[0])), who: first })) : _obEsc(i18t('ob_rem_none_left'));
 }
 /* The contract's owner as a member HaTi can write to — the server's
@@ -4067,7 +4073,7 @@ function obligationReminderDay(o, c){
   if(obligationIsTheirs(o)) return '';
   if(!(obligationReachable(obligationReminderTo(o), c) || obligationOwnerTo(c))) return '';
   const d = daysUntil(due);
-  const hit = [[-7], [0], [1]].find(([k]) => d + k >= 0);
+  const hit = obPriceSteps(o).concat([[-7], [0], [1]]).find(([k]) => d + k >= 0);
   return hit ? _obPlusDays(due, hit[0]) : '';
 }
 /* THE FIVE PARTS ON A CHOSEN DUTY (owner picked "Five Parts" by name, 18 Nov 2026): the duty and when as the headline,
@@ -6605,7 +6611,7 @@ if(typeof document !== 'undefined' && !document._obnWired){ document._obnWired =
     obOpenContract(cid, go.getAttribute('data-key'));
   }, true);
 }
-Object.assign(window,{renewalNoticeOf,obChaseFirm,obChaseShutKey,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
+Object.assign(window,{obPriceSteps,renewalNoticeOf,obChaseFirm,obChaseShutKey,dutyDateHint,dutyReadOf,dutyPastSay,dutyTopicOf,dutyWatchOf,dutyProofSay,dutiesReadAgain,obdFaceFor,obdFaceHtml,dutiesOpen,dutiesGo,dutiesFound,openDutiesPage,contractRenewsItself,obligationReminderDay,obPanelFive,obDecisionFive, obligationIsDoc,obligationDocUntil,obligationDocFile,obligationDocState,
   OB_DOC_SOON_DAYS,contractDocuments,contractDocsLapsed,contractDocsMissing,
   obligationAfter,obligationPrev,obligationBlocked,obligationLateNow,obligationOnHold,obligationWaits,obligationLateOf,obligationChain,obligationChains,obligationStepNo,obligationRoll,
   obligationAlreadyOn,obligationRequireDoc,obFindBusy,obFinding,OB_FIND_DOORS,obligationAmount,obligationHasAmount,obligationBandTotal,obligationMoneyVisible,obligationMoneyText,

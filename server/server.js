@@ -1678,8 +1678,7 @@ function srvViewerHandOn(target, by, opts = {}) {
   let rules = 0;
   const st = getSetting('appSettings');
   if (st && Array.isArray(st.approvalRules)) {
-    st.approvalRules.forEach(r => { const a = r && r.approver;
-      if (a && a.kind === 'member' && (String(a.id || '') === id || (!a.id && String(a.name || '') === String(target.name || '')))) { r.approver = { role: 'admin' }; rules++; } });
+    st.approvalRules.forEach(r => { if (srvRuleNamesMember(r, target)) { r.approver = { role: 'admin' }; rules++; } });
     if (rules) setSetting('appSettings', st);
   }
   /* A STAND-IN WHO CAN NO LONGER ANSWER, AND REQUESTS HELD (Deep Check R1-3, 29 Nov 2026): a colleague's away rule
@@ -1696,24 +1695,42 @@ function srvViewerHandOn(target, by, opts = {}) {
      the reason, by the admin who removed them (a Viewer keeps theirs: they can still be answered). */
   const asksClosed = removed ? db.prepare("UPDATE settings_asks SET status='declined', note=?, answered_by=?, answered_at=?, seen_at=? WHERE by_id=? AND status='open'")
     .run('Closed: they were removed from the workspace', String((by && (by.name || by.email)) || ''), at, at, id).changes : 0;
-  let held = 0;
+  /* A SIGNER SEAT IS NOT HANDED ON (the owner's answer, 1 Dec 2026, Q2): it is a person's own signing authority, moved
+     only through the signing route's one door (the contract's Signing route, openSignerPlanEditor) — "Hand over their
+     work" never passes one. So the contracts they own or lead (which the handover can pass) and the seats they are named
+     to sign (which it cannot) are counted apart, and the signer line says where a seat is changed. */
+  let held = 0, signs = 0, duties = 0;
+  /* THE DUTIES OF OURS THEY WATCH ARE SAID TOO (new-changes check G5-6): the handover lists them (on a signed contract
+     too, where duties live); left unsaid, a Viewer's or a removed member's duties had nobody told to hand them on */
+  for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Declined'").all()) {
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    if (c && !c.archived) duties += srvDutiesWatchedBy(c, target).length;
+  }
   for (const r of db.prepare("SELECT json FROM contracts WHERE status!='Signed' AND status!='Declined'").all()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
     if (!c || c.archived) continue;
     const d = c.desk || {};
-    if ((c.owner && String(c.owner.id) === id) || (d.leadId && String(d.leadId) === id && !d.closedAt)
-      || (Array.isArray(c.signerPlan) && c.signerPlan.some(x => x && String(x.memberId) === id && !x.signed))) held++;
+    if ((c.owner && String(c.owner.id) === id) || (d.leadId && String(d.leadId) === id && !d.closedAt)) held++;
+    if (Array.isArray(c.signerPlan) && c.signerPlan.some(x => x && String(x.memberId) === id && !x.signed)) signs++;
   }
-  const parts = [];
-  if (people.length) parts.push(`no longer approves or reviews for ${people.join(', ')}`);
-  if (rules) parts.push(`${rules} approval rule${rules === 1 ? '' : 's'} naming them now go${rules === 1 ? 'es' : ''} to the admins`);
-  if (covered.length) parts.push(`no longer stands in while ${covered.join(', ')} ${covered.length === 1 ? 'is' : 'are'} away — that cover has ended`);
-  if (reqs) parts.push(`${reqs} request${reqs === 1 ? '' : 's'} they held went back to the queue`);
-  if (asksClosed) parts.push(`${asksClosed} open ask${asksClosed === 1 ? '' : 's'} to the admins closed`);
-  if (held) parts.push(`still owns, leads or is named to sign on ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`);
+  /* each part said twice: an English sentence (the trail, the old reader) and a { k, n, who } the page says in the
+     reader's own language (whHandedOnSay; both books) */
+  const parts = [], keys = [];
+  const add = (k, en, o) => { parts.push(en); keys.push(Object.assign({ k }, o || {})); };
+  if (people.length) add('people', `no longer approves or reviews for ${people.join(', ')}`, { who: people.join(', ') });
+  if (rules) add('rules', `${rules} approval rule${rules === 1 ? '' : 's'} naming them now go${rules === 1 ? 'es' : ''} to the admins`, { n: rules });
+  if (covered.length) add('covered', `no longer stands in while ${covered.join(', ')} ${covered.length === 1 ? 'is' : 'are'} away — that cover has ended`, { who: covered.join(', '), n: covered.length });
+  if (reqs) add('reqs', `${reqs} request${reqs === 1 ? '' : 's'} they held went back to the queue`, { n: reqs });
+  if (asksClosed) add('asks', `${asksClosed} open ask${asksClosed === 1 ? '' : 's'} to the admins closed`, { n: asksClosed });
+  if (held) add('held', `still owns or leads ${held} open contract${held === 1 ? '' : 's'} — hand ${held === 1 ? 'it' : 'them'} on`, { n: held });
+  if (signs) add('signs', `is still named to sign ${signs} open contract${signs === 1 ? '' : 's'} — a handover never passes a signer seat; change the signer on ${signs === 1 ? 'that contract\'s' : 'each contract\'s'} Signing route`, { n: signs });
+  if (duties) add('duties', `watches ${duties} open dut${duties === 1 ? 'y' : 'ies'} of ours — hand ${duties === 1 ? 'it' : 'them'} on`, { n: duties });
   try { acctRecord(by, target, removed ? 'removed' : 'viewer-hand-on', parts.join('; ') || 'nothing held'); } catch (_) {}
-  return parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '';
+  return { say: parts.length ? `${who} ${removed ? 'was removed' : 'is now a Viewer'}: ${parts.join('; ')}.` : '',
+    parts: keys, who, removed };
 }
+/* the route's answer: the English sentence (handedOn) and its parts for the reader's language (handedOnSay) */
+const srvHandedOnBody = h => (h && h.say) ? { handedOn: h.say, handedOnSay: { who: h.who, removed: !!h.removed, parts: h.parts } } : {};
 /* Did this save ADD a change, or move one's wording or decision? Read over the live list and every closed round, so
    a change archived into a round is the same change; a change no longer listed is not asked about (Deep Check R12-2:
    the first-signature freeze asks it). */
@@ -6366,7 +6383,8 @@ function srvContractIsLive(c, end, today) {
 function srvReadOwed(c) {
   if (!c || !c.readFirst || isExecutedRow(c) || c.status === 'Declined' || c.archived) return false;
   const t = c.triage, steps = (t && t.steps && typeof t.steps === 'object') ? t.steps : {};
-  if (t && t.at && Object.values(steps).some(x => x && x.ok)) return false;
+  /* read before, and being read again (js/triage.js triageRun's readBefore): never owed again */
+  if (t && t.at && (t.readBefore === true || Object.values(steps).some(x => x && x.ok))) return false;
   const b = c.breakdown;
   return !(b && b.ok && Array.isArray(b.points));
 }
@@ -21842,12 +21860,19 @@ function tempPassword(n = 12){
    only counted. Both are told by mail; the company trail keeps who handed what to whom; each contract's trail too. */
 ACCT_KINDS.handover = 'Work handed over';
 const HO_REQ_STATES = ['open', 'accepted', 'drafted'];
-const hoScopeSees = (scope, folder) => scopeIsAll(scope) ? true
-  : scopeBut(scope) ? !scope.but.includes(String(folder || '')) : (folder != null && scope.includes(String(folder)));
+/* THE STREAM WALL IS THE ONE EVERY ROUTE ASKS (inScope); A CONFIDENTIAL DEAL'S TOO (new-changes check G5-3, 1 Dec 2026): a
+   deal with a code name is listed and handed over only by an admin named on it, and only to a colleague named on it */
 const hoSame = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+/* ONE READING OF "THIS RULE NAMES THEM" (G5-4): by id, or by name where the rule carries no id — what srvViewerHandOn moves
+   when they are made a Viewer or removed, so the handover offers what the hand-on would take */
+const srvRuleNamesMember = (r, target) => { const a = r && r.approver;
+  return !!(a && a.kind === 'member' && (String(a.id || '') === String(target.id) || (!a.id && String(a.name || '') && String(a.name || '') === String(target.name || '')))); };
+/* ONE READING OF "A DUTY OF OURS THEY WATCH" (G5-6): the handover lists these, the made-a-Viewer hand-on says them */
+const srvDutiesWatchedBy = (c, target) => (Array.isArray(c && c.obligations) ? c.obligations : []).filter(o => o && !o.completedAt && o.status !== 'done'
+  && String(o.party) !== 'theirs' && o.party !== 'them' && (hoSame(o.assignee, target.name) || hoSame(o.assignee, target.email)));
 /* the items, each { kind, ref, title, sub, cid, no, folder, due, status } — what `reader` may see; the rest counted */
 function srvHoldingsOf(target, reader) {
-  const id = String(target.id), out = [], scope = folderScopeFor(reader);
+  const id = String(target.id), out = [], scope = folderScopeFor(reader), cnm = cnMap();
   let hidden = 0;
   for (const r of db.prepare("SELECT json FROM contracts").all()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
@@ -21856,28 +21881,27 @@ function srvHoldingsOf(target, reader) {
     const mine = [];
     if (c.owner && String(c.owner.id) === id) mine.push({ kind: 'contract', ref: String(c.id), status: c.status || '' });
     if (open && d.leadId && String(d.leadId) === id && !d.closedAt) mine.push({ kind: 'lead', ref: String(c.id), status: c.status || '' });
-    for (const o of (Array.isArray(c.obligations) ? c.obligations : [])) {
-      if (!o || o.completedAt || String(o.party) === 'theirs' || o.party === 'them') continue;
-      if (!(hoSame(o.assignee, target.name) || hoSame(o.assignee, target.email))) continue;
+    for (const o of srvDutiesWatchedBy(c, target)) {
       /* its deal on hold reads "On hold", and a step held back by an earlier one is not late (owner, 30 Nov 2026;
          srvObligationWaits — New-changes check G6-6) */
       const held = srvObligationOnHold(c, o), waits = held || srvObligationBlocked(c, o);
       mine.push({ kind: 'duty', ref: String(c.id) + ':' + String(o.id), title: String(o.desc || ''), due: o.due || null, clause: o.clause || '', ...(held ? { held: true } : {}), ...(waits ? { waits: true } : {}) });
     }
     if (!mine.length) continue;
-    if (!hoScopeSees(scope, c.folder)) { hidden += mine.length; continue; }
+    if (!inScope(scope, c.folder) || cnOutsideFor(reader, cnm).has(String(c.id))) { hidden += mine.length; continue; }
     for (const m of mine) out.push(Object.assign({ cid: String(c.id), no: contractRef(c), name: c.name ? mailNameDecoded(c.name) : '', folder: c.folder || null }, m));
   }
   const st = getSetting('appSettings') || {};
-  for (const r of (Array.isArray(st.approvalRules) ? st.approvalRules : [])) {
-    const a = r && r.approver;
-    if (a && a.kind === 'member' && String(a.id || '') === id) out.push({ kind: 'rule', ref: String(r.id), title: String(r.name || '') });
-  }
+  for (const r of (Array.isArray(st.approvalRules) ? st.approvalRules : []))
+    if (srvRuleNamesMember(r, target)) out.push({ kind: 'rule', ref: String(r.id), title: String(r.name || '') });
   for (const [col, k] of [['overseer_id', 'approver'], ['overseer_backup_id', 'backup'], ['reviewer_id', 'reviewer']])
     for (const u of db.prepare(`SELECT id, name, email FROM users WHERE ${col}=?`).all(id))
       out.push({ kind: 'person', ref: String(u.id) + ':' + k, title: String(u.name || u.email || ''), sub: k });
-  for (const q of db.prepare(`SELECT id, title, status FROM intake_requests WHERE assignee_id=? AND status IN (${HO_REQ_STATES.map(() => '?').join(',')})`).all(id, ...HO_REQ_STATES))
-    out.push({ kind: 'request', ref: String(q.id), title: String(q.title || ''), status: q.status });
+  /* a request in a stream the reader cannot see is counted, never listed by its title (G5-5: the request list's own wall) */
+  for (const q of db.prepare(`SELECT id, title, status, folder FROM intake_requests WHERE assignee_id=? AND status IN (${HO_REQ_STATES.map(() => '?').join(',')})`).all(id, ...HO_REQ_STATES)) {
+    if (q.folder && !inScope(scope, q.folder)) { hidden++; continue; }
+    out.push({ kind: 'request', ref: String(q.id), title: String(q.title || ''), status: q.status, folder: q.folder || null });
+  }
   return { items: out, hidden };
 }
 app.get('/api/users/:id/holdings', auth, admin, (req, res) => {
@@ -21905,7 +21929,7 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
   const plan = H.items.map(it => ({ it, to: pick.get(it.kind + '|' + it.ref) || all })).filter(p => p.to);
   if (!plan.length) return res.status(400).json({ error: 'Nothing to hand over' });
   const refused = [], moved = [], byContract = new Map(), at = now(), by = req.user.name || req.user.email || '';
-  const st = getSetting('appSettings') || {};
+  const st = getSetting('appSettings') || {}, cnm = cnMap();
   let rulesMoved = false;
   for (const p of plan) {
     const why = takerWhy(p.to, p.it.kind);
@@ -21915,7 +21939,8 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
       const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(p.it.cid);
       let c = null; try { c = row ? JSON.parse(row.json) : null; } catch (_) { c = null; }
       if (!c) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: 'That contract is gone' }); continue; }
-      if (!hoScopeSees(folderScopeFor(u), c.folder)) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} cannot see that contract's stream` }); continue; }
+      if (!inScope(folderScopeFor(u), c.folder)) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} cannot see that contract's stream` }); continue; }
+      if (cnOutsideFor(u, cnm).has(String(c.id))) { refused.push({ kind: p.it.kind, ref: p.it.ref, why: `${u.name || u.email} is not named on that confidential deal` }); continue; }
       const cur = byContract.get(p.it.cid) || c; byContract.set(p.it.cid, cur);
       const who = { id: String(u.id), name: u.name || u.email || '' };
       if (p.it.kind === 'contract') { cur.owner = who; cur.audit = (Array.isArray(cur.audit) ? cur.audit : []).concat([{ at, user: by, action: 'Owner', detail: `Handed over from ${t.name || t.email} to ${who.name}` }]); }
@@ -21931,7 +21956,10 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
       continue;
     }
     if (p.it.kind === 'rule') {
-      const r = (Array.isArray(st.approvalRules) ? st.approvalRules : []).find(x => x && String(x.id) === p.it.ref);
+      const r = (Array.isArray(st.approvalRules) ? st.approvalRules : []).find(x => x && String(x.id) === p.it.ref && srvRuleNamesMember(x, t));
+      /* A RULE KEPT TO ONE STREAM GOES ONLY TO WHO CAN SEE IT (new-changes check G5-8, fresh reviewer): its contracts
+         would ask a person who can never open them, and the step could never be answered */
+      if (r && r.cond && r.cond.type === 'folder' && !inScope(folderScopeFor(u), String(r.cond.value || ''))) { refused.push({ kind: 'rule', ref: p.it.ref, why: `${u.name || u.email} cannot see that rule's stream` }); continue; }
       if (r) { r.approver = { kind: 'member', id: String(u.id), name: u.name || u.email || '' }; rulesMoved = true; moved.push({ kind: 'rule', ref: p.it.ref, to: u.name || u.email, toId: String(u.id) }); }
       continue;
     }
@@ -21943,12 +21971,18 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
       continue;
     }
     if (p.it.kind === 'request') {
+      if (u && p.it.folder && !inScope(folderScopeFor(u), p.it.folder)) { refused.push({ kind: 'request', ref: p.it.ref, why: `${u.name || u.email} cannot see that request's stream` }); continue; }
       db.prepare('UPDATE intake_requests SET assignee_id=?, assignee_name=?, taken_at=?, updated_at=? WHERE id=? AND assignee_id=?')
         .run(u ? String(u.id) : null, u ? (u.name || u.email || '') : null, u ? at : null, at, p.it.ref, String(t.id));
       moved.push({ kind: 'request', ref: p.it.ref, to: u ? (u.name || u.email) : 'the queue', toId: u ? String(u.id) : null });
     }
   }
-  for (const [cid, c] of byContract) db.prepare('UPDATE contracts SET json=?, updated_at=? WHERE id=?').run(JSON.stringify(c), at, cid);
+  /* EACH CONTRACT'S VERSION MOVES (G5-2): a tab holding the old copy meets a conflict on its next save and takes the new
+     one, rather than putting the old holder back without a word; the tabs on it are told at once (livePing) */
+  for (const [cid, c] of byContract) {
+    db.prepare('UPDATE contracts SET json=?, version=version+1, updated_at=? WHERE id=?').run(JSON.stringify(c), at, cid);
+    try { livePing(cid, 'internal', 'save'); } catch (_) {}
+  }
   if (rulesMoved) setSetting('appSettings', st);
   if (moved.length) {
     const counts = {}; for (const m of moved) counts[m.kind] = (counts[m.kind] || 0) + 1;
@@ -22632,7 +22666,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
     }
     });
   } catch (e) { if (refused) return res.status(refused.status).json(refused.body); throw e; }
-  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id)), ...(handedOn ? { handedOn } : {}) });
+  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id)), ...srvHandedOnBody(handedOn) });
 });
 
 app.delete('/api/users/:id', auth, admin, (req, res) => {
@@ -22642,13 +22676,13 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
   /* NOTHING LEFT POINTING AT SOMEONE WHO IS GONE (Deep Check R28-3): the made-a-Viewer hand-on, said as a removal
      (approver/backup/reviewer links, rules to the admins, stand-in rules ended, requests back to the queue, held
      contracts counted), in one transaction with the removal; the admin is told what moved (handedOn) */
-  let handedOn = '';
+  let handedOn = null;
   txn(() => {
     handedOn = srvViewerHandOn(target, req.user, { removed: true });
     db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
   });
-  res.json({ ok: true, ...(handedOn ? { handedOn } : {}) });
+  res.json({ ok: true, ...srvHandedOnBody(handedOn) });
 });
 
 /* ---------- uploaded-file storage (keeps big files out of the synced blob) ----------
@@ -28316,7 +28350,7 @@ async function runReminders() {
           };
         };
         /* A PRICE RISE IS SAID EARLIER (owner, 1 Dec 2026; js/pricerise.js): PRICE_WARN_DAYS ahead, once */
-        if (o.origin === 'price' && od === PRICE_WARN_DAYS) fireTo(`${c.id}:ob:${okey}:price`, [who.email], oMail('price'), `price rise ahead: ${c.name}`, () => obRemindLog(c.id, okey, 'soon', who.name, 'ours'));
+        if (o.origin === 'price' && od === PRICE_WARN_DAYS) fireTo(`${c.id}:ob:${okey}:price`, [who.email], oMail('price'), `price rise ahead: ${c.name}`, () => obRemindLog(c.id, okey, 'price', who.name, 'ours'));
         if (od === 7) fireTo(`${c.id}:ob:${okey}:soon`, [who.email], oMail('soon'), `obligation soon: ${c.name}`, () => obRemindLog(c.id, okey, 'soon', who.name, 'ours'));
         if (od === 0) fireTo(`${c.id}:ob:${okey}:today`, [who.email], oMail('today'), `obligation today: ${c.name}`, () => {
           /* a duty of yours due today is urgent on the phone (round 4), riding the mail's own dedupe — once it went */
@@ -29147,6 +29181,9 @@ async function runOurPromises() {
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
   const MILESTONE = { 7: 'soon', 0: 'today', [-1]: 'overdue' };
+  /* A PRICE RISE IS SAID EARLIER, ON A DUTY OF OURS TOO (new-changes check G5-1, 1 Dec 2026): PRICE_WARN_DAYS ahead, once —
+     the run below stopped at 7 days, so only a duty of theirs (runReminders) carried PR #1159's 60-day mail */
+  const stageOf = (o, od) => (o.origin === 'price' && od === PRICE_WARN_DAYS) ? 'price' : MILESTONE[od];
   const once = async (rkey, addrs, mk, tag, remind) => {
     if (!addrs.length) { bump('nobodyToTell'); return false; }
     if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) { bump('toldBefore'); return false; }
@@ -29182,7 +29219,7 @@ async function runOurPromises() {
       if (!due) continue;
       const od = daysTo(due);
       const okey = o.id || due;
-      if (od > 7 || od < -1) continue;
+      if ((od > 7 && !(o.origin === 'price' && od === PRICE_WARN_DAYS)) || od < -1) continue;
       out.looked++;
       const owner = contractOwnerRecipient(full, c.folder);
       if (srvObligationBlocked(full, o)) {
@@ -29198,7 +29235,7 @@ async function runOurPromises() {
         await once(`${c.id}:ob:${okey}:held`, owner ? [owner.email] : admins, held, `obligation held: ${c.name}`);
         continue;
       }
-      const stage = MILESTONE[od];
+      const stage = stageOf(o, od);
       if (!stage) continue;
       const who = obligationRecipient(o.assignee, c.folder) || owner;
       if (!who) {
