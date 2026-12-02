@@ -4877,7 +4877,11 @@ function dossierOwed(c){
   /* nothing on the Dossier is owed by who may not act (Round C): no black button, no Reply · Send · Fill in · Name rows */
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)) return out;
   let d = null; try { d = (typeof detailsOf === 'function') ? detailsOf(c) : null; } catch (_){ d = null; }
-  const open = (d && d.live) ? d.items.filter(x => x && x.open) : [];
+  /* WHAT IS TYPED IN FILL IN IS NOT "MISSING" (user testing, 2 Dec 2026: "the side panel still said the start date and
+     material were missing after they were filled"): Fill in keeps its answers until you leave it (Save · Discard), so the
+     panel beside it counts the boxes typed in this sitting as filled — the record holds them once saved */
+  const typed = (_pd2Fill && String(_pd2Fill.id) === String(c && c.id)) ? (_pd2Fill.vals || {}) : {};
+  const open = (d && d.live) ? d.items.filter(x => x && x.open && !String(typed[x.key] == null ? '' : typed[x.key]).trim()) : [];
   open.slice(0, DOSSIER_FILL_MAX).forEach(x => out.push({ k: 'fill:' + x.key, kind: 'fill', key: x.key, label: x.label, fk: x.kind }));
   /* what is owed but not drawn as its own row is said as a count (a cap is a fact) */
   const rest = Math.max(open.length, (d && d.live && d.left) || 0) - Math.min(open.length, DOSSIER_FILL_MAX);
@@ -12508,7 +12512,10 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (b){ const k = b.getAttribute('data-pd2-bl'); _pd2Fill.vals[k] = b.value;
       document.querySelectorAll(`#ig-canvas [data-pd2-bl="${CSS.escape(k)}"]`).forEach(x => { if (x !== b) x.value = b.value; });
       if (b.tagName === 'INPUT' && b.type !== 'date') b.size = pd2FillSize(b.value, b.placeholder);
-      pd2FillCount(c); return; }
+      pd2FillCount(c);
+      /* the panel's owed list follows the typing (dossierOwed counts this sitting's boxes), once the hand rests */
+      clearTimeout(pd2FillCount._dock); pd2FillCount._dock = setTimeout(() => { if (_pd2Fill && typeof renderIntelDock === 'function') try { renderIntelDock(); } catch (_){} }, 500);
+      return; }
     const nm = t.closest('#ig-canvas [data-pd2-ps-name]');
     if (nm){ const [i, j] = nm.getAttribute('data-pd2-ps-name').split(':'); const x = (_pd2Fill.sig[i] || [])[j]; if (!x) return;
       if (x.name !== nm.value){ x.name = nm.value; x.memberId = ''; if (!x.isNew) x.email = ''; }

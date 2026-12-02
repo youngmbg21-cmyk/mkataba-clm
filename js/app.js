@@ -1081,6 +1081,10 @@ function doorCounts(nc){
 function updateSidebarCounts(){
   const cs=state.contracts;
   const nc=navCounts();
+  /* ONE NEEDS-YOU NUMBER WHEREVER IT IS SAID (user testing, 2 Dec 2026: "the Board page said 125, the side menu said 127"):
+     work that lands after the Board was drawn (requests, approvals, Jambo's pieces) draws the Board again, the same beat
+     every other count moves on (hbNdBoardCatchUp asks the one count, counterNeedsCount) */
+  try{ if(typeof window.hbNdBoardCatchUp==='function'&&typeof counterNeedsCount==='function') window.hbNdBoardCatchUp(counterNeedsCount()); }catch(_){}
   /* the book's size, still read by the earned doors below */
   const total=(state.serverStats&&state.serverStats.total!=null)?state.serverStats.total:cs.length;
   /* THE CONTRACTS COUNT WENT WITH ITS ITEM (the overnight work order, step 7):

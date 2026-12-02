@@ -680,8 +680,19 @@ function caReadDraft(q){
    typed, 'stem' their stems alone (what a person can be quoted as saying — a family word never is).
    ONE function, everything inside it, so the readers that lift it whole keep working. */
 function caDraftWords(s, raw){
-  const STOP = ['the', 'and', 'for', 'with', 'from', 'agreement', 'contract', 'och', 'med', 'för', 'från', 'avtal', 'avtalet', 'kontrakt'];
-  const words = String(s || '').toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(w => w.length > 2 && !STOP.includes(w));
+  /* WORDS THAT SAY NOTHING ABOUT WHICH PAPER (user testing, 2 Dec 2026: "I asked for a raw material supply agreement. It
+     chose Pallet Pool Rental, which only matched the words year and our"): how people speak about any deal — who, when,
+     how long, wanting — is never a reason to pick a paper; only what the deal IS is. Numbers too. */
+  const STOP = ['the', 'and', 'for', 'with', 'from', 'agreement', 'agreements', 'contract', 'contracts', 'och', 'med', 'för', 'från', 'avtal', 'avtalet', 'kontrakt',
+    'our', 'ours', 'your', 'yours', 'you', 'they', 'them', 'their', 'theirs', 'this', 'that', 'these', 'those', 'who', 'which', 'what', 'when', 'where', 'how',
+    'need', 'needs', 'needed', 'want', 'wants', 'would', 'like', 'please', 'can', 'could', 'will', 'shall', 'should', 'must', 'have', 'has', 'had', 'are', 'was', 'were', 'been',
+    'not', 'but', 'also', 'any', 'all', 'some', 'each', 'every', 'more', 'most', 'other', 'such', 'than', 'then', 'into', 'out', 'about', 'per', 'via', 'its', 'one', 'two', 'three',
+    'new', 'year', 'years', 'yearly', 'annual', 'annually', 'month', 'months', 'monthly', 'week', 'weeks', 'day', 'days', 'daily', 'date', 'start', 'starting', 'from', 'until',
+    'term', 'value', 'worth', 'about', 'around', 'approx', 'approximately', 'company', 'companies', 'ltd', 'limited', 'inc', 'plc', 'llc',
+    'kes', 'sek', 'usd', 'eur', 'gbp', 'million', 'thousand', 'mln',
+    'vår', 'våra', 'vårt', 'vi', 'oss', 'ni', 'dem', 'som', 'att', 'det', 'den', 'ett', 'till', 'per', 'behöver', 'vill', 'ska', 'kan', 'har', 'år', 'året', 'månad', 'månader',
+    'vecka', 'veckor', 'dag', 'dagar', 'ny', 'nya', 'nytt', 'företag', 'miljoner', 'tusen'];
+  const words = String(s || '').toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(w => w.length > 2 && !/^\d+$/.test(w) && !STOP.includes(w));
   if (raw) return words;
   const stem = w => { for (const end of ['ing', 'es', 'ed', 's', 'e']) if (w.length - end.length >= 4 && w.endsWith(end)) return w.slice(0, -end.length); return w; };
   /* everyday words → the paper's own word, both languages */
@@ -699,9 +710,13 @@ function caDraftWords(s, raw){
   return words.map(w => map[stem(w)] || stem(w));
 }
 /* How many of the sentence's words a candidate's name and purpose share. */
+/* Each word once: a word in the paper's NAME counts double — what a paper is called is what it is for; one in its
+   description counts once; a word said twice in the description is not two reasons */
 function caDraftScore(sentence, cand){
   const said = new Set(caDraftWords(sentence));
-  return caDraftWords(cand.name + ' ' + cand.blurb).reduce((n, w) => n + (said.has(w) ? 1 : 0), 0);
+  const inName = new Set(caDraftWords((cand && cand.name) || '').filter(w => said.has(w)));
+  const inBlurb = new Set(caDraftWords((cand && cand.blurb) || '').filter(w => said.has(w) && !inName.has(w)));
+  return inName.size * 2 + inBlurb.size;
 }
 /* WHICH OF THE READER'S OWN WORDS a paper answers to, in their spelling ("warehouse", "haulage") — what its card says it shares */
 function caDraftMatched(sentence, cand){
@@ -743,7 +758,8 @@ function caDraftShared(sentence, cand){
    (draftCandidates' order). A reading, never a pick: the reader still chooses. */
 function caDraftRank(sentence, cands, bestId){
   const scored = cands.map((c, i) => ({ c, i, n: caDraftScore(sentence, c) }));
-  scored.sort((a, b) => (b.c.id === bestId) - (a.c.id === bestId) || b.n - a.n || a.i - b.i);
+  /* alike in words, the paper the company has used most leads (Raw Material Supply, used 20 times) */
+  scored.sort((a, b) => (b.c.id === bestId) - (a.c.id === bestId) || b.n - a.n || (Number(b.c.uses) || 0) - (Number(a.c.uses) || 0) || a.i - b.i);
   return scored.slice(0, CA_DRAFT_OPTS).map(x => x.c);
 }
 async function caDraftRun(a){

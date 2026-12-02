@@ -704,6 +704,11 @@ function apWhyLines(r){
     const whose=(typeof contractOwnerName==='function')?(contractOwnerName(r.c)||''):'';
     return [r.rule, whose?i18t('jl_ap_whose',{who:String(whose).split(/\s+/)[0]}):r.ruleSub];
   }
+  /* A VALUE RULE ASKED ONLY BECAUSE A RATE IS MISSING SAYS SO (user testing, 2 Dec 2026: "an approval was asked under
+     Value ≥ SEK 5M, but this contract is KES 3.5M"): with no rate on file the value cannot be compared, and the rule asks
+     to be safe (W2-1); the second line names that, so the approver knows the figure was never measured */
+  try{ const h=(typeof fxHome==='function')?fxHome(r.c):null;
+    if(h&&h.missing&&/\d/.test(String(r.rule||''))&&!r.ruleSub) return [r.rule, i18t('ap_rule_norate',{ cur:h.code, home:(typeof fxHomeCode==='function'?fxHomeCode():'') })]; }catch(_){}
   return [r.rule, !r.waitsOn?'':apApproverMe(r)?i18t('jl_ap_you_approve'):i18t('jl_ap_approves',{who:apWaitsShort(r)})];
 }
 /* WHO IT WAITS ON, AS THE LIST SAYS IT (round 15: "Sara approves", Whose turn
