@@ -1,4 +1,4 @@
-/* f1395 — the red on main, 2 Dec 2026 (owner: "fix these")
+/* f1397 — the red on main, 2 Dec 2026 (owner: "fix these")
      1 · a refresh standing on a contract's Duties page, History or Where the deal stands puts that page back once the
          contract's paper stands — never on a fixed 300ms guess that gave up on a slow runner (every-door G, red one run
          in two), never while another contract is in front, never after the reader's own hand
