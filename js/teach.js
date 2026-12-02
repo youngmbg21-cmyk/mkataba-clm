@@ -529,7 +529,7 @@ function teachDoneTurn(k){
 function teachPush(turn){
   if (!turn || typeof window === 'undefined') return false;
   const A = window.ai; if (!A || !Array.isArray(A.history)) return false;
-  const m = Object.assign({ role: 'assistant', host: 'ai', text: turn.html, read: turn.read || _thRead() }, turn.choices && turn.choices.length ? { choices: turn.choices } : {}, turn.walk ? { walk: turn.walk } : {});
+  const m = Object.assign({ role: 'assistant', host: 'ai', text: turn.html, read: turn.read || _thRead() }, turn.choices && turn.choices.length ? { choices: turn.choices } : {}, turn.walk ? { walk: turn.walk } : {}, turn.ask ? { teachHello: true } : {});
   /* ONE CARD A WALK: the next step of the same walk takes the place of the walk's card while that card is still the
      newest thing said; once anything else has been said after it, the walk goes on below, in the order it happened */
   const last = A.history[A.history.length - 1];

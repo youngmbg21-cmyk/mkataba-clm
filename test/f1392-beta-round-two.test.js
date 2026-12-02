@@ -171,3 +171,44 @@ describe('f1392 — Jambo, first day and the notes', () => {
     assert.match(strip(R('js/views/negotiation-css.js')), /\n\s*\.rl-np-i\{width:12px;height:12px;flex:none\}/);
   });
 });
+
+describe('f1392 — beta run 4 · Edit opens the clause in front of them, and its menu closes', () => {
+  test('the clause most in view wins over one whose last line shows at the top', () => {
+    const v = theirPage();
+    const host = v.$('#pt-nego');
+    const ids = clauseIds(v);
+    const at = { [ids[1]]: [-200, 30], [ids[2]]: [30, 400] };   /* Payment's tail at the top, Liability filling the view */
+    for (const id of ids){
+      const el = host.querySelector(`#rl-doc [data-clause="${id}"]`);
+      if (!el) continue;
+      const [t, b] = at[id] || [-900, -800];
+      el.getBoundingClientRect = () => ({ top: t, bottom: b, height: b - t, left: 0, right: 600, width: 600 });
+    }
+    const sc = host.querySelector('#nego-scroll-work') || host;
+    sc.getBoundingClientRect = () => ({ top: 0, bottom: 700, height: 700, left: 0, right: 800, width: 800 });
+    assert.equal(v.win.portalReaderClause(host), ids[2], 'Liability, not Payment');
+  });
+  test('Edit pressed inside More closes More', () => {
+    const v = theirPage();
+    const pop = v.$('#pol-pop');
+    assert.ok(pop, 'More\'s menu is drawn');
+    pop.hidden = false;
+    v.$('#pt-nego')._rlOpenEditor = () => true;
+    v.win.portalOpenEditor();
+    assert.equal(pop.hidden, true);
+  });
+});
+
+describe('f1392 — beta run 4 · the "I\'m new" welcome is never folded', () => {
+  test('the welcome carries its mark on every path, and a long turn without it still folds', () => {
+    const w = buildWorld({ intelView: true }).win;
+    const long = 'x'.repeat(2000);
+    const v = { win: w };
+    assert.equal(typeof w.jamboTurnLong, 'function', 'the fold rule is published');
+    assert.equal(v.win.jamboTurnLong({ role: 'assistant', text: long }), true, 'a long answer still folds');
+    assert.equal(v.win.jamboTurnLong({ role: 'assistant', text: long, teachHello: true }), false, 'the welcome does not');
+    assert.match(strip(R('js/views/intelligence.js')), /tt\.ask\?\{ teachHello:true \}/, 'Home\'s conversation marks it');
+    assert.match(strip(R('js/ai.js')), /tt\.ask\?\{ teachHello:true \}/, 'the window\'s too');
+    assert.match(strip(R('js/teach.js')), /turn\.ask \? \{ teachHello: true \}/, 'and the instructor\'s own push');
+  });
+});

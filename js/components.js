@@ -1877,7 +1877,9 @@ function jamboTurnOpenId(m){
 /* an answer long enough to fold: its words, not a lesson, a chart, a card that waits or a table (JB_LONG_CHARS) */
 var JB_LONG_CHARS = 360;
 function jamboTurnLong(m, born){
-  if (!m || m.role !== 'assistant' || m.lesson || m.act || m.compare || (m.blocks && m.blocks.length) || born === 'st') return false;
+  /* the instructor's welcome is never folded (beta run 4, 2 Dec 2026: Grace's "I'm new" answer sat behind Show more and
+     read as a general reply; its four lines ARE the first steps) */
+  if (!m || m.role !== 'assistant' || m.lesson || m.act || m.compare || m.teachHello || (m.blocks && m.blocks.length) || born === 'st') return false;
   const words = String(m.text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   return words.length > JB_LONG_CHARS;
 }

@@ -24394,3 +24394,5 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 
 ## Fixed (2 Dec 2026, owner: "1" — the Board's count and the Fill in page agree)
 - Fixed: the Board said "Fill in 2 details" and the Fill in page it opened said "1 needed". Root cause: the Board counts nobody named to sign (23 Oct ruling) and the page left signers out (28 Nov). The page now has a "Who signs" row while nobody is named — "Nobody named yet" with one button, Name who signs, opening the signing route — counted in its "needed". f1391.
+- Fixed (2 Dec 2026, beta run 4): on the other side's page, Edit opened the clause whose last line still showed at the top (Payment) instead of the one filling the view (Liability), and Edit pressed inside More left the More menu open, so Erik thought nothing happened. Edit now takes the clause most in view and closes the menu (`portalReaderClause`, `portalOpenEditor`). f1392.
+- Fixed (2 Dec 2026, beta run 4): the instructor's "I'm new" welcome was folded behind Show more, so Grace read it as a general reply; the welcome is marked (`teachHello`) on all three paths and never folds (`jamboTurnLong`). f1392.

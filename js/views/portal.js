@@ -2104,6 +2104,9 @@ function portalOpenEditor(){
   /* EDIT OPENS THE CLAUSE THE READER IS ON (beta test, 1 Dec 2026: Erik pressed Edit to answer the liability clause and
      always landed on clause 1). The clause last pointed at, pressed or highlighted (portalReaderClauseSet), else the first
      clause in view, else the first clause. */
+  /* AND THE MENU IT WAS PRESSED IN CLOSES (beta run 4, 2 Dec 2026: Erik pressed More → Edit and the menu stayed open
+     over the paper, so he thought Edit had done nothing). */
+  const pop=document.getElementById('pol-pop'); if(pop && !pop.hidden){ pop.hidden=true; const m=document.getElementById('pol-more'); if(m) m.setAttribute('aria-expanded','false'); }
   const id=portalReaderClause(host);
   if(!id) return false;
   return host._rlOpenEditor(id, { typing:false });
@@ -2118,8 +2121,13 @@ function portalReaderClause(host){
   const all=[...host.querySelectorAll('#rl-doc [data-clause]:not([data-clause="front"])')];
   const sc=host.querySelector('#nego-scroll-work') || host;
   const top=sc.getBoundingClientRect ? sc.getBoundingClientRect().top : 0;
-  const inView=all.find(el=>{ const r=el.getBoundingClientRect(); return r.bottom>top+8 && r.height>0; });
-  const el=inView || all[0];
+  /* THE CLAUSE MOST IN VIEW, not the first one touching the top (beta run 4, 2 Dec 2026: Erik scrolled to Liability and
+     Edit opened Payment, whose last line still showed at the top). */
+  const r0=sc.getBoundingClientRect ? sc.getBoundingClientRect() : { top:0, bottom:(window.innerHeight||0) };
+  const bot=Math.min(r0.bottom||0, window.innerHeight||r0.bottom||0) || r0.bottom;
+  let el=null, best=0;
+  for(const e of all){ const r=e.getBoundingClientRect(); const seen=Math.min(r.bottom, bot)-Math.max(r.top, top); if(seen>best+0.5){ best=seen; el=e; } }
+  el=el || all[0];
   return el ? el.getAttribute('data-clause') : '';
 }
 /* Delegated once: the header is repainted by every verb-slot refill. */
