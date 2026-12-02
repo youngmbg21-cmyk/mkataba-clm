@@ -42304,3 +42304,4 @@ Round C: whole first draft four sections at a time, started by itself for a requ
 Round D: the picker built as the owner picked (the Stripe way, photographed at the three screens); one pop-up at a time; the shared dropdown fixed for every pop-up; Publish refusals grouped; Requests/Blanks filters made plain.
 Round E: Cancel fixed at its root for every sheet (lgpCancelAttr); a typing box in the date picker; bug 7 traced to the list covering Save (bug 20).
 Round F: owner's 'Block it' built (client check + server refusal); Use the defined name everywhere; annex check; heading marker. Playbook defaults for blanks not built (no data behind it).
+Round G: the requester's link built as decided (7 days, status + draft only, form press); due line; People & roles; bug 11 badge.

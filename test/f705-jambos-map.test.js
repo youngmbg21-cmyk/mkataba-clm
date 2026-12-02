@@ -470,7 +470,8 @@ describe('f705 (8) the wiring', () => {
     const B = R('js/brainmap.js');
     assert.match(B, /\['jambomap', 'jmRead', 'ai', 1\]/);
     /* RE-POINTED 23 Nov 2026 (JAMBO THE INSTRUCTOR: every box asks the instructor FIRST, so its parts stand between the ask and the map, still in the first step) */
-    assert.match(B, /\{ id: 'ask', steps: \[\['copilotask', 'teach', 'teachwalk', 'teachsteps', 'jambomap'/);
+    /* RE-POINTED 2 Dec 2026 (f1410, red on main since f1398 put HaTi's marks on the ask step): any part may stand between */
+    assert.match(B, /\{ id: 'ask', steps: \[\['copilotask', (?:'[a-z]+', )*'teach', 'teachwalk', 'teachsteps', 'jambomap'/);
     assert.match(B, /'copilotask', 'jambomap', 'menuask'/);
     assert.match(B, /\|copilotacts\|jambomap\)\\\.js\$\/, 'ai'\]/);
   });

@@ -1986,6 +1986,14 @@ function iknWordsOf(r){ const w = String((r && r.need) || '').trim(); return w &
 function iknSideOf(r){ if (r && r._adv){ const a = iknAdvAbout(r); return a ? String(a.counterparty || '') : ''; } return String((r && r.counterparty) || '').trim(); }
 function iknBadgeOf(r){
   if (r._adv) return { tone: 'violet', w: i18t('ikn_st_advice', { s: String(r.status || '') }) };
+  /* WHERE THE CHECK STANDS, ON THE BADGE TOO (brief 2 Dec 2026, bug 11: "After Send to requester, the status label still
+     says Drafted while the timeline says Sent"): one reading of the check (r.check) for the badge and the timeline */
+  if (r.contractId && r.check && r.check.state){
+    const who = (typeof ikFirst === 'function' ? ikFirst(r.by && r.by.name) : '') || i18t('ikn_back_them');
+    if (r.check.state === 'sent') return { tone: 'amber', w: iknByMe(r) ? i18t('ikn_st_check_you') : i18t('ikn_st_check_with', { first: who }) };
+    if (r.check.state === 'change') return { tone: 'ruby', w: i18t('ikn_st_check_change', { first: who }) };
+    if (r.check.state === 'ok') return { tone: 'green', w: i18t('ikn_st_check_ok', { first: who }), tick: true };
+  }
   if (r.contractId) return { tone: 'green', w: i18t('ikn_tab_drafted'), tick: true };
   if (r.assignee && r.assignee.id) return { tone: 'steel', w: iknIsMe(r.assignee) ? i18t('ikn_st_with_you') : i18t('ikn_s_with', { name: String(r.assignee.name || '').split(/\s+/)[0] }) };
   const d = iknDays(r);
