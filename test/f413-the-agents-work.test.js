@@ -31,14 +31,16 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startScriptedAi, seedWorkspace, fixtureContract, FOLDER_A, nameASigner, plantContract } = require('./helpers');
+const { startHati, startScriptedAi, seedWorkspace, fixtureContract, FOLDER_A, nameASigner, plantContract, wsDay } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const R = f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (_) { return ''; } };
 const SERVER = R('server/server.js');
 const code = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 const iso = n => new Date(Date.now() + n * 864e5).toISOString();
-const day = n => iso(n).slice(0, 10);
+/* the WORKSPACE's day (Nairobi), as the server counts it: built on the host's clock it was red every evening after 21:00
+   UTC (the same fault wsDay fixed in five checks, 1 Dec 2026) */
+const day = n => wsDay(n);
 const DOC = '1. TERM\nThis Agreement runs for twelve (12) months.\n2. PAYMENT\nInvoices are payable within thirty (30) days.';
 const LONG = ('This warehousing agreement between Highland Corporate Ltd and Coast Cold Chain Ltd covers storage and '
   + 'handling of finished goods. Invoices are payable within thirty days. ').repeat(4);

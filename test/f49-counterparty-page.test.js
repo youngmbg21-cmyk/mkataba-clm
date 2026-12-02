@@ -304,6 +304,7 @@ describe('what is ours stays ours', () => {
        the Still open · Settled chips */
     const side = v.$('#pol-side').textContent.replace(/\s+/g, ' ');
     assert.match(side, /Round\s*1/, 'the negotiation facts stay on both sides');
+    v.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.match(v.$('#pt-where-pane .pol-w-chips').textContent.replace(/\s+/g, ' '), /Still open\s*\d+\s*Settled\s*\d+/);
   });
 

@@ -54,7 +54,9 @@ test('f910 (1) Edit is in their header, guarded three ways, and their paper draw
 test('f910 (2) Edit opens the editor through the column\'s own door, not typing', () => {
   const o = code(region(PT, 'portalOpenEditor'));
   assert.match(o, /host\._rlOpenEditor\(id, \{ typing:false \}\)/);
-  assert.match(o, /:not\(\[data-clause="front"\]\)/);
+  /* RE-POINTED 1 Dec 2026 (beta test): the clause is the reader's own (portalReaderClause), the first only when none */
+  assert.match(o, /portalReaderClause\(host\)/);
+  assert.match(code(region(PT, 'portalReaderClause')), /:not\(\[data-clause="front"\]\)/);
   assert.match(NG, /host\._rlOpenEditor = openEditor;/);
 });
 

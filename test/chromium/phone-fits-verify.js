@@ -123,6 +123,8 @@ const iso = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.to
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): on their page in the new look, at a phone's width the
        head's Notes button is not drawn; the door on screen is "Write in Notes" in Where we are ([data-pt-where-notes]),
        and the drawer is the thread with its ONE box (rlNpBoxHtml, textarea .rl-np-in) */
+    /* RE-POINTED 1 Dec 2026 (their link lands on the contract): Where we are, with its Write in Notes, is one press away */
+    await pp.waitForSelector('#pt-tab-where', { timeout: 10000 }).then(t => t.click()).catch(() => {});
     const DOOR = '#pt-notes-door:visible, [data-pt-where-notes]:visible';
     const door = await pp.waitForSelector(DOOR, { timeout: 10000 }).catch(() => null);
     if (door) await door.click();

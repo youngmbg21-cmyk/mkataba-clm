@@ -54,9 +54,13 @@ describe('f439 — the tabs', () => {
     const tabs = [...v.d.querySelectorAll('.pw-id-row2 .pw-tab')].map(b => b.id);
     assert.deepEqual(tabs, ['pt-tab-where', 'pt-tab-redlines', 'pt-hist', 'pt-tab-signing']);
   });
-  test('a first visit lands on Where we are, with the contract laid out under it', () => {
+  /* RE-POINTED 1 Dec 2026 (owner's pick after the beta test): a first visit lands on the contract (Redlines), the
+     workbench live; Where we are is the tab beside it, drawn when pressed */
+  test('a first visit lands on the contract; Where we are is one press away, the contract laid out under it', () => {
     const v = theirPage();
-    assert.equal(v.$('#pw-page').dataset.ptTab, 'where');
+    assert.equal(v.$('#pw-page').dataset.ptTab, 'redlines', 'the contract first');
+    assert.equal(v.$('#pt-nego').inert, false, 'the contract takes presses');
+    v.win.portalSetTab('where');
     assert.equal(v.$('#pt-where-pane').hidden, false);
     /* RE-POINTED 22 Nov 2026 (P-44 review): their Where we are is the drawn page — the stops, the chips, one table */
     assert.ok(v.$('#pt-where-pane .pol-where .pol-stops'), 'the page is drawn, its four stops and all');
@@ -101,16 +105,18 @@ describe('f439 — Notes and Focus are not hidden', () => {
     assert.ok(v.$('#pol-pop .pol-pop-tools #pt-focus'), 'Focus with the reading tools, behind More');
     assert.ok(v.$('#pt-more'), 'More is back, because there is something in it again');
     assert.ok(v.$('#pt-menu #pt-pdf') || v.$('#pt-more-menu #pt-pdf'), 'the clean copy');
+    v.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.equal(v.$('#pt-where-pane [data-pt-copy="pdf"]'), null,
       'and it is not also a card on the page — one door onto one act');
   });
 });
 
 describe('f439 — where they land', () => {
-  test('nothing remembered → Where we are; the same news → the tab they left', () => {
+  /* RE-POINTED 1 Dec 2026 (owner's pick after the beta test: their link lands on the contract, Redlines) */
+  test('nothing remembered → Redlines, the contract; the same news → the tab they left', () => {
     const v = theirPage();
     const sig = v.win.portalNewsSig(v.payload);
-    assert.equal(v.win.portalLandingTab(v.payload), 'where', 'no memory on this stage');
+    assert.equal(v.win.portalLandingTab(v.payload), 'redlines', 'no memory on this stage: the contract');
     const store = { 'hati.ptPlace.t': JSON.stringify({ v: 1, tab: 'history', sig }) };
     Object.defineProperty(v.win, 'localStorage', { configurable: true,
       value: { getItem: k => store[k] || null, setItem: (k, x) => { store[k] = x; }, removeItem: k => { delete store[k]; } } });
@@ -139,6 +145,7 @@ describe('f439 — Where we are borrows, never re-counts', () => {
     const v = theirPage();
     /* RE-POINTED 22 Nov 2026 (P-44 review): the reader's own line is the drawn amber band; its button is still the
        bell's own row */
+    v.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     const mine = v.$('#pt-where-pane .pol-w-band');
     assert.ok(mine, 'the reader\'s own line is the band at the head of the page');
     const bell = [...v.d.querySelectorAll('#pt-alerts-body [data-pt-kind]')].map(r => r.getAttribute('data-pt-kind'));
@@ -148,6 +155,7 @@ describe('f439 — Where we are borrows, never re-counts', () => {
     const row = v.$(`#pt-alerts-body [data-pt-alert="${door.getAttribute('data-pt-where-row')}"]`);
     assert.equal(row && row.closest('[data-pt-kind]').getAttribute('data-pt-kind'), 'answer', 'the same row the bell lists');
     assert.match(mine.textContent, /For you:/);
+    v.win.portalSetTab('where');   /* their link now lands on the contract (owner, 1 Dec 2026): Where we are is one press away */
     assert.ok(!v.$('#pt-where-pane .pw-wrow, #pt-where-pane .pw-card, #pt-where-pane .pw-shrule'), 'the old cards and the rule are gone');
   });
   test('the link\'s end date is in words', () => {

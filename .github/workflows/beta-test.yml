@@ -1,0 +1,55 @@
+# THE BETA TEST, PLAYED BY CLAUDE (owner, 1 Dec 2026: "i want claude to do the testing").
+# A measuring instrument, not a test: Claude plays three kinds of user in a real
+# browser — a first-day lawyer, the contract manager, the other side on a link —
+# and counts presses, typing and questions to Jambo for each task. It never fails
+# a run. It runs when the script (or this file) changes on a pushed branch, or
+# when somebody starts it by hand (Actions → beta test → Run workflow).
+#
+# It needs the repository secret ANTHROPIC_API_KEY (Settings → Secrets and
+# variables → Actions). Without it the report says so and nothing is spent.
+# Each run spends AI credit: the tester's own calls plus Jambo's answers.
+name: beta test
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'One kind of user only: first, manager or theirs (empty = all three)'
+        required: false
+        default: ''
+  push:
+    paths:
+      - 'test/chromium/_audit/beta-test.js'
+      - '.github/workflows/beta-test.yml'
+
+concurrency:
+  group: beta-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  beta:
+    name: beta test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx playwright-core install chromium
+      - run: node test/chromium/_audit/beta-test.js
+        env:
+          HATI_AGENTS_AUTO: 'off'
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BETA_OUT: beta-report
+          BETA_ONLY: ${{ github.event.inputs.only }}
+      - name: Put the report on the run's page
+        if: always()
+        run: test -f beta-report/report.md && cat beta-report/report.md >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta-report
+          path: beta-report/
+          if-no-files-found: ignore
