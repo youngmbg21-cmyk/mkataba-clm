@@ -24574,3 +24574,10 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Built (Part C 6): the email says when it is due (the check target, 3 days by default).
 - Fixed (Part C 7): "People & roles" found nothing; it and "People" now find the Settings people page (search titles and Jambo's box).
 - Fixed (found on the way, red on main): f705 8e and f804 6b pinned the ask flow without the marks step f1398 added; f1226 (6) read a key built from a prefix as a missing word — re-pointed.
+
+## 2 Dec 2026 — Request to contract, Step 2 round H (f1411)
+- Fixed (bug 9): a draft from a request went to the request's stream (Procurement) rather than its template's; a company template's own stream now fills the form first (the person may still choose another).
+- Fixed (bug 12): Jambo wrote "Nordic Pallet Pool AB" into a template after being asked for a blank, and said he could not rename a heading; both drafting instructions now forbid a company's or person's name in a template and make a blank asked a blank; he renames a section's heading when asked (HEADING line / heading field), and Apply puts it on the paper.
+- Built (bug 16): the owner's Warehousing Logistics template is their own stored data, not HaTi's code (HaTi's built-in warehousing paper has none of these faults); the Builder's check now finds what was wrong with it — two signature blocks, numbered articles that skip (VI–IX), a currency that is not the company's ($ in a SEK company) — alongside round F's party names and signature checks. The owner fixes the template in the Builder; the liability cap and the missing stock-count/end-of-contract clauses are legal choices for the owner's playbook, not something HaTi writes.
+- Left as it is (bug 8): a request whose words name no paper of ours stays unfiled, so the people who draft can see it; one that names a paper is filed in that paper's stream (round 3).
+- Left as it is (bug 10): the counterparty is read from the request's words on step 2 since round 3 (f1402).

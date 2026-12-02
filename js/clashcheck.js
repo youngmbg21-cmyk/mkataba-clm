@@ -84,6 +84,27 @@ function wordingClashes(sections, opts){
     const there = heads.some(h => h.startsWith(label.toLowerCase()) || h.includes(label.toLowerCase()));
     if (!there) named.push({ label, head: x.head, k: x.k }); } });
   named.forEach(a => out.push({ kind: 'annex', label: a.label, head: a.head, k: a.k }));
+  /* NUMBERED ARTICLES THAT SKIP (brief 2 Dec 2026, bug 16: "articles VI–IX are missing"): headings numbered Article I, II…
+     or 1., 2., … whose run leaves a gap; the missing numbers are named */
+  const ROM = { i: 1, v: 5, x: 10, l: 50, c: 100 };
+  const romanOf = r => { let n = 0, prev = 0; for (const ch of String(r).toLowerCase().split('').reverse()){ const v = ROM[ch]; if (!v) return 0; n += v < prev ? -v : v; prev = Math.max(prev, v); } return n; };
+  const toRoman = n => { const T = [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let o2 = ''; for (const [v, r] of T) while (n >= v){ o2 += r; n -= v; } return o2; };
+  const nums = []; let roman = false;
+  S.forEach(x => { const m = /^\s*(?:article|art\.?|section|clause|artikel)\s+([ivxlc]+|\d{1,3})\b/i.exec(x.head) || /^\s*(\d{1,3})\.?\s+[A-Za-z]/.exec(x.head);
+    if (!m) return; const raw = m[1]; const n = /^\d+$/.test(raw) ? Number(raw) : romanOf(raw); if (!n) return; if (!/^\d+$/.test(raw)) roman = true; nums.push({ n, k: x.k, head: x.head }); });
+  if (nums.length >= 3){
+    const have = new Set(nums.map(x => x.n)), hi = Math.max(...have), miss = [];
+    for (let i = 1; i < hi; i++) if (!have.has(i)) miss.push(roman ? toRoman(i) : String(i));
+    if (miss.length) out.push({ kind: 'gap', missing: miss, k: nums[0].k });
+  }
+  /* A CURRENCY THAT IS NOT THE COMPANY'S (bug 16: "the insurance amount is in $" in a SEK company), a template only */
+  if (o.template && o.currency){
+    const home = String(o.currency).toUpperCase(), seen = [];
+    const SIGNS = { '$': 'USD', '€': 'EUR', '£': 'GBP' };
+    S.forEach(x => { const re = /(?:^|[\s(])([$€£])\s?\d|\b(USD|EUR|GBP|KES|SEK|NOK|DKK|ZAR|UGX|TZS)\b/g;
+      for (let m; (m = re.exec(x.text));){ const cur = m[1] ? SIGNS[m[1]] : m[2]; if (cur && cur !== home && !seen.some(s2 => s2.cur === cur)) seen.push({ cur, sign: m[1] || m[2], head: x.head, k: x.k }); } });
+    seen.forEach(c => out.push({ kind: 'cur', sign: c.sign, cur: c.cur, home, head: c.head, k: c.k }));
+  }
   /* a company's own name in a template — our own entity excepted */
   if (o.template){
     const ours = new Set((o.ours || []).map(n => String(n || '').trim().toLowerCase()).filter(Boolean));
@@ -107,6 +128,8 @@ function clashSay(f){
   if (f.kind === 'names') return T('clash_names', { defined: list(f.defined), used: list(f.used) });
   if (f.kind === 'company') return T('clash_company', { name: f.name, head: f.head });
   if (f.kind === 'annex') return T('clash_annex', { label: f.label, head: f.head });
+  if (f.kind === 'gap') return T('clash_gap', { list: (f.missing || []).join(', ') });
+  if (f.kind === 'cur') return T('clash_cur', { sign: f.sign, head: f.head, home: f.home });
   return '';
 }
 /* a contract's own wording, read the same way (the Send screen's checks) */

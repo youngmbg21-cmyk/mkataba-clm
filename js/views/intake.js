@@ -670,6 +670,13 @@ async function intakeDraft(id, over){
   const facts=(typeof draftWordsRead==='function')?draftWordsRead(asked):[];
   const prefill=Object.assign({}, (typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{},
     (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{});
+  /* THE DRAFT IS FILED IN ITS PAPER'S OWN STREAM (brief 2 Dec 2026, bug 9: "warehousing went to Procurement"): a company
+     template that carries a stream files its draft there, ahead of the stream the request was raised in; the person can
+     still choose another on the form */
+  const tplFolder=(()=>{ if(fit.kind!=='lib'&&fit.kind!=='mine') return '';
+    const L=(typeof window.tplLibPublished==='function')?window.tplLibPublished():[];
+    const t=(L||[]).find(x=>x&&String(x.id)===String(fit.id)); return (t&&t.folder)?String(t.folder):''; })();
+  if(tplFolder) prefill.folder=tplFolder;
   intakeOpenHeld(r, ()=>openNewAgreement({ pick:{ kind:fit.kind, id:fit.id }, prefill, asked, fromRequest:r.id, backLabel:i18t('nav_intake'),
     words:{ who:String(r.counterparty||''), facts, what:String(fit.name||'') } }));
   /* LAND ON IT: the form opens on the paper chosen, lit */
