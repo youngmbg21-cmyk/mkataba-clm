@@ -24493,3 +24493,16 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (#7, part): Builder drafts now save to the server by themselves a few seconds after a change, said once and retried when the server cannot be reached (`tbAutoSave`). The 502 itself could not be traced from here (no access to the live server's logs).
 - Fixed (found on the way): f1388's money check still expected "another currency is said, never put in" after round 5 (f1398) made the amount keep its currency — red on main since that merge; re-pointed to the owner's ruling.
 - Fixed (found on the way): the three ways to new paper carry "‹ Requests" back like the form does; tbSave no longer calls a version saved when words were typed while it was on its way (the next turn saves them).
+
+## 2 Dec 2026 — Request to contract, Round 2 (f1401)
+- Fixed (#8): one library clause went into Fees, Reconciliation and Payment Terms; a library clause now goes to one section a topic, the one whose heading names it best, never where another already carries it (`tbLibraryOffers`, `tbLibOnePerTopic`).
+- Fixed (#9): clashing wording was not caught; one reader, no AI (`js/clashcheck.js`, `wordingClashes`) finds one topic in several sections, ending for convenience ruled out and allowed, two governing laws and an open forum — in the Builder's publish check and the Send screen's checks (worth knowing, never a block).
+- Fixed (#10): Jambo is told the party names the template defines with every draft (`tbPartyNamesSay`), and another party word is a check.
+- Fixed (#11): Apply moved to the next section, so Next skipped one; Apply stays.
+- Fixed (#12): template details (stream, description) were lost on the first try — Jambo's category reading put an older copy back in the Builder, and the next Save of the details sent it; only the category is taken now. A template started from nothing keeps what it is for as its description.
+- Fixed (#13): a company named in a template is a check with "Make it a blank" (`tbCompanyToBlank`).
+- Fixed (#14): the playbook added "Quality & rejection" beside "Pallet Quality Standards"; a position whose topic word the outline names is not added again.
+- Fixed (#15): Packaging Supply — made on the signing date; a delivery-term box and Delivery & Risk clause; Quality, Inspection & Rejection; arbitration; no Annexure A. The library's governing-law wording no longer says "courts (or arbitration)" — arbitration, the courts as fallback.
+- Fixed (found on the way): every built-in paper printed the workspace's currency, so round 5's KES contract was still written in SEK on the paper; it prints the contract's own currency now.
+- Fixed (found on the way): two checks red on main since Round 1 (tbSave's shape, the identical-wording rule) re-pointed.
+- Left alone: the Raw Material Supply paper still says "delivered DDP" outright — not in the report; said to the owner.

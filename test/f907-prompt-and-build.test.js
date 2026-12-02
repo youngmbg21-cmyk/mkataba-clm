@@ -398,7 +398,8 @@ describe('f907 (8) — a blank nobody kept cannot ride a save', () => {
   test('tbSave still writes the same two shapes, and no client key', () => {
     const at = TB.indexOf('async function tbSave');
     const body = TB.slice(at, TB.indexOf('\n}\n', at));
-    assert.match(body, /blocks: _tb\.blocks\.map\(\(b, i\) => tbBlockOut\(b, i\)\)/);
+    /* RE-POINTED 2 Dec 2026 (f1400 #7): the save holds its own copy of the template it began on (me), so a change typed while it is on its way is not called saved */
+    assert.match(body, /blocks: me\.blocks\.map\(\(b, i\) => tbBlockOut\(b, i\)\)/);
     assert.ok(!body.includes('_tb.proposed'), 'a proposal is not part of a save');
     assert.ok(!body.includes('_k'), 'the client key never travels');
     const win = loadViews(['js/clausemodel.js', 'js/playbook.js', 'js/views/templatebuilder.js'],
@@ -650,7 +651,7 @@ describe('f907 (11) — what the screen prints', () => {
     assert.ok(s.w.TB_RAIL_MIN === 1024, 'the clause editor’s own line');
   });
 
-  test('Apply lands on the paper, the receipt names the section, and the walk moves on to the next empty one', async () => {
+  test('Apply lands on the paper, the receipt names the section, and the next empty one is one press away', async () => {
     const s = await stage([['heading', 'Parties'], ['field_group', ''], ['heading', 'Definitions'], ['field_group', '']]);
     s.w.tbSetWalk(true);
     s.w.tbFocus(1);
@@ -662,8 +663,10 @@ describe('f907 (11) — what the screen prints', () => {
        Parties prints unnumbered, Definitions as 1 */
     assert.ok(out.rail.includes('Applied to Parties'), 'the receipt names the section');
     /* RE-POINTED 25 Oct 2026 (owner: the builder works like the clause editor): the section card went; the section picker names the section in hand */
-    assert.match(out.rail, /selected>1\. Definitions<\/option>/, 'and the next empty section is now in hand');
-    assert.ok(out.rail.includes('what should it say?'), 'with its question, in HaTi’s own words');
+    /* RE-POINTED 2 Dec 2026 (user testing, f1401 #11: "Apply moves to the next section by itself. That makes Next section
+       skip one"): Apply stays on its section; the chip under the receipt is the one way on, to the next empty one */
+    assert.doesNotMatch(out.rail, /selected>1\. Definitions<\/option>/, 'Apply stays on its section');
+    assert.match(out.rail, /data-tb-next="\d+"[^>]*>[^<]*Definitions/, 'and the next empty section is one press away');
   });
 
   test('the walk’s question is HaTi’s own — no read', () => {

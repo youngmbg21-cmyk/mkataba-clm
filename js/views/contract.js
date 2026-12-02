@@ -3876,7 +3876,9 @@ function docBody(c, opts){
      The pack answers all of it now, and a null answer means the clause drops
      that half of the sentence rather than naming a stand-in. Read the guards
      below as "say this only where it is true", not as formatting. */
-  const CUR  = (typeof jxCurrency==='function') ? jxCurrency() : 'KES';
+  /* THE CONTRACT'S OWN CURRENCY (user testing, 2 Dec 2026: "KES 3.5 million … written into the contract as SEK"): the
+     record's currency where it names one (contractCurrency), else the workspace's */
+  const CUR  = (typeof contractCurrency==='function') ? contractCurrency(c) : (typeof jxCurrency==='function') ? jxCurrency() : 'KES';
   const MKT  = (typeof jxName==='function') ? jxName() : 'Kenya';
   const SB   = (typeof jxStandardsBody==='function') ? jxStandardsBody() : null;
   const FSR  = (typeof jxFoodSafetyRegulator==='function') ? jxFoodSafetyRegulator() : null;
@@ -3909,12 +3911,17 @@ function docBody(c, opts){
         {key:'c4', title:'Governing Law', body:LAWARB},
       ]}),
     PK:()=>({ title:'PACKAGING SUPPLY AGREEMENT',
-      recital:`This Packaging Supply Agreement is made on ${D('effDate')} between <strong>${OURS}</strong> (the "Buyer") and ${CP} (the "Supplier") for the supply of ${T('packType','e.g. PET bottles & preforms')} and related packaging materials.`,
+      recital:`This Packaging Supply Agreement is made on the date the last party signs it and takes effect on ${D('effDate')}, between <strong>${OURS}</strong> (the "Buyer") and ${CP} (the "Supplier") for the supply of ${T('packType','e.g. PET bottles & preforms')} and related packaging materials.`,
       clauses:[
         {key:'c1', title:'Scope of Supply', body:`The Supplier shall manufacture and supply packaging to the Buyer's approved artwork and specification, against a rolling forecast, to the Buyer's plants in ${MKT}.`},
-        {key:'c2', title:'Price & Contract Value', body:`The estimated annual contract value is ${CUR} ${VAL}, on agreed per-unit pricing, with invoices payable within ${N('payDays',30)} days of receipt. Any dedicated tooling is owned by the Buyer and listed in Annexure A.`},
+        {key:'c2', title:'Price & Contract Value', body:`The estimated annual contract value is ${CUR} ${VAL}, on agreed per-unit pricing, with invoices payable within ${N('payDays',30)} days of receipt. Any dedicated tooling is owned by the Buyer.`},
         {key:'c3', title:'Forecast, Lead Time & Stock', body:`The Buyer issues a ${N('forecastWeeks',8)}-week rolling forecast; the Supplier holds ${N('safetyDays',14)} days of safety stock and honours agreed lead times.`},
-        {key:'c4', title:'Intellectual Property & Governing Law', body:`All trademarks and artwork remain the Buyer's property. ${LAW}`},
+        /* DELIVERY, RISK AND QUALITY (user testing, 2 Dec 2026, Test A: no delivery term, no risk clause, no inspection or
+           rejection): the delivery term is the drafter's answer (deliveryTerm, also read from a request's words), risk follows it */
+        {key:'c5', title:'Delivery & Risk', body:`The Supplier shall deliver ${T('deliveryTerm','e.g. DAP Stockholm')} (Incoterms® 2020). Risk of loss or damage passes to the Buyer as that term provides, and title passes on delivery.`},
+        {key:'c6', title:'Quality, Inspection & Rejection', body:`All packaging shall conform to the agreed specification and artwork. The Buyer may inspect each delivery and reject non-conforming packaging by notice within ${N('inspectDays',10)} days of delivery; the Supplier shall replace rejected packaging at its own cost within ${N('replaceDays',14)} days or credit its price.`},
+        /* A DISPUTE GOES TO ONE FORUM (user testing, 2 Dec 2026: "arbitration as default for foreign suppliers"): arbitration */
+        {key:'c4', title:'Intellectual Property & Governing Law', body:`All trademarks and artwork remain the Buyer's property. ${LAWARB}`},
       ]}),
     CM:()=>({ title:'CONTRACT MANUFACTURING & CO-PACKING AGREEMENT',
       recital:`This Contract Manufacturing Agreement is made on ${D('effDate')} between <strong>${OURS}</strong> (the "Brand Owner") and ${CP} (the "Co-Packer") for the manufacture of ${T('product','e.g. powdered beverages')} to the Brand Owner's specification.`,

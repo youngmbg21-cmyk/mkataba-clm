@@ -1,0 +1,111 @@
+/* ============================================================
+   WORDING THAT CONTRADICTS ITSELF — READ, NEVER GUESSED (user testing, 2 Dec 2026, Test B: "the same library clause
+   landed in three sections", "three different names were used for the same party", "clashing clauses weren't caught")
+   ============================================================
+   ONE reader, no model, for the Builder's publish check (tbOpenItems) and the Send screen's checks (contractReadiness).
+   Each finding names the sections it reads, so the reader can go straight to them. It writes nothing.
+     dup      one topic written in more than one section (payment three times, governing law twice)
+     conv     one section rules out ending for convenience and another allows it
+     law      two different laws named as the governing law
+     dispute  a dispute clause that leaves the forum open ("courts (or arbitration)")
+     names    the parties are defined by one name ("the Customer") and called by another (Supplier, buyer, seller)
+     company  a company's own name written into a template (a counterparty belongs in a blank)
+   A section is { head, text, k? }. The words of each finding are said by the host (i18t keys clash_*).
+   ============================================================ */
+const CLASH_ROLE_WORDS = ['Supplier', 'Buyer', 'Seller', 'Customer', 'Client', 'Vendor', 'Purchaser', 'Provider', 'Service Provider',
+  'Contractor', 'Licensor', 'Licensee', 'Lessor', 'Lessee', 'Landlord', 'Tenant', 'Distributor', 'Operator', 'Pool Operator',
+  'Manufacturer', 'Carrier', 'Consultant', 'Agency', 'Agent', 'Brand Owner', 'Co-Packer', 'Employer', 'Employee'];
+const CLASH_COMPANY_RE = /\b((?:[A-Z][\w&'\-]*\.?\s+){0,4}[A-Z][\w&'\-]*)\s+(AB|A\/S|ApS|AS|ASA|Oy|Oyj|GmbH|AG|Ltd\.?|Limited|LLC|LLP|Inc\.?|plc|PLC|BV|B\.V\.|NV|S\.A\.)(?=$|[\s,;:.)"”'])/g;
+const _clashFold = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const _clashTopicOf = head => {
+  const KINDS = (typeof window !== 'undefined' && window.CLAUSE_KINDS) || null; const h = String(head || '').trim();
+  if (!KINDS || !h) return null;
+  for (const t of KINDS) if ((t.head && t.head.test(h)) || t.re.test(h)) return t;
+  return null;
+};
+/* the names the paper defines for its parties: (the "Customer"), ("Pool Operator"), hereinafter "the Seller" */
+function clashDefinedNames(text){
+  const out = [], t = _clashFold(text);
+  const re = /\(\s*(?:hereinafter\s+)?(?:(?:referred\s+to|called|known)\s+as\s+)?(?:the\s+)?["“'‘]([A-Z][A-Za-z\- ]{1,30}?)["”'’]\s*\)|hereinafter\s+(?:referred\s+to\s+as\s+|called\s+)?(?:the\s+)?["“'‘]([A-Z][A-Za-z\- ]{1,30}?)["”'’]/g;
+  for (let m; (m = re.exec(t));){ const n = (m[1] || m[2] || '').trim(); if (n && !out.includes(n)) out.push(n); }
+  return out;
+}
+/* plain text into sections, for a paper that has no outline of its own: a numbered or capitalised heading line starts one */
+function clashSectionsOfText(text){
+  const lines = String(text || '').split(/\n+/), out = [];
+  let cur = { head: '', text: '' };
+  const HEAD = /^\s*(?:(?:\d+(?:\.\d+)*\.?|article\s+[ivxlc\d]+\.?|section\s+\d+\.?|clause\s+\d+\.?)\s+[A-Z][^.]{1,80}|[A-Z][A-Z &,\-]{3,70})\s*$/;
+  for (const ln of lines){
+    const l = ln.trim(); if (!l) continue;
+    if (HEAD.test(l) && l.length <= 90){ if (cur.head || cur.text) out.push(cur); cur = { head: l.replace(/^\s*(?:\d+(?:\.\d+)*\.?|article\s+[ivxlc\d]+\.?|section\s+\d+\.?|clause\s+\d+\.?)\s+/i, ''), text: '' }; }
+    else cur.text += (cur.text ? ' ' : '') + l;
+  }
+  if (cur.head || cur.text) out.push(cur);
+  return out;
+}
+function wordingClashes(sections, opts){
+  const o = opts || {}, S = (Array.isArray(sections) ? sections : []).map(x => ({ head: String((x && x.head) || ''), text: _clashFold(x && x.text), k: x && x.k }))
+    .filter(x => x.head || x.text);
+  const out = [];
+  /* one topic, many sections — named by the topic and the headings */
+  const byTopic = new Map();
+  S.forEach(x => { const t = _clashTopicOf(x.head); if (!t) return; const L = byTopic.get(t.category) || []; L.push(x); byTopic.set(t.category, L); });
+  for (const [topic, L] of byTopic) if (L.length > 1) out.push({ kind: 'dup', topic, heads: L.map(x => x.head), k: L[1].k });
+  /* ending for convenience: ruled out in one, allowed in another */
+  const NO_CONV = /\b(?:no|neither|not|nor|without)\b[^.]{0,60}\bterminat\w*\b[^.]{0,40}\bconvenience\b|\bterminat\w*\b[^.]{0,30}\bfor convenience\b[^.]{0,30}\b(?:is|are|shall be)\s+(?:not|excluded)/i;
+  const YES_CONV = /\bmay\s+terminate\b[^.]{0,80}\b(?:for convenience|without cause|for any reason)\b/i;
+  const no = S.find(x => NO_CONV.test(x.text)), yes = S.find(x => x !== no && YES_CONV.test(x.text) && !NO_CONV.test(x.text));
+  if (no && yes) out.push({ kind: 'conv', a: no.head, b: yes.head, k: yes.k });
+  /* two governing laws */
+  const laws = [];
+  S.forEach(x => { const re = /\bgoverned by (?:and construed in accordance with )?the laws? of (?:the )?([A-Z][A-Za-z ]{2,30}?)(?=[,.;]|\s+and\b|$)/g;
+    for (let m; (m = re.exec(x.text));){ const n = m[1].trim(); if (!laws.some(l => l.name.toLowerCase() === n.toLowerCase())) laws.push({ name: n, head: x.head, k: x.k }); } });
+  if (laws.length > 1) out.push({ kind: 'law', laws: laws.map(l => l.name), k: laws[1].k });
+  /* a forum left open */
+  S.forEach(x => { const m = /\bcourts?\s*\(?\s*(?:or|\/)\s*arbitration\)?|\barbitration\s*\(?\s*(?:or|\/)\s*(?:the\s+)?courts?\)?|\[\s*courts?\s*\/\s*arbitration\s*\]/i.exec(x.text);
+    if (m) out.push({ kind: 'dispute', head: x.head, words: m[0], k: x.k }); });
+  /* the parties called by names the paper does not define */
+  const defined = o.defined || clashDefinedNames(S.map(x => x.text).join(' '));
+  if (defined.length){
+    const d = new Set(defined.map(n => n.toLowerCase()));
+    const used = [];
+    S.forEach(x => CLASH_ROLE_WORDS.forEach(w => { if (d.has(w.toLowerCase()) || used.some(u => u.word === w)) return;
+      if (defined.some(n => n.toLowerCase().includes(w.toLowerCase()))) return;
+      if (new RegExp('\\b(?:the\\s+)' + w.replace(/[-]/g, '\\-') + '\\b', 'i').test(x.text)) used.push({ word: w, head: x.head, k: x.k }); }));
+    if (used.length) out.push({ kind: 'names', defined, used: used.map(u => u.word), k: used[0].k });
+  }
+  /* a company's own name in a template — our own entity excepted */
+  if (o.template){
+    const ours = new Set((o.ours || []).map(n => String(n || '').trim().toLowerCase()).filter(Boolean));
+    const seen = [];
+    S.forEach(x => { CLASH_COMPANY_RE.lastIndex = 0; for (let m; (m = CLASH_COMPANY_RE.exec(x.text));){
+      const name = (m[1] + ' ' + m[2]).replace(/\s+/g, ' ').trim();
+      if (ours.has(name.toLowerCase()) || [...ours].some(n => n && name.toLowerCase().startsWith(n))) continue;
+      if (!seen.some(s => s.name === name)) seen.push({ name, head: x.head, k: x.k }); } });
+    seen.forEach(s => out.push({ kind: 'company', name: s.name, head: s.head, k: s.k }));
+  }
+  return out;
+}
+/* the sentence a finding says, in the reader's language (the host's i18t) */
+function clashSay(f){
+  const T = (k, o) => (typeof i18t === 'function') ? i18t(k, o) : k;
+  const list = a => (a || []).map(x => '“' + x + '”').join(', ');
+  if (f.kind === 'dup') return T('clash_dup', { topic: f.topic, heads: list(f.heads) });
+  if (f.kind === 'conv') return T('clash_conv', { a: f.a, b: f.b });
+  if (f.kind === 'law') return T('clash_law', { laws: list(f.laws) });
+  if (f.kind === 'dispute') return T('clash_dispute', { head: f.head, words: f.words });
+  if (f.kind === 'names') return T('clash_names', { defined: list(f.defined), used: list(f.used) });
+  if (f.kind === 'company') return T('clash_company', { name: f.name, head: f.head });
+  return '';
+}
+/* a contract's own wording, read the same way (the Send screen's checks) */
+function wordingClashesOfContract(c){
+  if (!c) return [];
+  let text = '';
+  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c.upload && c.upload.extractedText) || ''); } catch (_){ text = ''; }
+  if (!String(text || '').trim()) return [];
+  return wordingClashes(clashSectionsOfText(text)).filter(f => f.kind !== 'company');
+}
+const CLASH_API = { CLASH_ROLE_WORDS, CLASH_COMPANY_RE, clashDefinedNames, clashSectionsOfText, wordingClashes, clashSay, wordingClashesOfContract };
+if (typeof module !== 'undefined' && module.exports) module.exports = CLASH_API;
+if (typeof window !== 'undefined') Object.assign(window, CLASH_API);

@@ -605,6 +605,8 @@ function tbSourceOf(head) { return tbLibraryFor(head) ? 'lib' : tbStandardFor(he
 /* ONE READING OF AN OUTLINE, for the rail's own ask and the scratch start:
    the model's headings, then the playbook's open positions it did not name,
    each proposed ONCE. An optional section (an escrow) arrives unticked. */
+/* words that name no topic of their own ("terms", "standards", "and") — a heading's topic is in its other words */
+const TB_TOPIC_STOP = new Set(['and', 'the', 'terms', 'term', 'standards', 'standard', 'clause', 'clauses', 'general', 'other', 'provisions', 'conditions', 'schedule', 'with', 'from', 'this', 'that', 'their', 'parties', 'party']);
 function tbOutlineFrom(d, said) {
   const cov = tbCoverage();
   /* A SECTION IS PROPOSED ONCE. The playbook's rows come from positions AND
@@ -621,16 +623,21 @@ function tbOutlineFrom(d, said) {
      as under its own words. */
   const kindOf = h => { const t = tbKindOf(h); return t ? fold(t.category) : null; };
   const seen = new Set();
-  proposed.forEach(x => { seen.add(fold(x.heading)); const k = kindOf(x.heading); if (k) seen.add(k); });
+  /* NOR ONLY ITS KIND (user testing, 2 Dec 2026: the playbook added "Quality & rejection" beside "Pallet Quality
+     Standards"): a position whose own topic word a proposed heading already names is that section, not a new one */
+  const named = new Set();
+  const topicWords = h => fold(h).split(' ').filter(w => w.length >= 4 && !TB_TOPIC_STOP.has(w));
+  proposed.forEach(x => { seen.add(fold(x.heading)); const k = kindOf(x.heading); if (k) seen.add(k); topicWords(x.heading).forEach(w => named.add(w)); });
   const mine = [];
   (cov ? cov.rows : []).filter(r => r.state === 'open').forEach(r => {
     const k = kindOf(r.category);
     if (seen.has(fold(r.category)) || (k && seen.has(k))) return;
+    if (topicWords(r.category).some(w => named.has(w))) return;
     seen.add(fold(r.category)); if (k) seen.add(k);
     mine.push({ heading: r.category, intent: r.note || '', playbook: true, on: true });
   });
   /* A SECTION JAMBO PROPOSED FROM A LINKED NOTEBOOK DOCUMENT says so (owner's pick, 26 Nov 2026): its source is the Notebook */
-  return { said, note: (d && d.note) || '', sections: proposed.concat(mine).map(x => ({ ...x, src: x.nb ? 'nb' : tbSourceOf(x.heading) })) };
+  return { said, note: (d && d.note) || '', sections: tbLibOnePerTopic(proposed.concat(mine).map(x => ({ ...x, src: x.nb ? 'nb' : tbSourceOf(x.heading) }))) };
 }
 /* Add the ticked sections; then WALK ME THROUGH IT is on by default (the
    owner's decision 2, 13 Sep 2026) — the first empty section is put in hand
@@ -855,7 +862,11 @@ async function tbBlanksFirst() {
     /* The answer lands on THIS template only: the reader may have opened
        another while the PATCH was out, and its head must not take this one's. */
     const tid = _tb.tid;
-    try { const r = await api('templates/' + tid, 'PATCH', { category }, { quiet: true }); if (r && r.template && _tb && _tb.tid === tid) _tb.template = r.template; }
+    /* ONLY THE CATEGORY IS TAKEN FROM THE ANSWER (user testing, 2 Dec 2026: "the stream and description set in the
+       dialog were lost"): this PATCH was sent before the reader saved the details, so its copy of the template is older
+       than theirs; taken whole it put the old stream back in the Builder, and the next Save of the details sent it */
+    try { const r = await api('templates/' + tid, 'PATCH', { category }, { quiet: true });
+      if (r && r.template && _tb && _tb.tid === tid) _tb.template = Object.assign({}, _tb.template, { category: r.template.category }); }
     catch (_) { /* the reading stays a reading; the chip still says Other */ }
     if (!_tb || _tb.tid !== tid) return;
   }
@@ -1051,7 +1062,35 @@ function tbLibraryOffers(sec, lib) {
   const l = lib || tbLibraryFor(sec && sec.head); if (!l) return false;
   const fold = x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
   const w = fold(l.preferred); if (!w) return false;
-  return w !== fold(tbSectionText(sec));
+  if (w === fold(tbSectionText(sec))) return false;
+  /* ONE SECTION A TOPIC (user testing, 2 Dec 2026: "Payment within 30 days" went into Fees, Reconciliation and Payment
+     Terms): the library's clause is offered only to the section whose heading names its topic best, and never where
+     another section already carries it */
+  const others = tbSections().filter(x => x.k !== sec.k && (tbKindOf(x.head) || {}).category === l.kind.category);
+  if (others.some(x => fold(tbSectionText(x)) === w)) return false;
+  return tbLibHomeIs(sec, others.concat([sec]));
+}
+/* how plainly a heading names its topic: its own word ("Payment terms" → payment) 3, the topic's wording words 2, only a
+   neighbouring word ("Fees", "Charges") 1 */
+function tbLibScore(head) {
+  const t = tbKindOf(head); if (!t) return 0;
+  const h = String(head || ''), w = String(t.category || '').split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g, '');
+  return (w && new RegExp('\\b' + w, 'i').test(h)) ? 3 : t.re.test(h) ? 2 : 1;
+}
+/* is `sec` the home of its topic among `list` (in paper order): the best score, the first on a tie */
+function tbLibHomeIs(sec, list) {
+  const order = tbSections().map(x => x.k);
+  const best = list.slice().sort((a, b) => (tbLibScore(b.head) - tbLibScore(a.head)) || (order.indexOf(a.k) - order.indexOf(b.k)))[0];
+  return !best || best.k === sec.k;
+}
+/* the same rule over an outline still being chosen: one "Your library" a topic, the others drafted */
+function tbLibOnePerTopic(list) {
+  const best = {};
+  list.forEach((x, i) => { if (x.src !== 'lib') return; const c = (tbKindOf(x.heading) || {}).category; const sc = tbLibScore(x.heading);
+    if (!best[c] || sc > best[c].sc) best[c] = { i, sc }; });
+  list.forEach((x, i) => { if (x.src !== 'lib') return; const c = (tbKindOf(x.heading) || {}).category;
+    if (best[c] && best[c].i !== i) x.src = tbStandardFor(x.heading) ? 'std' : 'ai'; });
+  return list;
 }
 function tbUseLibrary(k) {
   const sec = tbSectionAt(k); if (!sec) return;
@@ -1089,7 +1128,7 @@ async function tbDraft(k, said, o = {}) {
   const before = refine ? refine.text : tbSectionText(sec);
   try {
     const made = await copilotPropose({
-      template: true, heading: sec.head, instruction: said,
+      template: true, heading: sec.head, instruction: said + tbPartyNamesSay(),
       /* WHAT IT MUST SETTLE — the outline's own line for this section, shown
          on the rail and never sent (the owner's list, 27 Sep 2026). The
          prompt has always had its place (copilotProposeTemplate, o.intent). */
@@ -1225,7 +1264,7 @@ async function tbWholeWrite(o = {}) {
   const kept = o.again ? w.kept : tbSections().length - targets.length;
   w.kept = kept;
   w.items = targets.map(s => ({ k: s.k, st: 'wait' })); w.phase = 'writing'; w.stop = false; w.why = '';
-  const sentence = (w.said + tbWholeAnswersText(w) + (w.change ? `\n\nNow change the whole draft: ${w.change}` : '')).slice(0, 2000);
+  const sentence = (w.said + tbWholeAnswersText(w) + (w.change ? `\n\nNow change the whole draft: ${w.change}` : '') + tbPartyNamesSay()).slice(0, 2000);
   tbPaintRail(); tbPaintPaper();
   for (const it of w.items) {
     if (_tb !== me || _tb.whole !== w) return;
@@ -1403,8 +1442,9 @@ async function tbAccept(k, idx) {
   tbMarkersAdopt();
   tbPaintPaper(); tbPatchDirty();
   tbBlanksRun(k, a.text);
-  const nx = _tb.walk ? tbNextEmpty(k) : null;
-  if (nx) { _tb.lastReceipt = { k: nx.k, text: receipt }; tbFocus(nx.k); return; }
+  /* APPLY STAYS ON ITS SECTION (user testing, 2 Dec 2026: "Apply moves to the next section by itself. That makes Next
+     section skip one"): the receipt is said here, and the chip under it — "Next: …", the next section still to write —
+     is the one way on */
   tbPaintRail();
 }
 
@@ -2894,6 +2934,34 @@ function tbMetaOpen(focus) {
    the work's: where it is filed, what is unwritten, the blanks Copilot
    suggested, then the standards. A difference somebody chose to KEEP is still
    said, as a fact (grey), because publishing is where it stops being a draft. */
+/* THE PARTIES' NAMES ARE THE PAPER'S OWN (user testing, 2 Dec 2026: "three different names were used for the same
+   party"): the names the template defines ("the Customer", "the Pool Operator") are said to Jambo with every draft, and
+   any other party word in the wording is a check before publishing (clashcheck.js, kind names) */
+function tbDefinedNames() {
+  const text = (_tb && _tb.blocks || []).map(b => String((b && b.content) || '')).join('\n');
+  return (typeof clashDefinedNames === 'function') ? clashDefinedNames(text) : [];
+}
+function tbPartyNamesSay() {
+  const d = tbDefinedNames(); if (!d.length) return '';
+  return `\n\nCall the parties only by the names this template defines: ${d.map(n => '"' + n + '"').join(', ')}. Never use any other word for them (such as Supplier, buyer or seller) unless it is one of these.`;
+}
+/* the wording checks over this template's sections (one reader with the Send screen's: wordingClashes) */
+function tbClashes() {
+  if (!_tb || typeof wordingClashes !== 'function') return [];
+  const ours = [];
+  try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) ours.push(ORG_BRANDING.companyName); } catch (_) { /* none */ }
+  try { if (typeof window.FIRST_PARTY === 'string') ours.push(window.FIRST_PARTY); } catch (_) { /* none */ }
+  return wordingClashes(tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k })), { template: true, ours });
+}
+/* A COMPANY'S NAME BECOMES THE COUNTERPARTY'S BLANK (#13): every place it stands, through the one blank rule */
+function tbCompanyToBlank(name) {
+  const n = String(name || ''); if (!n || !_tb) return 0;
+  const re = new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+  let hits = 0;
+  _tb.blocks.forEach(b => { const was = String(b.content || ''); const now = was.replace(re, () => { hits++; return '{{counterparty}}'; }); if (now !== was) b.content = now; });
+  if (hits) { tbMarkersAdopt(); tbTouch(); }
+  return hits;
+}
 function tbOpenItems() {
   if (!_tb) return [];
   const out = [];
@@ -2915,6 +2983,8 @@ function tbOpenItems() {
     const miss = tbMissingStandards(cov).map(r => r.category);
     if (miss.length) out.push({ kind: 'missing', tone: 'amb', n: miss.length, list: miss });
   }
+  /* WORDING THAT CONTRADICTS ITSELF (user testing, 2 Dec 2026): each finding a line, its section one press away */
+  tbClashes().forEach(f => out.push({ kind: 'clash', tone: 'amb', f, k: f.k }));
   return out;
 }
 const TB_PQ_NAMED = 3;   /* missing clauses named in the row before "…" — the rest are on the Playbook tab */
@@ -2925,6 +2995,7 @@ function tbOpenItemLine(it) {
   if (it.kind === 'blanks') return i18tn('tb_pq_blanks', it.n, { n: it.n });
   if (it.kind === 'dev') return i18t(it.kept ? 'tb_pq_dev_kept' : 'tb_pq_dev', { head: it.head });
   if (it.kind === 'missing') return i18tn('tb_pq_missing', it.n, { n: it.n, list: it.list.slice(0, TB_PQ_NAMED).join(', ') + (it.n > TB_PQ_NAMED ? '…' : '') });
+  if (it.kind === 'clash') return (typeof clashSay === 'function') ? clashSay(it.f) : '';
   return '';
 }
 /* ════ PUBLISH IS ONE POP-UP IN THREE STEPS (owner: "Build as drawn", 23 Nov 2026; replaces three separate pop-ups) ════
@@ -2936,7 +3007,7 @@ function tbPubLines(items) {
   const h = tbHeadFacts(), secs = tbSections(), cov = tbCoverage();
   const line = (tone, words, act) => `<div class="tb-del-l"><i style="background:var(--st-${tone}-dot)"></i><span>${esc(words)}</span>${act || ''}</div>`;
   const out = items.map((it, i) => line(it.tone === 'gry' ? 'gray' : 'amber', tbOpenItemLine(it),
-    `<span class="sp"></span><button type="button" class="ui-link tb-pq-go" data-tb-pq="${i}">${esc(i18t(it.kind === 'stream' ? 'tb_pq_choose' : 'tb_pq_show'))}</button>`));
+    `<span class="sp"></span><button type="button" class="ui-link tb-pq-go" data-tb-pq="${i}">${esc(i18t(it.kind === 'stream' ? 'tb_pq_choose' : (it.kind === 'clash' && it.f.kind === 'company') ? 'tb_pq_blank_it' : 'tb_pq_show'))}</button>`));
   const has = k => items.some(it => it.kind === k);
   if (!has('stream') && h.streamName) out.push(line('green', i18t('tb_pq_ok_stream', { name: h.streamName })));
   if (!has('empty') && secs.length) out.push(line('green', i18t('tb_pq_ok_written')));
@@ -3895,6 +3966,8 @@ function tbPubWire(step, x = {}) {
       else if (it.kind === 'empty' || it.kind === 'dev') tbFocus(it.k, { scroll: true });
       else if (it.kind === 'cands' || it.kind === 'blanks') tbSetTab('blanks');
       else if (it.kind === 'missing') tbSetTab('playbook');
+      else if (it.kind === 'clash' && it.f.kind === 'company') { const n = tbCompanyToBlank(it.f.name); tbPaint(); toast(i18tn('tb_pq_blanked', n, { n, name: it.f.name }), 'ok'); }
+      else if (it.kind === 'clash' && it.k != null) tbFocus(it.k, { scroll: true });
     }));
     on('tb-pq-keep', () => closeModal());
     on('tb-pq-go', () => { tbPublishGo(); });
@@ -4094,6 +4167,8 @@ async function tbPaintBranding() {
 /* The readings are published and the screen is not: a check drives tbSections
    and tbCoverage over a block list it wrote itself, with no builder open. */
 Object.assign(window, {
+  tbDefinedNames, tbPartyNamesSay, tbClashes, tbCompanyToBlank,
+  TB_TOPIC_STOP, tbLibScore, tbLibHomeIs, tbLibOnePerTopic,
   TB_AUTOSAVE_MS, TB_AUTOSAVE_RETRY_MS, tbAutoSoon, tbAutoSave,
   TB_MARK_RE, tbMarkerWords, tbMarkerField, tbMarkersUnfielded, tbMarkersAdopt, tbFixAllBlanks, tbMarkerToWords, tbScopeAll, tbScopeLabel, tbScopeToggle, tbWholeStart, tbWholeAnswer, tbWholeWrite, tbWholeStop, tbWholeApplyAll, tbWholeDiscardAll, tbWholeOneByOne, tbWholePending, tbWholeLaneHtml, TB_WHOLE_Q_MAX, tbOlFilter, tbApplyZoom, tbMoreBtnHtml, tbMoreToggle, tbMoreClose, tbDeleteAsk, tbEverPublished, tbMayDelete, tbLookAsk, tbPublishedLand, tbDesignStepGo, openTemplateBuilder, tbCardWording, TB_BLOCK_META, TB_PB_KEY, TB_ASK_MAX, TB_BLANK_TYPE, TB_RAIL_MIN, TB_CHIP_ASK,
   tbSplit, tbFitSplit, tbWireSplit, TB_SPLIT_KEY, TB_FMIN, TB_FMAX, TB_LEFT_MIN, TB_RIGHT_MIN, TB_GAP,

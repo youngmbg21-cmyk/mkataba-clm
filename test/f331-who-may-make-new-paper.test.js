@@ -340,7 +340,8 @@ describe('f331 (7) — your own wording, over wording that exists', () => {
     const b = strip(TB).match(/function tbLibraryOffers\(sec, lib\) \{[\s\S]*?\n\}/)[0];
     assert.match(b, /replace\(\/\\s\+\/g, ' '\).*toLowerCase\(\)/,
       'compared on words — a trailing space is not a proposal');
-    assert.match(b, /w !== fold\(tbSectionText\(sec\)\)/, 'identical wording offers nothing');
+    /* RE-POINTED 2 Dec 2026 (f1401 #8): identical wording still offers nothing, now said as a refusal before the one-section rule */
+    assert.match(b, /if \(w === fold\(tbSectionText\(sec\)\)\) return false;/, 'identical wording offers nothing');
     const use = strip(TB).match(/function tbUseLibrary\(k\) \{[\s\S]*?\n\}/)[0];
     assert.match(use, /if \(!tbLibraryOffers\(sec, lib\)\)/,
       'the press asks the same reading — the sign and the wall cannot disagree');

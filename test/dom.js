@@ -120,7 +120,7 @@ function loadViews(files, overrides = {}) {
      reads every approval as lapsed rather than as the product would. A pure
      module that publishes only its own names. */
   for (const f of ['js/i18n.js', 'js/jurisdiction.js', 'js/graphwhere.js', 'js/hatisearch.js',
-                   'js/section.js', 'js/asks.js', 'js/bookcount.js'].concat(files)) {
+                   'js/section.js', 'js/asks.js', 'js/bookcount.js', 'js/clashcheck.js'].concat(files)) {
     // compiled once per process, see test/vmcache.js
     runFileInContext(path.join(__dirname, '..', f), sandbox, f);
   }
