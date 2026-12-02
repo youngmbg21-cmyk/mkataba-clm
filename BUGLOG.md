@@ -24463,3 +24463,4 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed: three places cut the first word off a Jambo action's name to drop its emoji (`label.replace(/^\S+\s/,'')`) — the emoji is a separate mark now, the words are whole.
 - Fixed: the likes on a note had no words for a screen reader once drawn as pictures — each says its name (both books).
 - Fixed: the clear-conversation button's fallback was an emoji — now ×.
+- Fixed (already red on main): f487 pinned js/asks.js as the LAST file in the view stage's list; js/bookcount.js joined after it and the check failed. It now asks only that asks.js is in the list.
