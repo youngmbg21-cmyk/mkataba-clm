@@ -4815,7 +4815,10 @@ app.get('/api/status', (req, res) => {
   // Expose the deployed build so "did my change go live?" is a one-second check:
   // visit /api/status and compare `version` to the latest git commit. Render sets
   // RENDER_GIT_COMMIT/RENDER_GIT_BRANCH on every deploy.
-  res.json({ mode: 'api', setup: !!org, orgName: org?.name || null, authed: !!readSession(req), outsideLook: outsideLookOn(),
+  /* THE WORKSPACE'S NAME IS NOT SAID BEFORE SIGN-IN (owner's pick "Hide it", 2 Dec 2026, user testing #10): who
+     runs this server is nobody's business until they are in */
+  const authed = !!readSession(req);
+  res.json({ mode: 'api', setup: !!org, orgName: authed ? (org?.name || null) : null, authed, outsideLook: outsideLookOn(),
     version: (process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || 'dev',
     branch: process.env.RENDER_GIT_BRANCH || null });
 });
@@ -4868,6 +4871,43 @@ if (MAPPER_TOKEN) {
   });
 }
 
+/* ---- A PASSWORD THAT IS EASY TO GUESS IS REFUSED (user testing, 2 Dec 2026, #4: "12345678" was accepted) ----
+   ONE RULE for every place a password is set — the first admin, a reset by link, your own change, an admin's
+   temporary one: at least PW_MIN characters; not one of the passwords people use most (PW_COMMON, written lower case
+   and checked as typed, lower-cased and with trailing digits or a "!" taken off); not one character repeated, nor a
+   run up or down the keyboard's digits or letters; and not the person's own email, its name part or their name.
+   Returns the sentence to say, or null; every screen that sets a password shows it as said. */
+const PW_MIN = 8;
+const PW_COMMON = new Set(['password', 'passw0rd', 'p@ssw0rd', 'p@ssword', 'password1', 'qwerty', 'qwertyui', 'qwertyuiop', 'asdfghjk', 'asdfghjkl',
+  'zxcvbnm', 'zxcvbnm1', 'iloveyou', 'sunshine', 'princess', 'football', 'baseball', 'welcome', 'welcome1', 'letmein', 'monkey', 'dragon',
+  'master', 'shadow', 'superman', 'batman', 'trustno1', 'whatever', 'starwars', 'computer', 'michelle', 'jennifer', 'charlie', 'abc123',
+  'abcd1234', 'abcdefgh', 'admin', 'administrator', 'changeme', 'default', 'secret', 'login', 'access', 'hello', 'freedom', 'flower',
+  'mustang', 'jordan', 'hunter', 'ranger', 'buster', 'soccer', 'hockey', 'killer', 'pepper', 'summer', 'winter', 'spring', 'autumn',
+  'internet', 'samsung', 'google', 'microsoft', 'apple', 'nairobi', 'kenya', 'stockholm', 'sweden', 'sverige', 'hati', 'hatiapp', 'mkataba',
+  'contract', 'contracts', 'company', 'business', 'office', 'password123', 'qwerty123', 'qazwsxedc', 'zaq12wsx', '1q2w3e4r', '1qaz2wsx',
+  'q1w2e3r4', 'aa123456', 'a1b2c3d4', 'temp1234', 'test1234', 'testtest', 'guest', 'user', 'lösenord', 'losenord', 'nenosiri', 'siri']);
+function pwRun(t) {
+  if (t.length < 4) return false;
+  const codes = [...t].map(ch => ch.charCodeAt(0));
+  const step = codes[1] - codes[0];
+  return (step === 1 || step === -1) && codes.every((c, i) => i === 0 || c - codes[i - 1] === step);
+}
+function srvPasswordProblem(pw, who) {
+  const p = String(pw == null ? '' : pw);
+  if (p.length < PW_MIN) return 'Password must be at least 8 characters';
+  if (p.length > 128) return 'Password must be at most 128 characters';
+  const low = p.toLowerCase(), bare = low.replace(/[\d!@#$%^&*.?_\-\s]+$/, '');
+  const easy = 'That password is too easy to guess. Use at least 8 characters that are not a common word, a name or a run of numbers — three or four unrelated words work well.';
+  if (PW_COMMON.has(low) || PW_COMMON.has(bare) || (bare.length >= 3 && PW_COMMON.has(bare))) return easy;
+  if (/^(.)\1+$/.test(p) || /^\d+$/.test(p) && new Set(p).size <= 2) return easy;
+  if (pwRun(low) || pwRun(low.replace(/\d+$/, '')) && low.replace(/\d+$/, '').length >= 6) return easy;
+  if (/^(?:0?1234567890?|1234567890|0987654321|9876543210)/.test(p) || /^1234/.test(p) && /^\d+$/.test(p)) return easy;
+  const mail = String((who && who.email) || '').toLowerCase(), local = mail.split('@')[0];
+  const names = String((who && who.name) || '').toLowerCase().split(/\s+/).filter(n => n.length >= 3);
+  if ((mail && low === mail) || (local.length >= 3 && (low === local || bare === local)) || names.some(n => bare === n || low === n))
+    return 'Do not use your own name or email as your password.';
+  return null;
+}
 app.post('/api/setup', rlSetup, (req, res) => {
   if (getSetting('org')) return res.status(409).json({ error: 'Workspace already exists' });
   const b = req.body || {};
@@ -4876,7 +4916,7 @@ app.post('/api/setup', rlSetup, (req, res) => {
   if (!org) return res.status(400).json({ error: 'Organization name is required' });
   if (!name) return res.status(400).json({ error: 'Your full name is required' });
   if (!validEmail(email)) return res.status(400).json({ error: 'Enter a valid work email address — it is your sign-in and your password-reset route' });
-  if (!password || String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  { const weak = srvPasswordProblem(password, { email, name }); if (weak) return res.status(400).json({ error: weak }); }
   const salt = rid(16);
   // The founder is the person most likely to sign something, and was the one
   // account that could never be given a job title — the setup form did not ask.
@@ -11743,7 +11783,13 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
       }, required: ['title', 'stake', 'status'] } },
     }, required: ['regions'] } };
   const mine = side === 'theirs' ? 'the other party' : 'our side (the party using this system)';
-  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.\n\n${side === 'theirs' ? '' : readRoleSays(role)}${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}\n\nCONTRACT:\n${aiDocText(req, text)}`;
+  /* WHAT HaTi READ OFF THE PAPER ITSELF IS HANDED OVER AS A FACT (user testing, 2 Dec 2026, #19: AIT's right to raise
+     prices on 30 days' notice was left out of a long contract's read): a price rise the paper allows (js/pricerise.js,
+     no model) is named, so the read cannot pass it by — weighed from our side like every other point */
+  let priceFact = '';
+  try { const PR = require('../js/pricerise.js').priceRiseRead({ text: String(text || ''), fields: {}, metadata: {} });
+    if (PR) priceFact = `\n\nHaTi READ THIS OFF THE PAPER (no guessing; include it as a point and weigh it from ${mine}): ${PR.sec ? '§' + PR.sec + ' ' : ''}"${PR.quote}" — ${PR.kind === 'notice' ? `a price rise one side may make on ${PR.noticeDays || 'short'} days' notice, with no cap or figure` : PR.kind === 'pct' ? `a price rise of ${PR.pct}%` : 'a price rise in line with an index'}.`; } catch (_) { priceFact = ''; }
+  const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.\n\n${side === 'theirs' ? '' : readRoleSays(role)}${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}${priceFact}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'break_down' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -15408,9 +15454,13 @@ function copilotCard(ctx, id) {
    so the flag computed here cannot be invalidated downstream. */
 const COPILOT_TEXT_CAP = 50000;
 // Richer detail (adds searchable body text + findings) for get/compare tools.
+/* A CONTRACT THIS PERSON CANNOT SEE IS NOT SAID NOT TO EXIST (user testing, 2 Dec 2026, #23): out of their streams reads
+   exactly as absent (copilotGetJson) — so neither answer may claim more than the reader can know. One sentence for both,
+   which tells nobody whether it exists. */
+const COPILOT_NOT_SEEN = 'There is no contract with that number in the folders this person can see. Say exactly that — never that it does not exist, and never guess whether it does.';
 function copilotDetail(ctx, id) {
   const c = copilotGetJson(ctx, id);
-  if (!c) return { id, found: false };
+  if (!c) return { id, found: false, note: COPILOT_NOT_SEEN };
   const open = copilotOpenFindings(c);
   const d = copilotDaysUntil(c.expiry);
   const body = contractFullBodyFor(c, ctx.money);
@@ -15773,7 +15823,7 @@ function copilotObligationRow(c, o, ctx) {
 function copilotObligations(ctx, filter = {}) {
   const fs = scopeFrag(ctx.scope);
   let cs;
-  if (filter.id) { const one = copilotGetJson(ctx, filter.id); if (!one) return { id: filter.id, found: false }; cs = [one]; }
+  if (filter.id) { const one = copilotGetJson(ctx, filter.id); if (!one) return { id: filter.id, found: false, note: COPILOT_NOT_SEEN }; cs = [one]; }
   else cs = db.prepare(`SELECT json FROM contracts ${whereOf('org_id=?', fs.sql)} ORDER BY seq`).all(ctx.org, ...fs.args)
     .map(r => { try { return JSON.parse(r.json); } catch (_) { return null; } }).filter(c => c && !c.archived && c.status !== 'Declined');
   let rows = [];
@@ -15790,7 +15840,7 @@ function copilotObligations(ctx, filter = {}) {
 }
 function copilotHistory(ctx, id) {
   const c = copilotGetJson(ctx, id);
-  if (!c) return { id, found: false };
+  if (!c) return { id, found: false, note: COPILOT_NOT_SEEN };
   const trail = Array.isArray(c.audit) ? c.audit : [];
   const clip = (s, k) => { const t = String(s || ''); return t.length > k ? t.slice(0, k) + '…' : t; };
   let redacted = 0;
@@ -15939,7 +15989,7 @@ function copilotResolvePlaybook(pb, key) {
    whose turn it was. */
 async function copilotPlaybookCheck(ctx, id, key, who) {
   const c = copilotGetJson(ctx, id);
-  if (!c) return { id, found: false };
+  if (!c) return { id, found: false, note: COPILOT_NOT_SEEN };
   /* ---- THE PANEL'S ANSWER WHERE THERE IS ONE ---- (owner-asked 10 Sep 2026)
      The reader is looking at a stored review; quoting it is how the chat and
      the screen stop being two opinions. Running our own on top would spend
@@ -21859,7 +21909,11 @@ app.post('/api/users', auth, admin, async (req, res) => {
   if (!name) return res.status(400).json({ error: 'Name is required' });
   if (!validEmail(email)) return res.status(400).json({ error: 'Enter a valid email address for the new member' });
   if (!['admin','legal','viewer'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
-  if (!password || String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  /* NO PASSWORD IS INVENTED FOR THEM (owner's pick "Invite link only", 2 Dec 2026, user testing #3): Add member sends
+     none — the account starts with an unguessable password nobody holds, and the welcome carries a link where they set
+     their own. A temporary password sent by a caller (a script; an admin may set one later anyway with Reset password)
+     still starts the account "must change it first", and the link goes all the same. */
+  if (password != null && password !== '') { const weak = srvPasswordProblem(password, { email, name }); if (weak) return res.status(400).json({ error: weak }); }
   if (db.prepare('SELECT id FROM users WHERE email=?').get(email))
     return res.status(409).json({ error: 'A member with that email already exists' });
   /* The same wall as PATCH /api/users/:id: a named approver is matched by
@@ -21867,15 +21921,13 @@ app.post('/api/users', auth, admin, async (req, res) => {
   if (db.prepare('SELECT id FROM users WHERE lower(name)=lower(?)').get(name))
     return res.status(409).json({ error: 'Another member already has that name.' });
   const salt = rid(16);
-  // The admin chooses this password, so it is not the member's yet: they are
-  // required to replace it on first sign-in before the account can do anything.
-  // Without that, a signature attributed to a colleague is not attributable —
-  // the admin knows the credential that produced it.
-  const u = { id: 'u_' + rid(8), name, email, role, title, salt, hash: hashPw(password, salt), created_at: now(),
+  /* The password nobody knows (random, never stored or shown): the account cannot be signed into until its owner sets
+     their own through the invite link. mustChangePassword stays the server's mark of "invited, not signed in yet". */
+  const u = { id: 'u_' + rid(8), name, email, role, title, salt, hash: hashPw(password ? String(password) : rid(24), salt), created_at: now(),
     prefs: JSON.stringify({ mustChangePassword: true }), role_by: String(req.user.name || req.user.email || '') };
   db.prepare('INSERT INTO users (id,name,email,role,title,salt,hash,created_at,prefs,role_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .run(u.id, u.name, u.email, u.role, u.title, u.salt, u.hash, u.created_at, u.prefs, u.role_by);
-  acctRecord(req.user, u, 'added', `as ${srvRolePlain(u.role)}, on a temporary password`);
+  acctRecord(req.user, u, 'added', `as ${srvRolePlain(u.role)}, with a link to set their own password`);
   /* "SENT" USED TO MEAN "WE HAVE A KEY". This answered emailSent: EMAIL_ON()
      without waiting to see what the provider did with it, so an admin whose
      sending domain is not verified — the commonest real mail failure there is —
@@ -21883,16 +21935,31 @@ app.post('/api/users', auth, admin, async (req, res) => {
      temporary password, and nobody finds out until they say so. It is awaited
      now and reported for what actually happened; the admin can then hand the
      password over another way, which is the whole point of being told. */
-  const mailed = await welcomeMail(u, req, 'invite');
-  res.json({ ok: true, user: publicUser(u), ...mailReport(mailed) });
+  const link = inviteLinkMint(u, req);
+  const mailed = await welcomeMail(u, req, 'invite', link);
+  /* the link goes back to the ADMIN only where the mail did not go (owner's pick: "copy the link instead"), so they can
+     hand it over another way — the same rule as a reset's temporary password, shown once */
+  const went = mailReport(mailed);
+  res.json({ ok: true, user: publicUser(u), ...went, ...(went.emailSent ? {} : { inviteLink: link }) });
 });
+/* THE INVITE LINK: one use, INVITE_LINK_DAYS long, the reset route's own record (a row in `resets`), so the page that
+   sets a new password from a link is the one place a password is set from a link. A fresh one retires every earlier
+   unused one for the same person. */
+const INVITE_LINK_DAYS = 7;
+function inviteLinkMint(u, req) {
+  db.prepare('UPDATE resets SET used=1 WHERE user_id=? AND used=0').run(u.id);
+  const token = rid(16), id = 'r_' + rid(6);
+  db.prepare('INSERT INTO resets (id,user_id,token_hash,expires,used) VALUES (?,?,?,?,0)').run(id, u.id, sha(token), Date.now() + INVITE_LINK_DAYS * 864e5);
+  return `${srvAppUrl(req)}#reset=${id}.${token}`;
+}
 /* THE WELCOME, ONE TEXT for the first send and any later one, so the two can
    never say different things. It never carries the password: the admin hands
    that over, which is why the account starts with mustChangePassword. */
-function welcomeMail(u, req, tag){
+function welcomeMail(u, req, tag, link){
   const org = getSetting('org');
+  /* the welcome carries the link where they set their own password (owner, 2 Dec 2026); it never carries a password */
   return sendEmail(u.email, `You've been added to ${org?.name || 'a HaTi workspace'}`,
-    `${req.user.name} added you to ${org?.name || 'the workspace'} on HaTi as ${srvRolePlain(u.role)}.\nSign in at ${srvAppUrl(req).replace(/\/$/, '')} with your email and the temporary password you were given, then change it.\n\nNew to HaTi? Once you are in, tell Jambo "I'm new" and he will show you around.`,
+    `${req.user.name} added you to ${org?.name || 'the workspace'} on HaTi as ${srvRolePlain(u.role)}.\n\nSet your own password here (the link works once, for ${INVITE_LINK_DAYS} days):\n${link}\n\nThen sign in at ${srvAppUrl(req).replace(/\/$/, '')} with your email and that password.\n\nNew to HaTi? Once you are in, tell Jambo "I'm new" and he will show you around.`,
     `${tag}: ${u.email} (${u.role})`);
 }
 /* ---- SEND THE WELCOME AGAIN (16 Oct 2026, the Control Room built in full:
@@ -21910,11 +21977,13 @@ app.post('/api/users/:id/invite', auth, admin, async (req, res) => {
   if (!prefs.mustChangePassword)
     return res.status(409).json({ error: `${u.name || u.email} has already signed in — there is no invitation to send again` });
   if (!validEmail(u.email)) return res.status(409).json({ error: `${u.name || 'This member'} has no email address on file` });
-  const mailed = await welcomeMail(u, req, 'invite again');
+  const link = inviteLinkMint(u, req);
+  const mailed = await welcomeMail(u, req, 'invite again', link);
   prefs.invitedAgainAt = now();
   db.prepare('UPDATE users SET prefs=? WHERE id=?').run(JSON.stringify(prefs), u.id);
-  acctRecord(req.user, u, 'invite', 'the welcome mail, which never carries a password');
-  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)), ...mailReport(mailed) });
+  acctRecord(req.user, u, 'invite', 'a fresh link to set their own password; the earlier one no longer works');
+  const went = mailReport(mailed);
+  res.json({ ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)), ...went, ...(went.emailSent ? {} : { inviteLink: link }) });
 });
 
 /* ---- AN ADMIN RESETS A COLLEAGUE'S PASSWORD (owner, 25 Nov 2026: "give me the ability to reset someones password";
@@ -22099,8 +22168,8 @@ app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   if (!u) return res.status(404).json({ error: 'No such member' });
   /* the admin's own temporary password (8 characters or more), else one made here */
   const given = (req.body || {}).password;
-  if (given != null && given !== '' && (typeof given !== 'string' || given.length < 8 || given.length > 128))
-    return res.status(400).json({ error: 'A temporary password needs 8 characters or more' });
+  if (given != null && given !== '' && typeof given !== 'string') return res.status(400).json({ error: 'A temporary password needs 8 characters or more' });
+  { const weak = given ? srvPasswordProblem(given, u) : null; if (weak) return res.status(400).json({ error: weak }); }
   const temp = given ? String(given) : tempPassword(), salt = rid(16);
   const prefs = userPrefs(u);
   prefs.mustChangePassword = true;
@@ -27679,7 +27748,7 @@ app.post('/api/password/change', auth, rlPwChange, (req, res) => {
     rlRecord(rlKeyFor('pwchange', req, rlPwChangeKey), RL_PW_CHANGE_WIN);
     return res.status(400).json({ error: 'Your current password is incorrect' });
   }
-  if (!password || String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  { const weak = srvPasswordProblem(password, u); if (weak) return res.status(400).json({ error: weak }); }
   if (String(password) === String(current)) return res.status(400).json({ error: 'Choose a password you have not used here before' });
   const salt = rid(16);
   const prefs = userPrefs(u); delete prefs.mustChangePassword;
@@ -27696,9 +27765,9 @@ app.post('/api/password/reset', (req, res) => {
   const row = db.prepare('SELECT * FROM resets WHERE id=?').get(id || '');
   if (!row || row.used || Date.now() > row.expires || row.token_hash !== sha(raw || ''))
     return res.status(400).json({ error: 'This reset link is invalid or expired' });
-  if (!password || String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
-  const salt = rid(16);
   const ru = db.prepare('SELECT * FROM users WHERE id=?').get(row.user_id);
+  { const weak = srvPasswordProblem(password, ru); if (weak) return res.status(400).json({ error: weak }); }
+  const salt = rid(16);
   const rprefs = ru ? userPrefs(ru) : {}; delete rprefs.mustChangePassword;
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(password, salt), JSON.stringify(rprefs), now(), row.user_id);
   db.prepare('UPDATE resets SET used=1 WHERE id=?').run(id);
@@ -34770,6 +34839,21 @@ app.use('/sample-contracts', express.static(path.join(__dirname, '..', 'sample-c
 /* THE HANDBOOK'S PICTURES (owner, 26 Oct 2026): taken by test/chromium/handbook-verify.js from the
    example world and kept under handbook/img; a chapter whose picture is not there says so in its frame. */
 app.use('/handbook', express.static(path.join(__dirname, '..', 'handbook'), { maxAge: '1h' }));
+
+/* ---- A PAGE THAT IS NOT HERE SAYS SO, IN HaTi'S OWN WORDS (user testing, 2 Dec 2026, #9: "/signup" showed Express's
+   "Cannot GET /signup") ----
+   Registered after every route and file tree: an address nobody serves. A program asking /api gets JSON; a person
+   gets a calm page with one way home. Nothing about the workspace is on it (it is shown before sign-in). */
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  res.status(404).set('Cache-Control', 'no-store').type('html').send(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · HaTi</title></head>
+     <body style="margin:0;background:#F5F5F7;font:15px 'Geist','IBM Plex Sans',Arial,sans-serif;color:#1D1D1F">
+     <div style="max-width:520px;margin:0 auto;padding:96px 22px"><p style="font-size:13px;color:#6E6E73;margin:0 0 8px">HaTi</p>
+     <h1 style="font-size:24px;font-weight:600;margin:0 0 10px">Page not found</h1>
+     <p style="margin:0 0 22px;line-height:1.55">There is no page at this address. If you followed a link, ask whoever sent it for a new one.</p>
+     <a href="/" style="display:inline-block;background:#1D1D1F;color:#fff;text-decoration:none;padding:9px 16px;border-radius:10px">Go to HaTi</a></div></body></html>`);
+});
 
 /* ---- EVERY FAILURE ANSWERS IN JSON, AND NEVER WITH OUR INSIDES (26 Sep 2026,
    the overnight clean-up) ----

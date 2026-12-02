@@ -1513,3 +1513,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
   8 · 2 · 2 · 3 · 1 · 1; Needs you = the Board's things (27) on Contracts too. Re-pointed: f1014, f1230, f1287, f1350,
   f216, f381, f382, f447, f448, f461, f690, f719, f1366, f305, f151, f66, f693; browser fresh-filters, home-page 3b/3c,
   type-and-symbols, walk-through 9a.
+
+## THE STREAM ACCESS, PEOPLE, RE-FILING / THE UPLOAD / PLAN THE READ (2 Dec 2026)
+- f1397: invite link only, weak passwords, password autocomplete, role sentence, Page not found, no workspace name before sign-in, dates beside their words, Roman article gaps, price rise on notice, "Which one is you?", not-seen wording.

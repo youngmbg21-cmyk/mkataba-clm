@@ -27,6 +27,8 @@ const _prDay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''))
 /* the sentence is about money changing: a price, fee, rate, rent or charge that rises, is adjusted or indexed */
 const PRICE_SUBJECT = /\b(?:price|prices|fee|fees|rate|rates|rent|charge|charges|tariff|sum|sums|amount payable)\b/i;
 const PRICE_PCT = /\b(?:increase|increased|rise|raised|adjust(?:ed)?|escalat\w*)\b[^.]{0,80}?\bby\s+(?:[a-z][a-z\- ]{0,30}\(\s*)?(\d{1,2}(?:\.\d+)?)\s*(?:%|per\s?cent)/i;
+/* "may increase/raise/revise/change/vary its prices … on/upon/by giving thirty (30) days' (prior) (written) notice" */
+const PRICE_ON_NOTICE = /\b(?:may|can|shall be entitled to|is entitled to|reserves the right to|has the right to)\b[^.;]{0,60}?\b(?:increase|raise|revise|change|adjust|vary|amend)\b[^.;]{0,80}?\b(?:on|upon|by giving|with|giving|after)\s+(?:(?:the|a|its|their|to|[A-Z][a-z]+)\s+){0,3}(?:not less than\s+|at least\s+)?(?:([a-z]+)\s*\(\s*)?(\d{1,3}|[a-z]+)\s*\)?\s*(?:calendar\s+|business\s+)?days?['’]?\s+(?:prior\s+|advance\s+)?(?:written\s+)?notice/i;
 const PRICE_INDEX = /\b(?:consumer price index|\bCPI\b|retail price index|\bRPI\b|cost of living index|indexation|index(?:ed)? (?:to|in line with))/i;
 const PRICE_INDEX_WORDS = /consumer price index|\bCPI\b|retail price index|\bRPI\b|cost of living index|indexation|index(?:ed)? (?:to|in line with)/i;
 
@@ -116,6 +118,14 @@ function _priceRiseReadNow(c, today){
     const p = paras[i], t = p.text;
     if (!PRICE_SUBJECT.test(t)) continue;
     const pct = PRICE_PCT.exec(t), idx = PRICE_INDEX_WORDS.test(t);
+    /* A RISE AT ONE SIDE'S WORD, ON NOTICE (user testing, 2 Dec 2026, #19: "AIT may raise its prices on thirty (30) days'
+       notice" was read as nothing) — no figure and no day: kind 'notice', its notice days, never a dated duty */
+    const onNotice = !pct && !idx ? PRICE_ON_NOTICE.exec(t) : null;
+    if (onNotice){
+      const n = /^\d+$/.test(onNotice[2]) ? +onNotice[2] : _prWordNums[String(onNotice[2] || onNotice[1] || '').toLowerCase()];
+      return { kind: 'notice', pct: null, sec: p.sec || '', quote: (q => q.length > 320 ? q.slice(0, 317) + '…' : q)(t.replace(/^(?:clause|section|§)?\s*\d{1,2}(?:\.\d{1,2}){0,2}[.)]?\s+/i, '')),
+        mark: onNotice[0].trim(), effective: null, objectBy: null, noticeDays: n > 0 && n <= 365 ? n : null, yearly: false };
+    }
     if (!pct && !idx) continue;
     /* the notice may sit in the same paragraph or the one after it (§7.3 after §7.2) */
     const near = t + ' ' + ((paras[i + 1] && paras[i + 1].text) || '');

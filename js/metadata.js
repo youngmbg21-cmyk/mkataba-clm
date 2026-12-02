@@ -310,6 +310,17 @@ const RENEWAL_LABEL = { get 'auto-renew'(){ return metaOptLabel('auto-renew'); }
   get unknown(){ return metaOptLabel('unknown'); }, get ''(){ return '—'; } };
 
 /* ---- heuristic fallback: no API key, extract what regex reliably can ---- */
+/* a date as the paper writes it (2026-11-01 · 01/11/2026 · 1 November 2026 · 1st November, 2026), and its ISO day */
+const DATE_ANY = '\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/.]\\d{1,2}[\\/.]\\d{4}|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?[A-Za-z]{3,9},?\\s+\\d{4}';
+function metaDateIso(s){
+  const t = String(s || '').trim();
+  let x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t); if (x) return `${x[1]}-${x[2]}-${x[3]}`;
+  x = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(t); if (x) return `${x[3]}-${x[2].padStart(2, '0')}-${x[1].padStart(2, '0')}`;
+  x = /^(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([A-Za-z]{3,9}),?\s+(\d{4})$/.exec(t);
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  if (x && MON[x[2].slice(0, 3).toLowerCase()]) return `${x[3]}-${String(MON[x[2].slice(0, 3).toLowerCase()]).padStart(2, '0')}-${x[1].padStart(2, '0')}`;
+  return null;
+}
 function heuristicExtract(text){
   // flatten the source document's line wrapping — these patterns read across
   // clauses ("…laws of the\nRepublic of Kenya") and would otherwise stop at a break
@@ -323,8 +334,15 @@ function heuristicExtract(text){
   (t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/g)||[]).forEach(push);
   (t.match(/\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\b/g)||[]).forEach(s=>{ const [d,mo,y]=s.split(/[\/.]/); push(`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`); });
   (t.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})\b/g)||[]).forEach(s=>{ const p=s.match(/(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})/); const mo=MON[p[2].slice(0,3).toLowerCase()]; if(mo) push(`${p[3]}-${String(mo).padStart(2,'0')}-${String(p[1]).padStart(2,'0')}`); });
-  dates.sort();
-  if(dates.length){ set(m,'effectiveDate',dates[0],'low'); if(dates.length>1) set(m,'expiryDate',dates[dates.length-1],'low'); }
+  /* A DATE IS READ BESIDE ITS OWN WORDS, NEVER GUESSED FROM WHERE IT FALLS (user testing, 2 Dec 2026, #11: RL-001 got an
+     end date of 31 Dec 2028 that the paper never gives — this took the EARLIEST date anywhere as the start and the
+     LATEST as the end, so a notice day or a schedule's date became a term). The start is the date a start phrase
+     names ("effective from", "commences on", "dated", "made on", "entered into on"); the end the date an end phrase
+     names ("expires on", "until", "terminates on", "ends on", "valid until"). What no phrase names stays empty. */
+  const near = (re) => { const x = new RegExp(re.source + '[^.;]{0,40}?(' + DATE_ANY + ')', 'i').exec(t); return x ? metaDateIso(x[x.length - 1]) : null; };
+  set(m, 'effectiveDate', near(/\b(?:effective(?:\s+date)?|commenc\w*|start(?:s|ing)?(?:\s+date)?|dated|made\s+(?:on|this)|entered\s+into\s+(?:on|this))\b/), 'low');
+  set(m, 'expiryDate', near(/\b(?:expir\w*|until|terminat\w*\s+on|end(?:s|ing)?\s+on|valid\s+(?:until|through)|through)\b/), 'low');
+  void dates;
   // value: KES / Kshs / USD amounts
   /* every digit kept (fix brief, 2 Dec 2026, #1): "2.000.000" and "2 000 000" are two million, read by draft.js's one amount rule */
   const val = t.match(/\b(?:KES|Kshs?|USD|US\$|\$)\s*(\d{1,3}(?:[,.\s\u00a0]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:\.\d+)?)\s*(million|m|bn|billion)?/i);
@@ -694,6 +712,11 @@ async function extractMetadata(text, seed, opts={}){
     catch(e){ /* fall through to heuristic — the 429 toast has already fired */ }
   }
   if(!meta){ meta=heuristicExtract(text); meta._source='heuristic'; }
+  /* AN END WITH NO START IS KEPT ONLY WHERE IT WAS READ SURELY (user testing, 2 Dec 2026, #12: "Effective: fill in" beside
+     "Ends 31 Dec 2027"): a low-or-medium-confidence end date on a paper whose start is not known is dropped, never shown
+     as a filled fact; the person fills both, or Jambo reads them again */
+  if(meta && meta.expiryDate && !meta.effectiveDate && (meta.confidence||{}).expiryDate!=='high'){
+    delete meta.expiryDate; if(meta.confidence) delete meta.confidence.expiryDate; }
   // seed with what the uploader already typed (higher trust than a low-conf guess)
   /* Checked before the seed is applied, so a date the uploader typed in
      themselves is never second-guessed by a phrase in the document. */
