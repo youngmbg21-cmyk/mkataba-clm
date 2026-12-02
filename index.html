@@ -1501,6 +1501,10 @@
   .dp-day:disabled{ opacity:.35; cursor:not-allowed; }
   .dp-day:focus-visible,.dp-nav:focus-visible{ outline:2px solid var(--accent-fill); outline-offset:1px; }
   .dp-foot{ display:flex; justify-content:space-between; padding:8px 4px 2px; border-top:1px solid var(--color-divider); margin-top:6px; }
+  /* a date typed the way people write one (bug 5), on top of the calendar */
+  .dp-type{ padding:2px 2px 8px; border-bottom:1px solid var(--color-divider); margin-bottom:6px; }
+  .dp-typed{ width:100%; height:var(--ctl-h-lg); border:1px solid var(--color-neutral-300); border-radius:8px; padding:0 10px; font:inherit; font-size:var(--t-md); color:var(--color-text); background:var(--color-surface); outline:0; }
+  .dp-type-bad{ margin:6px 2px 0; font-size:var(--t-label); color:var(--danger); }
   .modal-in[data-scrolls] [data-dlg-foot]{box-shadow:0 -1px 0 var(--color-divider);padding-top:10px;padding-bottom:10px;}
   /* THE SAP DIALOG FRAME (dlgSapFrame in js/core.js; owner, 10 Oct 2026):
      the drawings' title bar, body and foot bar, edge to edge. Boxes inside a
