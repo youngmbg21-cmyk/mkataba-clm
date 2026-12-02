@@ -249,6 +249,12 @@ Claude may *suggest* parking something it finds, but only adds it when the owner
 - **Notes:** the check found, out of 307 steps in 57 chapters: 87 cut off in the list, about 140 that describe instead of saying what to press, 170 with nothing outlined, 87 crammed with several things. Known wrong in Explorer: pressing a dot only chooses it (it does not open the Dossier); the jump window is in the middle, not at the left; Jambo's box is at the foot of the side panel, not under the map; Your day says "three counts" while its picture says "five figures"; the "then and now" picture marker points at step 10, but it is step 12. Suggested order: the cut-off fix everywhere first (one small change), then chapters in batches of about five, worst first (Explorer first, then Ask Jambo, The company look, A contract's Dossier, Our paper, Notes and comments, People and grants, Finding a contract, Duties, Send it), both books, photographed at the three screens, one pull request per batch.
 
 
+### P-55 · New companies sign themselves up
+- **Added:** 2 Dec 2026 · **Status:** Waiting
+- **What:** a sign-up page where a new company creates its own HaTi workspace with its legal name, country and first admin — many companies on one server, each seeing only its own contracts, people and settings.
+- **Where it came from:** user testing, test 2 #1 ("No self sign-up: /signup and /register don't exist"); the owner picked "Park it" on 2 Dec 2026.
+- **Notes:** HaTi runs one company per server today: a company column exists on contracts and people, but every setting is shared, so this is a rebuild of how settings and every query are kept apart, not a fix. Until then, each new customer gets its own server, set up by hand, and /signup shows a friendly "Page not found" (test 2 #9).
+
 ## Done
 
 ### P-54 · The Send screen's side panel, the Stripe way — Done
