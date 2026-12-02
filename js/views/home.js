@@ -1576,6 +1576,15 @@ function hmDecisionItems(S, deskRows){
    READING MUST NOT WRITE: every source reads, and a source a stage does not
    load says nothing rather than throwing. */
 const NEEDS_YOU_ORDER = ['quiet','review','look','approval','refused','note','suggest','join','details','sign','copies','promises','renewal'];
+/* ONE SWITCH, ONE READING (2 Dec 2026, home-speed-verify 1: a Board → Paper switch read every contract's needs twice —
+   Jambo's panel and the Contracts place — 430 contracts, about 40 ms each time). Only while a paint that writes
+   nothing is under way (needsYouHold), each contract's answer is kept for that paint; outside it, every call reads
+   afresh, so a write is never followed by an old answer. */
+let _nyHold = 0, _nyMemo = null;
+function needsYouHold(fn){
+  _nyHold++; if(_nyHold === 1) _nyMemo = new WeakMap();
+  try { return fn(); } finally { if(--_nyHold === 0) _nyMemo = null; }
+}
 function needsYouOf(c){
   if(!c || c.archived) return [];
   const me=(typeof currentUser==='function')?currentUser():null;
@@ -1584,6 +1593,9 @@ function needsYouOf(c){
      Viewer may do none of these acts — the server refuses every write they send — so nothing on any contract is
      theirs to do; what moved reaches them under the bell's News (ndAlerts) */
   if(window.mayActOn ? !mayActOn(c, me) : me.role==='viewer') return [];
+  /* inside a switch (needsYouHold), each contract's answer is read once */
+  const who=String(me.id || me.email || ''), hit=_nyMemo && _nyMemo.get(c);
+  if(hit && hit.who === who) return hit.out.slice();
   const one=[c];
   const out=[];
   const take=fn=>{ try{ fn(); }catch(_){ /* a missing source adds nothing */ } };
@@ -1665,9 +1677,11 @@ function needsYouOf(c){
   /* THE MOST URGENT LEADS, then the order above; a tie keeps its source's
      order, so two rows of one kind never swap places between paints. */
   const rank=k=>NEEDS_YOU_ORDER.indexOf(k);
-  return out.map((x,i)=>({x,i}))
+  const sorted=out.map((x,i)=>({x,i}))
     .sort((a,b)=>(Number(b.x.urgent)-Number(a.x.urgent))||(rank(a.x.kind)-rank(b.x.kind))||(a.i-b.i))
     .map(o=>o.x);
+  if(_nyMemo) _nyMemo.set(c, { who, out:sorted.slice() });
+  return sorted;
 }
 /* ---- WHERE EACH ONE IS ANSWERED ----
    One door per kind. The negotiation for their waiting redlines and for a
@@ -2131,5 +2145,5 @@ function renderDashboard(){
   setActiveNav('dashboard');
 }
 
-Object.assign(window,{renderDashboard,hmAgentsCardHtml,hmDashSlices,hmDecisionItems,HM_DD_ROWS,hmRenewalDue,HM_SOON_DAYS,hmReviewLate,hmNoteDue,needsYouOf,NEEDS_YOU_ORDER,needsYouGo, lookDone,hmStageTone,hmMySignings,hmMapData,hmMapInnerHtml,hmMapWire,hmMeasure,hmSetMeasure,hmOwed,hmSecHtml,HM_MAP_MONTHS,HM_MAP_STAGES,copilotRead,copilotCoverage,gsSteps,gettingStartedHtml,gsIsSeed,
+Object.assign(window,{needsYouHold,renderDashboard,hmAgentsCardHtml,hmDashSlices,hmDecisionItems,HM_DD_ROWS,hmRenewalDue,HM_SOON_DAYS,hmReviewLate,hmNoteDue,needsYouOf,NEEDS_YOU_ORDER,needsYouGo, lookDone,hmStageTone,hmMySignings,hmMapData,hmMapInnerHtml,hmMapWire,hmMeasure,hmSetMeasure,hmOwed,hmSecHtml,HM_MAP_MONTHS,HM_MAP_STAGES,copilotRead,copilotCoverage,gsSteps,gettingStartedHtml,gsIsSeed,
   KPI_META,currentKpiSel,setKpiSel,kpiCatalogOrder,DEFAULT_KPI_SEL,KPI_MAX,kpiAtMax,readyToSignItems});

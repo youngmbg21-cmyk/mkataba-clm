@@ -8139,8 +8139,10 @@ function hbAfterMount(){
 }
 function hbSetFace(f){
   /* one press, one panel (igDockBatch, js/views/intelligence.js) */
+  /* …and one reading of each contract's needs for the whole switch (needsYouHold: the switch paints, it writes nothing) */
   if (typeof window !== 'undefined' && typeof window.igDockBatch === 'function' && !hbSetFace._in){
-    hbSetFace._in = true; try { return window.igDockBatch(() => hbSetFace(f)); } finally { hbSetFace._in = false; } }
+    hbSetFace._in = true; const run = () => window.igDockBatch(() => hbSetFace(f));
+    try { return typeof window.needsYouHold === 'function' ? window.needsYouHold(run) : run(); } finally { hbSetFace._in = false; } }
   if (!HB_FACES.includes(f)) return;
   const s = hbS();
   /* the Board pressed while a contract stands on it is the Board (the glitch audit, 24 Oct 2026) */

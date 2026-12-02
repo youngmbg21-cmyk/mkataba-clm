@@ -737,6 +737,16 @@ const REG_HOME_WIDE_W = 1240;
 /* ONE READING PER PAINT (22 Oct 2026, the Board → Paper switch): the width is read once, before the
    paint writes the table, and kept for the rest of that paint — read again after the write, it made
    the browser lay the whole page out in the middle of drawing it */
+/* THE WIDTH READ BEFORE THE PANEL IS WRITTEN (2 Dec 2026, home-speed-verify 1): on a Board → Paper switch Jambo's
+   panel is written first and the place's table after it; the table's width read in between made the browser lay the
+   whole page out once more (about 70 ms at 430 contracts). igTurnFace reads it here, while the page is still laid out
+   for the panel's own measure, and the place's paint in the same turn takes it */
+let _regPrimed=null;
+function regWidthPrime(hostId){
+  const keep=_regOpts; _regOpts={ ...(_regOpts||{}), hostId, home:true, scope:null };
+  try { _regPrimed={ host:hostId, n:regHomeNarrow(), w:regHomeWide() }; } catch(_){ _regPrimed=null; } finally { _regOpts=keep; }
+  if(typeof queueMicrotask==='function') queueMicrotask(()=>{ _regPrimed=null; });
+}
 let _regNarrowPaint=null;
 function regHomeNarrow(){
   if(!regHome() || regScope()==='negotiations' || typeof document==='undefined') return false;
@@ -4544,8 +4554,10 @@ function renderRegister(opts){
   const again=!!opts&&opts===_regOpts;
   _regOpts={ scope:o.scope||null, head:o.head||null, nav:o.nav||'register', hostId:o.hostId||'content', home:!!o.home&&!o.scope };
   regSetScope(o.scope);
-  _regNarrowPaint=null; _regNarrowPaint=regHomeNarrow();
-  _regWidePaint=null; _regWidePaint=regHomeWide();
+  /* a width read for this place before the panel was written in the same turn stands (regWidthPrime) */
+  const pr=_regPrimed&&_regPrimed.host===_regOpts.hostId?_regPrimed:null; _regPrimed=null;
+  _regNarrowPaint=null; _regNarrowPaint=pr?pr.n:regHomeNarrow();
+  _regWidePaint=null; _regWidePaint=pr?pr.w:regHomeWide();
   if(typeof queueMicrotask==='function') queueMicrotask(()=>{ _regNarrowPaint=null; _regWidePaint=null; }); else { _regNarrowPaint=null; _regWidePaint=null; }
   const HOME=regHome();
   const neg=regScope()==='negotiations';
@@ -6136,4 +6148,4 @@ if (typeof document !== 'undefined' && !document._ngnWired){ document._ngnWired 
     _ngnQ = e.target.value; ngnRepaint(); const q = document.getElementById('ngn-q'); if (q){ q.focus(); const k = q.value.length; try { q.setSelectionRange(k, k); } catch (_){} } });
 }
 Object.assign(window,{ngnPanelFiveHtml,ngnOn,ngnRender,ngnRead,ngnBook,ngnAskWords,ngnRepaint,ngnBandOf,ngnTheirAsks,ngnSecOf,regNegoWaitDays});
-Object.assign(window,{regFolderSays,RFP_SOON_DAYS,regGlanceEnds,regGlanceMoney,regFolderGlanceHtml,regFoldersGlanceHtml,RFG_MONTHS,RFG_DOTS,RFG_BARS});
+Object.assign(window,{regWidthPrime,regFolderSays,RFP_SOON_DAYS,regGlanceEnds,regGlanceMoney,regFolderGlanceHtml,regFoldersGlanceHtml,RFG_MONTHS,RFG_DOTS,RFG_BARS});
