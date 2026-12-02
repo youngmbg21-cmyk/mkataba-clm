@@ -9338,7 +9338,7 @@ function pd2ReadAgainHtml(c, R){
   /* READ AGAIN READS; THE PLAN IS AN EXTRA (owner, 2 Dec 2026, reverses 1 Dec "Read again goes through the Plan tab"):
      Read again reads at once, and a quieter "with a plan" opens the Plan tab to say what to look harder at */
   return `<button type="button" class="ui-link" data-pd2-read-again="${_pdE(c.id)}"${off}>${_pdE(_pdT('dos_read_again'))}</button>`
-    + (pd2PlanMay(c) ? ` · <button type="button" class="ui-link is-quiet" data-pd2-read-plan="${_pdE(c.id)}"${off}>${_pdE(_pdT('dos_read_again_plan'))}</button>` : '');
+    + ((typeof pd2PlanMay === 'function' && pd2PlanMay(c)) ? ` · <button type="button" class="ui-link is-quiet" data-pd2-read-plan="${_pdE(c.id)}"${off}>${_pdE(_pdT('dos_read_again_plan'))}</button>` : '');
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document._pd2RaWired){ document._pd2RaWired = true;
   document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pd2-read-again]') : null; if (!b || b.disabled) return;

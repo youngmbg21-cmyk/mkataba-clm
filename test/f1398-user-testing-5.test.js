@@ -42,9 +42,12 @@ describe('f1398 #1 the amount keeps the currency it was said in', () => {
     assert.match(WZ, /const before=\(typeof state!=='undefined'&&state\)\?state\.activeId:null;\n    try\{ await fn\(\); \}catch\(_\)\{ \/\* the act says its own refusal \*\/ \}\n    naCurStamp\(before\);/);
   });
   test('the stamp: only a contract Create made, in the currency said, kept for every money reader', () => {
+    /* RE-POINTED 2 Dec 2026 (f1404): the pop-up saves nothing itself (f345); its stamp hands the contract to the one
+       writer of a said currency (contractCurrencySaid), read here together */
     const a = WZ.indexOf('  function naCurStamp(before){'), b = WZ.indexOf('\n  }\n', a);
+    const w0 = WZ.indexOf('function contractCurrencySaid('), w1 = WZ.indexOf('\n}\n', w0);
     const saved = [];
-    const stamp = new Function('sentCur', 'state', 'getContract', 'persist', WZ.slice(a, b + 4) + '\nreturn naCurStamp;');
+    const stamp = new Function('sentCur', 'state', 'getContract', 'persist', WZ.slice(w0, w1 + 3) + WZ.slice(a, b + 4) + '\nreturn naCurStamp;');
     const c = { id: 'MK-77', metadata: {} };
     stamp('KES', { activeId: 'MK-77' }, () => c, x => saved.push(x.id))('MK-70');
     assert.equal(c.metadata.currency, 'KES'); assert.deepEqual(saved, ['MK-77']);

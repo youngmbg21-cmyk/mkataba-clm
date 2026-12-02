@@ -38,13 +38,16 @@ test('f1356 (3) a press reads it all afresh: the arrival reading with again, the
 
 test('f1356 (4) the Handbook says it, both books', () => {
   const H = read('js/handbook.js');
-  assert.match(H, /press \{ui:dos_read_again\} on the Dossier[\s\S]{0,80}the Plan tab opens/);
+  /* RE-POINTED 2 Dec 2026 (f1404, owner: Jambo reads by himself; Read again reads, "with a plan" opens the Plan tab) */
+  assert.match(H, /press \{ui:dos_read_again\} on the Dossier[\s\S]{0,120}press \{ui:dos_read_again_plan\} and the \{ui:pd_tab_plan\} tab opens/);
   assert.match(H, /tryck \{ui:dos_read_again\} på dossierns lästrad/);
 });
 
-test('f1356 (5) Read again goes through the plan: the Plan tab with three presses, nothing read until one is pressed', () => {
-  assert.match(PD, /if \(!cc\) return;\n\s*\/\*[^*]*\*\/\n\s*pd2AgainOpen\(cc\.id\); \}\);/, 'the link opens the plan, it reads nothing');
-  assert.doesNotMatch(PD, /window\.readOnce\(cc, \{ again: true \}\)/, 'no read straight from the link');
+test('f1356 (5) Read again with a plan: the Plan tab with three presses, nothing read until one is pressed', () => {
+  /* RE-POINTED 2 Dec 2026 (f1404, owner: "Read again, plus a quieter Read again with a plan"): Read again reads at
+     once; the plan is the quieter link beside it, which opens the Plan tab and reads nothing */
+  assert.match(PD, /window\.readOnce\(cc, \{ again: true \}\); \}\);/, 'Read again reads');
+  assert.match(PD, /closest\('\[data-pd2-read-plan\]'\)[\s\S]{0,120}pd2AgainOpen\(b\.getAttribute\('data-pd2-read-plan'\)\)/, 'with a plan opens the plan');
   const ah = fn(PD, 'pd2PlanAgainHtml');
   for (const w of ['pd2_ra_use', 'pd2_plan_change', 'pd2_plan_noplan', 'pd2_ro_change']) assert.ok(ah.includes(w), w);
   assert.match(ah, /data-pd2-again="noplan"/);

@@ -119,7 +119,7 @@ describe('f1403 3 4 dates and blanks reach the paper', () => {
     assert.match(R('js/paperdesk.js'), /if \(n\) pdTplSync\(c\);/);
   });
   test('the form\'s answers reach a company template\'s blanks at creation; our company in one press', () => {
-    assert.match(R('server/server.js'), /if \(tplFormFromRecord\(c\)\.length\) c\.redlineText = templateFormDocHtml\(c\.templateForm\);/);
+    assert.match(R('server/server.js'), /if \(tplFormFromRecord\(c, \{ ours: [^\n]{0,160}\}\)\.length\) c\.redlineText = templateFormDocHtml\(c\.templateForm\);/);
     assert.match(R('js/views/templatelib.js'), /termYears: essentials\.termYears \|\| '', payDays: essentials\.payDays/);
     assert.match(R('js/views/templatebuilder.js'), /data-tbf-org="\$\{k\}"/);
     assert.match(R('js/views/templatebuilder.js'), /\[\['company_name', 'tbf_org_name'\], \['address', 'tbf_org_addr'\], \['registration_number', 'tbf_org_reg'\]\]/);
