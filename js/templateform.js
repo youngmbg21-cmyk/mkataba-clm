@@ -431,6 +431,88 @@ function templateBrandingFooterHtml(c) {
   return `<div style="margin-top:22px;padding-top:10px;border-top:1px solid var(--color-doc-rule,#d8d5cd);font-size:var(--t-label);color:var(--color-doc-muted,#6b6f76);text-align:center">${TPLFORM_ESC(b.footerText)}</div>`;
 }
 
+/* ---- A TEMPLATE'S BLANK AND THE CONTRACT'S FACT ARE ONE FACT (user testing, 2 Dec 2026, MK-520: "HaTi saved
+   effDate = 2027-03-01 but the contract and the Dossier still show Effective Date as empty"; "Legal had to retype
+   2 years and Net 30") ----
+   ONE reading, both hosts: which fact of the record a company template's field states, read off its label and key —
+   the start and end dates, the term in years, the payment days, the notice days, the delivery term. A field that
+   names none is its own. The parties are not read here: a template does not say which role is ours. */
+const TPL_FACT_RULES = [
+  ['effDate', /\b(effective|start|commencement|commencing|starting)\b/i, 'date'],
+  ['expiry', /\b(end|expiry|expiration|expires|termination)\b/i, 'date'],
+  ['termYears', /\b(term|duration)\b(?![^]*\bdate\b)/i, 'num'],
+  ['payDays', /\b(payment|net|pay)\b/i, 'num'],
+  ['noticeDays', /\bnotice\b/i, 'num'],
+  ['deliveryTerm', /\b(delivery\s+terms?|incoterms?)\b/i, 'text'],
+];
+function tplFieldFact(f) {
+  if (!f) return null;
+  const words = `${f.label || ''} ${String(f.fieldKey || '').replace(/[_.-]+/g, ' ')}`;
+  const isDate = f.fieldType === 'date' || /\bdate\b/i.test(words);
+  for (const [fact, re, kind] of TPL_FACT_RULES) {
+    if (!re.test(words)) continue;
+    if (kind === 'date' && !isDate) continue;
+    if (kind !== 'date' && isDate) continue;
+    if (kind === 'num' && fact !== 'termYears' && !/\bdays?\b|\bnet\b/i.test(words) && f.fieldType !== 'number') continue;
+    return fact;
+  }
+  return null;
+}
+/* the record's own value for a fact, as a template field holds it (a date as yyyy-mm-dd, a number as digits) */
+function tplRecordFact(c, fact) {
+  if (!c) return '';
+  const fd = c.fields || {}, md = c.metadata || {};
+  const v = fact === 'effDate' ? (fd.effDate || md.effectiveDate)
+    : fact === 'expiry' ? (c.expiry || fd.expiry || md.expiryDate)
+    : fact === 'termYears' ? fd.termYears
+    : fact === 'payDays' ? (fd.payDays || fd.paymentDays || md.paymentTerms)
+    : fact === 'noticeDays' ? (fd.noticeDays || md.noticePeriodDays)
+    : fact === 'deliveryTerm' ? fd.deliveryTerm : '';
+  return String(v == null ? '' : v).trim();
+}
+/* every empty template field that states a fact the record holds, filled from it; returns the keys filled. Writes only
+   c.templateForm.values (the wording is filled by the host's tplFormApply). */
+function tplFormFromRecord(c) {
+  const form = c && c.templateForm; if (!form || !Array.isArray(form.fields)) return [];
+  form.values = form.values || {};
+  const out = [];
+  form.fields.forEach(f => { const fact = tplFieldFact(f); if (!fact) return;
+    if (String(form.values[f.fieldKey] == null ? '' : form.values[f.fieldKey]).trim()) return;
+    const v = tplRecordFact(c, fact); if (!v) return;
+    form.values[f.fieldKey] = v; out.push(f.fieldKey); });
+  return out;
+}
+/* and the other way: a template field answered fills the record's fact where the record holds none */
+function tplRecordFromForm(c) {
+  const form = c && c.templateForm; if (!form || !Array.isArray(form.fields)) return [];
+  const vals = form.values || {}, out = [];
+  c.fields = c.fields || {}; c.metadata = c.metadata || {};
+  form.fields.forEach(f => { const fact = tplFieldFact(f); if (!fact) return;
+    const v = String(vals[f.fieldKey] == null ? '' : vals[f.fieldKey]).trim(); if (!v || tplRecordFact(c, fact)) return;
+    if (fact === 'effDate' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { c.fields.effDate = v; c.metadata.effectiveDate = v; }
+    else if (fact === 'expiry' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { c.expiry = v; c.metadata.expiryDate = v; }
+    else if (fact === 'noticeDays' && Number(v) > 0) { c.fields.noticeDays = String(Number(v)); c.metadata.noticePeriodDays = Number(v); }
+    else if (fact !== 'effDate' && fact !== 'expiry' && fact !== 'noticeDays') c.fields[fact] = v;
+    else return;
+    out.push(fact); });
+  return out;
+}
+/* A DATE TYPED THE WAY PEOPLE WRITE ONE (user testing, 2 Dec 2026: typing 2027-03-01 into the date box showed
+   "202703-01-dd"): 2027-03-01, 1 Mar 2027, 1 March 2027, 01/03/2027 (day first), 1.3.2027 → yyyy-mm-dd; '' when it is no date */
+const TPL_MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, maj: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12 };
+function tplDateRead(s) {
+  const t = String(s || '').trim().replace(/(\d)(st|nd|rd|th)\b/i, '$1');
+  let y, m, d, x;
+  if ((x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) [y, m, d] = [x[1], x[2], x[3]];
+  else if ((x = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(t))) [d, m, y] = [x[1], x[2], x[3]];
+  else if ((x = /^(\d{1,2})\s+([A-Za-zåäö]{3,9})\.?,?\s+(\d{4})$/.exec(t)) && TPL_MONTHS[x[2].slice(0, 3).toLowerCase()]) [d, m, y] = [x[1], TPL_MONTHS[x[2].slice(0, 3).toLowerCase()], x[3]];
+  else if ((x = /^([A-Za-zåäö]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(t)) && TPL_MONTHS[x[1].slice(0, 3).toLowerCase()]) [m, d, y] = [TPL_MONTHS[x[1].slice(0, 3).toLowerCase()], x[2], x[3]];
+  else return '';
+  const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (isNaN(dt) || dt.getUTCMonth() !== Number(m) - 1 || dt.getUTCDate() !== Number(d)) return '';
+  return dt.toISOString().slice(0, 10);
+}
+const TPL_FACT_API = { TPL_FACT_RULES, tplFieldFact, tplRecordFact, tplFormFromRecord, tplRecordFromForm, TPL_MONTHS, tplDateRead };
 /* The rich half is published on both hosts under one set of names: the server's
    PUT route and save-as-template ask the allowlist and the copier, the builder
    asks the projection and the replacement, and a check asks all of them. */
@@ -439,7 +521,7 @@ const TPLFORM_RICH_API = { TPLFORM_RICH, TPLFORM_RICH_MAX, TPLFORM_RICH_TAGS, TP
   tplFormRichReplace, tplFormBlockReplace, tplFormSplitRich, tplFormSplitTable, tplFormCopyBlocks, tplFormSpanClassOk };
 if (typeof module !== 'undefined' && module.exports)
   module.exports = { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, templateFormStripMarker, tplFormHeadingNumbered,
-    ...TPLFORM_RICH_API };
+    ...TPLFORM_RICH_API, ...TPL_FACT_API };
 if (typeof window !== 'undefined')
   Object.assign(window, { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, tplFormHeadingNumbered,
-    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, ...TPLFORM_RICH_API });
+    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, ...TPL_FACT_API, ...TPLFORM_RICH_API });

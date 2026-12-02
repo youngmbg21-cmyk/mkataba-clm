@@ -4074,6 +4074,11 @@ function tbFieldModal(index, presetKey) {
     </div>
     <div id="tbf-step-2" hidden>
       ${line(i18t('tb_default_value'), `<input id="tbf-default" class="lgp-in" autocomplete="off" maxlength="2000" value="${esc(f.defaultValue)}" placeholder="e.g. {{org.company_name}}">`)}
+      ${''/* OUR SIDE, ONE PRESS (user testing, 2 Dec 2026: "Depositor Legal Name and Address … should fill automatically from a
+             company record for our side"): the blank takes our company's details from Settings › Company on every new
+             contract, chosen in words, never typed as code */}
+      <div class="tbf-org" style="display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px">${[['company_name', 'tbf_org_name'], ['address', 'tbf_org_addr'], ['registration_number', 'tbf_org_reg']]
+        .map(([k, w]) => `<button type="button" class="ui-btn ui-btn-sm" data-tbf-org="${k}">${esc(i18t(w))}</button>`).join('')}</div>
       <p class="lgp-small">${esc(i18t('tb_supports_org'))}</p>
       ${line(i18t('tb_section'), `<input id="tbf-section" class="lgp-in" autocomplete="off" maxlength="200" value="${esc(f.section)}" placeholder="${esc(i18t('tb_ph_section'))}">`)}
       <p class="lgp-small">${i18t('tb_groups_form')}</p>
@@ -4091,6 +4096,8 @@ function tbFieldModal(index, presetKey) {
     document.getElementById('tbf-back')?.toggleAttribute('hidden', one); document.getElementById('tbf-next')?.toggleAttribute('hidden', !one);
     document.getElementById('tbf-save')?.toggleAttribute('hidden', one);
     const st = document.getElementById('tbf-steps'); if (st) st.innerHTML = stepsHtml(n); };
+  document.querySelectorAll('[data-tbf-org]').forEach(bt => bt.addEventListener('click', () => {
+    const d = document.getElementById('tbf-default'); if (d) d.value = '{{org.' + bt.getAttribute('data-tbf-org') + '}}'; }));
   document.getElementById('tbf-next')?.addEventListener('click', () => step(2));
   document.getElementById('tbf-back')?.addEventListener('click', () => step(1));
   document.getElementById('tbf-control')?.addEventListener('change', e => {

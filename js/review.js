@@ -1877,6 +1877,8 @@ function reviewWirePicker(c, cfg = {}){
 
 function openReviewAskModal(c, opts = {}){
   if (!window.openModal) return;
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
+  if (!opts._rgOk && typeof window.readGateOn === 'function' && window.readGateOn()){ window.readGateAsk(c).then(ok => { if (ok) openReviewAskModal(c, Object.assign({}, opts, { _rgOk: true })); }); return; }
   window.openModal(reviewAskModalHtml(c, opts), { maxWidth: window.LGP_W || '480px', ownFrame: true, label: i18t('rv_modal_title') });
   const done = () => { if (typeof opts.after === 'function') opts.after(); };
   const picker = reviewWirePicker(c);

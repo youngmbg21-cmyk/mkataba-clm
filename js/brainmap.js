@@ -87,6 +87,9 @@ const BRAIN_PARTS = [
      read by the Board, Contracts, Home, the lessons and Jambo on both hosts */
   ['bookcount', 'bookFigures', 'see', 1],
   ['clashes', 'wordingClashes', 'see', 1],
+  ['readgate', 'readGateAsk', 'sign', 1],
+  ['readstate', 'GET /api/contracts/:id/read-state', 'sign', 2],
+  ['readskip', 'POST /api/contracts/:id/read-skip', 'sign', 2],
   ['dutyget', 'GET /api/contracts/:id/duties', 'wall', 2],
   ['dutyours', 'POST /api/contracts/:id/duties', 'wall', 2],
   ['dutytheirs', 'POST /api/shares/:token/duties', 'wall', 2],
@@ -723,7 +726,7 @@ const BRAIN_FLOWS = [
   /* THE OVERNIGHT REVIEW'S FLOWS (9 Oct 2026): the commonest start, a request,
      the other side's signature, an amendment, the end of a contract, and the
      ways a step can go wrong — none of which the six flows above walked. */
-  { id: 'draft', steps: [['newagr', 'draftform', 'essentials', 'tplskip', 'tpllook', 'scratchsection'], ['putguard', 'db'], ['details', 'fillface', 'tplform', 'blanks'], ['triage'], ['letter', 'shares', 'linkcheck'], ['email', 'sharemail', 'outbyhand', 'wordfile'], ['whosemove', 'bell']] },
+  { id: 'draft', steps: [['newagr', 'draftform', 'essentials', 'tplskip', 'tpllook', 'scratchsection'], ['putguard', 'db'], ['details', 'fillface', 'tplform', 'blanks'], ['triage'], ['letter', 'shares', 'linkcheck', 'readgate', 'readstate', 'readskip', 'clashes'], ['email', 'sharemail', 'outbyhand', 'wordfile'], ['whosemove', 'bell']] },
   { id: 'request', steps: [['request', 'kinds', 'intake', 'mailroom', 'reqfiles', 'reqcheck', 'reqanswer', 'reqask', 'reqasked', 'askadmin', 'settingsask', 'settingsanswer', 'privpage', 'privlist', 'privsave', 'rolespage', 'bzsection', 'bzget', 'bzsave', 'bzholder', 'bzrec', 'arsheet', 'arread', 'armark', 'ardone', 'arrec', 'accheck', 'acget', 'acrun', 'clashseen', 'clashfind', 'handon'], ['bell', 'settingsasks', 'privnews', 'privseen'], ['lanes', 'laneowner'], ['arrivalowed', 'triage'], ['newagr'], ['stdpage', 'stdwrite', 'stdpropose', 'stddecide', 'tplapprove', 'stdwithdraw', 'stdapply'], ['lookpropose', 'lookdecide', 'lookwithdraw', 'lookrevert', 'lookchanges']] },
   { id: 'theysign', steps: [['theirsign', 'issuelinks'], ['cplink', 'guestcode', 'totpcount', 'totpnew'], ['respond', 'filesig'], ['srvseal', 'sealtext', 'frozen'], ['copies', 'email'], ['obligations', 'renewal', 'calendar']] },
   { id: 'amend', steps: [['amendface', 'amend'], ['blanks'], ['readiness', 'approvals'], ['srvseal'], ['renewal', 'overview']] },
@@ -751,7 +754,7 @@ const BRAIN_LANE_OF = {
     'phrasebook', 'boardtools', 'cardcheck', 'boardundo', 'honest', 'askchoice', 'citedoor', 'walkset', 'paperdesk', 'contracts', 'askcolnext', 'reads', 'dsnpacks', 'discover', 'discoverask', 'contractsplace', 'customers', 'directory', 'partyrec', 'cellfold',
     'readchips', 'nextq', 'mapwalk', 'pointsay', 'thennow', 'mappicture', 'lenses', 'figmenu', 'briefing', 'cliffcard', 'whatif', 'lensthen', 'riskdays', 'findings', 'newagr', 'essentials', 'tplform', 'details', 'fillface', 'outbyhand', 'amend', 'endpause', 'decline', 'reopen', 'archive', 'hold', 'served', 'obdone', 'inline', 'stackview', 'mynotes', 'breakdown', 'precheck', 'planread', 'ptmark', 'jambohouse', 'onesearch', 'listask', 'totpcount', 'totpnew', 'onereader', 'contractfind', 'briefword', 'askbar', 'jambopop', 'jambohere', 'jbpresses', 'watchread', 'watchlist', 'listhead', 'listfoot'],
   /* HaTi itself: the readings, Copilot, the agents, the server's checks, the mail it sends */
-  hati: ['bookcount', 'clashes', 'walkplan', 'nbcut', 'nbroutes', 'nbget', 'nbone', 'nbcheck', 'nbuncheck', 'nbreplace', 'nbquote', 'nbdelete', 'nbrestore', 'nbshelf', 'nbbutton', 'alertsweep', 'colread', 'stdapply', 'pbopen', 'unplacednote', 'unplacedpost', 'unplacedlist', 'unplacedfine', 'lessonsget', 'lessonteach', 'hatisearch', 'hbkbook', 'hsroute', 'aidoor', 'wayon', 'docx', 'clauses', 'putguard', 'db', 'tplskip', 'tpllook', 'chasepreview', 'obremlog', 'privwall', 'privsave', 'privlist', 'privseen', 'privopens', 'privmoney', 'trailsum', 'traillist', 'trailexport', 'trailrec', 'bzget', 'bzsave', 'bzholder', 'bzrec', 'arread', 'armark', 'ardone', 'arrec', 'acget', 'acrun', 'clashseen', 'clashfind', 'awayget', 'awayset', 'awayend', 'awayreach', 'awaycovers', 'awayrec', 'awayans', 'keepread', 'keepset', 'keeprun', 'keepbook', 'keeprec', 'partyrecget', 'partyrecset', 'partyrecdb', 'partyreclog', 'cnset', 'cndoor', 'cnmask', 'cnrec', 'cnlog', 'payread', 'jbpress', 'ndaread', 'triage', 'arrivalowed', 'firstread', 'partyhist', 'partyweb', 'partylookup', 'rowread', 'signedturn', 'pushalerts', 'pushsw', 'pushsub', 'pushunsub', 'pushkey', 'pushswroute', 'manifest', 'datedwin', 'brief', 'playbook', 'oblscan', 'risk', 'model', 'blanks', 'laneowner',
+  hati: ['bookcount', 'clashes', 'readgate', 'readstate', 'readskip', 'walkplan', 'nbcut', 'nbroutes', 'nbget', 'nbone', 'nbcheck', 'nbuncheck', 'nbreplace', 'nbquote', 'nbdelete', 'nbrestore', 'nbshelf', 'nbbutton', 'alertsweep', 'colread', 'stdapply', 'pbopen', 'unplacednote', 'unplacedpost', 'unplacedlist', 'unplacedfine', 'lessonsget', 'lessonteach', 'hatisearch', 'hbkbook', 'hsroute', 'aidoor', 'wayon', 'docx', 'clauses', 'putguard', 'db', 'tplskip', 'tpllook', 'chasepreview', 'obremlog', 'privwall', 'privsave', 'privlist', 'privseen', 'privopens', 'privmoney', 'trailsum', 'traillist', 'trailexport', 'trailrec', 'bzget', 'bzsave', 'bzholder', 'bzrec', 'arread', 'armark', 'ardone', 'arrec', 'acget', 'acrun', 'clashseen', 'clashfind', 'awayget', 'awayset', 'awayend', 'awayreach', 'awaycovers', 'awayrec', 'awayans', 'keepread', 'keepset', 'keeprun', 'keepbook', 'keeprec', 'partyrecget', 'partyrecset', 'partyrecdb', 'partyreclog', 'cnset', 'cndoor', 'cnmask', 'cnrec', 'cnlog', 'payread', 'jbpress', 'ndaread', 'triage', 'arrivalowed', 'firstread', 'partyhist', 'partyweb', 'partylookup', 'rowread', 'signedturn', 'pushalerts', 'pushsw', 'pushsub', 'pushunsub', 'pushkey', 'pushswroute', 'manifest', 'datedwin', 'brief', 'playbook', 'oblscan', 'risk', 'model', 'blanks', 'laneowner',
     'funnel', 'myemail', 'mycopy', 'acctrec', 'desk', 'ladder', 'kept', 'asks', 'payload', 'shares', 'linkcheck', 'email', 'sharemail', 'turnmail', 'wordmark', 'whosemove', 'roundauto',
     'mailkey', 'respond', 'audit', 'duties', 'dutyget', 'dutyours', 'apply', 'wordback', 'paperdrop', 'stale', 'webhook', 'answeronpaper', 'readiness', 'signgate', 'approvals', 'paperjobs', 'rulestep', 'ruleremind', 'seal',
     'frozen', 'obligations', 'renewal', 'reminders', 'lanes', 'agentlevel', 'linkkeep', 'renewact', 'renewprep', 'boardjudge', 'bookread',
@@ -800,7 +803,7 @@ const BRAIN_FILE_REGION = [
      nothing and touches no route does not belong. */
   /* Jambo's presses and watches (21 Oct 2026) */
   [/^js\/(jambopress|teach|walkplan|lesson)\.js$/, 'ai'],
-  [/^js\/(dealstands|dealduties|paperdesk|pricerise|bookcount|clashcheck|marks)\.js$|^js\/views\/breakdown\.js$/, 'see'],
+  [/^js\/(dealstands|dealduties|paperdesk|pricerise|bookcount|clashcheck|readgate|marks)\.js$|^js\/views\/breakdown\.js$/, 'see'],
   /* the process review's two new files (4 Oct 2026) and the address book */
   [/^js\/(signgate|asks|sealtext)\.js$/, 'sign'],
   [/^js\/clashkeys\.js$/, 'wall'],

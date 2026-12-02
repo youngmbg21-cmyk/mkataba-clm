@@ -356,8 +356,9 @@ describe('F97c — the menu renamed rather than grew a fourth door', () => {
     assert.equal(p.action.placements, true);
     /* The sparkle stays: Direct Edit on the clause toolbar already wears a
        pencil, and two near-identical marks doing different jobs is the thing
-       the icon is there to prevent. */
-    assert.match(p.action.label, /^✨/);
+       the icon is there to prevent. Since f1398 it is a drawn mark, never an emoji in the words. */
+    assert.equal(p.action.mark, 'sparkles');
+    assert.doesNotMatch(p.action.label, /✨/);
   });
 
   test('shorten is deliberately NOT offered placements', async () => {

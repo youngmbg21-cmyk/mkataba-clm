@@ -69,10 +69,15 @@ describe('f1364 a new agreement is read first', () => {
     const W = world();
     assert.equal(typeof W.dossierOf, 'function', 'the Dossier is on this stage ' + (W._pdErr || ''));
     const c = fresh(W);
+    /* RE-POINTED 2 Dec 2026 (f1403, owner: "Arrive → Fill → Read → Negotiate → Sign → Live"): a new paper with details
+       owed stands at Fill first, Read after it; once nothing is owed it stands at Read, nothing after it lit */
+    const D0 = W.dossierOf(c);
+    if (D0.now === 'fill') assert.equal(D0.stages.find(s => s.k === 'read').state, 'later', 'Read waits for Fill');
+    const realDetails = W.detailsOf; W.detailsOf = () => ({ items: [] });
     const D = W.dossierOf(c);
     assert.equal(D.now, 'read', 'the stage we are in is Read');
     const st = k => D.stages.find(s => s.k === k);
-    for (const k of ['nego', 'fill', 'sign', 'live']) assert.equal(st(k).state, 'later', k + ' is not lit');
+    for (const k of ['nego', 'sign', 'live']) assert.equal(st(k).state, 'later', k + ' is not lit');
     assert.equal(st('read').state, 'now');
     W.dossierFocusOf && assert.equal(W.dossierFocusOf(D), 'read', 'a press never steps past it');
     const N = W.dossierNextOf(c, D, 'nego');
@@ -87,6 +92,7 @@ describe('f1364 a new agreement is read first', () => {
     assert.equal(failed.btns[0].word, W.i18t('dos_go_read_again'));
     readOk(c);
     assert.notEqual(W.dossierOf(c).now, 'read', 'once read, the contract moves on');
+    W.detailsOf = realDetails;
   });
 
   test('(4) the Send screen waits, and the server refuses a change or a send while the stored record owes its read', () => {

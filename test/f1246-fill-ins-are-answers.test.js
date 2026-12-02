@@ -23,13 +23,15 @@ const fnSrc = (src, name) => {
 };
 const PD = read('js/paperdesk.js'), NG = read('js/negotiation.js');
 
-test('f1246 step 1: negotiate, then fill in — the stages in that order everywhere', () => {
-  assert.match(PD, /const DOSSIER_STAGES = \['arrive', 'read', 'nego', 'fill', 'sign', 'live'\];/);
-  assert.match(read('js/dealstands.js'), /const DP_STAGES = \['arrive', 'read', 'nego', 'fill', 'sign', 'live'\];/);
-  assert.match(read('js/mobile-contract.js'), /const ST = \['arrive','read','nego','fill','sign','live'\]/);
+/* RE-POINTED 2 Dec 2026 (owner: "Arrive → Fill → Read → Negotiate → Sign → Live", f1403; reverses 26 Nov's order): fill
+   first, Jambo reads the complete paper, then the negotiation — the same order everywhere, the phone reading the one list */
+test('f1246 step 1: fill, then read, then negotiate — the stages in that order everywhere', () => {
+  assert.match(PD, /const DOSSIER_STAGES = \['arrive', 'fill', 'read', 'nego', 'sign', 'live'\];/);
+  assert.match(read('js/dealstands.js'), /const DP_STAGES = \['arrive', 'fill', 'read', 'nego', 'sign', 'live'\];/);
+  assert.match(read('js/mobile-contract.js'), /const ST = \(Array\.isArray\(window\.DOSSIER_STAGES\)\?window\.DOSSIER_STAGES:/);
   const ds = fnSrc(read('js/dealstands.js'), 'dpStages');
-  assert.ok(ds.indexOf("k: 'nego'") < ds.indexOf("k: 'fill'"), 'the stages drawn on the deal page too');
-  assert.match(fnSrc(PD, 'dossierNowStage'), /negoFillOpenCount\(c\) > 0\) return 'nego';/, 'a draft with a change open is negotiating');
+  assert.ok(ds.indexOf("k: 'fill'") < ds.indexOf("k: 'nego'"), 'the stages drawn on the deal page too');
+  assert.match(fnSrc(PD, 'dossierNegoStarted'), /negoFillOpenCount\(c\) > 0\) return true;/, 'a draft with a change open is negotiating');
 });
 
 test('f1246 step 1: Fill in waits for the table to clear, and their paper is theirs to fill', () => {

@@ -9128,6 +9128,8 @@ function shareHandOver(c, o={}){
   return contractLeavesDrafting(c, `sent to ${o.who||'them'}`);
 }
 async function openShareModal(c, opts={}){
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
+  if(opts.purpose!=='colleague' && typeof readGateOn==='function' && readGateOn() && !(await readGateAsk(c))) return;
   /* the Send screen opens for who may act; a Viewer is told why at the door, never at the end of a form (Round C) */
   if(typeof mayActOn==='function' && !mayActOn(c)){ toast(i18t('viewer_reads_only'),'warn'); return; }
   /* A NEW AGREEMENT IS READ BEFORE IT GOES OUT (owner, 1 Dec 2026: "never skip a process"): every send door opens here,

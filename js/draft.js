@@ -463,6 +463,8 @@ function draftWordsRead(sentence){
   if (term){
     const put = {};
     if (start){ const d = new Date(start + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + term.months); d.setUTCDate(d.getUTCDate() - 1); put.expiry = d.toISOString().slice(0, 10); }
+    /* the term in years, for a paper's own term field (tplFieldFact termYears) */
+    if (term.year) put.termYears = String(term.n);
     add('term', term.year ? i18tn('na_rd_years', term.n, { n: term.n }) : i18tn('na_rd_months', term.n, { n: term.n }), term.quote, put);
     out.find(f => f.k === 'term').months = term.months;
   }

@@ -7981,7 +7981,7 @@ const SET_PANELS={
       /* THE TURNAROUND TARGETS (owner's pick, 2 Dec 2026: 2 · 5 · 3 days), saved with the lanes (intakeTargets) */
       const T=(typeof intakeTargets==='function')?intakeTargets():{ take:2, draft:5, check:3 };
       const tbox=(k,lbl)=>`<label style="display:flex;align-items:center;gap:7px;font-size:var(--t-meta)"><span>${esc(i18t(lbl))}</span>
-        <input id="st-ikt-${k}" type="number" min="0" max="60" step="1" value="${esc(String(T[k]))}" style="${window.RV_FLD||ST_INPUT}width:64px"/></label>`;
+        <input id="st-ikt-${k}" type="number" min="0" max="60" step="1" placeholder="${esc(i18t('st_ikt_ph'))}" value="${esc(String(T[k]))}" style="${window.RV_FLD||ST_INPUT}width:64px"/></label>`;
       const targets=`<div id="st-ik-targets" style="display:flex;flex-direction:column;gap:var(--s-2);margin-bottom:var(--s-4)">
         <b style="font-size:var(--t-meta)">${esc(i18t('set_ik_targets'))}</b>
         <div style="display:flex;flex-wrap:wrap;gap:var(--s-3)">${tbox('take','set_ik_t_take')}${tbox('draft','set_ik_t_draft')}${tbox('check','set_ik_t_check')}</div>

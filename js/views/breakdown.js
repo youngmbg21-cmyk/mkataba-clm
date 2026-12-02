@@ -66,7 +66,9 @@ async function bdRun(c){
     const plan = (typeof window.pd2PlanItems === 'function') ? window.pd2PlanItems(live) : [];
     /* OUR SIDE goes with the read, as the record says it (ourSideOf); the read keeps the side it was read as */
     const role = (typeof window.ourSideOf === 'function') ? window.ourSideOf(live) : null;
-    const r = await api('ai/breakdown', 'POST', Object.assign({ text }, plan.length ? { plan } : {}, role ? { role } : {}), { quiet: true });
+    /* THE READ IS STAMPED ON THE VERSION SAVED (the read gate, owner 2 Dec 2026): what is typed goes first, then the read names its contract */
+    if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ /* the read still runs */ }
+    const r = await api('ai/breakdown', 'POST', Object.assign({ text, contractId: live.id }, plan.length ? { plan } : {}, role ? { role } : {}), { quiet: true });
     if (!r || !Array.isArray(r.regions) || !r.regions.length) throw new Error((r && r.error) || i18t('bd_failed'));
     live.breakdown = { ok: true, hash: bdHash(live), lang: r.lang || 'en', at: (typeof nowISO === 'function') ? nowISO() : new Date().toISOString(),
       head: r.head || '', sub: r.sub || '', regions: r.regions, links: Array.isArray(r.links) ? r.links : [],
