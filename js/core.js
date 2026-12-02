@@ -7171,6 +7171,60 @@ function shareSignerPickHtml(c, sel){
    either the number is wrong or one of the lines is. They are separated now:
    what BLOCKS is counted and listed, what is merely worth knowing sits under
    its own quiet line. */
+/* ONE PRESS TO FIX IT, ON THE LIST BEFORE YOU SEND (owner's yes to the flow, 2 Dec 2026, Part C 3: "each has one-click
+   fixes … Fill from request"): each line carries the one door that answers it — the paper's spaces (Fill in), the deal's
+   details (the Details form), the request's own answers copied into what is still empty (Fill from request), the person
+   who asked (Send to … to check). Every door is the existing one; nothing is fixed behind the reader's back. */
+const RD_FILL_KEYS=new Set(['placeholders','blanks','form-blanks']);
+const RD_DETAIL_KEYS=new Set(['counterparty','value','term','effective']);
+function rdFixHtml(x, c){
+  if(!x||!c||((typeof canEdit==='function')&&!canEdit())) return '';
+  const E=s=>String(s==null?'':s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const btn=(k,w)=>` <button type="button" class="ui-link" data-rd-fix="${k}" data-rd-cid="${E(c.id)}">${E(w)}</button>`;
+  const req=(typeof window.intakeOfContract==='function')?window.intakeOfContract(c):null;
+  const first=req?((typeof window.ikFirst==='function'?window.ikFirst(req.by&&req.by.name):'')||i18t('ikn_back_them')):'';
+  if(RD_FILL_KEYS.has(x.key)||RD_DETAIL_KEYS.has(x.key)){
+    let out=RD_FILL_KEYS.has(x.key)?btn('fill',i18t('rd_fix_fill')):btn('details',i18t('rd_fix_details'));
+    if(req&&rdFromRequestOf(c).length) out+=btn('fromreq',i18t('rd_fix_fromreq',{ first }));
+    return out;
+  }
+  if(x.key==='requester'&&req&&typeof window.intakeCheckMaySend==='function'&&window.intakeCheckMaySend(req,true)) return btn('requester',i18t('ct_send_requester',{ first }));
+  return '';
+}
+/* what the request's own answers and words say that the contract's record still lacks (never a value it has) */
+const RD_REQ_FACTS=['effDate','expiry','termYears','payDays','noticeDays','deliveryTerm'];
+function rdFromRequestOf(c){
+  const r=(typeof window.intakeOfContract==='function')?window.intakeOfContract(c):null; if(!r) return [];
+  let pre={};
+  try{ const asked=(typeof window.intakeAskedOf==='function')?window.intakeAskedOf(r):'';
+    const facts=(typeof window.draftWordsRead==='function')?window.draftWordsRead(asked):[];
+    pre=Object.assign({}, (typeof window.draftWordsPrefill==='function')?window.draftWordsPrefill(facts):{}, (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{}); }catch(_){ pre={}; }
+  const f=c.fields||{}, out=[];
+  RD_REQ_FACTS.forEach(k=>{ const v=String(pre[k]==null?'':pre[k]).trim(); if(v&&!String(f[k]==null?'':f[k]).trim()) out.push([k,v]); });
+  const val=Number(pre.value); if(val>0&&!(Number(c.value)>0)) out.push(['value',val]);
+  return out;
+}
+function rdFillFromRequest(c){
+  const L=rdFromRequestOf(c); if(!L.length) return 0;
+  c.fields=c.fields||{}; c.metadata=c.metadata||{};
+  L.forEach(([k,v])=>{ if(k==='value'){ c.value=v; c.metadata.value=v; } else c.fields[k]=String(v);
+    if(k==='effDate') c.metadata.effectiveDate=String(v); if(k==='expiry'){ c.expiry=String(v); c.metadata.expiryDate=String(v); } });
+  try{ if(typeof window.pdTplSync==='function') window.pdTplSync(c); }catch(_){}
+  persist(c);
+  return L.length;
+}
+if(typeof document!=='undefined' && !document._rdFixWired){ document._rdFixWired=true;
+  document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-rd-fix]'):null; if(!b) return;
+    e.preventDefault(); const c=getContract(b.getAttribute('data-rd-cid')); if(!c) return; const k=b.getAttribute('data-rd-fix');
+    if(k==='fromreq'){ const n=rdFillFromRequest(c); toast(n?i18tn('rd_fix_fromreq_done',n,{ n }):i18t('rd_fix_fromreq_none'), n?'ok':'warn');
+      /* the list is drawn again in place, the way it stood (the Send screen's card, its Stripe row, or the plain box) */
+      try{ const rd=document.getElementById('share-readiness'); if(rd){ const o2=rd.classList.contains('sh-sp-row')?{ card:true, sp:true }:rd.classList.contains('sh-lt-check')?{ card:true }:{};
+        const w=document.createElement('div'); w.innerHTML=readinessPanelHtml(c,o2); const nn=w.firstElementChild; if(nn) rd.replaceWith(nn); } }catch(_){} return; }
+    if(k==='requester'){ const r=window.intakeOfContract&&window.intakeOfContract(c); if(r&&typeof window.intakeCheckSend==='function'){ closeModalAll(); window.intakeCheckSend(r.id); } return; }
+    closeModalAll();
+    if(k==='fill'&&typeof window.pdFillGo==='function') window.pdFillGo(c.id);
+    else if(k==='details'&&typeof window.pdFillOpen==='function') window.pdFillOpen(c.id); });
+}
 function readinessPanelHtml(c, o={}){
   const probs=contractReadiness(c);
   /* P-54, THE STRIPE WAY (owner, 27 Nov 2026): beside the letter the paper's checks are ONE ROW — title, soft badge, the
@@ -7195,7 +7249,7 @@ function readinessPanelHtml(c, o={}){
       const bd=allBlank ? i18tn('sh_sp_fill', nFill, { n:nFill }) : blocks.length ? i18tn('sh_sp_fix', blocks.length, { n:blocks.length }) : i18tn('sh_sp_look', notes.length, { n:notes.length });
       const door=x=>(x.severity==='block' && (x.key==='review'||x.key==='desk') && typeof isAdmin==='function' && isAdmin())
         ? ` <button type="button" class="ui-link" data-rd-rule="${x.key}">${esc(i18t(x.key==='review'?'sc_rule_review':'sc_rule_desk'))}</button>` : '';
-      const ul=L=>`<ul class="sh-lt-checkl">${L.map(x=>`<li>${esc(x.label)}${door(x)}</li>`).join('')}</ul>`;
+      const ul=L=>`<ul class="sh-lt-checkl">${L.map(x=>`<li>${esc(x.label)}${door(x)}${rdFixHtml(x,c)}</li>`).join('')}</ul>`;
       return `<div id="share-readiness" class="sh-lt-card sh-lt-check sh-sp-row${blocks.length?' is-block':''}" data-sp-ok="0">
         <div class="sh-sp-top"><h4>${esc(head)}</h4><span class="sh-sp-bd ${blocks.length?'is-amber':'is-grey'}">${esc(bd)}</span></div>
         ${blocks.length?ul(blocks):''}
@@ -7206,7 +7260,7 @@ function readinessPanelHtml(c, o={}){
     }
     const door=x=>(x.severity==='block' && (x.key==='review'||x.key==='desk') && typeof isAdmin==='function' && isAdmin())
       ? ` <button type="button" class="ui-link" data-rd-rule="${x.key}">${esc(i18t(x.key==='review'?'sc_rule_review':'sc_rule_desk'))}</button>` : '';
-    const ul=L=>`<ul class="sh-lt-checkl">${L.map(x=>`<li>${esc(x.label)}${door(x)}</li>`).join('')}</ul>`;
+    const ul=L=>`<ul class="sh-lt-checkl">${L.map(x=>`<li>${esc(x.label)}${door(x)}${rdFixHtml(x,c)}</li>`).join('')}</ul>`;
     return `<div id="share-readiness" class="sh-lt-card sh-lt-check${blocks.length?' is-block':''}">
       <h4>${esc(blocks.length ? i18tn('co_not_ready', blocks.length, { n:blocks.length }) : i18tn('co_worth_checking_n', notes.length, { n:notes.length }))}</h4>
       ${blocks.length?ul(blocks):''}
@@ -7242,7 +7296,7 @@ function readinessPanelHtml(c, o={}){
   const ruleDoor=x=>(x.severity==='block' && (x.key==='review'||x.key==='desk') && typeof isAdmin==='function' && isAdmin())
     ? ` <button type="button" class="ui-link" data-rd-rule="${x.key}">${esc(i18t(x.key==='review'?'sc_rule_review':'sc_rule_desk'))}</button>` : '';
   const list=(items,color)=>`<ul style="margin:0;padding-left:var(--s-4);font-size:var(--t-meta);line-height:1.65;color:${color};">
-      ${items.map(x=>`<li>${esc(x.label)}${ruleDoor(x)}</li>`).join('')}
+      ${items.map(x=>`<li>${esc(x.label)}${ruleDoor(x)}${rdFixHtml(x,c)}</li>`).join('')}
     </ul>`;
   return `<div id="share-readiness" style="margin:0 0 var(--s-3);border:1px solid ${tone.line};background:${tone.bg};border-radius:var(--radius);padding:10px var(--s-3);">
     <div style="display:flex;align-items:center;gap:6px;font-size:var(--t-meta);font-weight:var(--w-strong);color:${tone.fg};margin-bottom:6px;">${icon('alert','w-3.5 h-3.5')} ${tone.head}</div>
@@ -12132,7 +12186,7 @@ function endOrPauseOpen(c, opts = {}){
 Object.assign(window,{END_ANSWERS,endOrPauseAnswers,endOrPauseOffered,endOrPauseOpen});
 
 Object.assign(window,{modalLayered,closeModalAll,closeModalAllGuarded,modalUnderRoot});
-Object.assign(window,{shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusOf,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,theirSendName,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,shareWent,shareHandOver,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,mayTakeCopy,colleagueEmailShown,bookOpts,bookCount,bookStage,contractTypeRead,CKIND_SAYS_NOTHING,contractIsLive,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,sidesClashOf,SIDES_PLACEHOLDER,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderTwoStepRequired,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
+Object.assign(window,{rdFixHtml,rdFromRequestOf,rdFillFromRequest,RD_FILL_KEYS,RD_DETAIL_KEYS,RD_REQ_FACTS,shareNotSentSet,shareNotSentHtml,outsideLookOn,outsideLookApply,respPartyId,sharePartyBoxHtml,sharePartyPick,cpReadyToSign,cpAcceptedWording,READY_META,READY_META_SHORT,nextWorkingId,HANDOVER_META,HANDOVER_META_SHORT,HANDOVER_SIGNED_META,HANDOVER_SIGNED_META_SHORT,handoverWaitWords,contractOwnerStamp,contractOwnerName,contractOwnedBy,_repairOwner,_repairMetadata,contractExpired,contractStage,contractStatusOf,contractStatusChip,contractStatusTextHtml,contractStatusMeta,contractStatusDotHtml,contractPartiallySigned,EXPIRED_META,PARTIAL_META,cachedShares,sharesKnown,ensureSharesCached,shareSendAgainRun,cachedSignerNotices,theirSendName,counterpartyContact,shareIsStanding,standingShares,shareKindOf,standingNegotiation,answerableNegotiation,reachTake,roundHandedOver,resendRoundFresh,roundTurnMail,standingShareFor,reshareStrandedLine,DEFAULT_APPROVAL,SHARE_PURPOSE,defaultSharePurpose,SHARE_PURPOSE_COPY,sharePurposePickerHtml,linkCodeCfg,saveLinkCodeCfg,LINK_CODE_DEFAULT,shareAdviseBlockHtml,ADVISE_LINK_DAYS,shareSummaryStepHtml,shareSendExtras,shareNoteBoxHtml,shareSignerPickHtml,shareSignerRowsHtml,shareNeedsSigners,applyNegoDecisions,applyNegoProposals,applyNegoWithdrawals,negoTurnBack,refreshWaitingQuestions,questionCount,questionDot,emailOff,emailHealth,emailFailing,emailFailedCount,EMAIL_SETUP_LINE,emailSetupBannerHtml,wireEmailSetupBanner,fmtDocDate,fmtDocAmount,fieldDisplayValue,buildSharePayload,shareAuthorOf,shareHeldBackIds,shareAdviceBody,shareAdviceNarrow,SHARE_ADVICE_KEEP,shareWent,shareHandOver,counterpartySeenState,counterpartySeenHtml,shareJourneyState,shareJourneyHtml,quickSendPhrase,quickSendStepHtml,reshareNotSentModal,lastShareRecipient,shareRememberRecipient,shareModalPrefill,shareRouteRecipient,sharePrefillNote,contractShares,contractLeavesDrafting,reshareToLastRecipient,reviewSendBlock,deskSendBlockToast,issueSigningRouteLinks,refreshLiveShareQuietly,resolvedRounds,ROLE_LABEL,roleName,applyResponse,deviceFromUa,signerProvenance,approvalState,approveContract,b64d,b64e,canEdit,mayActOn,mayMakeNewPaper,mayReFile,mayHoldContract,mayDecideStandards,mayTakeCopy,colleagueEmailShown,bookOpts,bookCount,bookStage,contractTypeRead,CKIND_SAYS_NOTHING,contractIsLive,canonicalDoc,validEmail,closeModal,closeModalGuarded,closeModalFirst,modalOnCloseRun,modalScreenKey,modalKeptOf,modalKeptPut,shareBesideJambo,shareLetterPage,shareLetterPagePlace,shareLetterPageOff,shareLetterAsPaint,shareLetterAsWire,shareLetterToPaint,shareLetterChecksPlace,shareSentWords,shareLetterNoteFit,shareScreenSays,shareNoteFill,shareNoteMax,shareNoteCount,shareSubjectTyped,confirmDialog,promptDialog,trapFocus,FOCUSABLE,dragDialog,dialogMayDrag,dialogClampXY,DLG_GRAB_H,DLG_KEEP,DLG_MIN_W,DLG_NO_DRAG,fieldFocus,selectMenuWire,selectMenuOpen,selectMenuClose,selectMenuShowing,selectMenuFor,selectMenuSweep,selectMenuStandsDown,SELECT_MENU_SEL,selectFaceDress,datePickDress,datePickOpen,dlgPageAdopt,datePickClose,datePickWords,popupControlsDress,DATE_PICK_SEL,HATI_FLD,HATI_LBL,emptyStateHtml,currentUser,deleteContract,isArchived,contractSetArchived,contractOnHold,contractSetHold,HOLD_WHY_MAX,HOLD_META,HOLD_WHY_ROW,holdWhyShort,contractSetRenewalDecision,RN_WHY_MAX,dirty,doLogin,doSetup,downloadEvidence,downloadFile,ensureFull,restoreHeavyFields,flushSaves,contractSavePending,fmtDT,freezeContractHtml,readOnlyDocHtml,execHashInput,fval,getApprovalCfg,getOrg,getSession,getUsers,hashPassword,hydrate,isAdmin,isExternallyExecuted,logAudit,logout,migrateContract,negoRecoverMisfiledReasons,sidesClashOf,SIDES_PLACEHOLDER,repairMigratedSignatories,newSalt,normText,nowISO,openImportModal,DLG_W, openModal,openSidePanel,openShareModal,contractReadiness,readinessBlocks,contractPlaceholders,readinessPanelHtml,persist,pollPendingResponses,sealCatchUpPage,sealCatchUpDue,pollStuckAnswers,pollThreadMessages,pollNow,schedulePolling,pollWaitingOnThem,refreshShareOverview,renderAuditSection,renderAuth,renderMustChangePassword,renderTwoStepRequired,renderNegotiationSection,renderSharesSection,refreshAiUsage,renderSideFolders,renderSideUser,saveContract,saveSettings,saveTimer,saveUsers,sealString,shareMessageText,startApp,openFromHash,todayStr,todayISO,dateFmtOf,sigImageSrc,contractOnScreen,contractOverviewShown,contractOnHome,userById,OPENS_ON,jamboChipsOn,newLookOn,newLookApply,contractOpensOn,verifySeal,waShareLink,signLinkRefusal,linkRefusal,linkAsks,LINK_ASKS,contractDecline,roundReachedByHand,sharesRefresh,responseFiledOnServer,saveDecision,decisionFreshen,contractDeletable,linkOpenAsks,contractReopen,contractMayReopen,ourSideAddressOf});
 
 /* ============================================================
    THE SEND SCREEN'S FORM, CARRIED WHOLE (owner, 13 Nov 2026, the flash survey)

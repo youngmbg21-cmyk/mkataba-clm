@@ -5157,6 +5157,15 @@ function roomArrivesOnHome(id){
    in only for somebody who may write; a reader lands on the paper. False on
    the phone and where Home's paper is not loaded: the caller opens the room,
    which the phone still draws. (Step 8 points it at the Board's strip.) */
+/* a new draft with something still to fill, that a person who may write can fill now (never the other side's paper:
+   Fill in is held there, pd2FillHeldWhy 'theirs') */
+function roomArrivesInFill(c){
+  if(!c) return false;
+  if((typeof canEdit==='function')&&!canEdit()) return false;
+  let owed=false; try{ owed=!!(typeof detailsOf==='function'&&detailsOf(c).left); }catch(_){ owed=false; }
+  let held=''; try{ held=(typeof window.pd2FillHeldWhy==='function')?window.pd2FillHeldWhy(c):''; }catch(_){ held=''; }
+  return owed&&!held;
+}
 function roomHomeLand(id, opts){
   if(typeof window!=='undefined'&&((window.mPhone&&mPhone())||(window.innerWidth&&window.innerWidth<768))) return false;
   if(typeof pdOpenOnHome!=='function'||typeof pdFillOpen!=='function') return false;
@@ -5169,6 +5178,13 @@ function roomHomeLand(id, opts){
   /* JAMBO READS ONCE (owner, 27 Nov 2026): a contract just made or uploaded is not read yet — it arrives on its Plan tab,
      and no reading line plays over an unread paper */
   if(opts&&opts.arrived&&typeof window.pd2PlanFirst==='function'&&window.pd2PlanFirst(c)){ const ok=!!pdOpenOnHome(c.id,'plain'); if(ok&&typeof pdSetTab==='function'){ pdSetTab('plan'); if(typeof renderIntelDock==='function') try{ renderIntelDock(); }catch(_){} } return ok; }
+  /* A NEW DRAFT OPENS STRAIGHT IN FILL IN (owner's yes to the flow, 2 Dec 2026: "The draft opens straight in Fill-in,
+     showing only the missing blanks", for a template's draft and one built from nothing alike; REVERSES 20 Oct 2026's
+     "a contract just made lands on its Dossier, not on Fill in"): the paper with its spaces open, through the one Fill in
+     door (pdFillGo), while details are owed and Fill in is not held; nothing owed, or their paper, lands as before */
+  if(opts&&opts.arrived&&roomArrivesInFill(c)){ const ok=!!pdOpenOnHome(c.id,'plain');
+    if(ok&&typeof window.pdFillGo==='function') setTimeout(()=>{ try{ window.pdFillGo(c.id); }catch(_){ } },0);
+    return ok; }
   if(opts&&opts.arrived){ const ok=!!pdOpenOnHome(c.id,'plain'); /* the new look plays the read on arrival (owner, 12 Nov 2026: "Read plays by itself"), each note beside the paper as its clause is read */ if(ok&&typeof window.pd2WalkArrive==='function') window.pd2WalkArrive(c.id); return ok; }
   let owed=false; try{ owed=!!detailsOf(c).left; }catch(_){ owed=false; }
   const may=(typeof canEdit!=='function')||canEdit();
@@ -12302,6 +12318,14 @@ function roomMoreMenuHtml(c,opts={}){
                  still red, still only where the draft may be deleted, still asking before it deletes (#ws-delete) */}
           ${(may&&(window.contractDeletable?contractDeletable(c):(c.status==='Draft'||c.status==='Under Review')))?`
           <button type="button" id="ws-delete" class="danger" title="${i18t('ct_delete_draft')}">${icon('trash','w-3.5 h-3.5')}${i18t('ct_delete_this_draft')}</button>`:''}
+          ${''/* SEND TO THE PERSON WHO ASKED, FROM THE CONTRACT TOO (owner's yes to the flow, 2 Dec 2026: "Send to requester
+                 is available on the contract page as well"): the request's own door (intakeCheckSend) — Jambo reads first,
+                 the asker's wall and the server's checks as on the request — named for who asked */}
+          ${(()=>{ const r=(typeof window.intakeOfContract==='function')?window.intakeOfContract(c):null;
+            if(!r||typeof window.intakeCheckMaySend!=='function'||!window.intakeCheckMaySend(r,may)) return '';
+            const first=(typeof window.ikFirst==='function'?window.ikFirst(r.by&&r.by.name):'')||i18t('ikn_back_them');
+            const again=!!(r.check&&r.check.state==='change');
+            return `<button type="button" id="ws-send-requester" data-ws-send-requester="${esc(r.id)}">${icon('send','w-3.5 h-3.5')}${esc(i18t(again?'ct_send_requester_again':'ct_send_requester',{ first }))}</button>`; })()}
           ${''/* NAMED FOR THE THING THE READER IS HOLDING (owner-asked, 13 Aug
                  2026). It read "Import their response", which says nothing
                  about a Word document the other side marked up and emailed
@@ -19984,7 +20008,7 @@ Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold
      I walked it on re-rendered the workspace, which measures on the way in. */
   layoutDocResizer,roomChatDoorHtml,ROOM_TABS_HOME,roomTabHome,roomOpenAt,roomMoreMenuHtml,roomMenuWire,renderSignButton,renderSignSide,roomFactsHtml,signBlockHtml,signReadinessCardHtml,signRowTitle,signWhyShort,SIGN_WHY_WORDS,signLandOnList,signCheckEscalate,signCheckTake,signRiskDismiss,signConsentStamp,signHeadLabel,signPartyBoxes,renderWorkspace,sentenceAround,signDocument,signatureBlock,submitUpload,uploadConfirmHtml,runUploadPipeline,uploadReadFile,uploadReadMeta,uploadFromDrop,uploadDropBusy,uploadDropFolder,upField,updateStatusUI,uploadDocBody,uploadScanRules,wireCompliance,wireDocumentSync,wsNextAction,
   wsTabDefaults,applyWsTabs,wireWsTabs,wsTabRowEndHtml,wsPaintTabRowEnd,wsPaintRoundNeeds,wsNoticesHtml,wsPaintNotices,readyToSignStrip,returnedChangesStrip,reviewReturnedRound,docWorkingTextNoteHtml,docNothingWrittenHtml,docHasNoWording,negoRoundNeedsHtml,openNegotiationOwnerRoom,negoRepaintOpenRoom,openNegoProposeModal,
-  ROOM_TABS,docWorkPreviewOf,formOnHome,formHostEl,formPaperEl,formHeldContract,formRepaint,docTermFill,docNoticeFill,docSyncWrite,wsPaintTabCounts,roomHeadTitle,roomHeadSubHtml,roomTabsHtml,roomGoTab,roomOpenOnTerms,roomArrivesOnHome,roomHomeLand,ROOM_ARRIVE_MS,roomReadOnArrival,roomReadAgainDue,ROOM_READ_AGAIN_MS,roomCurrentTab,roomPlace,roomPlacePut,roomPaintHistory,roomHistoryHtml,roomHistoryEvents,histWhen,ovPeopleRestHtml,ovPeopleRestPaint,ovFilingRestHtml,ovFilingRestPaint,histLaneOf,_histOurPeople,histTheirPerson,histTrailSaysOf,histSendOf,HIST_SEND_GAP_MS,histOutcomeKey,histWordingCut,histWordingHtml,histKindOf,histKindGroup,HIST_KIND_GROUPS,histNoteEvents,histAllOf,histRowsOf,histKindChipsHtml,histFilterChoices,histClauseWords,histSaysOf,histMoveOf,histClausesSay,HIST_SAY_CLAUSES_MAX,HIST_RECENT_DAYS,histSummaryOf,histNewestWords,roomVersionsHtml,docFillable,ktDayDot,ktReadingsRows,paintContractForm,renderBlankFormSection,contractFieldKeyOf,contractFieldPeer,contractFieldLight,contractFieldUnlight,contractFieldFocus,wireFieldLink,blankFormSectionsOf,blankFormFilledLineHtml,blankFormInputHtml,wireBlankForm,paintBlankForm,paintBlankFormCount,checkVerdict,tplFormOpenCount,tplFormOpenFields,detailsOf,detailsSections,blankFormLive,DET_RECORD_KEYS,detHeadHtml,detPaintHead,detailsChanged,detPaintPaperEmpties,detTintEmpties,detBasicsHtml,detNdaRows,detPaintBasics,detMarkOpen,openCompleteDetails,cdRepaintCounts,openCheckPanel,roomHeadHtml,wireRoomHead,
+  ROOM_TABS,docWorkPreviewOf,formOnHome,formHostEl,formPaperEl,formHeldContract,formRepaint,docTermFill,docNoticeFill,docSyncWrite,wsPaintTabCounts,roomHeadTitle,roomHeadSubHtml,roomTabsHtml,roomGoTab,roomOpenOnTerms,roomArrivesOnHome,roomHomeLand,ROOM_ARRIVE_MS,roomReadOnArrival,roomArrivesInFill,roomReadAgainDue,ROOM_READ_AGAIN_MS,roomCurrentTab,roomPlace,roomPlacePut,roomPaintHistory,roomHistoryHtml,roomHistoryEvents,histWhen,ovPeopleRestHtml,ovPeopleRestPaint,ovFilingRestHtml,ovFilingRestPaint,histLaneOf,_histOurPeople,histTheirPerson,histTrailSaysOf,histSendOf,HIST_SEND_GAP_MS,histOutcomeKey,histWordingCut,histWordingHtml,histKindOf,histKindGroup,HIST_KIND_GROUPS,histNoteEvents,histAllOf,histRowsOf,histKindChipsHtml,histFilterChoices,histClauseWords,histSaysOf,histMoveOf,histClausesSay,HIST_SAY_CLAUSES_MAX,HIST_RECENT_DAYS,histSummaryOf,histNewestWords,roomVersionsHtml,docFillable,ktDayDot,ktReadingsRows,paintContractForm,renderBlankFormSection,contractFieldKeyOf,contractFieldPeer,contractFieldLight,contractFieldUnlight,contractFieldFocus,wireFieldLink,blankFormSectionsOf,blankFormFilledLineHtml,blankFormInputHtml,wireBlankForm,paintBlankForm,paintBlankFormCount,checkVerdict,tplFormOpenCount,tplFormOpenFields,detailsOf,detailsSections,blankFormLive,DET_RECORD_KEYS,detHeadHtml,detPaintHead,detailsChanged,detPaintPaperEmpties,detTintEmpties,detBasicsHtml,detNdaRows,detPaintBasics,detMarkOpen,openCompleteDetails,cdRepaintCounts,openCheckPanel,roomHeadHtml,wireRoomHead,
   DOC_SEL_ACTIONS,wireDocCopilotSel,docAiRead,docSelKill,
   /* idea 7 — the plain-English layer. Published because a name read through
      window from another module, or from a test stage, is silence when it is
@@ -20006,4 +20030,9 @@ Object.assign(window,{docThreadStep,docThreadNavSync,histWordingShown,histNlFold
 if(typeof document!=='undefined' && !document._oneOffTplWired){ document._oneOffTplWired=true;
   document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-oneoff-tpl]'):null; if(!b) return;
     e.preventDefault(); if(typeof openTemplateBuilder==='function') openTemplateBuilder(b.getAttribute('data-oneoff-tpl')); });
+}
+/* the contract's Send to the person who asked: the request's one door */
+if(typeof document!=='undefined' && !document._wsSendReqWired){ document._wsSendReqWired=true;
+  document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-ws-send-requester]'):null; if(!b) return;
+    e.preventDefault(); if(typeof window.intakeCheckSend==='function') window.intakeCheckSend(b.getAttribute('data-ws-send-requester')); });
 }
