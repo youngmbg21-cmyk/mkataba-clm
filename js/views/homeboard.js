@@ -11173,15 +11173,20 @@ function hbPlacePut(p){
         const fillBack = () => { if (want.fill && typeof window.pdFillGo === 'function') setTimeout(() => { try {
           const pc = (typeof window.pdContract === 'function') ? pdContract() : null;
           if (!pc || String(pc.id) !== String(want.id)) return; pdFillGo(want.id); } catch (_){} }, 400); };
-        const midBack = () => { fillBack(); if ((want.mid === 'hist' || want.mid === 'where') && typeof window.hbStripBring === 'function') setTimeout(() => { try {
+        /* THE MIDDLE PAGE WAITS FOR ITS PAPER, BOUNDED (2 Dec 2026: every-door G went red one run in two — a fixed 300ms
+           wait gave up when the contract was still being read on a slow runner): it is put back once this contract's
+           paper stands, never while another contract is in front, never after the reader's own hand, never past ~6s */
+        const whenPaper = fn => { let k = 0; const tick = () => { if (gaveUp) return; try {
           const pc = (typeof window.pdContract === 'function') ? pdContract() : null;
+          if (pc && String(pc.id) !== String(want.id)) return;
           /* …and only while its paper is still what stands: a reader who left for a page with no paper (Contracts) is never pulled back */
-          if (!pc || String(pc.id) !== String(want.id) || (typeof window.pdOnPaper === 'function' && !pdOnPaper())) return;
-          hbStripBring(want.id, want.mid); } catch (_){} }, 300);
-          if (want.mid === 'duties' && typeof window.dutiesOpen === 'function') setTimeout(() => { try {
-            const pc = (typeof window.pdContract === 'function') ? pdContract() : null;
-            if (!pc || String(pc.id) !== String(want.id) || (typeof window.pdOnPaper === 'function' && !pdOnPaper())) return;
-            window.dutiesOpen(getContract(want.id) || pc, { tab: 'on' }); } catch (_){} }, 300); };
+          if (pc && (typeof window.pdOnPaper !== 'function' || pdOnPaper()) && !(window.intel && intel.opening)){ fn(pc); return; }
+          } catch (_){ return; }
+          if (++k < 60) setTimeout(tick, 100); };
+          setTimeout(tick, 300); };
+        const midBack = () => { fillBack();
+          if ((want.mid === 'hist' || want.mid === 'where') && typeof window.hbStripBring === 'function') whenPaper(() => { try { hbStripBring(want.id, want.mid); } catch (_){} });
+          if (want.mid === 'duties' && typeof window.dutiesOpen === 'function') whenPaper(pc => { try { window.dutiesOpen(getContract(want.id) || pc, { tab: 'on' }); } catch (_){} }); };
         if (want.face && window.PD_FACE_WORDS && PD_FACE_WORDS.includes(want.face) && typeof window.pdOpenOnHome === 'function'){ pdOpenOnHome(want.id, want.face); midBack(); done(); return; }
         igWalk([want.id], 0, { tab: want.tab || undefined }); midBack(); done(); return; }
       if (++n < 60) setTimeout(go, 150); else done();

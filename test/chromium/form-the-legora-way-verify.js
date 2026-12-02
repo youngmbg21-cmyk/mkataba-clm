@@ -60,14 +60,24 @@ const ID = 'MK-E1';
         rec: rows.filter(r => !r.hasAttribute('data-pd2-owed') && !r.hasAttribute('data-pd2-fm-sep')).length,
         /* the deal's details still owed on the record (detailsOf: kt · nda), and any row of the paper's spaces or signers */
         recOwed: detailsOf(getContract('MK-E1')).items.filter(x => x.open && (x.kind === 'kt' || x.kind === 'nda')).map(x => x.key),
-        paperRows: rows.filter(r => ['signer', 'blank', 'tplf'].includes(r.getAttribute('data-pd-og-kind'))).length };
+        paperRows: rows.filter(r => ['blank', 'tplf'].includes(r.getAttribute('data-pd-og-kind'))).length,
+        /* WHO SIGNS (owner, 2 Dec 2026; reverses 28 Nov for this one row): while nobody is named, one "Who signs" row,
+           owed, with no box (pdFormSheetRows; f1391) */
+        signerRows: rows.filter(r => r.getAttribute('data-pd-og-kind') === 'signer').length,
+        signerBox: rows.filter(r => r.getAttribute('data-pd-og-kind') === 'signer' && r.querySelector('input, select, textarea')).length,
+        noneNamed: !((getContract('MK-E1').signerPlan || []).some(s => s && (s.name || s.email))) };
     });
     const N = L.recOwed.length;
+    /* the deal's details owed, and the one Who signs row while nobody is named (counted, f1391) */
+    const S = L.noneNamed ? 1 : 0, T = N + S;
     /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it"; "isnt their signer on the side panel?"): the owed rows
        are exactly the deal's details still owed on the record; no space of the paper and no signer is a row */
+    /* RE-POINTED 2 Dec 2026 (owner: "1" — the Board's "Fill in 2 details" opened a page that said "1 needed"; f1391): the
+       owed rows are the deal's details still owed and, while nobody is named, the one Who signs row with no box; the line
+       under the title counts both */
     check('1 one quiet list: owed first with an amber dot, no group heads, "§ · quote" where read, needed and on record said',
-      up && L.heads === 0 && N >= 1 && L.owed === N && L.paperRows === 0 && L.owedFirst && /rgb\(201, 138, 20\)/.test(L.dot) && /^§ \d+ · /.test(L.cp)
-        && L.det >= 1 && L.rec >= 1 && new RegExp(`· ${L.det} needed · ${L.rec} on record$`).test(L.under), L);
+      up && L.heads === 0 && N >= 1 && L.owed === T && L.signerRows === S && L.signerBox === 0 && L.paperRows === 0 && L.owedFirst && /rgb\(201, 138, 20\)/.test(L.dot) && /^§ \d+ · /.test(L.cp)
+        && L.det === N && L.rec >= 1 && new RegExp(`· ${T} needed · ${L.rec} on record$`).test(L.under), L);
     /* 1b — THE ROW AS DRAWN (owner, 13 Nov 2026): every answer on one width and one height, the sentence under the name,
        one quiet line over what already stands, a tick only where there is an answer */
     const R = await page.evaluate(() => {
@@ -90,14 +100,17 @@ const ID = 'MK-E1';
     const shownAll = await page.evaluate(() => [...document.querySelectorAll('[data-pd-mid^="form:"] .pd2-fm-list > tr')].filter(r => r.getClientRects().length).length);
     check('2 the chips All · Needed · On record narrow the rows and give them back',
       /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details): Needed counts those, N */
-      chips.length === 3 && /^All \d+$/.test(chips[0]) && chips[1] === `Needed ${N}` && /^On record \d+$/.test(chips[2]) && shownNeed === N && shownAll === L.n, { chips, shownNeed, shownAll, N });
+      /* RE-POINTED 2 Dec 2026 (f1391): and the Who signs row while nobody is named, T */
+      chips.length === 3 && /^All \d+$/.test(chips[0]) && chips[1] === `Needed ${T}` && /^On record \d+$/.test(chips[2]) && shownNeed === T && shownAll === L.n, { chips, shownNeed, shownAll, T });
     /* 3 */
-    const S = await page.evaluate(() => ({ side: ((document.querySelector('#ig-dock .pd2-fmj') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+    const SD = await page.evaluate(() => ({ side: ((document.querySelector('#ig-dock .pd2-fmj') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
       ph: (document.getElementById('igd-input') || {}).placeholder || '' }));
     /* RE-POINTED 28 Nov 2026 (owner: "keep the page, but only for the deal details … Remove the paper blanks from it"; "isnt their signer on the side panel?"): Jambo names
        the deal's details owed, as many as there are, and never a signer */
     check('3 Jambo names what is owed and asks for it in one sentence; the box says so',
-      (N === 1 ? /^Jambo ?One thing is owed: the \S/.test(S.side) : new RegExp(`${N} things are owed`).test(S.side)) && !/signer/i.test(S.side) && S.ph === 'Tell Jambo the missing details…', S);
+      /* RE-POINTED 2 Dec 2026 (f1391): the Who signs row is counted wherever the page is, Jambo's line too — named as
+         "who signs", never as a box to fill */
+      (T === 1 ? /^Jambo ?One thing is owed: the \S/.test(SD.side) : new RegExp(`${T} things are owed`).test(SD.side)) && (!S || /who signs/i.test(SD.side)) && SD.ph === 'Tell Jambo the missing details…', SD);
     await page.screenshot({ path: path.join(OUT, 'form.png') });
     /* 4 — Jambo's answer stood in (no key in the check); the route is the one fill route, with the sentence as `said` */
     await page.evaluate(() => { state.aiConfigured = true; const o = window.api;
@@ -121,7 +134,7 @@ const ID = 'MK-E1';
     const after = await rec();
     check('4 a sentence goes to the one fill route as what was said; Put all in fills the rows and stores nothing',
       /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details, no signer): N of N filled, the start day in its box */
-      said && /Starts 1 Dec 2026/.test(Y.said) && /You said/.test(Y.you) && /1 December 2026/.test(Y.you) && new RegExp(`^${N} of ${N} filled · nothing is saved until Save$`).test(P.foot) && P.eff === '2026-12-01' && !P.name && after === before, { said, Y, P, same: after === before });
+      said && /Starts 1 Dec 2026/.test(Y.said) && /You said/.test(Y.you) && /1 December 2026/.test(Y.you) && new RegExp(`^${N} of ${T} filled · nothing is saved until Save$`).test(P.foot) && P.eff === '2026-12-01' && !P.name && after === before, { said, Y, P, same: after === before });
     await page.screenshot({ path: path.join(OUT, 'put.png') });
     /* 5 */
     const F = await page.evaluate(() => { const f = document.querySelector('[data-pd-mid^="form:"] .pd-fm-f'); const bs = [...f.querySelectorAll('.ui-btn')].filter(b => b.getClientRects().length);
