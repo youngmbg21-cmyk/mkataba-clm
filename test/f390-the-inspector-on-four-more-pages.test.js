@@ -209,15 +209,11 @@ describe('f390 (3) — the Requests page and its three rulings', () => {
     assert.equal(win.intakeStatusKey(REQ()), 'open', '[control] one nobody holds is still waiting');
     assert.ok(win.INTAKE_STATUS.held && /work/i.test(win.INTAKE_STATUS.held.label), 'and the word says so');
   });
-  test('3b the tracker link says the same — asked of the same two columns', () => {
-    const a = SRV.indexOf('const TRACK_STAGE'), b = SRV.indexOf("app.get('/track/:token'");
-    assert.ok(a > 0 && b > a, 'the tracker page was found');
-    const page = new Function(SRV.slice(a, b) + '; return trackPageHtml;')();
-    const r = { id: 'REQ-1', title: 'NDA', need: 'x', status: 'open', by_name: 'Faith', created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(), assignee_id: 'u2', assignee_name: 'Amina Otieno' };
-    assert.match(page(r), /Being worked on/, 'a held request is being worked on');
-    assert.match(page(Object.assign({}, r, { assignee_id: null, assignee_name: null })), /Waiting to be picked up/,
-      '[control] one nobody holds is still waiting');
+  /* RE-POINTED 2 Dec 2026 (user testing; owner's pick "Sign in first"): the tracker link opens the request on the
+     Requests page itself, so it says the page's word (3a) — there is no second reading to keep in step */
+  test('3b the tracker link says the same — it opens the request on the page', () => {
+    assert.ok(!/const TRACK_STAGE|function trackPageHtml/.test(SRV), 'no second reading of where a request stands');
+    assert.match(SRV, /res\.redirect\(302, '\/#request=' \+ encodeURIComponent\(r\.id\)\);/);
   });
   test('3c a request a colleague holds is TAKEN OVER, and that asks first', () => {
     const win = ikWorld();

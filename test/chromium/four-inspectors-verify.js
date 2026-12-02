@@ -254,8 +254,10 @@ const ago = days => new Date(Date.now() - days * 864e5).toISOString();
     /* RETIRED 17 Nov 2026 (#762, owner's ruling): "and its promise" — the promised-by date stays gone; the holder is still asked */
     ok('4b a request a colleague holds names its holder', /With Amina/.test(heldSays.row), heldSays);
     /* RETIRED 17 Nov 2026 (#762, owner's ruling): 4c taking over a colleague's request — that door stays gone */
-    const trk = await (await fetch(h.base + '/track/' + tok['REQ-HELD01'])).text();
-    ok('4d the tracker link says the same thing to the person who asked', /Being worked on/.test(trk));
+    /* RE-POINTED 2 Dec 2026 (user testing; owner's pick "Sign in first"): the link opens the request in HaTi, where the
+       row above already says it; to a reader without a seat it says nothing */
+    const trk = await fetch(h.base + '/track/' + tok['REQ-HELD01'], { redirect: 'manual' });
+    ok('4d the tracker link opens the request in HaTi, behind sign-in', trk.status === 302 && trk.headers.get('location') === '/#request=REQ-HELD01');
 
     /* ---- the chair of somebody who only asks ---- */
     const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });

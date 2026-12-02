@@ -58,11 +58,14 @@ describe('f1400 #2 the draft goes back to the person who asked', () => {
     const mine = ((await W.restricted.json('/api/intake')).requests || []).find(x => x.id === reqA.id);
     assert.equal(mine.check.state, 'sent');
   });
-  test('the tracking page says it waits on them, and never shows the draft or the note', async () => {
+  /* RE-POINTED 2 Dec 2026 (user testing; owner's pick "Sign in first"): the tracking link is no page of its own any
+     more — it opens the request in HaTi, behind sign-in, so it shows nothing to whoever it is forwarded to */
+  test('the tracking link shows nothing without a seat: it opens the request in HaTi', async () => {
     const tok = ((await W.restricted.json('/api/intake')).requests || []).find(x => x.id === reqA.id).trackToken;
-    const p = await h.client('anon').raw('/track/' + tok);
-    assert.equal(p.status, 200); assert.match(p.text, /Draft ready for you to check in HaTi/);
-    assert.doesNotMatch(p.text, /check the volumes/);
+    const p = await fetch(h.base + '/track/' + tok, { redirect: 'manual' });
+    assert.equal(p.status, 302); assert.equal(p.headers.get('location'), '/#request=' + encodeURIComponent(reqA.id));
+    const body = await p.text();
+    assert.doesNotMatch(body, /Packaging supply|Nairobi Box|check the volumes/);
   });
   test('nobody but the asker answers; Change this needs words', async () => {
     assert.equal((await W.unrestricted.raw('/api/intake/' + reqA.id + '/check/answer', { method: 'POST', body: { ok: true } })).status, 404);

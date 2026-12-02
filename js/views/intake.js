@@ -70,8 +70,13 @@ async function loadIntake(){
      "Loaded" here means "we have asked as far as this deployment can ask",
      which in local mode is answered the moment we know there is no server. */
   if(!(typeof API_MODE==='function'&&API_MODE())){ _intake.loaded=true; return; }
+  /* THE COMPANY'S OWN PAPER IS ON THE SHELF FIRST (user testing, 2 Dec 2026: "Paper that fits is blank for the raw
+     material request, although a Raw Material Supply template exists"): the library loads beside the list, so every
+     reading of which paper fits (ikFitOf) sees it */
+  const lib=(typeof tplLibReady==='function')?tplLibReady().catch(()=>false):null;
   try{ const r=await api('intake'); _intake.list=(r&&r.requests)||[]; _intake.loaded=true; }
   catch(e){ _intake.loaded=true; }
+  if(lib) await lib;
 }
 
 /* ═══ THE CLOCK (S4, 16 Sep 2026) ═════════════════════════════════════════
@@ -423,6 +428,8 @@ function intakeWordsFill(){
   const put=(id,v)=>{ const el=document.getElementById(id); if(!el||!v||String(el.value||'').trim()) return 0;
     el.value=String(v); el.dispatchEvent(new Event('input',{ bubbles:true })); el.dispatchEvent(new Event('change',{ bubbles:true })); return 1; };
   let n=put('ik-cp', who);
+  /* THEIR EMAIL, read off the words like the rest (user testing, 2 Dec 2026: "the email field stayed empty") */
+  n+=put(ikFieldId('cpemail'), P.cpemail);
   n+=put(ikFieldId('value'), P.value); n+=put(ikFieldId('effDate'), P.effDate); n+=put(ikFieldId('expiry'), P.expiry);
   /* FILED WHERE ITS PAPER IS (item 17): the stream of the paper the words name, where none was chosen */
   n+=put('ik-folder', intakeFitFolder({ title:g('ik-title'), need:g('ik-need') }));
@@ -492,11 +499,13 @@ function openIntakeForm(pre){
   const ikGo=n=>lgpStepGo(ikForm(), n, IK_STEPS);
   const ikAt=()=>Number(ikForm()?.getAttribute('data-lgp-at')||1);
   /* Next asks only what the first step must have (the two questions), in the same words Send uses */
-  document.getElementById('ik-next')?.addEventListener('click',()=>{
+  /* the library on the shelf before the words are read for a paper and its stream (intakeFitFolder) */
+  const libReady=(typeof tplLibReady==='function')?tplLibReady().catch(()=>false):Promise.resolve(false);
+  document.getElementById('ik-next')?.addEventListener('click',async()=>{
     const err=document.getElementById('ik-err'); if(err) err.hidden=true;
     if(ikAt()===1 && (!(document.getElementById('ik-title')||{value:''}).value.trim()||!(document.getElementById('ik-need')||{value:''}).value.trim())){
       if(err){ err.textContent=i18t('ik_need_both'); err.hidden=false; } return; }
-    if(ikAt()===1) intakeWordsFill();
+    if(ikAt()===1){ await libReady; intakeWordsFill(); }
     ikGo(ikAt()+1); });
   document.getElementById('ik-back')?.addEventListener('click',()=>ikGo(ikAt()-1));
   ikGo(1);
@@ -521,6 +530,7 @@ function openIntakeForm(pre){
     if(picked.some(fl=>fl.size>IK_FILE_MAX_MB*1024*1024)){ ikGo(1); say(i18t('ik_file_too_big',{ mb:IK_FILE_MAX_MB })); return; }
     const btn=document.getElementById('ik-send'); if(btn) btn.disabled=true;
     try{
+      await libReady;
       const files=await Promise.all(picked.map(fl=>new Promise((res,rej)=>{ const rd=new FileReader();
         rd.onload=()=>res({ name:fl.name, mime:fl.type||'application/octet-stream', dataUrl:String(rd.result||'') });
         rd.onerror=()=>rej(new Error(i18t('ik_file_unread',{ name:fl.name }))); rd.readAsDataURL(fl); })));
@@ -753,6 +763,14 @@ function intakeGoTo(id){
   /* the row is drawn once the page (and the list) stands: asked for, bounded, never a fixed wait */
   if(nl){ let n=0; const look=()=>{ const row=document.querySelector(`[data-ikn-row="${CSS.escape(String(id))}"]`);
     if(row&&typeof window.landOn==='function'){ window.landOn(row,{ block:'nearest' }); return; } if(++n<30) setTimeout(look,100); }; setTimeout(look,0); }
+}
+/* ---- THE TRACKING LINK'S LANDING (user testing, 2 Dec 2026; owner's pick "Sign in first") ----
+   The list is asked first (a link opens before the Requests page has been), then the one door above. A request the
+   server did not list is not this reader's — said, never shown. */
+async function intakeLinkGo(id){
+  try{ await loadIntake(); }catch(_){}
+  if(!(_intake.list||[]).some(r=>String(r.id)===String(id))){ toast(i18t('ik_link_not_yours'),'warn'); return false; }
+  intakeGoTo(id); return true;
 }
 /* WHAT THE BELL SAYS: open requests nobody holds, raised by a colleague, for
    a reader who may draft. Borrowed off the list GET /api/intake already
@@ -2813,7 +2831,7 @@ async function intakeTrackCopy(id){
 Object.assign(window,{ikPlace,iknPanelLs,iknHandOn,iknAdvAbout,iknTitleOf,iknRows,ikPlacePut,iknTabSet,ikWithListHtml,ikFilesCellHtml,INTAKE_STATUS,IK_LIVE,IK_ROADS,IK_TONE,IK_MEDIAN_MIN,IK_STOPPED,
   ikKnownCounterparty,intakeRoad,intakeStoppedAt,intakeMinutes,
   intakeMedianDays,intakePromise,intakePastDue,intakeTrackUrl,intakeLanes,intakeLaneFor,
-  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft, intakeHeldBy,intakeTakeDraft,IK_BUILD_KEY,intakeBuildStart,intakeBuildBind,intakeBuildingFor,intakeBuildDone,intakeById,ikFirst,iknMovedSet,iknMovedHtml,IKN_MOVED_MS,intakeClaimDraft,intakeAskedOf,intakeDraftable,IK_READY_KEYS,intakeReadiness,intakeAskMay,intakeAskOpen,intakeAnswerOpen,IK_TARGET_DEFAULT,intakeTargets,intakeStageOf,intakeLateHeldRows,intakeOfContract,intakeSendHold,intakeWordsFill,intakeFitFolder,intakeMayTake,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
+  intakeRefresh,intakeSweepStart,IK_SWEEP_MS,intakeFormFields,ikFieldHtml,ikFieldId,intakeTitleFrom,intakeHoldDraft,intakeHeldDraft, intakeHeldBy,intakeTakeDraft,IK_BUILD_KEY,intakeBuildStart,intakeBuildBind,intakeBuildingFor,intakeBuildDone,intakeById,ikFirst,iknMovedSet,iknMovedHtml,IKN_MOVED_MS,intakeClaimDraft,intakeAskedOf,intakeDraftable,IK_READY_KEYS,intakeReadiness,intakeAskMay,intakeAskOpen,intakeAnswerOpen,IK_TARGET_DEFAULT,intakeTargets,intakeStageOf,intakeLateHeldRows,intakeOfContract,intakeSendHold,intakeWordsFill,intakeFitFolder,intakeMayTake,intakeCheckAsk,intakeCheckMaySend,intakeCheckRows,intakeCheckSend,intakeCheckAnswer,intakeNoFitAsk,intakeOpenHeld,IK_NOFIT_WAYS,intakeContractSent,intakeGoTo,intakeLinkGo,intakeAlertRows,intakeLaneDraftRows,intakeLaneArrivals,ikShelfOf,IK_HOLD_AFTER_CREATE_MS,ikClockHtml,ikFactHtml,intakePick,intakePromiseAsk,intakeTrackCopy,intakePatch,
   intakeMine,intakeQueue,intakeCount,loadIntake,
   intakeStatusKey,intakePickLabel,intakeTakeOver,intakeStage,intakeFinishedThisMonth,intakePromiseSay,
   ikPaintHead,ikAfterRender,renderIntakeInspector,ikPanelOpts,ikAdvicePanelOpts,ikAdviceRows,ikFilesHtml,intakeFileGet,IK_FILES_MAX,IK_FILE_MAX_MB,ikActs,ikStatusSay,ikFilters,

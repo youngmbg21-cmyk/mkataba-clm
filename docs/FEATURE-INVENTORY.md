@@ -367,7 +367,7 @@ Read off the code on 2026-09-20 (index.html, js/app.js, js/core.js, js/ai.js, js
 - **A197** button · Decline [ik_act_decline] (`data-ik-decline`, on Waiting) — prompt "Say why, so the person who asked knows what to do next. They will see this." [ik_decline_msg] (+ "It is emailed to them as well." [ik_decline_emails]); toast [ik_declined_toast]
 - **A198** button · Open the contract [ik_act_open] (`data-ik-open`) — where a contract was made
 - **A199** button · Withdraw [ik_act_withdraw] (`data-ik-withdraw`, the requester or an admin, while live) — confirm "Withdraw this request?" [ik_withdraw_title] / "It leaves the queue. You can always ask again." [ik_withdraw_msg]
-- **A200** button · Tracker link [ik_track] (`data-ik-track`, title [ik_track_title]) — copies the public `GET /track/:token` link ("Tracker link copied." [ik_track_copied]); fallback dialog (`openIntakeTracker`): readonly URL (`#ik-track-url`), Copy the link [ik_track_copy], Done
+- **A200** button · Tracker link [ik_track] (`data-ik-track`, title [ik_track_title]) — copies the `GET /track/:token` link (opens the request in HaTi after sign-in) ("Tracker link copied." [ik_track_copied]); fallback dialog (`openIntakeTracker`): readonly URL (`#ik-track-url`), Copy the link [ik_track_copy], Done
 - **A201** field · Nothing waiting. Requests from colleagues arrive here. [ik_queue_empty] · You have not asked for anything yet. [ik_mine_empty]
 - **A202** (Settings) lanes — four conditions and a destination template, set on Settings & Rules (`state.settings.intakeLanes`); read here by `intakeLaneFor`, never written here
 

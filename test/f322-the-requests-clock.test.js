@@ -223,16 +223,16 @@ describe('f322 (5) the tracker is a page outside the app, and it is a wall', () 
     assert.equal((SRV.match(/track_token/g) || []).length >= 4, true);
     assert.ok(!/UPDATE intake_requests SET[^;]*track_token=/.test(SRV), 'no route hands out a second');
   });
-  test('5b the page takes no input and writes nothing', () => {
-    const pg = SRV.slice(SRV.indexOf('function trackPageHtml'), SRV.indexOf("app.get('/track/:token'") + 900);
-    assert.ok(!/<form|<input|<button|<textarea/.test(pg), 'a page that cannot be acted on cannot be abused into acting');
+  /* RE-POINTED 2 Dec 2026 (user testing; owner's pick "Sign in first"): the link is no page of its own — it opens the
+     request in HaTi, behind sign-in, so a forwarded link shows nothing */
+  test('5b the link takes no input and writes nothing', () => {
     assert.ok(!/app\.(post|patch|put|delete)\(['"]\/track/.test(SRV));
+    assert.ok(!/function trackPageHtml/.test(SRV), 'no page anybody holding the address can read');
   });
-  test('5c it carries the request and nothing else — no value, no address, no wording', () => {
-    const pg = SRV.slice(SRV.indexOf('function trackPageHtml'), SRV.indexOf("app.get('/track/:token'"));
-    ['email', 'value', 'redline', 'body', 'counterparty', 'signature'].forEach(w=>{
-      assert.ok(!new RegExp('r\\.' + w, 'i').test(pg), 'the tracker page reads r.' + w);
-    });
+  test('5c it reads the request\'s id and nothing else, and sends the reader into HaTi', () => {
+    const rt = SRV.slice(SRV.indexOf("app.get('/track/:token'"), SRV.indexOf("app.get('/track/:token'") + 1200);
+    assert.match(rt, /SELECT id FROM intake_requests WHERE track_token=\?/);
+    assert.match(rt, /res\.redirect\(302, '\/#request=' \+ encodeURIComponent\(r\.id\)\);/);
   });
   test('5d a bad token is the same answer as a missing one', () => {
     const rt = SRV.slice(SRV.indexOf("app.get('/track/:token'"), SRV.indexOf("app.get('/track/:token'") + 1200);
