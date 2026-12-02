@@ -20684,6 +20684,8 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   if (!HO_ACTS.includes(act)) return res.status(400).json({ error: 'Which act on the handover?' });
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
+  /* HANDING THE PAPER OUT TO BE SIGNED ELSEWHERE IS A SEND (brief 2 Dec 2026, "Send for signature"): asked like a link */
+  if (act === 'hand' || act === 'send') { const g = srvReadGate(req.params.id); if (g) return res.status(409).json(g); }
   let c = {}; try { c = JSON.parse(row.json) || {}; } catch (_) { return res.status(409).json({ error: 'Contract not readable' }); }
   const me = { id: req.user.id, name: req.user.name || '' };
   const at = now();
@@ -26580,6 +26582,9 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   if (payload.contract && s.contract_id && payload.contract.id !== s.contract_id)
     return res.status(400).json({ error: 'That payload belongs to a different contract' });
+  /* A NEW ROUND ON THE SAME LINK IS A SEND TOO (brief 2 Dec 2026, bug 2: "block every send route until the current
+     version has been read"): a quiet catch-up changes nothing they are told of, so only a told send asks */
+  if (!(req.body || {}).silent && s.contract_id) { const g = srvReadGate(s.contract_id); if (g) return res.status(409).json(g); }
   /* Copilot's prepared answers to their round never reach them (runRoundPrep). */
   if (payload.contract) delete payload.contract._roundPrep;
   /* ---- A LINK KEEPS THE KIND IT WAS MADE WITH ---- (Young, 13 Sep 2026.)
@@ -34085,7 +34090,10 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
      the record, and every template field that states a fact the record now holds is filled from it (tplFormFromRecord) */
   const extra = (k, re, max) => { const v = clean(b[k]).slice(0, max || 60); if (v && re.test(v)) c.fields[k] = v; };
   extra('termYears', /^\d{1,2}$/); extra('payDays', /^\d{1,3}$/); extra('noticeDays', /^\d{1,3}$/); extra('deliveryTerm', /^[A-Za-z][\w ,.\-()®]{1,58}$/);
-  if (tplFormFromRecord(c).length) c.redlineText = templateFormDocHtml(c.templateForm);
+  /* the parties' names too (bug 1): the other company's from the form, ours from Settings › Company; each answer says
+     where it came from — the asker's request when the draft was made from one, else the form */
+  const fromWho = clean(b.fromRequestBy).slice(0, 80);
+  if (tplFormFromRecord(c, { ours: clean(b.party) || clean(tplOrgValues().company_name), from: fromWho ? 'request:' + fromWho : 'form' }).length) c.redlineText = templateFormDocHtml(c.templateForm);
   c._seq = nextSeq();
   txn(() => {
     upsertContract(c, 1);

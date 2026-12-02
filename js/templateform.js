@@ -445,8 +445,27 @@ const TPL_FACT_RULES = [
   ['noticeDays', /\bnotice\b/i, 'num'],
   ['deliveryTerm', /\b(delivery\s+terms?|incoterms?)\b/i, 'text'],
 ];
-function tplFieldFact(f) {
+/* THE PARTIES' NAMES (brief of 2 Dec 2026, bug 1: "Warehouse Operator Legal Name" and "Counterparty" stayed empty though
+   the form named the other company). A name field (name, legal name, company, party — never an address, number, email,
+   title or signatory) is the OTHER company's when it says counterparty / other party, or names the role on the side
+   opposite ours; it is OURS when it names our side's role. Our side is the record's own (metadata.category: customer =
+   we pay, supplier = we are paid) — never guessed from the wording: with no side on the record only "counterparty" fills. */
+const TPL_PAYEE_RE = /\b(supplier|seller|vendor|service provider|provider|operator|contractor|consultant|carrier|licensor|lessor|landlord|distributor|manufacturer|co-?packer|agency|pool operator)\b/i;
+const TPL_PAYER_RE = /\b(customer|buyer|client|purchaser|licensee|lessee|tenant|depositor|brand owner)\b/i;
+const TPL_NAME_RE = /\b(name|legal name|company|party|entity)\b/i;
+const TPL_NOT_NAME_RE = /\b(address|registration|reg|number|no|id|email|e-mail|phone|title|signatory|signature|contact|vat|org(?:anisation)? ?nr)\b/i;
+function tplPartyFact(f, side) {
+  const words = `${f.label || ''} ${String(f.fieldKey || '').replace(/[_.-]+/g, ' ')}`;
+  if (f.fieldType === 'date' || TPL_NOT_NAME_RE.test(words)) return null;
+  if (/\b(counter ?party|other party|their company)\b/i.test(words)) return 'counterparty';
+  if (!TPL_NAME_RE.test(words)) return null;
+  const payee = TPL_PAYEE_RE.test(words), payer = TPL_PAYER_RE.test(words);
+  if (payee === payer || (side !== 'customer' && side !== 'supplier')) return null;
+  return (side === 'customer') === payee ? 'counterparty' : 'ourName';
+}
+function tplFieldFact(f, side) {
   if (!f) return null;
+  const party = tplPartyFact(f, side); if (party) return party;
   const words = `${f.label || ''} ${String(f.fieldKey || '').replace(/[_.-]+/g, ' ')}`;
   const isDate = f.fieldType === 'date' || /\bdate\b/i.test(words);
   for (const [fact, re, kind] of TPL_FACT_RULES) {
@@ -459,10 +478,12 @@ function tplFieldFact(f) {
   return null;
 }
 /* the record's own value for a fact, as a template field holds it (a date as yyyy-mm-dd, a number as digits) */
-function tplRecordFact(c, fact) {
+function tplRecordFact(c, fact, opts) {
   if (!c) return '';
   const fd = c.fields || {}, md = c.metadata || {};
-  const v = fact === 'effDate' ? (fd.effDate || md.effectiveDate)
+  const v = fact === 'counterparty' ? c.counterparty
+    : fact === 'ourName' ? ((opts && opts.ours) || '')
+    : fact === 'effDate' ? (fd.effDate || md.effectiveDate)
     : fact === 'expiry' ? (c.expiry || fd.expiry || md.expiryDate)
     : fact === 'termYears' ? fd.termYears
     : fact === 'payDays' ? (fd.payDays || fd.paymentDays || md.paymentTerms)
@@ -472,14 +493,16 @@ function tplRecordFact(c, fact) {
 }
 /* every empty template field that states a fact the record holds, filled from it; returns the keys filled. Writes only
    c.templateForm.values (the wording is filled by the host's tplFormApply). */
-function tplFormFromRecord(c) {
+function tplFormFromRecord(c, opts) {
   const form = c && c.templateForm; if (!form || !Array.isArray(form.fields)) return [];
   form.values = form.values || {};
-  const out = [];
-  form.fields.forEach(f => { const fact = tplFieldFact(f); if (!fact) return;
+  const out = [], side = String(((c.metadata || {}).category) || '');
+  form.fields.forEach(f => { const fact = tplFieldFact(f, side); if (!fact) return;
     if (String(form.values[f.fieldKey] == null ? '' : form.values[f.fieldKey]).trim()) return;
-    const v = tplRecordFact(c, fact); if (!v) return;
-    form.values[f.fieldKey] = v; out.push(f.fieldKey); });
+    const v = tplRecordFact(c, fact, opts); if (!v) return;
+    form.values[f.fieldKey] = v; out.push(f.fieldKey);
+    /* where it came from, said beside the blank (Part C 1: "each showing its source") */
+    if (opts && opts.from) { form.from = form.from || {}; form.from[f.fieldKey] = String(opts.from).slice(0, 120); } });
   return out;
 }
 /* and the other way: a template field answered fills the record's fact where the record holds none */
@@ -487,7 +510,7 @@ function tplRecordFromForm(c) {
   const form = c && c.templateForm; if (!form || !Array.isArray(form.fields)) return [];
   const vals = form.values || {}, out = [];
   c.fields = c.fields || {}; c.metadata = c.metadata || {};
-  form.fields.forEach(f => { const fact = tplFieldFact(f); if (!fact) return;
+  form.fields.forEach(f => { const fact = tplFieldFact(f); if (!fact || fact === 'counterparty' || fact === 'ourName') return;
     const v = String(vals[f.fieldKey] == null ? '' : vals[f.fieldKey]).trim(); if (!v || tplRecordFact(c, fact)) return;
     if (fact === 'effDate' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { c.fields.effDate = v; c.metadata.effectiveDate = v; }
     else if (fact === 'expiry' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { c.expiry = v; c.metadata.expiryDate = v; }
@@ -512,7 +535,7 @@ function tplDateRead(s) {
   if (isNaN(dt) || dt.getUTCMonth() !== Number(m) - 1 || dt.getUTCDate() !== Number(d)) return '';
   return dt.toISOString().slice(0, 10);
 }
-const TPL_FACT_API = { TPL_FACT_RULES, tplFieldFact, tplRecordFact, tplFormFromRecord, tplRecordFromForm, TPL_MONTHS, tplDateRead };
+const TPL_FACT_API = { TPL_FACT_RULES, TPL_PAYEE_RE, TPL_PAYER_RE, tplPartyFact, tplFieldFact, tplRecordFact, tplFormFromRecord, tplRecordFromForm, TPL_MONTHS, tplDateRead };
 /* The rich half is published on both hosts under one set of names: the server's
    PUT route and save-as-template ask the allowlist and the copier, the builder
    asks the projection and the replacement, and a check asks all of them. */

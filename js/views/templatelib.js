@@ -496,6 +496,7 @@ async function tplLibCreate(id, essentials) {
          against the reader's own streams; nothing was sending it. */
       folder: essentials.folder || '',
       termYears: essentials.termYears || '', payDays: essentials.payDays || '', noticeDays: essentials.noticeDays || '', deliveryTerm: essentials.deliveryTerm || '',
+      fromRequestBy: (typeof window.intakeHeldBy === 'function' && window.intakeHeldBy()) || '',
     } : {});
     if (r.uid) window.uid = r.uid; // keep the client's MK-counter in step with the server's
     const c = typeof migrateContract === 'function' ? migrateContract(r.contract) : r.contract;

@@ -37,6 +37,8 @@ const TRIAGE_STEPS = ['risk', 'brief', 'playbook', 'oblig', 'fill'];
 /* nothing is read on arrival any more (readOnce, owner 27 Nov 2026): the old arrival reading, kept behind one switch, off */
 const TRIAGE_ON_ARRIVAL = false;
 const TRIAGE_READ_FIRST = true;
+/* and Jambo reads it by himself as it arrives (owner, 2 Dec 2026), the one read, no plan */
+const READ_ON_ARRIVAL = true;
 
 /* ---- AND THE FIFTH IS THE OTHER HALF OF THE OWNER'S ASK (17 Sep 2026) ----
    *"When it lands in overview the open fields have to be pre-filled."* A
@@ -978,6 +980,15 @@ function contractArrived(c, opts){
      it opens on its Plan tab and its notes wait; a contract that arrived before this keeps its old ways */
   if (TRIAGE_READ_FIRST && !o.elsewhere && !c.readFirst){ c.readFirst = true; if (typeof persist === 'function') try { persist(c); } catch (_){} }
   if (o.read === false) return false;
+  /* JAMBO READS IT BY HIMSELF, ONCE, AS IT ARRIVES (owner, 2 Dec 2026: "all contracts read once when they are created …
+     only read [again] when you have added a plan"; reverses 27 Nov "the one read starts on a person's press"): the one
+     read (readOnce) starts now, without a plan; his notes are on the paper by the time it is opened. A plan is an extra
+     (Read again with a plan). Not for a draft made elsewhere (a lane's), nor one this reader may not act on. */
+  if (READ_ON_ARRIVAL && !o.elsewhere){
+    setTimeout(() => { try { const live = (typeof getContract === 'function' && getContract(c.id)) || c;
+      if (typeof window.readOnce === 'function') window.readOnce(live); } catch (_){} }, 0);
+    return true;
+  }
   /* JAMBO READS A CONTRACT ONCE (owner's yes to the drawing "Read once", 27 Nov 2026: "when you upload a new contract or
      when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or
      not then it reads"): nothing is read on arrival — not the summary, duties, risks and playbook check, not the
@@ -1311,7 +1322,7 @@ function firstReadPress(ch, m){
 }
 
 Object.assign(window, { contractReadDone, contractReadOwed, TRIAGE_MOVED_MS, triageWordingMoved, triageMovedRun, triageMovedDue, triageMovedMay, FIRST_READ_SHOW, firstReadOf, firstReadTurns, firstReadOwe, firstReadDue, firstReadPress, firstDraftOwe, firstDraftOwed, firstDraftDrop, firstDraftOf, firstDraftList, firstDraftTurns, TRIAGE_STEPS, TRIAGE_HEADS, TRIAGE_STALE_KEYS, triageReadingStale, triageBusy, triageAbsent, triageNoText, triageApplies, triageOf, triageSeen, triageCards,
-  triageWordingHash, triageNeedsRead, contractArrived,
+  triageWordingHash, triageNeedsRead, contractArrived, READ_ON_ARRIVAL,
   triageTiles, triageFiledLine, triageLine, triageReadAnything, triageRun, triageBriefLine,
   triageWhy, triageFail,
   triageHeldObligations,

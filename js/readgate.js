@@ -75,5 +75,34 @@ async function readGateRead(c){
   if (!readGateOk(after)){ toast(readGateSay(after), 'warn'); return false; }
   return true;
 }
-const READ_GATE_API = { READ_GATE_KEEP_MS, readGateOn, readGateForget, readGateState, readGateOk, readGateSay, readGateAsk, readGateSheet, readGateRead };
+/* JAMBO READS AGAIN BY HIMSELF, ONLY WHAT CHANGED (owner, 2 Dec 2026: "re-read only the paragraphs that changed … waits
+   until you've stopped typing for a minute"): every save of a contract starts (or restarts) one quiet timer; when it
+   runs out the server is asked what it holds — a read that went out of date reads only its changed paragraphs; a
+   contract never read, one being read, a signed paper or one this reader may not act on is left alone. Nothing is said
+   unless it fails; the Dossier's read line follows the server's state. */
+const READ_AUTO_IDLE_MS = 60 * 1000;
+const _readAuto = new Map();
+function readAutoSoon(id){
+  if (!id || typeof setTimeout !== 'function') return;
+  clearTimeout(_readAuto.get(String(id)));
+  _readAuto.set(String(id), setTimeout(() => { _readAuto.delete(String(id)); readAutoRun(String(id)).catch(() => {}); }, READ_AUTO_IDLE_MS));
+}
+async function readAutoRun(id){
+  const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return false;
+  if (typeof window.mayActOn === 'function' && !window.mayActOn(c)) return false;
+  if (typeof window.pd2Sealed === 'function' && window.pd2Sealed(c)) return false;
+  if (typeof window.readOnceBusy === 'function' && window.readOnceBusy(c)) return false;
+  if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){}
+  readGateForget(id);
+  const st = await readGateState(c, { fresh: true }).catch(() => null);
+  if (!st || st.state !== 'stale') return false;
+  const text = (st.changed || []).join('\n\n') + (st.fillsChanged ? '\n' + i18t('rg_fills_line') : '');
+  if (!text.trim()) return false;
+  try { await api('ai/breakdown', 'POST', { text: text.length >= 40 ? text : text + '\n' + (c.name || ''), contractId: c.id, delta: true }, { quiet: true }); }
+  catch (_){ return false; }
+  readGateForget(id);
+  try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(id, true); } catch (_){}
+  return true;
+}
+const READ_GATE_API = { READ_AUTO_IDLE_MS, readAutoSoon, readAutoRun, READ_GATE_KEEP_MS, readGateOn, readGateForget, readGateState, readGateOk, readGateSay, readGateAsk, readGateSheet, readGateRead };
 if (typeof window !== 'undefined') Object.assign(window, READ_GATE_API);
