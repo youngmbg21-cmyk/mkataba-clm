@@ -1538,11 +1538,14 @@ function caSignerOwed(c){
 }
 /* the owed step that stands for a ladder step: answering is redlining, naming a signer is the way to signing */
 const CA_OWED_FOR = { answer: 'redline', signer: 'sign' };
+/* the steps that change the wording: never offered once it is frozen (a signature stands) */
+const CA_EDIT_STEPS = new Set(['redline', 'edit', 'fill']);
 function caNextSteps(c){
   if (!c) return [];
   const face = (typeof pdFaceNow === 'function') ? pdFaceNow() : '';
   const here = CA_NEXT_FACE[face] || '';
   const executed = !!(typeof negoExecuted === 'function' && negoExecuted(c));
+  const frozen = executed || !!(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   /* THE NEW LOOK'S REDLINES FACE, AS DRAWN: its own four links — each presses a door the face already has */
   if (face === 'red' && !executed && typeof pd2On === 'function' && pd2On()) return CA_RED_LINKS.slice();
   /* DOSSIER L+S (22 Nov 2026): on the new look Amend is the Dossier card's own button on a signed agreement, so it leaves
@@ -1557,7 +1560,9 @@ function caNextSteps(c){
   const covered = new Set(owed.map(k => CA_OWED_FOR[k]).filter(Boolean));
   if (!executed && caSignerOwed(c)) covered.add('sign');
   return owed.concat(ladder, ['history', 'share'])
-    .filter((k, i, all) => all.indexOf(k) === i && k !== here && CA_OWED_FOR[k] !== here && !covered.has(k) && !caChipShut(c, k))
+    .filter((k, i, all) => all.indexOf(k) === i && k !== here && CA_OWED_FOR[k] !== here && !covered.has(k) && !caChipShut(c, k)
+      /* signed by one side, not yet executed: no Redline or Edit chip either (owner, 2 Dec 2026) */
+      && !(frozen && CA_EDIT_STEPS.has(k)))
     .slice(0, CA_NEXT_MAX);
 }
 /* a step's words: a place word Jambo reads (ca_w_*), or the ones that press
@@ -1991,9 +1996,82 @@ function jamboDraftGo(q){
   let a = null; try { a = caDraftAgain(q); } catch (_){ a = null; }
   return !!a;
 }
+/* ---- SAY THE CHANGE, IN EVERY BOX (owner picked the Legora + Stripe way, 2 Dec 2026: "simply typing on jambo field that
+   you want to change clause #3 to do xxx then the prompt and the page take you directly to editor where the editor has
+   already begun running the prompt") ----
+   ONE reader, no AI: a sentence that asks to change a clause — by its number ("change clause 3 to …", "§ 4.2", "section
+   7"), by its name ("change the termination clause so …"), or across the contract ("… everywhere", "clauses 3 and 5") —
+   with the contract named in it ("in MK-12") or the one in front. The editor opens on that clause through its one door
+   (openRedlineWorkbench, every wall there) with the sentence already sent to Jambo (land.say → ceSayRun); several
+   clauses open the editor's Whole contract cards. Nothing is filed until Apply, nothing goes out until Send. */
+const SAY_VERB = '(?:change|rewrite|re-?word|edit|amend|update|revise|redline|shorten|tighten|soften|simplify|make|ändra|skriv\\s+om|uppdatera|förkorta)';
+const SAY_LEAD = '^\\s*(?:(?:please|ok|okay|jambo|hey)[\\s,]+)*(?:(?:can|could|would|will)\\s+you\\s+)?(?:please\\s+)?(?:kan\\s+du\\s+)?';
+const SAY_NUM_RE = new RegExp(SAY_LEAD + SAY_VERB + '\\s+(?:the\\s+)?(?:(clauses|sections|klausulerna|punkterna)|clause|section|para(?:graph)?|klausul(?:en)?|punkt(?:en)?|§)\\s*(?:no\\.?|number|nr\\.?|#)?\\s*§?\\s*(\\d+(?:\\.\\d+)*)((?:\\s*(?:,|and|&|och)\\s*§?\\s*\\d+(?:\\.\\d+)*)*)\\b(.*)$', 'iu');
+const SAY_NAME_RE = new RegExp(SAY_LEAD + SAY_VERB + '\\s+(?:the|our|their|this)\\s+([\\p{L}][\\p{L}\\s&-]{1,40}?)\\s+(?:clause|section|klausul(?:en)?)\\b(.*)$', 'iu');
+const SAY_ALL_RE = new RegExp(SAY_LEAD + SAY_VERB + '\\s+.+\\b(?:everywhere|throughout(?:\\s+the\\s+(?:contract|agreement))?|in\\s+(?:all|every)\\s+(?:the\\s+)?(?:clauses?|sections?)|överallt|i\\s+alla\\s+klausuler)\\b', 'iu');
+function sayEditOf(q){
+  const raw = String(q || '').trim(); if (!raw || raw.length > 600) return null;
+  /* the contract named in the words ("in MK-12", "on MK-12"), taken out so the rest reads as the change */
+  let c = null, miss = null, t = raw;
+  try { const r = typeof caContractOf === 'function' ? caContractOf(raw, { names: false }) : null;
+    if (r && r.c){ c = r.c; const hit = String(r.hit).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      t = raw.replace(new RegExp('(?:(?:^|\\s)(?:in|on|of|for|i|på)\\s+)?' + hit + '\\s*[,:]?', 'iu'), ' ').replace(/\s+/g, ' ').trim(); }
+    else if (r && r.miss) miss = r.miss; } catch (_){}
+  const n = SAY_NUM_RE.exec(t);
+  if (n){
+    const more = (n[3] || '').match(/\d+(?:\.\d+)*/g) || [];
+    return { c, miss, refs: [n[2]].concat(more), many: !!n[1] || more.length > 0, name: '', q: raw };
+  }
+  if (SAY_ALL_RE.test(t)) return { c, miss, refs: [], many: true, name: '', q: raw };
+  const m = SAY_NAME_RE.exec(t);
+  if (m) return { c, miss, refs: [], many: false, name: m[1].trim().toLowerCase(), q: raw };
+  return null;
+}
+/* a clause by its name: the heading that holds every word said ("termination" → "12. Termination"); one, or none */
+function sayClauseByName(c, name){
+  if (!c || !name) return null;
+  let L = []; try { L = typeof negoClauseList === 'function' ? negoClauseList(c) : []; } catch (_){ L = []; }
+  const words = name.split(/[^\p{L}]+/u).filter(w => w.length > 2 && !/^(?:and|och|the|för|for)$/i.test(w));
+  if (!words.length) return null;
+  const head = x => String((x && (x.headingText || (typeof clauseLabel === 'function' ? clauseLabel(x) : ''))) || '').toLowerCase();
+  const hits = L.filter(x => x && x.clauseId && words.every(w => head(x).includes(w)));
+  return hits.length === 1 ? hits[0] : (hits.find(x => head(x).replace(/^[\s\d.()]+/, '').trim() === name) || null);
+}
+function sayContractHere(){
+  /* the contract on Home's paper (as the links line reads it, components.js jamboWayCid), else the one held open */
+  try { const pc = (typeof window.pdOnPaper === 'function' && window.pdOnPaper() && typeof window.pdContract === 'function') ? window.pdContract() : null;
+    if (pc) return pc;
+    const id = typeof window.igHeldAskId === 'function' ? window.igHeldAskId() : null; return id && typeof getContract === 'function' ? getContract(id) : null; } catch (_){ return null; }
+}
+function jamboSayGo(q){
+  const s = sayEditOf(q); if (!s) return false;
+  const say = (k, v, kind) => { if (typeof toast === 'function') toast(_caT(k, v), kind || 'warn'); return true; };
+  if (s.miss && !s.c) return say('say_no_contract', { ref: s.miss });
+  const c = s.c || sayContractHere();
+  if (!c) return say('say_which');
+  /* WHO MUST NOT: a Viewer reads only (the one wall, with its Ask an admin); a signed contract is changed by an
+     amendment; every other wall (read first, held, handed over, a colleague's clause, the desk, a review) is the
+     editor's own door's, said there */
+  if (typeof mayActOn === 'function' && !mayActOn(c)){
+    const W = typeof draftWallSay === 'function' ? draftWallSay() : null;
+    if (typeof toast === 'function') toast(_caT('say_viewer') + (W ? ' ' + W.body : ''), 'warn', W ? { action: { label: W.ask, onClick(){ draftWallSend(); } } } : undefined);
+    return true;
+  }
+  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return say('say_signed', { ref: typeof caRef === 'function' ? caRef(c) : c.id });
+  if (typeof negoMayStart === 'function' && !negoMayStart(c).ok){ if (typeof toast === 'function') toast(negoMayStartLine(c), 'warn'); return true; }
+  if (typeof openRedlineWorkbench !== 'function') return false;
+  if (s.many){ openRedlineWorkbench(c.id, { from: 'say', land: { say: s.q, whole: true } }); return true; }
+  let cl = null;
+  try { cl = s.refs.length ? negoClauseByRef(c, s.refs[0], { init: true }) : sayClauseByName(c, s.name); } catch (_){ cl = null; }
+  if (!cl || !cl.clauseId) return say(s.refs.length ? 'say_no_clause' : 'say_no_name', { ref: s.refs[0] || '', name: s.name });
+  openRedlineWorkbench(c.id, { from: 'say', land: { clauseId: String(cl.clauseId), say: s.q } });
+  return true;
+}
 function jamboPageGo(q){
   /* a drafting sentence opens the one form first (jamboDraftGo) */
   if (jamboDraftGo(q)) return true;
+  /* a sentence that changes a clause opens the editor on it, the change already asked (jamboSayGo) */
+  if (jamboSayGo(q)) return true;
   /* a phrase an admin taught moves like a page's name, free (round 8) */
   const a = jamboPageWordOf(q) || jamboLessonOf(q);
   if (!a){ const r = jamboRefGo(q); if (!r) jamboUnplacedNote(q); return r; }
@@ -3050,10 +3128,12 @@ function caCmdCheckHtml(c, d, K){
   const R = (K && K.res) || {}, rows = Array.isArray(R.rows) ? R.rows : [];
   const met = rows.filter(r => r.status === 'met').length, partly = rows.filter(r => r.status === 'partly').length, missing = rows.filter(r => r.status === 'missing').length;
   const gaps = rows.filter(r => r.status !== 'met' && r.fix);
+  /* a signed contract draws no Redline press (owner, 2 Dec 2026); the reading stands */
+  const frozen = !!(c && typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   const row = (r, i) => `<tr><td><b>${_caE(r.asks)}</b>${r.ref ? `<small>${_caE(r.ref)}</small>` : ''}</td>`
     + `<td>${r.says ? `<q>${_caE(r.says)}</q>` : `<span class="ca-ck-none">${_caE(_caT('ca_ck_says_none'))}</span>`}${r.clause ? `<small>${_caE(_caT('ca_ck_clause', { n: r.clause }))}</small>` : ''}</td>`
     + `<td><span class="ca-cmd-bd is-${CA_CHECK_TONE[r.status] || 'grey'}">${_caE(_caT('ca_ck_st_' + r.status))}</span></td>`
-    + `<td>${r.status !== 'met' && r.fix ? `<button type="button" class="ca-cmd-go" data-ca-ck-red="${i}"${r.clause ? '' : ` disabled title="${_caE(_caT('ca_ck_no_clause'))}"`}>${_caE(_caT('ca_ck_redline'))}</button>` : ''}</td></tr>`;
+    + `<td>${r.status !== 'met' && r.fix && !frozen ? `<button type="button" class="ca-cmd-go" data-ca-ck-red="${i}"${r.clause ? '' : ` disabled title="${_caE(_caT('ca_ck_no_clause'))}"`}>${_caE(_caT('ca_ck_redline'))}</button>` : ''}</td></tr>`;
   const cut = [R.contractCut ? _caT('ca_ck_cut_contract') : '', R.docCut ? _caT('ca_ck_cut_doc') : ''].filter(Boolean).join(' ');
   return `<div class="ca-cmd-turn is-check" data-cid="${_caE(c.id)}" data-doc="${_caE(d.id)}">`
     + `<div class="ca-ck-head">${caCmdCheckRing(met, rows.length)}<div><b>${_caE(_caT('ca_ck_lead', { n: met, of: rows.length, kind: R.kind || _caT('ca_ck_kind') }))}</b>`
@@ -3062,7 +3142,7 @@ function caCmdCheckHtml(c, d, K){
     + `<tbody>${rows.map(row).join('')}</tbody></table></div>`
     + (cut ? `<p class="ca-cmd-more">${_caE(cut)}</p>` : '')
     + `<div class="ca-cmd-bar" data-ca-ck-bar><button type="button" class="ca-cmd-seen" data-ca-ck-show>${_caE(_caT('ca_ck_show'))}</button>`
-    + (gaps.length ? `<button type="button" class="ca-cmd-seen is-ink" data-ca-ck-draft>${_caE(_caT(gaps.length === 1 ? 'ca_ck_draft_1' : 'ca_ck_draft', { n: gaps.length }))}</button>` : '') + `</div>`
+    + (gaps.length && !frozen ? `<button type="button" class="ca-cmd-seen is-ink" data-ca-ck-draft>${_caE(_caT(gaps.length === 1 ? 'ca_ck_draft_1' : 'ca_ck_draft', { n: gaps.length }))}</button>` : '') + `</div>`
     + `<p class="ca-cmd-from">${_caE(_caT('ca_ck_from', { ref: caRef(c), doc: String(d.name || ''), when: K && K.at ? caCmdWhenSaid(K.at) : '' }))} <button type="button" class="ca-cmd-go" data-ca-ck-again>${_caE(_caT('ca_ck_again'))}</button></p></div>`;
 }
 async function caCmdCheck(host, c, d, again){
@@ -4931,7 +5011,7 @@ function caHomeRun(q, a){
 Object.assign(window, { CA_GO_LEAD, CA_AND_JOIN, CA_AND_TAIL, CA_AND_PLACES, CA_AND_WORDS, CA_AND_NARROWS, CA_AND_SAY_MAX, caAndPlaceAt, caNarrowOf, caSayCut, caReadPlaceAnd, caReadGoPlace,
   caRefCanon, caRefNum, CA_FIND_PICKS, CA_FIND_TERMS_MAX, CA_FIND_NOUN, CA_FIND_MANY, CA_FIND_LEAD, CA_FIND_SKIP, caBookIndex, caFindTerms, caContractOf, CA_CONTRACT_ACTS, caContractActOf, CA_CONTRACT_FRAME, CA_CONTRACT_ASKS, CA_CONTRACT_BRING,
   caReadContract, caReadNarrowOnly, caUnderstand, caLeavesFor, caUnderstandSay, caGoNarrowed, caMapNarrow, caNarrowSay, caBriefKept, caBriefOpen, caPickCardHtml, caPickPress, caHomeRun });
-Object.assign(window, { JB_PAGE_PLACES, JB_DRAFT_NOT, jamboDraftAsk, jamboDraftGo, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
+Object.assign(window, { JB_PAGE_PLACES, JB_DRAFT_NOT, jamboDraftAsk, jamboDraftGo, SAY_NUM_RE, SAY_NAME_RE, SAY_ALL_RE, sayEditOf, sayClauseByName, jamboSayGo, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
   caEchoHtml, caPlaceGo, CA_TRAIL_MAX, caPlaceNow, caTrailPush, caTrailSeen, caTrailTop, caTrailLabel, caTrailBack, caBackRowHtml, caHomeFace, caHomeWall, caRoomTab, CA_GO, caGoSay, caGo, caGoRepaint,
   caPlaceRows, caPlaceRun, CA_CARD_WORDS, caIsCardWord, caTakesWords, caHandHome, caAskAnywhere, CA_SL_MAX, CA_SL_TALL, caSlRead, caSlPaint, caSlClose, caSlTake, caGoCardHtml, caGoPress, CA_CHIPS, CA_CHIPS_WALL, CA_CHIP_WALL_WORD, caChipLead });
 /* ANSWER WHERE YOU STAND (the imports trial): published after its definitions */

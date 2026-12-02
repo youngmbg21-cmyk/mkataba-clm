@@ -476,7 +476,8 @@ describe('f304 (8) — round three: the filed pin quotes the change, equal halve
   test('under a question the answer carries no reading list; under an edit it still does', () => {
     assert.match(CE, /read: \[\], asking: true, passage: scope,/);
     /* RE-POINTED 6 Oct 2026: the turn is marked as Copilot's and carries its two plain parts */
-    assert.match(CE, /_ceThread\.push\(\{ who: 'ai', ai: true,\n    text: String\(res\.advice \|\| ''\)\.trim\(\), explain: wording \? \(res\.explain \|\| null\) : null,\n    read,/, 'the edit answer keeps its rows');
+    /* RE-POINTED 2 Dec 2026 (f1393): the turn also says whether it answers a said change (say) */
+    assert.match(CE, /_ceThread\.push\(\{ who: 'ai', ai: true, say: said,\n    text: String\(res\.advice \|\| ''\)\.trim\(\), explain: wording \? \(res\.explain \|\| null\) : null,\n    read,/, 'the edit answer keeps its rows');
   });
 
   test('a card’s Apply on a passage ends typing; the reader’s own replacement keeps it', () => {

@@ -8597,6 +8597,8 @@ function rlLandOn(c, land){
   const numOf = x => { const m = /(\d+(?:\.\d+)*)/.exec(window.clauseLabel ? clauseLabel(x) : ''); return m ? m[1] : ''; };
   for (let n = String(land.num || ''); !cl && n; n = n.includes('.') ? n.slice(0, n.lastIndexOf('.')) : '')
     cl = list.find(x => numOf(x) === n) || null;
+  /* a change said across the contract (land.whole) opens on the first clause, turned to the Whole contract */
+  if (!cl && land.whole) cl = list.find(x => x && x.clauseId) || null;
   if (!cl) return;
   /* THROUGH THE MOUNT'S OWN DOOR (_rlEditorDoor, the one place a press onto
      the editor is decided, f245) — exactly as the Edit clause button goes */
@@ -8608,6 +8610,8 @@ function rlLandOn(c, land){
     /* the clause's points to watch come first, ticked (ceOfferPoints; owner picked "Legora with ticks", 11 Nov 2026) */
     if (Array.isArray(land.points) && land.points.length && window.ceOfferPoints) ceOfferPoints(land.points);
     if (land.ask && window.ceOfferAsk) ceOfferAsk(land.ask, land.quote);
+    /* SAY THE CHANGE (owner's pick L+S, 2 Dec 2026): the sentence typed in a Jambo box is already asked here */
+    if (land.say && window.ceSayRun) setTimeout(() => { try { ceSayRun(land.say, { whole: !!land.whole }); } catch (_){ } }, 0);
     if (land.question) setTimeout(() => {
       const box = document.getElementById('ce-ask'); if (!box) return;
       box.value = land.question;
@@ -8615,6 +8619,8 @@ function rlLandOn(c, land){
     }, 0);
     return;
   }
+  /* too narrow for the editor: the said change is not dropped in silence */
+  if (land.say && window.toast) toast(i18t('say_narrow'), 'warn');
   rlJumpToClause(cl.clauseId);
 }
 /* ============================================================
@@ -19755,7 +19761,8 @@ function rlPaperSelOffer(ctx){
     && window.rlEditorTakesIt && rlEditorTakesIt(side, opts || {}));
   const single = !!(clauseId && takes);
   if (!theirs) acts.push({ id: 'ask', label: i18t('ng_sel_ask') });
-  if (!theirs && single) acts.push({ id: 'edit', label: i18t('ng_sel_edit') });
+  /* a signed contract offers no Edit (owner, 2 Dec 2026: no links to editing once signed); Ask only reads */
+  if (!theirs && single && !(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c))) acts.push({ id: 'edit', label: i18t('ng_sel_edit') });
   const cqId = ctx.commentClauseId || clauseId || null;
   /* LIVE NOTES A: our seat's Comment is "Add a note" with its rooms; their seat keeps Comment */
   if (cqId && notesMayWrite(c, opts || {})){

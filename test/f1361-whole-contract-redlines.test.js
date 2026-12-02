@@ -117,7 +117,8 @@ describe('f1361 whole-contract redlines', () => {
     assert.match(src, /const ceSide = \(\) =>/, 'the seat is the editor\'s own');
     assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, ''), /negoDeleteClause\(/, 'a whole clause is never removed from here (its own door)');
     assert.match(src, /function ceWholeMayChange\(\)\{\s*if \(!_ceC \|\| ceNoAi\(\) \|\| ceSide\(\) !== 'owner'\) return false;/, 'their seat drafts nothing');
-    assert.match(src, /if \(whole && !opts\.asking && ceWholeIsChange\(q\) && ceWholeMayChange\(\)\) return ceWholeChange\(q, opts\);/, 'only a change, only for who may');
+    /* RE-POINTED 2 Dec 2026 (f1393, say the change): a said change across the contract lets its own state go here */
+    assert.match(src, /if \(whole && !opts\.asking && ceWholeIsChange\(q\) && ceWholeMayChange\(\)\)\{ if \(opts\.say\) _ceSay = null; return ceWholeChange\(q, opts\); \}/, 'only a change, only for who may');
   });
 
   test('(5) the server reads it as redlines and writes no new clause; every word in both books', () => {
