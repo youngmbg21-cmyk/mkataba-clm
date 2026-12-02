@@ -1076,9 +1076,19 @@ function openNewAgreement(o){
   /* THE ASK BOX AND ITS TWO TABS (the Legora way): the words as said, editable; the
      arrow (or Enter) reads them again, still without AI (naReask); the tabs are
      whose paper it is */
+  /* FROM A REQUEST (target process, 2 Dec 2026: "New agreement gets a From a request picker at the top"): the open
+     requests this reader may draft, one press away; choosing one is Start the draft on it (intakeDraft) — its words in
+     the box and the form, linked to it. Not drawn when the sheet came from a request, nor when none waits. */
+  const naFromReqHtml=()=>{
+    if(o.fromRequest||typeof intakeDraftable!=='function') return '';
+    const L=intakeDraftable(); if(!L.length) return '';
+    return `<label class="na-fromreq" style="display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-meta);color:var(--color-neutral-600)">${esc(i18t('na_from_req'))}
+      <select id="na-fromreq" aria-label="${esc(i18t('na_from_req'))}"><option value="">${esc(i18tn('na_from_req_pick', L.length, { n:L.length }))}</option>${
+        L.map(r=>`<option value="${esc(r.id)}">${esc([r.title||r.id, r.by&&r.by.name].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>`;
+  };
   const naAskHtml=()=>`<section class="na-field na-ask" id="na-words">
       <div class="na-ask-top"><div class="na-ptabs" role="tablist" aria-label="${esc(i18t('na_ptabs'))}">${['ours','theirs'].map(k=>
-        `<button type="button" role="tab" class="na-ptab" data-na-paper="${k}" aria-selected="${paper===k}">${esc(i18t('na_tab_'+k))}</button>`).join('')}${naNewPaperDoorHtml()}</div>
+        `<button type="button" role="tab" class="na-ptab" data-na-paper="${k}" aria-selected="${paper===k}">${esc(i18t('na_tab_'+k))}</button>`).join('')}${naNewPaperDoorHtml()}</div>${naFromReqHtml()}
         ${''/* ONE PRESS (owner's pick "The Legora + Stripe way", 28 Nov 2026): the green "Let Jambo fill the form" left; the
              arrow or Enter matches the words at once, then Jambo fills what is still missing (naJamboFill) */}</div>
       <div class="na-askbox"><textarea id="dr-say" class="na-say" rows="1" maxlength="${(typeof DRAFT_SENTENCE_MAX==='number')?DRAFT_SENTENCE_MAX:2000}" placeholder="${esc(i18t('na_say_ph'))}" autocomplete="off" aria-label="${esc(i18t('na_say_ph'))}">${esc(asked)}</textarea>
@@ -1869,6 +1879,8 @@ function openNewAgreement(o){
     if(typeof pdDropTake==='function') pdDropTake(f, { folder:streamPicked, counterparty:who });
     else if(typeof uploadFromDrop==='function') uploadFromDrop(f, { folder:streamPicked, counterparty:who }); });
   document.getElementById('na-skip')?.addEventListener('click', goCreate(()=>api.skip()));
+  document.getElementById('na-fromreq')?.addEventListener('change',e=>{ const id=e.target.value; if(!id||typeof intakeDraft!=='function') return;
+    closeModal(); setTimeout(()=>intakeDraft(id),0); });
   root.querySelector('#wz-pick')?.addEventListener('click',e=>{
     const tb=e.target.closest('[data-na-tab]'); if(!tb||!root.contains(tb)) return;
     tab=tb.getAttribute('data-na-tab'); paintLists(); light();

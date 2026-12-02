@@ -35,7 +35,8 @@ test('f1133 (2) the same holder saved again keeps the stamp; handing on stamps a
   const first = (await get(req.id)).takenAt;
   const again = await W.admin.json('/api/intake/' + req.id, { method: 'PATCH', body: { status: 'open', assignee: me.id } });
   assert.equal(again.request.takenAt, first, 'the same holder, the same moment');
-  const other = ((await W.admin.json('/api/bootstrap')).users || []).find(u => u && u.id !== me.id && u.role !== 'viewer');
+  /* RE-POINTED 2 Dec 2026 (owner, item 18, f1402): never the person who asked — they do not hold their own request */
+  const other = ((await W.admin.json('/api/bootstrap')).users || []).find(u => u && u.id !== me.id && u.role !== 'viewer' && u.id !== (req.by && req.by.id));
   assert.ok(other, 'a colleague who edits');
   await new Promise(r => setTimeout(r, 15));
   const on = await W.admin.json('/api/intake/' + req.id, { method: 'PATCH', body: { status: 'open', assignee: other.id } });

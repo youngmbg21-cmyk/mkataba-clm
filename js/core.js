@@ -5172,6 +5172,9 @@ function contractReadiness(c){
   /* WORDING THAT CONTRADICTS ITSELF (user testing, 2 Dec 2026: "Before publishing or sending, check for contradictions,
      duplicate topics, unclear dispute wording"): each finding a line worth knowing, never a block (clashcheck.js) */
   try{ if(typeof wordingClashesOfContract==='function') wordingClashesOfContract(c).forEach(f=>add('warn','clash',clashSay(f))); }catch(_){ /* nothing read, nothing said */ }
+  /* THE PERSON WHO ASKED CONFIRMS FIRST (owner's pick, 2 Dec 2026: "Hold, with send anyway"): a contract drafted for a
+     colleague's request holds until they said Looks right (intakeSendHold); the tick lets it through */
+  try{ const h=(typeof intakeSendHold==='function')?intakeSendHold(c):''; if(h) add('block','requester',h); }catch(_){ /* no request, no hold */ }
   /* ---- AN EMPTY BOX IN OUR OWN PAPER HOLDS, LIKE A [NAME] DOES (Young's go,
      23 Sep 2026) ----
      From the recommendation the owner approved: *"Empty boxes in our own paper: flag them at the first send, using the
