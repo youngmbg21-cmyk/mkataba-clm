@@ -19491,6 +19491,7 @@ function rlInlineGiveBack(k){
 function rlInlineEnd(restore){
   const st = _rlInline; _rlInline = null;
   if (!st) return;
+  try{ if (window.spellUnderlineClear) spellUnderlineClear(); }catch(_){}
   try{
     if (st.typed && st.ctx.side !== 'counterparty' && window.clauseLockRelease && clauseLockRelease(st.ctx.c, st.seed.clauseId) && window.clauseLockSave)
       clauseLockSave(st.ctx.c, { clauseId: st.seed.clauseId, release: true });
@@ -19499,6 +19500,7 @@ function rlInlineEnd(restore){
     st.saved.forEach(n => st.box.before(n));
     st.box.remove();
     if (st.acts) st.acts.remove();
+    const sp = st.section.querySelector('.rl-inline-spell'); if (sp) sp.remove();
     st.section.classList.remove('rl-inline-typing');
   }
 }
@@ -19508,6 +19510,7 @@ function rlInlineClick(ev, host){
   const t = ev.target;
   if (!t || !t.closest) return;
   if (t.closest('.rl-inline-acts')){ rlInlineAct(ev, t); return; }
+  if (t.closest('.rl-inline-spell')){ rlInlineSpellPress(ev, t); return; }
   if (_rlInline && _rlInline.box.contains(t)) return;           /* typing: the browser places the caret */
   /* NOT INSIDE THE CLAUSE EDITOR: it is its own typing surface, drawn over
      this page; a press there is the editor's, never this box's. */
@@ -19565,7 +19568,7 @@ function rlInlineOpen(host, section, ev, changeId){
   box.className = 'nego-body rl-inline-box';
   box.setAttribute('contenteditable', 'true');
   box.setAttribute('role', 'textbox');
-  box.setAttribute('spellcheck', 'true');
+  box.setAttribute('spellcheck', window.spellUnderlineSoon ? 'false' : 'true');   /* HaTi's own underline, not the browser's */
   box.setAttribute('data-nego-editor', 'inline');
   box.setAttribute('aria-label', i18t('ng_inline_aria'));
   const draft = window.sanitizeRich ? sanitizeRich(seed.text || '') : String(seed.text || '');
@@ -19615,9 +19618,47 @@ function rlInlineTyped(){
     st.keptAt = Date.now();
     try{ if (window.clauseLockKeep && clauseLockKeep(ctx.c, st.seed.clauseId) && window.clauseLockSave) clauseLockSave(ctx.c, { clauseId: st.seed.clauseId }); }catch(_){}
   }
+  if (st.spell) rlInlineSpellPaint();
+  /* HaTi's red underline while typing, the very words the Save will list (spellUnderline), as on the clause page */
+  if (typeof window.spellUnderlineSoon === 'function'){
+    try{ spellUnderlineSoon([st.box], rlInlineSpellBefore(st), () => rlInlineSpellPlain(rlInlineHtml(st.box)), ctx.c); }catch(_){}
+  }
   clearTimeout(_rlInlineTimer);
   _rlInlineTimer = setTimeout(() => { if (_rlInline === st && st.box.isConnected) try{ ceMarksPaintBox(st.box, st.paint || st.seed); }catch(_){} },
     window.CE_MARKS_MS || 300);
+}
+function rlInlineSpellPlain(h){ return window.spellPlain ? spellPlain(h) : String(h || '').replace(/<[^>]*>/g, ' '); }
+/* the words already there before this clause was opened: never listed */
+function rlInlineSpellBefore(st){
+  return [rlInlineSpellPlain(st.start), rlInlineSpellPlain(st.seed.text), st.seed.on ? rlInlineSpellPlain(st.seed.on.newText) : ''].join('\n');
+}
+/* the spell list, drawn by the one builder (spellListHtml) under the clause's buttons; it goes the moment the words move */
+function rlInlineSpellPaint(){
+  const st = _rlInline; if (!st || !st.acts) return;
+  if (st.spell && st.spell.length && st.spellFor !== rlInlineHtml(st.box)){ st.spell = null; st.spellFor = null; }
+  let slot = st.section.querySelector('.rl-inline-spell');
+  const list = (st.spell && st.spell.length && window.spellListHtml) ? spellListHtml(st.spell) : '';
+  if (!list){ if (slot) slot.remove(); }
+  else {
+    if (window.spellEnsureStyle) spellEnsureStyle();
+    if (!slot){ slot = document.createElement('div'); slot.className = 'rl-inline-spell'; st.box.after(slot); }
+    slot.innerHTML = list;
+  }
+  const save = st.acts.querySelector('[data-rl-inline="save"]');
+  if (save) save.textContent = i18t(list ? 'spl_save_as_written' : 'ce_save_to');
+}
+function rlInlineSpellPress(ev, t){
+  const st = _rlInline; if (!st) return;
+  const fix = t.closest('[data-sp-fix]'), leave = t.closest('[data-sp-leave]');
+  if (!fix && !leave) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const word = (fix || leave).getAttribute(fix ? 'data-sp-fix' : 'data-sp-leave');
+  if (fix && window.spellFixNode) spellFixNode(st.box, word, fix.getAttribute('data-sp-to'));
+  else if (leave && window.spellLeave) spellLeave(word);
+  st.spell = (st.spell || []).filter(x => String(x.word).toLowerCase() !== String(word).toLowerCase());
+  st.spellFor = st.spell.length ? rlInlineHtml(st.box) : null;
+  try{ ceMarksPaintBox(st.box, st.paint || st.seed); }catch(_){}
+  rlInlineSpellPaint();
 }
 function rlInlineAct(ev, t){
   const b = t.closest('[data-rl-inline]');
@@ -19634,6 +19675,17 @@ async function rlInlineSave(){
   const html = rlInlineHtml(st.box);
   if (html === st.start){ rlInlineEnd(true); return null; }
   if (typeof window.negoEditClause !== 'function') return null;
+  /* HaTi'S OWN SPELL CHECK AT SAVE, ON THE PAPER TOO (both seats; 28 Sep 2026's "Mirror" pick, kept when the other side
+     moved onto the paper on 2 Dec 2026): the first Save lists the misspelt NEW words beside it, Save then reads
+     "Save as written", and a second press files as written (rlInlineSpell) */
+  if (st.spellFor !== html && typeof window.spellSuspects === 'function' && typeof window.spellState === 'function'){
+    const s0 = spellState();
+    if (s0 === 'idle' || s0 === 'loading'){ _rlInlineBusy = true; try{ await spellLoad(); }catch(_){} _rlInlineBusy = false; if (_rlInline !== st) return null; }
+    if (spellState() === 'ready'){
+      const sus = spellSuspects(rlInlineSpellBefore(st), rlInlineSpellPlain(html), c);
+      if (sus && sus.length){ st.spell = sus; st.spellFor = html; rlInlineSpellPaint(); return null; }
+    }
+  }
   _rlInlineBusy = true;
   const fo = { side: ctx.side, author: o.by || undefined, note: i18t('ng_inline_note') };
   if (st.seed.on) fo.onTop = st.seed.on.id;
@@ -23987,7 +24039,7 @@ function redlineSyncProxies(host){
   });
 }
 
-if (typeof window !== 'undefined') Object.assign(window, { rlInlineHold, rlInlineGiveBack, rlInlineOpen, rlInlineOpenClause, RL_ZOOM_BASE, rlWithEditorDoor, rlHeadNumHtml, rlLinkedIs, rlLinkForget, rlOnePressOf, rlOnePressCounter, rlFigureSwap, rlNumWords });
+if (typeof window !== 'undefined') Object.assign(window, { rlInlineHold, rlInlineSave, rlInlineSpellPaint, rlInlineGiveBack, rlInlineOpen, rlInlineOpenClause, RL_ZOOM_BASE, rlWithEditorDoor, rlHeadNumHtml, rlLinkedIs, rlLinkForget, rlOnePressOf, rlOnePressCounter, rlFigureSwap, rlNumWords });
 if (typeof window !== 'undefined') Object.assign(window, { RL_PLAIN_FIG, rlPlainFigs, rlPlainFigureOf, rlPlainReasonOf, rlAskColleague });
 if (typeof window !== 'undefined') Object.assign(window, { negoAfterPaint, negoTurnBannerHtml, rlSignNamesPaint, rlLiveHere, rlLiveRepaint, rlStartLivePoll, rlHomeTakesIt, rlReviewDoor, rlReviewDoorState, rlLandWhenReady, RL_LAND_TRIES, RL_LAND_MS, paperZcFit, rlCameFrom, rlCameFromSet, rlBackToClauses, rlLandOn, rlRoundPrepLineHtml, rlUnsentList, rlAddClauseBtnHtml, rlAddClause, rlEditClauseBtnHtml, rlClauseInView, rlEditClausePress,
   rlInlineClick, rlInlineSave, rlInlineDirty, rlInlineOn, rlInlineEnd,

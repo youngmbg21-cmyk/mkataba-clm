@@ -212,3 +212,41 @@ describe('f1392 — beta run 4 · the "I\'m new" welcome is never folded', () =>
     assert.match(strip(R('js/teach.js')), /turn\.ask \? \{ teachHello: true \}/, 'and the instructor\'s own push');
   });
 });
+
+describe('f1392 — "where do I …" names a place: the place answers, lit, before a chapter', () => {
+  test('where do I change my language? is the Language row, not a Handbook chapter; a where with no place stays the chapter\'s', () => {
+    const user = { id: 'u_test', name: 'Test User', role: 'admin', email: 't@x.co' };
+    const w = buildWorld({ intelView: true, registerView: true, user }).win;
+    w.state = { contracts: [], settings: {}, view: 'dashboard' };
+    w.currentUser = () => user; w.isAdmin = () => true;
+    for (const f of ['vendor/minisearch-7.2.0.umd.js', 'js/views/homeboard.js', 'js/copilotacts.js', 'js/jambomap.js', 'js/draft.js', 'js/navmap.js', 'js/handbook.js']) w.eval(R(f));
+    assert.equal(w.teachGuideOf('where do I change my language?'), null, 'the instructor lets go');
+    assert.deepEqual(JSON.parse(JSON.stringify(w.navRead('where do I change my language?').nav)), { k: 'you', key: 'lang' }, 'and the reader lands on the row');
+    assert.ok(w.teachGuideOf('where do I find the approvals?'), 'a where with no place of its own still opens its chapter');
+  });
+});
+
+describe('f1392 — the spell check at Save, on the paper too', () => {
+  test('a first Save lists the misspelt new words and files nothing; a suggestion goes in; Save as written files', async () => {
+    const v = theirPage();
+    v.win.spellLoadFrom(R('vendor/en-words-1.txt'));
+    const filed = []; const real = v.win.negoEditClause;
+    v.win.negoEditClause = async (...a) => { filed.push(a); return { id: 'CHG-9' }; };
+    const ids = clauseIds(v);
+    v.$('#pt-nego')._rlOpenEditor(ids[ids.length - 1]);
+    const box = v.$('.rl-inline-box');
+    box.textContent = 'Liability is capped at twelve months of fees. Any disputte goes to arbitraton.';
+    box.dispatchEvent(new v.win.Event('input', { bubbles: true }));
+    await v.win.rlInlineSave();
+    assert.equal(filed.length, 0, 'nothing filed on the first press');
+    const words = v.$$('.rl-inline-spell .sp-w').map(x => x.textContent);
+    assert.deepEqual(words, ['disputte', 'arbitraton'], 'both slips, and only those');
+    assert.equal(v.$('[data-rl-inline="save"]').textContent, 'Save as written');
+    v.$('.rl-inline-spell [data-sp-fix="disputte"]').dispatchEvent(new v.win.Event('click', { bubbles: true }));
+    assert.match(box.textContent, /Any dispute goes/, 'the suggestion went into the wording');
+    assert.equal(v.$$('.rl-inline-spell .sp-w').length, 1, 'and left the list');
+    await v.win.rlInlineSave();
+    assert.equal(filed.length, 1, 'Save as written files');
+    v.win.negoEditClause = real;
+  });
+});

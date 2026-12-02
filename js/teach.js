@@ -463,6 +463,17 @@ function teachGuideOf(q){
      (reviewer, 2 Dec 2026) */
   if (/^\s*(?:please\s+|can you\s+|could you\s+|would you\s+|kan du\s+)?(?:where|var)\b/i.test(raw)
     && /\b(?:of|for|in|on) (?:the |our |their |my )?[A-Z0-9]|\b(?:agreement|deal|contract|lease|nda|avtal(?:et)?)\b|\b[A-Z]{2,4}-\w*\d/.test(rest)) return null;
+  /* "where do I change my language?" names a PLACE the navigation reader already knows (a Settings row, a page): the
+     reader lands on it, lit, which is more than a chapter (jambo-map-verify 1b, 2 Dec 2026) */
+  if (/^\s*(?:please\s+|can you\s+|could you\s+|would you\s+|kan du\s+)?(?:where|var)\b/i.test(raw) && typeof navNorm === 'function'){
+    try {
+      const t = navNorm(raw);
+      for (const f of ['navReadPage', 'navReadPlace', 'navReadSettings', 'navReadStTitle']){
+        const r = typeof window !== 'undefined' && typeof window[f] === 'function' ? window[f](raw, t) : null;
+        if (r && r.kind === 'go') return null;
+      }
+    } catch (_){ /* the reader stays silent: the chapter answers */ }
+  }
   if (typeof hbkFind !== 'function') return null;
   const lang = _thLang(), other = lang === 'sv' ? 'en' : 'sv';
   const hit = hbkFind(rest, lang) || hbkFind(raw, lang) || hbkFind(rest, other) || hbkFind(raw, other);
