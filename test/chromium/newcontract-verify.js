@@ -63,7 +63,7 @@ const pastFirstWords = async page => {
   const vid = (vers.versions && vers.versions[0] && vers.versions[0].id) || vers.template.latestVersionId;
   await W.admin.json(`/api/templates/${tid}/versions/${vid}`, { method: 'PUT', body: {
     blocks: [{ orderIndex: 0, blockType: 'heading', content: '1. Services' },
-             { orderIndex: 1, blockType: 'fixed_text', content: '<p>The Supplier shall supply.</p>' }],
+             { orderIndex: 1, blockType: 'fixed_text', content: '<p>The Supplier shall supply.</p>' }, { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: a place to sign */],
     fields: [] } });
   await W.admin.json(`/api/templates/${tid}/versions/${vid}/publish`, { method: 'POST', body: {} });
 

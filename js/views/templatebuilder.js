@@ -2995,9 +2995,37 @@ function tbCompanyToBlank(name) {
   const n = String(name || ''); if (!n || !_tb) return 0;
   const re = new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
   let hits = 0;
-  _tb.blocks.forEach(b => { const was = String(b.content || ''); const now = was.replace(re, () => { hits++; return '{{counterparty}}'; }); if (now !== was) b.content = now; });
+  /* A HEADING TAKES THE WORD, NEVER THE MARKER (brief 2 Dec 2026, bug 13: "Make it a blank in a heading shows raw code:
+     {{counterparty}} Responsibility"): a heading is printed as it is written, so it names the other company by the word
+     "Counterparty"; the wording under it takes the blank */
+  _tb.blocks.forEach(b => { const was = String(b.content || '');
+    const now = was.replace(re, () => { hits++; return b.blockType === 'heading' ? i18t('tb_cp_word') : '{{counterparty}}'; }); if (now !== was) b.content = now; });
   if (hits) { tbMarkersAdopt(); tbTouch(); }
   return hits;
+}
+/* "USE THE DEFINED NAME EVERYWHERE" (brief 2 Dec 2026, bug 17: "the library payment clause says the Buyer in templates
+   that use Customer"): each party word the paper never defined is mapped to the ONE defined name on the same side of the
+   money (TPL_PAYER_RE / TPL_PAYEE_RE) — a word with no such single name is left for a person; returns the map */
+function tbNamesMap(f) {
+  const defined = (f && f.defined) || [], used = (f && f.used) || [], out = {};
+  const side = w => (window.TPL_PAYER_RE && window.TPL_PAYER_RE.test(w)) ? 'payer' : (window.TPL_PAYEE_RE && window.TPL_PAYEE_RE.test(w)) ? 'payee' : '';
+  used.forEach(w => { const s = side(w); if (!s) return; const same = defined.filter(d => side(d) === s); if (same.length === 1) out[w] = same[0]; });
+  return out;
+}
+function tbNamesUseDefined(f) {
+  const map = tbNamesMap(f); let hits = 0;
+  Object.entries(map).forEach(([w, d]) => {
+    const re = new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g');
+    _tb.blocks.forEach(b => { const was = String(b.content || ''); const now = was.replace(re, () => { hits++; return d; }); if (now !== was) b.content = now; });
+  });
+  if (hits) tbTouch();
+  return hits;
+}
+/* the fix's words when the names finding has one: Use “Customer” everywhere */
+function tbNamesFixWords(it) {
+  if (!it || it.kind !== 'clash' || !it.f || it.f.kind !== 'names') return null;
+  const m = tbNamesMap(it.f), names = [...new Set(Object.values(m))];
+  return names.length ? { name: names.join('” / “') } : null;
 }
 function tbOpenItems() {
   if (!_tb) return [];
@@ -3022,10 +3050,36 @@ function tbOpenItems() {
   }
   /* WORDING THAT CONTRADICTS ITSELF (user testing, 2 Dec 2026): each finding a line, its section one press away */
   tbClashes().forEach(f => out.push({ kind: 'clash', tone: 'amb', f, k: f.k }));
+  /* A TITLE AND A PLACE TO SIGN, SAID BEFORE PUBLISHING (brief 2 Dec 2026, bug 14: "the warning appears only after
+     publishing"): no signature block BLOCKS (owner, 2 Dec 2026: "Block it"), with Add signature block in its row; no
+     title at the top is said, with Add the title */
+  if (!_tb.blocks.some(b => b.blockType === 'signature_block') && !_tb.fields.some(f => f.fieldType === 'signature_name_title'))
+    out.unshift({ kind: 'sig', tone: 'red', blocks: true });
+  if (!tbHasTitle()) out.unshift({ kind: 'title', tone: 'amb' });
   return out;
 }
+/* the paper's title is its first heading (templateFormDocHtml prints it as the h1): a title only when it reads as one —
+   the template's own name, or the words an agreement is called by — never a clause heading such as "Parties" */
+const TB_TITLE_RE = /\b(agreement|contract|terms|memorandum|deed|lease|licen[cs]e|addendum|amendment|order|policy|undertaking|letter|avtal|kontrakt|villkor|överenskommelse)\b/i;
+function tbHasTitle() {
+  const first = (_tb.blocks || []).find(b => b.blockType !== 'branding'); if (!first || first.blockType !== 'heading') return false;
+  const t = String(tbRich(first) ? tbRichInner(first.content) : first.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const name = String((_tb.template && _tb.template.name) || '').trim().toLowerCase();
+  return !!t && (TB_TITLE_RE.test(t) || (name && t.toLowerCase() === name));
+}
+/* the two fixes: the title goes on top (the template's name), the signature block at the end */
+function tbFixTitle() {
+  const name = String((_tb.template && _tb.template.name) || '').trim() || i18t('tb_untitled');
+  const b = { blockType: 'heading', content: name, _k: ++_tb.seq };
+  const at = _tb.blocks.findIndex(x => x.blockType !== 'branding');
+  _tb.blocks.splice(at < 0 ? _tb.blocks.length : at, 0, b);
+  tbTouch(); tbPaint();
+}
+function tbFixSig() { tbAddBlock('signature_block'); tbPaint(); }
 const TB_PQ_NAMED = 3;   /* missing clauses named in the row before "…" — the rest are on the Playbook tab */
 function tbOpenItemLine(it) {
+  if (it.kind === 'sig') return i18t('tb_pq_sig');
+  if (it.kind === 'title') return i18t('tb_pq_title_missing');
   if (it.kind === 'stream') return i18t('tb_pq_stream');
   if (it.kind === 'empty') return it.n === 1 ? i18t('tb_pq_empty_one', { head: it.head || i18t('tb_untitled') }) : i18t('tb_pq_empty_other', { n: it.n, head: it.head || i18t('tb_untitled') });
   if (it.kind === 'cands') return i18tn('tb_pq_cands', it.n, { n: it.n });
@@ -3043,8 +3097,8 @@ function tbOpenItemLine(it) {
 function tbPubLines(items) {
   const h = tbHeadFacts(), secs = tbSections(), cov = tbCoverage();
   const line = (tone, words, act) => `<div class="tb-del-l"><i style="background:var(--st-${tone}-dot)"></i><span>${esc(words)}</span>${act || ''}</div>`;
-  const out = items.map((it, i) => line(it.tone === 'gry' ? 'gray' : 'amber', tbOpenItemLine(it),
-    `<span class="sp"></span><button type="button" class="ui-link tb-pq-go" data-tb-pq="${i}">${esc(i18t(it.kind === 'stream' ? 'tb_pq_choose' : (it.kind === 'clash' && it.f.kind === 'company') ? 'tb_pq_blank_it' : 'tb_pq_show'))}</button>`));
+  const out = items.map((it, i) => line(it.tone === 'gry' ? 'gray' : it.tone === 'red' ? 'ruby' : 'amber', tbOpenItemLine(it),
+    `<span class="sp"></span><button type="button" class="ui-link tb-pq-go" data-tb-pq="${i}">${esc(tbNamesFixWords(it) ? i18t('tb_pq_use_names', tbNamesFixWords(it)) : i18t(it.kind === 'sig' ? 'tb_pq_add_sig' : it.kind === 'title' ? 'tb_pq_add_title' : it.kind === 'stream' ? 'tb_pq_choose' : (it.kind === 'clash' && it.f.kind === 'company') ? 'tb_pq_blank_it' : 'tb_pq_show'))}</button>`));
   const has = k => items.some(it => it.kind === k);
   if (!has('stream') && h.streamName) out.push(line('green', i18t('tb_pq_ok_stream', { name: h.streamName })));
   if (!has('empty') && secs.length) out.push(line('green', i18t('tb_pq_ok_written')));
@@ -3068,7 +3122,9 @@ function tbPubOpts(step, st) {
   const steps = { names: tbPubNames(), at: step };
   if (step === 1) return { id: 'tb-pub', steps, title: i18t('tb_pq_title', { name: st.name, n: _tb.versionNumber }),
     sub: st.items.length ? i18tn('tb_pq_lead', st.items.length, { n: st.items.length }) : i18t('tb_pq_lead_none'),
-    html: tbPubRefusedHtml(st.refused) + tbPubLines(st.items), primary: { label: st.items.length ? i18t('tb_pq_go') : i18t('of_next'), attr: 'id="tb-pq-go"' },
+    /* a check that BLOCKS (no signature block) leaves Publish anyway grey with its reason (bug 14, "Block it") */
+    html: tbPubRefusedHtml(st.refused) + tbPubLines(st.items), primary: { label: st.items.length ? i18t('tb_pq_go') : i18t('of_next'),
+      attr: st.items.some(x => x.blocks) ? `id="tb-pq-go" disabled aria-disabled="true" title="${esc(i18t('tb_pq_sig_blocks'))}"` : 'id="tb-pq-go"' },
     cancelAttr: 'id="tb-pq-keep"', cancelLabel: i18t('tb_pq_keep') };
   if (step === 2) {
     const has = !!(st.org && st.org.designId), v = _tb.versionNumber;
@@ -4025,12 +4081,17 @@ function tbPubWire(step, x = {}) {
   if (step === 1 && st) {
     document.querySelectorAll('#tb-pub [data-tb-pq]').forEach(b => b.addEventListener('click', e => {
       e.preventDefault();
-      const it = st.items[Number(b.getAttribute('data-tb-pq'))]; closeModal(); if (!it) return;
+      const it = st.items[Number(b.getAttribute('data-tb-pq'))];
+      /* fixed IN the check, which reads itself again (bug 14): the title on top, the signature block at the end */
+      if (it && (it.kind === 'sig' || it.kind === 'title')) { if (it.kind === 'sig') tbFixSig(); else tbFixTitle();
+        lgpRepaint(tbPubOpts(1, Object.assign(st, { items: tbOpenItems() }))); tbPubWire(1); return; }
+      closeModal(); if (!it) return;
       if (it.kind === 'stream') tbMetaOpen('stream');
       else if (it.kind === 'empty' || it.kind === 'dev') tbFocus(it.k, { scroll: true });
       else if (it.kind === 'cands' || it.kind === 'blanks') tbSetTab('blanks');
       else if (it.kind === 'missing') tbSetTab('playbook');
       else if (it.kind === 'clash' && it.f.kind === 'company') { const n = tbCompanyToBlank(it.f.name); tbPaint(); toast(i18tn('tb_pq_blanked', n, { n, name: it.f.name }), 'ok'); }
+      else if (it.kind === 'clash' && it.f.kind === 'names' && tbNamesFixWords(it)) { const n = tbNamesUseDefined(it.f); tbPaint(); toast(i18tn('tb_pq_named', n, { n }), 'ok'); }
       else if (it.kind === 'clash' && it.k != null) tbFocus(it.k, { scroll: true });
     }));
     document.querySelectorAll('#tb-pub [data-tb-pq-refused]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); closeModal(); tbSetTab('blanks'); }));

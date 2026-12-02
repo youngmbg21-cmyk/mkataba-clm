@@ -176,7 +176,7 @@ const check = (name, ok, detail) => {
     const tv = tdet.versions[0].id;
     await W.admin.json(`/api/templates/${tid}/versions/${tv}`, { method: 'PUT', body: {
       blocks: [{ orderIndex: 0, blockType: 'heading', content: 'Warehousing Logistics Agreement' },
-        { orderIndex: 1, blockType: 'fixed_text', content: 'Made between {{org_name}} and {{provider}}.' }],
+        { orderIndex: 1, blockType: 'fixed_text', content: 'Made between {{org_name}} and {{provider}}.' }, { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: a place to sign */],
       fields: [{ fieldKey: 'org_name', label: 'Our company', fieldType: 'short_text', defaultValue: '{{org.company_name}}' },
         { fieldKey: 'provider', label: 'Provider name', fieldType: 'short_text' }] } });
     await W.admin.json(`/api/templates/${tid}/versions/${tv}/publish`, { method: 'POST', body: { changeNote: 'v1' } });

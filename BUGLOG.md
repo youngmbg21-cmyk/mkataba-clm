@@ -24559,3 +24559,11 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (bug 4, at the root, every sheet): a sheet that marked its Cancel `data-dlg-cancel` without wiring it by its own id lost the one close (`data-lgp-close`) — Send the draft to … to check, Jambo reads first, the no-fit ways and three more; Cancel now always closes (`lgpCancelAttr`), Escape already did.
 - Fixed (bug 5, everywhere a date is picked): HaTi's own date picker takes a date typed the way people write one (box on top, the one reader `tplDateRead`, a bad one said); the paper's Fill box was fixed in MK-520.
 - Fixed (bug 7): the Template details stream "took three tries" — its list covered Save, so the press chose a row; the list now ends above the foot row (round D, bug 20).
+
+## 2 Dec 2026 — Request to contract, Step 2 round F (f1409)
+- Fixed (bug 14, owner: "Block it"): a missing title and signature block were said only after publishing; the Builder's check says both first, each fixed in the check (Add the title · Add signature block, `tbFixTitle`/`tbFixSig`); no signature block now BLOCKS — Publish anyway grey with its reason, and the server refuses it (the old warning is a refusal).
+- Built (bug 17): a party word the paper never defined, with ONE defined name on the same side of the money, gets "Use “Customer” everywhere" (`tbNamesMap`, `tbNamesUseDefined`); two possible names are left to a person.
+- Fixed (bug 13): Make it a blank put the raw {{counterparty}} into a heading; a heading now takes the word Counterparty.
+- Built (Part C 3): an annex the wording names but the paper lacks is said, in the Builder's check and the Send screen's checks (`wordingClashes` kind `annex`).
+- Re-pointed (the ruling turns them red): the sample templates of f104, f404, f591, f594, f696, f909, f376 (5) and nine browser checks now carry a signature block.
+- Left as it is: the paper's blanks keep the paper's order when filled (owner, 28 Nov 2026); the Details form is already grouped by topic. Playbook defaults pre-filled into blanks are NOT built: HaTi's playbook holds positions (wording), not values for blanks, and a value is never guessed.

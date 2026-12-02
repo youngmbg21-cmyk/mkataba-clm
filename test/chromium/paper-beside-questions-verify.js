@@ -298,8 +298,7 @@ const check = (name, pass, detail) => {
       { orderIndex: 0, blockType: 'heading', content: 'Warehousing Logistics Agreement' },
       { orderIndex: 1, blockType: 'fixed_text', content: 'This agreement is made between {{org_name}} (the "Client") and {{provider}} (the "Provider") for warehousing and distribution services.' },
       { orderIndex: 2, blockType: 'heading', content: '1. Services' },
-      { orderIndex: 3, blockType: 'fixed_text', content: 'The Provider shall provide inbound receipt, storage, pick and pack, and outbound dispatch.' },
-    ],
+      { orderIndex: 3, blockType: 'fixed_text', content: 'The Provider shall provide inbound receipt, storage, pick and pack, and outbound dispatch.' },{ orderIndex: 4, blockType: 'signature_block', content: 'Company' } /* f1409: a place to sign */],
     fields: [
       { fieldKey: 'org_name', label: 'Our company', fieldType: 'short_text', defaultValue: '{{org.company_name}}' },
       { fieldKey: 'provider', label: 'Provider name', fieldType: 'short_text' },

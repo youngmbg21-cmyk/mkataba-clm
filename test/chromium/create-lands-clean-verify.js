@@ -96,7 +96,7 @@ const pastFirstWords = async page => {
   const tid = tpl.template.id; const tdet = await W.admin.json('/api/templates/' + tid); const tv = tdet.versions[0].id;
   await W.admin.json(`/api/templates/${tid}/versions/${tv}`, { method: 'PUT', body: { blocks: [
     { orderIndex: 0, blockType: 'heading', content: 'Restaurant Franchise Agreement' },
-    { orderIndex: 1, blockType: 'fixed_text', content: 'Made on {{signed_on}} between {{org_name}} and {{franchisee}}.' }],
+    { orderIndex: 1, blockType: 'fixed_text', content: 'Made on {{signed_on}} between {{org_name}} and {{franchisee}}.' }, { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: a place to sign */],
     fields: [{ fieldKey: 'org_name', label: 'Our company', fieldType: 'short_text', defaultValue: '{{org.company_name}}' },
       { fieldKey: 'franchisee', label: 'Franchisee name', fieldType: 'short_text' },
       { fieldKey: 'signed_on', label: 'Signed on', fieldType: 'date' }] } });

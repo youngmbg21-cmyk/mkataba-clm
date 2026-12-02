@@ -74,6 +74,16 @@ function wordingClashes(sections, opts){
       if (new RegExp('\\b(?:the\\s+)' + w.replace(/[-]/g, '\\-') + '\\b', 'i').test(x.text)) used.push({ word: w, head: x.head, k: x.k }); }));
     if (used.length) out.push({ kind: 'names', defined, used: used.map(u => u.word), k: used[0].k });
   }
+  /* AN ANNEX NAMED BUT NOT THERE (brief 2 Dec 2026, Part C 3: "annexes referred to but not present"): wording that points
+     at Annexure A, Schedule 2, Appendix B or Bilaga 1 while no section of the paper is headed by it */
+  const ANNEX = /\b(annex(?:ure)?|schedule|appendix|exhibit|bilaga)\s+([A-Z]|\d{1,2}|[IVX]{1,4})\b/gi;
+  const heads = S.map(x => x.head.toLowerCase());
+  const named = [];
+  S.forEach(x => { ANNEX.lastIndex = 0; for (let m; (m = ANNEX.exec(x.text));){ const label = (m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() + ' ' + m[2]);
+    if (named.some(n => n.label.toLowerCase() === label.toLowerCase())) continue;
+    const there = heads.some(h => h.startsWith(label.toLowerCase()) || h.includes(label.toLowerCase()));
+    if (!there) named.push({ label, head: x.head, k: x.k }); } });
+  named.forEach(a => out.push({ kind: 'annex', label: a.label, head: a.head, k: a.k }));
   /* a company's own name in a template — our own entity excepted */
   if (o.template){
     const ours = new Set((o.ours || []).map(n => String(n || '').trim().toLowerCase()).filter(Boolean));
@@ -96,6 +106,7 @@ function clashSay(f){
   if (f.kind === 'dispute') return T('clash_dispute', { head: f.head, words: f.words });
   if (f.kind === 'names') return T('clash_names', { defined: list(f.defined), used: list(f.used) });
   if (f.kind === 'company') return T('clash_company', { name: f.name, head: f.head });
+  if (f.kind === 'annex') return T('clash_annex', { label: f.label, head: f.head });
   return '';
 }
 /* a contract's own wording, read the same way (the Send screen's checks) */

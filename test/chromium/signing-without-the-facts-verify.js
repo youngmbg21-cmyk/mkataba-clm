@@ -326,7 +326,7 @@ const readRow = page => page.evaluate(() => {
         const vid = d.versions[0].id;
         await api(`templates/${id}/versions/${vid}`, 'PUT', { blocks: [
           { orderIndex: 0, blockType: 'heading', content: 'SUPPLY AGREEMENT' },
-          { orderIndex: 1, blockType: 'fixed_text', content: 'Article 1. The Supplier shall supply the goods.' }], fields: [] });
+          { orderIndex: 1, blockType: 'fixed_text', content: 'Article 1. The Supplier shall supply the goods.' }, { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: a place to sign */], fields: [] });
         await api(`templates/${id}/versions/${vid}/publish`, 'POST', { changeNote: 'v1' });
         if (window.tplLibRefresh) await tplLibRefresh();
         return { ok: true, id };

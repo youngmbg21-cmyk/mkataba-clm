@@ -146,7 +146,8 @@ describe('f696 (5) the door in, and Jambo', () => {
     const v1 = d.versions[0].id;
     await W.admin.json(`/api/templates/${tplId}/versions/${v1}`, { method: 'PUT', body: {
       blocks: [{ orderIndex: 0, blockType: 'heading', content: 'EMPLOYMENT CONTRACT' },
-        { orderIndex: 1, blockType: 'field_group', content: 'Employee: {{employee}}' }],
+        { orderIndex: 1, blockType: 'field_group', content: 'Employee: {{employee}}' },
+        { orderIndex: 2, blockType: 'signature_block', content: 'Company' } /* f1409: publishing needs a place to sign */],
       fields: [{ fieldKey: 'employee', label: 'Employee', fieldType: 'short_text', required: true }] } });
     await W.admin.json(`/api/templates/${tplId}/versions/${v1}/publish`, { method: 'POST', body: { changeNote: 'v1' } });
     const made = await W.admin.json(`/api/templates/${tplId}/contracts`, { method: 'POST', body: { folder: 'corp', counterparty: 'Brian Kip', value: 300000 } });
