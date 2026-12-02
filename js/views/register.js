@@ -1870,7 +1870,10 @@ function regOnCt(fn){
 }
 /* the contracts Home's Needs you list names (hbNeedsList: the Counter's,
    the bell's and the checklist's one reading, kept for the one task) */
+/* NEEDS YOU IS THE BOARD'S THINGS (owner, 2 Dec 2026: "Things, everywhere"): the contracts the Board's rows sit on
+   (counterNeedsByContract) — never a second reading of what needs you */
 function regNeedsIds(){
+  if(typeof window.counterNeedsByContract==='function'){ try{ return new Set([...counterNeedsByContract().byCid.keys()]); }catch(_){ /* the older reading below */ } }
   let L=[]; try{ L=(typeof window.hbNeedsList==='function')?(hbNeedsList()||[]):[]; }catch(_){ L=[]; }
   return new Set(L.map(x=>(x&&x.c&&x.c.id!=null)?String(x.c.id):'').filter(Boolean));
 }
@@ -1879,11 +1882,11 @@ function regNeedsIds(){
 function regRowsCount(cs, R){
   const st=R||regState();
   if(st.flat||regScope()==='negotiations') return cs.length;
-  const inSet=new Set(cs.map(c=>c.id)), kids=new Map();
-  for(const c of cs) if(c.parentId&&inSet.has(c.parentId)) kids.set(c.parentId,(kids.get(c.parentId)||0)+1);
+  const inSet=new Set(cs.map(c=>c.id));
   let n=0;
-  for(const c of cs){ if(c.parentId&&inSet.has(c.parentId)) continue; n++;
-    const k=kids.get(c.id)||0; if(k&&!(st.collapsed&&st.collapsed[c.id])) n+=k; }
+  /* AN AMENDMENT IS PART OF ITS AGREEMENT (owner, 2 Dec 2026; js/bookcount.js): a family is one contract, counted once,
+     open or folded — the book's own count; an amendment whose agreement is not in the set stands as its own row */
+  for(const c of cs){ if(c.parentId&&inSet.has(c.parentId)) continue; n++; }
   return n;
 }
 /* EACH CHOICE OF FILTER k, COUNTED: the rows its press would show, every
@@ -1905,6 +1908,16 @@ function regCutCount(k, values){
    While one of the Quick filters stands, All is the lit tab and its press
    keeps that chip (a lit tab pressed changes nothing), so All counts the
    rows on screen; a view's press replaces it (one fact), so it counts its own. */
+function regNeedsThings(R){
+  const st=R||regState();
+  if(typeof window.counterNeedsByContract!=='function') return null;
+  let NB=null; try{ NB=counterNeedsByContract(); }catch(_){ return null; }
+  const narrowed=(st.type&&st.type!=='all')||!!String(st.query||'').trim()||(typeof regNarrowed==='function'&&regNarrowed(st));
+  if(!narrowed) return NB.n;
+  const was=st.view; let L=[];
+  try{ st.view='needs'; L=regFiltered({ flat:true })||[]; }catch(_){ L=[]; } finally{ st.view=was; }
+  return L.reduce((a,c)=>a+(NB.byCid.get(String(c.id))||0),0);
+}
 function regCtViews(){
   return regOnCt(R=>{
     const q=regCtQuickOf(R);
@@ -1912,7 +1925,9 @@ function regCtViews(){
     if(regNl()&&R.view==='archived') return [];
     const VS=regNl()?['needs','signed']:REG_CT_VIEWS;
     const by=regCutCount('view',[q].concat(VS));
-    const n=k=>by?(by.get(k)||0):null;
+    /* NEEDS YOU COUNTS THINGS (owner, 2 Dec 2026): the Board's own number at rest; narrowed by a folder or words, the
+       things on the contracts the tab lists */
+    const n=k=>k==='needs'?regNeedsThings(R):by?(by.get(k)||0):null;
     return [{ k:'', label:i18t('reg_tab_all'), n:n(q||''), keep:true }].concat(VS.map(k=>{
       const v=REG_VIEWS.concat([REG_VIEW_SIGNED]).find(x=>x.k===k)||{};
       return { k, label:v.label||k, n:n(k), title:v.title||'' }; }));
@@ -2172,7 +2187,8 @@ const RFG_MONTHS = 12, RFG_DOTS = 6, RFG_BARS = 5;
 function regFolderPanelHtml(){
   const R=regState();
   const inF=R.type&&R.type!=='all';
-  const book=state.contracts.filter(c=>c&&!c.archived&&c.status!=='Declined'&&!c.parentId&&(!inF||c.folder===R.type)&&!c._codeNamed);
+  /* the book's own (js/bookcount.js bookIn): a code-named deal is in the book too, counted as the Board counts it */
+  const book=state.contracts.filter(c=>c&&(typeof bookIn==='function'?bookIn(c):(!c.archived&&c.status!=='Declined'&&!c.parentId))&&(!inF||c.folder===R.type));
   const r=regFolderRead(book);
   return `<div class="rfp-panel is-drawn rfg">${regFolderGlanceHtml(book, r, (typeof FOLDERS!=='undefined'&&FOLDERS[R.type]&&FOLDERS[R.type].name)||'')}</div>`;
 }
@@ -2344,7 +2360,10 @@ function regStageBase(){
   const R=regState(), keep=R.stage; R.stage='all';
   try{ return regFiltered(); } finally { R.stage=keep; }
 }
-const REG_STAGE_TABS=['all','Draft','Under Review','awaiting','Signed','Declined'];
+/* THE BOOK'S PARTS (owner, 2 Dec 2026; js/bookcount.js): the stage filter names what the Board's bar names — Drafting ·
+   In review · Live · Ended — beside Awaiting the other side and Closed (declined); a status word kept in an old trail
+   still filters by its status */
+const REG_STAGE_TABS=['all','drafting','review','awaiting','live','ended','Declined'];
 /* ONE READING FOR THE TABS AND THE BOX: each stage's count is the list with
    every OTHER filter applied (a part of the book is never counted as the
    whole: regViewCount's own rule), and each stage says its own word in the
@@ -2357,10 +2376,14 @@ function regStageCounter(){
     || Number(state.serverStats.total)<=state.contracts.length;
   const count=k=>!whole?0:k==='all'?base.length
     : k==='awaiting'?base.filter(c=>{ const s=shares[c.id]; return !!s&&(s.state==='sent'||s.state==='opened'); }).length
+    : (typeof BOOK_STAGES!=='undefined'&&BOOK_STAGES.includes(k)&&typeof bookStageHere==='function')?base.filter(c=>bookStageHere(c)===k).length
     : base.filter(c=>c.status===k).length;
   return { whole, count };
 }
 function regStageWord(k){
+  /* a part of the book (owner, 2 Dec 2026; js/bookcount.js), as the Board's bar names it */
+  const BW={ drafting:'home_stage_drafting', review:'home_stage_in_review', live:'home_stage_live', ended:'home_stage_ended' };
+  if(BW[k]) return i18t(BW[k]);
   const st=REG_STAGES.find(x=>x.k===k); if(k==='all') return i18t('reg_tab_all');
   if(k!=='awaiting'&&typeof statusLabel==='function'&&typeof STATUS_META!=='undefined'&&STATUS_META[k]) return statusLabel(k);
   return st?st.label:k;
@@ -2421,7 +2444,7 @@ function regHeadFactsHtml(){
        so the head reads the same narrowed rows (regFiltered), never the whole folder */
     const narrowed=!!(R0.view||(typeof regNarrowed==='function'&&regNarrowed(R0)));
     const src=narrowed&&typeof regFiltered==='function' ? (regFiltered({ flat:true })||[]) : state.contracts;
-    const r=regFolderRead(src.filter(c=>c&&!c.archived&&c.status!=='Declined'&&!c.parentId&&(narrowed||!inF||c.folder===R0.type)&&!c._codeNamed));
+    const r=regFolderRead(src.filter(c=>c&&(typeof bookIn==='function'?bookIn(c):(!c.archived&&c.status!=='Declined'&&!c.parentId))&&(narrowed||!inF||c.folder===R0.type)));
     return [String(r.n), r.val?i18t('ctf_on_paper',{ v:fmtMoneyShort(r.val) }):'', r.noRate?i18t('reg_fx_left_out',{ n:r.noRate }):'', r.signed?i18t('ctf_n_signed',{ n:r.signed }):''].filter(Boolean).map(esc).join(' · '); } }
   /* "N live" is the ONE reading, signed and in force (contractIsLive; owner's pick, 1 Dec 2026) — the server's total
      counts every row, never the live book, so it is not borrowed for this word */
@@ -2608,7 +2631,9 @@ function regFiltered(o){
   /* P-31: on the new look's Contracts place the shelf is the landing's own "Ended & archived" — put away, declined, or
      signed and past its end (regLsEnded) — so the row that says 1 opens on that 1, never an empty list */
   if(R.view==='archived') cs=cs.filter(c=>regNl()?regLsEnded(c):!!c.archived);
-  else cs=cs.filter(c=>!c.archived);
+  /* THE LIST AT REST IS THE BOOK (owner, 2 Dec 2026; js/bookcount.js): a declined contract is on the shelf with the
+     archived, never in All — so All counts what the Board's "Where all N stand" counts */
+  else cs=cs.filter(c=>!c.archived&&!(regNl()&&c.status==='Declined'));
   }
   // 'awaiting' is a virtual stage = contracts out with a counterparty and not yet
   // signed (a live share in 'sent' or 'opened'), matching the dashboard KPI. It
@@ -2616,6 +2641,8 @@ function regFiltered(o){
   // through to the exact-match filter.
   if(use('stage')){
   if(R.stage==='awaiting') cs=cs.filter(c=>{ const s=state.shareByContract&&state.shareByContract[c.id]; return !!s&&(s.state==='sent'||s.state==='opened'); });
+  /* A STAGE OF THE BOOK (owner, 2 Dec 2026; js/bookcount.js): Drafting · In review · Live · Ended, as the Board counts them */
+  else if(typeof BOOK_STAGES!=='undefined'&&BOOK_STAGES.includes(R.stage)) cs=cs.filter(c=>typeof bookStageHere==='function'&&bookStageHere(c)===R.stage);
   else if(R.stage!=='all') cs=cs.filter(c=>c.status===R.stage);
   }
   if(use('type')&&R.type!=='all') cs=cs.filter(c=>c.folder===R.type);
@@ -2679,7 +2706,9 @@ function regFiltered(o){
   // until 9 Sep 2026 — the name promised a feature nothing here ever built)
   // family-aware: expiry views work on AGREEMENTS and on the term the latest
   // amendment actually set, not on whatever was typed on the master
-  const expWithin=n=>c=>{ if(c.parentId||c.status!=='Signed') return false;   /* signed only (owner, 16 Oct 2026) */ const e=effectiveExpiry(c); return !!e&&daysUntil(e)>=0&&daysUntil(e)<=n; };
+  /* ENDING = LIVE AND ENDING SOON, the book's one reading (owner, 2 Dec 2026; js/bookcount.js bookEndingWithin) */
+  const expWithin=n=>c=>(typeof bookEndingWithin==='function'&&typeof bookBrowserOpts==='function')?bookEndingWithin(c,n,bookBrowserOpts())
+    :(()=>{ if(c.parentId||c.status!=='Signed') return false; const e=effectiveExpiry(c); return !!e&&daysUntil(e)>=0&&daysUntil(e)<=n; })();
   if(use('view')){
   if(R.view==='expiring90') cs=cs.filter(expWithin(90));
   else if(R.view==='expiring60') cs=cs.filter(expWithin(60));
@@ -2687,7 +2716,7 @@ function regFiltered(o){
   /* Executed contracts whose term has run out. They match none of the three
      buckets above — each is `days >= 0` — so before this there was no filter
      anywhere in the product that would list them. */
-  else if(R.view==='expired') cs=cs.filter(c=>!c.parentId&&!!(window.contractExpired&&contractExpired(c)));
+  else if(R.view==='expired') cs=cs.filter(c=>typeof bookStageHere==='function'?bookStageHere(c)==='ended':(!c.parentId&&!!(window.contractExpired&&contractExpired(c))));
   /* A QUICK FILTER IS A WORKLIST — "auto-renewals I still have to decide about"
      — so a recorded answer takes the row off it (16 Sep 2026). renewalDecided
      is the ONE predicate; the register keeps no copy of the rule. */
@@ -2702,8 +2731,9 @@ function regFiltered(o){
      reading (hbNeedsList, kept for the one task), never a second tally */
   else if(R.view==='needs'){ const ids=regNeedsIds(); cs=cs.filter(c=>ids.has(String(c.id))); }
   /* DRAFTS (Part 8): the Drafting stage, as a view */
-  else if(R.view==='drafts') cs=cs.filter(c=>c.status==='Draft');
-  else if(R.view==='signed') cs=cs.filter(c=>c.status==='Signed');
+  else if(R.view==='drafts') cs=cs.filter(c=>typeof bookStageHere==='function'?bookStageHere(c)==='drafting':c.status==='Draft');
+  /* signed by everyone, live or ended — the Board's Signed figure */
+  else if(R.view==='signed') cs=cs.filter(c=>typeof bookStageHere==='function'?['live','ended'].includes(bookStageHere(c)):c.status==='Signed');
   }
   /* ---- THE TEXT FILTER, ON THE SEAT THAT HAS A BOX FOR IT ----
      (owner-reported 10 Sep 2026: *"the search feature is not working."*
@@ -3924,27 +3954,34 @@ function regFolderFig(cs){
     return (typeof fxHome === 'function') ? fxHome(c) : { v: Number(c.value) || 0 };
   } catch (_){ return { v: 0 }; } };
 }
-function regFolderRead(cs){
+/* THE BOOK'S NUMBERS, ONE DEFINITION EACH (owner, 2 Dec 2026; js/bookcount.js): a folder's contracts are those in the
+   book (no amendment, nothing declined or archived, no working file), split Drafting · In review · Live · Ended as the
+   Board splits them; Needs you is the Board's own THINGS on these contracts (counterNeedsByContract). The Ended shelf
+   (o.shelf) counts every contract on it. */
+function regFolderRead(cs, o){
   const money = !(typeof canViewValues === 'function' && !canViewValues());
+  const B = bookCountHere(cs);
   /* A PRIVATE STREAM'S MONEY IS ADDED TO NO SHARED TOTAL (Deep Check R2-8, owner 29 Nov 2026): one figure through
      fxCounted — except the stream's OWN tile (every contract in one stream), which shows its own total to the people
      it names (they hold its contracts; nobody else has them to add) */
   const fig = regFolderFig(cs);
   const val = cs.reduce((s, c) => { const h = fig(c); return s + (h.missing ? 0 : (Number(h.v) || 0)); }, 0);
-  const signed = cs.filter(c => typeof negoExecuted === 'function' ? negoExecuted(c) : c.status === 'Signed').length;
-  const review = cs.filter(c => c.status === 'Under Review').length;
-  const needs = {}; let needN = 0;
-  cs.forEach(c => { let n = []; try { n = (typeof needsYouOf === 'function') ? needsYouOf(c) : []; } catch (_){ n = []; } if (n.length) needN++; n.forEach(x => { needs[x.kind] = (needs[x.kind] || 0) + (x.n || 1); }); });
+  const signed = B.live + B.ended, review = B.review;
+  const needs = {};
+  cs.forEach(c => { let n = []; try { n = (typeof needsYouOf === 'function') ? needsYouOf(c) : []; } catch (_){ n = []; } n.forEach(x => { needs[x.kind] = (needs[x.kind] || 0) + (x.n || 1); }); });
+  const NB = (typeof counterNeedsByContract === 'function') ? counterNeedsByContract() : null;
+  const needN = NB ? cs.reduce((a, c) => a + (NB.byCid.get(String(c.id)) || 0), 0) : 0;
   /* A MISSING RATE IS SAID, NEVER DROPPED QUIETLY (the triage, 11 Nov 2026): how many contracts the sum left out */
   const noRate = money ? cs.filter(c => !!fig(c).missing).length : 0;
-  return { n: cs.length, val: money ? val : null, signed, review, needN, needs, noRate };
+  const n = (o && o.shelf) ? cs.length : B.total;
+  return { n, val: money ? val : null, signed, review, drafting: B.drafting, live: B.live, ended: B.ended, needN, needs, noRate };
 }
 function regFolderNeedWords(r){
   const parts = Object.entries(r.needs).map(([k, n]) => CTF_WORDS[k] ? i18tn(CTF_WORDS[k], n, { n }) : '').filter(Boolean);
   return parts.slice(0, 2).join(', ');
 }
 function regFoldersHtml(){
-  const live = (state.contracts || []).filter(c => c && !c._codeNamed);
+  const live = (state.contracts || []).filter(c => !!c);   /* a code-named deal counted too, as on the Board (2 Dec 2026) */
   const fids = Object.keys(FOLDERS || {}).filter(f => (typeof canAccessFolder !== 'function' || canAccessFolder(f)));
   const ended = live.filter(regLsEnded);   // the shelf's one rule, the deal as amended (Deep Check R27-1)
   const endIds = new Set(ended.map(c => c.id));
@@ -3962,7 +3999,7 @@ function regFoldersHtml(){
       <span class="ctf-lo"><span>${esc(i18tn('ctf_n_contracts', r.n, { n: r.n }))}</span><span>${esc(r.val ? money(r.val) : '')}</span></span></button>`;
   }).join('');
   const yrs = ended.map(c => String(c.signedAt || c.expiry || '').slice(0, 4)).filter(Boolean).sort();
-  const endR = regFolderRead(ended);
+  const endR = regFolderRead(ended, { shelf: true });
   const endCard = ended.length ? `<button type="button" class="ctf-card is-tile is-ended" data-ctf-ended title="${esc(i18t('ctf_ended'))}">
       <b class="ctf-name">${esc(i18t('ctf_ended'))}</b>${regTileBig(0)}<span class="ctf-mix" aria-hidden="true"><i class="is-gone" style="width:100%"></i></span>
       <span class="ctf-lo"><span>${esc(i18tn('ctf_n_contracts', ended.length, { n: ended.length }))}${yrs.length ? ' · ' + esc(yrs[0] === yrs[yrs.length - 1] ? yrs[0] : i18t('ctf_years', { a: yrs[0], b: yrs[yrs.length - 1] })) : ''}</span><span>${esc(endR.val ? money(endR.val) : '')}</span></span></button>` : '';
@@ -3997,7 +4034,9 @@ function regFolderViewsData(cs){
   const inFolders = L => { const n = new Set(L.map(c => c.folder)).size; return i18tn('ctfv_in_folders', n, { n }); };
   const ap = cs.filter(c => kinds(c).includes('approval'));
   const sg = cs.filter(out);
-  const ends = T ? cs.filter(c => { const e = endOf(c); return !!e && e >= T && e <= lim; }) : [];
+  /* ending in 90 days = live and ending, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) */
+  const ends = (typeof bookEndingWithin === 'function' && typeof bookBrowserOpts === 'function') ? cs.filter(c => bookEndingWithin(c, CTF_VIEW_DAYS, bookBrowserOpts()))
+    : T ? cs.filter(c => { const e = endOf(c); return !!e && e >= T && e <= lim; }) : [];
   /* the day notice must be given is the renewal's own reading (ovMapRenewal), never worked out here */
   const notice = ends.filter(c => safe(() => { const r = typeof ovMapRenewal === 'function' ? ovMapRenewal(c) : null; return !!(r && r.by && String(r.by).slice(0, 7) === T.slice(0, 7)); }, false)).length;
   const big = seeMoney ? cs.filter(c => (val(c) || 0) >= CTF_VIEW_BIG) : [];
@@ -4015,7 +4054,8 @@ function regFolderViewsHtml(cs){
 }
 /* the contracts the folders page counts: live, in a folder the reader may open, not on the Ended shelf */
 function regFolderLive(){
-  const live = (state.contracts || []).filter(c => c && !c._codeNamed);
+  /* a code-named deal is in the book and counted, as on the Board (owner, 2 Dec 2026: one count everywhere) */
+  const live = (state.contracts || []).filter(c => !!c);
   const gone = regLsEnded;   // the shelf's one rule, the deal as amended (Deep Check R27-1)
   return live.filter(c => !gone(c) && FOLDERS && FOLDERS[c.folder] && (typeof canAccessFolder !== 'function' || canAccessFolder(c.folder)));
 }
@@ -4031,10 +4071,16 @@ function regFolderSummaryData(live, ended){
   const T=typeof todayISO==='function'?String(todayISO()||''):'';
   const add=(iso,n)=>{ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
   const lim=T?add(T,CTF_VIEW_DAYS):'', soon=T?add(T,CTF_END_SOON):'';
-  const needIds=new Set(live.filter(c=>{ try{ return (typeof needsYouOf==='function'?needsYouOf(c):[]).length>0; }catch(_){ return false; } }).map(c=>c.id));
+  /* THE BOOK'S NUMBERS (owner, 2 Dec 2026; js/bookcount.js): Need you = the contracts the Board's things sit on; In
+     review = sent out or being negotiated, never a draft; Ends within 90 days = live and ending, as the Board counts */
+  const NB=(typeof counterNeedsByContract==='function')?(()=>{ try{ return counterNeedsByContract(); }catch(_){ return null; } })():null;
+  const needIds=NB?new Set(live.filter(c=>NB.byCid.has(String(c.id))).map(c=>c.id))
+    :new Set(live.filter(c=>{ try{ return (typeof needsYouOf==='function'?needsYouOf(c):[]).length>0; }catch(_){ return false; } }).map(c=>c.id));
   const signedOf=c=>{ try{ return typeof negoExecuted==='function'?!!negoExecuted(c):c.status==='Signed'; }catch(_){ return c.status==='Signed'; } };
-  const review=live.filter(c=>!signedOf(c));
-  const ends=T?live.filter(c=>{ const e=regFolderEndOf(c); return !!e&&e>=T&&e<=lim; }):[];
+  const B=(typeof bookCountHere==='function')?bookCountHere(live):null;
+  const byIds=k=>{ const S=new Set(B.ids[k]); return live.filter(c=>S.has(c.id)); };
+  const review=B?byIds('review'):live.filter(c=>!signedOf(c));
+  const ends=B?byIds('ending'):(T?live.filter(c=>{ const e=regFolderEndOf(c); return !!e&&e>=T&&e<=lim; }):[]);
   const folders=new Set(live.map(c=>c.folder)).size;
   /* twelve months from this one: a dot per contract that ends in it */
   const months=[];
@@ -4043,7 +4089,7 @@ function regFolderSummaryData(live, ended){
       const L=live.filter(c=>regFolderEndOf(c).slice(0,7)===k&&regFolderEndOf(c)>=T);
       months.push({ k, label:d.toLocaleDateString(typeof langLocale==='function'?langLocale():'en-GB',{ month:'short', timeZone:'UTC' }),
         dots:L.map(c=>({ id:c.id, name:c.name||c.id, tone:regFolderEndOf(c)<=soon?'ruby':needIds.has(c.id)?'amber':signedOf(c)?'green':'gray' })) }); } }
-  return { T, live, ended, needIds, review, ends, folders, months, signed:live.filter(signedOf) };
+  return { T, live, ended, needIds, needThings:NB?NB.n:needIds.size, review, ends, folders, months, signed:live.filter(signedOf), book:B };
 }
 /* THE LANDING'S "Contracts" IS THE LIST ITS PRESS OPENS (owner, 30 Nov 2026): the press sets All (type all, no view, no
    set), so the figure is that very list, counted as its "All" chip counts it (regFiltered → regRowsCount) — the live,
@@ -4070,11 +4116,13 @@ function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
   const nx=regLsNextEnd(D.ends), soon=!!(nx&&nx.n!=null&&nx.n<=CTF_END_SOON);
   const nxSay=nx?i18t('ctls_next_end',{ name:nx.c.name||nx.c.id, d:regLsDayMonth(nx.e) }):i18t('ctf_t_nothing');
   const figs=`<div class="ctf-figs">${card('all',allOf.n,i18t('ctf_fig_all'),inF)}`
-    +card('need',need.length,i18t('ctf_fig_need'),need.length?regLsOwesWords(regLsOwes(need),true):i18t('ctf_t_nothing'),need.length?'amber':'')
+    +card('need',D.needThings,i18t('ctf_fig_need'),need.length?regLsOwesWords(regLsOwes(need),true):D.needThings?i18tn('ctf_need_things',need.length,{ n:need.length }):i18t('ctf_t_nothing'),D.needThings?'amber':'')
     +card('review',D.review.length,i18t('ctf_fig_review'),waits||i18t('ctf_fig_review_s'))
     +card('end',D.ends.length,i18t('ctls_fig_end',{ n:CTF_VIEW_DAYS }),nxSay,soon?'ruby':'')+`</div>`;
   /* where all N stand: in review · signed · ended, one bar and its legend */
-  const bar=`<div class="ctf-sec"><h4 class="ctf-cap">${esc(i18t('ctf_where_all',{ n:all.length+ended.length }))}</h4>${regLsBarHtml(all.concat(ended))}</div>`;
+  /* "Where all N stand" is the book, as the Board's (js/bookcount.js): every contract you can see, four parts */
+  const whereN=(typeof bookCountHere==='function')?bookCountHere(live).total:all.length+ended.length;
+  const bar=`<div class="ctf-sec"><h4 class="ctf-cap">${esc(i18t('ctf_where_all',{ n:whereN }))}</h4>${regLsBarHtml(live)}</div>`;
   const dots=regLsDotsHtml(all);
   const ends=dots?`<div class="ctf-sec"><h4 class="ctf-cap">${esc(i18t('ctf_when_end'))}</h4>${dots}</div>`:'';
   const rows=fids.map(fid=>{ const cs=live.filter(c=>c.folder===fid&&!endIds.has(c.id)); if(!cs.length) return null; return { fid, name:FOLDERS[fid].name||fid, desc:FOLDERS[fid].desc||'', cs, r:regFolderRead(cs) }; })
@@ -4161,8 +4209,10 @@ function regFolderCount(){
   return f.size + (all.some(gone) ? 1 : 0);
 }
 function regFoldersHeadHtml(){
-  const live = (state.contracts || []).filter(c => c && !c._codeNamed && !c.archived);
+  /* the book's numbers (js/bookcount.js): All = the book, as the Board's "Where all N stand"; Needs you = the Board's things */
+  const live = (state.contracts || []).filter(c => c && !c.archived);
   const r = regFolderRead(live);
+  r.needN = (typeof counterNeedsCount === 'function') ? counterNeedsCount() : r.needN;
   const may = (typeof canEdit !== 'function') || canEdit();
   /* P-31: the facts beside the title go; the ask box under it; chips with their counts, Needs you with an amber dot */
   return `<div class="ctf-head"><h2 class="ctf-h">${esc(i18t('nav_contracts'))}</h2><span class="ctf-sp"></span>
@@ -4266,13 +4316,19 @@ function regLsEnded(c){
   if(c.archived||c.status==='Declined') return true;
   return typeof contractExpired==='function' && !!contractExpired(c);
 }
-function regLsStandOf(c){ return regLsEnded(c)?'ended':regLsSigned(c)?'signed':'review'; }
+/* THE ROW'S STAGE, THE BOOK'S WORDS (owner, 2 Dec 2026; js/bookcount.js): a draft is Drafting, never In review (that is
+   a paper sent out or being negotiated); the shelf keeps its one key 'ended' for put away, declined or past its end */
+function regLsStandOf(c){ return regLsEnded(c)?'ended':regLsSigned(c)?'signed':(c&&(c.status==='Under Review'||c.status==='In Review'))?'review':'drafting'; }
 /* THE ONE COLOUR A STAGE WEARS (ONE FACT, ONE HOME): the three words' tones — In review amber, Signed green, Ended grey —
    asked by the list's badge and by the Board's Your book bar and squares (hmStageTone) alike */
-const REG_LS_TONE={ review:'amber', signed:'green', ended:'gray' };
-function regLsToneOfStatus(st){ return REG_LS_TONE[st==='Signed'?'signed':st==='Declined'?'ended':'review']; }
+const REG_LS_TONE={ drafting:'gray', review:'amber', signed:'green', ended:'gray' };
+function regLsToneOfStatus(st){ return REG_LS_TONE[st==='Signed'?'signed':st==='Declined'?'ended':st==='Draft'?'drafting':'review']; }
 function regLsBadgeHtml(c){
   const k=regLsStandOf(c);
+  if(k==='drafting') return `<span class="reg-badge is-${REG_LS_TONE.drafting} ctls-b"><i></i>${esc(i18t('home_stage_drafting'))}</span>`;
+  /* declined and archived are their own words, never "Ended" (owner, 2 Dec 2026) */
+  if(k==='ended'&&c&&c.status==='Declined') return `<span class="reg-badge is-ended ctls-b">${esc(i18t('ctls_declined'))}</span>`;
+  if(k==='ended'&&c&&c.archived) return `<span class="reg-badge is-ended ctls-b">${esc(i18t('ctls_archived'))}</span>`;
   if(k==='review') return `<span class="reg-badge is-${REG_LS_TONE.review} ctls-b"><i></i>${esc(i18t('ctls_review'))}</span>`;
   if(k==='signed') return `<span class="reg-badge is-${REG_LS_TONE.signed} ctls-b">\u2713 ${esc(i18t('ctls_signed'))}</span>`;
   return `<span class="reg-badge is-ended ctls-b">${esc(i18t('ctls_ended'))}</span>`;
@@ -4296,7 +4352,7 @@ function regLsNeedWord(c){
   return t||i18t('reg_need_some');
 }
 function regLsEndOf(c){ return regFolderEndOf(c); }
-const REG_LS_RANK={ review:1, signed:2, ended:3 };
+const REG_LS_RANK={ drafting:1, review:1, signed:2, ended:3 };
 function regLsWorkFirst(cs){
   const rank=new Map(cs.map(c=>{ let need=false; try{ need=!regLsEnded(c)&&(needsYouOf(c)||[]).length>0; }catch(_){ need=false; }
     return [c, need?0:REG_LS_RANK[regLsStandOf(c)]]; }));
@@ -4343,12 +4399,15 @@ function regLsOwesWords(o, short){
   return parts.length>1?parts.slice(0,-1).join(', ')+i18t('ctls_and')+parts[parts.length-1]:(parts[0]||'');
 }
 /* where a set stands: one bar (amber in review, green signed, grey ended) and its legend, "3 in review \u00b7 9 signed \u00b7 1 ended" */
+/* WHERE THEY STAND: the book's four parts, the Board's own (owner, 2 Dec 2026; js/bookcount.js) — Drafting · In review ·
+   Live · Ended, adding up to the book; a declined or archived contract is in no part (the shelf names it) */
 function regLsBarHtml(cs, cls){
-  const n={ review:0, signed:0, ended:0 }; cs.forEach(c=>{ n[regLsStandOf(c)]++; });
+  const B=(typeof bookCountHere==='function')?bookCountHere(cs):null;
+  const n=B?{ drafting:B.drafting, review:B.review, live:B.live, ended:B.ended }:{ drafting:0, review:0, live:0, ended:0 };
   const seg=(k,cl)=>n[k]?`<i class="${cl}" style="flex:${n[k]}"></i>`:'';
   const key=(k,cl)=>n[k]?`<span><i class="${cl}"></i>${esc(i18t('ctls_k_'+k,{ n:n[k] }))}</span>`:'';
-  return `<div class="ctls-bar${cls?' '+cls:''}" aria-hidden="true">${seg('review','is-r')}${seg('signed','is-s')}${seg('ended','is-e')}</div>`
-    +`<div class="ctls-legend">${key('review','is-r')}${key('signed','is-s')}${key('ended','is-e')}</div>`;
+  return `<div class="ctls-bar${cls?' '+cls:''}" aria-hidden="true">${seg('drafting','is-d')}${seg('review','is-r')}${seg('live','is-s')}${seg('ended','is-e')}</div>`
+    +`<div class="ctls-legend">${key('drafting','is-d')}${key('review','is-r')}${key('live','is-s')}${key('ended','is-e')}</div>`;
 }
 /* when a set ends, the next twelve months: a dot per contract on a line (red very soon, amber needs you, green signed), the month under */
 function regLsDotsHtml(cs){
@@ -4406,14 +4465,16 @@ function regLsListPanelHtml(){
   let cs=[]; try{ cs=regFiltered({ flat:true })||[]; }catch(_){ cs=[]; }
   cs=cs.filter(c=>c&&!c._codeNamed);
   const n=cs.length, ended=R.view==='archived', inF=!!(R.type&&R.type!=='all');
-  const needN=cs.filter(c=>{ try{ return (needsYouOf(c)||[]).length>0; }catch(_){ return false; } }).length;
+  const NB=(typeof counterNeedsByContract==='function')?(()=>{ try{ return counterNeedsByContract(); }catch(_){ return null; } })():null;
+  const needN=NB?cs.filter(c=>NB.byCid.has(String(c.id))).length:cs.filter(c=>{ try{ return (needsYouOf(c)||[]).length>0; }catch(_){ return false; } }).length;
   const signed=cs.filter(c=>regLsStandOf(c)==='signed').length, review=cs.filter(c=>regLsStandOf(c)==='review').length;
   const owes=regLsOwesWords(regLsOwes(cs));
   let head='', sub='';
   if(ended){ head=i18tn('ctls_head_ended',n,{ n });
     const last=cs.map(c=>({ c, e:regLsEndOf(c) })).filter(x=>x.e).sort((a,b)=>b.e.localeCompare(a.e))[0];
     sub=last?i18t('ctls_sub_ended',{ name:last.c.name||last.c.id, d:regDotDate(last.e) }):''; }
-  else if(R.view==='needs'){ head=i18tn('ctls_head_need',n,{ n }); sub=owes?owes+'.':''; }
+  /* the Board's things, and the contracts they sit on (owner, 2 Dec 2026: "Things, everywhere") */
+  else if(R.view==='needs'){ const t=regNeedsThings(R); head=(t!=null&&t!==n)?i18tn('ctls_head_need_things',t,{ t, n }):i18tn('ctls_head_need',n,{ n }); sub=owes?owes+'.':''; }
   else if(inF&&needN){ head=needN===n?i18tn('ctls_head_all_need',n,{ n }):i18tn('ctls_head_some_need',needN,{ n, k:needN }); sub=owes?owes+'.':''; }
   else { head=i18tn('ctls_head_all',n,{ n, k:signed });
     const nx=regLsNextEnd(cs);

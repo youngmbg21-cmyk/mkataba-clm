@@ -2069,7 +2069,9 @@ function aiPortfolioSnapshot(){
   const total=live.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
   const exp=c=>(typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||null;
   const dU=iso=>(typeof daysUntil==='function'?daysUntil(iso):null);
-  const win=n=>live.filter(c=>{ const e=exp(c); if(!e) return false; const d=dU(e); return d!=null&&d>=0&&d<=n; });
+  /* ending = live and ending soon, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) */
+  const win=n=>live.filter(c=>(typeof bookEndingWithin==='function'&&typeof bookBrowserOpts==='function')?bookEndingWithin(c,n,bookBrowserOpts())
+    :(()=>{ const e=exp(c); if(!e) return false; const d=dU(e); return d!=null&&d>=0&&d<=n; })());
   const streams=Object.values((typeof FOLDERS==='object'&&FOLDERS)||{})
     /* CONVERTED, as the headline total beside it already is (audit phase 1,
        11 Sep 2026): this half summed raw figures across currencies, so the
@@ -3082,7 +3084,8 @@ function _localToolRun(name,a){
       if(Number(a.minValue)>0) l=l.filter(c=>{ if(typeof fxIsPay==='function'&&fxIsPay(c)) return false;
         const h=(typeof fxHome==='function')?fxHome(c):{ v:Number(c.value||0), missing:false };
         if(h.missing){ minLeftOut++; return false; } return h.v>=Number(a.minValue); });
-      if(Number(a.expiringWithinDays)>0) l=l.filter(c=>{ const d=c.expiry?_daysTo(c.expiry):null; return c.expiry&&c.status!=='Declined'&&!c.archived&&d!=null&&d>=0&&d<=Number(a.expiringWithinDays); });
+      /* live and ending soon, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) — the server's twin, copilotList */
+      if(Number(a.expiringWithinDays)>0) l=l.filter(c=>(typeof bookEndingWithin==='function'&&typeof bookBrowserOpts==='function')?bookEndingWithin(c,Number(a.expiringWithinDays),bookBrowserOpts()):(()=>{ const d=c.expiry?_daysTo(c.expiry):null; return c.expiry&&c.status!=='Declined'&&!c.archived&&d!=null&&d>=0&&d<=Number(a.expiringWithinDays); })());
       /* The cap is a fact the model must be handed, not a silent trim: forty
          rows with no total reads as "forty contracts", and the model reported
          it as the whole portfolio. Same shape as the server tool. */
@@ -3328,7 +3331,10 @@ function aiPortfolioFigures(){
   const byStatus={};
   live.forEach(c=>{ const k=c.status||'Draft'; byStatus[k]=(byStatus[k]||0)+1; });
   /* the BOOK (not declined) carries the stages and the value on paper; LIVE is signed and in force (contractIsLive) */
-  const out={ total:rows.length, book:live.length, live:rows.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c):(c.status==='Signed'&&!c.parentId)).length, byStatus };
+  /* THE BOOK'S NUMBERS, ONE DEFINITION EACH (owner, 2 Dec 2026; js/bookcount.js): what Jambo quotes is what every page draws */
+  const B=(typeof bookCountHere==='function')?bookCountHere(rows):null;
+  const out={ total:rows.length, book:live.length, live:B?B.live:rows.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c):(c.status==='Signed'&&!c.parentId)).length, byStatus,
+    parts:B?{ total:B.total, drafting:B.drafting, review:B.review, live:B.live, ended:B.ended, ending:B.ending }:null };
   const money=(typeof canViewValues!=='function')||canViewValues();
   if(money){
     out.homeCurrency=jxCurrency();
@@ -3337,10 +3343,14 @@ function aiPortfolioFigures(){
   }
   return out;
 }
+const BOOK_ENDING_DAYS_SAID = 90;   /* js/bookcount.js's BOOK_ENDING_DAYS, said; f1396 pins the two equal */
 function aiPortfolioSays(f){
   if (!f) return '';
   const stages = Object.keys(f.byStatus || {}).map(k => `${f.byStatus[k]} ${String(k).toLowerCase()}`).join(', ');
+  const P = f.parts;
   let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (signed and in force) of ${f.total} on file; ${f.book} on the book (not declined, not archived${stages ? `: ${stages}` : ''}).`;
+  /* the book's four parts and its ending, the one count every page draws (js/bookcount.js) */
+  if (P) t += ` THE BOOK, as every page counts it (quote these, never your own count): ${P.total} contract${P.total === 1 ? '' : 's'} — ${P.drafting} drafting, ${P.review} in review (sent or being negotiated), ${P.live} live (signed and in force), ${P.ended} ended (signed and past the end date; a self-renewing one rolls on and is live); ${P.ending} live one${P.ending === 1 ? '' : 's'} end${P.ending === 1 ? 's' : ''} within ${BOOK_ENDING_DAYS_SAID} days. Declined and archived contracts are not in the book.`;
   if (f.homeCurrency) {
     const left = Object.keys(f.valueLeftOut || {});
     t += ` Value on paper across the book (every stage), each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;

@@ -22,6 +22,7 @@ const { shareMailOf, shareMailNameOf, signerTurnMailOf, shareRoundOf, shareAnswe
 const { chaseMailOf, chaseDayWords } = require('../js/sharemail.js');
 const { linkAskMailOf } = require('../js/sharemail.js');
 const { PRICE_WARN_DAYS } = require('../js/pricerise.js');   // a price rise is reminded PRICE_WARN_DAYS ahead (owner, 1 Dec 2026)
+const { bookFigures, bookEndingWithin, BOOK_ENDING_DAYS } = require('../js/bookcount.js');   // the book's numbers, one definition each (owner, 2 Dec 2026)
 const { smTextLetterHtml, reminderMailOf, codeMailOf } = require('../js/sharemail.js');
 const { passMailOf, PASS_NOTE_MAX } = require('../js/sharemail.js');
 /* WHERE THE DEAL STANDS, AS DRAWN: the page's one reading, shared with the owner's tab (js/dealstands.js) */
@@ -6392,6 +6393,14 @@ const srvStatusOf = c => !c ? '' : c.status === 'Declined' ? 'Declined' : isExec
    past its end — unless it renews itself and nobody served notice or chose to let it lapse (srvRenewalDecision, the
    overnight run's own reading). `end` is the end as amended where the caller has it (effExpiryReader). */
 const srvRenewsItself = c => { const m = (c && c.metadata) || {}; return m.renewalType === 'auto-renew' || m.autoRenew === true || m.autoRenewal === true; };
+/* THE BOOK'S NUMBERS ON THE SERVER (js/bookcount.js, owner 2 Dec 2026): the browser's definitions, the server's own readers —
+   live (srvContractIsLive at the end as amended), the end (an effExpiryReader) and the workspace's day */
+function srvBookOpts(effOf, today) {
+  const T = String(today || aiToday()), end = c => (effOf ? effOf(c) : null) || (c.metadata && c.metadata.expiryDate) || c.expiry || null;
+  return { live: c => srvContractIsLive(c, end(c), T), endOf: end,
+    daysTo: iso => { const a = Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z'), b = Date.parse(T + 'T00:00:00Z');
+      return isFinite(a) && isFinite(b) ? Math.round((a - b) / 864e5) : null; } };
+}
 function srvContractIsLive(c, end, today) {
   if (!c || c.archived || c.parentId || c.status === 'Declined' || !isExecutedRow(c)) return false;
   const day = String(end || (c.metadata && c.metadata.expiryDate) || c.expiry || '').slice(0, 10);
@@ -9711,10 +9720,12 @@ function portfolioFigures(ctx) {
   /* the BOOK (not declined) carries the stages and the value on paper; LIVE is signed and in force (srvContractIsLive) */
   const live = rows.filter(c => (c.status || '') !== 'Declined');
   const effOf = copilotEffExpiryOf(rows), today = aiToday();
-  const inForce = rows.filter(c => srvContractIsLive(c, effOf(c), today)).length;
   const byStatus = {};
   live.forEach(c => { const k = c.status || 'Draft'; byStatus[k] = (byStatus[k] || 0) + 1; });
-  const out = { total: rows.length, book: live.length, live: inForce, byStatus };
+  /* THE BOOK'S NUMBERS, ONE DEFINITION EACH (owner, 2 Dec 2026; js/bookcount.js): what Jambo quotes is what every page draws */
+  const B = bookFigures(rows, srvBookOpts(effOf, today));
+  const out = { total: rows.length, book: live.length, live: B.live, byStatus,
+    parts: { total: B.total, drafting: B.drafting, review: B.review, live: B.live, ended: B.ended, ending: B.ending } };
   if (ctx.money) {
     out.homeCurrency = orgJx().currency;
     /* counted once, at its value as amended (Deep Check R18), the family read over the readable book */
@@ -9727,10 +9738,14 @@ function portfolioFigures(ctx) {
 /* ONE SENTENCE, BOTH HOSTS (12 Sep 2026): js/ai.js carries aiPortfolioSays
    with this body line for line (f305 pins the two equal on one fixture). It
    DEFINES the term the owner asked about, so the model never has to. */
+const BOOK_ENDING_DAYS_SAID = 90;   /* js/bookcount.js's BOOK_ENDING_DAYS, said; f1396 pins the two equal */
 function portfolioSays(f) {
   if (!f) return '';
   const stages = Object.keys(f.byStatus || {}).map(k => `${f.byStatus[k]} ${String(k).toLowerCase()}`).join(', ');
+  const P = f.parts;
   let t = `VALUE UNDER MANAGEMENT — HaTi's own figure, computed the way the Home tile draws it. Quote it for any workspace-wide count or total; never add up cards, list rows or the value streams' in and out figures (list_portfolio's own total is for the FILTERED set you asked it for): ${f.live} live agreement${f.live === 1 ? '' : 's'} (signed and in force) of ${f.total} on file; ${f.book} on the book (not declined, not archived${stages ? `: ${stages}` : ''}).`;
+  /* the book's four parts and its ending, the one count every page draws (js/bookcount.js) */
+  if (P) t += ` THE BOOK, as every page counts it (quote these, never your own count): ${P.total} contract${P.total === 1 ? '' : 's'} — ${P.drafting} drafting, ${P.review} in review (sent or being negotiated), ${P.live} live (signed and in force), ${P.ended} ended (signed and past the end date; a self-renewing one rolls on and is live); ${P.ending} live one${P.ending === 1 ? '' : 's'} end${P.ending === 1 ? 's' : ''} within ${BOOK_ENDING_DAYS_SAID} days. Declined and archived contracts are not in the book.`;
   if (f.homeCurrency) {
     const left = Object.keys(f.valueLeftOut || {});
     t += ` Value on paper across the book (every stage), each converted to ${f.homeCurrency} at the rate on file: ${f.homeCurrency} ${Math.round(Number(f.valueTotalInHomeCurrency) || 0).toLocaleString('en-US')}.`;
@@ -15650,7 +15665,10 @@ function copilotList(ctx, filter = {}) {
   });
   if (Number(filter.expiringWithinDays) > 0) {
     const h = Number(filter.expiringWithinDays);
-    cs = cs.filter(c => { const d = copilotDaysUntil(c.expiry); return c.expiry && c.status !== 'Declined' && d != null && d >= 0 && d <= h; });
+    /* ENDING = LIVE AND ENDING SOON, the book's one reading (owner, 2 Dec 2026; js/bookcount.js): what the Board, Contracts
+       and Jambo's own figure say — never a draft's planned date, its end as amended */
+    const bo = srvBookOpts(copilotEffExpiryOf(rows), aiToday());
+    cs = cs.filter(c => bookEndingWithin(c, h, bo));
   }
   /* The cap is a fact the model is handed, never a silent trim. Forty rows
      with no total reads as "forty contracts", and the model reported the cap
@@ -31008,7 +31026,7 @@ function buildMonthlyReport(month, reader) {
      it goes to several people at once, so no name, count or figure of a
      stream that names only some of them may ride it. */
   const priv = privateStreamsAll();
-  const parsedAll = db.prepare('SELECT id,name,counterparty,status,expiry,value,folder,json FROM contracts').all()
+  const parsedAll = db.prepare('SELECT id,name,counterparty,status,expiry,value,folder,parent_id,json FROM contracts').all()
     .filter(r => !psOn(priv[String(r.folder || '')]) && (!rScope || inScope(rScope, r.folder)))
     .map(r => { let c = {}; try { c = JSON.parse(r.json) || {}; } catch (_) {} return { r, c }; });
   // the archive shelf stays out of the monthly letter (WO-5) — filed away
@@ -31043,15 +31061,19 @@ function buildMonthlyReport(month, reader) {
 
   // What needs attention now: the next 90 days of expiries, and obligations
   // already overdue. Same normalisation the reminder sweep settled on.
+  /* ENDING = LIVE AND ENDING WITHIN 90 DAYS, the book's one reading (owner, 2 Dec 2026; js/bookcount.js): signed and in
+     force, its end as amended (effExpiryReader), the workspace's day — what the Board and Jambo say */
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
+  const { eff: mEff } = effExpiryReader(rows, new Map(parsed.map(x => [x.r.id, x.c])));
+  const mRow = new Map(rows.map(r => [String(r.id), r]));
+  const mOpts = srvBookOpts(c => mEff(mRow.get(String(c.id)) || c), aiToday());
   const expiring = [];
   for (const { r, c } of parsed) {
-    if (r.status !== 'Signed') continue;   /* ending means signed (owner, 16 Oct 2026) */
-    const exp = dateOnly((c.metadata && c.metadata.expiryDate) || r.expiry || null);
-    if (!exp) continue;
-    const d = daysTo(exp);
-    if (d >= 0 && d <= 90) expiring.push({ name: r.name, id: contractRef(c && c.id ? c : r), exp, d });
+    const k = { ...c, id: r.id, status: r.status, expiry: r.expiry, parentId: c.parentId || r.parent_id || null };
+    if (!bookEndingWithin(k, BOOK_ENDING_DAYS, mOpts)) continue;
+    const exp = mOpts.endOf(k);
+    expiring.push({ name: r.name, id: contractRef(c && c.id ? c : r), exp, d: daysTo(exp) });
   }
   expiring.sort((a, b) => a.d - b.d);
   let overdueOb = 0;

@@ -104,14 +104,17 @@ test('(5) the landing\'s "Contracts" leaves the archived out and equals the All 
   const html = win.regFoldersHtml();
   const R0 = win.regState(); R0.type = 'all'; R0.view = null; R0.only = null;
   const all = win.regFiltered().length;
-  assert.equal(all, 4, 'control: All lists the live, the ended and the declined, never the archived');
+  /* RE-POINTED 2 Dec 2026 (owner: "Past end date only" — declined and archived are their own words on the shelf, and the
+     book's four parts add up to All; js/bookcount.js): All lists the live, the ended and the in-review, never the
+     declined nor the archived — so "Contracts" is the Board's "Where all N stand" */
+  assert.equal(all, 3, 'control: All lists the live, the ended and the in review, never the declined nor the archived');
   assert.equal(figAll(html), all, '"Contracts" ' + figAll(html) + ' opens a list of ' + all);
   const end = /<tr data-ctf-ended[^>]*>[\s\S]*?<td class="ctf-n">(\d+)<\/td>/.exec(html);
   assert.equal(end && Number(end[1]), 4, 'the archived stay counted on the Ended & archived row (ended, declined, two archived)');
 });
 test('(5) a contract in no folder is on All, so the figure counts it too (the number is the list behind it)', () => {
   const win = landing(book().concat([{ id: 'A7', name: 'Loose', status: 'Signed', counterparty: 'Juno', folder: '', expiry: day(90), metadata: {} }]));
-  assert.equal(figAll(win.regFoldersHtml()), 5);
+  assert.equal(figAll(win.regFoldersHtml()), 4, 'RE-POINTED 2 Dec 2026: the declined is on the shelf, not All');
 });
 test('(5) only archived on the shelf: the figure says no shelf', () => {
   const cs = book().filter(c => !['A3', 'A4'].includes(c.id)), win = landing(cs);

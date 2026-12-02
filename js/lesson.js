@@ -21,7 +21,9 @@ const LS_TOP = 7, LS_ROWS = 6;
 const _lnE = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const LS_PLURAL = new Set(['ls_act_group', 'ls_dm_w_blanks', 'ls_dl_days', 'ls_ur_days', 'ls_act_open', 'ls_act_ready', 'ls_act_missing', 'ls_act_oldest', 'ls_act_lapsed', 'ls_list_agreements', 'ls_list_duties', 'ls_rn_head', 'ls_rn_next', 'ls_rn_week', 'ls_rn_month', 'ls_rn_tl_first', 'ls_rn_tl_dot', 'ls_waits_head', 'ls_waits_over', 'ls_days', 'ls_n_contracts', 'ls_left_out']);
 const _lnT = (k, v) => (LS_PLURAL.has(k) && v && typeof i18tn === 'function') ? i18tn(k, Number(v.n) || 0, v) : (typeof i18t === 'function' ? i18t(k, v) : k);
-const LS_STAGE_WORD = { 'Draft': 'home_stage_drafting', 'Under Review': 'home_stage_in_review', 'Signed': 'home_stage_executed' };
+const LS_STAGE_WORD = { 'Draft': 'home_stage_drafting', 'Under Review': 'home_stage_in_review', 'Signed': 'home_stage_executed',
+  /* the book's four parts (owner, 2 Dec 2026; js/bookcount.js) */
+  drafting: 'home_stage_drafting', review: 'home_stage_in_review', live: 'home_stage_live', ended: 'home_stage_ended' };
 const _lnN = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
 const _lnBook = () => (typeof hbBook === 'function') ? hbBook('all') : ((window.state && Array.isArray(state.contracts)) ? state.contracts.filter(c => c && !c.archived) : []);
 const _lnLive = () => _lnBook().filter(c => c.status !== 'Declined');
@@ -170,7 +172,10 @@ function _lnBars(items, o){ return items.length ? Object.assign({ type: 'bars', 
 const LS_READ = {
   stages(X, c, money){
     const acc = { left: 0 };
-    const S = ['Draft', 'Under Review', 'Signed'].map(k => { const L = X.live.filter(x => x.status === k); return { k, n: money ? _lnSum(L, acc) : L.length, ids: _lnIds(L) }; });
+    /* the book's four parts, as the Board's bar (owner, 2 Dec 2026; js/bookcount.js) */
+    const B = (typeof bookCountHere === 'function') ? bookCountHere(X.cs) : null;
+    const S = B ? ['drafting', 'review', 'live', 'ended'].map(k => { const ids = new Set(B.ids[k]); const L = X.cs.filter(x => ids.has(x.id)); return { k, n: money ? _lnSum(L, acc) : L.length, ids: _lnIds(L) }; })
+      : ['Draft', 'Under Review', 'Signed'].map(k => { const L = X.live.filter(x => x.status === k); return { k, n: money ? _lnSum(L, acc) : L.length, ids: _lnIds(L) }; });
     if (!S.some(s => s.n)) return null;
     return _lnBars(S.map(s => ({ k: s.k, st: s.k, lk: LS_STAGE_WORD[s.k], n: s.n, tone: s.k, ids: s.ids })), { money, left: acc.left });
   },
@@ -179,12 +184,14 @@ const LS_READ = {
   book_figures(X){
     if (!X.cs.length) return null;
     const ag = _lnAgreements(X.cs);
-    const ending = ag.filter(c => c.status === 'Signed').filter(c => { const d = _lnDays(_lnExpiry(c)); return d != null && d >= 0 && d <= 90; }).length;
-    const past = ag.filter(c => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ return false; } }).length;
+    /* the book's numbers (owner, 2 Dec 2026; js/bookcount.js): ending = live and ending, past = ended */
+    const B = (typeof bookCountHere === 'function') ? bookCountHere(X.cs) : null;
+    const ending = B ? B.ending : ag.filter(c => c.status === 'Signed').filter(c => { const d = _lnDays(_lnExpiry(c)); return d != null && d >= 0 && d <= 90; }).length;
+    const past = B ? B.ended : ag.filter(c => { try { return typeof contractExpired === 'function' && !!contractExpired(c); } catch (_){ return false; } }).length;
     const overdue = (typeof hbOverdue === 'function') ? hbOverdue(X.cs).length : 0;
     const us = (typeof hbWaitingOnUs === 'function') ? hbWaitingOnUs(X.cs).length : 0;
     /* "Live contracts" is the Board's figure, the ONE reading: signed and in force (contractIsLive; owner, 1 Dec 2026) */
-    const F = { live: X.cs.filter(_lnInForce).length, ending, past, overdue, us };
+    const F = { live: B ? B.live : X.cs.filter(_lnInForce).length, ending, past, overdue, us };
     const keys = ['live', 'ending', 'past', 'overdue'].concat(lsMayAct() ? ['us'] : []);
     return { type: 'table', head: ['ls_h_figure', 'ls_h_count'], rows: keys.map(k => Object.assign({ k, cells: [{ lk: 'hb_f_' + k }, { v: F[k] }], hot: (k === 'overdue' || k === 'past') && F[k] > 0 },
       LS_TARGETS['fig_' + k] ? { tk: 'fig_' + k, v: F[k] } : {})) };

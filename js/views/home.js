@@ -365,6 +365,10 @@ function hmDashSlices(){
      re-declared as a getter on the new object rather than carried across. */
   const stages=STAGE_DEF.map(s=>{ const list=cs.filter(c=>c.status===s.k);
     return { k:s.k, color:s.color, get label(){ return s.label; }, n:list.length, val:valOf(list) }; });
+  /* …and the book's four parts, the shared count's (js/bookcount.js), which the map draws */
+  const _bkAll=(typeof bookCountHere==='function')?bookCountHere(cs):null;
+  if(_bkAll) ['drafting','review','live','ended'].forEach(k=>{ const ids=new Set(_bkAll.ids[k]); const list=cs.filter(c=>ids.has(c.id));
+    stages.push({ k, color:hmStageTone(k), get label(){ return i18t(k==='review'?'home_stage_in_review':'home_stage_'+k); }, n:list.length, val:valOf(list) }); });
 
   // family-aware: a master agreement's real end date is whatever the latest
   // amendment says, and an amendment is not itself an expiring agreement
@@ -372,7 +376,10 @@ function hmDashSlices(){
      draft or a paper still being agreed has a planned end date, not an
      ending. One reading for the Board's tile, the KPIs, the phone and the
      bell's renewals; the Contracts filter and the monthly email ask the same. */
-  const expiring=agreementsIn(cs).map(c=>({c,e:effectiveExpiry(c)})).filter(x=>x.e&&x.c.status==='Signed')
+  /* THE SHARED COUNT DECIDES WHICH (owner, 2 Dec 2026; js/bookcount.js): live and ending within 90 days, as the Board,
+     Contracts and Jambo count it */
+  const _bk=(typeof bookCountHere==='function')?bookCountHere(cs):null, _bkEnd=new Set(_bk?_bk.ids.ending:[]), _bkEnded=new Set(_bk?_bk.ids.ended:[]);
+  const expiring=agreementsIn(cs).filter(c=>_bk?_bkEnd.has(c.id):c.status==='Signed').map(c=>({c,e:effectiveExpiry(c)})).filter(x=>x.e)
     .map(x=>({c:x.c,d:dU(x.e),e:x.e})).filter(x=>x.d>=0&&x.d<=90).sort((a,b)=>a.d-b.d);
   /* Renewal decisions due, one contract at a time in hmRenewalDue — the side
      panel's checklist asks the very same question of the one contract it
@@ -457,7 +464,7 @@ function hmDashSlices(){
   // Expiry views: nearest-first buckets at 30 / 60 / 90 days (expiring is 0–90, sorted).
   /* Executed agreements whose term has already run out — the same read the
      status chip uses, so a row badged "Expired" is a row counted here. */
-  const lapsed=agreementsIn(cs).filter(c=>!!(window.contractExpired&&contractExpired(c)))
+  const lapsed=agreementsIn(cs).filter(c=>_bk?_bkEnded.has(c.id):!!(window.contractExpired&&contractExpired(c)))
     .sort((a,b)=>{ const ea=effectiveExpiry(a)||'', eb=effectiveExpiry(b)||''; return String(ea).localeCompare(String(eb)); });
   const expWithin=n=>expiring.filter(x=>x.d<=n);
   const exp30=expWithin(30), exp60=expWithin(60), exp90=expiring;
@@ -490,7 +497,9 @@ function hmDashSlices(){
      (the header's jurisdiction switcher), because that is what the rating is
      being read against. */
   /* "live" is signed and in force — contractIsLive, the one reading the Board's figure reads too (1 Dec 2026) */
-  const live=cs.filter(c=>(typeof contractIsLive==='function')?contractIsLive(c)
+  /* …the book's own count (js/bookcount.js, owner 2 Dec 2026), so Home, the Board and Contracts say one number */
+  const _bkLive=new Set(_bk?_bk.ids.live:[]);
+  const live=cs.filter(c=>_bk?_bkLive.has(c.id):(typeof contractIsLive==='function')?contractIsLive(c)
     :(c.status==='Signed'&&!c.archived&&!(typeof contractExpired==='function'&&contractExpired(c))));
   /* THE BOOK (not declined, every stage) is what the stage tile, Jambo's coverage and the map's money count — "live" is
      the compliance share's set, signed and in force; the two are never swapped (a fresh-eyes review, 1 Dec 2026) */
@@ -803,10 +812,12 @@ function hmSetMeasure(m){ try{ localStorage.setItem(hmMeasureKey(), m==='value'?
 /* THE THREE STAGES THE BAR DRAWS — the live book is exactly these three
    (STATUS_META has four and the fourth, Declined, is what "live" leaves out),
    so the three segments add up to the head's own number by construction. */
+/* THE BOOK'S FOUR PARTS (owner, 2 Dec 2026; js/bookcount.js): Drafting · In review · Live · Ended, as the Board's bar */
 const HM_MAP_STAGES = [
-  { k:'Draft',        word:'home_stage_drafting' },
-  { k:'Under Review', word:'home_stage_in_review' },
-  { k:'Signed',       word:'home_stage_executed' },
+  { k:'drafting', word:'home_stage_drafting' },
+  { k:'review',   word:'home_stage_in_review' },
+  { k:'live',     word:'home_stage_live' },
+  { k:'ended',    word:'home_stage_ended' },
 ];
 /* ---- A STAGE WEARS THE CONTRACTS LIST'S OWN COLOUR (Young ruled 25 Sep 2026) ----
    *"The color code of the drafting, review and executed should match the
@@ -823,11 +834,16 @@ const HM_MAP_STAGES = [
    (the node suite's DOM loads no core), so the literal answers there — and
    f381 pins the literal EQUAL to STATUS_META's own, or it would drift. */
 const HM_STAGE_TONE_FALLBACK = { 'Draft':'var(--st-gray-dot)', 'Under Review':'var(--st-amber-dot)', 'Signed':'var(--st-green-dot)' };
+
 function hmStageTone(k){
   /* EACH STAGE ITS OWN COLOUR (owner, 25 Nov 2026: "drafting and in review are the same color"): the status's own dot,
      the one its badge wears everywhere (STATUS_META: Drafting grey, In review amber, Executed green). Reverses the new
      look's borrowing of the Contracts list's three buckets (regLsToneOfStatus), which made a Draft the amber of In review
      on every stage chart: the bar and key of Where all N stand, Home's map, the portfolio and Explorer's status colours. */
+  /* THE BOOK'S FOUR PARTS (owner, 2 Dec 2026; js/bookcount.js) wear their status's own dot — Drafting the Draft's grey,
+     In review the amber, Live the executed green — and Ended a quiet neutral (put away, nothing to do) */
+  if(k==='ended') return 'var(--color-neutral-300)';
+  k=({ drafting:'Draft', review:'Under Review', live:'Signed' })[k]||k;
   const M=(typeof window!=='undefined' && window.STATUS_META) || null;
   return (M && M[k] && M[k].dot) || HM_STAGE_TONE_FALLBACK[k] || 'var(--st-gray-dot)';
 }

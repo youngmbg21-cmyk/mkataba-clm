@@ -107,12 +107,16 @@ describe('F382 (1) — a stage wears the Contracts list\'s own colour', () => {
       'Signed': { dot: 'rgb(7, 8, 9)' }, 'Declined': { dot: 'rgb(0, 0, 0)' } };
     const { sb } = world({ contracts: [signedOne()], extra: { STATUS_META: table } });
     const d = sb.hmMapData();
-    assert.equal(d.stages.length, 3);
-    for (const s of d.stages) assert.equal(s.tone, table[s.k].dot, s.k + ' wears the table\'s dot');
+    /* RE-POINTED 2 Dec 2026 (owner: the book's four parts, js/bookcount.js): each part wears its status's dot, Ended a
+       quiet neutral of its own */
+    const ST = { drafting: 'Draft', review: 'Under Review', live: 'Signed' };
+    assert.equal(d.stages.length, 4);
+    for (const s of d.stages) assert.equal(s.tone, s.k === 'ended' ? 'var(--color-neutral-300)' : table[ST[s.k]].dot, s.k + ' wears the table\'s dot');
   });
   test('where no table is on the stage, the fallback IS the table — no drift', () => {
     const { sb } = world({ contracts: [signedOne()] });
-    for (const s of sb.hmMapData().stages) assert.equal(s.tone, coreDot(s.k), s.k + ' falls back to core.js\'s own dot');
+    const ST = { drafting: 'Draft', review: 'Under Review', live: 'Signed' };
+    for (const s of sb.hmMapData().stages) if (s.k !== 'ended') assert.equal(s.tone, coreDot(ST[s.k]), s.k + ' falls back to core.js\'s own dot');
     assert.equal(coreDot('Draft'), 'var(--st-gray-dot)', 'drafting is grey in the list');
     assert.equal(coreDot('Under Review'), 'var(--st-amber-dot)', 'review is amber in the list');
     assert.equal(coreDot('Signed'), 'var(--st-green-dot)', 'executed is green in the list');
@@ -122,9 +126,9 @@ describe('F382 (1) — a stage wears the Contracts list\'s own colour', () => {
     const { html } = world({ contracts: cs });
     const bar = html.slice(html.indexOf('hm-map-stages'), html.indexOf('hm-map-legend'));
     const legend = html.slice(html.indexOf('hm-map-legend'), html.indexOf('hm-map-rn'));
-    for (const k of ['Draft', 'Under Review', 'Signed']) {
+    for (const [k, part] of [['Draft', 'drafting'], ['Under Review', 'review'], ['Signed', 'live']]) {
       const tone = coreDot(k);
-      assert.match(bar, new RegExp('background:' + tone.replace(/[()]/g, '\\$&') + '" data-hm-map="stage:' + k),
+      assert.match(bar, new RegExp('background:' + tone.replace(/[()]/g, '\\$&') + '" data-hm-map="stage:' + part),
         k + '\'s segment wears the list\'s dot');
       assert.ok(legend.includes('class="hm-map-sw" style="background:' + tone + '"'), k + '\'s square too');
     }
@@ -140,8 +144,8 @@ describe('F382 (1) — a stage wears the Contracts list\'s own colour', () => {
 describe('F382 (2) — a quarter shorter, and nothing on it went', () => {
   test('[wall] every figure, door and the switch are still drawn', () => {
     const { sb, html } = world({ contracts: [signedOne(), ...inReview(2)] });
-    assert.equal((html.match(/<button type="button" (?:data-hm-map="stage:[^"]+"|disabled)>\s*<span class="hm-map-ln">/g) || []).length, 3,
-      'three legend entries');
+    assert.equal((html.match(/<button type="button" (?:data-hm-map="stage:[^"]+"|disabled)>\s*<span class="hm-map-ln">/g) || []).length, 4,
+      'four legend entries (RE-POINTED 2 Dec 2026: Drafting · In review · Live · Ended)');
     assert.equal((html.match(/class="hm-map-col"/g) || []).length, 12, 'twelve months');
     assert.ok(html.includes('class="hm-map-wl"'), 'the window\'s label');
     /* What could hurt you is the Exposure register's leading row and is

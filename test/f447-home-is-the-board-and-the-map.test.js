@@ -82,11 +82,12 @@ describe('F447 (1) — the six figures are Home\'s own readings', () => {
   test('live, the ninety days and past the end date equal hmDashSlices', () => {
     const { sb } = world();
     const d = sb.hbBookData('all'), S = sb.hmDashSlices();
-    assert.deepEqual(d.figs.ending.ids, S.expiring.map(x => x.c.id), 'the ninety days are Home\'s list, in its order');
-    assert.deepEqual(d.figs.ending.ids, ['MK-1']);
-    assert.deepEqual(d.figs.live.ids.slice().sort(), S.live.map(c => c.id).sort(), 'live is "not Declined", the same list');
-    assert.deepEqual(d.figs.past.ids, S.lapsed.map(c => c.id), 'past the end date is the same lapsed list');
-    assert.deepEqual(d.figs.past.ids, ['MK-6']);
+    /* values compared (2 Dec 2026: the figures are js/bookcount.js's, made in the sandbox; Home's lists in the stub's realm) */
+    assert.deepEqual([...d.figs.ending.ids], [...S.expiring.map(x => x.c.id)], 'the ninety days are Home\'s list, in its order');
+    assert.deepEqual([...d.figs.ending.ids], ['MK-1']);
+    assert.deepEqual([...d.figs.live.ids].sort(), [...S.live.map(c => c.id)].sort(), 'live is the book\'s live, the same list');
+    assert.deepEqual([...d.figs.past.ids], [...S.lapsed.map(c => c.id)], 'past the end date is the same lapsed list');
+    assert.deepEqual([...d.figs.past.ids], ['MK-6']);
     assert.equal(d.figs.value.v, 10e6 + 20e6 + 5e6 + 7e6 + 3e6, 'value under contract adds the live contracts only');
   });
   test('money obeys canViewValues: no value is counted for a reader without it', () => {
@@ -109,8 +110,8 @@ describe('F447 (2) — the lens is paySide\'s reading', () => {
     const { sb } = world();
     const sup = sb.hbBookData('suppliers'), cus = sb.hbBookData('customers');
     /* RE-POINTED 1 Dec 2026 (owner: "Live" = signed and in force): MK-6 has ended, MK-4 is still in review */
-    assert.deepEqual(sup.figs.live.ids.sort(), ['MK-1']);
-    assert.deepEqual(cus.figs.live.ids.sort(), ['MK-2']);
+    assert.deepEqual([...sup.figs.live.ids].sort(), ['MK-1']);
+    assert.deepEqual([...cus.figs.live.ids].sort(), ['MK-2']);
     assert.equal(sup.unsided, 2, 'MK-3 and MK-5 say no side and belong to neither lens');
     for (const c of sb.state.contracts) assert.equal(sb.hbSideOf(c), sb.paySide(c), 'one reading: ' + c.id);
   });

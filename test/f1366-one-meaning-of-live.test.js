@@ -30,7 +30,10 @@ test('f1366 (1) live is signed and in force, one reading', () => {
   for (const c of [{ status: 'Draft' }, { status: 'Under Review', expiry: day(30) }, { status: 'Declined' }, { status: 'Signed', archived: { at: 'x' } }, { status: 'Signed', expiry: day(-5) }])
     assert.equal(contractIsLive(c), false, JSON.stringify(c));
   assert.match(read('js/views/homeboard.js'), /live:    \{ n: inForce\.length, ids: inForce\.map\(c => c\.id\) \}/, 'the Board\'s figure reads it');
-  assert.match(read('js/views/home.js'), /const live=cs\.filter\(c=>\(typeof contractIsLive==='function'\)\?contractIsLive\(c\)/, 'and Home\'s slices');
+  /* RE-POINTED 2 Dec 2026 (owner: one definition each, js/bookcount.js): Home's live is the book's live, which asks
+     contractIsLive (bookBrowserOpts) */
+  assert.match(read('js/views/home.js'), /const live=cs\.filter\(c=>_bk\?_bkLive\.has\(c\.id\)/, 'and Home\'s slices');
+  assert.match(read('js/bookcount.js'), /live: c => typeof W\.contractIsLive === 'function' \? !!W\.contractIsLive\(c\)/, 'the book\'s live is contractIsLive');
 });
 
 test('f1366 (2) a contract that renews itself is not "Expired" when its date passes, unless it was let go', () => {
@@ -73,7 +76,8 @@ test('f1366 (5) the Contracts head and foot, the phone, the lessons, the packs, 
   assert.equal((reg.match(/typeof contractIsLive==='function'\)\?contractIsLive\(c\)/g) || []).length >= 2, true, 'the list\'s head and foot');
   assert.match(read('js/mobile-screens.js'), /function mBookLine\(\)\{[\s\S]{0,200}contractIsLive\(c\)/, 'the phone\'s head');
   const ls = read('js/lesson.js');
-  assert.match(ls, /const F = \{ live: X\.cs\.filter\(_lnInForce\)\.length/, 'the lesson\'s book figures');
+  /* RE-POINTED 2 Dec 2026 (owner: the book's numbers, js/bookcount.js): the lesson reads the book's live */
+  assert.match(ls, /const F = \{ live: B \? B\.live : X\.cs\.filter\(_lnInForce\)\.length/, 'the lesson\'s book figures');
   assert.match(ls, /s\.live != null\);/, 'a picture kept before the rule is never compared');
   const hb = read('js/views/homeboard.js');
   assert.match(hb, /function _hbLive\(c\)\{ return \(typeof contractIsLive === 'function'\) \? !!contractIsLive\(c\)/, 'the packs');
@@ -82,8 +86,11 @@ test('f1366 (5) the Contracts head and foot, the phone, the lessons, the packs, 
   assert.match(cu, /: inForce \? \{ tone: 'green', kind: 'done', k: 'cu_st_live' \}[\s\S]{0,120}k: 'cu_st_unsigned'/, 'a party with only unsigned papers is never marked Live');
   assert.equal((read('js/i18n.js').match(/cu_st_unsigned:/g) || []).length, 2, 'both books');
   const srv = read('server/server.js');
-  assert.match(srv, /const inForce = rows\.filter\(c => srvContractIsLive\(c, effOf\(c\), today\)\)\.length;/, 'Jambo\'s figure, server');
-  assert.match(read('js/ai.js'), /live:rows\.filter\(c=>\(typeof contractIsLive==='function'\)\?contractIsLive\(c\)/, 'and browser');
+  /* RE-POINTED 2 Dec 2026 (owner: one definition each, js/bookcount.js): Jambo's live is the book's live, which asks
+     srvContractIsLive on the server (srvBookOpts) and contractIsLive in the browser */
+  assert.match(srv, /const B = bookFigures\(rows, srvBookOpts\(effOf, today\)\);/, 'Jambo\'s figure, server');
+  assert.match(srv, /function srvBookOpts\(effOf, today\) \{[\s\S]{0,300}live: c => srvContractIsLive\(c, end\(c\), T\)/, 'the server\'s live');
+  assert.match(read('js/ai.js'), /const B=\(typeof bookCountHere==='function'\)\?bookCountHere\(rows\):null;/, 'and browser');
   assert.match(srv, /if \(srvContractIsLive\(\{ \.\.\.c, status: r\.status[\s\S]{0,120}row\.inForce\+\+;/, 'the monthly picture keeps the count');
   assert.match(srv, /const live = ags\.filter\(f => srvContractIsLive\(f, endOf\.get\(f\.id\), today\)\);/, 'a party\'s facts');
   const home = read('js/views/home.js');

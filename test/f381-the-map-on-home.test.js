@@ -131,9 +131,10 @@ describe('F381 (2) — every figure on the Map is a reading HaTi already makes',
     const d = sb.hmMapData();
     /* Joined, not deepEqual'd: an array born inside the sandbox has that realm's
        Array.prototype (the performance audit's recorded trap). */
-    assert.equal(d.stages.map(s => s.k).join('|'), 'Draft|Under Review|Signed');
+    /* RE-POINTED 2 Dec 2026 (owner: "Drafting · In review · Live · Ended", js/bookcount.js): the four parts of the book */
+    assert.equal(d.stages.map(s => s.k).join('|'), 'drafting|review|live|ended');
     assert.equal(d.total.n, d.stages.reduce((a, s) => a + s.n, 0));
-    assert.equal(d.total.n, 4, 'Declined is not live');
+    assert.equal(d.total.n, 4, 'Declined is not in the book');
   });
   test('a contract lands on the month its term ends, in the renewal card\'s own pile', () => {
     const cs = book();

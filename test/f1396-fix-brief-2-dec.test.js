@@ -380,3 +380,121 @@ describe('f1396 #13 two-step sign-in, required', () => {
     for (const k of ['tsr_title', 'tsr_why_admin', 'tsr_why_all', 'tsr_start', 'tsr_sign_out', 'st_ls_two_all']) assert.equal((I.match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k);
   });
 });
+
+/* ============================================================
+   #5 THE BOOK'S NUMBERS — ONE DEFINITION EACH, EVERY PAGE AND JAMBO (owner, 2 Dec 2026: "lets fix this issue once and
+   for all"; picks: Needs you = things, Drafting and In review apart, Ended = past end date only, the bar Drafting · In
+   review · Live · Ended). One fixed book is counted by the Board, Home, the Contracts page, the lessons, Jambo in the
+   browser and Jambo on the server: every count must be the same.
+   ============================================================ */
+const { loadViews } = require('./dom');
+const dayN = n => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+/* 12 contracts: 2 drafting (one with a planned end), 2 in review (one with a planned end), 3 live (one ending in 40 days),
+   1 ended, and four outside the book: declined, archived, an amendment, a working file */
+const BOOK12 = () => [
+  { id: 'MK-1', name: 'Draft one', counterparty: 'A', folder: 'proc', status: 'Draft', value: 1, metadata: {}, audit: [] },
+  { id: 'MK-2', name: 'Draft dated', counterparty: 'A', folder: 'proc', status: 'Draft', value: 1, expiry: dayN(20), metadata: {}, audit: [] },
+  { id: 'MK-3', name: 'Review one', counterparty: 'B', folder: 'proc', status: 'Under Review', value: 1, metadata: {}, audit: [] },
+  { id: 'MK-4', name: 'Review dated', counterparty: 'B', folder: 'proc', status: 'Under Review', value: 1, expiry: dayN(30), metadata: {}, audit: [] },
+  { id: 'MK-5', name: 'Live ending', counterparty: 'C', folder: 'proc', status: 'Signed', value: 1, expiry: dayN(40), metadata: {}, audit: [] },
+  { id: 'MK-6', name: 'Live far', counterparty: 'C', folder: 'proc', status: 'Signed', value: 1, expiry: dayN(200), metadata: {}, audit: [] },
+  { id: 'MK-7', name: 'Live open-ended', counterparty: 'C', folder: 'proc', status: 'Signed', value: 1, metadata: {}, audit: [] },
+  { id: 'MK-8', name: 'Ended', counterparty: 'D', folder: 'proc', status: 'Signed', value: 1, expiry: dayN(-30), metadata: { expiryDate: dayN(-30) }, audit: [] },
+  { id: 'MK-9', name: 'Declined', counterparty: 'E', folder: 'proc', status: 'Declined', value: 1, metadata: {}, audit: [] },
+  { id: 'MK-10', name: 'Archived', counterparty: 'E', folder: 'proc', status: 'Signed', value: 1, expiry: dayN(50), archived: { at: dayN(-1) }, metadata: {}, audit: [] },
+  { id: 'MK-11', name: 'Amendment', counterparty: 'C', folder: 'proc', status: 'Signed', value: 1, parentId: 'MK-7', metadata: {}, audit: [] },
+  { id: 'RL-001', name: 'Their paper', counterparty: 'F', folder: 'proc', status: 'Under Review', value: 1, metadata: {}, audit: [] },
+];
+const WANT = { total: 8, drafting: 2, review: 2, live: 3, ended: 1, ending: 1 };
+/* the browser's live, the same rule the server's srvContractIsLive keeps for these rows */
+const liveStub = c => !!c && !c.archived && !c.parentId && c.status === 'Signed' && !(c.expiry && c.expiry < dayN(0));
+
+describe('f1396 #5 one count of the book, every page and Jambo', () => {
+  test('the definitions themselves', () => {
+    const BK = require('../js/bookcount.js');
+    const o = { live: liveStub, endOf: c => c.expiry || null, daysTo: iso => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(dayN(0) + 'T00:00:00Z')) / 864e5) };
+    const B = BK.bookFigures(BOOK12(), o);
+    assert.deepEqual({ total: B.total, drafting: B.drafting, review: B.review, live: B.live, ended: B.ended, ending: B.ending }, WANT);
+    assert.equal(B.drafting + B.review + B.live + B.ended, B.total, 'the four parts add up to the book');
+    assert.deepEqual(B.ids.ending, ['MK-5'], 'a draft or a paper in review with a date is never "ending"');
+  });
+  test('the Board, Home and the lessons say the book\'s numbers', () => {
+    const sb = loadViews(['js/obligations.js', 'js/desknight.js', 'js/views/home.js', 'js/payterms.js', 'js/views/homeboard.js', 'js/lesson.js'], {
+      contractOwnedBy: () => false, addEventListener() {}, removeEventListener() {}, contractIsLive: liveStub,
+      contractExpired: c => c.status === 'Signed' && !!c.expiry && c.expiry < dayN(0), todayISO: () => dayN(0),
+      state: { contracts: BOOK12(), settings: {}, view: 'dashboard', serverStats: { total: 12 } } });
+    const d = sb.hbBookData('all');
+    assert.deepEqual({ live: d.figs.live.n, ending: d.figs.ending.n, ended: d.figs.past.n }, { live: WANT.live, ending: WANT.ending, ended: WANT.ended }, 'the Board\'s figures');
+    assert.deepEqual(d.stages.map(s => s.k + ':' + s.n).join(' '), `drafting:${WANT.drafting} review:${WANT.review} live:${WANT.live} ended:${WANT.ended}`, 'the Board\'s bar');
+    assert.equal(d.stages.reduce((a, s) => a + s.n, 0), WANT.total, '"Where all N stand"');
+    const S = sb.hmDashSlices();
+    assert.deepEqual({ live: S.live.length, ending: S.exp90.length, ended: S.lapsed.length }, { live: WANT.live, ending: WANT.ending, ended: WANT.ended }, 'Home\'s slices');
+    const F = sb.LS_READ.book_figures({ cs: sb.hbBook('all'), live: [] });
+    const v = k => (F.rows.find(r => r.k === k) || {}).cells[1].v;
+    assert.deepEqual({ live: v('live'), ending: v('ending'), ended: v('past') }, { live: WANT.live, ending: WANT.ending, ended: WANT.ended }, 'the lessons');
+  });
+  test('the Contracts page says the same: All, "Where all N stand", its bar, the 90-day view and In review', () => {
+    const win = buildWorld({ registerView: true, family: true }).win;
+    win.state = { contracts: BOOK12(), settings: {}, view: 'register' };
+    win.getContract = id => win.state.contracts.find(x => x.id === id);
+    win.todayISO = () => dayN(0); win.newLookOn = () => true; win.contractIsLive = liveStub;
+    win.FOLDERS = { proc: { id: 'proc', name: 'Procurement' } }; win.canAccessFolder = () => true;
+    win.daysUntil = iso => Math.round((Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z') - Date.parse(dayN(0) + 'T00:00:00Z')) / 864e5);
+    win.counterNeedsCount = () => 27;
+    win.counterNeedsByContract = () => ({ n: 27, byCid: new Map([['MK-3', 2], ['MK-5', 1]]) });
+    win.eval('_regOpts = { home: true, hostId: "ct-place" };');
+    if (typeof win.familyIndexDirty === 'function') win.familyIndexDirty();
+    const head = win.regFoldersHeadHtml(), html = win.regFoldersHtml();
+    const chip = k => { const m = new RegExp('data-ctf-tab="' + k + '"[\\s\\S]*?<span>(\\d+)</span>').exec(head); return m ? Number(m[1]) : null; };
+    assert.equal(chip('all'), WANT.total, 'the All chip');
+    assert.equal(chip('needs'), 27, 'Needs you is the Board\'s things, never 0 beside a Board that says 27');
+    const fig = k => { const m = new RegExp('data-ctf-fig="' + k + '"[^>]*><span>[^<]*</span><b>(\\d+)</b>').exec(html); return m ? Number(m[1]) : null; };
+    assert.equal(fig('all'), WANT.total, 'the landing\'s Contracts');
+    assert.equal(fig('need'), 27, 'the landing\'s Need you');
+    assert.equal(fig('review'), WANT.review, 'In review is sent or negotiated, never a draft');
+    assert.equal(fig('end'), WANT.ending, 'Ends within 90 days is live and ending');
+    assert.match(html, new RegExp(`Where all ${WANT.total} stand`), '"Where all N stand"');
+    assert.match(html, new RegExp(`${WANT.drafting} drafting[\\s\\S]*${WANT.review} in review[\\s\\S]*${WANT.live} live[\\s\\S]*${WANT.ended} ended`), 'its legend, the four parts');
+    const R = win.regState(); R.type = 'all'; R.view = null; R.only = null; R.query = '';
+    assert.equal(win.regRowsCount(win.regFiltered(), R), WANT.total, 'the All list the chip opens');
+    R.view = 'expiring90'; assert.deepEqual(win.regFiltered().map(c => c.id).join(','), 'MK-5', 'the list\'s 90-day view');
+    R.view = 'expired'; assert.deepEqual(win.regFiltered().map(c => c.id).join(','), 'MK-8', 'the list\'s Ended view');
+    R.view = null;
+    assert.equal(win.regNeedsThings(R), 27, 'the list\'s Needs you tab');
+  });
+  test('Jambo in the browser quotes the book\'s numbers', () => {
+    const win = loadViews(['js/obligations.js', 'js/family.js', 'js/aichart.js', 'js/views/reports.js', 'js/views/healthreport.js', 'js/ai.js'],
+      { state: { contracts: BOOK12(), settings: {}, view: 'dashboard', serverStats: null, shareOverview: {}, shareByContract: {}, aiFeed: [] },
+        cKind: () => 'Agreement', riskBand: () => 'green', openFindings: () => [], canViewValues: () => false, contractIsLive: liveStub,
+        jxCurrency: () => 'KES', jxName: () => 'Kenya', getContract: () => null });
+    const P = JSON.parse(JSON.stringify(win.aiPortfolioFigures().parts));
+    assert.deepEqual(P, WANT);
+    assert.match(win.aiPortfolioSays(win.aiPortfolioFigures()), new RegExp(`${WANT.total} contracts — ${WANT.drafting} drafting, ${WANT.review} in review \\(sent or being negotiated\\), ${WANT.live} live \\(signed and in force\\), ${WANT.ended} ended`));
+  });
+  describe('Jambo on the server quotes the same numbers', () => {
+    let ai, h, W;
+    before(async () => { ai = await startScriptedAi(); h = await startHati({ ANTHROPIC_BASE_URL: ai.base }); W = await seedWorkspace(h, { contracts: BOOK12(), approvalRules: [] }); });
+    after(async () => { await h.stop(); await ai.stop(); });
+    test('the system block names the book\'s four parts and its ending, as the pages count them', async () => {
+      ai.reset();
+      await W.admin.json('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'how many contracts do we have?' }] } });
+      const sent = JSON.stringify(ai.calls[0] && ai.calls[0].body);
+      const m = /THE BOOK, as every page counts it \(quote these, never your own count\): (\d+) contracts? — (\d+) drafting, (\d+) in review \(sent or being negotiated\), (\d+) live \(signed and in force\), (\d+) ended \([^)]*\); (\d+) live ones? ends? within 90 days/.exec(sent);
+      assert.ok(m, 'the sentence is in the server\'s system block');
+      const [total, drafting, review, live, ended, ending] = m.slice(1).map(Number);
+      assert.deepEqual({ total, drafting, review, live, ended, ending }, WANT);
+    });
+  });
+  test('the browser and the server say the sentence word for word, and the 90 days are the file\'s', () => {
+    const AI = R('js/ai.js'), SRV = R('server/server.js');
+    const said = src => { const i = src.indexOf("if (P) t += ` THE BOOK"); return src.slice(i, src.indexOf('\n', i)); };
+    assert.ok(said(AI).length > 40); assert.equal(said(AI), said(SRV));
+    assert.equal(require('../js/bookcount.js').BOOK_ENDING_DAYS, 90);
+    assert.match(AI, /const BOOK_ENDING_DAYS_SAID = 90;/); assert.match(SRV, /const BOOK_ENDING_DAYS_SAID = 90;/);
+  });
+  test('the Live tooltip says what Live counts', () => {
+    const I = R('js/i18n.js');
+    assert.doesNotMatch(I, /hb_f_live_tip: "Every contract that is not archived or closed/);
+    assert.match(I, /hb_f_live_tip: "Signed contracts still in force/);
+  });
+});

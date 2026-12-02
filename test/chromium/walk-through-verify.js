@@ -146,7 +146,8 @@ const lastUser = body => { const m = (body.messages || []).filter(x => x.role ==
     const nine = await A.until(n => { const L = [...document.querySelectorAll('.lsn')]; if (L.length <= n) return null; const K = L[L.length - 1];
       const st = K.querySelector('.lsn-step[data-lsn-step="0"]'); if (!st) return null;
       const bars = [...st.querySelectorAll('.lsn-br')].map(b => Number(b.querySelector('.lsn-v').textContent.trim()));
-      const want = ['Draft', 'Under Review', 'Signed'].map(k => state.contracts.filter(c => !c.archived && c.folder === 'proc' && c.status === k).length);
+      /* RE-POINTED 2 Dec 2026 (owner: the book's four parts, js/bookcount.js): the lesson's bars are the Board's parts */
+      const want = ['drafting', 'review', 'live', 'ended'].map(k => state.contracts.filter(c => c.folder === 'proc' && bookStageHere(c) === k).length);
       return { bars, want, scope: (st.querySelector('.lsn-scope') || {}).textContent || '', say: st.querySelector('.lsn-say').textContent }; }, before9, 20000);
     check('9a asked for one folder, the drawing counts that folder only', !!nine && JSON.stringify(nine.bars) === JSON.stringify(nine.want), JSON.stringify(nine));
     check('9b the drawing\'s head names the folder and how many contracts', !!nine && /Procurement/.test(nine.scope) && /\d+ contracts?/.test(nine.scope), nine && nine.scope);

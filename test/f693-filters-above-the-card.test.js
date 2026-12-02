@@ -97,13 +97,14 @@ describe('f693 (2) the Stage box on the place', () => {
   test('2b its choices: the tabs\' order and words, each counted; an empty stage, and All, are not offered', () => {
     const { doc } = world();
     assert.deepEqual(addOpts(doc, 'Stage'),
-      ['Drafting (2)', 'In Review (1)', 'Executed (2)'],
+      /* RE-POINTED 2 Dec 2026 (owner: the book's parts, js/bookcount.js): Drafting · In review · Live · Ended, as the Board */
+      ['Drafting (2)', 'In Review (1)', 'Live (2)'],
       'Awaiting counterparty and Closed hold nothing here, so they are not listed; All changes nothing');
   });
   test('2c a pick narrows and stands as a chip with its ×; the chosen stage stays offered when it empties', () => {
     const { win, doc } = world();
-    addPick(win, 'stage', 'Draft');
-    assert.equal(win.regState().stage, 'Draft');
+    addPick(win, 'stage', 'drafting');
+    assert.equal(win.regState().stage, 'drafting');
     assert.deepEqual([...doc.querySelectorAll('#reg-tbody [data-row]')].map(r => r.getAttribute('data-row')).sort(), ['MK-2', 'MK-4']);
     const chip = doc.querySelector('[data-reg-home] .lh-chip[data-lh-chip="stage"]');
     assert.ok(chip, 'the choice stands as a chip while it narrows');
@@ -113,7 +114,7 @@ describe('f693 (2) the Stage box on the place', () => {
     win.state.contracts.forEach(c => { if (c.status === 'Draft') c.status = 'Declined'; });
     win.regRepaint();
     const o = [...doc.querySelectorAll('[data-reg-home] select[data-lh-f="stage"] option')].map(x => ({ v: x.value, t: x.textContent, on: x.selected }));
-    assert.ok(o.some(x => x.v === 'Draft' && x.on && /^Drafting/.test(x.t)), JSON.stringify(o));
+    assert.ok(o.some(x => x.v === 'drafting' && x.on && /^Drafting/.test(x.t)), JSON.stringify(o));
   });
   test('2d one reading for the tabs and the box (the full table keeps its tabs)', () => {
     const REG = R('js/views/register.js');
