@@ -2658,6 +2658,13 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
    pop-up's own scroller ends; it follows the box while the pop-up scrolls or the window changes size. Measured after it
    is placed, so a frame that is still arriving (moved or scaled) is allowed for. */
 var POP_LIST_Z = 90;   // over the dialog (80), under the toasts (110)
+/* ONE POP-UP AT A TIME, ACROSS HaTi (brief 2 Dec 2026, bug 19: "opening one closes any other"): every dropdown, date
+   picker and menu says it is opening with its own close; the one open before it is closed first */
+let _popOneClose = null;
+function popOneOpen(close){
+  const prev = _popOneClose; _popOneClose = close || null;
+  if (prev && prev !== close) try { prev(); } catch (_){ /* gone already */ }
+}
 function popListFloat(list, anchor){
   if (!list || !anchor || typeof window === 'undefined') return false;
   const place = () => {
@@ -2750,4 +2757,4 @@ if (typeof document !== 'undefined'){
 }
 Object.assign(window, { popListFloat, POP_LIST_Z });
 Object.assign(window, { LGP_WAVE_HTML, POP_WAVE_FRAME, POP_WAVE_TITLE, lgpWaveSweep, popWaveFit, lgpWaveWatch });
-Object.assign(window, { LGP_W, LGP_PAGE, lgpHtml, lgpRowHtml, lgpListHtml, lgpOpen, lgpRepaint, lgpStepsHtml, lgpStepGo });
+Object.assign(window, { popOneOpen, LGP_W, LGP_PAGE, lgpHtml, lgpRowHtml, lgpListHtml, lgpOpen, lgpRepaint, lgpStepsHtml, lgpStepGo });

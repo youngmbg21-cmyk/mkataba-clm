@@ -888,6 +888,54 @@ function naNewPaperGo(k,x){
   /* a door that names a paper (Our paper's "Make our own", tplnOursGo) lands on that paper in its start */
   openNewStandard({ start:k||'scratch', back, host, pick:(x&&x.pick)||null, said:(x&&x.said)||'', tab:(x&&x.tab)||null });
 }
+const NA_INBOX_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7h11L20 13"/><path d="M4 13v5h16v-5h-5l-1 2h-4l-1-2z"/></svg>';
+const NA_CARET_SVG='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+/* the requests' table under the pill: what each is, who asked, the paper that fits (read, never asked of a model), the
+   days it has waited against its target; filtered by the box and the All · Late chips */
+function naFromReqRows(q, late){
+  const L=(typeof intakeDraftable==='function')?intakeDraftable():[];
+  const t=String(q||'').trim().toLowerCase();
+  return L.map(r=>({ r, S:(typeof intakeStageOf==='function')?intakeStageOf(r):{}, fit:(typeof ikFitOf==='function')?ikFitOf(r):null }))
+    .filter(x=>!late||x.S.late)
+    .filter(x=>!t||[x.r.title,x.r.need,x.r.counterparty,x.r.by&&x.r.by.name].some(v=>String(v||'').toLowerCase().includes(t)));
+}
+function naFromReqTableHtml(q, late){
+  const all=naFromReqRows('',false), rows=naFromReqRows(q,late), nLate=all.filter(x=>x.S.late).length;
+  const chip=(k,on,label)=>`<button type="button" class="na-fr-chip${on?' is-on':''}" data-na-fr-chip="${k}" aria-pressed="${on}">${esc(label)}</button>`;
+  const days=x=>{ const d=(x.S&&x.S.days!=null)?x.S.days:Math.max(0,Math.floor((Date.now()-Date.parse(x.r.createdAt||''))/864e5)||0); return d; };
+  return `<div class="na-fr-top"><input type="text" id="na-fr-q" class="na-fr-q" value="${esc(q||'')}" placeholder="${esc(i18t('na_fr_filter'))}" aria-label="${esc(i18t('na_fr_filter'))}" autocomplete="off">`
+    + chip('all',!late,i18t('na_fr_all',{ n:all.length })) + (nLate?chip('late',!!late,i18t('na_fr_late',{ n:nLate })):'') + `</div>`
+    + `<div class="na-fr-th"><span>${esc(i18t('na_fr_c_req'))}</span><span>${esc(i18t('na_fr_c_by'))}</span><span>${esc(i18t('na_fr_c_paper'))}</span><span class="is-num">${esc(i18t('na_fr_c_wait'))}</span></div>`
+    + (rows.length?rows.map(x=>`<button type="button" class="na-fr-tr" data-na-req="${esc(x.r.id)}"><span class="na-fr-t">${esc(x.r.title||x.r.id)}</span><span class="na-fr-by">${esc((x.r.by&&x.r.by.name)||'')}</span>`
+        + `<span>${x.fit&&x.fit.strong?`<span class="na-fr-badge is-ok">${esc(i18t('na_fr_fits',{ name:x.fit.name||'' }))}</span>`:`<span class="na-fr-badge is-amb">${esc(i18t('na_fr_nofit'))}</span>`}</span>`
+        + `<span class="is-num${x.S.late?' is-late':''}">${esc(i18tn('na_fr_days',days(x),{ n:days(x) }))}</span></button>`).join('')
+      :`<p class="na-fr-none">${esc(i18t('na_fr_none'))}</p>`);
+}
+let _naFr=null;
+function naFromReqClose(){ if(!_naFr) return false; const f=_naFr; _naFr=null; try{ f.pop.remove(); }catch(_){}
+  f.btn.setAttribute('aria-expanded','false'); f.btn.classList.remove('is-open');
+  document.removeEventListener('pointerdown',f.out,true); document.removeEventListener('keydown',f.key,true); document.removeEventListener('input',f.typed,true);
+  return true; }
+function naFromReqToggle(btn){
+  if(naFromReqClose()) return;
+  if(typeof window.popOneOpen==='function') window.popOneOpen(naFromReqClose);
+  const pop=document.createElement('div'); pop.id='na-fromreq-pop'; pop.className='na-fr-pop'; pop.setAttribute('role','dialog'); pop.setAttribute('aria-label',i18t('na_from_req_start'));
+  const st={ q:'', late:false };
+  const paint=()=>{ pop.innerHTML=naFromReqTableHtml(st.q,st.late); };
+  paint();
+  btn.parentNode.appendChild(pop);
+  btn.setAttribute('aria-expanded','true'); btn.classList.add('is-open');
+  pop.addEventListener('click',e=>{ const c=e.target.closest('[data-na-fr-chip]'); if(c){ e.preventDefault(); st.late=c.getAttribute('data-na-fr-chip')==='late'; paint(); return; }
+    const r=e.target.closest('[data-na-req]'); if(!r||typeof intakeDraft!=='function') return;
+    e.preventDefault(); const id=r.getAttribute('data-na-req'); naFromReqClose(); closeModal(); setTimeout(()=>intakeDraft(id),0); });
+  pop.addEventListener('input',e=>{ if(e.target&&e.target.id==='na-fr-q'){ st.q=e.target.value; const at=e.target.selectionStart; paint();
+    const q=pop.querySelector('#na-fr-q'); if(q){ q.focus(); try{ q.setSelectionRange(at,at); }catch(_){} } } });
+  const out=e=>{ if(pop.contains(e.target)||btn.contains(e.target)) return; naFromReqClose(); };
+  const key=e=>{ if(e.key==='Escape'){ e.stopPropagation(); naFromReqClose(); btn.focus({ preventScroll:true }); } };
+  const typed=e=>{ if(!pop.contains(e.target)) naFromReqClose(); };
+  _naFr={ pop, btn, out, key, typed };
+  document.addEventListener('pointerdown',out,true); document.addEventListener('keydown',key,true); document.addEventListener('input',typed,true);
+}
 /* THE CURRENCY A SENTENCE SAID ITS AMOUNT IN, KEPT ON THE CONTRACT IT MADE (user testing, 2 Dec 2026: "KES 3.5 million"
    was stored as SEK): the one writer, outside the New agreement pop-up, which itself mints and saves nothing (f345) */
 function contractCurrencySaid(id, cur){
@@ -1089,19 +1137,23 @@ function openNewAgreement(o){
   /* FROM A REQUEST (target process, 2 Dec 2026: "New agreement gets a From a request picker at the top"): the open
      requests this reader may draft, one press away; choosing one is Start the draft on it (intakeDraft) — its words in
      the box and the form, linked to it. Not drawn when the sheet came from a request, nor when none waits. */
+  /* FROM A REQUEST, THE STRIPE WAY (owner's pick by name, 2 Dec 2026; brief bug 18: "squeezed into the header strip …
+     plain grey text … its list covers the Say what you need box"): its own row above the ask box, a pill with the count
+     of waiting requests; pressed, a calm table opens under it (filter, All · Late, Request · Asked by · Paper · Waiting,
+     the days right-aligned); a row starts the draft from that request (intakeDraft). Press it again, Esc, a press or
+     typing anywhere else closes it; one pop-up at a time (popOneOpen). Not drawn when the sheet came from a request,
+     nor when none waits. */
   const naFromReqHtml=()=>{
     if(o.fromRequest||typeof intakeDraftable!=='function') return '';
     const L=intakeDraftable(); if(!L.length) return '';
-    return `<label class="na-fromreq" style="display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-meta);color:var(--color-neutral-600)">${esc(i18t('na_from_req'))}
-      <select id="na-fromreq" aria-label="${esc(i18t('na_from_req'))}"><option value="">${esc(i18tn('na_from_req_pick', L.length, { n:L.length }))}</option>${
-        L.map(r=>`<option value="${esc(r.id)}">${esc([r.title||r.id, r.by&&r.by.name].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>`;
+    return `<div class="na-fromreq-row"><button type="button" id="na-fromreq-btn" class="na-fromreq-pill" aria-haspopup="dialog" aria-expanded="false">${NA_INBOX_SVG}<span>${esc(i18t('na_from_req_start'))}</span><span class="na-fromreq-n">${L.length}</span>${NA_CARET_SVG}</button></div>`;
   };
   const naAskHtml=()=>`<section class="na-field na-ask" id="na-words">
       <div class="na-ask-top"><div class="na-ptabs" role="tablist" aria-label="${esc(i18t('na_ptabs'))}">${['ours','theirs'].map(k=>
-        `<button type="button" role="tab" class="na-ptab" data-na-paper="${k}" aria-selected="${paper===k}">${esc(i18t('na_tab_'+k))}</button>`).join('')}${naNewPaperDoorHtml()}</div>${naFromReqHtml()}
+        `<button type="button" role="tab" class="na-ptab" data-na-paper="${k}" aria-selected="${paper===k}">${esc(i18t('na_tab_'+k))}</button>`).join('')}${naNewPaperDoorHtml()}</div>
         ${''/* ONE PRESS (owner's pick "The Legora + Stripe way", 28 Nov 2026): the green "Let Jambo fill the form" left; the
              arrow or Enter matches the words at once, then Jambo fills what is still missing (naJamboFill) */}</div>
-      <div class="na-askbox"><textarea id="dr-say" class="na-say" rows="1" maxlength="${(typeof DRAFT_SENTENCE_MAX==='number')?DRAFT_SENTENCE_MAX:2000}" placeholder="${esc(i18t('na_say_ph'))}" autocomplete="off" aria-label="${esc(i18t('na_say_ph'))}">${esc(asked)}</textarea>
+      ${naFromReqHtml()}<div class="na-askbox"><textarea id="dr-say" class="na-say" rows="1" maxlength="${(typeof DRAFT_SENTENCE_MAX==='number')?DRAFT_SENTENCE_MAX:2000}" placeholder="${esc(i18t('na_say_ph'))}" autocomplete="off" aria-label="${esc(i18t('na_say_ph'))}">${esc(asked)}</textarea>
         ${typeof jamboSendHtml==='function'?jamboSendHtml('id="na-reask"', i18t('na_ask_go')):`<button type="button" id="na-reask" class="ui-btn ui-btn-sm">${esc(i18t('na_ask_go'))}</button>`}</div><p class="na-jb-say" id="na-jb-say" hidden></p>${naNewPaperPaneHtml()}</section>`;
   /* WHAT I READ FROM YOUR WORDS: each fact, what it says and the words it came from
      (the Legora way: every fact shows where it was read). With, the kind and what it
@@ -1887,8 +1939,7 @@ function openNewAgreement(o){
     if(typeof pdDropTake==='function') pdDropTake(f, { folder:streamPicked, counterparty:who });
     else if(typeof uploadFromDrop==='function') uploadFromDrop(f, { folder:streamPicked, counterparty:who }); });
   document.getElementById('na-skip')?.addEventListener('click', goCreate(()=>api.skip()));
-  document.getElementById('na-fromreq')?.addEventListener('change',e=>{ const id=e.target.value; if(!id||typeof intakeDraft!=='function') return;
-    closeModal(); setTimeout(()=>intakeDraft(id),0); });
+  document.getElementById('na-fromreq-btn')?.addEventListener('click',e=>{ e.preventDefault(); naFromReqToggle(e.currentTarget); });
   root.querySelector('#wz-pick')?.addEventListener('click',e=>{
     const tb=e.target.closest('[data-na-tab]'); if(!tb||!root.contains(tb)) return;
     tab=tb.getAttribute('data-na-tab'); paintLists(); light();
@@ -2225,4 +2276,4 @@ function naPickFromDraft(pick, prefill){
   return true;
 }
 
-Object.assign(window,{contractCurrencySaid,naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});
+Object.assign(window,{contractCurrencySaid,naFromReqRows,naFromReqTableHtml,naFromReqToggle,naFromReqClose,naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});

@@ -1540,3 +1540,4 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - test/f1404-request-to-contract-step-2a.test.js (party blanks, the last two sending doors, Jambo reads by himself)
 - test/f1405-request-to-contract-step-2b.test.js (Take & draft; the request through the Builder; no Hand back on one's own)
 - test/f1406-request-to-contract-step-2c.test.js (whole draft side by side; one-off contract; Save as a template after signing)
+- test/f1407-request-to-contract-step-2d.test.js (picker the Stripe way; one pop-up at a time; dropdown in a pop-up; Publish refusals in the dialog; filters seen)

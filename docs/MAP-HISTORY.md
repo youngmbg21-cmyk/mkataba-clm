@@ -42301,3 +42301,4 @@ the hand-out wait for the read; the automatic reads; Read again / Read again wit
 Round B: Take & draft (one press); the request kept through the Builder in this browser for two weeks, bound to the
 template made from it, so Draft a contract from it drafts from the request; no Hand back on one's own request.
 Round C: whole first draft four sections at a time, started by itself for a request's paper; one-off contract from unpublished paper; Save as a template on the signed one-off (owner's decision 4).
+Round D: the picker built as the owner picked (the Stripe way, photographed at the three screens); one pop-up at a time; the shared dropdown fixed for every pop-up; Publish refusals grouped; Requests/Blanks filters made plain.
