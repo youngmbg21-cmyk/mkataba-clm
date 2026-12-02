@@ -42298,3 +42298,5 @@ template" after signing for a one-off; 5 Claude's advice taken — Jambo reads e
 changed paragraphs a minute after a save; the plan becomes an extra. The picker: "the Stripe way" (four drawn on the live
 page). Round A: party blanks fill by the side of the money (never guessed), each with its source; the round re-send and
 the hand-out wait for the read; the automatic reads; Read again / Read again with a plan.
+Round B: Take & draft (one press); the request kept through the Builder in this browser for two weeks, bound to the
+template made from it, so Draft a contract from it drafts from the request; no Hand back on one's own request.

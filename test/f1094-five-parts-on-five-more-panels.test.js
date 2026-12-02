@@ -99,7 +99,8 @@ test('f1094 (2b) a chosen request: its badge and title, the ask quoted, Take it 
   assert.match(txt(d.querySelector('.ikn-lg-sub')), /Coastline Distributors · asked by Grace Wanjiru · today/);
   assert.ok(!d.querySelector('.jov5, .jov5-tile, .card'), 'no cards, no tiles');
   const acts = [...d.querySelectorAll('.ikn-lg-acts button')];
-  assert.ok(acts[0] && acts[0].matches('.ui-btn-primary[data-ikn-pick="RQ1"]') && acts[1] && acts[1].matches('[data-ikn-draft="RQ1"]'), 'Take it (black), then Start the draft');
+  /* RE-POINTED 2 Dec 2026 (f1405, brief Process A: "Take & draft as one button"): one black press does both */
+  assert.ok(acts[0] && acts[0].matches('.ui-btn-primary[data-ikn-takedraft="RQ1"]'), 'Take & draft, one black press');
   assert.match(txt(d.querySelector('[data-ikn-sec="words"] .ikn-lg-q')), /^“We are meeting a distributor/, 'the ask in their words, quoted');
   assert.match(txt(d.querySelector('[data-ikn-sec="read"]')), /Party\s*Coastline Distributors/, 'what was read from the ask, as label rows');
   assert.equal(d.querySelectorAll('[data-ikn-sec="steps"] .ikn-jr-s').length, 4, 'the steps drawn larger, each with its word');

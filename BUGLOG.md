@@ -24536,3 +24536,9 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Built (owner, reverses 27 Nov "read on a press" and 1 Dec "opens on Plan"): Jambo reads a new contract as it arrives (`READ_ON_ARRIVAL` in `contractArrived`), and a saved change a minute after typing stops, only the changed paragraphs (`readAutoSoon`/`readAutoRun`); Read again reads at once, "Read again with a plan" opens the Plan tab; the Plan tab is never first. Handbook rewritten (Upload, Plan the read).
 - Fixed (found on the way, red on main since round 5): the New agreement pop-up saved a contract itself (the currency stamp) though it must mint and save nothing (f345, f360); the stamp now hands the contract to one writer outside it (`contractCurrencySaid`).
 - Re-pointed to the owner's new ruling: f1018 (4), f1356 (4)(5), f1403, f490 3b; f1356 (1) and f1375 (5) found a name not guarded on a bare stage (`pd2PlanMay`), guarded.
+
+## 2 Dec 2026 — Request to contract, Step 2 round B (f1405)
+- Built (Process A): "Take & draft" — one black press on a request nobody holds takes it and opens the draft with the matched paper and the request's words (`intakeTakeDraft`).
+- Fixed (bug 6): after publishing a template built for a request, "Draft a contract from it" opened an empty form; the request is remembered through the Builder (`intakeBuildStart`/`intakeBuildBind`/`intakeBuildingFor`) and drafted from on that template (`intakeDraft(id, over)`).
+- Fixed (bug 15, no Requester role): the person who asked saw Hand back on their own request; never now.
+- Re-pointed: f1094 (2b), f1400 #1, f220 to the one Take & draft press and `intakeDraft(id, over)`.

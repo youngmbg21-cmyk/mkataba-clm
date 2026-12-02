@@ -220,6 +220,8 @@ async function nsFill(made, body) {
    still being read (owner, 15 Nov 2026). A failure is thrown to the start, whose button and line say it. */
 function nsOpen(tid, vid, start) {
   if (typeof tplLibRefresh === 'function') tplLibRefresh().catch(() => {});
+  /* the request this paper is being built for stays attached to it (bug 6, intakeBuildBind) */
+  if (typeof window.intakeBuildBind === 'function') window.intakeBuildBind(tid);
   return openTemplateBuilder(tid, vid, { start, arrive: () => {
     closeModal();
     if (typeof state === 'object' && state && state.view !== 'templates' && typeof setView === 'function') setView('templates');

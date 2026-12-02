@@ -120,7 +120,7 @@ describe('f1400 #2 the page: who sees which button; Needs you and the bell', () 
 });
 
 describe('f1400 #1 #3 #6 Start the draft', () => {
-  const a = IK.indexOf('async function intakeDraft(id){'), body = IK.slice(a, IK.indexOf('\n}\n', a));
+  const a = IK.indexOf('async function intakeDraft(id, over){') /* RE-POINTED 2 Dec 2026 (f1405): a template built for it can be named */, body = IK.slice(a, IK.indexOf('\n}\n', a));
   test('a drafted request opens its draft, never a second one', () => {
     assert.match(body, /if\(r\.contractId\)\{ if\(typeof openWorkspace==='function'\) openWorkspace\(r\.contractId\); return; \}/);
   });
