@@ -26960,6 +26960,26 @@
   html.lg-new #clause-editor.is-tabbed .ce-thd.is-ls .ce-th{margin:2px 0 8px;font-family:var(--font-body);font-weight:var(--w-strong);font-size:18px;line-height:24px}
   html.lg-new #clause-editor.is-tabbed .ce-thd.is-ls .ce-tbadge{display:inline-flex}
   html.lg-new #clause-editor.is-tabbed .ce-tbadge.k-unfiled{background:var(--st-amber-bg);color:var(--st-amber-fg)}
+  /* SAY THE CHANGE (owner's pick, the Legora + Stripe way, 2 Dec 2026): Jambo's change faint on the clause until a
+     person decides, its tag above it; the panel's before -> after table, badges, one black Apply */
+  html.lg-new #clause-editor .ce-tbadge.k-ok{background:var(--st-green-bg);color:var(--st-green-fg)}
+  html.lg-new #clause-editor .ce-tbadge.k-ok > i{background:var(--st-green-dot)}
+  html.lg-new #clause-editor .ce-tbadge.k-jb{background:var(--st-violet-bg);color:var(--st-violet-fg)}
+  html.lg-new #clause-editor .ce-tbadge.k-jb > i{background:var(--st-violet-dot)}
+  html.lg-new #clause-editor .ce-said .ce-tbadge{display:inline-flex}
+  html.lg-new #clause-editor #ce-clausebody.is-say ins,html.lg-new #clause-editor #ce-clausebody.is-say del,html.lg-new #clause-editor #ce-clausebody.is-say [data-ce-mark]{opacity:.55}
+  html.lg-new #clause-editor .ce-say-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;margin:0 0 8px;border-radius:999px;font-size:12px;font-weight:var(--w-label);background:var(--st-violet-bg);color:var(--st-violet-fg)}
+  html.lg-new #clause-editor .ce-said{display:flex;flex-direction:column;gap:10px}
+  html.lg-new #clause-editor .ce-say-h{margin:0;font-size:13px}
+  html.lg-new #clause-editor .ce-say-mut{color:var(--color-neutral-400);font-size:12.5px;margin:0}
+  html.lg-new #clause-editor .ce-say-t{width:100%;border-collapse:collapse;font-size:13px}
+  html.lg-new #clause-editor .ce-say-t td{padding:6px 0;border-bottom:1px solid var(--color-divider);vertical-align:top}
+  html.lg-new #clause-editor .ce-say-t td.w{width:1%;white-space:nowrap;padding-right:12px;color:var(--color-neutral-400)}
+  html.lg-new #clause-editor .ce-say-t q{color:var(--color-neutral-400)}
+  html.lg-new #clause-editor .ce-say-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  html.lg-new #clause-editor .ce-say-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  html.lg-new #clause-editor .ce-say-acts .ui-btn{white-space:nowrap}
+  html.lg-new #clause-editor .ce-say-hr{border:0;border-top:1px solid var(--color-divider);margin:2px 0}
   html.lg-new #clause-editor.is-tabbed .ce-tasked{margin:0;padding:12px 18px;border-bottom:1px solid var(--color-divider)}
   html.lg-new #clause-editor.is-tabbed .ce-tasked[hidden]{display:none}
   html.lg-new #clause-editor.is-tabbed .ce-tasked .ce-sh,html.lg-new #clause-editor.is-tabbed .ce-tlad.is-ls .ce-sh,html.lg-new #clause-editor.is-tabbed .ce-tans .ce-sh{font-size:13.5px;letter-spacing:0;text-transform:none;font-weight:var(--w-strong);color:var(--color-text);margin:0 0 6px}

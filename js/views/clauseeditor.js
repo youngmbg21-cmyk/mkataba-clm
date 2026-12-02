@@ -146,6 +146,9 @@ let _ceSel = null;          /* the passage being rewritten in place */
    question there is a reading; it changes no wording. Cleared the moment the
    reader works on wording again: a highlight, typing, or another clause. */
 let _ceWhole = false;
+/* SAY THE CHANGE (owner's pick, the Legora + Stripe way, 2 Dec 2026): the sentence typed in a Jambo box, running here —
+   { q, clauseId, whole, state: 'drafting' · 'offer' · 'filed' · 'mine', turn, chId }. Gone when the editor opens again. */
+let _ceSay = null;
 let _ceRendering = false;   /* the paper is being written over — see ceRenderPaper */
 let _cePlaceAt = null;      /* where the clause moved TO was on screen — see ceGoClause */
 /* How much of the draft the leave warning quotes back. A confirm dialog is ONE
@@ -2524,6 +2527,9 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
   /* "OPEN 8.3" CARRIES JAMBO'S WORDING (owner, 10 Nov 2026): consumed like the ask above, so a later walk carries nothing */
   const carry = (opts && opts.carry && opts.carry.words) ? opts.carry : null;
   if (carry){ _ceOpts = { ..._ceOpts }; delete _ceOpts.carry; }
+  /* a change said in this editor's box for another clause: consumed like the two above (ceAsk → ceGoClause) */
+  const sayQ = (opts && typeof opts.say === 'string' && opts.say.trim()) ? opts.say : '';
+  if (sayQ){ _ceOpts = { ..._ceOpts }; delete _ceOpts.say; }
   try{ _ceRead0 = window.rlReadMode ? rlReadMode() : null; }catch(_){ _ceRead0 = null; }
   _ceAgain = typeof opts.again === 'function' ? opts.again
     : (window.renderRedline ? () => renderRedline() : () => {});
@@ -2593,7 +2599,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
      words, and a card carries no Apply. */
   _ceEditing = !ceUnderDeletion()
     && (wantTyping || (_ceText === _ceBase && _ceHead === _ceHeadBase));
-  _ceThread = []; _ceBusy = false; _ceSel = null; _ceWhole = false;
+  _ceThread = []; _ceBusy = false; _ceSel = null; _ceWhole = false; _ceSay = null;
   /* COUNTER ON A NUMBER (round 5 of the first-timer rounds): Jambo's first line says the two
      figures, read off the stored wording (rlPlainFigureOf); the reader types the offer — no wording proposed */
   if (opts && opts.fact) _ceThread.push({ who: 'ai', text: String(opts.fact), read: [] });
@@ -2755,6 +2761,7 @@ function rlOpenClauseEditor(c, clauseId, opts = {}){
   /* the row's question is asked here, as a question: explained, never rewritten (one Jambo call, as its title says) */
   if (askWhy) setTimeout(() => { try { if (clauseEditorOpen()) ceAsk(askWhy.q, { asking: true }); } catch (e){} }, 0);
   if (carry) setTimeout(() => { try { if (clauseEditorOpen()) ceOfferCarried(carry); } catch (e){} }, 0);
+  if (sayQ) setTimeout(() => { try { if (clauseEditorOpen()) ceSayRun(sayQ); } catch (e){} }, 0);
   /* THE CLAUSE YOU CAME IN ON IS WHAT THIS PAGE IS ABOUT, and on a long
      contract it can be twenty clauses down. Bringing it into view is the whole
      difference between arriving at the clause and arriving at the contract. */
@@ -2800,7 +2807,7 @@ function rlCloseClauseEditor(opts = {}){
   try{ readMoved = _ceRead0 != null && window.rlReadMode && rlReadMode() !== _ceRead0; }catch(_){}
   _ceRead0 = null;
   _ceC = null; _ceClauseId = null; _ceOpts = null; _ceAgain = null; _ceNew = null;
-  _ceThread = []; _ceSteps = []; _ceStep = 0; _ceSel = null; _ceLead = null; _ceWhole = false;
+  _ceThread = []; _ceSteps = []; _ceStep = 0; _ceSel = null; _ceLead = null; _ceWhole = false; _ceSay = null;
   _ceRiskCard = null;
   _cePts = null; cePointsUnpaint();
   _cePrep = null;
@@ -5334,7 +5341,7 @@ function ceRenderLane(){
   /* from a Redlines row too (owner, 20 Oct 2026): round 9's cards stand down
      (ceRowCardsHtml kept, not drawn) */
   lane.innerHTML = cePointsHtml() + (_cePrep ? '' : ceLadderCardHtml()) + ceTurnsWithWho(_ceThread.map(ceTurnHtml), _ceThread)
-    + (_ceBusy ? `<p class="ce-work"><i></i>${_cee(_cet('ce_thinking'))}</p>` : '');
+    + (_ceBusy ? (_ceSay && _ceSay.state === 'drafting' ? ceSayStatusHtml() : `<p class="ce-work"><i></i>${_cee(_cet('ce_thinking'))}</p>`) : '');
   const last = lane.lastElementChild;
   /* the points stand at the top until an answer comes under them */
   if (last) lane.scrollTop = (_cePts && !_ceThread.length) ? 0 : Math.max(0, last.offsetTop - lane.offsetTop - 4);
@@ -5379,6 +5386,7 @@ function ceFullClose(){ return false; }
 function ceTurnHtml(t, i){
   if (t.who === 'you') return `<div class="ce-you"><span>${_cee(t.text)}</span></div>`;
   if (t.wh) return ceWholeHtml(t, i);
+  if (t.say) return ceSayHtml(t, i);
   if (t.greeting) return ceTabbed() ? ceTabGreetingHtml() : ceGreetingHtml();
   /* AN ANSWER, NOT A PROPOSAL: the words it was about, the reading, and the
      one way on — Edit with this. No Apply, no Refine, no vote on wording. */
@@ -6181,6 +6189,137 @@ function ceAskFit(box){
 /* ONE ASK BOX, TWO TABS: on the Risks tab a typed ask asks Copilot about the
    risk in front of the reader (riskWalkPress 'send'); everywhere else it is
    the conversation's own ceAsk. */
+/* ---- SAY THE CHANGE — THE LEGORA + STRIPE WAY (owner's pick, 2 Dec 2026) ----
+   A sentence typed in any Jambo box ("change clause 3 to two years") lands here already asked (land.say → ceSayRun).
+   Jambo's wording goes INTO THE CLAUSE at once, faint, "Jambo's change · not filed" (the box is the paper here, and
+   the box is never the record: nothing is filed); the panel quotes the words you said, a status line while he drafts,
+   then each change as before → after with the § and the paper's own words, one black Apply that FILES it through the
+   editor's one Save (ceSaveChecked → negoEditClause), Try again, Edit it myself. Filed: "a redline on § N · not sent
+   yet" with Undo (negoRetractDraft, our own unsent change only), and what comes next — Send to the other side (the
+   one Send screen) · Change another clause. Never sends, never signs. */
+function ceSayRun(q, opts = {}){
+  if (!clauseEditorOpen() || !String(q || '').trim() || ceNoAi()) return false;
+  ceSayGhost(false);
+  if (opts.whole) ceSetWhole(true);
+  _ceSay = { q: String(q).trim(), clauseId: String(_ceClauseId || ''), whole: !!opts.whole, state: 'drafting', turn: -1, chId: '' };
+  ceAsk(_ceSay.q, { say: true });
+  return true;
+}
+function ceSayNum(){
+  let lab = ''; try { lab = ceClauseLabel(ceClause()) || ''; } catch (_){ lab = ''; }
+  const m = /^\s*\(?(\d+(?:\.\d+)*|[A-Z]|[ivxlcdm]+)[.)]?\s/i.exec(lab);
+  return m ? m[1] : '';
+}
+function ceSayWhere(){ const n = ceSayNum(); return n ? '§ ' + n : _cet('ce_say_this'); }
+function ceSayStatusHtml(){
+  return `<p class="ce-work ce-say-st"><i></i>${_cee(_cet('ce_say_status', { where: ceSayWhere() }))}</p>`;
+}
+/* each change as one row: what the paper says → what Jambo wrote; a word or a space between two changes joins them */
+const CE_SAY_ROWS = 4;
+function ceSayHunks(a, b){
+  const ops = ceOps(a, b); if (!ops) return [];
+  const out = []; let cur = null, glue = '';
+  for (const o of ops){
+    if (o.op !== 'del' && o.op !== 'ins'){   /* 'keep': words that stand */
+      if (cur && o.text.trim().split(/\s+/).filter(Boolean).length <= 1){ glue += o.text; continue; }
+      if (cur){ out.push(cur); cur = null; } glue = ''; continue;
+    }
+    if (!cur) cur = { was: '', now: '' }; else if (glue){ cur.was += glue; cur.now += glue; glue = ''; }
+    if (o.op === 'del') cur.was += o.text; else cur.now += o.text;
+  }
+  if (cur) out.push(cur);
+  return out.map(h => ({ was: h.was.replace(/\s+/g, ' ').trim(), now: h.now.replace(/\s+/g, ' ').trim() })).filter(h => h.was || h.now);
+}
+/* the change arrives: written into the clause, faint, nothing filed */
+function ceSayArrive(i){
+  const t = _ceThread[i], card = t && t.cards && t.cards[0];
+  if (!card || !_ceSay) return;
+  cePullText();
+  const before = _ceText;
+  /* quiet: the tag on the clause and the card say it; no second line in the toolbar */
+  ceApply(card.text, _cet('ce_step_copilot'), { quiet: true });
+  if (_ceText !== before){ card._before = before; card._after = _ceText; }
+  card._was = before;
+  _ceSay.state = 'offer'; _ceSay.turn = i;
+  ceSayGhost(true);
+  /* typing in the clause makes it yours (the page's one typing listener: _ceSay 'mine'); still not filed */
+  ceRenderFoot();
+}
+function ceSayGhost(on){
+  const box = _ceQ('#ce-clausebody'); if (!box) return;
+  box.classList.toggle('is-say', !!on);
+  const pg = document.getElementById('clause-editor');
+  let tag = pg ? pg.querySelector('.ce-say-tag') : null;
+  if (on && !tag && box.parentElement){ box.insertAdjacentHTML('beforebegin', `<span class="ce-say-tag">${_cee(_cet('ce_say_tag'))}</span>`); }
+  if (!on && tag) tag.remove();
+}
+function ceSayHtml(t, i){
+  const card = t.cards && t.cards[0]; if (!card) return '';
+  const st = _ceSay && _ceSay.turn === i ? _ceSay.state : 'old';
+  const where = ceSayWhere();
+  if (st === 'filed'){
+    const them = String((_ceC && _ceC.counterparty) || '').trim();
+    return `<div class="ce-ai ce-said is-filed"><div class="ce-say-row"><span class="ce-tbadge k-ok"><i></i>${_cee(_cet('ce_say_filed'))}</span><span class="ce-say-mut">${_cee(_cet('ce_say_filed_w', { where }))}</span>${_ceSay.chId ? `<button type="button" class="ui-link" data-ce-say="undo">${_cee(_cet('ce_sug_undo'))}</button>` : ''}</div>
+      <hr class="ce-say-hr"><p class="ce-say-mut">${_cee(_cet('ce_say_next'))}</p>
+      <div class="ce-say-acts"><button type="button" class="ui-btn ui-btn-primary" data-ce-say="send">${_cee(them ? _cet('ce_say_send', { who: them }) : _cet('ce_say_send_x'))}</button><button type="button" class="ui-btn" data-ce-say="other">${_cee(_cet('ce_say_other'))}</button></div></div>`;
+  }
+  if (st !== 'offer') return `<div class="ce-ai">${t.text ? `<p class="t">${_cee(t.text)}</p>` : ''}${ceAiFootHtml(t)}</div>`;
+  const rows = ceSayHunks(card._was != null ? card._was : _ceBase, card.text);
+  const shown = rows.slice(0, CE_SAY_ROWS), more = rows.length - shown.length;
+  const pb = cePlaybookLine();
+  return `<div class="ce-ai ce-said">
+    <p class="ce-say-h">${_cee(i18tn('ce_say_n', rows.length, { n: rows.length }))}</p>
+    <table class="ce-say-t"><tbody>${shown.map(h => `<tr><td class="w">${_cee(where)}</td><td>${h.was ? `<q>${_cee(h.was)}</q>` : `<span class="ce-say-mut">${_cee(_cet('ce_say_added'))}</span>`} → ${h.now ? `<b>${_cee(h.now)}</b>` : `<span class="ce-say-mut">${_cee(_cet('ce_say_struck'))}</span>`}</td></tr>`).join('')}</tbody></table>
+    ${more > 0 ? `<p class="ce-say-mut">${_cee(i18tn('ce_say_more', more, { n: more }))}</p>` : ''}
+    <div class="ce-say-row">${pb ? `<span class="ce-tbadge k-ok" title="${_ceea(pb)}"><i></i>${_cee(_cet('ce_say_pb'))}</span>` : ''}<span class="ce-tbadge k-jb"><i></i>${_cee(_cet('ce_copilot'))}</span><span class="ce-say-mut">${_cee(_cet('ce_say_only'))}</span></div>
+    <div class="ce-say-acts"><button type="button" class="ui-btn ui-btn-primary" data-ce-say="apply">${_cee(_cet('ce_apply'))}</button><button type="button" class="ui-btn" data-ce-say="again">${_cee(_cet('ce_ask_retry'))}</button><button type="button" class="ui-link" data-ce-say="mine">${_cee(_cet('ce_say_mine'))}</button></div>
+    ${ceAiFootHtml(t)}</div>`;
+}
+async function ceSayPress(act){
+  if (!_ceSay || !clauseEditorOpen()) return;
+  const t = _ceThread[_ceSay.turn], card = t && t.cards && t.cards[0];
+  if (act === 'apply' && _ceSay.state === 'offer'){
+    try{ if (card && card.trace && window.aiTraceApplied){ cePullText(); aiTraceApplied(_ceC, card.trace, _ceText); if (window.aiTraceSave) aiTraceSave(_ceC); } }catch(_){}
+    const ch = await ceSaveChecked();
+    if (!ch || !clauseEditorOpen() || !_ceSay) return;
+    _ceSay.state = 'filed'; _ceSay.chId = String(ch.id || '');
+    ceSayGhost(false); ceRenderLane(); return;
+  }
+  if (act === 'again' && _ceSay.state === 'offer'){
+    if (_ceBusy) return;
+    if (card && card._before != null){ ceApply(card._before, _cet('ce_step_card_undo'), { quiet: true }); }
+    ceSayGhost(false);
+    _ceSay.state = 'drafting'; _ceSay.turn = -1;
+    ceAsk(_ceSay.q, { say: true, silent: true }); return;
+  }
+  if (act === 'mine' && _ceSay.state === 'offer'){
+    _ceSay.state = 'mine'; ceSayGhost(false); ceRenderLane(); ceRenderFoot();
+    try { const box = _ceQ('#ce-clausebody'); if (box && typeof box.focus === 'function') box.focus({ preventScroll: true }); } catch (_){}
+    return;
+  }
+  if (act === 'undo' && _ceSay.state === 'filed' && _ceSay.chId && window.negoRetractDraft){
+    const c = _ceC, id = _ceClauseId, o = _ceOpts;
+    const gone = negoRetractDraft(c, _ceSay.chId, { side: 'owner' });
+    if (!gone) return;
+    if (window.negoInvalidateVerification) negoInvalidateVerification(c);
+    if (window.persist) persist(c);
+    _ceSay = null;
+    rlCloseClauseEditor(); rlOpenClauseEditor(c, id, o);
+    if (window.toast) toast(_cet('ce_say_undone'), 'ok');
+    return;
+  }
+  if (act === 'send' && _ceSay.state === 'filed'){
+    const c = _ceC;
+    /* the paper line's own Send (#ws-share): what waits unsent goes, else the Send screen — the one door either way */
+    ceLeaveGuard(() => { rlCloseClauseEditor(); const k = (window.getContract && getContract(c.id)) || c;
+      if (window.pdHasUnsent && pdHasUnsent(k) && window.pdSendWaiting){ pdSendWaiting(k); return; }
+      if (window.openShareModal) openShareModal(k); });
+    return;
+  }
+  if (act === 'other' && _ceSay.state === 'filed'){
+    _ceSay = null; ceRenderLane(); ceFocusAsk(); return;
+  }
+}
 function ceAskHere(q){
   if (_ceTab === 'risks'){ if (window.riskWalkPress && _ceC && ceRiskAsking()) riskWalkPress(_ceC, 'send', q); return; }
   ceAsk(q);
@@ -6200,6 +6339,19 @@ async function ceAsk(question, opts = {}){
   /* ONE READER FOR EVERY JAMBO BOX (19 Oct 2026): a SURE place or contract
      ("open mk 345", "go to explorer and show me the drafts") leaves through
      the same guard; this clause's own words stay this editor's job */
+  /* SAY THE CHANGE HERE TOO (owner's pick L+S, 2 Dec 2026): "change clause 5 to …" typed in this box runs as it does in
+     every Jambo box — on this clause at once, on another one after moving there (its leave question asked) */
+  if (!opts.say && !opts.asking && !_ceSel && _ceC && typeof window.sayEditOf === 'function'){
+    const sv = window.sayEditOf(q);
+    if (sv && !sv.many && (!sv.c || String(sv.c.id) === String(_ceC.id))){
+      let to = null; try { to = sv.refs.length ? (window.negoClauseByRef ? negoClauseByRef(_ceC, sv.refs[0]) : null) : (window.sayClauseByName ? sayClauseByName(_ceC, sv.name) : null); } catch (_){ to = null; }
+      if (to && to.clauseId){
+        const box = _ceQ('#ce-ask'); if (box){ box.value = ''; try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (_){} }
+        if (String(to.clauseId) === String(_ceClauseId)) return void ceSayRun(q);
+        ceGoClause(String(to.clauseId), { say: q }); return;
+      }
+    }
+  }
   const goTo = (typeof window !== 'undefined' && (window.caLeavesFor || window.caReadPlace)) ? (() => { try {
     return (window.caLeavesFor && caLeavesFor(q, 'editor')) || (window.caReadPlace ? caReadPlace(q) : null); } catch (_){ return null; } })() : null;
   if (goTo && goTo.kind === 'go' && !(window.caIsCardWord && caIsCardWord(goTo.place)) && window.caGo){
@@ -6222,7 +6374,7 @@ async function ceAsk(question, opts = {}){
   const whole = !scope && _ceWhole;
   /* …AND A CHANGE ASKED THERE IS DRAFTED AS REDLINES, ONE PER CLAUSE (owner, 1 Dec 2026: "build it"): a sentence that
      asks for a change (ceWholeIsChange) goes to ceWholeChange; a question is still answered as before */
-  if (whole && !opts.asking && ceWholeIsChange(q) && ceWholeMayChange()) return ceWholeChange(q, opts);
+  if (whole && !opts.asking && ceWholeIsChange(q) && ceWholeMayChange()){ if (opts.say) _ceSay = null; return ceWholeChange(q, opts); }
   /* ASK IS A QUESTION (Young, 11 Sep 2026, evening: "ask copilot simply
      allows you to ask a question but not edit"). Under an 'ask' passage the
      prompt asks for an explanation, the answer is drawn as a reading with no
@@ -6234,7 +6386,7 @@ async function ceAsk(question, opts = {}){
   ceRenderLane();
 
   if (!window.copilotAvailable || !copilotAvailable() || !window.copilotPropose){
-    _ceBusy = false;
+    _ceBusy = false; if (opts.say) _ceSay = null;
     _ceThread.push({ who: 'ai', text: _cet('ce_not_connected') });
     ceRenderLane();
     return;
@@ -6267,6 +6419,7 @@ async function ceAsk(question, opts = {}){
   _ceBusy = false;
   if (!clauseEditorOpen()) return;      /* the reader left while it was thinking */
   if (err || !res){
+    if (opts.say) _ceSay = null;
     _ceThread.push({ who: 'ai', text: err ? _cet('ce_ask_failed', { why: (err && err.message) || String(err) })
       : _cet('ce_ask_nothing') });
     ceRenderLane();
@@ -6276,6 +6429,7 @@ async function ceAsk(question, opts = {}){
      ran out before it answered — said about this clause, with Try again. */
   if (res.unfinished){
     _ceThread.push({ who: 'ai', text: String(res.advice || '').trim() || _cet('ce_ask_unfinished'), retry: q });
+    if (opts.say) _ceSay = null;
     ceRenderLane();
     return;
   }
@@ -6320,12 +6474,15 @@ async function ceAsk(question, opts = {}){
       if (window.aiTraceSave) aiTraceSave(_ceC);
     }catch(_){ _trace = null; }
   }
-  _ceThread.push({ who: 'ai', ai: true,
+  const said = !!(opts.say && _ceSay && !scope && wording && String(_ceSay.clauseId) === String(_ceClauseId));
+  _ceThread.push({ who: 'ai', ai: true, say: said,
     text: String(res.advice || '').trim(), explain: wording ? (res.explain || null) : null,
     read,
     cards: wording ? [{ name: _cet(scope ? 'ce_suggestion_passage' : 'ce_suggestion'),
       chip: _cet('ce_chip_copilot'), chipTone: 'wait',
       line: '', rests, text: wording, passage: scope || null, trace: _trace }] : [] });
+  if (said) ceSayArrive(_ceThread.length - 1);
+  else if (opts.say && _ceSay) _ceSay = null;
   ceRenderLane();
 }
 
@@ -7882,6 +8039,9 @@ function ceWirePage(page){
 
     const wh = hit('[data-ce-wh]');
     if (wh){ ev.preventDefault(); ceWholePress(wh.getAttribute('data-ce-wh')); return; }
+    /* SAY THE CHANGE: Apply · Try again · Edit it myself, then Undo · Send · Change another clause (ceSayPress) */
+    const sy = hit('[data-ce-say]');
+    if (sy){ ev.preventDefault(); ceSayPress(sy.getAttribute('data-ce-say')); return; }
     const rt = hit('[data-ce-retry]');
     if (rt){ ev.preventDefault(); const t = _ceThread[Number(rt.getAttribute('data-ce-retry'))];
       if (t && t.retry && !_ceBusy && !ceNoAi()){ const again = t.retry; t.retry = ''; ceAsk(again, { silent: true }); } return; }
@@ -8198,6 +8358,8 @@ function ceWirePage(page){
        place, so the button under a reader's finger keeps its identity. */
     ceRenderFoot();
     ceSpellMark(true);
+    /* SAY THE CHANGE: typing in the clause makes Jambo's change yours — the faint marks and its buttons give way */
+    if (_ceSay && _ceSay.state === 'offer'){ _ceSay.state = 'mine'; ceSayGhost(false); ceRenderLane(); }
     /* ---- AND TYPING CLOSES THE STRIP, HAVING DONE NOTHING ----
        (29 Aug 2026.) With the strip live during typing, a reader who highlights
        a sentence and then simply carries on writing has answered the question
@@ -8716,7 +8878,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }, { passive: true });
 }
 
-Object.assign(window, { ceWholeIsChange, ceWholeMayChange, ceWholeFind, ceWholeRow, ceWholeChange, ceWholeHtml, ceWholePress, ceTabOpenFor, ceTabOn, ceTabbed, ceTabNextId, ceTabPointsOf, ceTabGo, ceTabStep, ceTabPaint, ceTabBarPlace,
+Object.assign(window, { ceSayRun, ceSayHunks, ceSayHtml, ceSayPress, ceSayArrive, CE_SAY_ROWS, ceWholeIsChange, ceWholeMayChange, ceWholeFind, ceWholeRow, ceWholeChange, ceWholeHtml, ceWholePress, ceTabOpenFor, ceTabOn, ceTabbed, ceTabNextId, ceTabPointsOf, ceTabGo, ceTabStep, ceTabPaint, ceTabBarPlace,
   ceApplyZoom, ceLeaveGuard, ceOfferAsk, ceOfferCarried, ceStacksOn, ceTypingRefusal, ceMarkedHtml, ceTwinHtml, ceTwinPaint,
   clauseEditorOpen, clauseEditorClauseId, clauseEditorContract, clauseEditorDirty, ceCanFile, clauseEditorCss,
   clauseEditorLeaveAsk,
