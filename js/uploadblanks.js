@@ -500,6 +500,22 @@ function uploadBlanksLive(c){
   return true;
 }
 
+/* ---- ANSWERS ALREADY KEPT FOR THEIR PAPER ARE SHOWN, NEVER ASKED (owner, 2 Dec 2026, user testing: RL-001's spaces had
+   been answered before the 26 Nov ruling — tenant, address, end — yet its paper still showed every blank empty; picked
+   "Show on paper") ----
+   Their paper's spaces are still theirs to fill: no box is offered and a press on one opens nothing. But an answer the
+   record already holds is painted over its space on OUR screen, as the working note it always was — the canvas only, so
+   it never travels, is never sealed in and never reaches their file. Not on a signed paper, their page, or wording we
+   have edited (the same walls as uploadBlanksLive). */
+function uploadBlanksShowOnly(c){
+  if(!c || !uploadBlanksTheirs(c)) return false;
+  if(typeof PORTAL_MODE !== 'undefined' && PORTAL_MODE) return false;
+  if(c.status === 'Signed') return false;
+  try{ if(typeof uploadWordingEdited === 'function' && uploadWordingEdited(c)) return false; }catch(_){ }
+  const f = c.fields || {};
+  return Object.keys(f).some(k => String(f[k] == null ? '' : f[k]).trim());
+}
+
 /* The wording this upload DRAWS, and the one place that question is answered.
    `c.redlineText` is what docBodyHtml renders for a structured upload; a
    .docx read as flat text has no stored body and draws its extracted text
@@ -568,7 +584,7 @@ function uploadBlanksOver(c){
    the key and the exact characters it was read from. It is what makes the
    paint safe, and it is read off the SOURCE, which is the authority. */
 function uploadBlankSeq(c){
-  if(!uploadBlanksLive(c)) return [];
+  if(!uploadBlanksLive(c) && !uploadBlanksShowOnly(c)) return [];
   const src = uploadWordingSource(c);
   if(!src) return [];
   return upWalk(upNodesFrom(src.text, src.rich)).seq;
@@ -608,6 +624,7 @@ function uploadBlanksClear(root){
     if(!m.hasAttribute(UP_MADE_ATTR)){
       m.classList.remove(UP_MARK_CLASS, 'is-filled');
       m.removeAttribute('data-upblank');
+      m.removeAttribute('data-upshown');
       m.removeAttribute('data-upraw');
       if(raw != null && (m.textContent || '') !== raw) m.textContent = raw;
       continue;
@@ -630,7 +647,8 @@ function uploadBlanksPaint(c, root){
   const canvas = root || (typeof formPaperEl === 'function' && formPaperEl()) || document.getElementById('doc-canvas');
   if(!canvas) return 0;
   uploadBlanksClear(canvas);
-  if(!uploadBlanksLive(c)) return 0;
+  const showOnly = !uploadBlanksLive(c) && uploadBlanksShowOnly(c);
+  if(!uploadBlanksLive(c) && !showOnly) return 0;
   const host = canvas.querySelector('[data-upwording]');
   if(!host) return 0;
   const seq = uploadBlankSeq(c);
@@ -656,16 +674,19 @@ function uploadBlanksPaint(c, root){
        what makes the clear above able to give it back untouched. */
     if(field){
       const key = seq[i].key;
+      const v = String(fields[key] == null ? '' : fields[key]).trim();
+      /* shown only: a space with no answer kept is left exactly as their paper has it */
+      if(showOnly && !v) continue;
       if(!node.hasAttribute('data-upraw')) node.setAttribute('data-upraw', node.textContent || '');
       const raw = node.getAttribute('data-upraw') || '';
-      const v = String(fields[key] == null ? '' : fields[key]).trim();
-      node.setAttribute('data-upblank', key);
+      if(showOnly) node.setAttribute('data-upshown', key); else node.setAttribute('data-upblank', key);
       node.classList.add(UP_MARK_CLASS);
       node.classList.toggle('is-filled', !!v);
       if((node.textContent || '') !== (v || raw)) node.textContent = v || raw;
       marks++;
       continue;
     }
+    if(showOnly && !String(fields[seq[i].key] == null ? '' : fields[seq[i].key]).trim()) continue;
     let list = jobs.get(node);
     if(!list){ list = []; jobs.set(node, list); }
     list.push({ key: seq[i].key, hit });
@@ -680,7 +701,8 @@ function uploadBlanksPaint(c, root){
       if(hit.s > at) frag.appendChild(document.createTextNode(txt.slice(at, hit.s)));
       const sp = document.createElement('span');
       sp.className = UP_MARK_CLASS;
-      sp.setAttribute('data-upblank', key);
+      /* shown only, it answers no press: data-upshown, never data-upblank (the press that starts Fill in) */
+      sp.setAttribute(showOnly ? 'data-upshown' : 'data-upblank', key);
       sp.setAttribute('data-upraw', hit.raw);
       sp.setAttribute(UP_MADE_ATTR, '1');      // this one is ours to unwrap
       const v = String(fields[key] == null ? '' : fields[key]).trim();
@@ -727,7 +749,7 @@ if(typeof window !== 'undefined') Object.assign(window, {
   UP_BRACKET_RE, UP_BRACE_RE, UP_RULE_RE, UP_MARKER_RE,
   UP_BLANK_MAX, UP_KEY_MAX, UP_LEAD_WORDS, UP_SKIP_SEL, UP_MARK_CLASS, UP_MADE_ATTR,
   upFieldClass, upFieldSel, upFieldNameAttr, UP_WORD_STOCK, upStockPrompt,
-  upFold, upLabel, upLead, upLeadName, upHits, upNodeHits, upKeyMint, upWalk, upNodesFrom, upNodesOf, upEntities,
+  uploadBlanksShowOnly, upFold, upLabel, upLead, upLeadName, upHits, upNodeHits, upKeyMint, upWalk, upNodesFrom, upNodesOf, upEntities,
   uploadBlanksTheirs, uploadBlanksLive, uploadWordingSource, uploadBlanksRead, uploadBlanksOver, uploadBlankSeq,
   uploadBlanksClear, uploadBlanksPaint, uploadBlankPaint,
 });

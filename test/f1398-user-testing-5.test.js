@@ -84,3 +84,57 @@ describe('f1398 #3 a party\'s name is its name, never its address', () => {
     assert.equal(got.length, 0);
   });
 });
+
+describe('f1398 the book\'s numbers agree on the Contracts page and the Board', () => {
+  const RG = R('js/views/register.js'), HB = R('js/views/homeboard.js');
+  test('"In review" and "Ends soon" count the same contracts as the bar under them and the list they open', () => {
+    const a = RG.indexOf('function regFolderRowsHtml('), b = RG.indexOf('\n}\n', a), body = RG.slice(a, b);
+    assert.match(body, /const DB=regFolderSummaryData\(live, ended\);/);
+    assert.match(body, /card\('review',DB\.review\.length,/);
+    assert.match(body, /card\('end',DB\.ends\.length,/);
+    assert.match(body, /const whereN=\(typeof bookCountHere==='function'\)\?bookCountHere\(live\)\.total/);
+    assert.match(RG, /const D=regFolderSummaryData\(live,\[\]\); const L=k==='need'\?D\.live\.filter\(c=>D\.needIds\.has\(c\.id\)\):k==='review'\?D\.review:D\.ends;/, 'the press opens that list');
+  });
+  test('the Board\'s Needs you list is drawn again when the count beside it moved on', () => {
+    assert.match(HB, /_hbNyDockN = n; _hbNyDockBook = \(state\.contracts \|\| \[\]\)\.length;\n  hbNdBoardCatchUp\(n\);/);
+    assert.match(HB, /_hbNdBoardN = \(typeof counterNeedsCount === 'function'\) \? counterNeedsCount\(\) : null;[^\n]*\n  return ndBoardHtml\(hbNdOpts\(A, since\)\);/);
+    const a = HB.indexOf('function hbNdBoardCatchUp(n){'), body = HB.slice(a, HB.indexOf('\n}\n', a));
+    let painted = 0; const later = [];
+    const run = (drawnWith, now, face, typing) => {
+      painted = 0; later.length = 0;
+      const f = new Function('setTimeout', 'hbS', 'hbHost', 'document', 'counterNeedsCount', 'hbPaintBoard',
+        `let _hbNdBoardN = ${drawnWith}, _hbNdCatchT = 0;\n${body}\n}\nreturn hbNdBoardCatchUp;`)(
+        fn => { later.push(fn); return 1; }, () => ({ face }), () => ({ contains: () => typing }),
+        { activeElement: typing ? { tagName: 'INPUT' } : null }, () => now, () => { painted++; });
+      f(now); later.forEach(fn => fn()); return painted;
+    };
+    assert.equal(run(120, 124, 'board', false), 1, '120 drawn, 124 now: drawn again');
+    assert.equal(run(124, 124, 'board', false), 0, 'the same count: nothing drawn');
+    assert.equal(run(120, 124, 'paper', false), 0, 'a hidden Board is drawn when turned to');
+    assert.equal(run(120, 124, 'board', true), 0, 'never under a box being typed in');
+  });
+});
+
+describe('f1398 #4 answers kept for their paper are shown on our screen, never asked', () => {
+  const UB = R('js/uploadblanks.js');
+  const load = () => { const W = { isUpload: c => !!c.upload, canEdit: () => true }; W.window = W; vm.createContext(W);
+    vm.runInContext(UB.slice(0, UB.indexOf('if(typeof module')), W); return W; };
+  test('their paper with answers kept: shown; with none, signed, or edited: not', () => {
+    const W = load();
+    assert.equal(W.uploadBlanksLive({ upload: {}, fields: { up_tenant: 'Guliz' } }), false, 'still never asked');
+    assert.equal(W.uploadBlanksShowOnly({ upload: {}, fields: { up_tenant: 'Guliz' } }), true);
+    assert.equal(W.uploadBlanksShowOnly({ upload: {}, fields: {} }), false);
+    assert.equal(W.uploadBlanksShowOnly({ upload: {}, status: 'Signed', fields: { up_tenant: 'Guliz' } }), false);
+    W.uploadWordingEdited = () => true;
+    assert.equal(W.uploadBlanksShowOnly({ upload: {}, fields: { up_tenant: 'Guliz' } }), false);
+    assert.equal(W.uploadBlanksShowOnly({ fields: { x: 'y' } }), false, 'our own paper is not this reading');
+  });
+  test('shown only: painted with the answer, no press, spaces without an answer left as their paper has them', () => {
+    const a = UB.indexOf('function uploadBlanksPaint('), body = UB.slice(a, UB.indexOf('\n}\n', a));
+    assert.match(body, /const showOnly = !uploadBlanksLive\(c\) && uploadBlanksShowOnly\(c\);/);
+    assert.match(body, /if\(showOnly && !v\) continue;/);
+    assert.match(body, /if\(showOnly && !String\(fields\[seq\[i\]\.key\] == null \? '' : fields\[seq\[i\]\.key\]\)\.trim\(\)\) continue;/);
+    assert.match(body, /sp\.setAttribute\(showOnly \? 'data-upshown' : 'data-upblank', key\);/);
+    assert.doesNotMatch(R('js/paperdesk.js'), /data-upshown/, 'no press opens a shown answer');
+  });
+});
