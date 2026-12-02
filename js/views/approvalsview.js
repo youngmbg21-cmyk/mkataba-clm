@@ -970,6 +970,10 @@ function apnLeadFiveHtml(r, rule){
     /* A PRIVATE STREAM THAT NAMES NOBODY WHO MAY ANSWER THIS STEP (Deep Check R2-10): the real reason, with its way
        forward, where the step stands — no Remind is offered, nobody it would reach may open the contract */
     if(apnPrivateNobody(r)) tl.push({ tone:'amber', t:i18t('apn_tl_private_nobody'), s:'' });
+    /* A LIMIT WITH NO RATE ON FILE ASKS, AND SAYS SO (owner's ruling, 2 Dec 2026), as the Dossier's stop says it */
+    try{ const rid0=apnRuleStepOf(r,true), rule=rid0&&typeof approvalRules==='function'?approvalRules().find(x=>x&&String(x.id)===String(rid0)):null;
+      const h=rule&&rule.cond&&rule.cond.type==='value'&&typeof fxHome==='function'&&typeof approvalValueView==='function'?fxHome(approvalValueView(c)):null;
+      if(h&&h.missing) tl.push({ tone:'amber', t:i18t('pd_rd_no_rate',{ cur:h.code||'' }), s:'' }); }catch(_){ }
     /* the server's record of a hand reminder on the step that waits now: "Reminded Joseph · 21 Nov" */
     const rid=apnRuleStepOf(r,true), rm=rid?(Array.isArray(c.ruleReminds)?c.ruleReminds:[]).filter(x=>x&&String(x.ruleId)===rid).pop():null;
     if(rm) tl.push({ tone:'steel', t:i18t('apn_tl_reminded',{ who:(Array.isArray(rm.to)&&rm.to.length?rm.to.map(n=>String(n).split(/\s+/)[0]).join(', '):String(rm.step||'')) }), s:apnShortDay(rm.at) });

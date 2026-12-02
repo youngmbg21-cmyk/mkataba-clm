@@ -666,6 +666,9 @@ async function intakeDraft(id, over){
   /* A DRAFTED REQUEST OPENS ITS DRAFT (user testing, 2 Dec 2026: "a second click creates a duplicate"): once a contract is
      named, Start the draft is Open the draft — it never makes a second one */
   if(r.contractId){ if(typeof openWorkspace==='function') openWorkspace(r.contractId); return; }
+  /* THE SHELF IS READ WHOLE BEFORE "NOTHING FITS" IS SAID (user testing, 2 Dec 2026: a brand-new request said no paper
+     fits while the company's papers were still on their way): the one wait the form's own Next and Send use */
+  try{ if(typeof window.tplLibReady==='function') await window.tplLibReady(); }catch(_){ }
   /* the paper Jambo's line names (ikFitOf) — read, never asked of a model; or the template just built for it */
   const fit=(over&&over.id)?Object.assign({ strong:true }, over):ikFitOf(r);
   if(typeof openNewAgreement!=='function') return;
@@ -673,13 +676,13 @@ async function intakeDraft(id, over){
      payment, 2 years, DAP Stockholm and the form showed 30 days, today and no end — Legal "had to retype everything"):
      the one free reader (draftWordsRead) over its title and words, the request's own answers winning where both speak */
   const asked=intakeAskedOf(r);
-  /* NOTHING FITS, NOTHING IS PICKED (user testing, 2 Dec 2026: a pallet pooling request became a property lease): only a
-     paper the ask names itself (fit.strong) is chosen; otherwise the three ways to new paper we already have, the
-     request's words carried into each (owner's pick, "Existing ways in") */
-  if(!fit||!fit.strong) return intakeNoFitAsk(r, asked);
   const facts=(typeof draftWordsRead==='function')?draftWordsRead(asked):[];
   const prefill=Object.assign({}, (typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{},
     (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{});
+  /* NOTHING FITS, NOTHING IS PICKED (user testing, 2 Dec 2026: a pallet pooling request became a property lease): only a
+     paper the ask names itself (fit.strong) is chosen; otherwise the three ways to new paper we already have, the
+     request's words carried into each (owner's pick, "Existing ways in") */
+  if(!fit||!fit.strong) return intakeNoFitAsk(r, asked, { facts, prefill });
   /* THE DRAFT IS FILED IN ITS PAPER'S OWN STREAM (brief 2 Dec 2026, bug 9: "warehousing went to Procurement"): a company
      template that carries a stream files its draft there, ahead of the stream the request was raised in; the person can
      still choose another on the form */
@@ -693,9 +696,21 @@ async function intakeDraft(id, over){
   if(typeof landOn==='function') landOn('#na-root .na-pick.on', { block:'nearest' });
 }
 /* THE THREE WAYS TO NEW PAPER, ASKED (one Legora sheet, the first chosen; Continue opens it with the request's words) */
-const IK_NOFIT_WAYS=[ { k:'scratch', start:'scratch' }, { k:'template', start:'template' }, { k:'upload', start:'template', tab:'upload' } ];
-function intakeNoFitAsk(r, asked){
-  if(typeof lgpOpen!=='function'){ return intakeOpenHeld(r, ()=>openNewAgreement({ newPaper:true, start:'scratch', said:asked, backLabel:i18t('nav_intake') })); }
+/* "START FROM ONE OF OUR PAPERS" IS THE SHEET'S OWN OUR PAPER TAB (user testing, 2 Dec 2026: it opened Create a template,
+   and going back to the request said "No paper fits" again): the closest of our paper listed, nothing picked, the
+   request's words in the ask box and its answers in the boxes, Create linking the draft to the request. The other two
+   ways open Create a template with the same words in the same ask box, so a tab changed never loses them. */
+const IK_NOFIT_WAYS=[ { k:'scratch', start:'scratch' }, { k:'template', ours:true }, { k:'upload', start:'template', tab:'upload' } ];
+function intakeNoFitOpen(r, asked, w, got){
+  const g=got||{};
+  const base={ asked, fromRequest:r.id, backLabel:i18t('nav_intake'), prefill:g.prefill||{},
+    words:{ who:String(r.counterparty||''), facts:g.facts||[] } };
+  if(w.ours) return intakeOpenHeld(r, ()=>openNewAgreement(base));
+  intakeBuildStart(r.id);
+  return intakeOpenHeld(r, ()=>openNewAgreement(Object.assign(base, { newPaper:true, start:w.start, tab:w.tab||null, said:asked })));
+}
+function intakeNoFitAsk(r, asked, got){
+  if(typeof lgpOpen!=='function') return intakeNoFitOpen(r, asked, IK_NOFIT_WAYS[0], got);
   const row=(w,i)=>`<label class="lgp-tick is-radio"><input type="radio" name="ik-nofit" value="${esc(w.k)}"${i?'':' checked'}/>
     <span class="lgp-tl">${esc(i18t('ik_nofit_'+w.k))}<span class="lgp-tsub">${esc(i18t('ik_nofit_'+w.k+'_d'))}</span></span></label>`;
   lgpOpen({ id:'ik-nofit', title:i18t('ik_nofit_t'), sub:i18t('ik_nofit_s',{ title:r.title||'' }),
@@ -705,8 +720,7 @@ function intakeNoFitAsk(r, asked){
     const k=(document.querySelector('input[name="ik-nofit"]:checked')||{}).value;
     const w=IK_NOFIT_WAYS.find(x=>x.k===k); if(!w) return;
     closeModal();
-    intakeBuildStart(r.id);
-    intakeOpenHeld(r, ()=>openNewAgreement({ newPaper:true, start:w.start, tab:w.tab||null, said:asked, backLabel:i18t('nav_intake') }));
+    intakeNoFitOpen(r, asked, w, got);
   });
   return true;
 }
@@ -2036,7 +2050,12 @@ function iknStepsOf(r){
   const W = r._adv ? ['ikn_sp_submitted', 'ikn_sp_scoping', 'ikn_sp_progress', 'ikn_sp_delivered'] : ['ikn_sp_asked', 'ikn_sp_taken', 'ikn_sp_drafted', 'ikn_sp_sent'];
   let at = 0, tone = iknBadgeOf(r).tone;
   if (r._adv) at = iknAdvAt(r);
-  else if (r.contractId){ const c = typeof getContract === 'function' ? getContract(r.contractId) : null; at = c && c.status && c.status !== 'Draft' ? 4 : 3; }
+  else if (r.contractId){ const c = typeof getContract === 'function' ? getContract(r.contractId) : null;
+    /* SENT IS SENT, TO WHOEVER IT WENT (user testing, 2 Dec 2026: "the request's Sent step stays unticked after sending"):
+       the draft sent to the requester to check (r.check, the timeline's own reading) or the contract out to the other
+       side — the timeline said Sent while the steps waited for the second alone */
+    const toAsker = !!(r.check && r.check.state);
+    at = toAsker || (c && c.status && c.status !== 'Draft') ? 4 : 3; }
   else at = r.assignee && r.assignee.id ? 2 : 1;
   return W.map((k, i) => ({ w: i18t(k), k: i < at ? 'done' : i === at ? 'on:' + tone : 'next' }));
 }

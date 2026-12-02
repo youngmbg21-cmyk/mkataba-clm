@@ -887,7 +887,9 @@ function naNewPaperGo(k,x){
     if(typeof nsLgOn==='function'&&nsLgOn()&&typeof nsOpenTheirs==='function') return nsOpenTheirs();
     if(typeof openCreateTemplateModal==='function') openCreateTemplateModal('paste'); return; }
   /* a door that names a paper (Our paper's "Make our own", tplnOursGo) lands on that paper in its start */
-  openNewStandard({ start:k||'scratch', back, host, pick:(x&&x.pick)||null, said:(x&&x.said)||'', tab:(x&&x.tab)||null });
+  /* THE WORDS IN THE ASK BOX GO WITH THE START (user testing, 2 Dec 2026: switching tabs lost the request's words) */
+  const box=document.getElementById('dr-say'), said=(x&&x.said)||String((box&&box.value)||'').trim();
+  openNewStandard({ start:k||'scratch', back, host, pick:(x&&x.pick)||null, said, tab:(x&&x.tab)||null });
 }
 const NA_INBOX_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7h11L20 13"/><path d="M4 13v5h16v-5h-5l-1 2h-4l-1-2z"/></svg>';
 const NA_CARET_SVG='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -1764,7 +1766,11 @@ function openNewAgreement(o){
     try{ if(typeof tplLibReady==='function') await tplLibReady(); cands=(typeof draftCandidates==='function'?draftCandidates():[])||[]; }catch(_){ cands=[]; }
     const kOf=c=>c.kind==='builtin'?'tid':c.kind;
     const was=sel?{ kind:sel.kind, id:String(sel.id) }:null;
-    const near=closestRows().map(r=>r.kind+':'+r.id);
+    /* HE CHOOSES ONLY AMONG THE CLOSEST BY THE WORDS (user testing, 2 Dec 2026: "Raw material supply…" got Pallet Pool
+       Rental): where papers tie on the words, he picks between those tied — never one the words matched less */
+    const scoreOf=r=>{ const x=cands.find(c=>kOf(c)===r.kind&&String(c.id)===String(r.id)); return (x&&typeof window.caDraftScore==='function')?window.caDraftScore(asked,x):0; };
+    const rows=closestRows(), topN=Math.max(0, ...rows.map(scoreOf));
+    const near=(topN>0?rows.filter(r=>scoreOf(r)===topN):rows).map(r=>r.kind+':'+r.id);
     const ask=was?cands.filter(c=>kOf(c)===was.kind&&String(c.id)===was.id):cands.filter(c=>near.includes(kOf(c)+':'+c.id));
     const list=ask.length?ask:cands;
     if(!list.length){ naJb.state='none'; line(''); repaint(); return; }

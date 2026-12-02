@@ -94,7 +94,8 @@ describe('f1380 group 5 on the server', () => {
     /* RE-POINTED 2 Dec 2026 (owner, item 18, f1402): the asker never holds their own request, so a colleague asks and U holds it */
     const q = await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Sales distributor NDA', need: 'An NDA for the new distributor', folder: H.FOLDER_B } });
     const qid = (q.request || q).id;
-    await W.unrestricted.json('/api/intake/' + qid, { method: 'PATCH', body: { status: 'open', assignee: String(U().id) } });
+    /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): the admin hands it on */
+    await W.admin.json('/api/intake/' + qid, { method: 'PATCH', body: { status: 'open', assignee: String(U().id) } });
     const r = await W.admin.json('/api/users/' + U().id + '/handover', { method: 'POST', body: { items: [{ kind: 'request', ref: qid, to: W.users.restricted.id }] } }).catch(e => ({ err: e }));
     assert.ok(!(r.moved || []).some(x => x.ref === qid), 'Restricted Legal cannot see the sales stream: ' + JSON.stringify(r));
     const ps = await W.admin.raw('/api/private-streams/sales', { method: 'PUT', body: { on: true, ids: [String(U().id)] } });

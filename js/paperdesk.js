@@ -2273,6 +2273,13 @@ function pdRoadRuleHtml(c, r){
     facts = _pdT('pd_rd_rule_facts', { rule: step.name || '', who: r.who, what });
     /* the real reason where the step stands (Deep Check R2-10): its private stream names nobody who may approve it */
     if (typeof approvalPrivateNobody === 'function' && approvalPrivateNobody(c, step.approver)) facts += ' ' + _pdT('apn_tl_private_nobody');
+    /* A LIMIT IN ANOTHER CURRENCY WITH NO RATE ON FILE ASKS, AND SAYS SO (owner's ruling, 2 Dec 2026: "Ask for approval"):
+       the value cannot be compared with the limit, so the rule asks; the reason and who lifts it are said here */
+    try {
+      const rule = (typeof approvalRules === 'function' ? approvalRules() : []).find(x => x && String(x.id) === String(step.ruleId));
+      const h = rule && rule.cond && rule.cond.type === 'value' && typeof fxHome === 'function' && typeof approvalValueView === 'function' ? fxHome(approvalValueView(c)) : null;
+      if (h && h.missing) facts += ' ' + _pdT('pd_rd_no_rate', { cur: h.code || cur });
+    } catch (_){ /* the step stands as it is */ }
   } else if (st === 'rejected') facts = step.comment ? _pdT('pd_rd_rule_refused_why', { by: step.by || '', why: step.comment }) : _pdT('pd_rd_rule_refused', { by: step.by || '' });
   else if (st === 'stale') facts = _pdT('pd_rd_rule_lapsed');
   const acts = [];
@@ -9167,6 +9174,9 @@ function pdReadOnceRepaint(id, done){
   if (done && _pdTab === 'plan' && !pd2PlanItems(live).length) pdSetTab('copilot');
   try { if ((_pdTab === 'plan' || done) && typeof renderIntelDock === 'function') renderIntelDock(); else pdGlanceRepaint(); } catch (_){}
   if (done) try { pd2NotesPaint(live); } catch (_){}
+  /* THE PAPER'S LINE FOLLOWS THE READ (user testing, 2 Dec 2026: "Share stays locked after the read until you refresh"):
+     Send stands grey while the read is owed (contractReadOwed), so the line is drawn again once it lands */
+  if (done) try { if (typeof window.igStripRepaint === 'function') window.igStripRepaint(); } catch (_){}
 }
 /* the read again's card: the plan as it stands (else HaTi's suggestion, to take or change), then the three presses */
 function pd2PlanAgainHtml(c){
@@ -12342,15 +12352,17 @@ function pd2FillFaceHtml(c, D){
   const E = _pdE, F = _pd2Fill || { walk: [], q: {}, sig: {} }, W = F.walk || [];
   const blanks = {}; pd2FillBlanks(c).forEach(b => { blanks[b.key] = b; });
   const lines = pd2FillSigLines(c);
+  /* A FILLED SPACE IS NEVER CALLED OWED (user testing, 2 Dec 2026: "keeps calling filled items owed"): each row is drawn
+     as it stands (pd2FillDone), not owed until the live count happened to run after a redraw */
   const rows = W.map(s => {
-    if (s.startsWith('b:')){ const k = s.slice(2), b = blanks[k] || { key: k, label: k }; const sg = pd2FillSuggest(c, b);
+    if (s.startsWith('b:')){ const k = s.slice(2), b = blanks[k] || { key: k, label: k }; const sg = pd2FillDone(s) ? null : pd2FillSuggest(c, b);
       const sec = (F.sec && F.sec[k]) || (b.section && b.section !== c.name ? b.section : _pdT('pd2_fp_q_pre'));
       const q = F.q[k] ? _pdT('pd2_fp_q', { sec, words: F.q[k] }) : '§ ' + sec;
-      return `<div class="pd2-fp" data-pd2-fp-row="${E(k)}" data-pd2-fp-go="${E(s)}"><div class="pd2-fp-t">${E(b.label || k)}<span class="pd2-fp-owed"> · ${E(_pdT('pd2_fp_owed_w'))}</span></div><div class="pd2-fp-q">${E(q)}</div><div class="pd2-fp-v" data-pd2-fp-state></div>${sg ? `<button type="button" class="pd2-fp-chip" data-pd2-fp-use="${E(k)}" data-pd2-fp-v="${E(sg.v)}">${E(_pdT('pd2_fp_suggest_v', { v: sg.v, from: sg.from }))}</button>` : ''}</div>`; }
+      return `<div class="pd2-fp" data-pd2-fp-row="${E(k)}" data-pd2-fp-go="${E(s)}"><div class="pd2-fp-t">${E(b.label || k)}<span class="pd2-fp-owed"${pd2FillDone(s) ? ' hidden' : ''}> · ${E(_pdT('pd2_fp_owed_w'))}</span></div><div class="pd2-fp-q">${E(q)}</div><div class="pd2-fp-v" data-pd2-fp-state></div>${sg ? `<button type="button" class="pd2-fp-chip" data-pd2-fp-use="${E(k)}" data-pd2-fp-v="${E(sg.v)}">${E(_pdT('pd2_fp_suggest_v', { v: sg.v, from: sg.from }))}</button>` : ''}</div>`; }
     const L = lines[Number(s.slice(2))] || { name: '' };
     /* a refused route is said once, under the first signature line on the walk */
     const why = F.sigWhy && s === W.find(x => x.startsWith('s:')) ? `<div class="pd2-fp-why">${E(F.sigWhy)}</div>` : '';
-    return `<div class="pd2-fp" data-pd2-fp-row="sg:${E(s.slice(2))}" data-pd2-fp-go="${E(s)}"><div class="pd2-fp-t">${E(_pdT('pd2_ps_who', { party: L.name }))}<span class="pd2-fp-owed"> · ${E(_pdT('pd2_fp_owed_w'))}</span></div><div class="pd2-fp-q">${E(_pdT('pd2_fp_q', { sec: _pdT('pd2_ps_sec'), words: _pdT('ng_signed_for', { who: L.name }) }))}</div><div class="pd2-fp-v" data-pd2-fp-state></div><div class="pd2-fp-help">${E(_pdT(L.ours ? 'pd2_ps_help_us' : 'pd2_ps_help_them'))}</div>${why}</div>`;
+    return `<div class="pd2-fp" data-pd2-fp-row="sg:${E(s.slice(2))}" data-pd2-fp-go="${E(s)}"><div class="pd2-fp-t">${E(_pdT('pd2_ps_who', { party: L.name }))}<span class="pd2-fp-owed"${pd2FillDone(s) ? ' hidden' : ''}> · ${E(_pdT('pd2_fp_owed_w'))}</span></div><div class="pd2-fp-q">${E(_pdT('pd2_fp_q', { sec: _pdT('pd2_ps_sec'), words: _pdT('ng_signed_for', { who: L.name }) }))}</div><div class="pd2-fp-v" data-pd2-fp-state></div><div class="pd2-fp-help">${E(_pdT(L.ours ? 'pd2_ps_help_us' : 'pd2_ps_help_them'))}</div>${why}</div>`;
   }).join('');
   /* THE ORDER, with its one door (the signing route window; Change on the Dossier's Signer row is the same door) */
   const me = (typeof currentUser === 'function' && currentUser()) || null;

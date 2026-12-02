@@ -703,6 +703,8 @@ function caDraftWords(s, raw){
     packaging: ['bottles', 'cartons', 'labels', 'förpackning', 'förpackningar'],
     disclosure: ['nda', 'confidential', 'confidentiality', 'secret', 'secrets', 'sekretess'],
     premises: ['office', 'offices', 'depot', 'rent', 'lokal', 'lokaler', 'hyra'],
+    /* what a plant buys by the tonne is raw material (user testing, 2 Dec 2026: "silica sand" and "quicklime" found no paper) */
+    material: ['sand', 'silica', 'quicklime', 'lime', 'limestone', 'soda', 'ash', 'ore', 'clinker', 'gypsum', 'cullet', 'resin', 'commodity', 'commodities', 'ingredient', 'ingredients', 'råvara', 'råvaror', 'råmaterial'],
   };
   const map = {};
   if (raw === 'stem') return words.map(stem);
@@ -831,6 +833,8 @@ function caDraftWith(sentence){
   /* a sentence's end ends the name too (user testing, 2 Dec 2026: a request's title and words read together gave
      "Kalahari Lime AB. Kalahari Lime AB") — never the stop of a short form like "Co." or "Inc." */
   let who = m[1].split(/(?<!(?:^|\s)(?:Co|Inc|Corp|Bros|St|Mr|Mrs|Ms|Dr|No|Nr))[.!?]\s+/i)[0].split(/[,;:()\[\]]/)[0].replace(/^["“'‘]+|["”'’.!?]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, CA_DRAFT_WITH_MAX);
+  /* a name said twice running is one name ("Kalahari Lime AB Kalahari Lime AB": a title and its words joined without a stop) */
+  who = who.replace(/^(.{3,}?)\s+\1$/i, '$1');
   /* "with us", "with them" names nobody */
   if (!who || /^(?:us|them|me|you|oss|dem|mig|er)$/i.test(who)) return '';
   /* not a party: an article or a number first, or a word of the terms */

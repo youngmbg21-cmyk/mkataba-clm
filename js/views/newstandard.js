@@ -127,7 +127,7 @@ function openNewStandard(opts = {}) {
      pop-up below asked the same question as the tab; it stays only for the phone and where nobody is signed in. */
   if (!opts.host && nsOneDoorOn()) {
     const blocked = typeof newPaperBlocked === 'function' && newPaperBlocked();
-    if (!blocked) return openNewAgreement({ newPaper: true, start: opts.start || null, pick: opts.pick || null, said: opts.said || '', tab: opts.tab || null });
+    if (!blocked) return openNewAgreement({ newPaper: true, start: opts.start || null, pick: opts.pick || null, said: opts.said || '', asked: opts.said || '', tab: opts.tab || null });
     /* without the new-paper grant the tab is not drawn: the wall says why, with its Ask (the other side's paper needs no grant) */
     if (opts.start !== 'cp' && typeof newPaperBlock === 'function') { newPaperBlock(); return; }
   }

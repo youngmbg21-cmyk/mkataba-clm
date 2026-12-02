@@ -42307,3 +42307,6 @@ Round F: owner's 'Block it' built (client check + server refusal); Use the defin
 Round G: the requester's link built as decided (7 days, status + draft only, form press); due line; People & roles; bug 11 badge.
 Round H: last of the brief — bug 9 stream, bug 12 Jambo's instructions + heading rename, bug 16 checks (the template itself is the owner's data).
 Round I: the three pieces the owner said yes to after round H; the Fill-in landing covers every new draft (owner corrected a request-only first pass).
+
+## THE SAP BENCHMARK, BATCH 2 — THE LIBRARY PAGES — WHO SEES A REQUEST (owner's ruling, 2 Dec 2026; f1415)
+User testing found editors reading colleagues' private requests. The owner chose "Asker, handler, admins (Recommended)" over "the stream's editors". `intakeMaySee(r,u,scope)`: the asker; the person it is handed to (never a Viewer); admins inside their scope. Admins are emailed on a new request and share it out. Re-pointed tests: f220, f226, f460, f652, f867, f1289, f1380, f1414. The owner also chose "Ask for approval" when no exchange rate is on file (already the rule, `ruleMatches`); the screen now says why (`pd_rd_no_rate`).

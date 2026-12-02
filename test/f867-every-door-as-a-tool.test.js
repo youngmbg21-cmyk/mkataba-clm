@@ -87,12 +87,15 @@ describe('f867 (3) the walls', () => {
     assert.deepEqual((await gotoOf(W.unrestricted, { door: { kind: 'person', userId: uid } })).door, { kind: 'person', userId: uid, row: 'profile' });
     assert.deepEqual((await gotoOf(W.unrestricted, { door: { kind: 'you', key: 'lang' } })).door, { kind: 'you', key: 'lang' });
   });
-  test('a request: the person who raised it, or an editor of its stream', async () => {
+  /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415) */
+  test('a request: the person who raised it, or the person it is handed to', async () => {
     const r = await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'A lease for the Kisumu depot', need: 'Two years', folder: 'proc' } });
     const id = (r.request || r).id;
     assert.ok(id, JSON.stringify(r));
     assert.deepEqual((await gotoOf(W.unrestricted, { door: { kind: 'request', requestId: id } })).door, { kind: 'request', requestId: id });
-    assert.deepEqual((await gotoOf(W.restricted, { door: { kind: 'request', requestId: id } })).door, { kind: 'request', requestId: id }, 'an editor of proc');
+    assert.equal(await gotoOf(W.restricted, { door: { kind: 'request', requestId: id } }), null, 'an editor of proc it was not handed to');
+    await W.admin.json('/api/intake/' + id, { method: 'PATCH', body: { status: 'open', assignee: W.users.restricted.id } });
+    assert.deepEqual((await gotoOf(W.restricted, { door: { kind: 'request', requestId: id } })).door, { kind: 'request', requestId: id }, 'handed to them');
     assert.equal(await gotoOf(W.restricted, { door: { kind: 'request', requestId: 'ik_nope' } }), null);
   });
 });

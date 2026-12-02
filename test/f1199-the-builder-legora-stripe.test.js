@@ -42,7 +42,7 @@ const books = () => {
 
 test('f1199 (1) one door: every way in opens New agreement on its Create a template tab', () => {
   const o = fnBody(NS, 'openNewStandard');
-  assert.match(o, /if \(!opts\.host && nsOneDoorOn\(\)\) \{[\s\S]*openNewAgreement\(\{ newPaper: true, start: opts\.start \|\| null, pick: opts\.pick \|\| null, said: opts\.said \|\| '', tab: opts\.tab \|\| null \}\)/);
+  assert.match(o, /if \(!opts\.host && nsOneDoorOn\(\)\) \{[\s\S]*openNewAgreement\(\{ newPaper: true, start: opts\.start \|\| null, pick: opts\.pick \|\| null, said: opts\.said \|\| '', asked: opts\.said \|\| '', tab: opts\.tab \|\| null \}\)/);
   assert.match(NS, /const nsOneDoorOn = \(\) => typeof openNewAgreement === 'function' && typeof newLookOn === 'function' && !!newLookOn\(\)\s*&& !\(typeof mPhone === 'function' && mPhone\(\)\);/, 'the phone keeps its own form');
   assert.match(o, /if \(opts\.start !== 'cp' && typeof newPaperBlock === 'function'\) \{ newPaperBlock\(\); return; \}/, 'without the grant, the wall says why');
   assert.match(WZ, /if\(o&&o\.newPaper\)\{ naNewPaperShow\(root,true\); if\(o\.start\) naNewPaperGo\(o\.start,\{ pick:o\.pick, said:o\.said, tab:o\.tab \}\); \}/);

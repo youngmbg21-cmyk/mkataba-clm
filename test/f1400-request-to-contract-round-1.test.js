@@ -135,9 +135,11 @@ describe('f1400 #1 #3 #6 Start the draft', () => {
     assert.match(o, /ob\.observe\(document\.body,/);
   });
   test('nothing fits, nothing is picked: three ways, the words carried in', () => {
-    assert.match(body, /if\(!fit\|\|!fit\.strong\) return intakeNoFitAsk\(r, asked\);/);
-    assert.match(IK, /const IK_NOFIT_WAYS=\[ \{ k:'scratch', start:'scratch' \}, \{ k:'template', start:'template' \}, \{ k:'upload', start:'template', tab:'upload' \} \];/);
-    assert.match(IK, /openNewAgreement\(\{ newPaper:true, start:w\.start, tab:w\.tab\|\|null, said:asked, backLabel:i18t\('nav_intake'\) \}\)/);
+    assert.match(body, /if\(!fit\|\|!fit\.strong\) return intakeNoFitAsk\(r, asked, \{ facts, prefill \}\);/);
+    /* f1415: "Start from one of our papers" is the sheet's own Our paper tab, the request linked (user testing, 2 Dec 2026) */
+    assert.match(IK, /const IK_NOFIT_WAYS=\[ \{ k:'scratch', start:'scratch' \}, \{ k:'template', ours:true \}, \{ k:'upload', start:'template', tab:'upload' \} \];/);
+    assert.match(IK, /openNewAgreement\(Object\.assign\(base, \{ newPaper:true, start:w\.start, tab:w\.tab\|\|null, said:asked \}\)\)/);
+    assert.match(IK, /const base=\{ asked, fromRequest:r\.id, backLabel:i18t\('nav_intake'\)/);
   });
   test('the request\'s words are read as a sentence to Jambo is, its own answers winning', () => {
     assert.match(body, /const facts=\(typeof draftWordsRead==='function'\)\?draftWordsRead\(asked\):\[\];/);

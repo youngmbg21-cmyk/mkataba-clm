@@ -10494,6 +10494,22 @@ const DRAFT_NOT_APPLIED_MAX = 6;   // what a draft sentence asked for that the t
    list and this names it, and f270 pins the two as one set. */
 const DRAFT_BUCKET_WORD = { lib:'company standard', mine:'saved template', builtin:'HaTi template' };
 const DRAFT_EMAIL_KEY = 'cpemail';
+/* ---- A FIGURE FOR ONE PERIOD NEVER ANSWERS A BOX FOR ANOTHER (user testing, 2 Dec 2026: "SEK 1.2M a year became
+   'monthly lease charge of SEK 1 200 000', 12 times too much") ----
+   A box that names a period (a monthly charge, a yearly fee) takes only an amount its source words state for that SAME
+   period. The words are the answer's own quote, else the whole of what they typed; where they name another period and
+   not this one, the answer is dropped — the box stays empty for a person, and the words are said as not applied. */
+const AMOUNT_PERIODS = [['day', /\b(?:daily|per\s+day|a\s+day|each\s+day|per\s+diem|dagligen|per\s+dag|om\s+dagen)\b/i],
+  ['week', /\b(?:weekly|per\s+week|a\s+week|each\s+week|veckovis|per\s+vecka|i\s+veckan)\b/i],
+  ['month', /\b(?:monthly|per\s+month|a\s+month|each\s+month|per\s+mo|\/\s*mo(?:nth)?|månadsvis|per\s+månad|i\s+månaden|månatlig\w*|månadsavgift|månadshyra)\b/i],
+  ['quarter', /\b(?:quarterly|per\s+quarter|a\s+quarter|each\s+quarter|kvartalsvis|per\s+kvartal)\b/i],
+  ['year', /\b(?:yearly|annual(?:ly)?|per\s+(?:year|annum)|a\s+year|each\s+year|p\.?\s?a\.?|\/\s*y(?:ea)?r|årlig\w*|per\s+år|om\s+året|årsavgift|årshyra)\b/i]];
+function amountPeriodsOf(words) { const t = String(words || ''); return AMOUNT_PERIODS.filter(([, re]) => re.test(t)).map(([k]) => k); }
+function amountPeriodClash(asks, source) {
+  const box = amountPeriodsOf(asks); if (box.length !== 1) return false;
+  const src = amountPeriodsOf(source); return src.length > 0 && !src.includes(box[0]);
+}
+const AI_PERIOD_RULE = 'A FIGURE STATED FOR ONE PERIOD NEVER ANSWERS A QUESTION ASKED FOR ANOTHER: an amount said per year does not answer a monthly charge, nor a monthly figure a yearly fee. Leave that question out; do not divide or multiply it.';
 app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
@@ -10566,7 +10582,7 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       required: ['templateId', 'why', 'fields'],
     },
   };
-  const prompt = `You help somebody start a contract in their own contract system.\n\nToday's date: ${today}\n\nWhat they typed:\n"""\n${said}\n"""\n\nThe templates this workspace has, each with the questions it asks (JSON):\n${JSON.stringify(cands)}\n\nDo two things with the draft_from_sentence tool.\n\nFIRST, pick the ONE template that fits what they described, by the kind of agreement it is. Return its id exactly as written above.\n\nWHICH SHELF TO TAKE IT OFF, when more than one fits. Each template says where it came from in \`from\`:\n- "company standard" is paper this company has approved and published. PREFER IT. If a company standard covers the kind of agreement they described, pick that one even where a saved or HaTi template looks like a closer match on wording — approved paper is the point of having it.\n- "saved template" is paper somebody in this workspace saved. Take one only when no company standard covers what they asked for.\n- "HaTi template" is the paper this product ships. Take one only when neither of the others covers it.\n- A template with no \`from\` is ranked last.\nTHEY CAN OVERRIDE THIS BY SAYING SO. If their sentence asks for a particular shelf — "use the HaTi template", "one of our saved ones", "not the company standard" — that wins over the order above, and \`why\` says you did as they asked. Only an explicit ask counts; do not read a preference into the kind of agreement they named.\nWhen you take something other than a company standard while one exists, \`why\` says in its one sentence why the standard did not cover it. If none of them is a reasonable fit, return an empty templateId — do not stretch to the nearest one. Then, and only then, NAME the nearest in \`closest\` and use \`why\` to say in one sentence what it does not cover. Naming it is not picking it: it is how the person is told why they got nothing, and nothing in this system will draft from it.\n\nSECOND, answer that template's own questions from their sentence, by key. Rules that matter more than filling boxes:\n- ONLY what they actually said, or what plainly follows from it. "Two-year agreement starting 1 March 2027" gives you both dates; "a two-year agreement" gives you neither, because you do not know when it starts.\n- LEAVE A QUESTION OUT rather than guess. An empty box a person fills in is right; a plausible wrong figure they do not notice is the one thing you must not produce.\n- Never invent a counterparty, a value, a date or a term that is not in what they typed.\n- Answer only the CHOSEN template's keys. Ignore every other template's fields.\n\n${AI_GOVERNANCE_RULE}`;
+  const prompt = `You help somebody start a contract in their own contract system.\n\nToday's date: ${today}\n\nWhat they typed:\n"""\n${said}\n"""\n\nThe templates this workspace has, each with the questions it asks (JSON):\n${JSON.stringify(cands)}\n\nDo two things with the draft_from_sentence tool.\n\nFIRST, pick the ONE template that fits what they described, by the kind of agreement it is. Return its id exactly as written above.\n\nWHICH SHELF TO TAKE IT OFF, when more than one fits. Each template says where it came from in \`from\`:\n- "company standard" is paper this company has approved and published. PREFER IT — but ONLY over templates for the SAME kind of agreement. If a company standard covers the kind of agreement they described, pick that one even where a saved or HaTi template looks like a closer match on wording — approved paper is the point of having it. A company standard for a DIFFERENT kind of agreement (a pallet rental when they asked for a raw material supply) never wins over a template that is the kind they asked for, whatever shelf that one is on.\n- "saved template" is paper somebody in this workspace saved. Take one only when no company standard covers what they asked for.\n- "HaTi template" is the paper this product ships. Take one only when neither of the others covers it.\n- A template with no \`from\` is ranked last.\nTHEY CAN OVERRIDE THIS BY SAYING SO. If their sentence asks for a particular shelf — "use the HaTi template", "one of our saved ones", "not the company standard" — that wins over the order above, and \`why\` says you did as they asked. Only an explicit ask counts; do not read a preference into the kind of agreement they named.\nWhen you take something other than a company standard while one exists, \`why\` says in its one sentence why the standard did not cover it. If none of them is a reasonable fit, return an empty templateId — do not stretch to the nearest one. Then, and only then, NAME the nearest in \`closest\` and use \`why\` to say in one sentence what it does not cover. Naming it is not picking it: it is how the person is told why they got nothing, and nothing in this system will draft from it.\n\nSECOND, answer that template's own questions from their sentence, by key. Rules that matter more than filling boxes:\n- ONLY what they actually said, or what plainly follows from it. "Two-year agreement starting 1 March 2027" gives you both dates; "a two-year agreement" gives you neither, because you do not know when it starts.\n- LEAVE A QUESTION OUT rather than guess. An empty box a person fills in is right; a plausible wrong figure they do not notice is the one thing you must not produce.\n- Never invent a counterparty, a value, a date or a term that is not in what they typed.\n- Answer only the CHOSEN template's keys. Ignore every other template's fields.\n- ${AI_PERIOD_RULE}\n\n${AI_GOVERNANCE_RULE}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'draft_from_sentence' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -10605,6 +10621,8 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
          key seen and swallows the real answer behind it. */
       .filter(f => typeof f.value === 'string' && f.value.trim())
       .filter(emailOk)
+      .filter(f => { const a = chosen.fields.find(x => x.key === f.key) || {};
+        return !amountPeriodClash(a.asks, (typeof f.quote === 'string' && f.quote.trim()) || said); })
       .filter(f => (seen.has(f.key) ? false : (seen.add(f.key), true)))
       .slice(0, DRAFT_FIELDS_MAX)
       /* a quote is kept only where it IS their words (a substring of the sentence, as typed); anything else is dropped,
@@ -10711,7 +10729,7 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
     + JSON.stringify(asks)
     + (said ? '\n\nWhat the person filling it in told you, in their own words (JSON string). Where it names an answer for a blank, that IS the answer; never add what it does not say:\n' + JSON.stringify(said) : '')
     + (String(text || '').trim() ? '\n\nThe contract as it stands:\n' + aiDocText(req, String(text || '')) : '') + '\n\n'
-    + RULES;
+    + RULES + '\n' + AI_PERIOD_RULE;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'fill_blanks' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'fill', who: aiWho(req) });
     if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
@@ -10731,6 +10749,9 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
         const eg = String((byKey.get(f.key) || {}).example || '').replace(/^e\.g\.\s*/i, '').trim().toLowerCase();
         return !eg || f.value.trim().toLowerCase() !== eg;
       })
+      /* a yearly figure never answers a monthly box (amountPeriodClash); the box's own clause says its period too */
+      .filter(f => { const a = byKey.get(f.key) || {};
+        return !amountPeriodClash(`${a.asks || ''} ${a.clause || ''}`, (typeof f.quote === 'string' && f.quote.trim()) || said || ''); })
       .filter(f => (seen.has(f.key) ? false : (seen.add(f.key), true)))
       .slice(0, FILL_BLANKS_MAX)
       /* THE WORDS IT WAS READ FROM TRAVEL, AS THE DRAFT ROUTE'S DO (Deep Check R21-F2, fresh eyes): the tool asks for
@@ -14348,10 +14369,15 @@ const intakeRowFor = (r, reader) => {
    has to be able to pick it up"), so a member kept to one stream read every unfiled ask in the company; it is now read
    exactly as a contract with no stream is (inScope of ''): by whoever sees the whole workspace — the admins, and any
    member nobody narrowed. They pick it up and file it. */
+/* WHO SEES A REQUEST (owner's ruling, 2 Dec 2026: "Asker, handler, admins"; reverses "an editor in its stream, or every
+   editor where it names none" — Wanjiru read the owner's own requests and their words): the person who asked, the
+   person it is handed to, and an admin whose streams include it (a private stream stays its named people's). An
+   admin shares new requests out; an Editor sees their own and those handed to them. */
 function intakeMaySee(r, u, scope) {
   if (!r || !u) return false;
   if (String(r.by_id) === String(u.id)) return true;
-  return u.role !== 'viewer' && inScope(scope || folderScopeFor(u), r.folder || '');
+  if (r.assignee_id != null && String(r.assignee_id) === String(u.id) && u.role !== 'viewer') return true;
+  return u.role === 'admin' && inScope(scope || folderScopeFor(u), r.folder || '');
 }
 const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: r.counterparty || '',
   folder: r.folder || '', status: r.status, by: { id: r.by_id, name: r.by_name },
@@ -14453,9 +14479,8 @@ app.get('/api/intake', auth, (req, res) => {
   const rows = db.prepare('SELECT * FROM intake_requests ORDER BY created_at DESC').all();
   const scope = folderScopeFor(req.user);
   const isEditor = req.user.role !== 'viewer';
-  /* Their own always; the queue only for somebody who could act on it, and
-     then only within their streams. A request with no stream named yet is
-     visible to any editor — somebody has to be able to pick it up. */
+  /* Their own always; the rest by the one rule (intakeMaySee: handed to them, or an admin within their streams —
+     owner's ruling 2 Dec 2026; an admin shares out a request with no stream named) */
   const visible = rows.filter(r => r.by_id === req.user.id || (!mine && isEditor && intakeMaySee(r, req.user, scope)));
   res.json({ requests: visible.map(r => intakeRowFor(r, req.user)),
     openCount: visible.filter(r => r.status === 'open').length });
@@ -14802,9 +14827,9 @@ app.post('/r/:token', express.urlencoded({ extended: false, limit: '16kb' }), rl
    process review's Requests stream) ----
    POST /api/intake fired a webhook and nothing else: no mail and no bell, so a
    request waited until somebody happened to open Requests. ONE MAIL PER
-   REQUEST to each member who could act on it — an editor or an admin whose
-   streams include the request's (or any editor, where it names none) — and
-   never to the person who raised it. The bell's row is the browser's
+   REQUEST to each member who may see it (intakeMaySee: the admins whose
+   streams include it; owner's ruling 2 Dec 2026) — and never to the person
+   who raised it. The bell's row is the browser's
    (intakeAlertRows), off the same scoped list.
    ONLY A MEMBER'S OWN STORED ADDRESS, in their own language. "Sent" must mean
    sent: each attempt lands in the outbox with the provider's answer, and the
@@ -16558,7 +16583,7 @@ function aiDoorOf(d, cx) {
   /* a notebook document, at a section: only one this reader may see (the notebook's own wall) */
   if (k === 'notebook') { const r = nbRowOf(txt(d.doc, 40)); return r && nbSees(cx && cx.user, r) ? Object.assign({ kind: k, doc: r.id }, txt(d.n, 40) ? { n: txt(d.n, 40) } : {}) : null; }
   if (k === 'request') {
-    const r = db.prepare('SELECT id, by_id, folder FROM intake_requests WHERE id=?').get(txt(d.requestId, 60));
+    const r = db.prepare('SELECT id, by_id, folder, assignee_id FROM intake_requests WHERE id=?').get(txt(d.requestId, 60));
     const u = cx && cx.user;
     return intakeMaySee(r, u, scope) ? { kind: k, requestId: String(r.id) } : null;
   }
@@ -31056,7 +31081,7 @@ app.post('/api/agents/prepared', auth, editor, (req, res) => {
     let ok = AGENT_PREPARED_BY_PAGE.includes(k);
     if (ok && cid) ok = idInScope(scope, cid) && !!db.prepare('SELECT 1 FROM contracts WHERE id=?').get(cid);
     if (ok && (k === 'approve' || k === 'quiet')) ok = !!cid;
-    if (ok && k === 'request') ok = !cid && intakeMaySee(db.prepare('SELECT id, by_id, folder FROM intake_requests WHERE id=?').get(ref), req.user, scope);
+    if (ok && k === 'request') ok = !cid && intakeMaySee(db.prepare('SELECT id, by_id, folder, assignee_id FROM intake_requests WHERE id=?').get(ref), req.user, scope);
     if (ok && k === 'week') ok = !cid && new RegExp('^week:\\d{4}-\\d{2}-\\d{2}:' + String(req.user.id).replace(/[^\w-]/g, '') + '$').test(ref);
     if (!ok) { refused++; continue; }
     const seen = db.prepare('SELECT 1 FROM agent_pieces WHERE agent=? AND contract_id IS ? AND ref=? AND (outcome IS NULL OR decided_at >= ?) LIMIT 1').get(k, cid, ref, since);
@@ -33061,7 +33086,7 @@ function hatiSearch(ctx, q, opts) {
   if (!match && !kinds.length) return none;
   const user = ctx.user || null, out = ctx.cnOut || new Map();
   const folders = new Map(db.prepare('SELECT id, folder, contract_no, name FROM contracts WHERE org_id=?').all(ctx.org).map(r => [r.id, r]));
-  const reqs = new Map(db.prepare('SELECT id, by_id, folder, status FROM intake_requests').all().map(r => [r.id, r]));
+  const reqs = new Map(db.prepare('SELECT id, by_id, folder, status, assignee_id FROM intake_requests').all().map(r => [r.id, r]));
   let tplOf = new Map(); try { tplOf = new Map(db.prepare('SELECT id, status, folder FROM templates').all().map(t => [t.id, t])); } catch (_) {}
   let nbMemo = null;
   const nbDocs = () => nbMemo || (nbMemo = new Map(db.prepare('SELECT * FROM notebook_docs').all().map(r => [r.id, nbDocOf(r)])));

@@ -293,6 +293,9 @@ test('f226 — one editor cannot withdraw another member\'s request', async (t) 
 
   /* ---- ARMED? The request is open, and this route really does mail. ---- */
   assert.equal(made.request.status, 'open', 'ARM: the request starts open');
+  /* RE-POINTED 2 Dec 2026 (owner's ruling "Asker, handler, admins"; f1415): the other editor holds it, handed on by
+     the admin — otherwise they would not see it at all */
+  await admin.json('/api/intake/' + id, { method: 'PATCH', body: { status: 'open', assignee: other.user.id } });
 
   const before = h.mail.sent.length;
   const attack = await other.client.raw('/api/intake/' + id, {
