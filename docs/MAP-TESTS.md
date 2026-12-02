@@ -1516,3 +1516,8 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE STREAM ACCESS, PEOPLE, RE-FILING / THE UPLOAD / PLAN THE READ (2 Dec 2026)
 - f1397: invite link only, weak passwords, password autocomplete, role sentence, Page not found, no workspace name before sign-in, dates beside their words, Roman article gaps, price rise on notice, "Which one is you?", not-seen wording.
+
+## SETTINGS & RULES — THE CONTROL ROOM / THE SHELL — THE BOOK OF MARKS (2 Dec 2026)
+- f1398 (the book: pictures = names, loaded before the app and in the harnesses; no colour emoji in js/, index.html or
+  server/ outside js/marks.js — written, HTML number or escape; the server's likes = the book's; the one drawer; text
+  symbols ask for text). Re-pointed: f1097 (6) (7) (8), f1100 (1) (2), f88 F88g. Run with f561, f564, f965.

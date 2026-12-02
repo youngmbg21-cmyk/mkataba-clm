@@ -15,21 +15,27 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const S = strip(read('js/views/settings.js'));
 const CSS = strip(read('index.html'));
-const map = () => { const i = S.indexOf('const SDD_EMOJI='); assert.ok(i >= 0, 'the emoji map is there'); return S.slice(i, S.indexOf('};', i) + 2); };
+/* RE-POINTED 2 Dec 2026 (owner: "one source of truth" for the marks, Fluent flat): the areas' and rows' marks are THE BOOK
+   OF MARKS' (MARK_AREA, MARK_ROW, js/marks.js), each a picture's name in the book; SDD_EMOJI is gone (f1398) */
+const MK = strip(read('js/marks.js'));
+const blockOf = name => { const i = MK.indexOf('const ' + name + ' = {'); assert.ok(i >= 0, name + ' is in the book'); return MK.slice(i, MK.indexOf('};', i) + 2); };
 
 test('f1100 (1) one emoji for each area and every row', () => {
-  const M = map();
-  for (const a of ['you', 'company', 'rules', 'jambo', 'mail', 'setup']) assert.match(M, new RegExp('area:\\{[^}]*\\b' + a + ":'[^']+'"), a);
+  const AREA = blockOf('MARK_AREA'), BOOK = blockOf('MARK_EMOJI');
+  for (const a of ['you', 'company', 'rules', 'jambo', 'mail', 'setup']) assert.match(AREA, new RegExp('\\b' + a + ": '[a-z-]+'"), a);
   const blk = S.slice(S.indexOf('const SDD_AREAS='), S.indexOf('function stnPaint(admin)'));
   const ids = new Set([...blk.matchAll(/sddRow\(\{ id:'([\w-]+)'/g), ...blk.matchAll(/sddPanelRow\('\w+','\w+','([\w-]+)'/g)].map(m => m[1].replace(/\d+$/, '')));
   assert.ok(ids.size > 30, 'the rows are read (' + ids.size + ')');
-  const row = M.slice(M.indexOf('row:{'));
-  const missing = [...ids].filter(id => !new RegExp("(?:[{,\\s])'?" + id.replace(/-/g, '\\-') + "'?:'[^']+'").test(row));
-  assert.deepEqual(missing, [], 'every row has its emoji');
+  const row = blockOf('MARK_ROW');
+  const missing = [...ids].filter(id => !new RegExp("(?:[{,\\s])'?" + id.replace(/-/g, '\\-') + "'?: '[a-z-]+'").test(row));
+  assert.deepEqual(missing, [], 'every row has its mark');
+  const names = [...(AREA + row).matchAll(/: '([a-z-]+)'/g)].map(m => m[1]).filter(n => !new RegExp("'" + n + "':").test(BOOK));
+  assert.deepEqual(names, [], 'every mark named is a picture in the book');
 });
 test('f1100 (2) one mark builder; needing you adds a dot, never the "!" circle', () => {
-  assert.match(S, /function sddMarkHtml\(r\)\{ return sddMkHtml\(sddEmojiOf\(r\.id, r\.area\), r\.area, r\.dot==='need'\); \}/);
-  assert.match(S, /const mk=sddMkHtml\(SDD_EMOJI\.area\[a\], a, st\.dot==='need'\);/);
+  assert.match(S, /function sddMarkHtml\(r\)\{ return sddMkHtml\(sddMarkOf\(r\.id, r\.area\), r\.area, r\.dot==='need'\); \}/);
+  assert.match(S, /const mk=sddMkHtml\(\(window\.MARK_AREA\|\|\{\}\)\[a\], a, st\.dot==='need'\);/);
+  assert.match(S, /function sddMkHtml\(mark, area, need\)\{[^\n]*markHtml\(mark\)/, 'the mark is drawn by the book\'s one drawer');
   assert.doesNotMatch(S, /sdd-mk is-need" aria-hidden="true">!</);
   assert.match(CSS, /html\.lg-new \.sdd-mk\.is-need::after\{content:"";position:absolute;top:0;right:0;width:10px;height:10px;border-radius:50%;background:var\(--st-amber-dot\)/);
 });

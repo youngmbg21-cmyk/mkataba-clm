@@ -24455,3 +24455,11 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Fixed (#23): Jambo said a contract outside the person's folders "does not exist"; he now says he cannot find it in the folders they can see (both hosts).
 - Re-pointed f149, f193, f1388, f1236, f1369 to the new behaviour.
 - Left open: #14 (blank page on a very long upload — needs the file to reproduce; raising the 200,000-character read limit is the owner's call), #20 (colleague emails readable by non-admins — touches about 20 places, its own round).
+
+## 2 Dec 2026 — THE BOOK OF MARKS (owner: one source of truth for HaTi's symbols, Fluent flat)
+- Fixed: every emoji HaTi drew was drawn by the reader's device, so a mark looked different on Apple, Android and Windows (and was sometimes missing). One book, js/marks.js, names every mark; HaTi draws its own pictures (vendor/marks-fluent-flat-1.js) in every place. f1398.
+- Fixed: two lists of the same page marks (LP_EMOJI, SDD_EMOJI) — one list now (MARK_PAGE).
+- Fixed: the alert kinds carried 48 emoji (`ic`) that nothing drew any more — removed.
+- Fixed: three places cut the first word off a Jambo action's name to drop its emoji (`label.replace(/^\S+\s/,'')`) — the emoji is a separate mark now, the words are whole.
+- Fixed: the likes on a note had no words for a screen reader once drawn as pictures — each says its name (both books).
+- Fixed: the clear-conversation button's fallback was an emoji — now ×.

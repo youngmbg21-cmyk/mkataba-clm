@@ -276,7 +276,7 @@ function buildHealthReportHtml(d, imgs){
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${_hrEsc(t('hr_title'))}</title>
 <style>
-  body{font-family:Georgia,'Times New Roman',serif;color:#1f2937;background:#fff;margin:0;
+  body{font-family:Georgia,'Times New Roman',serif;color:#1f2937;background:#fff;margin:0;font-variant-emoji:text;
     font-size:15px;line-height:1.6}
   .page{max-width:820px;margin:0 auto;padding:36px 28px 64px}
   .toolbar{display:flex;justify-content:flex-end;gap:10px;padding:14px 0;border-bottom:1px solid #e5e7eb;

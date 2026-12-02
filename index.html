@@ -28547,8 +28547,16 @@
   html.lg-new #ig-dock .rl-cards-empty :is(.rl-empty-acts, .rl-ed-sec, .rl-ed-h){min-width:0;max-width:100%}
   html.lg-new #ig-dock .rl-cards-empty .rl-ed-h{flex-wrap:wrap;row-gap:4px}
   html.lg-new #ig-dock .nego-index-scroll{overflow-x:hidden}
+  /* THE BOOK OF MARKS (owner, 2 Dec 2026; js/marks.js): a mark is HaTi's own small picture, drawn by markHtml at the
+     size of the words around it, where an emoji stood — so it reads the same on every phone and computer.
+     A symbol that is TEXT (an arrow, a tick, a warning sign) asks for its text face, never the device's colour picture. */
+  svg.hm{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;flex:none;overflow:visible}
+  html{font-variant-emoji:text}
 </style>
 
+<!-- THE BOOK OF MARKS' PICTURES (owner, 2 Dec 2026): a classic script, so it runs before the app's modules and the first
+     frame has every mark (js/marks.js MARK_ART_SRC names this file; vendor/README.md says where it came from) -->
+<script src="vendor/marks-fluent-flat-1.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
