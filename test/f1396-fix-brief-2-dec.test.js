@@ -290,10 +290,12 @@ describe('f1396 #18 no near-duplicate stream names', () => {
   for (const [a, b, want] of CASES) test(`"${a}" ~ "${b}": ${want}`, () => { assert.equal(near(a, b), want); assert.equal(srvNear(a, b), want, 'the twins agree'); });
   test('every door asks it: the writer, rename, new stream, the stream page', () => {
     assert.match(TP, /if\(folderNearName\(name\)\) return null;/);
-    assert.match(TP, /if\(folderNearName\(name, id\)\) return false;/);
+    /* RE-POINTED 2 Dec 2026 (f1399): the rename answers after the server, so its refusal is a promise of false */
+    assert.match(TP, /if\(folderNearName\(name, id\)\) return Promise\.resolve\(false\);/);
     assert.match(TP, /const near=o\.near\?o\.near\(name\):null;/);
     const ST = R('js/views/settings.js');
-    assert.equal((ST.match(/i18t\('st_sw_new_near'/g) || []).length, 3);
+    /* 2 Dec 2026 (f1399): a fourth door, the Name line on the stream's own sheet */
+    assert.equal((ST.match(/i18t\('st_sw_new_near'/g) || []).length, 4);
     assert.equal((R('js/i18n.js').match(/st_sw_new_near:/g) || []).length, 2);
   });
   describe('the server', () => {

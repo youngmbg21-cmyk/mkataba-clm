@@ -143,11 +143,21 @@ function addCustomFolder(name){
    writer, so no screen can move a stream without the company's list moving. A
    removal that would strand contracts is REFUSED BY ITS CALLER (the panel asks
    the count first); this is the store, not the wall. */
+/* THE NAME COMES BACK WHEN THE SERVER SAYS NO (2 Dec 2026): it is kept only once the company's list took it; a refusal
+   (a near name, no right to rename) puts the old name back everywhere. Answers a promise of true / false. */
 function renameCustomFolder(id, name){
   name=String(name||'').trim();
-  const f=FOLDERS[id]; if(!f||!f.custom||!name) return false;
-  if(folderNearName(name, id)) return false;
-  f.name=name; saveValueStreams(); return true;
+  const f=FOLDERS[id]; if(!f||!f.custom||!name) return Promise.resolve(false);
+  if(folderNearName(name, id)) return Promise.resolve(false);
+  const was=f.name; if(was===name) return Promise.resolve(true);
+  f.name=name;
+  return Promise.resolve(saveValueStreams()).then(r=>{
+    /* refused: the old name back in this browser's copy and the company's list as this page holds it (nothing sent) */
+    if(r===null){ f.name=was; saveCustomFolders();
+      if(typeof state==='object'&&state&&state.settings&&Array.isArray(state.settings.valueStreams))
+        state.settings.valueStreams=state.settings.valueStreams.map(v=>v&&v.id===id?Object.assign({},v,{ name:was }):v);
+      return false; }
+    return true; });
 }
 function removeCustomFolder(id){
   const f=FOLDERS[id]; if(!f||!f.custom) return false;

@@ -8506,8 +8506,7 @@ function stPaintFolders(){
     /* a name nearly another stream's is said, never kept (fix brief, 2 Dec 2026, #18) */
     const near=(typeof folderNearName==='function')?folderNearName(name,id):null;
     if(near){ toast(i18t('st_sw_new_near',{name:near.name}),'warn'); stPaintFolders(); return; }
-    if(typeof renameCustomFolder==='function') renameCustomFolder(id,name);
-    toast(i18t('st_p_folders_renamed',{name}),'ok'); stPaintFolders();
+    if(typeof renameCustomFolder==='function') renameCustomFolder(id,name).then(ok=>{ if(ok) toast(i18t('st_p_folders_renamed',{name}),'ok'); stPaintFolders(); });
   }));
   host.querySelectorAll('[data-st-fdel]').forEach(b=>b.addEventListener('click',async()=>{
     const id=b.getAttribute('data-st-fdel'), f=FOLDERS[id]; if(!f) return;
@@ -8615,7 +8614,7 @@ function stStreamDrawer(fid, tab){
   const f=FOLDERS[fid]; if(!f) return null;
   const p=stPsSaved(fid);
   const was=_stPs.draft;
-  _stPs.draft={ fid, on:!!(p&&p.on), ids:stPsIds(p), tab:(tab==='keeping'&&stKpOn())?'keeping':(was&&was.fid===fid&&was.tab)||'access', adding:false };
+  _stPs.draft={ fid, name:f.name, on:!!(p&&p.on), ids:stPsIds(p), tab:(tab==='keeping'&&stKpOn())?'keeping':(was&&was.fid===fid&&was.tab)||'access', adding:false };
   stKpDraftFor(fid);
   /* A DOOR THAT ASKED FOR KEEPING SHOWS WHAT IS DUE (round 25 as drawn:
      "Opens the Sales stream on its Keeping tab, with the two contracts
@@ -8647,8 +8646,13 @@ function stPsBodyHtml(){
     <div><span>${esc(i18t('st_ps_f_who'))}</span><b>${esc(priv?i18tn('st_ps_who_named',named,{n:named}):i18t('st_ps_who_open',{n:can.length,total:users.length}))}</b></div>
     <div><span>${esc(i18t('st_ps_f_money'))}</span><b>${esc(i18t(priv?'st_ps_money_out':'st_ps_money_in'))}</b></div>
   </div>`;
+  /* THE NAME, FIRST (owner, 2 Dec 2026: "you can't rename a folder there yet"): a stream the company added is renamed
+     here, kept on Save like the rest of the sheet; HaTi's own six say they cannot be */
+  const sf=FOLDERS[d.fid]||{}, nameRow=sf.custom
+    ? `<label class="st-ps-name"><span>${esc(i18t('st_ps_f_name'))}</span><input id="st-ps-name" data-st-ps-name type="text" maxlength="80" autocomplete="off" value="${PB_ATTR(d.name!=null?d.name:sf.name||'')}" placeholder="${PB_ATTR(i18t('st_ps_name_ph'))}"/></label>`
+    : `<div class="st-ps-name is-fixed"><span>${esc(i18t('st_ps_f_name'))}</span><b>${esc(sf.name||'')}</b><em>${esc(i18t('st_p_folders_builtin'))}</em></div>`;
   const tab=(k,label,count)=>`<button type="button" role="tab" class="st-ps-tab${d.tab===k?' is-on':''}" data-st-ps-tab="${k}" aria-selected="${d.tab===k}">${esc(label)}${count!=null?` <span class="st-ps-q">${count}</span>`:''}</button>`;
-  return `${facts}<div class="st-ps-tabs" role="tablist">${tab('access',i18t('st_ps_tab_access'))}${stKpOn()?tab('keeping',i18t('st_kp_tab')):''}${tab('people',i18t('st_ps_tab_people'),can.length)}</div>
+  return `${nameRow}${facts}<div class="st-ps-tabs" role="tablist">${tab('access',i18t('st_ps_tab_access'))}${stKpOn()?tab('keeping',i18t('st_kp_tab')):''}${tab('people',i18t('st_ps_tab_people'),can.length)}</div>
     <div class="st-ps-pane">${d.tab==='people'?stPsPeopleHtml(users):d.tab==='keeping'&&stKpOn()?stKpHtml(d.fid):stPsAccessHtml(users)}</div>`;
 }
 function stPsAccessHtml(users){
@@ -8705,6 +8709,10 @@ function stPsPeopleHtml(users){
 function stPsWire(){
   const host=document.getElementById('st-ps'); if(!host || host.dataset.wired) return;
   host.dataset.wired='1';
+  host.addEventListener('input',e=>{
+    const n=e.target&&e.target.closest&&e.target.closest('[data-st-ps-name]'); if(!n||!_stPs.draft) return;
+    _stPs.draft.name=n.value; stDrawerClearRefusal();
+  });
   host.addEventListener('change',e=>{
     if(stKpChange(e)) return;
     const r=e.target&&e.target.closest&&e.target.closest('input[name="st-ps-on"]'); if(!r||!_stPs.draft) return;
@@ -8731,9 +8739,23 @@ async function stPsSave(){
   /* the Keeping tab's period rides the same Save (piece 10); where nothing
      about who may open it moved, the drawer stays on Keeping and shows what
      the period makes due */
+  /* THE NAME RIDES THE SAME SAVE: refused where empty or nearly another stream's (said in the sheet), kept only once
+     the company's list took it */
+  const nm=String(d.name==null?f.name:d.name).trim(), renamed=!!(FOLDERS[d.fid]&&FOLDERS[d.fid].custom)&&nm!==f.name;
+  if(renamed){
+    if(!nm){ stDrawerRefuse(i18t('st_ps_name_empty')); return; }
+    const near=(typeof folderNearName==='function')?folderNearName(nm,d.fid):null;
+    if(near){ stDrawerRefuse(i18t('st_sw_new_near',{name:near.name})); return; }
+  }
   const kpMoved=stKpDirty(d.fid);
   if(!(await stKpSave(d.fid))) return;
   const ps=stPsSaved(d.fid), psSame=d.on===!!(ps&&ps.on) && stPsIds(ps).slice().sort().join('|')===d.ids.slice().sort().join('|');
+  if(renamed){
+    if(!(await renameCustomFolder(d.fid,nm))){ d.name=f.name; stPsPaint(); stDrawerRefuse(i18t('st_ps_name_failed')); return; }
+    d.name=nm;
+    if(psSame && !kpMoved){ toast(i18t('st_p_folders_renamed',{name:nm}),'ok'); stPsPaint(); if(_stPage==='streams'&&typeof stSwRepaint==='function') stSwRepaint(); return; }
+    toast(i18t('st_p_folders_renamed',{name:nm}),'ok');
+  }
   if(kpMoved && psSame){
     const r=stKpSaved(d.fid);
     toast(r?i18t('st_kp_saved',{name:f.name,period:stKpYearsWord(r.years)}):i18t('st_kp_saved_none',{name:f.name}),'ok');
