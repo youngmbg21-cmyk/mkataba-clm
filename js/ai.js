@@ -2999,8 +2999,10 @@ function _localMoneyOf(c){
     valueInHomeCurrency:(h.missing||pay)?null:h.v, valueRateMissing:!pay&&!!h.missing, ...(pay?{ isPay:true }:{}) };
 }
 const AI_MONEY_NOTE='MONEY: each row\'s "value" is in that contract\'s OWN currency ("currency"); never add values in different currencies. Use "valueInHomeCurrency" (converted with the workspace\'s rate into "homeCurrency") for any total, and the list\'s "valueTotalInHomeCurrency" for the total of a filtered set — it is already added up. A contract with "valueRateMissing" has no rate on file: it is left out of every converted figure and must be SAID ("valueLeftOut" counts them per currency), never estimated. A row with "isPay" is an employment contract: its "value" is that person\'s pay, never deal value — never add it to a total, compare it with deals or rank it among them.';
+/* the server's COPILOT_NOT_SEEN, word for word (user testing, 2 Dec 2026, #23) */
+const AI_NOT_SEEN='There is no contract with that number in the folders this person can see. Say exactly that — never that it does not exist, and never guess whether it does.';
 function _localDetail(c){
-  if(!c) return { found:false };
+  if(!c) return { found:false, note:AI_NOT_SEEN };
   const open=(typeof openFindings==='function'&&c.scan)?openFindings(c):[];
   const body=(typeof contractPlainText==='function'?contractPlainText(c):'');
   return { found:true, id:c.id, contractNo:c.contractNo||null, name:c.name||(window.contractRef?contractRef(c):c.id), counterparty:c.counterparty||'none',
@@ -3068,7 +3070,7 @@ function _localToolRun(name,a){
     }
     if(name==='search_hati') return _localHatiSearch(a);
     if(name==='get_contract') return _localDetail(byId(a.id));
-    if(name==='get_scan_findings'){ const d=_localDetail(byId(a.id)); return d.found?{id:d.id,name:d.name,openFindings:d.openFindings}:{id:a.id,found:false}; }
+    if(name==='get_scan_findings'){ const d=_localDetail(byId(a.id)); return d.found?{id:d.id,name:d.name,openFindings:d.openFindings}:{id:a.id,found:false,note:AI_NOT_SEEN}; }
     if(name==='list_portfolio'){
       let l=cs;
       /* THE GRAPH'S VOCABULARY (audit phase 4): the graph's own reading,
@@ -3106,7 +3108,7 @@ function _localToolRun(name,a){
        stored review first, exactly as the server's does, and runs the
        product's own rule-based review where there is none. */
     if(name==='check_against_playbook'){
-      const c=byId(a.id); if(!c) return { id:a.id, found:false };
+      const c=byId(a.id); if(!c) return { id:a.id, found:false, note:AI_NOT_SEEN };
       const r=c.playbook;
       if(r&&Array.isArray(r.verdicts)&&r.verdicts.length){
         let at=null; (c.audit||[]).forEach(e=>{ if(e&&e.action==='Playbook'&&e.at) at=e.at; });
@@ -3142,7 +3144,7 @@ function _localToolRun(name,a){
       if(typeof allObligations!=='function'||typeof obState!=='function') return { error:'the obligations module is not loaded in this window' };
       const money=(typeof canViewValues!=='function')||canViewValues();
       let src=allObligations();
-      if(a.id){ const c=byId(a.id); if(!c) return { id:a.id, found:false }; src=src.filter(o=>o.cid===c.id); }
+      if(a.id){ const c=byId(a.id); if(!c) return { id:a.id, found:false, note:AI_NOT_SEEN }; src=src.filter(o=>o.cid===c.id); }
       else { const live=new Set(cs.filter(c=>c.status!=='Declined'&&!c.archived).map(c=>c.id)); src=src.filter(o=>live.has(o.cid)); }
       const rows=src.map(o=>{ const c=byId(o.cid)||{}; const st=obState(o); const band=(typeof obligationBand==='function')?obligationBand(o,c):st; const due=(typeof obligationDue==='function')?obligationDue(o):(o.due||null);
         const row={ contractId:o.cid, contractName:o.cname||c.name||o.cid, id:o.id||null, description:String(o.desc||'').slice(0,300), due, daysUntilDue:due?_daysTo(due):null, state:st,
@@ -3164,7 +3166,7 @@ function _localToolRun(name,a){
         note:'Read off the record: the state is by the due date, "waiting" is a step held behind another in a payment chain, "thisMonth"/"later" are by due date. Archived and declined contracts are left out. Nothing here was written.' };
     }
     if(name==='get_contract_history'){
-      const c=byId(a.id); if(!c) return { id:a.id, found:false };
+      const c=byId(a.id); if(!c) return { id:a.id, found:false, note:AI_NOT_SEEN };
       const money=(typeof canViewValues!=='function')||canViewValues();
       const trail=Array.isArray(c.audit)?c.audit:[];
       let redacted=0;

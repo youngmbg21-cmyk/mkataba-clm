@@ -113,6 +113,8 @@ function _rvState(){
 }
 const _rvAudit = (c, action, detail) => { if (window.logAudit) window.logAudit(c, action, detail); };
 const _rvSave = c => { if (window.persist) window.persist(c); };
+/* a mark from THE BOOK OF MARKS (js/marks.js; owner, 2 Dec 2026): HaTi's own picture, never the device's emoji */
+const _rvMark = n => (typeof window !== 'undefined' && typeof window.markHtml === 'function') ? window.markHtml(n) : '';
 const _rvE = s => String(s == null ? '' : s)
   .replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 /* A NOTE IS A SENTENCE, NOT AN ESSAY. Nothing bounded this, and a whole Copilot
@@ -1289,7 +1291,7 @@ function reviewChipHtml(ch, opts, c){
     ${''/* A NAME ON A CARD IS A GLANCE (13 Aug 2026) — cardName, js/core.js,
            the same function the card's own status slot and meta line use. The
            whole name is in this chip's title, one attribute above. */}
-    <span aria-hidden="true">&#8987;</span> ${_rvE(named
+    <span aria-hidden="true">${_rvMark('hourglass-done')}</span> ${_rvE(named
       ? i18t('rv_with_who', { who: window.cardName ? cardName(named) : named })
       : i18t('rv_out_for_review'))}</span>`;
   }
@@ -1313,7 +1315,7 @@ function reviewChipHtml(ch, opts, c){
     title="${_rvE(title)}"
     style="display:inline-flex;align-items:center;gap:var(--s-1);font-size:var(--t-figure);font-weight:var(--w-title);letter-spacing:.01em;
     border-radius:var(--radius);padding:2px 7px;background:${bg};color:${fg};border:1px solid currentColor">
-    <span aria-hidden="true">${v.verdict === 'held' ? '&#9209;' : v.verdict === 'cleared' ? '&#10003;' : '&#128172;'}</span>
+    <span aria-hidden="true">${v.verdict === 'held' ? _rvMark('stop-button') : v.verdict === 'cleared' ? '&#10003;' : _rvMark('speech-balloon')}</span>
     ${_rvE(word)}${stale ? ` · ${_rvE(i18t('rv_moved_since'))}` : ''}</span>`;
 }
 
@@ -2000,10 +2002,10 @@ function openReviewEntryChooser(c, opts = {}){
       <span>${_rvE(sub)}</span>
     </button>`;
   window.openModal(`
-    ${reviewDialogHeadHtml('&#128100;', i18t('rv_entry_title'), '')}
+    ${reviewDialogHeadHtml(_rvMark('bust-in-silhouette'), i18t('rv_entry_title'), '')}
     <div class="rvd-body">
-      ${opt('desk', '&#128101;', i18t('rv_entry_desk'), i18t('rv_entry_desk_sub'))}
-      ${opt('ask', '&#128172;', i18t('rv_entry_ask'), i18t('rv_entry_ask_sub'))}
+      ${opt('desk', _rvMark('busts-in-silhouette'), i18t('rv_entry_desk'), i18t('rv_entry_desk_sub'))}
+      ${opt('ask', _rvMark('speech-balloon'), i18t('rv_entry_ask'), i18t('rv_entry_ask_sub'))}
     </div>
     <div class="rvd-foot">
       <button data-dlg-cancel id="rv-entry-cancel" class="ui-btn">${_rvE(i18t('act_cancel'))}</button>
@@ -2057,7 +2059,7 @@ function openReviewReturnPicker(c, opts = {}){
     </button>`;
   };
   window.openModal(`
-    ${reviewDialogHeadHtml('&#128229;', i18t('rv_pick_title'), i18t('rv_pick_sub'))}
+    ${reviewDialogHeadHtml(_rvMark('inbox-tray'), i18t('rv_pick_title'), i18t('rv_pick_sub'))}
     <div class="rvd-body">
       ${mine.map(row).join('')}
     </div>

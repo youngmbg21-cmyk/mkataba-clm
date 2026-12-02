@@ -264,7 +264,7 @@ function gettingStartedHtml(){
   return `
     <section id="gs-card" style="border:1px solid var(--color-divider);border-radius:var(--radius);background:var(--color-surface);padding:var(--s-4) 18px 14px;">
       <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:var(--s-2)">
-        <h2 style="margin:0;font-family:var(--font-heading);font-weight:var(--w-title);font-size:var(--t-card);color:var(--color-text)">${all?'You’re set up — first contract signed ⚡':'Getting started'}</h2>
+        <h2 style="margin:0;font-family:var(--font-heading);font-weight:var(--w-title);font-size:var(--t-card);color:var(--color-text)">${all?'You’re set up — first contract signed '+(window.markHtml?markHtml('high-voltage'):''):'Getting started'}</h2>
         <span style="font-size:var(--t-label);color:var(--color-neutral-600);font-family:var(--font-mono)">${done} of ${steps.length} done</span>
         <span style="flex:1"></span>
         <button id="gs-dismiss" class="ui-btn ui-btn-sm" title="${i18t('home_hide_checklist')}">${all?'Done — hide this':'Hide'}</button>

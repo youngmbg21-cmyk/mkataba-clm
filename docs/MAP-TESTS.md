@@ -1513,3 +1513,16 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
   8 · 2 · 2 · 3 · 1 · 1; Needs you = the Board's things (27) on Contracts too. Re-pointed: f1014, f1230, f1287, f1350,
   f216, f381, f382, f447, f448, f461, f690, f719, f1366, f305, f151, f66, f693; browser fresh-filters, home-page 3b/3c,
   type-and-symbols, walk-through 9a.
+
+## THE STREAM ACCESS, PEOPLE, RE-FILING / THE UPLOAD / PLAN THE READ (2 Dec 2026)
+- f1397: invite link only, weak passwords, password autocomplete, role sentence, Page not found, no workspace name before sign-in, dates beside their words, Roman article gaps, price rise on notice, "Which one is you?", not-seen wording.
+
+## SETTINGS & RULES — THE CONTROL ROOM / THE SHELL — THE BOOK OF MARKS (2 Dec 2026)
+- f1398 (the book: pictures = names, loaded before the app and in the harnesses; no colour emoji in js/, index.html or
+  server/ outside js/marks.js — written, HTML number or escape; the server's likes = the book's; the one drawer; text
+  symbols ask for text). Re-pointed: f1097 (6) (7) (8), f1100 (1) (2), f88 F88g. Run with f561, f564, f965.
+
+- f1398: an amount keeps the currency it was said in (`draftCurrencyOf`, `naCurStamp`); party names never addresses (`paperPartiesOf`); In review tile = the bar's list; the Board's Needs you follows its count (`hbNdBoardCatchUp`); kept answers shown on their paper (`uploadBlanksShowOnly`).
+
+## STREAM ACCESS, PEOPLE, RE-FILING (2 Dec 2026)
+- f1399 — rename a stream on its own sheet; refusals said; old name back on a server refusal; an Editor adds, never renames; the Handbook says it. Also re-pointed: f1396 #18 (four doors, a promise of false).

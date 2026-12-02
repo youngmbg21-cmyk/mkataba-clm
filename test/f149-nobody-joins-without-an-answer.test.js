@@ -101,7 +101,9 @@ function stage() {
   sb.settingsPersonDrawer('new');
 
   const $ = id => win.document.getElementById(id);
-  const fill = (name, email, pass) => { $('tm-name').value = name; $('tm-email').value = email; $('tm-pass').value = pass; };
+  /* RE-POINTED 2 Dec 2026 (owner's pick "Invite link only"): with a server there is no temporary password box — the
+     welcome carries a link where they set their own */
+  const fill = (name, email) => { $('tm-name').value = name; $('tm-email').value = email; };
   const click = el => el.dispatchEvent(new win.Event('click', { bubbles: true }));
   const change = el => el.dispatchEvent(new win.Event('change', { bubbles: true }));
   /* The drawer's own Save & close is what the old page called "tm-add". */

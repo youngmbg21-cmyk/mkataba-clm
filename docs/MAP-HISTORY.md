@@ -42232,3 +42232,43 @@ The owner's brief from testing on 1–2 Dec listed 25 items; after an assessment
 
 ## THE BOOK'S NUMBERS — ONE DEFINITION EACH (2 Dec 2026: "lets fix this issue once and for all")
 User testing found the Contracts page showing 226, 227 and 228 on one screen, In review 51 vs 178, ending-in-90-days 0 vs 7, Ended 11 vs 10, Executed 48 beside Live 39, and — on a second test — Wanjiru's Board "27 things need you" beside her Contracts page's "Need you 0". An inventory found at least eight separate ways of counting the same numbers. The owner picked: Needs you counts THINGS everywhere (the Board's rows); Drafting and In review apart; Ended = signed and past its end date only (declined and archived their own words); the bar Drafting · In review · Live · Ended adding up to the book. Built: js/bookcount.js (both hosts) with the written definitions; every page and Jambo count through it; Contracts' Needs you reads the Board's rows by contract (counterNeedsByContract). Reversed: 30 Nov's "All lists the declined" — a declined contract is on the shelf now, so All = "Where all N stand". Tests: f1396 #5.
+
+## PEOPLE — INVITE LINK ONLY; THE UPLOAD — DATES AND "WHICH ONE IS YOU?" (2 Dec 2026)
+User testing Tests 2–4 (23 items). Owner's picks by survey: #1 new companies signing themselves up → Parked (P-55); #3 "Invite link only" (`inviteLinkMint`, INVITE_LINK_DAYS 7, `stInviteLinkShow`; the server still takes an optional temporary password from scripts, the screen never sends one); #10 "Hide it" (/api/status orgName only when signed in); #13 "Jambo asks on upload" (`paperPartiesOf`, `pd2WhoIsUsHtml`/`pd2WhoIsUsSet`). Fixed with them: `srvPasswordProblem`, autocomplete on every password box, the 404 page, `metaDateIso`/near-word dates, `_pcRoman` gaps, `PRICE_ON_NOTICE` + the breakdown's `priceFact`, `COPILOT_NOT_SEEN` = `AI_NOT_SEEN`. Tests f1397.
+
+## SETTINGS & RULES — THE CONTROL ROOM / THE SHELL — THE BOOK OF MARKS: HaTi'S OWN PICTURES, ONE SOURCE OF TRUTH (2 Dec 2026)
+The owner, over a photo of the jump window: "i was advised that the symbols for each functionality which will be specific to
+hati and not andriod or apple. I need one source of truth for the ones attached in the image and all others on hati." Asked
+"can this one book contain emojis that appear the same both in apple and android systems?" — yes, if HaTi carries its own
+copy of the pictures. Shown the jump window drawn four ways (today's device emoji, Fluent flat, Fluent colour, Twemoji;
+the table: Fluent free with no credit, Twemoji credit owed), the owner checked "fluent flat will be the same in all different
+systems providers?" (yes, inside HaTi: a picture is drawn as made; mail, phone notifications and Word/PDF exports named as
+the places to watch — none of them carried an emoji) and said "yes".
+BUILT: js/marks.js — the book. `MARK_EMOJI` (every picture by name and the emoji it stands for; the ONLY file an emoji is
+written in), `MARK_PAGE` (was LP_EMOJI in js/app.js and SDD_EMOJI.page — two lists f1097 (8) kept alike, now one),
+`MARK_AREA`/`MARK_ROW` (was SDD_EMOJI.area/.row), `MARK_LIKES` (the six likes; stored keys unchanged, `MARK_LIKE_KEYS` = the
+server's NOTE_REACTIONS, f1398 (2) holds them equal). One drawer `markHtml(name|emoji, cls)` → an inline 32×32 `<svg class="hm">`
+sized 1.15em, aria-hidden, `data-mark`. The pictures: vendor/marks-fluent-flat-1.js (Microsoft Fluent Emoji flat, MIT,
+vendor/fluent-emoji.LICENSE.txt; via @iconify-json/fluent-emoji-flat@1.2.6; written by test/marks-build.js, only the
+book's pictures, ids refused — incoming-envelope carried one, so "remind theirs" wears envelope-with-arrow). In vendor/,
+not js/, because they are Microsoft's art: f965 counts HaTi's hand-typed colours in js/, and 78 drawings' fills are not
+HaTi's styles. Loaded by index.html as a CLASSIC script before app.js so the first frame has them; test/world.js,
+test/portalworld.js and the four chromium harnesses load it too.
+EVERY PLACE: the jump window (`lpEmoHtml` → `markPageHtml`), Settings' areas/rows/panel needs (`sddMarkOf`, `sddMkHtml`,
+jov5 rows' new `markPic`), the access check's shield, the review pop-ups (`_rvMark`), the history timeline's marks (all
+nine now pictures: ▣ → chequered flag, § → input numbers, so the list is one style), the Jambo actions in the selection
+menus (`mark:` beside the `label`, emoji out of the words — the three `label.replace(/^\S+\s/,'')` that stripped it are
+gone), the Document tab's Simplify/Ask Jambo, the vis switches, the SHA-256 line, the send-all, the bell button on the
+redline page, the walls (portal and negotiation), the sandbox/published strips (emoji out of both books' words), the
+discuss badges, Getting started, the likes (picture + words in both books, `ng_lv_rx_w_*`, as the title and aria-label).
+TEXT SYMBOLS (arrows, ✓, ⚠, ▶, ™) stay text and ask for their text face: `html{font-variant-emoji:text}`, and the health
+report's own standalone sheet the same.
+FIXED ON THE WAY: ALERT_KINDS' `ic` (48 emoji as HTML numbers) was read by nothing since the bell was redrawn — removed;
+the bin's fallback was an emoji (now ×); the comment-thread badges and switch in the change card wrote emoji as
+surrogate-pair escapes my first sweep missed — f1398 found them.
+
+## USER TESTING ROUND 5 (2 Dec 2026)
+"I wrote KES 3.5 million. It was stored … as SEK 3 500 000" → the sentence's currency is carried to the new contract (`draftCurrencyOf`, `naCurDress`, `naCurStamp`; the old "not in SEK, type it in yourself" line `na_rd_value_elsewhere` is now inert in both books). "Which one is you?" offered addresses → names end at the company form (`paperPartiesOf`). Dashboard: In review 47 vs 49 (tile counted folders only) and Needs you 120 vs 124 (the Board's list not redrawn when work arrived). RL-001: owner said the answers were "an old left over entry prior to the change" and picked "Show on paper" (shown on our screen, never asked: `uploadBlanksShowOnly`). Owner: colleagues may see each other's emails ("it is fine"); Incoterms → "Company Notebook".
+
+## STREAM ACCESS, PEOPLE, RE-FILING (2 Dec 2026: "how do I change the name of a folder as an admin?")
+Claude first answered from the old Streams & categories list's code (an editable name box), which the live site no longer draws: the owner followed the steps and found the Contract streams page (round 26) with no name anywhere, its sheet only Access · Keeping · People. Renaming had been lost when the page was redrawn. The owner said yes to: a Name line first in the stream's sheet (ours a box, HaTi's six "cannot be renamed"), kept on the sheet's one Save; and the Handbook's words "folder" and "rename". On the way: renameCustomFolder changed the name in the page before the server answered, so a refused rename (a near name) stayed on screen — it now answers after the server and puts the old name back; and PUT /api/settings/filing let an Editor rename a stream by going straight to the server — an Editor now only adds (their stale list never removes one).

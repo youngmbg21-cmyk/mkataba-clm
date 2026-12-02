@@ -65,7 +65,7 @@ test('f1369 (4) an NDA\'s three core clauses; only an NDA is asked them', () => 
 test('f1369 (5) said on the Plan tab before a read and a read again; both books; the Handbook; the Brain; every harness', () => {
   const pd = read('js/paperdesk.js');
   assert.match(pd, /function pd2PreChecksHtml\(c\)\{/);
-  assert.match(pd, /<p class="pd2-plan-sub">\$\{E\(T\('pd2_ro_before_s'\)\)\}<\/p>\$\{pd2PreChecksHtml\(c\)\}/, 'before the first read');
+  assert.match(pd, /<p class="pd2-plan-sub">\$\{E\(T\('pd2_ro_before_s'\)\)\}<\/p>\$\{pd2WhoIsUsHtml\(c\)\}\$\{pd2PreChecksHtml\(c\)\}/, 'before the first read');
   assert.match(pd, /<p class="pd2-plan-sub">\$\{E\(T\('pd2_ra_s'\)\)\}<\/p>\$\{pd2PreChecksHtml\(c\)\}/, 'before a read again');
   assert.match(pd, /precheckPaper\(text, \{ blanks, nda \}\)/);
   assert.match(pd, /function pd2PreTextOf\(c\)\{[\s\S]{0,900}<\\\/\(\?:p\|div/, 'our paper keeps its lines (the plain reader runs them into one)');

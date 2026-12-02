@@ -4113,6 +4113,10 @@ function regLandingAllOf(){
 function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
   const all=fids.flatMap(fid=>live.filter(c=>c.folder===fid&&!endIds.has(c.id)));
   const D=regFolderSummaryData(all, ended);
+  /* IN REVIEW AND ENDS SOON COUNT THE BOOK, AS THE BAR UNDER THEM AND THE BOARD DO (user testing, 2 Dec 2026: the In
+     review tile said 47 while "Where all 218 stand" and the Board said 49 — the tile counted only contracts in a folder,
+     the bar every contract you can see): both read bookCountHere over the same list */
+  const DB=regFolderSummaryData(live, ended);
   const need=all.filter(c=>D.needIds.has(c.id));
   const card=(k,n,label,sub,tone)=>`<button type="button" class="ctf-fig${tone?' is-'+tone:''}" data-ctf-fig="${k}"${n?'':' disabled'}><span>${esc(label)}</span><b>${n}</b><small>${esc(sub)}</small></button>`;
   /* P-31 AS DRAWN: Contracts counts the shelf's unarchived too ("13 · in 2 folders and the shelf") — THE NUMBER IS THE
@@ -4122,13 +4126,13 @@ function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
      the nearest ("Fuel Supply · 20 Dec"), its number red only when that one ends very soon (CTF_END_SOON) */
   const allOf=regLandingAllOf(), shelfIn=allOf.list.some(regLsEnded);
   const nf=D.folders, inF=shelfIn?i18tn('ctls_in_folders_shelf',nf,{ n:nf }):i18tn('ctfv_in_folders',nf,{ n:nf });
-  const waits=regLsWaitsOn(D.review);
-  const nx=regLsNextEnd(D.ends), soon=!!(nx&&nx.n!=null&&nx.n<=CTF_END_SOON);
+  const waits=regLsWaitsOn(DB.review);
+  const nx=regLsNextEnd(DB.ends), soon=!!(nx&&nx.n!=null&&nx.n<=CTF_END_SOON);
   const nxSay=nx?i18t('ctls_next_end',{ name:nx.c.name||nx.c.id, d:regLsDayMonth(nx.e) }):i18t('ctf_t_nothing');
   const figs=`<div class="ctf-figs">${card('all',allOf.n,i18t('ctf_fig_all'),inF)}`
     +card('need',D.needThings,i18t('ctf_fig_need'),need.length?regLsOwesWords(regLsOwes(need),true):D.needThings?i18tn('ctf_need_things',need.length,{ n:need.length }):i18t('ctf_t_nothing'),D.needThings?'amber':'')
-    +card('review',D.review.length,i18t('ctf_fig_review'),waits||i18t('ctf_fig_review_s'))
-    +card('end',D.ends.length,i18t('ctls_fig_end',{ n:CTF_VIEW_DAYS }),nxSay,soon?'ruby':'')+`</div>`;
+    +card('review',DB.review.length,i18t('ctf_fig_review'),waits||i18t('ctf_fig_review_s'))
+    +card('end',DB.ends.length,i18t('ctls_fig_end',{ n:CTF_VIEW_DAYS }),nxSay,soon?'ruby':'')+`</div>`;
   /* where all N stand: in review · signed · ended, one bar and its legend */
   /* "Where all N stand" is the book, as the Board's (js/bookcount.js): every contract you can see, four parts */
   const whereN=(typeof bookCountHere==='function')?bookCountHere(live).total:all.length+ended.length;

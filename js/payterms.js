@@ -410,10 +410,60 @@ function payOverStandard(){
            counted:d.counted, value:d.customer.overValue + d.supplier.overValue };
 }
 
+/* ---- WHICH PARTY IS US, ASKED, NEVER GUESSED (owner's pick "Jambo asks on upload", 2 Dec 2026; user testing #13: every
+   upload said "did not know who pays whom") ----
+   paperPartiesOf: the parties the paper's own opening names ("between GULIZ LLC (the "Buyer") and SAINT-GOBAIN AS (the
+   "Supplier")", or a "BETWEEN:" block of numbered parties), each with the role the paper gives it — read off the words,
+   no model; at most four. ourNamesKnown: every name this book already holds as OUR company on a contract (c.party) and
+   the workspace's own — remembered without a new store. sideOfTheirRole: the other party's role as Who pays whom says
+   it ('supplier' = they supply us; 'customer' = they buy from us), '' where the role says neither. */
+const PAPER_ROLE_SUPPLIER = /^(?:supplier|seller|vendor|contractor|service provider|provider|licensor|lessor|landlord|consultant|manufacturer|carrier|distributor's supplier)$/i;
+const PAPER_ROLE_CUSTOMER = /^(?:buyer|purchaser|customer|client|licensee|lessee|tenant|distributor|reseller|employer)$/i;
+function paperPartiesOf(c){
+  let text = '';
+  try { text = (typeof docPlainText === 'function') ? docPlainText(c) : ((c && c.upload && c.upload.extractedText) || (c && c.text) || ''); } catch (_){ text = ''; }
+  const head = String(text || '').slice(0, 4000);
+  const roleOf = s => { const m = /\(\s*(?:hereinafter\s+)?(?:(?:referred\s+to|called|known)\s+as\s+)?(?:the\s+)?[“"'‘]?([A-Za-z][A-Za-z ]{1,24}?)[”"'’]?\s*\)/i.exec(s); return m ? m[1].trim() : ''; };
+  /* A PARTY'S NAME IS ITS NAME, NEVER ITS ADDRESS (user testing, 2 Dec 2026: "Which one is you?" offered part of
+     Maersk's street address and "nShift [address] [address]"): the name ends at its company form (A/S, AB, Ltd …)
+     where one stands, else at the end of its own line or the first comma; what still reads as an address (a street
+     number, a postcode) is no name and is left out */
+  const FORM = /\b(?:A\/S|ApS|AB(?:\s*\(publ\))?|ASA|AS|Oyj|Oy|GmbH|AG|SAS|SARL|S\.A\.|SA|B\.V\.|BV|N\.V\.|NV|Ltd\.?|Limited|L\.L\.C\.|LLC|LLP|Inc\.?|Incorporated|Corp\.?|Corporation|PLC|plc|Pty(?:\s+Ltd\.?)?|Sp\.\s?z\s?o\.o\.)(?=$|[\s,;:.)(“"'])/;
+  const nameOf = s => {
+    let t = String(s || '').replace(/^[\s:]+/, '').replace(/^\s*(?:\(?\d+\)?[.)]?|\(?[a-z]\)|[a-z][.)])\s+/i, '');
+    const f = FORM.exec(t.slice(0, 160));
+    if (f) t = t.slice(0, f.index + f[0].length);
+    else t = t.split(/\n/)[0].split(/,|\(|\bof\b|\ba company\b|\bincorporated\b|\bregistered\b|\bwhose\b|\bhaving\b|\bwith (?:its|an)\b/i)[0];
+    t = t.replace(/\s+/g, ' ').replace(/[\s:;,]+$/, '').replace(f ? /$^/ : /\.+$/, '').trim();
+    if (!f && (/\d/.test(t) || t.split(' ').length > 7)) return '';
+    return t;
+  };
+  const out = [];
+  const add = (seg) => { const name = nameOf(seg); if (!name || name.length < 2 || name.length > 80 || /^(?:the|this|both|each|and)\b/i.test(name)) return;
+    if (!out.some(p => p.name.toLowerCase() === name.toLowerCase())) out.push({ name, role: roleOf(String(seg).replace(/\s+/g, ' ')) }); };
+  /* the lines are kept: an address sits on the lines under the name */
+  const lined = head.replace(/[ \t ]+/g, ' ');
+  const b = /\bbetween\b\s*:?\s*([\s\S]+?)\s+\band\b\s*:?\s*([\s\S]+?)(?:\s*\(\s*(?:together|collectively|each)|[.;]\s|\bwhereas\b|\bit is agreed\b|\n\s*\n|$)/i.exec(lined);
+  if (b){ add(b[1]); add(b[2]); }
+  if (out.length < 2){
+    out.length = 0;
+    const blk = /\bBETWEEN\s*:?\s*\n([\s\S]{0,1600}?)(?:\n\s*(?:WHEREAS|RECITALS|BACKGROUND|IT IS AGREED|NOW THEREFORE)\b|$)/i.exec(head);
+    if (blk) blk[1].split(/\n\s*(?:\(?\d\)?[.)]|\(?[a-z]\)|AND\b)\s*/i).forEach(seg => { if (seg.trim()) add(seg); });
+  }
+  return out.slice(0, 4);
+}
+function ourNamesKnown(){
+  const out = new Set();
+  const add = n => { const k = String(n || '').trim().toLowerCase(); if (k) out.add(k); };
+  try { (window.state && Array.isArray(state.contracts) ? state.contracts : []).forEach(c => { if (c && c.party) add(c.party); }); } catch (_){ /* none */ }
+  try { if (typeof window.FIRST_PARTY === 'string') add(window.FIRST_PARTY); } catch (_){ /* none */ }
+  return out;
+}
+const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'supplier' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'customer' : '';
 Object.assign(window, {
   PAY_STD_FALLBACK, PAY_BUCKETS, PAY_SIDES,
   payParseDays, payClampDays, payDays, paySide, OUR_SIDE_NDA, ourSideOf, ourSideSame, ourSideWords, payInScope, payLiveBook,
   payTargetDays, payTargets,
   payStandardFor, payOver, payWeight, payBucketOf, payStandardSplit,
-  payTermsData, payOverStandard,
+  payTermsData, payOverStandard, PAPER_ROLE_SUPPLIER, PAPER_ROLE_CUSTOMER, paperPartiesOf, ourNamesKnown, sideOfTheirRole,
 });
