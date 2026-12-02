@@ -98,3 +98,15 @@ Then run `node --test test/f422-their-side-mirrors-ours.test.js`, which reads it
 Then change `JM_LIB_SRC` in `js/jambomap.js` and run
 `node --test test/f705-jambos-map.test.js`, which loads it and asks the map
 its exam.
+
+## marks-fluent-flat-1.js — HaTi's marks, from Fluent Emoji (flat), MIT
+
+- **Where it came from:** the `@iconify-json/fluent-emoji-flat@1.2.6` npm package, which carries Microsoft's
+  Fluent Emoji (flat) as SVG. Only the pictures `js/marks.js` names are copied, each exactly as it is (the inside
+  of a 32 by 32 `<svg>`), by `test/marks-build.js`. Never edited by hand.
+- **Licence:** MIT, Copyright (c) Microsoft Corporation — `vendor/fluent-emoji.LICENSE.txt`. Nothing owed on screen.
+- **Who loads it:** index.html, as a classic `<script>` BEFORE the app's modules, so the first frame has its
+  pictures (the owner's rule, 2 Dec 2026: one mark looks the same on every phone and computer). It sets
+  `window.MARK_ART`; `markHtml()` in js/marks.js is the only reader.
+- **A new or changed picture is a new file number** (`marks-fluent-flat-2.js`): this folder is cached hard and
+  never edited in place. Raise `MARK_ART_SRC` in js/marks.js, the `<script>` in index.html and the test harnesses.

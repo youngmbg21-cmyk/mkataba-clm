@@ -47,6 +47,8 @@ function world(opts = {}){
   w.apWorkRows = () => ({ yours: opts.approvals || [] });
   w.stNeedsAll = () => opts.needs || [];
   w.jov5Money = c => c.value ? 'KES ' + c.value + 'M' : '';
+  /* THE BOOK OF MARKS (owner, 2 Dec 2026): the pictures, then the book, as index.html loads them */
+  w.eval(R('vendor/marks-fluent-flat-1.js')); w.eval(R('js/marks.js'));
   w.eval(`
     var esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
     var NAMES = ${JSON.stringify(NAMES)};
@@ -58,11 +60,11 @@ function world(opts = {}){
     var guideNlCount = k => window.__owed[k] ? { n: window.__owed[k], owed: true } : (k === 'contracts' ? { n: 4, owed: false } : null);
     var caMayAdd = () => true;
     var openCommandPalette = (q, o) => { window.__opened++; window.__left = !!(o && o.left); const d = document.createElement('div'); d.id = 'cmd-palette'; d._lpClose = () => d.remove(); document.body.appendChild(d); };
-    ${['GUIDE_NL', 'LP_WAIT_MAX', 'LP_CHIPS', 'LP_EMOJI', 'lpPlain'].map(constSrc).join('\n')}
+    ${['GUIDE_NL', 'LP_WAIT_MAX', 'LP_CHIPS', 'lpPlain'].map(constSrc).join('\n')}
     var _lpChip = 'all';
     ${['guideRowShown', 'lpRows', 'lpStageOf', 'lpOwed', 'lpSize', 'lpQuoteOf', 'lpWaits', 'lpItems', 'lpWaitWord', 'lpActWord',
        'lpEmoHtml', 'lpOpt', 'lpWaitRowsHtml', 'lpSideOn', 'lpMoreSay', 'lpSideHtml', 'lpBodyHtml', 'lpWhereHtml', 'lpFootHtml', 'lpChipsHtml', 'lpIsOpen', 'lpDoorSay', 'lpToggle', 'lpWire'].map(fnSrc).join('\n')}
-    window.__api = { LP_EMOJI, lpRows, lpItems, lpQuoteOf, lpBodyHtml, lpSideHtml, lpSideOn, lpWhereHtml, lpFootHtml, lpChipsHtml, lpWire, GUIDE_NL, LP_WAIT_MAX, chip: c => { _lpChip = c; } };
+    window.__api = { MARK_PAGE: window.MARK_PAGE, MARK_EMOJI: window.MARK_EMOJI, lpRows, lpItems, lpQuoteOf, lpBodyHtml, lpSideHtml, lpSideOn, lpWhereHtml, lpFootHtml, lpChipsHtml, lpWire, GUIDE_NL, LP_WAIT_MAX, chip: c => { _lpChip = c; } };
   `);
   return w;
 }
@@ -161,7 +163,8 @@ test('f1097 (6) the Stripe way: a line under every page, no symbols or stage col
   assert.match(A.lpFootHtml(false, false), /lp_more:1/, 'with no column beside, the foot still says it');
   const rows = [...list.querySelectorAll('.lp-p')];
   assert.ok(rows.length > 15 && rows.every(b => /^gd_w_/.test((b.querySelector('.lp-wh') || {}).textContent || '')), 'every page says what is behind it, in the Guide\'s own line');
-  assert.equal([...list.querySelectorAll('svg, .lp-ic, .lp-dot'), ...side.querySelectorAll('svg, .lp-ic')].length, 0, 'no drawn symbols, no stage dots');
+  /* RE-POINTED 2 Dec 2026: a page's mark is now the book's picture (svg.hm, f1097 (7)); the old drawn line symbols stay gone */
+  assert.equal([...list.querySelectorAll('svg:not(.hm), .lp-ic, .lp-dot'), ...side.querySelectorAll('svg:not(.hm), .lp-ic')].length, 0, 'no drawn symbols, no stage dots');
   assert.doesNotMatch(list.innerHTML + side.innerHTML, /\bt-(green|amber|steel|violet)\b/, 'no stage colours');
   const idx = [...side.querySelectorAll('[data-cp-i]'), ...list.querySelectorAll('[data-cp-i]')].map(b => +b.getAttribute('data-cp-i'));
   assert.deepEqual(idx, plain(items).map((_, i) => i), 'the arrows still walk every row once: the waiting first, then the pages');
@@ -180,19 +183,22 @@ test('f1097 (6) the Stripe way: a line under every page, no symbols or stage col
   assert.match(HBK, /a line saying what is behind it/); assert.match(HBK, /en rad som säger vad som finns bakom den/);
 });
 
-test('f1097 (7) an emoji marks every page; one name for one stage (owner, 21 Nov 2026)', () => {
+/* RE-POINTED 2 Dec 2026 (owner: "one source of truth" for the marks, Fluent flat): the page's mark is THE BOOK OF MARKS'
+   picture (MARK_PAGE, js/marks.js), drawn by HaTi, read by its name — no longer a device-drawn emoji (f1398) */
+test('f1097 (7) a mark marks every page; one name for one stage (owner, 21 Nov 2026)', () => {
   const w = world({ here: 'contracts', owed: { approvals: 2, settings: 3, house: 2, oblig: 1 } }); const A = w.__api;
   const items = A.lpItems();
   const guide = plain([...new Set(A.GUIDE_NL.flatMap(st => st.rows.flat()))]);
-  const E = plain(A.LP_EMOJI);
-  assert.deepEqual(Object.keys(E).sort(), [...guide].sort(), 'exactly one emoji for each of the Guide\'s pages');
-  assert.equal(new Set(Object.values(E)).size, guide.length, 'no two pages share an emoji');
+  const E = plain(A.MARK_PAGE);
+  assert.deepEqual(Object.keys(E).sort(), [...guide].sort(), 'exactly one mark for each of the Guide\'s pages');
+  assert.equal(new Set(Object.values(E)).size, guide.length, 'no two pages share a mark');
+  const markOf = el => { const sv = el && el.querySelector('svg.hm'); return sv ? sv.getAttribute('data-mark') : null; };
   const list = w.document.createElement('div'); list.innerHTML = A.lpBodyHtml(items, 0, { side: true });
   const side = w.document.createElement('div'); side.innerHTML = A.lpSideHtml(items, 0);
   for (const b of list.querySelectorAll('.lp-p')) { const k = b.getAttribute('data-lp-go'), em = b.querySelector('.lp-em');
-    assert.ok(em && em.textContent === E[k] && em.getAttribute('aria-hidden') === 'true', k + ' carries its own emoji, a mark the reader is not read');
-    assert.equal(b.firstElementChild, em, 'at the left of the name'); assert.ok(!b.querySelector('.lp-nm').textContent.includes(E[k]), 'never inside the name'); }
-  for (const b of side.querySelectorAll('.lp-w')) assert.equal((b.querySelector('.lp-pg .lp-em') || {}).textContent, E[b.getAttribute('data-lp-go')], 'the same emoji beside it where it waits');
+    assert.ok(em && markOf(em) === E[k] && em.getAttribute('aria-hidden') === 'true' && !em.textContent.trim(), k + ' carries its own mark, HaTi\'s picture, a mark the reader is not read');
+    assert.equal(b.firstElementChild, em, 'at the left of the name'); assert.ok(!b.querySelector('.lp-nm svg'), 'never inside the name'); }
+  for (const b of side.querySelectorAll('.lp-w')) assert.equal(markOf(b.querySelector('.lp-pg .lp-em')), E[b.getAttribute('data-lp-go')], 'the same mark beside it where it waits');
   const chips = w.document.createElement('div'); chips.innerHTML = A.lpChipsHtml();
   const heads = [...list.querySelectorAll('.lp-st h5')].map(h => h.textContent);
   const stageChips = [...chips.querySelectorAll('[data-lp-chip]')].slice(2).map(c => c.textContent);
@@ -203,14 +209,12 @@ test('f1097 (7) an emoji marks every page; one name for one stage (owner, 21 Nov
   assert.match(css, /\.lp-em\{position:absolute;/, 'the emoji stands in its own gutter, the line under the name starts where the name starts');
 });
 
-test('f1097 (8) the emoji book holds every emoji the launchpad draws (owner, 21 Nov 2026)', () => {
-  const ST = R('js/views/settings.js'), i = ST.indexOf('const SDD_EMOJI='); assert.ok(i >= 0, 'the emoji book is there');
-  const book = new Function('return ' + ST.slice(i + 'const SDD_EMOJI='.length, ST.indexOf('};', i) + 1))();
-  const E = plain(world().__api.LP_EMOJI);
-  assert.deepEqual(Object.keys(book.page).sort(), ['calendar', 'contracts', 'draft', 'negotiations', 'oblig', 'reads'], 'the pages the book had nothing for (the Pulse board deleted 23 Nov 2026)');
-  for (const [k, e] of Object.entries(book.page)) assert.equal(E[k], e, k + ': the launchpad draws the book\'s emoji');
-  const all = new Set([...Object.values(book.area), ...Object.values(book.row), ...Object.values(book.page)]);
-  for (const [k, e] of Object.entries(E)) assert.ok(all.has(e), k + ' ' + e + ' is in the emoji book');
+/* RE-POINTED 2 Dec 2026: the two lists (the launchpad's LP_EMOJI, Settings' SDD_EMOJI) are ONE book now, js/marks.js */
+test('f1097 (8) the book of marks holds every mark the launchpad draws, one list (owner, 21 Nov and 2 Dec 2026)', () => {
+  const A = world().__api, E = plain(A.MARK_PAGE), book = plain(A.MARK_EMOJI);
+  for (const [k, n] of Object.entries(E)) assert.ok(book[n], k + ' ' + n + ' is in the book');
+  assert.doesNotMatch(strip(APP), /LP_EMOJI/, 'the launchpad keeps no list of its own');
+  assert.doesNotMatch(strip(R('js/views/settings.js')), /SDD_EMOJI/, 'Settings keeps no list of its own');
 });
 
 test('f1097 (9) the nav panel is back in the middle of the page: P-37\'s panel at the left is reverted (owner, 22 Nov 2026)', () => {

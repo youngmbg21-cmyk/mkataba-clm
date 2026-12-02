@@ -37,6 +37,8 @@ const ROOT = path.join(__dirname, '..');
 /* The modules a negotiation actually runs through, in js/app.js order. */
 const MODULES = [
   'js/i18n.js',         // first, as js/app.js loads it: every label reads through t()
+  'vendor/marks-fluent-flat-1.js', // THE BOOK OF MARKS' pictures, then the book (owner, 2 Dec 2026), as index.html loads them
+  'js/marks.js',
   'js/jurisdiction.js', // then this: money and law read from it
   /* Redline here, sign there (26 Sep 2026): contractRef and the handover's
      readings. A pure module, published by name and read by every view that

@@ -24456,6 +24456,14 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Re-pointed f149, f193, f1388, f1236, f1369 to the new behaviour.
 - Left open: #14 (blank page on a very long upload — needs the file to reproduce; raising the 200,000-character read limit is the owner's call), #20 (colleague emails readable by non-admins — touches about 20 places, its own round).
 
+## 2 Dec 2026 — THE BOOK OF MARKS (owner: one source of truth for HaTi's symbols, Fluent flat)
+- Fixed: every emoji HaTi drew was drawn by the reader's device, so a mark looked different on Apple, Android and Windows (and was sometimes missing). One book, js/marks.js, names every mark; HaTi draws its own pictures (vendor/marks-fluent-flat-1.js) in every place. f1398.
+- Fixed: two lists of the same page marks (LP_EMOJI, SDD_EMOJI) — one list now (MARK_PAGE).
+- Fixed: the alert kinds carried 48 emoji (`ic`) that nothing drew any more — removed.
+- Fixed: three places cut the first word off a Jambo action's name to drop its emoji (`label.replace(/^\S+\s/,'')`) — the emoji is a separate mark now, the words are whole.
+- Fixed: the likes on a note had no words for a screen reader once drawn as pictures — each says its name (both books).
+- Fixed: the clear-conversation button's fallback was an emoji — now ×.
+- Fixed (already red on main): f487 pinned js/asks.js as the LAST file in the view stage's list; js/bookcount.js joined after it and the check failed. It now asks only that asks.js is in the list.
 ## 2 Dec 2026 — User testing, round 5 (f1398)
 - Fixed (#1): "KES 3.5 million" in a drafting sentence was stored, and written into the contract, as SEK 3 500 000. The reader dropped the currency (and Jambo's fill put the number in the workspace-currency box); the amount now keeps its currency: the value box is named in it and the new contract is stamped in it (`draftCurrencyOf`, `naCurDress`, `naCurStamp`). Contracts already made keep what they hold.
 - Fixed (#3): "Which one is you?" offered street addresses as party names; a name now ends at its company form (A/S, AB, Ltd …) or its own line, and an address is never offered (`paperPartiesOf`).
