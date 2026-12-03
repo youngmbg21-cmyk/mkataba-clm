@@ -78,7 +78,10 @@ const focusOf = () => { const a = document.activeElement; return a ? (a.getAttri
       if (nm !== 'laptop-a'){ await page.close(); continue; }
 
       /* 2 Enter walks to the next space and the panel lights it */
-      await page.keyboard.type('12012026');
+      /* RE-POINTED 3 Dec 2026 (user testing, 2 Dec 2026: a date is read as people write it — the space is a text box, no
+         longer the browser's date picker, so "12012026", the picker's keystrokes, is no date and is kept off the record;
+         found when step 5 learned to say what the server held) */
+      await page.keyboard.type('1 Dec 2026');
       await page.keyboard.press('Enter');
       const f2 = await until(page, () => document.activeElement && document.activeElement.getAttribute('data-pd2-bl') === 'material' && !!document.querySelector('#ig-dock [data-pd2-fp-go="b:material"].is-cur'), null, 5000);
       check('2 Enter takes you to the next space, and the panel lights it', f2, await page.evaluate(focusOf));
