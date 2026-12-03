@@ -24680,3 +24680,5 @@ Tests: f1417, f1417b, f1417c, f1417d, f1418, f1361b (new); re-pointed f44, f340,
 - Not traced: MK-441's owner shown as the other side's signer. Every save and send already refuses one person on both sides (signerPlanRefusal, srvSidesClashOf); the stored route on MK-441 needs fixing by hand.
 - Not reachable from here: the Warehousing Logistics template (articles VI–IX, "$", two signature blocks, Client/Buyer) lives in the live database, not the code.
 - Note (same day): the fresh-eyes tests above are numbered f1419, f1419b, f1419c, f1419d (f1417 was taken on main meanwhile, by "The gaps closed").
+- Fixed (3 Dec 2026, PR #1215's GitHub run): the "Which one is you?" writer had been moved onto the payment-terms reading file, which must never write (f267); it now sits beside the template form's record writer, same behaviour, the desk still hands the write to it.
+- Fixed (3 Dec 2026, PR #1215's GitHub run, from main's #1212): New agreement's "from a request" pill closed with a typed × instead of HaTi's drawn close mark (f966); now the drawn mark, centred.

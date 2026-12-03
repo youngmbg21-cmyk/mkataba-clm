@@ -8704,7 +8704,7 @@ function pd2WhoIsUsHtml(c){
 function pd2WhoIsUsSet(id, i){
   const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return false;
   if (typeof mayActOn === 'function' && !mayActOn(c)){ if (typeof toast === 'function') toast(_pdT('viewer_reads_only'), 'warn'); return false; }
-  /* the record is written by its writer beside the reading (js/payterms.js whoIsUsSet): the desk reads, it does not write */
+  /* the record is written by its writer beside the reading (js/templateform.js whoIsUsSet): the desk reads, it does not write */
   const w = typeof window.whoIsUsSet === 'function' ? window.whoIsUsSet(c, i) : null; if (!w) return false;
   const us = { name: w.name }, side = w.side;
   if (typeof toast === 'function') toast(_pdT(side ? 'pd2_us_done_side' : 'pd2_us_done', { name: us.name }), 'ok');

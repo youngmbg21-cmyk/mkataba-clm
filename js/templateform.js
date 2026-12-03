@@ -585,9 +585,29 @@ const TPL_FACT_API = { TPL_FACT_RULES, TPL_PAYEE_RE, TPL_PAYER_RE, tplPartyFact,
 const TPLFORM_RICH_API = { TPLFORM_RICH, TPLFORM_RICH_MAX, TPLFORM_RICH_TAGS, TPLFORM_SHAPES, TPLFORM_COPY_BODY_MAX,
   TPLFORM_COPY_MAX_BLOCKS, tplFormRich, tplFormRichSafe, tplFormNumbersOff, tplFormRichText, tplFormBlockText,
   tplFormRichReplace, tplFormBlockReplace, tplFormSplitRich, tplFormSplitTable, tplFormCopyBlocks, tplFormSpanClassOk };
+/* WHICH ONE IS YOU? — THE ANSWER'S ONE WRITER (user testing, 2 Dec 2026; moved off the desk, fresh-eyes check, 3 Dec 2026; it sits
+   beside the form's record writer, never on js/payterms.js, a reading that writes nothing, f267):
+   OUR company on this agreement (c.party), the other side's name where none is set, and Who pays whom from the other
+   party's role in the paper — the Key terms box's own write (metadata.category, high, a trail line). Returns
+   { name, side } or null. */
+function whoIsUsSet(c, i){
+  if (!c) return null;
+  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ P = []; }
+  const us = P[Number(i)]; if (!us) return null;
+  const them = P.filter((p, j) => j !== Number(i));
+  c.party = us.name;
+  if (!String(c.counterparty || '').trim() || String(c.counterparty).trim().toLowerCase() === us.name.toLowerCase()) c.counterparty = them[0] ? them[0].name : c.counterparty;
+  const side = them.length ? sideOfTheirRole(them[0].role) : '';
+  c.metadata = c.metadata || {}; c.metadata.confidence = c.metadata.confidence || {};
+  if (side){ c.metadata.category = side; c.metadata.confidence.category = 'high'; }
+  c.lastAction = (typeof todayStr === 'function') ? todayStr() : c.lastAction;
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (we are the ${side})` : ''}`);
+  if (typeof persist === 'function') persist(c);
+  return { name: us.name, side };
+}
 if (typeof module !== 'undefined' && module.exports)
   module.exports = { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, templateFormStripMarker, tplFormHeadingNumbered,
     ...TPLFORM_RICH_API, ...TPL_FACT_API };
 if (typeof window !== 'undefined')
   Object.assign(window, { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, tplFormHeadingNumbered,
-    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, tplFormSyncRecord, ...TPL_FACT_API, ...TPLFORM_RICH_API });
+    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, tplFormSyncRecord, whoIsUsSet, ...TPL_FACT_API, ...TPLFORM_RICH_API });

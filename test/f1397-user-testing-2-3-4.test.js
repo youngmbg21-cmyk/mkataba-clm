@@ -183,9 +183,10 @@ describe('f1397 #13 which party is us', () => {
   test('the press writes our company, the other side and who pays whom; a Viewer is refused; nothing writes on drawing', () => {
     const fn = name => { const i = PD.indexOf('function ' + name + '('); return PD.slice(i, PD.indexOf('\n}\n', i) + 2); };
     const c = { id: 'MK-514', counterparty: '', metadata: {} }, said = [];
-    /* the record is written by ONE writer beside the reading (js/payterms.js whoIsUsSet, fresh-eyes check 3 Dec 2026):
+    /* the record is written by ONE writer beside the form's record writer (js/templateform.js whoIsUsSet, fresh-eyes check 3 Dec 2026; not on the
+       payment-terms reading, which writes nothing, f267):
        the desk's press asks the seat, then hands the write to it */
-    const wi = PT.indexOf('function whoIsUsSet('), writerSrc = PT.slice(wi, PT.indexOf('\n}\n', wi) + 2);
+    const TFS = R('js/templateform.js'), wi = TFS.indexOf('function whoIsUsSet('), writerSrc = TFS.slice(wi, TFS.indexOf('\n}\n', wi) + 2);
     const writer = (parties, side, log, save) => new Function('paperPartiesOf', 'sideOfTheirRole', 'todayStr', 'logAudit', 'persist', writerSrc + '\nreturn whoIsUsSet;')(parties, side, () => 'today', log, save);
     const set = new Function('window', 'getContract', 'mayActOn', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',
       fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')({ whoIsUsSet: writer(() => [{ name: 'GULIZ LLC', role: 'Buyer' }, { name: 'SAINT-GOBAIN AS', role: 'Supplier' }],
