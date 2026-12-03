@@ -30718,6 +30718,9 @@ const STRINGS = {
     sx_cnt_jambo: "{n} Jambo suggests",
     sx_pq_period: "“{head}” states the price {found}, but the facts say {want}.",
     sx_pq_period_unsaid: "“{head}” does not say the price is {want}, as the facts say.",
+    sx_said_cut: "Only the first {n} characters of your words fit in “What is it for?”.",
+    sx_ask_admin: "Ask an admin",
+    sx_ask_stream: "Please let me file new paper in a stream.",
   },
 
   sv: {
@@ -60370,6 +60373,9 @@ const STRINGS = {
     sx_cnt_jambo: "{n} föreslår Jambo",
     sx_pq_period: "”{head}” anger priset {found}, men uppgifterna säger {want}.",
     sx_pq_period_unsaid: "”{head}” säger inte att priset är {want}, som uppgifterna säger.",
+    sx_said_cut: "Bara de första {n} tecknen av dina ord får plats i ”Vad är det till för?”.",
+    sx_ask_admin: "Fråga en administratör",
+    sx_ask_stream: "Låt mig arkivera nytt papper i en ström.",
   },
 };
 

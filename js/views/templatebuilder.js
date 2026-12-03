@@ -1143,7 +1143,7 @@ async function tbDraft(k, said, o = {}) {
   const before = refine ? refine.text : tbSectionText(sec);
   try {
     const made = await copilotPropose({
-      template: true, heading: sec.head, instruction: said + tbFactsSay() + tbPartyNamesSay(),
+      template: true, heading: sec.head, instruction: said + tbPartyNamesSay() + tbFactsSay(),
       /* WHAT IT MUST SETTLE — the outline's own line for this section, shown
          on the rail and never sent (the owner's list, 27 Sep 2026). The
          prompt has always had its place (copilotProposeTemplate, o.intent). */
@@ -1282,7 +1282,8 @@ async function tbWholeWrite(o = {}) {
   const kept = o.again ? w.kept : tbSections().length - targets.length;
   w.kept = kept;
   w.items = targets.map(s => ({ k: s.k, st: 'wait' })); w.phase = 'writing'; w.stop = false; w.why = '';
-  const sentence = (w.said + tbFactsSay() + tbWholeAnswersText(w) + (w.change ? `\n\nNow change the whole draft: ${w.change}` : '') + tbPartyNamesSay()).slice(0, 2000);
+  /* the person's own words first, the facts last: a cut at the cap never takes their answers or their change */
+  const sentence = (w.said + tbWholeAnswersText(w) + (w.change ? `\n\nNow change the whole draft: ${w.change}` : '') + tbPartyNamesSay() + tbFactsSay()).slice(0, 2000);
   tbPaintRail(); tbPaintPaper();
   /* THE WHOLE FIRST DRAFT IN ONE GO (brief 2 Dec 2026, Process B: "each section takes about 30 seconds of waiting, 10+
      minutes for 10+ sections"): TB_WHOLE_AT_ONCE sections are written side by side, each card landing as it comes */

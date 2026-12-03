@@ -107,6 +107,11 @@ describe('f1420 (3) the way in, and who must not', () => {
     assert.equal(calls.na[0].asked, SNOW);
     assert.equal(calls.toast[0][0], 'sx_no_grant'); assert.equal(calls.toast[0][1], 'warn');
   });
+  test('words longer than the box holds are cut at its size, and that is said', () => {
+    const { W, calls } = factsWorld({ NS_SAY_MAX: 600 });
+    W.scratchSheetOpen({ asked: 'a'.repeat(700) });
+    assert.equal(calls.na[0].said.length, 600); assert.match(calls.toast[0][0], /^sx_said_cut/);
+  });
   test('a Viewer meets the editor wall: nothing opens', () => {
     const { W, calls } = factsWorld({ canEdit: () => false });
     assert.equal(W.scratchSheetOpen({ asked: SNOW }), false);
@@ -140,11 +145,29 @@ describe('f1420 (4) the facts carried through today\'s process', () => {
     assert.equal(W.factsPriceClash({ F: {} }, [{ head: 'Fees', text: 'x per year', k: 1 }]), null, 'no facts, no check');
   });
   test('Draft a contract from it: the form\'s boxes filled from the facts their names read as', () => {
-    const p = W.factsPrefillFor([{ key: 'contractor_name', label: 'Contractor' }, { key: 'price_per_season', label: 'Price per season' }, { key: 'sites', label: 'Sites' }, { key: 'notice', label: 'Notice' }], { F });
-    assert.equal(p.contractor_name, 'Nordic Snow AB');
+    const p = W.factsPrefillFor([{ key: 'other_party', label: 'Other party' }, { key: 'price_per_season', label: 'Price per season' }, { key: 'sites', label: 'Sites' }, { key: 'notice', label: 'Notice' }], { F });
+    assert.equal(p.other_party, 'Nordic Snow AB');
     assert.equal(p.price_per_season, '600000');
     assert.equal(p.sites, 'Gothenburg and Norrköping plants');
     assert.equal(p.notice, undefined, 'a box no fact names is left to the form');
+  });
+  test('who must not be filled: a per-season figure never goes in a "Contract value" box, nor the other company in a role box', () => {
+    const p = W.factsPrefillFor([{ key: 'contract_value', label: 'Contract value' }, { key: 'total_fee', label: 'Total fee' }, { key: 'supplier_name', label: 'Supplier' },
+      { key: 'customer_name', label: 'Customer' }, { key: 'counterparty', label: 'The other party' }], { F });
+    assert.equal(p.contract_value, undefined, 'a box that names no period gets no per-season figure');
+    assert.equal(p.total_fee, undefined, 'a total box gets no per-season figure');
+    assert.equal(p.supplier_name, undefined); assert.equal(p.customer_name, undefined, 'a role word is not "the other company"');
+    assert.equal(p.counterparty, 'Nordic Snow AB');
+    const t = W.factsPrefillFor([{ key: 'total_fee', label: 'Total fee' }], { F: { value: { amount: 1800000, cur: 'SEK', period: 'total' } } });
+    assert.equal(t.total_fee, '1800000', 'control: a total fills a total box');
+  });
+  test('the facts said to the writer are capped per fact, so the person\'s own words are never cut for them', () => {
+    const long = 'x'.repeat(300);
+    const s = W.factsSentence({ F: { title: long, sites: long, service: long, insurance: long, liability: long, season: long, counterparty: long } });
+    assert.ok(s.length < 1400, 'twelve facts fit beside the words: ' + s.length);
+  });
+  test('a "Payment" section about invoicing is not read as the price when a price section stands', () => {
+    assert.equal(W.factsPriceClash({ F }, [{ head: 'Price', text: 'SEK [price per season].', k: 3 }, { head: 'Payment', text: 'Invoices are sent monthly.', k: 4 }]), null);
   });
   test('the pop-up is wired as drawn: Propose opens it first, its facts go with the outline, the stream files the template', () => {
     const NS = strip(R('js/views/newstandard.js'));
@@ -158,7 +181,7 @@ describe('f1420 (4) the facts carried through today\'s process', () => {
     assert.match(TB, /_tb\.facts = st\.facts \|\| null/);
     assert.match(TB, /kind: 'price'/);
     assert.match(TB, /factsPrefillFor\(/);
-    for (const call of ["api('ai/outline'", "ask: true, sentence: (said + tbFactsSay())", 'w.said + tbFactsSay()', 'instruction: said + tbFactsSay()'])
+    for (const call of ["api('ai/outline'", "ask: true, sentence: (said + tbFactsSay())", 'tbPartyNamesSay() + tbFactsSay()).slice(0, 2000)', 'instruction: said + tbPartyNamesSay() + tbFactsSay()'])
       assert.ok(TB.includes(call), 'the facts go with ' + call);
   });
 });
