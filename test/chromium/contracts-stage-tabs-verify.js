@@ -46,6 +46,8 @@ const EXEC = process.env.CHROMIUM_BIN
   || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 
 let pass = 0, fail = 0;
+/* the book's four stages (js/bookcount.js BOOK_STAGES), the one reading every page counts by */
+const BOOK_STAGE_KEYS = ['drafting', 'review', 'live', 'ended'];
 const ok = (n, c, d) => { c ? pass++ : fail++; console.log((c ? '  ok   ' : '  FAIL ') + n + (d ? '  → ' + d : '')); };
 
 /* STEP 7 (the overnight work order): the Contracts page is Home's Contracts
@@ -107,9 +109,12 @@ const ok = (n, c, d) => { c ? pass++ : fail++; console.log((c ? '  ok   ' : '  F
     ok('1a + Filter offers a Stage group, and the tab row starts at All, chosen', r0.head && r0.stages.length >= 2 && r0.tabs.length >= 1 && r0.tabs[0].k === '' && r0.tabs[0].on,
       r0.stages.map(t => t.k + ':' + t.n).join(' · ') + ' | ' + r0.tabs.map(t => (t.k || 'all') + (t.on ? '*' : '')).join(' · '));
     /* the stages the list at rest actually holds — each must be offered, with its number */
-    const held = await page.evaluate(() => { const n = {}; regFiltered().forEach(c => { n[c.status] = (n[c.status] || 0) + 1; }); return n; });
+    /* RE-POINTED 3 Dec 2026 (THE BOOK'S NUMBERS — ONE DEFINITION EACH, owner's pick 2 Dec 2026: the stages are Drafting ·
+       In review · Live · Ended, one reading for every page, js/bookcount.js): the list's stages are the book's stages
+       (bookStageHere), not the status words, so what the list holds is counted by that one reading */
+    const held = await page.evaluate(() => { const n = {}; regFiltered().forEach(c => { const k = bookStageHere(c); n[k] = (n[k] || 0) + 1; }); return n; });
     ok('1b every stage the list holds is a choice, printing its number',
-      ['Draft', 'Under Review', 'Signed', 'Declined'].every(k => !held[k] || (r0.stages.find(t => t.k === k) || {}).n === held[k]),
+      Object.keys(held).length > 0 && BOOK_STAGE_KEYS.every(k => !held[k] || (r0.stages.find(t => t.k === k) || {}).n === held[k]),
       JSON.stringify(held) + ' · ' + r0.stages.map(t => t.k + ':' + t.n).join(','));
     ok('1c no stage tabs on the place — one door per fact', r0.stageTabs === 0, String(r0.stageTabs));
     ok('1d no labelled filter box and no Stage or Quick filters box on the place', r0.boxes === 0 && !r0.stageSel, `${r0.boxes} boxes · select ${r0.stageSel}`);
@@ -152,8 +157,16 @@ const ok = (n, c, d) => { c ? pass++ : fail++; console.log((c ? '  ok   ' : '  F
       await page.waitForFunction(k => regState().view === k, pick, { timeout: 5000 }).catch(() => {});
       const r3 = await read();
       const lit = r3.tabs.find(t => t.on);
-      ok(`3b a press puts "${pick}" in force, lights its tab, and the rows are its number`, r3.view === pick && lit && lit.k === pick && r3.rows === tabWith(pick),
-        `view ${r3.view} · lit ${lit && lit.k} · rows ${r3.rows} vs ${tabWith(pick)}`);
+      /* RE-POINTED 3 Dec 2026 (THE BOOK'S NUMBERS, owner's pick 2 Dec 2026: "Needs you counts THINGS everywhere (the
+         Board's rows)"; regNeedsThings → counterNeedsByContract): at rest the Needs you tab prints the Board's own number
+         of things waiting, and its rows are the contracts those things sit on — every row holding at least one, the things
+         on the rows never more than the number (a thing on no contract, a request say, counts in the number and opens
+         from the Board); any other view still prints its rows */
+      const things = pick === 'needs' ? await page.evaluate(() => { const NB = counterNeedsByContract(); const L = regFiltered();
+        return { board: NB.n, sum: L.reduce((a, c) => a + (NB.byCid.get(String(c.id)) || 0), 0), every: L.length > 0 && L.every(c => (NB.byCid.get(String(c.id)) || 0) > 0) }; }) : null;
+      const counted = pick === 'needs' ? (!!things && things.every && things.board === tabWith(pick) && things.sum > 0 && things.sum <= things.board) : r3.rows === tabWith(pick);
+      ok(`3b a press puts "${pick}" in force, lights its tab, and ${pick === 'needs' ? 'its number is the Board\'s things, its rows the contracts they sit on' : 'the rows are its number'}`, r3.view === pick && lit && lit.k === pick && counted,
+        `view ${r3.view} · lit ${lit && lit.k} · rows ${r3.rows}${things ? ' · things on them ' + things.sum + ' · Board ' + things.board : ''} vs ${tabWith(pick)}`);
       await page.click(`${SEAT} [data-reg-view=""]`);
       await page.waitForFunction(() => !regState().view, null, { timeout: 5000 }).catch(() => {});
       ok('3c All takes it off again', !(await read()).view);

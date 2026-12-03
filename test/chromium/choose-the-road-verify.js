@@ -26,8 +26,11 @@ const check = (name, ok, more) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name
 const until = async (page, fn, arg, ms = 12000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; } };
 const today = new Date().toISOString().slice(0, 10);
 const finding = (id, quote, title, why) => ({ id, sev: 'high', kind: 'risk', title, anchor: '', quote, what: title, why, fix: 'x' });
+/* FIXTURE RE-POINTED 3 Dec 2026 (fix brief of 2 Dec 2026, #2, f1396: "a template's example is a hint, never a term" — on a
+   Draft the Raw Material paper's volume, payment days and rejection days are blanks owed, their examples only hints): a
+   FILLED contract answers them, as a person filling it in would, so nothing is owed before it is sent */
 const filled = (id, extra) => Object.assign(fixtureContract(id, 'Cold Chain Haulage', 'Juno Logistics', 'proc', 2000000, 'Draft'), {
-  template: 'RM', fields: { value: '2000000', effDate: '2026-12-01', material: 'pasteurised milk' }, effective: '2026-12-01', effectiveDate: '2026-12-01', expiry: '2027-11-30',
+  template: 'RM', fields: { value: '2000000', effDate: '2026-12-01', material: 'pasteurised milk', volume: '5000', payDays: '30', inspectDays: '3' }, effective: '2026-12-01', effectiveDate: '2026-12-01', expiry: '2027-11-30',
   signerPlan: [{ id: 'sg1', party: 'internal', name: 'Admin', email: 'admin@example.co.ke', order: 1 }, { id: 'sg2', party: 'counterparty', name: 'Wanjiru Otieno', email: 'wanjiru@juno.co.ke', order: 2 }] }, extra || {});
 const scan = list => ({ scan: { at: 'today', on: today, lang: 'en', dismissed: [], findings: list } });
 const CARD = () => { const k = document.querySelector('#ig-dock .pd2-card'); if (!k) return null;

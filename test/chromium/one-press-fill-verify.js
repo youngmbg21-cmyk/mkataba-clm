@@ -15,7 +15,13 @@ const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromi
 const results = [];
 const check = (name, pass, detail) => { results.push({ name, pass: !!pass }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail != null ? ' — ' + JSON.stringify(detail) : ''}`); };
 const until = async (page, fn, arg, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await page.evaluate(fn, arg).catch(() => null); if (v) return v; await new Promise(r => setTimeout(r, 120)); } return null; };
-const S = 'Two-year supply of fresh milk from Nandi Dairy, about KES 12m a year, 45-day payment';
+/* RE-POINTED 3 Dec 2026 (user testing, 2 Dec 2026, owner's "fix all of these": "Material supplied showed as not said yet
+   although I wrote silica sand" — draftWordsRead now reads what is supplied at once, "supply of fresh milk" among the
+   ways): with the old sentence the free reading filled the material itself, so no gap was left for Jambo and nothing
+   could wait for him or be quoted in violet. The sentence still names the material, but where no free pattern reads it
+   ("…agreement: fresh milk from …"), so the gap is his to fill with the sentence's own words — what this file measures;
+   the payment days are still matched at once and keep their answer. */
+const S = 'Two-year raw material agreement: fresh milk from Nandi Dairy, about KES 12m a year, 45-day payment';
 
 (async () => {
   const h = await startHati();

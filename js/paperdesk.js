@@ -716,12 +716,9 @@ function pdFillShowsRetired(){
    grid's row, its box in the hand — answered where it is asked */
 function pdFillOpen(id, opts){
   const o = opts || {};
-  /* A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026, "never skip a process"): the one Fill in door waits for the read,
-     said where the reader looks, and lands them on the read (its Dossier, standing at Read) */
-  { const c0 = (typeof getContract === 'function' && getContract(id)) || null;
-    if (c0 && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c0)){
-      if (typeof toast === 'function') toast(_pdT('pd2_fill_unread'), 'warn');
-      return false; } }
+  /* FILL COMES BEFORE THE READ (owner, 2 Dec 2026: Arrive → Fill → Read; reverses 1 Dec "the Fill in door waits for the
+     read"): the door opens while Jambo reads — every new draft lands in Fill in (fresh-eyes check, 3 Dec 2026: a paper
+     with no blanks but owed details landed nowhere, refused here mid-read) */
   /* WHO SIGNS HAS ONE DOOR, the signing route's window (owner, 28 Nov 2026: "isnt their signer on the side panel?"): the
      form keeps no signers, so a door asking for them opens the route */
   if (String(o.key || '') === 'signers' && typeof window.openSignerPlanEditor === 'function'){

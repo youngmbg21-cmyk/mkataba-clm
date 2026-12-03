@@ -960,6 +960,11 @@ function readOnceSteps(c){
 async function readOnce(c, o){
   const again = !!(o && o.again);
   if (!c) return null;
+  /* A READ NOBODY PRESSED NEVER GOES BEHIND A PRIVATE STREAM'S WALL (fresh-eyes check, 3 Dec 2026): Jambo reads a private
+     stream's contract only when a person asks (jamboOnPress); the reads he starts by himself (on arrival, after a save)
+     say auto and are left alone there, quietly — the Dossier's Read it stays */
+  if (o && o.auto && typeof window.jamboOnPress === 'function' && window.jamboOnPress(c)) return null;
+  if (o && o.auto && typeof window.mayActOn === 'function' && !window.mayActOn(c)) return null;
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)){ if (typeof toast === 'function') toast(i18t('viewer_reads_only'), 'warn'); return null; }
   /* a Read again never on a signed paper (new-changes check G4, fresh reviewer); its first read, and a renewal's Decide
      (triageAndPaint direct), are untouched */

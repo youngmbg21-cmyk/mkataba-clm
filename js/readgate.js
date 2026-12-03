@@ -106,6 +106,8 @@ function readAutoSoon(id){
 async function readAutoRun(id){
   const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return false;
   if (typeof window.mayActOn === 'function' && !window.mayActOn(c)) return false;
+  /* behind a private stream's wall Jambo reads only on a person's press (jamboOnPress) */
+  if (typeof window.jamboOnPress === 'function' && window.jamboOnPress(c)) return false;
   if (typeof window.pd2Sealed === 'function' && window.pd2Sealed(c)) return false;
   if (typeof window.readOnceBusy === 'function' && window.readOnceBusy(c)) return false;
   if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){}

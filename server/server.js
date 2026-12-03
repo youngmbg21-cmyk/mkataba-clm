@@ -4923,6 +4923,14 @@ function srvPasswordProblem(pw, who) {
   if (PW_COMMON.has(low) || PW_COMMON.has(bare) || (bare.length >= 3 && PW_COMMON.has(bare))) return easy;
   if (/^(.)\1+$/.test(p) || /^\d+$/.test(p) && new Set(p).size <= 2) return easy;
   if (pwRun(low) || pwRun(low.replace(/\d+$/, '')) && low.replace(/\d+$/, '').length >= 6) return easy;
+  /* AND THE SAME TESTS ON EVERY SHAPE OF IT (fresh-eyes check, 3 Dec 2026: "Aaaaaaaa", "aaaaaaa1", "asdfasdf",
+     "abcd12345", "11111111a" all passed): two kinds of character at most, a short piece said again and again, or a
+     password made only of runs, repeats and common words, piece by piece (letters, digits, the rest) */
+  if (new Set(low).size <= 2) return easy;
+  if (/^(.{1,4})\1+$/.test(low) || /^(.{1,4})\1+$/.test(bare)) return easy;
+  const pieces = low.match(/[a-zåäö]+|\d+|[^a-zåäö\d]+/g) || [];
+  const pieceWeak = t => t.length === 1 || /^(.)\1+$/.test(t) || (t.length >= 3 && pwRun(t.length >= 4 ? t : t + String.fromCharCode(t.charCodeAt(2) + (t.charCodeAt(1) - t.charCodeAt(0))))) || PW_COMMON.has(t);
+  if (pieces.length && pieces.every(pieceWeak)) return easy;
   if (/^(?:0?1234567890?|1234567890|0987654321|9876543210)/.test(p) || /^1234/.test(p) && /^\d+$/.test(p)) return easy;
   const mail = String((who && who.email) || '').toLowerCase(), local = mail.split('@')[0];
   const names = String((who && who.name) || '').toLowerCase().split(/\s+/).filter(n => n.length >= 3);
@@ -14631,6 +14639,7 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   db.prepare('UPDATE intake_requests SET status=?, note=?, contract_id=?, decided_by=?, decided_at=?, updated_at=?, assignee_id=?, assignee_name=?, promised_at=?, lane=?, taken_at=? WHERE id=?')
     .run(status2, clean(b.note).slice(0, 2000) || r.note, contractId || null,
       req.user.name || '', now(), now(), asgId, asgName, promised, lane, takenAt, req.params.id);
+  if (!['drafted', 'done'].includes(status2)) ikCheckLinksRetire('request', req.params.id);
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
   /* Only where the answer actually MOVED, and never back to the person who
      moved it. Re-saving the same status is not news. */
@@ -14654,6 +14663,10 @@ function intakeCheckOpenable(r) {
   if (!asker) return { ok: false, error: 'The person who asked is no longer a member.' };
   if (!inScope(folderScopeFor(asker), ct.folder))
     return { ok: false, error: `${asker.name || 'The person who asked'} cannot open the stream this draft is filed in. Ask an admin to give them access, or file the draft where they can see it.`, askerWalled: true };
+  /* A CODE-NAMED DRAFT IS ITS NAMED PEOPLE'S, HERE TOO (fresh-eyes check, 3 Dec 2026: the emailed link showed the real
+     name and the wording to an asker the app refuses with 403) */
+  if (cnOutsideFor(asker).has(String(ct.id)))
+    return { ok: false, error: `${asker.name || 'The person who asked'} is not named on this confidential deal. Ask an admin to name them on it first.`, askerWalled: true };
   return { ok: true, ct, asker };
 }
 app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
@@ -14771,7 +14784,17 @@ function ikCheckTargetDays() { const t = ((getSetting('appSettings') || {}).inta
 function ikCheckByToken(tok) {
   if (!/^[a-f0-9]{48}$/.test(String(tok || ''))) return null;
   const h = crypto.createHash('sha256').update(String(tok)).digest('hex');
-  return db.prepare('SELECT * FROM intake_requests WHERE check_token_hash=?').get(h) || null;
+  const r = db.prepare('SELECT * FROM intake_requests WHERE check_token_hash=?').get(h) || null;
+  /* THE LINK LIVES ONLY WHILE THE ASKER AND THE REQUEST DO (fresh-eyes check, 3 Dec 2026): a removed asker's link, or
+     one on a request withdrawn, declined or sent back to open, answers nothing and shows nothing */
+  if (!r) return null;
+  if (!['drafted', 'done'].includes(r.status)) return null;
+  if (!db.prepare('SELECT id FROM users WHERE id=?').get(r.by_id)) return null;
+  return r;
+}
+/* every check link of one person's requests, or of one request, retired */
+function ikCheckLinksRetire(where, id) {
+  db.prepare(`UPDATE intake_requests SET check_token_hash=NULL WHERE ${where === 'user' ? 'by_id' : 'id'}=? AND check_token_hash IS NOT NULL`).run(String(id || ''));
 }
 const IK_PAGE_ESC = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 function ikCheckPage(L, inner) {
@@ -14789,9 +14812,12 @@ function ikCheckPageFor(req, r, said) {
   if (O.ok) {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(r.contract_id));
     let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
-    const text = String(c.redlineText || (c.upload && c.upload.extractedText) || '').replace(/<\/(p|h[1-6]|li|div|tr)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim().slice(0, 200000);
-    draft = `<div style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:20px;margin:16px 0;font:15px/1.6 'Source Serif 4','Iowan Old Style',Georgia,serif;white-space:pre-wrap">${E(text)}</div>`;
+    /* the server's one reader of the wording (srvReadParas: the working text, else the upload's, else a drawn paper's) */
+    const text = srvReadParas(c).join('\n\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').slice(0, 200000);
+    /* a private stream's contract read through the link is an open, kept like any other (opens logged) */
+    try { psRecordOpen(O.ct.folder, O.ct.id, O.asker); } catch (_) { /* the page still shows */ }
+    if (!text.trim()) draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
+    else draft = `<div style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:20px;margin:16px 0;font:15px/1.6 'Source Serif 4','Iowan Old Style',Georgia,serif;white-space:pre-wrap">${E(text)}</div>`;
   } else draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
   const form = r.check_state === 'sent'
     ? `<form method="post" style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:16px;margin:16px 0">`
@@ -14818,6 +14844,9 @@ app.post('/r/:token', express.urlencoded({ extended: false, limit: '16kb' }), rl
   const asker = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id) || {};
   const L = (asker.lang && I18N_STRINGS[asker.lang]) ? asker.lang : I18N_DEFAULT;
   if (!ok && !answer) return res.status(400).type('html').send(ikCheckPageFor(req, r, tFor(L, 'ik_page_say_what')));
+  /* the answer stands only while the asker may still open the draft (the same wall as the send) */
+  if (!intakeCheckOpenable(r).ok)
+    return res.status(404).type('html').send(ikCheckPage(L, `<p style="font-size:16px;line-height:1.6">${IK_PAGE_ESC(tFor(L, 'ik_page_gone'))}</p>`));
   await ikCheckAnswerApply(req, r, ok, answer, asker.name || '');
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
   res.type('html').send(ikCheckPageFor(req, after, tFor(L, ok ? 'ik_page_thanks_ok' : 'ik_page_thanks_change')));
@@ -22482,6 +22511,10 @@ app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   prefs.pwResetAt = now(); prefs.pwResetBy = String(req.user.name || req.user.email || '');
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(temp, salt), JSON.stringify(prefs), now(), u.id);
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
+  /* A NEW PASSWORD RETIRES EVERY OLD LINK (fresh-eyes check, 3 Dec 2026): an invite or reset link still in a mailbox
+     would otherwise set a password over this one for days */
+  srvRetireResetLinks(u.id);
+  ikCheckLinksRetire('user', u.id);
   /* on the company trail (Deep Check R28-4): who reset whose; never the password */
   acctRecord(req.user, u, 'pwreset', 'a temporary password set by an admin; signed out everywhere; they choose their own at their next sign-in');
   /* A RESET IS A WAY INTO THEIR PRIVATE STREAMS (Deep Check R2-7, owner 29 Nov 2026): the reset stands — people do
@@ -23141,6 +23174,8 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
     handedOn = srvViewerHandOn(target, req.user, { removed: true });
     db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
+    srvRetireResetLinks(req.params.id);
+    ikCheckLinksRetire('user', req.params.id);
   });
   res.json({ ok: true, ...srvHandedOnBody(handedOn) });
 });
@@ -28068,9 +28103,13 @@ app.post('/api/password/change', auth, rlPwChange, (req, res) => {
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(password, salt), JSON.stringify(prefs), now(), u.id);
   // every other session for this user is invalidated; this one keeps working
   db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(u.id, req.token);
+  srvRetireResetLinks(u.id);
   res.json({ ok: true });
 });
 
+/* EVERY UNUSED INVITE OR RESET LINK OF ONE PERSON, RETIRED (fresh-eyes check, 3 Dec 2026): called wherever a password
+   is set and when the person is removed — the only links left working are ones minted after it */
+function srvRetireResetLinks(userId){ db.prepare('UPDATE resets SET used=1 WHERE user_id=? AND used=0').run(String(userId || '')); }
 app.post('/api/password/reset', (req, res) => {
   const { token, password } = req.body || {};
   const [id, raw] = String(token || '').split('.');
@@ -28082,7 +28121,7 @@ app.post('/api/password/reset', (req, res) => {
   const salt = rid(16);
   const rprefs = ru ? userPrefs(ru) : {}; delete rprefs.mustChangePassword;
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(password, salt), JSON.stringify(rprefs), now(), row.user_id);
-  db.prepare('UPDATE resets SET used=1 WHERE id=?').run(id);
+  srvRetireResetLinks(row.user_id);   /* this link and every other one still unused (an invite too) */
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(row.user_id); // force re-login everywhere
   res.json({ ok: true });
 });

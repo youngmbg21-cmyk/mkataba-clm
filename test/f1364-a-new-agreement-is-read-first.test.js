@@ -106,11 +106,11 @@ describe('f1364 a new agreement is read first', () => {
     const ig = read('js/views/intelligence.js');
     assert.match(ig, /const unreadNow=!!\(window\.contractReadOwed&&contractReadOwed\(c\)\);[\s\S]{0,300}\?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="\$\{igEsc\(i18t\('sh_unread'\)\)\}"/, 'Share grey on the paper line');
     assert.match(read('js/views/contract.js'), /contractReadOwed\(c\)\)\s*\?`<button id="ws-share" class="ui-btn" disabled aria-disabled="true"/, 'and on the older page');
-    assert.match(read('js/copilotacts.js'), /function caChipShut\(c, k\)\{[\s\S]{0,700}CA_ACT_CHIPS\.includes\(k\) && typeof window\.contractReadOwed === 'function' && window\.contractReadOwed\(c\)\) return true;/, 'the contract\'s chips that act step aside');
-    assert.match(read('js/components.js'), /if \(d === 'fill' \|\| d === 'redline' \|\| d === 'share'\) try \{[\s\S]{0,260}contractReadOwed\(c\)\) return _jbT/, 'the links line greys them, with why');
-    assert.match(read('js/paperdesk.js'), /function pdFillOpen\(id, opts\)\{[\s\S]{0,500}window\.contractReadOwed\(c0\)\)\{\s*if \(typeof toast === 'function'\) toast\(_pdT\('pd2_fill_unread'\), 'warn'\);\s*return false;/, 'Fill in waits');
+    assert.match(read('js/copilotacts.js'), /function caChipShut\(c, k\)\{[\s\S]{0,900}CA_ACT_CHIPS\.includes\(k\) && k !== 'fill' && k !== 'signer' && typeof window\.contractReadOwed === 'function' && window\.contractReadOwed\(c\)\) return true;/, 'the contract\'s chips that act step aside — but Fill in and Who signs come BEFORE the read (owner, 2 Dec 2026)');
+    assert.match(read('js/components.js'), /if \(d === 'redline' \|\| d === 'share'\) try \{[\s\S]{0,260}contractReadOwed\(c\)\) return _jbT/, 'the links line greys Redline and Share, with why; Fill in comes first');
+    assert.doesNotMatch(read('js/paperdesk.js'), /pd2_fill_unread/, 'Fill in opens while Jambo reads: Arrive → Fill → Read (owner, 2 Dec 2026; fresh-eyes check, 3 Dec 2026)');
     assert.match(read('js/triage.js'), /if \(contractReadOwed\(c\)\) return \[[\s\S]{0,300}choices: \[\{ label: _frT\('dos_go_read'\), fr: 'read', cid, lead: true \}\]/, 'Jambo\'s first words offer the read alone');
-    for (const k of ['ng_start_unread', 'dos_nx_reading', 'dos_nx_reading_sub', 'dos_nx_read_failed', 'dos_nx_read_failed_sub', 'dos_go_read_again', 'sh_unread', 'pd2_fill_unread', 'fr_draft_read_first'])
+    for (const k of ['ng_start_unread', 'dos_nx_reading', 'dos_nx_reading_sub', 'dos_nx_read_failed', 'dos_nx_read_failed_sub', 'dos_go_read_again', 'sh_unread', 'fr_draft_read_first'])
       assert.equal((read('js/i18n.js').match(new RegExp('\\n    ' + k + ': ', 'g')) || []).length, 2, k + ' in both books');
   });
 });

@@ -1,0 +1,79 @@
+'use strict';
+/* THE FRESH-EYES CHECK OF 3 DEC 2026 (owner: "a deep check plus a new fresh set of eyes on all the new merged
+   features the last 48 hours"): the faults it found on the server, each pinned where the server answers. */
+const { test, describe, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startHatiWithMail, seedWorkspace, FIXTURES, FOLDER_A } = require('./helpers');
+
+const page = (h, tok, init) => fetch(h.base + '/r/' + tok, init).then(async r => ({ status: r.status, text: await r.text() }));
+const answer = (h, tok) => page(h, tok, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'a=ok' });
+
+describe('f1417 the fresh-eyes check of 3 Dec 2026', () => {
+  let h, W;
+  const draftFor = async (id, words) => {
+    const k = JSON.parse(JSON.stringify(FIXTURES[0]));
+    Object.assign(k, { id, name: 'Project Falcon ' + id, status: 'Draft', folder: FOLDER_A, redlineText: `<p>1. ${words}</p>`, format: 'rich', hash: null, signatures: [], signedAt: null });
+    assert.equal((await W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: k, baseVersion: 0 } })).status, 200);
+    const rq = (await W.restricted.json('/api/intake', { method: 'POST', body: { title: 'Need ' + id, need: 'x', folder: FOLDER_A } })).request;
+    assert.equal((await W.admin.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'drafted', contractId: id } })).status, 200);
+    return rq;
+  };
+  const sendCheck = async rq => {
+    h.mail.reset();
+    const r = await W.admin.raw('/api/intake/' + rq.id + '/check', { method: 'POST', body: {} });
+    const m = h.mail.sent.find(x => /\/r\/[a-f0-9]{48}/.test(x.text));
+    return { status: r.status, tok: m && /\/r\/([a-f0-9]{48})/.exec(m.text)[1] };
+  };
+  before(async () => { h = await startHatiWithMail(); W = await seedWorkspace(h, { approvalRules: [] }); });
+  after(async () => { await h.stop(); });
+
+  test('1 a code-named draft is never sent to an asker not named on it', async () => {
+    const rq = await draftFor('MK-G1', 'secret buyer terms');
+    assert.equal((await W.admin.raw('/api/contracts/MK-G1/code-name', { method: 'PUT', body: { code: 'Bluebird', ids: [] } })).status, 200);
+    const s = await sendCheck(rq);
+    assert.equal(s.status, 409, 'refused at the send');
+    assert.equal(s.tok, undefined, 'and no link is mailed');
+  });
+
+  test('1b a draft code-named AFTER the link went: the page shows neither its name nor its words, and takes no answer', async () => {
+    const rq = await draftFor('MK-G2', 'secret seller terms');
+    const s = await sendCheck(rq);
+    assert.equal(s.status, 200); assert.ok(s.tok, 'CONTROL: the link went');
+    assert.match((await page(h, s.tok)).text, /secret seller terms/, 'CONTROL: before the code name the asker reads the draft');
+    assert.equal((await W.admin.raw('/api/contracts/MK-G2/code-name', { method: 'PUT', body: { code: 'Kestrel', ids: [] } })).status, 200);
+    const p = await page(h, s.tok);
+    assert.doesNotMatch(p.text, /secret seller terms|Project Falcon/);
+    assert.equal((await answer(h, s.tok)).status, 404, 'no answer is taken through the wall');
+  });
+
+  test('2 the link stops when the request is declined', async () => {
+    const rq = await draftFor('MK-G3', 'plain terms');
+    const s = await sendCheck(rq);
+    assert.equal((await page(h, s.tok)).status, 200, 'CONTROL');
+    assert.equal((await W.admin.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'declined', note: 'not now' } })).status, 200);
+    assert.equal((await page(h, s.tok)).status, 404);
+    assert.equal((await answer(h, s.tok)).status, 404);
+  });
+
+  test('3 an old invite or reset link stops once a password is set another way', async () => {
+    const made = await W.admin.json('/api/users', { method: 'POST', body: { name: 'Late Joiner', email: 'late@example.co.ke', role: 'legal' } });
+    const id = made.user.id;
+    h.mail.reset();
+    assert.equal((await W.admin.raw('/api/users/' + id + '/invite', { method: 'POST', body: {} })).status, 200);
+    const m = h.mail.sent.find(x => /#reset=/.test(x.text)); assert.ok(m, 'CONTROL: the invite went');
+    const token = /#reset=([\w.]+)/.exec(m.text)[1];
+    assert.equal((await W.admin.raw('/api/users/' + id + '/reset-password', { method: 'POST', body: {} })).status, 200);
+    const r = await fetch(h.base + '/api/password/reset', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, password: 'Kiboko-Mto-Nane-9' }) });
+    assert.equal(r.status, 400, 'the invite still in the mailbox sets nothing after an admin reset');
+  });
+
+  test('4 the easy passwords the check found are refused, and a good one is taken', async () => {
+    for (const pw of ['Aaaaaaaa', 'aaaaaaa1', 'aaaaaaaa!', '11111111a', 'asdfasdf', 'abcd12345', '987654321a', 'abababab']) {
+      const r = await W.restricted.raw('/api/password/change', { method: 'POST', body: { current: 'their-own-pass-9', password: pw } });
+      assert.equal(r.status, 400, pw);
+      assert.match(r.text, /too easy to guess/, pw);
+    }
+    const ok = await W.restricted.raw('/api/password/change', { method: 'POST', body: { current: 'their-own-pass-9', password: 'Kiboko!Mto9-cat' } });
+    assert.equal(ok.status, 200, 'CONTROL: an ordinary password still passes');
+  });
+});

@@ -693,7 +693,8 @@ function jamboWayGoneSigned(d){
 function jamboWayShutWhy(d){
   /* A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026, "never skip a process"): Fill in, Redline and Share wait, grey
      with why, until the read is done (js/triage.js's contractReadOwed) */
-  if (d === 'fill' || d === 'redline' || d === 'share') try {
+  /* Fill in is not among them: it comes BEFORE the read (owner, 2 Dec 2026: Arrive → Fill → Read) */
+  if (d === 'redline' || d === 'share') try {
     const id = jamboWayCid(), c = id && typeof window.getContract === 'function' ? window.getContract(id) : null;
     if (c && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return _jbT(d === 'share' ? 'sh_unread' : 'ng_start_unread');
   } catch (_){ /* the link stands */ }

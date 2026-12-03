@@ -985,8 +985,12 @@ function contractArrived(c, opts){
      read (readOnce) starts now, without a plan; his notes are on the paper by the time it is opened. A plan is an extra
      (Read again with a plan). Not for a draft made elsewhere (a lane's), nor one this reader may not act on. */
   if (READ_ON_ARRIVAL && !o.elsewhere){
+    /* a private stream's contract waits for a person's press (jamboOnPress), unless this arrival IS one (the upload's
+       own "read it" tick, o.read === true); readOnce refuses an unpressed read behind the wall as well */
+    const asked = o.read === true;
+    if (!asked && typeof jamboOnPress === 'function' && jamboOnPress(c)) return false;
     setTimeout(() => { try { const live = (typeof getContract === 'function' && getContract(c.id)) || c;
-      if (typeof window.readOnce === 'function') window.readOnce(live); } catch (_){} }, 0);
+      if (typeof window.readOnce === 'function') window.readOnce(live, { auto: !asked }); } catch (_){} }, 0);
     return true;
   }
   /* JAMBO READS A CONTRACT ONCE (owner's yes to the drawing "Read once", 27 Nov 2026: "when you upload a new contract or

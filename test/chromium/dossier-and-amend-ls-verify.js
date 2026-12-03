@@ -174,13 +174,20 @@ const until = async (page, fn, arg, ms = 8000) => { try { await page.waitForFunc
 
     /* 7 — start from today's deal: Amendment 1 signed (its record marked here), a second amendment quotes today's words */
     if (k){
+      /* FIXTURE 3 Dec 2026 (owner, 2 Dec 2026: Jambo reads every new contract BY HIMSELF as it arrives — READ_ON_ARRIVAL,
+         contractArrived → readOnce, which an amendment's creator calls too): Amendment 1's own read is under way after
+         Create, and it writes the record when it lands; a mark made in this page before then rides that save (a Signed
+         status the server refuses) or is replaced. The mark waits, bounded, for that read to be over, as the record
+         would stand still for a person — and 7a says whether the mark still stood when it was measured. */
+      await until(page, id => { const x = getContract(id); return !!x && !(typeof readOnceBusy === 'function' && readOnceBusy(x)) && !x._triaging; }, k.id, 30000);
       await page.evaluate(id => { const x = getContract(id); x.status = 'Signed'; x.signedAt = new Date().toISOString(); if (typeof familyIndexDirty === 'function') familyIndexDirty(); }, k.id);
       await page.evaluate(() => roomHomeLand('MK-B1'));
       const amend2 = await until(page, () => !!document.querySelector('#ig-dock .pd2-card [data-pd-ds-famact="create"]'));
       if (amend2) await page.click('#ig-dock .pd2-card [data-pd-ds-famact="create"]');
       if (await until(page, () => !!document.querySelector('#pd2-amk [data-pd2-amk-manual]'))) await page.click('#pd2-amk [data-pd2-amk-manual]');
       const today = await until(page, () => !!document.querySelector('#ig-canvas .pd-am-today'));
-      check('7a the signed paper shows a changed clause as it stands today', today);
+      const stood = await page.evaluate(id => { const x = getContract(id); return { status: x && x.status, amends: ((x && x.amends) || []).length, items: (typeof asAmendedItems === 'function') ? asAmendedItems(getContract('MK-B1')).length : null }; }, k.id);
+      check('7a the signed paper shows a changed clause as it stands today', today, JSON.stringify(stood));
       await page.click('.pd2-amx [data-pd2-amx-tab="paper"]').catch(() => {});
       const p7 = await page.evaluate(() => (document.querySelector('.pd2-amx-sheet') || {}).innerText || '');
       check('7b the second amendment says it amends the agreement as amended', /as amended by Amendment No\. 1/.test(p7), p7.replace(/\s+/g, ' ').slice(0, 160));
