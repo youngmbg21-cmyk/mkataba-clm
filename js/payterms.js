@@ -460,10 +460,29 @@ function ourNamesKnown(){
   return out;
 }
 const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'supplier' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'customer' : '';
+/* WHICH ONE IS YOU? — THE ANSWER'S ONE WRITER (user testing, 2 Dec 2026; moved off the desk, fresh-eyes check, 3 Dec 2026):
+   OUR company on this agreement (c.party), the other side's name where none is set, and Who pays whom from the other
+   party's role in the paper — the Key terms box's own write (metadata.category, high, a trail line). Returns
+   { name, side } or null. */
+function whoIsUsSet(c, i){
+  if (!c) return null;
+  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ P = []; }
+  const us = P[Number(i)]; if (!us) return null;
+  const them = P.filter((p, j) => j !== Number(i));
+  c.party = us.name;
+  if (!String(c.counterparty || '').trim() || String(c.counterparty).trim().toLowerCase() === us.name.toLowerCase()) c.counterparty = them[0] ? them[0].name : c.counterparty;
+  const side = them.length ? sideOfTheirRole(them[0].role) : '';
+  c.metadata = c.metadata || {}; c.metadata.confidence = c.metadata.confidence || {};
+  if (side){ c.metadata.category = side; c.metadata.confidence.category = 'high'; }
+  c.lastAction = (typeof todayStr === 'function') ? todayStr() : c.lastAction;
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (they are our ${side})` : ''}`);
+  if (typeof persist === 'function') persist(c);
+  return { name: us.name, side };
+}
 Object.assign(window, {
   PAY_STD_FALLBACK, PAY_BUCKETS, PAY_SIDES,
   payParseDays, payClampDays, payDays, paySide, OUR_SIDE_NDA, ourSideOf, ourSideSame, ourSideWords, payInScope, payLiveBook,
   payTargetDays, payTargets,
   payStandardFor, payOver, payWeight, payBucketOf, payStandardSplit,
-  payTermsData, payOverStandard, PAPER_ROLE_SUPPLIER, PAPER_ROLE_CUSTOMER, paperPartiesOf, ourNamesKnown, sideOfTheirRole,
+  payTermsData, payOverStandard, PAPER_ROLE_SUPPLIER, PAPER_ROLE_CUSTOMER, paperPartiesOf, ourNamesKnown, sideOfTheirRole, whoIsUsSet,
 });

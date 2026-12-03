@@ -273,7 +273,7 @@ const NAV_PLACES = [
   ['keeping', navPlaceRe(['keeping', 'retention', 'retention period', 'retention rules', 'how long we keep contracts', 'gallring', 'bevarande'])],
   ['privstreams', navPlaceRe(['private streams', 'private stream', 'privata strömmar'])],
   ['budget', navPlaceRe(['jambo budget', 'ai budget', 'jambo spending limit', 'budget for jambo', 'jambos budget'])],
-  ['people', navPlaceRe(['people & roles', 'people and roles', 'people and their roles', 'people', 'team members', 'members', 'users', 'personer och roller', 'personer', 'användare', 'medlemmar'])],
+  ['people', navPlaceRe(['people & roles', 'people and roles', 'people and their roles', 'team members', 'members', 'users', 'personer och roller', 'användare', 'medlemmar'])],
   ['roles', navPlaceRe(['business roles', 'roles', 'job roles', 'affärsroller', 'roller', 'rollerna'])],
   ['webhooks', navPlaceRe(['webhooks', 'webhook', 'events out', 'outgoing events', 'utgående händelser'])],
   ['watches', navPlaceRe(['watches', 'watch list', 'watchlist', 'what i am watching', 'what im watching', 'bevakningar', 'bevakningarna'])],

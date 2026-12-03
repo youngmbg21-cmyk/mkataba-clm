@@ -3,7 +3,7 @@
    features the last 48 hours"): the faults it found on the server, each pinned where the server answers. */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startHatiWithMail, seedWorkspace, FIXTURES, FOLDER_A } = require('./helpers');
+const { startHatiWithMail, seedWorkspace, plantContract, FIXTURES, FOLDER_A } = require('./helpers');
 
 const page = (h, tok, init) => fetch(h.base + '/r/' + tok, init).then(async r => ({ status: r.status, text: await r.text() }));
 const answer = (h, tok) => page(h, tok, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'a=ok' });
@@ -91,5 +91,30 @@ describe('f1417 the fresh-eyes check of 3 Dec 2026', () => {
     const r = await W.unrestricted.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'declined', note: 'never mind' } });
     assert.equal(r.status, 403);
     assert.equal((await W.unrestricted.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'withdrawn' } })).status, 200, 'CONTROL: withdrawing is theirs');
+  });
+  test('7 a new agreement not read yet files no change, even when the save leaves its mark out', async () => {
+    const k = JSON.parse(JSON.stringify(FIXTURES[0]));
+    Object.assign(k, { id: 'MK-RF1', name: 'Unread One', status: 'Draft', folder: FOLDER_A, readFirst: true, redlineText: '<p>1. Words.</p>', format: 'rich', hash: null, signatures: [], signedAt: null, changes: [] });
+    assert.equal((await W.admin.raw('/api/contracts/MK-RF1', { method: 'PUT', body: { contract: k, baseVersion: 0 } })).status, 200);
+    const cur = await W.admin.json('/api/contracts/MK-RF1');
+    const ch = { id: 'ch_x1', clauseId: 'c1', kind: 'edit', from: 'Words.', to: 'Other words.', by: 'Amina Otieno', side: 'ours', round: 1, at: new Date().toISOString() };
+    const forged = Object.assign({}, cur.contract || cur, { readFirst: false, changes: [ch] });
+    const r = await W.admin.raw('/api/contracts/MK-RF1', { method: 'PUT', body: { contract: forged, baseVersion: (cur.contract || cur).version || 1 } });
+    assert.equal(r.status, 409, 'refused: leaving the mark out of the save does not lift it');
+    const after = await W.admin.json('/api/contracts/MK-RF1');
+    assert.equal((after.contract || after).readFirst, true, 'and the stored mark stands');
+  });
+  test('8 once one side has signed, the paper\'s filled-in answers cannot move', async () => {
+    const k = JSON.parse(JSON.stringify(FIXTURES[0]));
+    Object.assign(k, { id: 'MK-FZ1', name: 'Filled One', status: 'Draft', folder: FOLDER_A, redlineText: '<p>1. Pay within [days] days.</p>', format: 'rich', hash: null,
+      fills: { f1: { value: '30' } }, signatures: [{ name: 'Wanjiru Otieno', party: 'counterparty', at: new Date().toISOString(), method: 'link' }], signedAt: null });
+    await plantContract(h, null, k);
+    const cur = await W.admin.json('/api/contracts/MK-FZ1');
+    const stored = cur.contract || cur;
+    const moved = Object.assign({}, stored, { fills: { f1: { value: '90' } } });
+    const r = await W.admin.raw('/api/contracts/MK-FZ1', { method: 'PUT', body: { contract: moved, baseVersion: stored._v || stored.version } });
+    assert.equal(r.status, 409, 'refused: the next signer would read words the first never saw');
+    const same = await W.admin.raw('/api/contracts/MK-FZ1', { method: 'PUT', body: { contract: Object.assign({}, stored, { notes: 'x' }), baseVersion: stored._v || stored.version } });
+    assert.notEqual(same.status, 500, 'CONTROL: a save that leaves the answers alone is not refused for them');
   });
 });

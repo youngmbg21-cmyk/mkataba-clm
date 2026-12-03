@@ -150,7 +150,9 @@ describe('the clause tools are visible without hunting for them', () => {
          one button on it concluded the Copilot could not touch their paper.
          It is a door onto the same menu and the same filing path, not a second
          way to propose: see f145. */
-      assert.deepEqual(Array.from(labels), ['✨ Jambo', 'Change']);
+      /* RE-POINTED 3 Dec 2026: the book of marks (#1193, f1398) drew the sparkle as a picture, never an emoji; this
+         harness loads no marks, so the button reads its words alone */
+      assert.deepEqual(Array.from(labels), ['Jambo', 'Change']);
     }
   });
 

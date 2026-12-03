@@ -99,7 +99,7 @@ describe('f1364 a new agreement is read first', () => {
     const core = read('js/core.js');
     assert.match(core, /if\(opts\.purpose!=='colleague' && typeof window\.contractReadOwed==='function' && window\.contractReadOwed\(c\)\)\{\s*toast\(i18t\('sh_unread'\)/, 'every send door opens here, and waits');
     const srv = read('server/server.js');
-    assert.match(srv, /if \(prev && srvReadOwed\(prev\) && srvReadOwed\(c\)\) \{[\s\S]{0,400}if \(added\.length\) return res\.status\(409\)/, 'no new change saved (unless the same save carries the read)');
+    assert.match(srv, /if \(prev && srvReadOwed\(prev\) && !c\.readFirst\) c\.readFirst = true;\s*if \(prev && srvReadOwed\(prev\) && srvReadOwed\(c\)\) \{[\s\S]{0,400}if \(added\.length\) return res\.status\(409\)/, 'no new change saved (unless the same save carries the read); the stored mark is never dropped by a save (fresh-eyes check, 3 Dec 2026)');
     assert.match(srv, /if \(srvReadOwed\(srvStoredContract\(shareId\)\)\) return res\.status\(409\)/, 'nothing sent');
     /* and the other doors that would step past the read: the paper line's Share (grey, with why — never the black one),
        the links under Jambo's panel (Fill in, Redline, Share), the one Fill in door, and Jambo's first words on a draft */

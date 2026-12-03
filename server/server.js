@@ -7085,6 +7085,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      id it does not hold — is refused while the stored record still owes its read. A save that CARRIES the read is not
      owing it (2 Dec 2026, measured: saves are gathered, so the read and the first change reach the server in ONE save;
      it was refused, and the page then loaded the stored copy back — the read and its risk scan lost) */
+  /* …and THE MARK IS THE STORED RECORD'S (fresh-eyes check, 3 Dec 2026): a save that left readFirst out filed changes and
+     then passed the send gate — the stored mark stands while the stored record still owes its read */
+  if (prev && srvReadOwed(prev) && !c.readFirst) c.readFirst = true;
   if (prev && srvReadOwed(prev) && srvReadOwed(c)) {
     const had = new Set((Array.isArray(prev.changes) ? prev.changes : []).map(x => x && String(x.id)));
     const added = (Array.isArray(c.changes) ? c.changes : []).filter(x => x && !had.has(String(x.id)));
@@ -7203,6 +7206,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
          the wording's source (the other side's page draws from them; "Fill the document" writes them in), so they are
          what was signed too: a save that moves them is refused, and the form stops asking (tplFormLocked). */
       .concat(stable(prev.templateForm) !== stable(c.templateForm) ? ['templateForm'] : [])
+      /* the paper's filled-in answers are wording on every face (negoFillsBody): frozen from the first signature, as the
+         browser's negoFillsSet already says (fresh-eyes check, 3 Dec 2026) */
+      .concat(stable(prev.fills) !== stable(c.fills) ? ['fills'] : [])
       .filter((k, i, a) => a.indexOf(k) === i);
     if (changed.length) {
       return res.status(409).json({
@@ -11869,9 +11875,11 @@ function srvReadGate(cid) {
   return { error: st.state === 'stale' ? 'The contract changed since Jambo read it. Jambo needs to read the changes first. Read now?'
     : 'Jambo needs to read this first. Read now?', readGate: true, state: st.state, canSkip: !!st.canSkip };
 }
-function srvReadStamp(cid, kind, who, reason) {
+function srvReadStamp(cid, kind, who, reason, sigAt) {
   const c = srvContractJson(cid); if (!c) return false;
-  const S = srvReadSigOf(c), at = now();
+  /* a read stamps the version it was ASKED about (sigAt, taken when the read began): edits saved while Jambo was reading
+     stay unread (fresh-eyes check, 3 Dec 2026) */
+  const S = sigAt || srvReadSigOf(c), at = now();
   db.prepare(`INSERT INTO contract_reads (cid, sig, paras, kind, at, by_name, reason, tried_at) VALUES (?,?,?,?,?,?,?,NULL)
     ON CONFLICT(cid) DO UPDATE SET sig=excluded.sig, paras=excluded.paras, kind=excluded.kind, at=excluded.at, by_name=excluded.by_name, reason=excluded.reason, tried_at=NULL`)
     .run(String(cid), S.sig, JSON.stringify(S.marks), kind, at, who || '', reason || null);
@@ -11907,6 +11915,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
   const readOf = readCid && idInScope(folderScopeFor(req.user), readCid) ? readCid : '';
   const readDelta = !!(req.body && req.body.delta);
   if (readOf) srvReadTried(readOf);
+  const readSigAt = readOf ? (() => { const c0 = srvContractJson(readOf); return c0 ? srvReadSigOf(c0) : null; })() : null;
   /* THE READER'S PLAN (the Dossier L+S, step 2, owner 23 Nov 2026): what the reader asked this read to look for, each
      answered with a point carrying its number (plan), or none — never invented; at most READ_PLAN_MAX, plain lines */
   const plan = readPlanClean(req.body && req.body.plan);
@@ -12010,7 +12019,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
     });
     /* `lang`: the language it was written in, kept on the reading so a reader in another language is not served it (js/views/breakdown.js bdOf) */
     /* THE READ LANDED: its contract's stored version is stamped read (the read gate) */
-    if (readOf) srvReadStamp(readOf, 'read', req.user.name, null);
+    if (readOf) srvReadStamp(readOf, 'read', req.user.name, null, readSigAt);
     res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, role, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
@@ -24370,9 +24379,6 @@ function srvShareEnvelope(payload, stored) {
   return out;
 }
 app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
-  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): every link — to negotiate, to sign, to look — waits for the read */
-  { const pl = (req.body || {}).payload; const cidRG = clean((pl && pl.contract && pl.contract.id) || '').slice(0, 60);
-    const g = srvReadGate(cidRG); if (g) return res.status(409).json(g); }
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   const shareId = (payload.contract && payload.contract.id) || null;
@@ -24380,6 +24386,9 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
      address under our name with no check asked and no line on any record. Refused before anything is stored or mailed. */
   if (!shareId) return res.status(400).json({ error: 'A send names the contract it is about.' });
   if (!idInScope(folderScopeFor(req.user), shareId) || !srvStoredContract(shareId)) return res.status(404).json({ error: 'Contract not found' });
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): every link — to negotiate, to sign, to look — waits for
+     the read; asked AFTER the stream wall, so someone outside it learns nothing of the contract (fresh-eyes check, 3 Dec 2026) */
+  { const g = srvReadGate(String(shareId)); if (g) return res.status(409).json(g); }
   /* a new agreement not read yet goes out to nobody (owner, 1 Dec 2026, "never skip a process") */
   if (srvReadOwed(srvStoredContract(shareId))) return res.status(409).json({ error: 'Jambo reads a new agreement before it is sent. Read it first.', readFirst: true });
   /* ---- WHICH PARTY, AND THE SERVER IS THE WALL (22 Sep 2026) ----
@@ -26744,7 +26753,11 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
     if (no && !silent) return res.status(no.status).json(no.body);
     let holds = [];
     try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { holds = []; }
-    linkStripped = srvLinkStrip(linkStored, payload, { unsent: !!no, holds });
+    /* A QUIET CATCH-UP CARRIES NO UNREAD WORDING EITHER (fresh-eyes check, 3 Dec 2026: `silent` stepped round the read
+       gate): where the read gate would refuse a send, the catch-up still goes, as for a table refusal, without our asks
+       they have not seen */
+    const readNo = silent && s.contract_id ? srvReadGate(s.contract_id) : null;
+    linkStripped = srvLinkStrip(linkStored, payload, { unsent: !!no || !!readNo, holds });
   }
   /* THE ROUND SEND KEEPS WHAT THE FIRST SEND KEEPS (R3-5): the one allow-list, never a shorter list of its own */
   { const env = srvShareEnvelope(payload, linkStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
