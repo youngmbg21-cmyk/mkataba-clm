@@ -297,7 +297,8 @@ function ikRowHtml(r, opts={}){
     esc(intakePickLabel(r))}</button>`);
   if(may&&IK_LIVE.includes(r.status)) acts.push(`<button class="ui-btn ui-btn-sm" data-ik-promise="${esc(r.id)}">${
     esc(r.promisedAt?i18t('ik_act_repromise'):i18t('ik_act_promise'))}</button>`);
-  if(may&&r.status==='open') acts.push(`<button class="ui-btn ui-btn-sm" data-ik-decline="${esc(r.id)}">${i18t('ik_act_decline')}</button>`);
+  /* never on one's own request (owner, 2 Dec 2026, item 18): withdraw is the asker's way (the server refuses too) */
+  if(may&&r.status==='open'&&!isMine) acts.push(`<button class="ui-btn ui-btn-sm" data-ik-decline="${esc(r.id)}">${i18t('ik_act_decline')}</button>`);
   if(r.contractId) acts.push(`<button class="ui-btn ui-btn-sm" data-ik-open="${esc(r.contractId)}">${i18t('ik_act_open')}</button>`);
   if(isMine&&IK_LIVE.includes(r.status)) acts.push(`<button class="ui-btn ui-btn-sm" data-ik-withdraw="${esc(r.id)}">${i18t('ik_act_withdraw')}</button>`);
   return `<article class="ik-row" style="border:1px solid var(--color-divider);border-radius:var(--radius);background:var(--color-surface);padding:var(--s-3) 14px;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px 18px;align-items:start">
@@ -1462,7 +1463,7 @@ function ikActs(r, asker){
      stays", the round's own words). Every verb is the one it always was. */
   if(may&&r.status==='open') acts.push({ k:'draft', kind:'accent', label:i18t('ik_act_draft'), attrs:`data-ik-draft="${esc(r.id)}"`, run:()=>intakeDraft(r.id) });
   if(may&&live) acts.push({ k:'promise', label:r.promisedAt?i18t('ik_act_repromise'):i18t('ik_act_promise'), title:i18t('ik_promise_msg'), run:()=>intakePromiseAsk(r.id) });
-  if(may&&r.status==='open') acts.push({ k:'decline', label:i18t('ik_act_hand_back'), title:i18t('ik_decline_msg'), run:()=>intakeSetStatus(r.id,'declined') });
+  if(may&&r.status==='open'&&!ikIsMine(r)) acts.push({ k:'decline', label:i18t('ik_act_hand_back'), title:i18t('ik_decline_msg'), run:()=>intakeSetStatus(r.id,'declined') });
   if(openAct&&(r.status==='done'||r.status==='drafted')) acts.unshift(...doorActs());
   if(intakeMayTake(r,may)&&live) menu.push(insMenuItemHtml({ k:'pick', label:intakePickLabel(r) }));
   if(live&&(ikIsMine(r)||(typeof isAdmin==='function'&&isAdmin()))) menu.push(insMenuItemHtml({ k:'withdraw', label:i18t('ik_act_withdraw'), says:i18t('ik_withdraw_msg') }));
@@ -2304,8 +2305,12 @@ function iknPanelLs(r, may){
 function iknHandOn(id){
   const r = ((_intake && _intake.list) || []).find(x => String(x.id) === String(id)); if (!r || typeof lgpOpen !== 'function') return false;
   const me = typeof currentUser === 'function' ? currentUser() : null;
+  /* only who could hold it: not oneself, not the person who asked, not a Viewer, and only someone who can see the
+     request's stream (the server refuses the rest; fresh-eyes check, 3 Dec 2026) */
   const users = ((typeof getUsers === 'function' ? getUsers() : []) || []).filter(u => u && (!me || String(u.id) !== String(me.id))
-    && (typeof window.mayActOn === 'function' ? window.mayActOn(null, u) : u.role !== 'viewer'));
+    && !(r.by && String(u.id) === String(r.by.id))
+    && (typeof window.mayActOn === 'function' ? window.mayActOn(null, u) : u.role !== 'viewer')
+    && (!r.folder || typeof window.canAccessFolder !== 'function' || window.canAccessFolder(r.folder, u)));
   const opts = users.map(u => ({ v: u.id, t: u.name || u.email || '' })).concat([{ v: '', t: i18t('ikn_hand_nobody') }]);
   lgpOpen({ id: 'ikn-hand', title: i18t('ikn_hand_title'), sub: i18t('ikn_hand_sub', { title: r.title || '' }),
     rows: [{ k: i18t('ikn_hand_to'), id: 'ikn-hand-to', type: 'select', opts, value: users[0] ? users[0].id : '' }],

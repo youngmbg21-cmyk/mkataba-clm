@@ -344,7 +344,10 @@ describe('F220 — the requester is told what happened', () => {
   test('deciding a request you raised yourself tells nobody', async () => {
     const { request } = await ask(W2.admin, 'Admin raises one for themselves');
     mail.reset();
-    await W2.admin.json('/api/intake/' + request.id, { method: 'PATCH', body: { status: 'declined', note: 'Changed my mind.' } });
+    /* RE-POINTED 3 Dec 2026: one's own request is never handed back (owner, 2 Dec 2026, item 18; refused at the server
+       since the fresh-eyes check) — accepting it is the decision that stands */
+    assert.equal((await W2.admin.raw('/api/intake/' + request.id, { method: 'PATCH', body: { status: 'declined', note: 'Changed my mind.' } })).status, 403);
+    await W2.admin.json('/api/intake/' + request.id, { method: 'PATCH', body: { status: 'accepted', note: 'Taking it.' } });
     await pause(700);
     /* RE-POINTED 4 Oct 2026: raising a request now tells the colleagues who
        draft ("New request"), and those mails may land after the reset. The

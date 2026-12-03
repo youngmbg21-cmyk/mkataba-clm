@@ -76,4 +76,20 @@ describe('f1417 the fresh-eyes check of 3 Dec 2026', () => {
     const ok = await W.restricted.raw('/api/password/change', { method: 'POST', body: { current: 'their-own-pass-9', password: 'Kiboko!Mto9-cat' } });
     assert.equal(ok.status, 200, 'CONTROL: an ordinary password still passes');
   });
+  test('5 a request is handed only to someone who can see its stream, and the holder reads it only through their own streams', async () => {
+    const rq = (await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Sales need', need: 'y', folder: 'sales' } })).request;
+    assert.ok(rq && rq.id, 'CONTROL: raised');
+    const r = await W.admin.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'open', assignee: W.users.restricted.id } });
+    assert.equal(r.status, 400, 'refused: Restricted Legal cannot see sales');
+    assert.match(r.text, /cannot see that request's stream/);
+    const list = await W.restricted.json('/api/intake');
+    assert.ok(!(list.requests || list).some(x => x.id === rq.id), 'and they still do not see it');
+  });
+
+  test('6 no hand back on one\'s own request, at the server', async () => {
+    const rq = (await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'Mine', need: 'z', folder: FOLDER_A } })).request;
+    const r = await W.unrestricted.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'declined', note: 'never mind' } });
+    assert.equal(r.status, 403);
+    assert.equal((await W.unrestricted.raw('/api/intake/' + rq.id, { method: 'PATCH', body: { status: 'withdrawn' } })).status, 200, 'CONTROL: withdrawing is theirs');
+  });
 });

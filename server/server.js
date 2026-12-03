@@ -14384,7 +14384,10 @@ const intakeRowFor = (r, reader) => {
 function intakeMaySee(r, u, scope) {
   if (!r || !u) return false;
   if (String(r.by_id) === String(u.id)) return true;
-  if (r.assignee_id != null && String(r.assignee_id) === String(u.id) && u.role !== 'viewer') return true;
+  /* THE HOLDER SEES IT ONLY THROUGH THEIR OWN STREAMS (fresh-eyes check, 3 Dec 2026: a request handed to someone outside
+     its stream showed them its words and its files; and someone narrowed out after taking one kept seeing it) */
+  if (r.assignee_id != null && String(r.assignee_id) === String(u.id) && u.role !== 'viewer'
+    && inScope(scope || folderScopeFor(u), r.folder || '')) return true;
   return u.role === 'admin' && inScope(scope || folderScopeFor(u), r.folder || '');
 }
 const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: r.counterparty || '',
@@ -14559,6 +14562,10 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   const status = clean(b.status);
   const isEditor = req.user.role !== 'viewer';
   const isOwner = r.by_id === req.user.id;
+  /* NO HAND BACK ON ONE'S OWN REQUEST, AT THE SERVER (owner, 2 Dec 2026, item 18; fresh-eyes check, 3 Dec 2026: only one
+     panel hid the button) — withdrawing is the asker's way */
+  if (status === 'declined' && isOwner && r.status !== 'declined')
+    return res.status(403).json({ error: 'This is your own request: withdraw it instead.', ownAsk: true });
   if (!['open', 'accepted', 'declined', 'withdrawn', 'drafted', 'done'].includes(status))
     return res.status(400).json({ error: 'Unknown status' });
   if (status === 'withdrawn') {
@@ -14616,8 +14623,10 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
     const want = clean(b.assignee).slice(0, 60);
     if (!want) { asgId = null; asgName = null; }
     else {
-      const u = db.prepare('SELECT id,name,role FROM users WHERE id=?').get(want);
+      const u = db.prepare('SELECT * FROM users WHERE id=?').get(want);
       if (!u) return res.status(400).json({ error: 'No such member' });
+      /* only to who can see the request's stream (the same refusal as Hand over their work) */
+      if (!inScope(folderScopeFor(u), r.folder || '')) return res.status(400).json({ error: `${u.name || u.email} cannot see that request's stream. Ask an admin to give them access, or choose someone who can.`, streamWalled: true });
       if (!srvMayAct(u)) return res.status(400).json({ error: `${u.name} is a Viewer and cannot hold a request. Choose a member who edits.`, viewerNamed: true });
       /* NOT ONE'S OWN (owner, 2 Dec 2026, item 18): the person who asked never holds their own request */
       if (String(u.id) === String(r.by_id) && String(u.id) !== String(r.assignee_id || '')) return res.status(400).json({ error: 'The person who asked cannot take their own request. A colleague takes it.', ownAsk: true });
