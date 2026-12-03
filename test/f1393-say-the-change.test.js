@@ -63,7 +63,7 @@ test('3 who must not: a Viewer, a signed contract, every other wall — each sai
   const v = g.indexOf('mayActOn(c)'), f = g.indexOf('negoWordingFrozen(c)'), w = g.indexOf('negoMayStart(c)'), o = g.indexOf('openRedlineWorkbench(c.id');
   assert.ok(v > 0 && v < f && f < w && w < o, 'every wall before the door');
   assert.match(g, /toast\(_caT\('say_viewer'\)[\s\S]{0,120}draftWallSend\(\)/, 'a Viewer gets Ask an admin');
-  assert.match(g, /say\('say_signed'/);
+  assert.match(g, /say\(typeof negoExecuted === 'function' && !negoExecuted\(c\) \? 'say_signed_part' : 'say_signed'/, 'signed by one side is told the signing starts again; signed by all, Amend');
   assert.match(g, /say\('say_which'\)/, 'no contract in front: asked which');
   assert.match(g, /say\(s\.refs\.length \? 'say_no_clause' : 'say_no_name'/, 'no such clause: said');
   /* the editor's door keeps its own walls: a colleague's clause (rlOpenClauseEditor), the desk and review (ceSide, the funnel) */

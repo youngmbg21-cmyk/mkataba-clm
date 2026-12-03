@@ -806,7 +806,7 @@ function stkDiveHtml(c, b, i){
       ${sec('stk_h_trade', (p.trade || []).length ? `<div class="stk-trade">${p.trade.map(t => `<div><span><em>${_bdE(i18t('stk_give'))}</em>${_bdE(t.give)}</span><span class="stk-arw" aria-hidden="true">→</span><span><em>${_bdE(i18t('stk_get'))}</em>${_bdE(t.get)}</span></div>`).join('')}</div>` : '')}
       ${p.ask ? `<div class="stk-ask"><span>${_bdE(i18t('stk_ask'))}</span><p>${_bdE(p.ask)}</p></div>` : ''}
       ${sec('stk_h_links', links.length ? `<div class="stk-links">${links.map(at => `<button type="button" data-stk-dive="${at}">${_bdE(shown[at].title)}</button>`).join('')}</div>` : '')}
-      <div class="stk-acts">${(why => `<button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-stk-redline${why ? ` disabled aria-disabled="true" title="${_bdE(why)}"` : ''}>${_bdE(i18t('stk_redline'))}</button>`)(stkRedlineWhy(c))}
+      <div class="stk-acts">${(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) ? '' : (why => `<button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-stk-redline${why ? ` disabled aria-disabled="true" title="${_bdE(why)}"` : ''}>${_bdE(i18t('stk_redline'))}</button>`)(stkRedlineWhy(c))}
         <button type="button" class="ui-btn ui-btn-sm" data-stk-ask="${i}">${_bdE(i18t('stk_ask_jambo'))}</button></div>
     </div></div></div>`;
 }

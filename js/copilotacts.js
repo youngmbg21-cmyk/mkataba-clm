@@ -2143,7 +2143,9 @@ function jamboSayGo(q){
     if (typeof toast === 'function') toast(_caT('say_viewer') + (W ? ' ' + W.body : ''), 'warn', W ? { action: { label: W.ask, onClick(){ draftWallSend(); } } } : undefined);
     return true;
   }
-  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return say('say_signed', { ref: typeof caRef === 'function' ? caRef(c) : c.id });
+  /* signed by everyone: an amendment; signed by one side (or handed over) only: an admin starts the signing again — the
+     Amend door is shut until it is executed, so it is not offered then (fresh-eyes check, 3 Dec 2026) */
+  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return say(typeof negoExecuted === 'function' && !negoExecuted(c) ? 'say_signed_part' : 'say_signed', { ref: typeof caRef === 'function' ? caRef(c) : c.id });
   if (typeof negoMayStart === 'function' && !negoMayStart(c).ok){ if (typeof toast === 'function') toast(negoMayStartLine(c), 'warn'); return true; }
   if (typeof openRedlineWorkbench !== 'function') return false;
   if (s.many){ openRedlineWorkbench(c.id, { from: 'say', land: { say: s.q, whole: true } }); return true; }

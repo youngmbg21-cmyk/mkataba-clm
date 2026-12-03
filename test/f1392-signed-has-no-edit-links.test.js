@@ -58,3 +58,21 @@ test('4 chips, the Check against table and the selection menu offer no edit once
   assert.match(ck, /gaps\.length && !frozen \? `<button type="button" class="ca-cmd-seen is-ink" data-ca-ck-draft>/);
   assert.match(fnOf(NG, 'rlPaperSelOffer'), /if \(!theirs && single && !\(typeof negoWordingFrozen === 'function' && negoWordingFrozen\(c\)\)\) acts\.push\(\{ id: 'edit'/);
 });
+
+/* the fresh-eyes check of 3 Dec 2026 found three doors the count above missed (a button written data-stk-redline${…},
+   a builder that drew itself grey, a note gated on the seal alone): each now drawn by nobody once anyone has signed */
+test('5 the deep dive, Edit clause, Add clause and the paper\'s Fill note are not drawn once frozen', () => {
+  const BD = strip(R('js/views/breakdown.js')), NG = R('js/views/negotiation.js'), PD = strip(R('js/paperdesk.js'));
+  assert.equal((BD.match(/data-stk-redline\$\{/g) || []).length, (BD.match(/\(typeof negoWordingFrozen === 'function' && negoWordingFrozen\(c\)\) \? '' : \(why => `<button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-stk-redline\$\{/g) || []).length, 'the deep dive\'s Redline');
+  for (const name of ['rlEditClauseBtnHtml', 'rlAddClauseBtnHtml']){
+    const body = fnOf(NG, name);
+    const run = frozen => new Function('rlOnTheirPage', 'negoWordingFrozen', 'rlEditorTakesIt', 'i18t', '_nea', '_ne', 'icon', body + '; return ' + name + ';')(
+      () => false, () => frozen, () => true, k => k, s => s, s => s, () => '');
+    assert.equal(run(true)({ id: 'c' }), '', name + ' draws nothing on a frozen paper');
+    assert.match(run(false)({ id: 'c' }), /<button/, 'CONTROL: ' + name + ' is drawn on an unsigned paper');
+  }
+  /* "press Amend" is said only where Amend opens: a paper signed by one side is told the signing starts again */
+  assert.match(R('js/copilotacts.js'), /say\(typeof negoExecuted === 'function' && !negoExecuted\(c\) \? 'say_signed_part' : 'say_signed'/);
+  assert.equal((R('js/i18n.js').match(/\bsay_signed_part:/g) || []).length, 2, 'both books');
+  assert.match(fnOf(PD, 'pd2Notes'), /const sealed = pd2Sealed\(c\) \|\| !!\(typeof negoWordingFrozen === 'function' && negoWordingFrozen\(c\)\);/);
+});

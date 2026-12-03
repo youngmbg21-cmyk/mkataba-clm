@@ -10813,7 +10813,7 @@ function renderRedline(){
                    room … there should be a button or door available to bring
                    you there"). The paper reads; this opens the edit room on
                    the clause being read. See rlEditClauseBtnHtml. */}
-            ${mayMenu && !(window.negoExecuted && negoExecuted(c)) ? rlEditClauseBtnHtml(c, { preview }, 'owner') : ''}
+            ${mayMenu ? rlEditClauseBtnHtml(c, { preview }, 'owner') : ''}
             ${''/* A PREVIEW OF WHAT THE OTHER SIDE WILL SEE is a question about
                    the round, and the round is not the reviewer's job. It also
                    mounts a whole second surface for somebody whose task is one
@@ -15167,6 +15167,8 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._r
    button never wears a live one's clothes. */
 function rlAddClauseBtnHtml(c, opts = {}, side = 'owner', cls = ''){
   if (side === 'counterparty' || rlOnTheirPage()) return '';
+  /* A SIGNED CONTRACT HAS NO EDITING LINKS (owner, 2 Dec 2026): from the first signature none is drawn, not even grey */
+  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return '';
   const why = opts.preview ? i18t('ng_preview_dead')
     : !rlEditorTakesIt(side, opts) ? i18t('ce_too_narrow') : '';
   return `<button type="button"${cls ? ` class="${cls}"` : ''} data-rl-add-clause${why ? ' disabled aria-disabled="true" data-rl-dead="1"' : ''}
@@ -15184,11 +15186,13 @@ function rlAddClauseBtnHtml(c, opts = {}, side = 'owner', cls = ''){
    frozen by a signature. */
 function rlEditClauseBtnHtml(c, opts = {}, side = 'owner', cls = 'ui-btn rl-edit-clause-door'){
   if (side === 'counterparty' || rlOnTheirPage()) return '';
+  /* A SIGNED CONTRACT HAS NO EDITING LINKS (owner, 2 Dec 2026; fresh-eyes check, 3 Dec 2026): the builder every door
+     shares leaves it out from the first signature, so no caller can draw it grey */
+  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return '';
   const to = rlEditorTakesIt(side, opts) ? 'editor' : 'panel';
   /* A MOUNT WITH NO CLAUSE PANEL (Jambo's Redlines face, stage 3) has nowhere
      for the narrow-window destination to open: greyed with the reason. */
   const why = opts.preview ? i18t('ng_preview_dead')
-    : (window.negoWordingFrozen && negoWordingFrozen(c)) ? i18t('ce_wording_frozen')
     : (to === 'panel' && opts.cpPanel === false) ? i18t('ce_too_narrow') : '';
   return `<button type="button" class="${cls}" data-rl-edit-clause="${to}"${why ? ' disabled aria-disabled="true" data-rl-dead="1"' : ''}
       title="${_nea(why || i18t('ng_edit_clause_door_title'))}">${icon('pencil', 'w-3.5 h-3.5')}${_ne(i18t('ng_edit_clause'))}</button>`;

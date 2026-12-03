@@ -9543,7 +9543,9 @@ const PD2_NOTE_GAP = 12, PD2_SHEET_LEFT = 40, PD2_NOTES_MIN = 220, PD2_NOTES_MAX
 function pd2Notes(c){
   const E = _pdE, out = [];
   let blanks = []; try { blanks = (typeof contractBlanks === 'function') ? contractBlanks(c) : []; } catch (_){ blanks = []; }
-  const sealed = pd2Sealed(c);
+  /* once anyone has signed the wording is frozen (negoWordingFrozen): the space is a fact, no Fill link is drawn — the
+     Clauses tab's card already said so; this note drew a live link negoFillsSet then refused (fresh-eyes check, 3 Dec 2026) */
+  const sealed = pd2Sealed(c) || !!(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   blanks.filter(b => b && !String(b.value || '').trim()).forEach(b => out.push({ tone: sealed ? 'fact' : 'owe', k: _pdT('pd2_n_blank', { label: b.label || b.key }), w: _pdT(sealed ? 'pd2_n_blank_signed_w' : 'pd2_n_blank_w'),
     acts: sealed ? '' : `<button type="button" class="ui-link" data-pd2-go="fill" data-pd2-key="${E(b.key)}">${E(_pdT('pd2_fill'))}</button>`,
     at: { sel: `[data-upblank="${CSS.escape(b.key)}"], [data-field-key="${CSS.escape(b.key)}"], [data-field="${CSS.escape(b.key)}"], [data-sync="${CSS.escape(b.key)}"]` } }));
