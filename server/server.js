@@ -15005,7 +15005,10 @@ const srvKnownCounterparty = name => {
    the request moves to that person. */
 function srvLaneOwnerFor(L, folder, r) {
   const users = db.prepare('SELECT * FROM users ORDER BY created_at').all();
-  const may = u => inScope(folderScopeFor(u), folder);
+  /* the person who asked never holds their own request (PATCH /api/intake) — nor its lane's draft, even as the lane's
+     named owner or its first admin: the next who may is asked (fresh-eyes check, 3 Dec 2026) */
+  const asker = r && r.by_id ? String(r.by_id) : '';
+  const may = u => (!asker || String(u.id) !== asker) && inScope(folderScopeFor(u), folder);
   const held = r && r.assignee_id ? users.find(u => String(u.id) === String(r.assignee_id)) : null;
   if (held && held.role !== 'viewer' && may(held)) return { id: held.id, name: String(held.name || ''), how: 'held' };
   return intakeLaneOwner(L, users, may);
@@ -16054,7 +16057,8 @@ function copilotList(ctx, filter = {}) {
   const effOf = w ? copilotEffExpiryOf(cs) : null;
   if (!wantShelf) cs = cs.filter(c => !c.archived);
   if (w) { const briefs = copilotBriefIds(ctx); cs = cs.filter(c => graphWhereHit(copilotCardOf(c, briefs, effOf), w, { daysUntil: copilotDaysUntil, folderIdOf: () => '' })); }
-  if (filter.status) cs = cs.filter(c => (c.status || '') === filter.status);
+  /* the status Jambo is told is the one each row reports (srvStatusOf): a sealed "Draft" is Signed here too (fresh-eyes check, 3 Dec 2026) */
+  if (filter.status) cs = cs.filter(c => srvStatusOf(c) === filter.status);
   if (filter.folder) cs = cs.filter(c => (c.folder || '') === filter.folder);
   // A minimum-value filter is itself a way to read values by binary search, so
   // it is ignored (not rejected) for a caller who may not see them.
@@ -16147,6 +16151,9 @@ function copilotCardOf(c, briefIds, effOf) {
     overdue, offStandard, read, move, archived: !!c.archived,
     /* brought in on the Import page — its import record, as the browser's card (and CA_HERE_FACTS) reads it */
     imported: !!c.migration,
+    /* an amendment's own end is its agreement's (graphWhereHit's expiringWithinDays skips it): the browser's card says
+       whose it is; this one did not, so "ending within 90 days" counted amendments here only (fresh-eyes check, 3 Dec 2026) */
+    parentId: c.parentId || '', relation: c.relation || '',
     side: ({ customer: 'customer', supplier: 'supplier' })[(c.metadata && c.metadata.category) || ''] || '' };
 }
 /* ---- OBLIGATIONS AND THE TRAIL (phase 8) ----
@@ -22408,9 +22415,9 @@ function srvHoldingsOf(target, reader) {
     for (const u of db.prepare(`SELECT id, name, email FROM users WHERE ${col}=?`).all(id))
       out.push({ kind: 'person', ref: String(u.id) + ':' + k, title: String(u.name || u.email || ''), sub: k });
   /* a request in a stream the reader cannot see is counted, never listed by its title (G5-5: the request list's own wall) */
-  for (const q of db.prepare(`SELECT id, title, status, folder FROM intake_requests WHERE assignee_id=? AND status IN (${HO_REQ_STATES.map(() => '?').join(',')})`).all(id, ...HO_REQ_STATES)) {
+  for (const q of db.prepare(`SELECT id, title, status, folder, by_id FROM intake_requests WHERE assignee_id=? AND status IN (${HO_REQ_STATES.map(() => '?').join(',')})`).all(id, ...HO_REQ_STATES)) {
     if (q.folder && !inScope(scope, q.folder)) { hidden++; continue; }
-    out.push({ kind: 'request', ref: String(q.id), title: String(q.title || ''), status: q.status, folder: q.folder || null });
+    out.push({ kind: 'request', ref: String(q.id), title: String(q.title || ''), status: q.status, folder: q.folder || null, byId: q.by_id ? String(q.by_id) : null });
   }
   return { items: out, hidden };
 }
@@ -22482,6 +22489,9 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
     }
     if (p.it.kind === 'request') {
       if (u && p.it.folder && !inScope(folderScopeFor(u), p.it.folder)) { refused.push({ kind: 'request', ref: p.it.ref, why: `${u.name || u.email} cannot see that request's stream` }); continue; }
+      /* nobody answers their own request (PATCH /api/intake refuses the asker as its holder): handing it to them is
+         refused here too (fresh-eyes check, 3 Dec 2026) */
+      if (u && p.it.byId && String(u.id) === p.it.byId) { refused.push({ kind: 'request', ref: p.it.ref, why: `${u.name || u.email} asked for this request, so it cannot be theirs to answer` }); continue; }
       db.prepare('UPDATE intake_requests SET assignee_id=?, assignee_name=?, taken_at=?, updated_at=? WHERE id=? AND assignee_id=?')
         .run(u ? String(u.id) : null, u ? (u.name || u.email || '') : null, u ? at : null, at, p.it.ref, String(t.id));
       moved.push({ kind: 'request', ref: p.it.ref, to: u ? (u.name || u.email) : 'the queue', toId: u ? String(u.id) : null });

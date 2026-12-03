@@ -498,7 +498,7 @@ async function tplLibCreate(id, essentials) {
       termYears: essentials.termYears || '', payDays: essentials.payDays || '', noticeDays: essentials.noticeDays || '', deliveryTerm: essentials.deliveryTerm || '',
       fromRequestBy: (typeof window.intakeHeldBy === 'function' && window.intakeHeldBy()) || '',
       /* born in the currency the sentence said (contractCurrencyTake, js/wizard.js) */
-      currency: (typeof window.contractCurrencyTake === 'function' && window.contractCurrencyTake()) || '',
+      currency: (typeof window.contractCurrencyTake === 'function' && window.contractCurrencyTake(essentials.value)) || '',
       /* a one-off from paper not yet published (Process B): the server checks the right to write new paper */
       ...(essentials.oneOff ? { oneOff: true } : {}),
     } : {});

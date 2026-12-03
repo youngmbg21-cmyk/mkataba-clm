@@ -229,7 +229,7 @@ describe('f757 (7) after Send: how it went, and the paper back', () => {
     assert.match(CORE757, /if\(_onDesk && went && went\.ch==='email' && went\.mailed\)\{\s*const words=shareSentWords\(c, went\);\s*closeModal\(\);\s*if\(typeof toast==='function'\) toast\(words,'ok'\);\s*return;\s*\}/);
     /* RE-POINTED 1 Dec 2026 (beta test): the record also says a send that reached them without mail (held), so the
        button can say so (shareSentLabel) */
-    assert.match(CORE757, /_shSent=\{ ch, name, email, msg, purpose:payloadObj\.purpose, payload:payloadObj, mailed:!!\(r\.emailSent\|\|r\.alreadySentAt\), held:!!\(held\|\|r\.heldForTurn\) \};/, 'only a send that reached them');
+    assert.match(CORE757, /_shSent=\{ ch, name, email, msg, purpose:payloadObj\.purpose, payload:payloadObj, mailed:!!\(r\.emailSent\|\|r\.alreadySentAt\), held:!!\(held\|\|r\.heldForTurn\), turn:!!\(r\.heldForTurn && !r\.emailSent\) \};/, 'only a send that reached them (RE-POINTED 3 Dec 2026: a link held for its turn is said as that)');
     assert.match(CORE757, /function shareStaysRows\(c\)\{/, 'one reading of what stays, for the card and the confirmation');
   });
 });

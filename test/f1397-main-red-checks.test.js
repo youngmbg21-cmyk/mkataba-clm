@@ -49,10 +49,11 @@ test('1 the middle page comes back once its paper stands, bounded, and only for 
   const put = HB.slice(i, HB.indexOf('\n}\n', i));
   const w = put.slice(put.indexOf('const whenPaper'), put.indexOf('const midBack'));
   assert.ok(w.length > 50, 'one waiter for the middle page');
-  assert.match(w, /if \(gaveUp\) return;/, 'the reader\'s hand wins');
-  assert.match(w, /if \(pc && String\(pc\.id\) !== String\(want\.id\)\) return;/, 'another contract in front: never pulled back');
-  assert.match(w, /pdOnPaper\(\)\) && !\(window\.intel && intel\.opening\)\)\{ fn\(pc\); return; \}/, 'only once this paper stands, read');
-  assert.match(w, /if \(\+\+k < 60\) setTimeout\(tick, 100\);/, 'asked again, bounded');
+  /* RE-POINTED 3 Dec 2026 (fresh-eyes check): any press of the reader's while it waits lets it go, not only one before the paper stood */
+  assert.match(w, /if \(gaveUp \|\| moved\)\{ off\(\); return; \}/, 'the reader\'s hand wins');
+  assert.match(w, /if \(pc && String\(pc\.id\) !== String\(want\.id\)\)\{ off\(\); return; \}/, 'another contract in front: never pulled back');
+  assert.match(w, /pdOnPaper\(\)\) && !\(window\.intel && intel\.opening\)\)\{ off\(\); fn\(pc\); return; \}/, 'only once this paper stands, read');
+  assert.match(w, /if \(\+\+k < 60\) setTimeout\(tick, 100\); else off\(\);/, 'asked again, bounded');
   const mb = put.slice(put.indexOf('const midBack'), put.indexOf('if (want.face &&'));
   assert.match(mb, /whenPaper\(\(\) => \{ try \{ hbStripBring\(want\.id, want\.mid\);/, 'History and Where the deal stands wait for it');
   assert.match(mb, /whenPaper\(pc => \{ try \{ window\.dutiesOpen\(/, 'the Duties page waits for it');

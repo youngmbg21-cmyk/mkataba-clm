@@ -4161,7 +4161,8 @@ function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
     <td>${x.r.needN?`<span class="reg-badge is-amber ctls-b"><i></i>${x.r.needN} ${esc(i18tn('ctf_t_need',x.r.needN,{ n:x.r.needN }))}</span>`:'<span class="reg-dash">—</span>'}</td><td>${mix(x.cs)}</td><td class="ctf-next${nx2.amb?' is-amb':''}" title="${esc(nx2.t)}">${nx2.h}</td></tr>`; }).join('');
   /* the shelf's latest: the last that truly ENDED (its day passed); else one closed early, said so with no day */
   const last=ended.map(c=>({ c, e:regLsEndOf(c) })).filter(x=>x.e&&!(regLsDaysTo(x.e)>0)).sort((a,b)=>b.e.localeCompare(a.e))[0];
-  const shut=last?null:ended[0]||null;
+  /* closed early: the one put away or declined LAST, never the list's first (fresh-eyes check, 3 Dec 2026) */
+  const shut=last?null:ended.slice().sort((a,b)=>String(b.updatedAt||b.updated_at||'').localeCompare(String(a.updatedAt||a.updated_at||'')))[0]||null;
   const endNext=last?i18t('ctls_ended_next',{ name:last.c.name||last.c.id, d:regDotDate(last.e) }):shut?i18t(regLsShelfWord(shut)+'_next',{ name:shut.name||shut.id }):'\u2014';
   const endNextH=last?(()=>{ const w=i18t('ctls_ended_next',{ name:'\u0001', d:'\u0002' }), i=w.indexOf('\u0001'), j=w.indexOf('\u0002');
     return i>=0&&j>i?`<span class="ctf-nx">${esc(w.slice(0,i))}<span class="ctf-nx-n">${esc(last.c.name||last.c.id)}</span><span class="ctf-nx-d">${esc(w.slice(i+1,j))}${esc(regDotDate(last.e))}${esc(w.slice(j+1))}</span></span>`:esc(endNext); })():shut?`<span class="ctf-nx"><span class="ctf-nx-n">${esc(endNext)}</span></span>`:'\u2014';

@@ -3829,7 +3829,7 @@ function graphCopilotCard(c){
   const pay=(typeof payDays==='function')?payDays(c):null;
   let move=null; try{ if(typeof negWhoseMove==='function'){ const w=negWhoseMove(c); move=(w&&w.k)||null; } }catch(_){}
   let live=null; try{ if(typeof negoIsLive==='function') live=!!negoIsLive(c); }catch(_){}
-  const card={ id:c.id, name:c.name, counterparty:c.counterparty||'', folder:FOLDERS[c.folder]?.name||'', kind:cKind(c), status:c.status||'',
+  const card={ id:c.id, name:c.name, counterparty:c.counterparty||'', folder:FOLDERS[c.folder]?.name||'', kind:cKind(c), status:((typeof contractStatusOf==='function')?contractStatusOf(c):c.status)||'', /* ONE status, the server's srvStatusOf twin: a sealed "Draft" is Signed in both (fresh-eyes check, 3 Dec 2026) */
     side:(typeof paySide==='function'?paySide(c):null)||'',
     currency:(typeof contractCurrency==='function')?contractCurrency(c):'',
     expiry:_gExpiryDay(c)||'', signedAt:_gSignedDay(c)||'', createdAt:_gCreatedDay(c)||'',

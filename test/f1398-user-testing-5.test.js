@@ -40,7 +40,7 @@ describe('f1398 #1 the amount keeps the currency it was said in', () => {
     assert.ok(asked > 0 && cur > asked && cur - asked < 400, 'read beside the sentence, before any pick can ask it');
     assert.match(WZ, /    dress\(host\);\n    naCurDress\(host\);/);
     /* RE-POINTED 2 Dec 2026 (f1413 #5: the contract is born in the currency said, the stamp after it the net) */
-    assert.match(WZ, /const before=\(typeof state!=='undefined'&&state\)\?state\.activeId:null;[\s\S]{0,400}contractCurrencyNext\(sentCur\);\n    try\{ await fn\(\); \}catch\(_\)\{ \/\* the act says its own refusal \*\/ \}\n    contractCurrencyNext\(''\);\n    naCurStamp\(before\);/);
+    assert.match(WZ, /const before=\(typeof state!=='undefined'&&state\)\?state\.activeId:null;[\s\S]{0,700}contractCurrencyNext\(sentCur, saidAmt\);\n    try\{ await fn\(\); \}catch\(_\)\{ \/\* the act says its own refusal \*\/ \}\n    contractCurrencyNext\(''\);\n    naCurStamp\(before\);/);
   });
   test('the stamp: only a contract Create made, in the currency said, kept for every money reader', () => {
     /* RE-POINTED 2 Dec 2026 (f1404): the pop-up saves nothing itself (f345); its stamp hands the contract to the one

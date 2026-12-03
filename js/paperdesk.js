@@ -5923,6 +5923,10 @@ function pd2FormOwedRows(){
   const fm = document.querySelector('[data-pd-mid^="form:"] #pd-og.is-form'); if (!fm) return [];
   return [...fm.querySelectorAll('tr[data-pd2-owed]')].filter(r => !r.classList.contains('is-saved') && !pd2FormRowHas(r));
 }
+/* the rows ONE SENTENCE can fill: the signers' one row (owner, 2 Dec 2026: no box, its one door openSignerPlanEditor) is
+   owed and named, but has no box to put an answer in — asking Jambo for a name there read one nobody could keep
+   (fresh-eyes check, 3 Dec 2026) */
+function pd2FormAskRows(){ return pd2FormOwedRows().filter(r => !r.classList.contains('is-signer')); }
 function pd2FormRowHas(r){
   if (r.getAttribute('data-pd-og-kind') === 'signer'){ const n = r.querySelector('[data-pd-og-sg="tname"]'); return !!(n && String(n.value || '').trim()); }
   return pdFormBoxHas(r);
@@ -5950,14 +5954,14 @@ function pd2FormFaceHtml(c, D){
 function pd2FormAskPh(){ const inp = document.getElementById('igd-input'); if (inp && typeof window.igAskPlaceholder === 'function') try { inp.placeholder = igAskPlaceholder(); } catch (_){} }
 /* the box at the panel's foot takes the sentence while the form is up and may be answered (igAskPlaceholder, intelAsk) */
 function pd2FormAskTakes(){
-  return !!(pd2On() && typeof pdFormMidUp === 'function' && pdFormMidUp() && ((typeof canEdit !== 'function') || canEdit()) && pd2FormOwedRows().length);
+  return !!(pd2On() && typeof pdFormMidUp === 'function' && pdFormMidUp() && ((typeof canEdit !== 'function') || canEdit()) && pd2FormAskRows().length);
 }
 /* the owed rows asked of Jambo's one fill route (POST /api/ai/fill), with the person's sentence as what was SAID; each
    answer put only into a row that is still owed (the route and this both drop a key not asked) */
 async function pd2FormAsk(q){
   const c = pdContract(); const text = String(q || '').trim(); if (!c || !text) return false;
   const id = String(c.id);
-  const rows = pd2FormOwedRows();
+  const rows = pd2FormAskRows();
   const blanks = [];
   rows.forEach(r => {
     const k = r.getAttribute('data-pd-og-row'), l = pd2FormRowLabel(r);

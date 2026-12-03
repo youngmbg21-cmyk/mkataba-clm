@@ -3789,8 +3789,15 @@ function _selMenuArmDoc(){
      the list was open may have moved the select under it; Escape puts back what was chosen when the list opened */
   document.addEventListener('keydown', ev => { if (_selMenuEl && ev.key === 'Escape'){ const sel = _selMenuFor, was = _selMenuWas; selectMenuClose(); ev.stopPropagation(); ev.preventDefault();
     if (sel && was >= 0 && sel.selectedIndex !== was){ sel.selectedIndex = was; sel.dispatchEvent(new Event('change', { bubbles: true })); } } }, true);
-  /* a key typed into the select under an open list does not move it: the list is what is being chosen from */
-  document.addEventListener('keydown', ev => { if (_selMenuEl && _selMenuFor && ev.target === _selMenuFor && ev.key !== 'Escape' && ev.key !== 'Tab'){ ev.preventDefault(); } }, true);
+  /* A KEY CHOOSES FROM THE KEYBOARD (fresh-eyes check, 3 Dec 2026: every key but Escape and Tab was swallowed while the
+     list was up, and the list has no keys of its own — a keyboard user could not move or choose at all). Enter and
+     Space stay with the list (they would open a second one); an arrow, Home/End or a typed letter puts the list away and
+     moves the select itself, the browser's own way, its change heard as any other. */
+  document.addEventListener('keydown', ev => {
+    if (!_selMenuEl || !_selMenuFor || ev.target !== _selMenuFor || ev.key === 'Escape' || ev.key === 'Tab') return;
+    if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); return; }
+    if (/^(?:Arrow(?:Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/.test(ev.key) || (ev.key && ev.key.length === 1)) selectMenuClose();
+  }, true);
   window.addEventListener('resize', selectMenuClose);
   /* THE MENU'S OWN SCROLL IS NOT A PAGE SCROLL (Young reported it 23 Sep
      2026: "I am unable to scroll in the pop up without the drop down
@@ -6690,6 +6697,9 @@ if(typeof document!=='undefined') document.addEventListener('click',e=>{
    link was copied, or their standing link was updated). The words follow what happened: emailed → Sent; a copied link →
    Link copied; WhatsApp → Opened in WhatsApp; their existing link updated without mail → Updated on their link. */
 function shareSentLabel(went){
+  /* a sign link waiting for its signer's turn went nowhere yet: said as that, never "Updated on their link"
+     (fresh-eyes check, 3 Dec 2026) */
+  if(went && went.turn && !went.mailed) return i18t('co_link_held');
   if(!went || went.mailed) return i18t('co_sent_btn');
   if(went.ch==='link') return i18t('co_sent_btn_link');
   if(went.ch==='whatsapp') return i18t('co_sent_btn_wa');
@@ -10472,7 +10482,7 @@ async function openShareModal(c, opts={}){
         /* "Copy the link" copies it: the link channel puts the made link in the reader's hands (Round 3) */
         if(ch==='link'&&r.link){ try{ await navigator.clipboard.writeText(r.link); }catch(_){} }
         /* what the confirmation after Send says (round 11's gaps, second pass) */
-        _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt), held:!!(held||r.heldForTurn) };
+        _shSent={ ch, name, email, msg, purpose:payloadObj.purpose, payload:payloadObj, mailed:!!(r.emailSent||r.alreadySentAt), held:!!(held||r.heldForTurn), turn:!!(r.heldForTurn && !r.emailSent) };
         /* a new link's line is the route's own, word for word, so History holds one line a send (R9-1) */
         await handOver((!reuse && r.trailLine) ? r.trailLine.detail
           : `${reuse?`Published to ${rcptLabel}'s existing link`:`Sent to ${rcptLabel}`}${addr} via ${ch==='link'?'link':ch}${purposeSel==='sign'?' (signing link)':''}${msg?' with a message':''}`);
