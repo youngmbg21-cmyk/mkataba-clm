@@ -7080,7 +7080,7 @@ function exportSignPagesHtml(c, execBlock){
 }
 function exportPDF(c, opts){
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
-  if (!(opts && (opts._rgOk || opts.record)) && typeof readGateOn === 'function' && readGateOn()){ readGateAsk(c).then(ok => { if (ok) exportPDF(c, Object.assign({}, opts || {}, { _rgOk: true })); }); return; }
+  if (!(opts && (opts._rgOk || opts.record)) && typeof readGateOn === 'function' && readGateOn(c)){ readGateAsk(c).then(ok => { if (ok) exportPDF(c, Object.assign({}, opts || {}, { _rgOk: true })); }); return; }
   const record = !!(opts && opts.record);
   let bodyHtml;
   if(isUpload(c) && !printIsHatiExecuted(c)){

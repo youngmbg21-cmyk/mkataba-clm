@@ -9,20 +9,24 @@
    ============================================================ */
 const READ_GATE_KEEP_MS = 60 * 1000;
 const _rgState = new Map();   // cid → { at, st }
-const readGateOn = () => !!(typeof state !== 'undefined' && state && state.readGate);
+/* ONE QUESTION FOR EVERY DOOR (user testing, 3 Dec 2026: "the top Share button was disabled while the Share link at
+   the bottom of the panel worked"): a door holds when the company's read rule is on, OR when this contract's own first
+   read is owed (contractReadOwed, what greys Share) — so no door is shut while the next one opens on the same paper */
+const readGateOn = c => !!(typeof state !== 'undefined' && state && state.readGate) || (c ? readGateOwed(c) : false);
 function readGateForget(cid){ if (cid == null) _rgState.clear(); else _rgState.delete(String(cid)); }
 async function readGateState(c, o){
-  if (!c || !readGateOn() || !(typeof API_MODE === 'function' && API_MODE())) return { state: 'ok', gate: false };
-  const k = String(c.id), had = _rgState.get(k);
+  const any = !!(o && o.any);
+  if (!c || !(readGateOn() || any) || !(typeof API_MODE === 'function' && API_MODE())) return { state: 'ok', gate: false };
+  const k = String(c.id), had = any ? null : _rgState.get(k);
   if (had && !(o && o.fresh) && Date.now() - had.at < READ_GATE_KEEP_MS) return had.st;
   if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ /* the state is asked anyway */ }
   let st = null;
-  try { st = await api('contracts/' + encodeURIComponent(k) + '/read-state', 'GET', null, { quiet: true }); } catch (_){ st = null; }
+  try { st = await api('contracts/' + encodeURIComponent(k) + '/read-state' + (any ? '?any=1' : ''), 'GET', null, { quiet: true }); } catch (_){ st = null; }
   /* NOT KNOWN IS NOT READ (user testing, 2 Dec 2026: "Share is locked, but the More menu still lets you download it as
      PDF or Word"): a Word or PDF file has no server behind it to refuse, so a state HaTi could not ask holds the door
      and says so; Read now asks again */
   if (!st) return { state: 'unknown', gate: true };
-  _rgState.set(k, { at: Date.now(), st });
+  if (!any) _rgState.set(k, { at: Date.now(), st });
   return st;
 }
 const readGateOk = st => !st || !st.gate || st.state === 'ok' || st.state === 'read' || st.state === 'skipped';
@@ -110,7 +114,8 @@ async function readAutoRun(id){
   if (typeof window.readOnceBusy === 'function' && window.readOnceBusy(c)) return false;
   if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){}
   readGateForget(id);
-  const st = await readGateState(c, { fresh: true }).catch(() => null);
+  /* EVERY SAVE, THE GATE ON OR OFF: the read's own state is asked (any), so Jambo keeps up with the words either way */
+  const st = await readGateState(c, { fresh: true, any: true }).catch(() => null);
   if (!st || st.state !== 'stale') return false;
   const text = (st.changed || []).join('\n\n') + (st.fillsChanged ? '\n' + i18t('rg_fills_line') : '');
   if (!text.trim()) return false;

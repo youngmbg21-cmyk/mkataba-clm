@@ -104,8 +104,8 @@ describe('f1364 a new agreement is read first', () => {
     /* and the other doors that would step past the read: the paper line's Share (grey, with why — never the black one),
        the links under Jambo's panel (Fill in, Redline, Share), the one Fill in door, and Jambo's first words on a draft */
     const ig = read('js/views/intelligence.js');
-    assert.match(ig, /const unreadNow=!!\(window\.contractReadOwed&&contractReadOwed\(c\)\);[\s\S]{0,300}\?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="\$\{igEsc\(i18t\('sh_unread'\)\)\}"/, 'Share grey on the paper line');
-    assert.match(read('js/views/contract.js'), /contractReadOwed\(c\)\)\s*\?`<button id="ws-share" class="ui-btn" disabled aria-disabled="true"/, 'and on the older page');
+    assert.match(ig, /const unreadNow=!!\(window\.contractReadOwed&&contractReadOwed\(c\)\);[\s\S]{0,300}\?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" aria-disabled="true" data-rg-held title="\$\{igEsc\(i18t\('sh_unread'\)\)\}"/, 'Share grey on the paper line');
+    assert.match(read('js/views/contract.js'), /contractReadOwed\(c\)\)\s*\?`<button id="ws-share" class="ui-btn" aria-disabled="true" data-rg-held/, 'and on the older page (re-pointed 3 Dec 2026: grey and pressable, its press says why with Read now)');
     assert.match(read('js/copilotacts.js'), /function caChipShut\(c, k\)\{[\s\S]{0,700}CA_ACT_CHIPS\.includes\(k\) && typeof window\.contractReadOwed === 'function' && window\.contractReadOwed\(c\)\) return true;/, 'the contract\'s chips that act step aside');
     assert.match(read('js/components.js'), /if \(d === 'fill' \|\| d === 'redline' \|\| d === 'share'\) try \{[\s\S]{0,260}contractReadOwed\(c\)\) return _jbT/, 'the links line greys them, with why');
     assert.match(read('js/paperdesk.js'), /function pdFillOpen\(id, opts\)\{[\s\S]{0,500}window\.contractReadOwed\(c0\)\)\{\s*if \(typeof toast === 'function'\) toast\(_pdT\('pd2_fill_unread'\), 'warn'\);\s*return false;/, 'Fill in waits');

@@ -136,7 +136,10 @@ describe('f737 (5) every box on Home asks the rule; a pressed place still goes',
     assert.match(fnOf(AI, 'async function aiSubmit('), /if\(go&&window\.caHereRead&&caHereRead\(q\)\) go=null;/, 'and says no place it did not go to');
   });
   test('a pressed place row ("/", ⌘K) is said as "/" says it, so it goes to the page', () => {
-    assert.match(fnOf(CA, 'function caPlaceRun('), /return intelAsk\(caHereRead\(word\) \? '\/' \+ caSlashWord\(k\) : word\);/);
+    /* RE-POINTED 3 Dec 2026 (user testing #18): the row goes to the page through the one mover on every page, the
+       Board too, and is never written into Jambo's conversation */
+    const run = fnOf(CA, 'function caPlaceRun(').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(run, /intelAsk\(/); assert.match(run, /const a = caReadPlace\(word\); if \(!a\) return false;/);
   });
 });
 

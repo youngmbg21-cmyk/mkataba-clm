@@ -415,8 +415,10 @@ function payOverStandard(){
    paperPartiesOf: the parties the paper's own opening names ("between GULIZ LLC (the "Buyer") and SAINT-GOBAIN AS (the
    "Supplier")", or a "BETWEEN:" block of numbered parties), each with the role the paper gives it — read off the words,
    no model; at most four. ourNamesKnown: every name this book already holds as OUR company on a contract (c.party) and
-   the workspace's own — remembered without a new store. sideOfTheirRole: the other party's role as Who pays whom says
-   it ('supplier' = they supply us; 'customer' = they buy from us), '' where the role says neither. */
+   the workspace's own — remembered without a new store. sideOfTheirRole: the other party's role read as Who pays whom
+   says it, in Who pays whom's own words (PAY_WHO: 'customer' = we pay them, 'supplier' = they pay us): they are the
+   Supplier → 'customer', they are the Buyer → 'supplier'; '' where the role says neither. (Fixed 3 Dec 2026: it
+   used to return THEIR side, so answering "which party is us" recorded who pays whom back to front.) */
 const PAPER_ROLE_SUPPLIER = /^(?:supplier|seller|vendor|contractor|service provider|provider|licensor|lessor|landlord|consultant|manufacturer|carrier|distributor's supplier)$/i;
 const PAPER_ROLE_CUSTOMER = /^(?:buyer|purchaser|customer|client|licensee|lessee|tenant|distributor|reseller|employer)$/i;
 function paperPartiesOf(c){
@@ -459,7 +461,7 @@ function ourNamesKnown(){
   try { if (typeof window.FIRST_PARTY === 'string') add(window.FIRST_PARTY); } catch (_){ /* none */ }
   return out;
 }
-const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'supplier' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'customer' : '';
+const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'customer' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'supplier' : '';
 Object.assign(window, {
   PAY_STD_FALLBACK, PAY_BUCKETS, PAY_SIDES,
   payParseDays, payClampDays, payDays, paySide, OUR_SIDE_NDA, ourSideOf, ourSideSame, ourSideWords, payInScope, payLiveBook,

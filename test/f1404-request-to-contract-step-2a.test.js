@@ -43,10 +43,10 @@ describe('f1404 P1 party names fill a template\'s blanks', () => {
     T.tplRecordFromForm(c); assert.equal(c.counterparty, '');
   });
   test('the create passes our name and the asker; the bar and the box say where it came from', () => {
-    assert.match(R('server/server.js'), /tplFormFromRecord\(c, \{ ours: clean\(b\.party\) \|\| clean\(tplOrgValues\(\)\.company_name\), from: fromWho \? 'request:' \+ fromWho : 'form' \}\)/);
+    assert.match(R('server/server.js'), /tplFormFromRecord\(c, \{ ours: clean\(b\.party\) \|\| clean\(orgV\.company_name\), ourAddress: clean\(orgV\.address\), ourReg: clean\(orgV\.registration_number\), from: fromWho \? 'request:' \+ fromWho : 'form', category: t\.category \}\)/);
     assert.match(R('js/views/templatelib.js'), /fromRequestBy: \(typeof window\.intakeHeldBy === 'function' && window\.intakeHeldBy\(\)\) \|\| '',/);
     const PD = R('js/paperdesk.js');
-    assert.match(PD, /const a = tplFormFromRecord\(c, \{ ours, from: 'form' \}\)/);
+    assert.match(PD, /const a = tplFormFromRecord\(c, \{ ours, ourAddress: [^}]*from: 'form', category \}\)/);
     assert.match(PD, /\+ \(from \? ' · ' \+ from : ''\)/);
     assert.match(PD, /\$\{pd2FilledFrom\(c, k\) \? ` title="/);
   });
@@ -59,8 +59,8 @@ describe('f1404 P2 the rest of the sending doors', () => {
     assert.match(S, /if \(act === 'hand' \|\| act === 'send'\) \{ const g = srvReadGate\(req\.params\.id\); if \(g\) return res\.status\(409\)\.json\(g\); \}/);
   });
   test('the browser asks before a round and before the hand-out window', () => {
-    assert.match(R('js/core.js'), /if\(!opts\.silent && typeof readGateOn==='function' && readGateOn\(\) && !\(await readGateAsk\(c\)\)\)\{/);
-    assert.match(R('js/views/handover.js'), /if \(typeof readGateOn === 'function' && readGateOn\(\) && !\(await readGateAsk\(c\)\)\) return;/);
+    assert.match(R('js/core.js'), /if\(!opts\.silent && typeof readGateOn==='function' && readGateOn\(c\) && !\(await readGateAsk\(c\)\)\)\{/);
+    assert.match(R('js/views/handover.js'), /if \(typeof readGateOn === 'function' && readGateOn\(c\) && !\(await readGateAsk\(c\)\)\) return;/);
   });
 });
 

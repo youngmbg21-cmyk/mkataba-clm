@@ -38,7 +38,7 @@ describe('f1413 1 the right paper', () => {
 describe('f1413 2 nothing leaves unread', () => {
   test('a state not known holds the door', () => {
     assert.match(R('js/readgate.js'), /if \(!st\) return \{ state: 'unknown', gate: true \};/);
-    assert.match(R('js/views/contract.js'), /document\.getElementById\('ws-dl-original'\)\?\.addEventListener\('click',async \(\)=>\{\n[^\n]*\n\s*if\(typeof readGateOn==='function'&&readGateOn\(\)&&!\(await readGateAsk\(c\)\)\) return;/);
+    assert.match(R('js/views/contract.js'), /document\.getElementById\('ws-dl-original'\)\?\.addEventListener\('click',async \(\)=>\{\n[^\n]*\n\s*if\(typeof readGateOn==='function'&&readGateOn\(c\)&&!\(await readGateAsk\(c\)\)\) return;/);
   });
 });
 
