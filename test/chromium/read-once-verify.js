@@ -97,12 +97,17 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
       /* RE-POINTED 3 Dec 2026 (seen by this check's own why: the panel held Jambo's first words on the upload, firstReadDue —
          "Speaks first on upload once", as ruled): the read line is the Dossier card's, reached the reader's way, by the
          panel's own "‹ Overview" press (data-pd-talk) when his words stand there */
-      if (await page.evaluate(() => typeof pdTalkShows === 'function' && pdTalkShows() && !!document.querySelector('#ig-dock [data-pd-talk]')))
-        await page.click('#ig-dock [data-pd-talk]').catch(() => {});
+      const talkWas = await page.evaluate(() => ({ glance: !!document.querySelector('#ig-dock #pd-glance'), shows: typeof pdTalkShows === 'function' ? pdTalkShows() : 'n/a',
+        btn: !!document.querySelector('#ig-dock [data-pd-talk]'), key: typeof pdTalkKey === 'function' ? pdTalkKey() : 'n/a' }));
+      if (!talkWas.glance){
+        if (talkWas.btn) await page.click('#ig-dock [data-pd-talk]').catch(() => {});
+        else await page.evaluate(() => { if (typeof pdTalkBack === 'function') pdTalkBack(); });
+        await until(page, () => document.querySelector('#ig-dock #pd-glance') ? true : null, null, 4000);
+      }
       const offer = await until(page, () => { const b = document.querySelector('#ig-dock [data-pd2-read-plan]'); return b && !b.disabled ? true : null; }, null, 6000);
       if (offer) await page.click('#ig-dock [data-pd2-read-plan]');
       const sug = offer ? await until(page, () => { const n = document.querySelectorAll('#ig-dock .pd2-ro-pl').length; return n && document.querySelector('#ig-dock [data-pd2-plan-usesug]') ? n : null; }, null, 6000) : null;
-      check('1d once read, "Read again with a plan" is offered; pressed, the Plan tab offers a suggested plan, with Read with this plan', !!offer && !!sug, offer && sug ? null : { offer: !!offer, sug, tab: await page.evaluate(() => pdTab()),
+      check('1d once read, "Read again with a plan" is offered; pressed, the Plan tab offers a suggested plan, with Read with this plan', !!offer && !!sug, offer && sug ? null : { offer: !!offer, sug, talkWas, tab: await page.evaluate(() => pdTab()),
         /* SAYS WHY (3 Dec 2026): which face the card wears and what its read line holds, so a red names its cause */
         card: await page.evaluate(id => { const c = getContract(id), k = document.querySelector('#ig-dock [data-pd2-card]'), o = {};
           const t = (n, f) => { try { o[n] = f(); } catch (e) { o[n] = 'ERR ' + String(e && e.message || e).slice(0, 80); } };
