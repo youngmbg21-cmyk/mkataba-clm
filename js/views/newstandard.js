@@ -848,6 +848,13 @@ function nsReqLineHtml(st) {
   if (!L.length) return '';
   return `<div class="na-fromreq-row nss-req"><button type="button" id="nss-req-btn" class="na-fromreq-pill" aria-haspopup="dialog" aria-expanded="false">${typeof NA_INBOX_SVG === 'string' ? NA_INBOX_SVG : ''}<span>${nsEsc(i18t('na_from_req_start'))}</span><span class="na-fromreq-n">${L.length}</span>${typeof NA_CARET_SVG === 'string' ? NA_CARET_SVG : ''}</button></div>`;
 }
+/* HOW IT IS WRITTEN (owner, 2 Dec 2026: "add a selection from whole vs clause by clause"): one choice of two grey
+   pills, Whole contract first; the one black button opens the Builder that way (walk true: Jambo writes every section
+   at once; clause: the sections open empty) */
+function nsHowHtml(st) {
+  const E = nsEsc, how = st.how === 'clause' ? 'clause' : 'whole';
+  return `<div class="nss-how"><span class="nss-how-l">${E(i18t('nsl_how_t'))}</span><div class="nsn-mode" role="group" aria-label="${E(i18t('nsl_how_t'))}"><button type="button" data-nss-how="whole" aria-pressed="${how === 'whole'}">${E(i18t('nsl_how_whole'))}</button><button type="button" data-nss-how="clause" aria-pressed="${how === 'clause'}">${E(i18t('nsl_how_clause'))}</button></div><p class="nss-how-s">${E(i18t(how === 'clause' ? 'nsl_how_clause_s' : 'nsl_how_whole_s'))}</p></div>`;
+}
 function nsLgScratch(o = {}) {
   nsStyle(); nsShelfWire();
   const ai = typeof copilotAvailable === 'function' && copilotAvailable();
@@ -857,7 +864,7 @@ function nsLgScratch(o = {}) {
   const req0 = o.req && typeof intakeById === 'function' ? intakeById(String(o.req)) : null;
   if (req0 && typeof intakeBuildStart === 'function') intakeBuildStart(req0.id);
   else if (typeof intakeBuildDone === 'function') intakeBuildDone();
-  const st = { req: req0 ? req0.id : null, said: String(o.said || ''), step: 'say', d: null, list: null, busy: false, name: '', sel: -1, extra: [], nb: [], nbPick: false, nbShelf: 'company', nbErr: '', nbQ: '' };
+  const st = { req: req0 ? req0.id : null, how: 'whole', said: String(o.said || ''), step: 'say', d: null, list: null, busy: false, name: '', sel: -1, extra: [], nb: [], nbPick: false, nbShelf: 'company', nbErr: '', nbQ: '' };
   _nsShelf = { st, kept: () => (st.list || []).filter(x => x.on).length };
   const SRC = { lib: 'tb_src_lib', std: 'tb_src_std', ai: 'tb_src_ai', nb: 'tb_src_nb' };
   const nameOf = () => st.name || nsNameFromSentence(st.said) || '';
@@ -883,10 +890,11 @@ function nsLgScratch(o = {}) {
       const n = kept();
       return `<label class="nss-fld"><span>${nsEsc(i18t('ns_what_for'))}</span><textarea id="nss-say" rows="3" maxlength="${NS_SAY_MAX}">${nsEsc(st.said)}</textarea></label>
         ${nsKeepTableHtml(st)}
-        <div class="nss-foot"><button type="button" class="ui-btn" data-nsl-back>${nsEsc(i18t('act_back'))}</button><button type="button" class="ui-btn" data-nss-again>${nsEsc(i18t('tb_pb_start_again'))}</button><span class="sp"></span><button type="button" class="ui-btn" data-nss-mine>${nsEsc(i18t('tb_walk_mine'))}</button>
-        <button type="button" class="ui-btn ui-btn-primary" data-nss-open${n ? '' : ' disabled'}>${nsEsc(i18tn('nsl_open_n', n, { n }))}</button></div>`;
+        ${nsHowHtml(st)}
+        <div class="nss-foot"><button type="button" class="ui-btn" data-nsl-back>${nsEsc(i18t('act_back'))}</button><button type="button" class="ui-btn" data-nss-again>${nsEsc(i18t('tb_pb_start_again'))}</button><span class="sp"></span>
+        <button type="button" class="ui-btn ui-btn-primary" data-nss-open${n ? '' : ' disabled'}>${nsEsc(i18tn(st.how === 'clause' ? 'nsl_open_clause_n' : 'nsl_open_n', n, { n }))}</button></div>`;
     }
-    return `${nsReqLineHtml(st)}<label class="nss-fld"><span>${nsEsc(i18t('ns_what_for'))}</span><textarea id="nss-say" rows="5" maxlength="${NS_SAY_MAX}" placeholder="${nsEsc(i18t('ns_what_for_ph'))}">${nsEsc(st.said)}</textarea></label>
+    return `<label class="nss-fld"><span>${nsEsc(i18t('ns_what_for'))}</span><textarea id="nss-say" rows="5" maxlength="${NS_SAY_MAX}" placeholder="${nsEsc(i18t('ns_what_for_ph'))}">${nsEsc(st.said)}</textarea></label>
       <div class="nss-ex">${nsEsc(i18t('nsl_try'))} <button type="button" class="nsl-or" data-nss-ex="1">${nsEsc(i18t('nsl_ex1_t'))}</button><button type="button" class="nsl-or" data-nss-ex="2">${nsEsc(i18t('nsl_ex2_t'))}</button><button type="button" class="nsl-or" data-nss-ex="3">${nsEsc(i18t('nsl_ex3_t'))}</button></div>
       ${nsnHtml(st)}
       <div class="nss-foot"><button type="button" class="ui-btn" data-nsl-back>${nsEsc(i18t('act_back'))}</button><span class="sp"></span><button type="button" class="ui-btn ui-btn-primary" data-nss-go${ai ? '' : ` title="${nsEsc(i18t('tb_pb_nokey'))}"`}>${nsEsc(ai ? i18t('ns_propose') : i18t('ns_open_builder'))}</button></div>`;
@@ -896,7 +904,7 @@ function nsLgScratch(o = {}) {
     : i18t('nsl_new_sub');
   const paint = () => {
     const tl = document.getElementById('nss-tl'), top = tl ? tl.scrollTop : 0;
-    nsMount(`<div class="nsl">${nsLgHead(i18t('ns_scratch'), sub())}<div class="nss-two"><div class="nss-l">${leftHtml()}<div class="nsl-say" data-nsl-say></div></div><div class="nss-r">${paperHtml()}</div></div></div>`);
+    nsMount(`<div class="nsl">${nsReqLineHtml(st)}${nsLgHead(i18t('ns_scratch'), sub())}<div class="nss-two"><div class="nss-l">${leftHtml()}<div class="nsl-say" data-nsl-say></div></div><div class="nss-r">${paperHtml()}</div></div></div>`);
     const t2 = document.getElementById('nss-tl');
     if (t2) { t2.scrollTop = top; const end = () => t2.classList.toggle('is-end', t2.scrollTop + t2.clientHeight >= t2.scrollHeight - 2); end(); t2.addEventListener('scroll', end); }
     nsShelfDock();
@@ -964,8 +972,8 @@ function nsLgScratch(o = {}) {
       const g = t.closest('[data-nss-go]'); if (g) { propose(g); return; }
       if (t.closest('[data-nss-again]')) { st.step = 'say'; st.list = null; st.d = null; st.name = ''; st.sel = -1; st.extra = []; paint(); return; }
       const pk = t.closest('[data-nss-pick]'); if (pk) { const i = Number(pk.getAttribute('data-nss-pick')); st.sel = st.sel === i ? -1 : i; paint(); return; }
-      const m = t.closest('[data-nss-mine]'); if (m) { open(m, false); return; }
-      const op = t.closest('[data-nss-open]'); if (op) { if (!kept()) { nsLgSay(nsLgHost(), i18t('tb_pb_none_ticked'), true); return; } open(op, true); }
+      const hw = t.closest('[data-nss-how]'); if (hw) { st.how = hw.getAttribute('data-nss-how') === 'clause' ? 'clause' : 'whole'; paint(); return; }
+      const op = t.closest('[data-nss-open]'); if (op) { if (!kept()) { nsLgSay(nsLgHost(), i18t('tb_pb_none_ticked'), true); return; } open(op, st.how !== 'clause'); }
     },
     input: e => {
       if (e.target && e.target.id === 'nsn-q') { st.nbQ = e.target.value || ''; const pb = document.getElementById('nsn-pbody'); if (pb) pb.innerHTML = nsnPickRowsHtml(st); return; }
@@ -1027,7 +1035,7 @@ function nsShelfPanelHtml() {
       <div class="nsj-lg">${parts.map(k => `<span><i class="nss-kd is-${k}"></i>${E(i18t('nsj_n_' + k, { n: n(k) }))}</span>`).join('')}</div></div>
     ${nsnPanelHtml(st)}
     <div><p class="nsj-cap">${E(i18t('nsj_std_h', { hit, all: rows.length }))}</p><div class="nsj-std">${stdHtml}</div></div>
-    <div><p class="nsj-cap">${E(i18t('nsj_then_h'))}</p><p class="nsj-t is-quiet">${E(i18t('nsj_then', { k: _nsShelf.kept() }))}</p></div></div>`;
+    <div><p class="nsj-cap">${E(i18t('nsj_then_h'))}</p><p class="nsj-t is-quiet">${E(i18t(st.how === 'clause' ? 'nsj_then' : 'nsj_then_whole', { k: _nsShelf.kept() }))}</p></div></div>`;
 }
 /* WHAT EACH LINKED DOCUMENT GAVE (the server's count, d.notebook): a document Jambo drew nothing from is said, a cut one
    too, and one the reader may no longer see is counted — never a silent drop */
@@ -1156,7 +1164,7 @@ function nsOpenTheirs() {
   paint();
 }
 
-Object.assign(window, { nsReqLineHtml, nsSayUp, nsnHtml, nsnBody, nsnFromSay, NSN_MAX, nsKeepTableHtml, nsMisfitRoles, NS_ROLES, NS_STARTS, NS_TABS, NS_SAY_MAX, NS_GATED, openNewStandard, nsGo, nsOpenScratch, nsOpenTemplate, nsOpenContract,
+Object.assign(window, { nsReqLineHtml, nsHowHtml, nsSayUp, nsnHtml, nsnBody, nsnFromSay, NSN_MAX, nsKeepTableHtml, nsMisfitRoles, NS_ROLES, NS_STARTS, NS_TABS, NS_SAY_MAX, NS_GATED, openNewStandard, nsGo, nsOpenScratch, nsOpenTemplate, nsOpenContract,
   nsMount, nsHostSet, nsHostBack, nsHostOn, nsTplMake, nsCtrMake,
   nsShelfPanelHtml, nsShelfUp,
   nsLgOn, nsLgInitials, nsLgRowHtml, nsLgFirstLine, nsLgMatches, nsLgTemplate, nsLgContract, nsLgScratch, nsOpenTheirs, nsTheirParty,

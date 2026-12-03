@@ -399,19 +399,25 @@ function tbCoverageOf(list, key) {
     rows.push({ category: p.category, note: p.note || '', escalate: !!p.escalate,
                 state: hit ? 'hit' : 'open', where: hit ? hit.s : null, at: hit ? hit.at : -1 });
   });
+  /* ONE ROW A TOPIC (user testing, 2 Dec 2026: "Liability cap" listed twice beside From nothing's contents): a range
+     named like a position already listed takes that row's place only when it read a figure off the wording (its
+     check is the stricter one); otherwise the position's row stands and the range adds nothing */
+  const same = x => String(x || '').trim().toLowerCase();
+  const put = (row, read) => { const i = rows.findIndex(x => same(x.category) === same(row.category));
+    if (i < 0) rows.push(row); else if (read) rows[i] = row; };
   (R.ranges || []).forEach(r => {
     const t = (window.CLAUSE_KINDS || []).find(k => k.category === r.label
       || (r.key === 'paymentDays' && k.key === 'payment')
       || (r.key === 'liabilityMonths' && k.key === 'liability'));
     const hit = t ? find(t.category) : null;
-    if (!hit) { rows.push({ category: r.label, rkey: r.key, note: r.note || '', escalate: !!r.escalate, state: 'open', where: null, at: -1 }); return; }
+    if (!hit) { put({ category: r.label, rkey: r.key, note: r.note || '', escalate: !!r.escalate, state: 'open', where: null, at: -1 }, false); return; }
     const m = (typeof window.pbRangeRead === 'function') ? pbRangeRead(r.key, hit.text) : null;
-    if (!m) { rows.push({ category: r.label, rkey: r.key, note: r.note || '', escalate: !!r.escalate, state: 'hit', where: hit.s, at: hit.at }); return; }
+    if (!m) { put({ category: r.label, rkey: r.key, note: r.note || '', escalate: !!r.escalate, state: 'hit', where: hit.s, at: hit.at }, false); return; }
     const n = Number(m[1]);
     const ok = r.op === '<=' ? n <= r.value : n >= r.value;
-    rows.push({ category: r.label, rkey: r.key, note: r.note || '', escalate: !!r.escalate,
+    put({ category: r.label, rkey: r.key, note: r.note || '', escalate: !!r.escalate,
                 state: ok ? 'hit' : 'dev', where: hit.s, at: hit.at, figure: n, want: r.value, op: r.op,
-                unit: r.key === 'paymentDays' ? 'days' : r.key === 'liabilityMonths' ? 'months' : '' });
+                unit: r.key === 'paymentDays' ? 'days' : r.key === 'liabilityMonths' ? 'months' : '' }, true);
   });
   const covered = rows.filter(x => x.state !== 'open').length;
   return { label: R.label || '', rows, covered, total: rows.length,
