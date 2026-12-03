@@ -88,7 +88,7 @@ const DOC = ['SUPPLY AGREEMENT', '', 'Article 1 Term', '', 'This Agreement runs 
        choice, "Their view" (igTheirsOn); the switch is still read whole, in
        order, with Clean at rest */
     ok('1a the strip offers Clean | Redline · 2 | Their view, Clean at rest', sw.join('|') === 'Clean*|Redline · 2|Their view', JSON.stringify(sw));
-    const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
+    const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [role="tab"][data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
     ok('1a2 no Deal and no History tab', !tabs.includes('deal') && !tabs.includes('hist'), JSON.stringify(tabs));
     await page.evaluate(() => igWalk(['MK-DP1'], 0, { tab: 'deal' }));
     await page.waitForFunction(() => !!document.querySelector('#ig-paper .ig-redpaper:not(.is-clean)'), null, { timeout: 8000 }).catch(() => {});

@@ -406,9 +406,11 @@ const deal = (id, name) => ({ id, contractNo: id, name, counterparty: 'Juno Limi
     /* 8 THE OVERVIEW TAB IS GONE from Home's panel (owner, 13 Oct 2026); an old
        door onto it lands on Jambo */
     const tabs = await page.evaluate(() => { pdOpenOnHome('MK-S1', 'facts');
-      return new Promise(r => setTimeout(() => r({ tabs: [...document.querySelectorAll('#ig-dock [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')), on: pdTab() }), 900)); });
+      return new Promise(r => setTimeout(() => r({ tabs: [...document.querySelectorAll('#ig-dock [role="tab"][data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')), on: pdTab() }), 900)); });
     /* RE-POINTED 21 Oct 2026 (owner picked "The Dossier", 20 Oct 2026: the Menu tab folded into the Dossier) */
     /* RE-POINTED 23 Oct 2026 (Spine): the row is Dossier · Clauses · Redlines */
+    /* RE-POINTED 3 Dec 2026: the TAB ROW only (role="tab") — once the contract counts as read, "What Jambo found"'s own
+       "See all ›" link opens the Clauses tab with the same data-pd-tab, and it is a link, not a tab */
     ok('8 Home\'s panel has no Overview tab, and its old door lands on the Dossier', tabs.tabs.join(',') === 'copilot,doc,red' && tabs.on === 'copilot', JSON.stringify(tabs));
     /* 10 THE READING FOLLOWS THE READER (owner, 15 Oct 2026: "Make the deep
        dive answer in the reader's language"): the reading made in English (the

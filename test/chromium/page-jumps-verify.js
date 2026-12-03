@@ -99,7 +99,7 @@ try { new PerformanceObserver(l => { for (const e of l.getEntries()) { if (e.had
       }
 
       /* C — the panel's tabs */
-      const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
+      const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [role="tab"][data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
       let worst = 0, extra = 0;
       for (const t of [...tabs.slice(1), tabs[0]]){
         const r = await page.evaluate(k => window.__pjWatch(() => document.querySelector(`#ig-dock [data-pd-tab="${k}"]`).click(), 450), t);
