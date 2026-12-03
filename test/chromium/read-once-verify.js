@@ -97,7 +97,15 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
       const offer = await until(page, () => { const b = document.querySelector('#ig-dock [data-pd2-read-plan]'); return b && !b.disabled ? true : null; }, null, 6000);
       if (offer) await page.click('#ig-dock [data-pd2-read-plan]');
       const sug = offer ? await until(page, () => { const n = document.querySelectorAll('#ig-dock .pd2-ro-pl').length; return n && document.querySelector('#ig-dock [data-pd2-plan-usesug]') ? n : null; }, null, 6000) : null;
-      check('1d once read, "Read again with a plan" is offered; pressed, the Plan tab offers a suggested plan, with Read with this plan', !!offer && !!sug, { offer: !!offer, sug, tab: await page.evaluate(() => pdTab()) });
+      check('1d once read, "Read again with a plan" is offered; pressed, the Plan tab offers a suggested plan, with Read with this plan', !!offer && !!sug, offer && sug ? null : { offer: !!offer, sug, tab: await page.evaluate(() => pdTab()),
+        /* SAYS WHY (3 Dec 2026): which face the card wears and what its read line holds, so a red names its cause */
+        card: await page.evaluate(id => { const c = getContract(id), k = document.querySelector('#ig-dock [data-pd2-card]'), o = {};
+          const t = (n, f) => { try { o[n] = f(); } catch (e) { o[n] = 'ERR ' + String(e && e.message || e).slice(0, 80); } };
+          t('cls', () => k ? k.className : null); t('head', () => k ? (k.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160) : null);
+          t('links', () => k ? [...k.querySelectorAll('button')].map(b => (b.textContent || '').trim() + (b.disabled ? ' (off)' : '')) : null);
+          t('again', () => [...document.querySelectorAll('[data-pd2-read-again],[data-pd2-read-plan]')].map(b => (b.closest('[id]') || {}).id + (b.disabled ? ' off' : '')));
+          t('read', () => dossierRead(c).read); t('busy', () => readOnceBusy(c)); t('may', () => mayActOn(c)); t('planMay', () => pd2PlanMay(c));
+          t('bd', () => !!(c.breakdown && c.breakdown.ok)); t('focus', () => dossierFocusOf(dossierOf(c))); return o; }, A.id) });
       if (sug){
         await page.click('#ig-dock [data-pd2-plan-usesug]');
         const R = await until(page, () => document.querySelector('#ig-dock .pd2-plan.is-reading') ? true : null, null, 4000);
