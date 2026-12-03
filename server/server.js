@@ -4034,6 +4034,8 @@ const AI_FEATURE_LABEL = {
      omission records above: recordAiCall files an unknown feature under
      'other', and this is one an admin will look for by name. */
   draft: 'Draft from a sentence',
+  /* The facts of a new paper made From nothing, read from their words (3 Dec 2026). Named on arrival (f128). */
+  scratch: 'The facts, read from their words',
   /* Check a contract against a Notebook document (Jambo's /check command). Named on arrival, for the reason conversion's
      omission records above: an unnamed feature lands in the Other bucket (f128). */
   check: 'Check against the Notebook',
@@ -10513,12 +10515,8 @@ const DRAFT_EMAIL_KEY = 'cpemail';
    A box that names a period (a monthly charge, a yearly fee) takes only an amount its source words state for that SAME
    period. The words are the answer's own quote, else the whole of what they typed; where they name another period and
    not this one, the answer is dropped — the box stays empty for a person, and the words are said as not applied. */
-const AMOUNT_PERIODS = [['day', /\b(?:daily|per\s+day|a\s+day|each\s+day|per\s+diem|dagligen|per\s+dag|om\s+dagen)\b/i],
-  ['week', /\b(?:weekly|per\s+week|a\s+week|each\s+week|veckovis|per\s+vecka|i\s+veckan)\b/i],
-  ['month', /\b(?:monthly|per\s+month|a\s+month|each\s+month|per\s+mo|\/\s*mo(?:nth)?|månadsvis|per\s+månad|i\s+månaden|månatlig\w*|månadsavgift|månadshyra)\b/i],
-  ['quarter', /\b(?:quarterly|per\s+quarter|a\s+quarter|each\s+quarter|kvartalsvis|per\s+kvartal)\b/i],
-  ['year', /\b(?:yearly|annual(?:ly)?|per\s+(?:year|annum)|a\s+year|each\s+year|p\.?\s?a\.?|\/\s*y(?:ea)?r|årlig\w*|per\s+år|om\s+året|årsavgift|årshyra)\b/i]];
-function amountPeriodsOf(words) { const t = String(words || ''); return AMOUNT_PERIODS.filter(([, re]) => re.test(t)).map(([k]) => k); }
+/* ONE LIST, BOTH HOSTS (3 Dec 2026): the periods live in js/scratch.js now, the season added */
+const { amountPeriodsOf } = require('../js/scratch.js');
 function amountPeriodClash(asks, source) {
   const box = amountPeriodsOf(asks); if (box.length !== 1) return false;
   const src = amountPeriodsOf(source); return src.length > 0 && !src.includes(box[0]);
@@ -10660,6 +10658,78 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
     res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
+
+/* ---------- THE FACTS, READ FROM THEIR WORDS (owner, 3 Dec 2026; the flow as the owner re-drew it the same day) ----------
+   A new paper made "From nothing" (Create a template) opens THE FACTS — one page holding every fact of the deal — before
+   Jambo proposes the sections. do:'facts' reads them out of their sentence, EACH WITH THE WORDS IT WAS READ FROM: a quote
+   that is not their words is dropped, and the fact with it where the fact needs words (nothing guessed). Reading writes
+   nothing; it asks only that they are an editor (the Create a template tab itself asks the "may write new paper" grant). */
+const SX = require('../js/scratch.js');
+const SCRATCH_SENTENCE_MAX = 2000;
+const sxStr = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+/* their words, as typed, or nothing */
+const sxQuote = (said, q) => { const t = sxStr(q, 240); if (!t) return ''; const at = said.toLowerCase().indexOf(t.toLowerCase()); return at >= 0 ? said.slice(at, at + t.length) : ''; };
+/* only who may write new paper has the facts read: the pop-up stands only on the way to a new template (paperMaker) */
+app.post('/api/ai/scratch', auth, paperMaker, rlAiLight, aiFeature('scratch'), aiBudgetGuard, capAiInput, async (req, res) => {
+  const key = aiKey();
+  if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
+  const b = req.body || {};
+  const ask = String(b.do || '');
+  if (ask !== 'facts') return res.status(400).json({ error: 'do must be facts' });
+  const said = sxStr(b.sentence, SCRATCH_SENTENCE_MAX);
+  const call = async (tool, prompt, tier, maxTokens) => {
+    const resp = await anthropicMessages(key, tier, { max_tokens: maxTokens, tools: [tool], tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content: prompt }] }, { feature: 'scratch', who: aiWho(req) });
+    if (!resp.ok) return { err: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), resp };
+    const block = ((resp.data || {}).content || []).find(x => x.type === 'tool_use');
+    const cut = (resp.data || {}).stop_reason === 'max_tokens';
+    return { out: block ? (block.input || {}) : null, cut, resp };
+  };
+  try {
+    if (ask === 'facts') {
+      if (!said) return res.status(400).json({ error: 'sentence is required' });
+      const S = { type: 'object', properties: { value: { type: 'string' }, quote: { type: 'string', description: 'Their exact words this was read from, character for character.' } }, required: ['value', 'quote'] };
+      const tool = { name: 'read_deal_facts', description: 'Read the facts of the deal they described, each with the exact words it was read from. Leave out what they did not say.',
+        input_schema: { type: 'object', properties: {
+          title: { ...S, description: 'The kind of agreement as a document title, e.g. "Snow Clearing Services Agreement". The quote is the words that name it.' },
+          counterparty: { ...S, description: 'The other company\'s name, exactly as written.' },
+          sites: { ...S, description: 'The sites, plants or places the work is done at.' },
+          start: { ...S, description: 'The start day as yyyy-mm-dd, ONLY when they gave a day with its year, or one that plainly follows.' },
+          end: { ...S, description: 'The end day as yyyy-mm-dd, only when said or plainly following.' },
+          season: { ...S, description: 'A window that repeats each year ("1 Nov–31 Mar"), in their words.' },
+          term: { type: 'object', properties: { n: { type: 'number' }, unit: { type: 'string', enum: ['day', 'week', 'month', 'quarter', 'season', 'year'] }, quote: { type: 'string' } }, required: ['n', 'unit', 'quote'], description: 'How long the agreement runs, counted: "3 seasons" = n 3, unit season.' },
+          value: { type: 'object', properties: { amount: { type: 'number', description: 'Digits only, the amount as written.' }, currency: { type: 'string', description: 'ISO code, e.g. SEK.' }, period: { type: 'string', enum: ['', 'day', 'week', 'month', 'quarter', 'season', 'year', 'total'], description: 'The period the amount is said FOR. Empty when not said — never guess.' }, quote: { type: 'string' } }, required: ['amount', 'period', 'quote'] },
+          payment: { ...S, description: 'The payment terms, e.g. "30 days from invoice".' },
+          service: { ...S, description: 'Service levels or response times.' },
+          insurance: { ...S, description: 'What they said about insurance, and who carries it.' },
+          liability: { ...S, description: 'What they said about liability or damage, and who pays.' },
+        } } };
+      const prompt = `${AI_GOVERNANCE_RULE}\n\nSomebody is starting a new contract from nothing. What they typed:\n"""\n${said}\n"""\n\nRead the facts of the deal with the read_deal_facts tool. ONLY what they said or what plainly follows; leave a fact out rather than guess. Every quote is copied character for character from what they typed.\n- ${AI_PERIOD_RULE}`;
+      const r = await call(tool, prompt, 'fast', 1200);
+      if (r.err) return res.status(502).json({ error: r.err, kind: 'provider' });
+      if (!r.out) return res.status(502).json({ error: 'Jambo returned no structured result' });
+      const o = r.out, facts = {};
+      for (const k of ['title', 'counterparty', 'sites', 'start', 'end', 'season', 'payment', 'service', 'insurance', 'liability']) {
+        const x = o[k]; if (!x || typeof x !== 'object') continue;
+        const v = sxStr(x.value, 300), q = sxQuote(said, x.quote);
+        if (!v || !q) continue;   // a fact whose words are not theirs is not shown as read
+        if ((k === 'start' || k === 'end') && !/^\d{4}-\d{2}-\d{2}$/.test(v)) continue;
+        facts[k] = { v, q };
+      }
+      if (o.term && Number(o.term.n) > 0) { const q = sxQuote(said, o.term.quote); if (q) facts.term = { n: Math.round(Number(o.term.n)), unit: String(o.term.unit || ''), q }; }
+      if (o.value && Number(o.value.amount) > 0) {
+        const q = sxQuote(said, o.value.quote);
+        /* the amount must be one written in the quote, every digit (scratchNum), and its period one the quote says */
+        const nums = q ? (q.match(SX_NUMS_RE) || []).map(SX.scratchNum) : [];
+        const amt = Number(o.value.amount);
+        const per = String(o.value.period || '');
+        const perOk = !per || (per === 'total' ? SX.SCRATCH_TOTAL_RE.test(q) : SX.amountPeriodsOf(q).includes(per));
+        if (q && nums.some(n => n === amt || n * 1000 === amt || n * 1e6 === amt)) facts.value = { amount: amt, cur: sxStr(o.value.currency, 6).toUpperCase(), period: perOk ? per : '', q };
+      }
+      return res.json({ facts, ...aiNotice(req, r.resp) });
+    }
+  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+});
+const SX_NUMS_RE = /\d{1,3}(?:(?:,|\.|\s| | )\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)/g;
 
 /* ---------- Copilot: fill this contract's open blanks (17 Sep 2026) ---------
    Young: *"When it lands in overview the open fields have to be pre-filled by
@@ -16767,7 +16837,7 @@ const AI_PRESS_MAX = 3, AI_PRESS_LABEL_MAX = 40, AI_NEXT_MAX_CHARS = 90;
 const AI_DOORS_SCHEMA = { type: 'array', description: 'OPTIONAL — up to 3 places this answer is acted on, most likely wanted first (AI_PRESSES_RULE). Each: label (2-5 words, a verb first, e.g. "Fill in MK-101", "Open the 3 contracts") and the place, exactly as goto names one (task, door, spot).',
   items: { type: 'object', properties: { label: { type: 'string' }, ...AI_GOTO_SCHEMA.properties }, required: ['label'] } };
 const AI_NEXT_SCHEMA = { type: 'array', description: 'OPTIONAL — up to 3 short follow-up questions the person is likely to ask next, in their own words (3-8 words each), each one you could answer.', items: { type: 'string' } };
-const AI_PRESSES_RULE = 'A SHORT ANSWER, THEN THE PRESSES: answer in at most three short sentences, the answer itself first; more only when they ask for detail. Then, in deliver_answer\'s doors, give up to three places where the answer is acted on — the most likely one first — each a short label that starts with a verb ("Fill in MK-101", "Open the 3 contracts", "Open Jordan\'s streams") and the place exactly as goto names one. A door only goes somewhere; it never sends, signs, approves or saves. Where a company rule stops the person, the rule\'s own door (ruleDoor) is the way, never a door around it. Then, in next, up to three short follow-up questions they are likely to ask. Leave both out when nothing fits.';
+const AI_PRESSES_RULE = 'A SHORT ANSWER, THEN THE PRESSES: answer in at most three short sentences, the answer itself first; more only when they ask for detail. Then, in deliver_answer\'s doors, give up to three places where the answer is acted on — the most likely one first — each a short label that starts with a verb ("Fill in MK-101", "Open the 3 contracts", "Open Jordan\'s streams") and the place exactly as goto names one. A door only goes somewhere; it never sends, signs, approves or saves. Where a company rule stops the person, the rule\'s own door (ruleDoor) is the way, never a door around it. Then, in next, up to three short follow-up questions they are likely to ask — a question, never an offer to create, file or save something (HaTi makes a contract only through its own buttons). Leave both out when nothing fits.';
 function aiPressesOf(inp, cx) {
   const cut = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f<>{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
   const doors = [];
@@ -16777,10 +16847,13 @@ function aiPressesOf(inp, cx) {
     if (g && !doors.some(x => x.label.toLowerCase() === label.toLowerCase())) doors.push(Object.assign({ label }, g));
   }
   const next = [];
+  let offered = false;   // an offer to create or save was dropped (part J): the browser puts the real door in its place
   for (const q of (Array.isArray(inp && inp.next) ? inp.next : [])) {
-    const t = cut(q, AI_NEXT_MAX_CHARS); if (t && next.length < AI_PRESS_MAX && !next.some(x => x.toLowerCase() === t.toLowerCase())) next.push(t);
+    const t = cut(q, AI_NEXT_MAX_CHARS);
+    if (t && SX.scratchOfferChip(t)) { offered = true; continue; }
+    if (t && next.length < AI_PRESS_MAX && !next.some(x => x.toLowerCase() === t.toLowerCase())) next.push(t);
   }
-  return { doors, next };
+  return { doors, next, offered };
 }
 const COPILOT_TOOLS_GOTO = COPILOT_TOOLS.map(t => t.name !== 'deliver_answer' ? t
   : { ...t, input_schema: { ...t.input_schema, properties: { ...t.input_schema.properties, goto: AI_GOTO_SCHEMA, doors: AI_DOORS_SCHEMA, next: AI_NEXT_SCHEMA } } });
@@ -17681,7 +17754,7 @@ function normalizeDeliver(input, cx) {
      cut is said (hbBoardTakes, hb_act_cap) */
   const board = graphBoardActionsClean(inp.board);
   const presses = aiPressesOf(inp, cx);
-  return { answer, citations, compare, quoteDrops, wholeBook, ruleDoor, goto, ...(presses.doors.length ? { doors: presses.doors } : {}), ...(presses.next.length ? { next: presses.next } : {}), ...(inp.teach === true ? { teach: true } : {}), ...(note ? { note } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(board ? { board, boardTotal: inp.board.length } : {}), ...(Array.isArray(inp.page) ? { pageAsked: inp.page } : {}) };
+  return { answer, citations, compare, quoteDrops, wholeBook, ruleDoor, goto, ...(presses.doors.length ? { doors: presses.doors } : {}), ...(presses.next.length ? { next: presses.next } : {}), ...(presses.offered ? { offered: true } : {}), ...(inp.teach === true ? { teach: true } : {}), ...(note ? { note } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(board ? { board, boardTotal: inp.board.length } : {}), ...(Array.isArray(inp.page) ? { pageAsked: inp.page } : {}) };
 }
 
 /* A TURN THAT READ SOMEONE'S PRIVATE WORDS (owner, 30 Nov 2026, survey item 8): a note of their own (my_items) or a
@@ -17864,7 +17937,7 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
     nbCitedRecord(cx, final.answer); copilotNotebookButton(cx, final);
     logCopilotTurn(req, { question, answer: final.answer, citedIds: cardIds, toolsUsed,
       quoteDrops: final.quoteDrops || 0, model: usedModel, steps });
-    res.json({ ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.doors ? { doors: final.doors } : {}), ...(final.next ? { next: final.next } : {}), ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
+    res.json({ ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.doors ? { doors: final.doors } : {}), ...(final.next ? { next: final.next } : {}), ...(final.offered ? { offered: true } : {}), ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
   } catch (e) {
     logCopilotTurn(req, { question, answer: 'Jambo request failed: ' + e.message, toolsUsed, model: usedModel, steps });
     res.status(502).json({ error: 'Jambo request failed: ' + e.message });
@@ -18246,7 +18319,7 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
     nbCitedRecord(cx, final.answer); copilotNotebookButton(cx, final);
     logCopilotTurn(req, { question, answer: final.answer, citedIds: cardIds, toolsUsed,
       quoteDrops: final.quoteDrops || 0, model: usedModel, steps });
-    send('final', { ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.doors ? { doors: final.doors } : {}), ...(final.next ? { next: final.next } : {}), ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
+    send('final', { ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.doors ? { doors: final.doors } : {}), ...(final.next ? { next: final.next } : {}), ...(final.offered ? { offered: true } : {}), ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
     res.end();
   } catch (e) {
     if (clientGone || e.name === 'AbortError') {

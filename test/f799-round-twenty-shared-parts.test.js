@@ -94,7 +94,8 @@ describe('f799 (4) the lane\'s mark, and the landing', () => {
   test('4b Start the draft lands on the paper it chose (landOn), and only when it chose one', () => {
     /* RE-POINTED 2 Dec 2026 (f1400 #6): it chooses a paper only where the ask names one (fit.strong), and only then lands */
     const d = strip(decl(IK, 'intakeDraft'));
-    assert.match(d, /if\(!fit\|\|!fit\.strong\) return intakeNoFitAsk\(r, asked, \{ facts, prefill \}\);/);
+    /* RE-POINTED 3 Dec 2026 (A contract from nothing): nothing fits → the facts card first, the three ways as before without it */
+    assert.match(d, /if\(!fit\|\|!fit\.strong\)\{\s*if\(typeof window\.scratchSheetOpen==='function'\) return window\.scratchSheetOpen\(\{ asked, why:'nofit', fromRequest:r\.id, req:r, prefill \}\);\s*return intakeNoFitAsk\(r, asked, \{ facts, prefill \}\);/);
     assert.match(d, /if\(typeof landOn==='function'\) landOn\('#na-root \.na-pick\.on', \{ block:'nearest' \}\);/);
     assert.ok(d.indexOf('intakeNoFitAsk(r, asked)') < d.indexOf("landOn('#na-root .na-pick.on'"), 'lands only after a paper was chosen');
   });

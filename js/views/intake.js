@@ -703,12 +703,19 @@ async function intakeDraft(id, over){
      the one free reader (draftWordsRead) over its title and words, the request's own answers winning where both speak */
   const asked=intakeAskedOf(r);
   const facts=(typeof draftWordsRead==='function')?draftWordsRead(asked):[];
-  const prefill=Object.assign({}, (typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{},
+  /* the facts checked in the From nothing pop-up (over.prefill, owner 3 Dec 2026) win over the free reading */
+  const prefill=Object.assign({}, (typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{}, (over&&over.prefill)||{},
     (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{});
   /* NOTHING FITS, NOTHING IS PICKED (user testing, 2 Dec 2026: a pallet pooling request became a property lease): only a
      paper the ask names itself (fit.strong) is chosen; otherwise the three ways to new paper we already have, the
      request's words carried into each (owner's pick, "Existing ways in") */
-  if(!fit||!fit.strong) return intakeNoFitAsk(r, asked, { facts, prefill });
+  /* NO PAPER OF OURS FITS → A TEMPLATE FROM NOTHING (owner, 3 Dec 2026): New agreement › Create a template › From
+     nothing opens with the request's words in "What is it for?" and the request linked; its Builder drafts for it once
+     published. Where that page is not on this stage, the three ways to new paper are asked as before. */
+  if(!fit||!fit.strong){
+    if(typeof window.scratchSheetOpen==='function') return window.scratchSheetOpen({ asked, why:'nofit', fromRequest:r.id, req:r, prefill });
+    return intakeNoFitAsk(r, asked, { facts, prefill });
+  }
   /* THE DRAFT IS FILED IN ITS PAPER'S OWN STREAM (brief 2 Dec 2026, bug 9: "warehousing went to Procurement"): a company
      template that carries a stream files its draft there, ahead of the stream the request was raised in; the person can
      still choose another on the form */
@@ -1645,7 +1652,13 @@ function ikFitOf(r){
   const words=`${r.title||''}\n${r.need||''}`;
   let cands=[]; try{ cands=ikShelfOf(); }catch(_){ cands=[]; }
   if(!cands.length) return null;
-  const best=caDraftRank(words, cands, null)[0];
+  /* ONE READING OF "FITS" (owner, 3 Dec 2026, part B: Jambo's draft ask and a request decide alike): where the request's
+     title names a kind of deal, only a paper whose title or type shares a word of that kind fits (caDraftStrong —
+     "services" or "agreement" is no reason); the closest is still named, never said to fit */
+  const kindOf=String(r.title||'').trim()||words;
+  const useKind=typeof window.caDraftStrong==='function'&&typeof window.caDraftKindWords==='function'&&caDraftKindWords(kindOf).length>0;
+  const pool=useKind?cands.filter(c=>caDraftStrong(kindOf,c)):cands;
+  const best=caDraftRank(words, pool.length?pool:cands, null)[0];
   if(!best || caDraftScore(words, best)<=0) return null;
   /* the words said as THE ASK spells them ("plant", not the paper's "Plant") */
   const askSpelling=w=>{ const m=new RegExp('(^|[^A-Za-z0-9À-ÿ])('+String(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?=$|[^A-Za-z0-9À-ÿ])','i').exec(words); return m?m[2]:w; };
@@ -1655,7 +1668,7 @@ function ikFitOf(r){
      word in common with a blurb is "the closest", never "fits" (lane A3's
      second check: "plant" made an equipment lease "fit") */
   const said=new Set((typeof window.caDraftWords==='function')?caDraftWords(words):[]);
-  const strong=(typeof window.caDraftWords==='function')&&caDraftWords(best.name||'').some(w=>said.has(w));
+  const strong=useKind?pool.includes(best):((typeof window.caDraftWords==='function')&&caDraftWords(best.name||'').some(w=>said.has(w)));
   /* the name the New agreement form lists it under (its own row's words), so
      the panel and the form say the same name */
   const name=best.name||(typeof window.caDraftTitleOf==='function'?caDraftTitleOf(best):'');

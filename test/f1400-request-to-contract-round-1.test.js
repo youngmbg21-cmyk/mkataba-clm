@@ -135,7 +135,9 @@ describe('f1400 #1 #3 #6 Start the draft', () => {
     assert.match(o, /ob\.observe\(document\.body,/);
   });
   test('nothing fits, nothing is picked: three ways, the words carried in', () => {
-    assert.match(body, /if\(!fit\|\|!fit\.strong\) return intakeNoFitAsk\(r, asked, \{ facts, prefill \}\);/);
+    /* RE-POINTED 3 Dec 2026 (A contract from nothing, owner's A2 + B): nothing fits → the facts card, the request linked;
+       the three ways stay where the facts card is not on the stage */
+    assert.match(body, /if\(!fit\|\|!fit\.strong\)\{\s*if\(typeof window\.scratchSheetOpen==='function'\) return window\.scratchSheetOpen\(\{ asked, why:'nofit', fromRequest:r\.id, req:r, prefill \}\);\s*return intakeNoFitAsk\(r, asked, \{ facts, prefill \}\);/);
     /* f1415: "Start from one of our papers" is the sheet's own Our paper tab, the request linked (user testing, 2 Dec 2026) */
     assert.match(IK, /const IK_NOFIT_WAYS=\[ \{ k:'scratch', start:'scratch' \}, \{ k:'template', ours:true \}, \{ k:'upload', start:'template', tab:'upload' \} \];/);
     assert.match(IK, /openNewAgreement\(Object\.assign\(base, \{ newPaper:true, start:w\.start, tab:w\.tab\|\|null, said:asked \}\)\)/);
@@ -143,7 +145,8 @@ describe('f1400 #1 #3 #6 Start the draft', () => {
   });
   test('the request\'s words are read as a sentence to Jambo is, its own answers winning', () => {
     assert.match(body, /const facts=\(typeof draftWordsRead==='function'\)\?draftWordsRead\(asked\):\[\];/);
-    assert.match(body, /Object\.assign\(\{\}, \(typeof draftWordsPrefill==='function'\)\?draftWordsPrefill\(facts\):\{\},\n    \(typeof window\.intakePrefillOf==='function'\)\?window\.intakePrefillOf\(r\):\{\}\)/);
+    /* RE-POINTED 3 Dec 2026: the facts checked in the From nothing pop-up (over.prefill) stand between the free reading and the request's own answers */
+    assert.match(body, /Object\.assign\(\{\}, \(typeof draftWordsPrefill==='function'\)\?draftWordsPrefill\(facts\):\{\}, \(over&&over\.prefill\)\|\|\{\},\n    \(typeof window\.intakePrefillOf==='function'\)\?window\.intakePrefillOf\(r\):\{\}\)/);
   });
   test('Wanjiru\'s own words: 45 days, 2 years, SEK 1.2m, DAP Stockholm, corrugated cartons', () => {
     const W = { i18t: (k, o) => k + (o ? JSON.stringify(o) : ''), i18tn: (k, n) => k + ':' + n, jxCurrency: () => 'SEK' }; W.window = W; vm.createContext(W);

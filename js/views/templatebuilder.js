@@ -600,7 +600,7 @@ async function tbOutlineRun(said) {
   const cov = tbCoverage();
   const required = cov ? cov.rows.map(r => r.category) : [];
   try {
-    const d = await api('ai/outline', 'POST', { sentence: said, kind: (_tb.template && _tb.template.category) || '', required });
+    const d = await api('ai/outline', 'POST', { sentence: (said + tbFactsSay()).slice(0, 2000), kind: (_tb.template && _tb.template.category) || '', required });
     if (_tb !== me) return;
     _tb.reads++;
     _tb.outline = tbOutlineFrom(d, said);
@@ -710,6 +710,8 @@ function tbStartWith(st) {
   if (!st) return;
   if (st.kind === 'scratch') {
     _tb.said = st.said || '';
+    /* THE FACTS CHECKED IN THE POP-UP (owner, 3 Dec 2026) go with every section Jambo writes in this sitting */
+    _tb.facts = st.facts || null;
     _tb.outline = st.outline ? tbOutlineFrom(st.outline, st.said || '') : null;
     /* THE SHELF (owner's pick, 14 Nov 2026): the sections were kept or unticked on New agreement's paper before this
        opened, so the same list is read again and the unticked stay off; tbOpen then adds them at once (st.add) */
@@ -1141,7 +1143,7 @@ async function tbDraft(k, said, o = {}) {
   const before = refine ? refine.text : tbSectionText(sec);
   try {
     const made = await copilotPropose({
-      template: true, heading: sec.head, instruction: said + tbPartyNamesSay(),
+      template: true, heading: sec.head, instruction: said + tbPartyNamesSay() + tbFactsSay(),
       /* WHAT IT MUST SETTLE — the outline's own line for this section, shown
          on the rail and never sent (the owner's list, 27 Sep 2026). The
          prompt has always had its place (copilotProposeTemplate, o.intent). */
@@ -1238,7 +1240,7 @@ async function tbWholeStart(said) {
   _tb.whole = { said, phase: 'loading', qs, ans: [], at: 0, items: [] };
   tbPaintRail();
   try {
-    const d = await api('ai/section', 'POST', { ask: true, sentence: said, sections: secs.map(s => ({ heading: s.head, written: !!tbSectionText(s) })) }, { quiet: true });
+    const d = await api('ai/section', 'POST', { ask: true, sentence: (said + tbFactsSay()).slice(0, 2000), sections: secs.map(s => ({ heading: s.head, written: !!tbSectionText(s) })) }, { quiet: true });
     if (_tb !== me || !_tb.whole || _tb.whole.said !== said) return;
     for (const q of (d && d.questions) || []) if (_tb.whole.qs.length < TB_WHOLE_Q_MAX) _tb.whole.qs.push(q);
   } catch (e) {
@@ -1280,7 +1282,8 @@ async function tbWholeWrite(o = {}) {
   const kept = o.again ? w.kept : tbSections().length - targets.length;
   w.kept = kept;
   w.items = targets.map(s => ({ k: s.k, st: 'wait' })); w.phase = 'writing'; w.stop = false; w.why = '';
-  const sentence = (w.said + tbWholeAnswersText(w) + (w.change ? `\n\nNow change the whole draft: ${w.change}` : '') + tbPartyNamesSay()).slice(0, 2000);
+  /* the person's own words first, the facts last: a cut at the cap never takes their answers or their change */
+  const sentence = (w.said + tbWholeAnswersText(w) + (w.change ? `\n\nNow change the whole draft: ${w.change}` : '') + tbPartyNamesSay() + tbFactsSay()).slice(0, 2000);
   tbPaintRail(); tbPaintPaper();
   /* THE WHOLE FIRST DRAFT IN ONE GO (brief 2 Dec 2026, Process B: "each section takes about 30 seconds of waiting, 10+
      minutes for 10+ sections"): TB_WHOLE_AT_ONCE sections are written side by side, each card landing as it comes */
@@ -3007,6 +3010,8 @@ function tbDefinedNames() {
   const text = (_tb && _tb.blocks || []).map(b => String((b && b.content) || '')).join('\n');
   return (typeof clashDefinedNames === 'function') ? clashDefinedNames(text) : [];
 }
+/* the facts checked in the pop-up, said to the writer ('' when this sitting has none) */
+function tbFactsSay() { return (_tb && _tb.facts && typeof factsSentence === 'function') ? factsSentence(_tb.facts) : ''; }
 function tbPartyNamesSay() {
   const d = tbDefinedNames(); if (!d.length) return '';
   return `\n\nCall the parties only by the names this template defines: ${d.map(n => '"' + n + '"').join(', ')}. Never use any other word for them (such as Supplier, buyer or seller) unless it is one of these.`;
@@ -3089,6 +3094,9 @@ function tbOpenItems() {
      the second */
   const sigs = _tb.blocks.map((b, i) => b.blockType === 'signature_block' ? i : -1).filter(i => i >= 0);
   if (sigs.length > 1) out.push({ kind: 'sig2', tone: 'amb', n: sigs.length, at: sigs[1] });
+  /* THE PRICE IS WRITTEN FOR THE PERIOD THE FACTS SAY (owner, 3 Dec 2026): "SEK 600,000 per season" never a price per year */
+  const pc = _tb.facts && typeof factsPriceClash === 'function' ? factsPriceClash(_tb.facts, tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k }))) : null;
+  if (pc) out.push({ kind: 'price', tone: 'amb', ...pc });
   return out;
 }
 /* the paper's title is its first heading (templateFormDocHtml prints it as the h1): a title only when it reads as one —
@@ -3121,6 +3129,7 @@ function tbOpenItemLine(it) {
   if (it.kind === 'dev') return i18t(it.kept ? 'tb_pq_dev_kept' : 'tb_pq_dev', { head: it.head });
   if (it.kind === 'missing') return i18tn('tb_pq_missing', it.n, { n: it.n, list: it.list.slice(0, TB_PQ_NAMED).join(', ') + (it.n > TB_PQ_NAMED ? '…' : '') });
   if (it.kind === 'clash') return (typeof clashSay === 'function') ? clashSay(it.f) : '';
+  if (it.kind === 'price') return (typeof factsPriceSay === 'function') ? factsPriceSay(it) : '';
   return '';
 }
 /* ════ PUBLISH IS ONE POP-UP IN THREE STEPS (owner: "Build as drawn", 23 Nov 2026; replaces three separate pop-ups) ════
@@ -4126,7 +4135,7 @@ function tbPubWire(step, x = {}) {
       else if (it.kind === 'missing') tbSetTab('playbook');
       else if (it.kind === 'clash' && it.f.kind === 'company') { const n = tbCompanyToBlank(it.f.name); tbPaint(); toast(i18tn('tb_pq_blanked', n, { n, name: it.f.name }), 'ok'); }
       else if (it.kind === 'clash' && it.f.kind === 'names' && tbNamesFixWords(it)) { const n = tbNamesUseDefined(it.f); tbPaint(); toast(i18tn('tb_pq_named', n, { n }), 'ok'); }
-      else if (it.kind === 'clash' && it.k != null) tbFocus(it.k, { scroll: true });
+      else if ((it.kind === 'clash' || it.kind === 'price') && it.k != null) tbFocus(it.k, { scroll: true });
       else if (it.kind === 'sig2') { const el = document.querySelectorAll('.tb-sig')[1]; if (el && typeof window.landOn === 'function') window.landOn(el, { block: 'center', focus: false }); }
     }));
     document.querySelectorAll('#tb-pub [data-tb-pq-refused]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); closeModal(); tbSetTab('blanks'); }));
@@ -4170,9 +4179,11 @@ function tbPubWire(step, x = {}) {
     const tid = x.tid || (st && st.tid);
     /* a paper built for a request drafts FROM THAT REQUEST (bug 6): its words in the form, linked to it, never picked again */
     on('tb-pub-draft', () => {
+      /* THE FACTS CHECKED IN THE POP-UP FILL THE FORM'S BOXES (owner, 3 Dec 2026): each box by the fact its name reads as */
+      const facts = _tb && _tb.facts, prefill = facts && typeof factsPrefillFor === 'function' ? factsPrefillFor((_tb.fields || []).map(f => ({ key: f.fieldKey, label: f.label })), facts) : {};
       const rid = (typeof window.intakeBuildingFor === 'function') ? window.intakeBuildingFor(tid) : null;
-      if (rid && typeof window.intakeDraft === 'function'){ closeModal(); return window.intakeDraft(rid, { kind: 'lib', id: tid, name: (st && st.name) || '' }); }
-      if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid } }); });
+      if (rid && typeof window.intakeDraft === 'function'){ closeModal(); return window.intakeDraft(rid, { kind: 'lib', id: tid, name: (st && st.name) || '', prefill }); }
+      if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid }, ...(Object.keys(prefill).length ? { prefill, asked: (_tb && _tb.said) || '' } : {}) }); });
     on('tb-pub-shelf', () => { closeModal(); if (typeof openTemplateLibDetail === 'function') openTemplateLibDetail(tid); });
   }
 }

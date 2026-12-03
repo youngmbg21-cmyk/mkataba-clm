@@ -87,7 +87,8 @@ test('f1049 (4) Publish: one clear choice; the design step dresses one paper; th
   assert.match(L, /row\('company', i18t\('tb_look_company'\)/); assert.match(L, /row\('design', i18t\('tb_look_design'\)/);
   assert.match(L, /\{ changeNote, design: null \}/, 'the company look: this paper wears no look of its own');
   assert.match(L, /tbPublishedLand\(_tb\.tid, st\.name, r\.versionNumber\)/);
-  assert.match(L, /openNewAgreement\(\{ pick: \{ kind: 'lib', id: tid \} \}\)/);
+  /* RE-POINTED 3 Dec 2026: the From nothing pop-up's facts fill the form's boxes where there are any */
+  assert.match(L, /openNewAgreement\(\{ pick: \{ kind: 'lib', id: tid \}, \.\.\.\(Object\.keys\(prefill\)\.length \? \{ prefill, asked: \(_tb && _tb\.said\) \|\| '' \} : \{\}\) \}\)/);
   const DS = read('js/views/designstep.js');
   /* RE-POINTED 24 Nov 2026 (review: the look goes through the one writer that sends it for a second admin's yes when
      needed, lookSaveOrSend; still only when not publishing one paper) */

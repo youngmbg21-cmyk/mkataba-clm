@@ -473,7 +473,8 @@ describe('f705 (8) the wiring', () => {
     /* RE-POINTED 2 Dec 2026 (f1410, red on main since f1398 put HaTi's marks on the ask step): any part may stand between */
     assert.match(B, /\{ id: 'ask', steps: \[\['copilotask', (?:'[a-z]+', )*'teach', 'teachwalk', 'teachsteps', 'jambomap'/);
     assert.match(B, /'copilotask', 'jambomap', 'menuask'/);
-    assert.match(B, /\|copilotacts\|jambomap\)\\\.js\$\/, 'ai'\]/);
+    /* RE-POINTED 3 Dec 2026: js/scratch.js (the From nothing readings) joined the same area */
+    assert.match(B, /\|copilotacts\|jambomap\|scratch\)\\\.js\$\/, 'ai'\]/);
   });
 });
 

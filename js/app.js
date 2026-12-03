@@ -72,6 +72,7 @@ import './desk.js';         // the negotiation desk: who works this negotiation,
 import './clauselock.js';   // one clause, one pair of hands (Young asked 10 Sep 2026)
 import './signature.js';
 import './wizard.js';
+import './scratch.js';  // a contract from nothing: the readings both hosts share (owner, 3 Dec 2026)
 import './draft.js';    // draft from a sentence: it picks from your own paper and mints nothing (W-1)
 import './adviserlink.js';   // send two clauses to an outside adviser: a fifth link purpose (upgrade 9)
 import './mine.js';             // a person's own calendar events and private notes: one store, private to them (10 Oct 2026)
@@ -161,6 +162,7 @@ import './metaclean.js';          // the reading's answer is checked before it i
 import './templateform.js';        // template-form rendering + validation (shared with the server)
 import './views/templatelib.js';   // the versioned company standard-template library
 import './views/templatebuilder.js';  // edits one draft version of a library template
+import './views/factsheet.js';       // the facts pop-up of Create a template › From nothing (owner, 3 Dec 2026)
 import './views/newstandard.js';      // + New standard contract: one question, three starts, one builder
 import './views/designstep.js';       // the Design step: pick a structure and a style before publish
 import './views/migration.js';

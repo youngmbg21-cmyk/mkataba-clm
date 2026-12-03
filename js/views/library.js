@@ -409,7 +409,7 @@ function saveContractAsTemplate(c){
     saveTemplateRecord(name, privFid||document.getElementById('tpl-folder').value, saveBody, 'contract:'+c.id,
       rich?{ format:RICH_FORMAT, chars:text.length }:null);
     logAudit(c,'Template','Saved as reusable template “'+name+'”'); persist(c);
-    closeModal(); toast(`Template “${name}” saved`);
+    closeModal(); toast(i18t('lib_tpl_saved',{ name }), 'ok');
     if(state.view==='templates') renderTemplatesPage();
   });
 }

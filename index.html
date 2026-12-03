@@ -27280,6 +27280,60 @@
   html.lg-new:not(#_) .jb-turn + .jb-turn:has(.ai-msg.justify-end, .st-jb-me){margin-top:24px}
   /* the conversation starts below the waves: it opens under them, and what scrolls up fades before it reaches them */
   html.lg-new:not(#_) :is(#ig-dock:not(:has(> .igd-door)):not(:has(> .igd-head[data-pd-head="paper"])) #igd-feed.igd-talk, #app-shell .ins-panel.is-jambo #jl-talk-sc, .st-cr #st-jb-feed):has(.jb-turn){padding-top:96px;-webkit-mask-image:linear-gradient(to bottom, transparent 0, transparent 24px, black 96px);mask-image:linear-gradient(to bottom, transparent 0, transparent 24px, black 96px)}
+  /* ==== THE FACTS POP-UP (owner, 3 Dec 2026: "a bigger pop up that looks like a work document … all facts on one page"):
+     a grey desk that scrolls, a white paper, numbered sections, each fact a coloured field, the words it came from in the
+     margin. Wider and longer than the 480 sheet, on the owner's word. Tokens only. ==== */
+  #fs-root{display:flex;flex-direction:column;height:min(86vh,860px);min-height:0}
+  #fs-root .fs-hd{flex:none;display:flex;gap:16px;align-items:flex-start;padding:24px 24px 16px}
+  #fs-root .fs-hd-t{min-width:0}
+  #fs-root .fs-hd h3{margin:0;font:var(--w-title) 21px/1.2 var(--font-doc)}
+  #fs-root .fs-hd p{margin:4px 0 0;font-size:13px;line-height:18px;color:var(--color-neutral-500)}
+  #fs-root .fs-keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  #fs-root .fs-key{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:var(--w-label);white-space:nowrap}
+  #fs-root .fs-key i{width:7px;height:7px;border-radius:50%;background:currentColor}
+  #fs-root .fs-key.is-g{background:var(--st-green-bg);color:var(--st-green-fg)}
+  #fs-root .fs-key.is-v{background:var(--st-violet-bg);color:var(--st-violet-fg)}
+  #fs-root .fs-key.is-a{background:var(--st-amber-bg);color:var(--st-amber-fg)}
+  #fs-root .fs-key.is-s{background:var(--st-gray-bg);color:var(--st-gray-fg)}
+  #fs-root .fs-x{margin-left:auto;flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--ctl-h-sm);height:var(--ctl-h-sm);border:0;border-radius:var(--radius);background:none;color:var(--color-neutral-400);cursor:pointer}
+  #fs-root .fs-x:hover{background:var(--row-hover);color:var(--color-text)}
+  #fs-root .fs-desk{flex:1 1 auto;min-height:0;overflow-y:auto;background:var(--color-bg);padding:28px 24px 40px}
+  #fs-root .fs-paper{position:relative;max-width:760px;margin:0 auto;background:var(--color-doc-surface);box-shadow:var(--shadow-paper);padding:48px 210px 56px 56px;font-family:var(--font-doc);color:var(--color-doc-text)}
+  #fs-root .fs-paper::after{content:"";position:absolute;top:0;bottom:0;right:190px;border-left:1px dashed var(--color-doc-rule);pointer-events:none}
+  #fs-root .fs-t{margin:0;font:var(--w-title) 22px/1.25 var(--font-doc);overflow-wrap:anywhere}
+  #fs-root .fs-st{margin:6px 0 26px;font:var(--w-label) 11px/1.4 var(--font-body);letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-400)}
+  #fs-root .fs-h{display:flex;gap:10px;margin:24px 0 8px;font:var(--w-title) 15px/1.3 var(--font-doc)}
+  #fs-root .fs-h b{width:18px;font-weight:var(--w-title);color:var(--color-neutral-400)}
+  #fs-root .fs-l{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;padding:6px 0 6px 28px;font-size:15px;line-height:1.5;border-radius:4px}
+  #fs-root .fs-l:focus-within, #fs-root .fs-l.is-owed{background:var(--row-chosen);margin:0 -12px;padding-left:40px;padding-right:12px}
+  #fs-root .fs-lk{color:var(--color-doc-muted)}
+  #fs-root .fs-vals{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+  #fs-root .fs-say{font-size:14px;color:var(--color-doc-muted)}
+  #fs-root .fs-f{display:inline-flex;align-items:center;max-width:100%;min-width:0;border-radius:4px;border-bottom:1.5px solid}
+  #fs-root .fs-f input, #fs-root .fs-f select{min-width:0;max-width:100%;height:26px;padding:0 8px;border:0;background:transparent;font:var(--w-strong) 15px/1.3 var(--font-doc);color:inherit;box-shadow:none;outline:0}
+  #fs-root .fs-f select{appearance:none;-webkit-appearance:none;padding-right:22px;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 12px) 55%,calc(100% - 8px) 55%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
+  #fs-root .fs-f input:not([type=date]), #fs-root .fs-f select{field-sizing:content;min-width:3ch}
+  #fs-root .fs-f input[type=date], #fs-root .fs-f .dp-face{font-variant-numeric:tabular-nums}
+  #fs-root .fs-f .dp-face{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border:0;border-radius:0;background:transparent;box-shadow:none;font:var(--w-strong) 15px/1.3 var(--font-doc);color:inherit}
+  #fs-root .fs-f.is-ro{padding:1px 8px;font-weight:var(--w-label)}
+  #fs-root .fs-f.is-g{background:var(--st-green-bg);border-color:var(--st-green-line);color:var(--color-doc-text)}
+  #fs-root .fs-f.is-v{background:var(--st-violet-bg);border-color:var(--st-violet-line);color:var(--color-doc-text)}
+  #fs-root .fs-f.is-a{background:var(--st-amber-bg);border-color:var(--st-amber-dot);color:var(--st-amber-fg)}
+  #fs-root .fs-f.is-s{background:var(--st-gray-bg);border-color:var(--st-gray-line);color:var(--color-doc-text)}
+  #fs-root .fs-f.is-e{background:var(--st-gray-bg);border-color:var(--st-gray-line);border-bottom-style:dashed;color:var(--color-doc-text)}
+  #fs-root .fs-f.is-e input::placeholder{font-weight:400;color:var(--color-neutral-400)}
+  #fs-root .fs-mn{position:absolute;right:-196px;top:10px;width:172px;padding-left:9px;border-left:2px solid var(--st-green-dot);font:12px/1.35 var(--font-body);color:var(--color-neutral-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #fs-root .fs-l:focus-within .fs-mn, #fs-root .fs-l.is-owed .fs-mn{right:-184px}
+  #fs-root .fs-mn.is-v{border-left-color:var(--st-violet-dot)}
+  #fs-root .fs-mn.is-a{border-left-color:var(--st-amber-dot);color:var(--st-amber-fg)}
+  #fs-root .fs-mn.is-s, #fs-root .fs-mn.is-e{border-left-color:var(--st-gray-dot)}
+  #fs-root .fs-mn q{font-family:var(--font-doc);font-size:12.5px;color:var(--color-doc-text)}
+  #fs-root .fs-mn b{margin-right:3px;font-weight:var(--w-label);font-size:11.5px;color:inherit}
+  #fs-root .fs-ft{flex:none;display:flex;align-items:center;gap:8px;padding:12px 24px;border-top:1px solid var(--color-divider)}
+  #fs-root .fs-cnt{min-width:0;font-size:13px;color:var(--color-neutral-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #fs-root .fs-cnt b{font-weight:var(--w-label);color:var(--st-amber-fg)}
+  #fs-root .fs-jb{margin-left:12px}
+  #fs-root .fs-sp{flex:1 1 auto}
 </style>
 <style>
   /* EVERY TAB THE SAME SIZE (owner, 28 Nov 2026: "make these buttons the same size"; picked "Full width, equal"): the strip
