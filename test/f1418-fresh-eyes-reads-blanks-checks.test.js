@@ -224,3 +224,23 @@ describe('f1418 2d the Dossier says "read" by the one meaning: the arrival readi
     assert.equal(dossierRead({ triage: { at: '2026-12-03T09:00:00Z', steps: { brief: { ok: true } } } }).read, true);
   });
 });
+
+describe('f1418 2e the road face keeps its read line once read, with Read again', () => {
+  /* found by read-once-verify 1d, 3 Dec 2026: a paper read clean wears the road face ("how it goes out"), whose foot was
+     drawn only while unread — once read, no Read again nor "with a plan" anywhere on the card */
+  const PD = R('js/paperdesk.js');
+  const i = PD.indexOf('function pd2RoadReadHtml('), j = PD.indexOf('\nfunction ', i + 10);
+  const make = again => new Function('_pdE', '_pdT', 'pd2ReadAgainHtml', 'pd2ReadSayKey', PD.slice(i, j) + '\nreturn pd2RoadReadHtml;')(
+    s => String(s), k => k, () => again, () => 'pd2_read_once');
+  test('read: the read line, Watch the read and Read again are drawn', () => {
+    const h = make('<button data-pd2-read-again="X">again</button>')({ id: 'X' }, { read: { read: true } });
+    assert.match(h, /class="pd2-read">pd2_read_once</);
+    assert.match(h, /data-pd2-wk-open/);
+    assert.match(h, /data-pd2-read-again="X"/);
+  });
+  test('read, but no Read again for this reader: the line stands without it', () => {
+    const h = make('')({ id: 'X' }, { read: { read: true } });
+    assert.match(h, /pd2_read_once/); assert.doesNotMatch(h, /data-pd2-read-again/);
+  });
+  test('not read: Read it, as before', () => assert.match(make('')({ id: 'X' }, { read: {} }), /data-pd-ds-read/));
+});

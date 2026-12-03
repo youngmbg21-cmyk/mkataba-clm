@@ -8985,8 +8985,14 @@ function pd2RoadCardHtml(c, D, R){
 }
 /* Jambo not yet read: the notes are not counted yet, so the read's own door stays at the foot (the card's own foot) */
 function pd2RoadReadHtml(c, D){
-  const RR = D.read || {}; if (RR.read) return '';
-  const E = _pdE;
+  const RR = D.read || {}, E = _pdE;
+  /* ONCE READ, THE READ LINE STAYS WITH ITS READ AGAIN (3 Dec 2026, found by read-once-verify 1d): the road face dropped
+     its whole foot once Jambo had read, so a paper read clean — the face it then wears — offered no Read again nor "with
+     a plan" (owner, 1–2 Dec 2026: once read, a press reads it all afresh). The same line the other faces draw */
+  if (RR.read){
+    const again = pd2ReadAgainHtml(c, RR);
+    return `<div class="pd2-card-foot"><p class="pd2-read">${E(_pdT(pd2ReadSayKey(c, RR)))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd2-wk-open>${E(_pdT('pd2_wk_watch'))}</button>${again ? '<span class="pd2-card-sep" aria-hidden="true">|</span>' + again : ''}</p></div>`;
+  }
   return `<div class="pd2-card-foot"><p class="pd2-read">${E(_pdT('pd2_read_not'))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd-ds-read>${E(_pdT('pd2_card_read_it'))}</button><span class="pd2-card-sep" aria-hidden="true">|</span><button type="button" class="ui-link" data-pd2-wk-open>${E(_pdT('pd2_wk_watch'))}</button></p></div>`;
 }
 /* THE STAGE LINE, LABELLED (Jambo's panels, round 3b; owner, 15 Nov 2026: "Build as drawn"): the six stages as
