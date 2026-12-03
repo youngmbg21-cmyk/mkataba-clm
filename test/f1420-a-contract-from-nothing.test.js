@@ -1,17 +1,20 @@
-/* f1420 — A CONTRACT FROM NOTHING (owner, 3 Dec 2026: "Ask Jambo first → contract from nothing", parts A–J).
+/* f1420 — A TEMPLATE FROM NOTHING, THE FACTS POP-UP (owner, 3 Dec 2026: "When you ask jambo, it takes you to this
+   window with the prompt written … you link the respective documents then propose … it gives you a fact sheet pop up
+   in which you can change things … then you push it through the same process as today"; "a bigger pop up that looks
+   like a work document … all facts on one page"; "build it").
    Run: node --test --test-reporter=spec test/f1420-a-contract-from-nothing.test.js
 
-   THE TEST SENTENCE (the owner's "done when"): "Snow clearing services agreement with Nordic Snow AB, Gothenburg and
-   Norrköping plants, 1 Nov–31 Mar, 2-hour call-out over 5 cm, SEK 600,000 per season, 30-day payment, 3 seasons, they
-   carry insurance and pay for damage." No template is offered; every fact shows, "per season" too; one press saves a
-   full draft; the price clause says SEK 600,000 per season.
+   THE TEST SENTENCE: "Snow clearing services agreement with Nordic Snow AB, Gothenburg and Norrköping plants,
+   1 Nov–31 Mar, 2-hour call-out over 5 cm, SEK 600,000 per season, 30-day payment, 3 seasons, they carry insurance
+   and pay for damage." No template is offered; From nothing opens with the words; the pop-up shows every fact, "per
+   season" too; the facts go with the sections Jambo writes; the price is checked for its period before publishing.
 
    WHO MUST NOT (each refusal FAILS here without it):
-   · an editor without the "may write new paper" grant may not have Jambo build or rewrite (403, kind 'grant');
-   · nor save a record written from nothing by going straight to the server (PUT, 403);
-   · a Viewer may not even have the facts read (the editor wall);
+   · a Viewer never reaches From nothing (the editor wall, said), nor has the facts read on the server (403);
+   · an editor without the "may write new paper" right is sent to Our paper with their words, never From nothing,
+     and the server refuses them the facts read (403) — no Jambo call is made;
    · a quote that is not the person's own words is never shown as theirs; an amount not in its words is dropped;
-   · a value whose period is not said is never written (409, kind 'period');
+   · Propose waits while the value's period is not said;
    · a chat chip that offers to create or save something is dropped (J). */
 'use strict';
 const { test, describe, before, after } = require('node:test');
@@ -39,23 +42,9 @@ describe('f1420 (1) the readings both hosts share (js/scratch.js)', () => {
     assert.equal(r.window.q, '1 Nov–31 Mar');
     assert.equal(r.seasons.n, 3);
     assert.equal(r.service.v, '2-hour call-out over 5 cm');
-    assert.equal(r.insurance.who, 'theirs'); assert.equal(r.liability.who, 'theirs');
     assert.equal(r.period.v, 'season', 'the value is per season');
     for (const k of ['sites', 'window', 'seasons', 'service', 'insurance', 'liability', 'period'])
       assert.ok(SNOW.toLowerCase().includes(String(r[k].q).toLowerCase()), k + ': its quote is the person\'s own words');
-  });
-  test('G: the price must say the value for the same period', () => {
-    const v = { amount: 600000, period: 'season' };
-    assert.equal(S.scratchPriceCheck('The Customer shall pay SEK 600,000 per season.', v).ok, true);
-    const y = S.scratchPriceCheck('The Customer shall pay SEK 600,000 per year.', v);
-    assert.equal(y.ok, false); assert.equal(y.why, 'period'); assert.equal(y.found, 'year');
-    assert.equal(S.scratchPriceCheck('The Customer shall pay SEK 50,000 per month.', v).ok, false, 'a divided figure is not the value');
-    assert.equal(S.scratchPriceCheck('The fee is set out in Schedule 1.', v).ok, false, 'a price that does not say the value is not passed');
-  });
-  test('D: the eight sections every contract must have; one name a party', () => {
-    assert.deepEqual(S.SCRATCH_MUST_KEYS, ['parties', 'scope', 'term', 'price', 'liability', 'termination', 'law', 'signature']);
-    assert.deepEqual(S.scratchMustMissing([{ heading: 'Parties' }, { heading: 'Price and Payment' }]), ['scope', 'term', 'liability', 'termination', 'law', 'signature']);
-    assert.deepEqual(S.scratchRoleStrays('The Supplier shall do it for the Customer.', ['the Customer', 'the Contractor']), ['Supplier']);
   });
   test('J: a chip that offers to create or save is not a question', () => {
     assert.equal(S.scratchOfferChip('Create this as a draft in HaTi'), true);
@@ -80,15 +69,101 @@ describe('f1420 (2) B: a strong match only — the snow sentence is offered no t
     assert.equal(W.F.caDraftStrong(SNOW, SC), false, '"services" alone is a filler word, never a fit');
   });
   test('control: a paper of that kind is a strong fit', () => { assert.equal(W.F.caDraftStrong(SNOW, SN), true); });
-  test('the draft reader offers only strong fits, and nothing fits → the facts card, why "nofit"', () => {
+  test('the draft reader offers only strong fits, and nothing fits → From nothing, why "nofit"', () => {
     const run = strip(CA.slice(CA.indexOf('async function caDraftRun('), CA.indexOf('\n}\n', CA.indexOf('async function caDraftRun('))));
     assert.match(run, /cands\.filter\(c => caDraftStrong\(a\.sentence, c\)\)/);
     assert.match(run, /scratchAsked/);
     assert.match(run, /'nofit'/);
+    assert.match(run, /scratchSheetOpen\(/);
   });
 });
 
-describe('f1420 (3) the server is the wall', () => {
+/* the pop-up's own readings, run as the browser runs them (window = the context) */
+function factsWorld(over = {}) {
+  const calls = { na: [], toast: [], wall: 0 };
+  const W = Object.assign({ console, JSON, Number, String, Math, Array, Object, Set, RegExp, Promise,
+    i18t: (k, v) => k + (v ? JSON.stringify(v) : ''),
+    canEdit: () => true, naNewPaperOk: () => true, draftWallToast: () => { calls.wall++; },
+    toast: (m, k) => calls.toast.push([m, k]), openNewAgreement: o => calls.na.push(o),
+    amountPeriodsOf: S.amountPeriodsOf, SCRATCH_TOTAL_RE: S.SCRATCH_TOTAL_RE, scratchNum: S.scratchNum }, over);
+  W.window = W; vm.createContext(W);
+  vm.runInContext(R('js/views/factsheet.js'), W);
+  return { W, calls };
+}
+
+describe('f1420 (3) the way in, and who must not', () => {
+  test('a person who may write new paper lands on Create a template › From nothing with their words', () => {
+    const { W, calls } = factsWorld();
+    assert.equal(W.scratchSheetOpen({ asked: SNOW, why: 'nofit', fromRequest: 'IK-1' }), true);
+    assert.equal(calls.na.length, 1);
+    assert.equal(calls.na[0].newPaper, true); assert.equal(calls.na[0].start, 'scratch');
+    assert.equal(calls.na[0].said, SNOW); assert.equal(calls.na[0].fromRequest, 'IK-1');
+  });
+  test('without the right to write new paper: Our paper with the words, and told — never From nothing', () => {
+    const { W, calls } = factsWorld({ naNewPaperOk: () => false });
+    W.scratchSheetOpen({ asked: SNOW, why: 'nofit' });
+    assert.equal(calls.na.length, 1);
+    assert.notEqual(calls.na[0].newPaper, true, 'the refusal: no From nothing without the right');
+    assert.equal(calls.na[0].asked, SNOW);
+    assert.equal(calls.toast[0][0], 'sx_no_grant'); assert.equal(calls.toast[0][1], 'warn');
+  });
+  test('a Viewer meets the editor wall: nothing opens', () => {
+    const { W, calls } = factsWorld({ canEdit: () => false });
+    assert.equal(W.scratchSheetOpen({ asked: SNOW }), false);
+    assert.equal(calls.na.length, 0); assert.equal(calls.wall, 1);
+  });
+});
+
+describe('f1420 (4) the facts carried through today\'s process', () => {
+  const { W } = factsWorld();
+  const F = { title: 'Snow Clearing Services Agreement', counterparty: 'Nordic Snow AB', sites: 'Gothenburg and Norrköping plants',
+    term: { n: 3, unit: 'season' }, value: { amount: 600000, cur: 'SEK', period: 'season' }, payDays: 30 };
+  test('Propose waits while the value\'s period is not said, and only then', () => {
+    assert.deepEqual([...W.factsOwed({ F: { value: { amount: 600000, cur: 'SEK', period: '' } } })], ['value']);
+    assert.deepEqual([...W.factsOwed({ F })], []);
+    assert.deepEqual([...W.factsOwed({ F: {} })], [], 'no value said is not owed: the template writes a blank');
+  });
+  test('the writer is told every fact, the price per season, and that the deal\'s own facts are blanks', () => {
+    const s = W.factsSentence({ F });
+    assert.match(s, /The other company: Nordic Snow AB/);
+    assert.match(s, /Value: SEK 600000 per season/);
+    assert.match(s, /Runs for: 3 seasons/);
+    assert.match(s, /\[blanks\]/);
+    assert.equal(W.factsSentence({ F: {} }), '', 'no facts, nothing added');
+  });
+  test('the Publish check: a price written per year when the facts say per season is said; per season passes', () => {
+    const bad = W.factsPriceClash({ F }, [{ head: 'Price and Payment', text: 'The Customer shall pay [price] per year.', k: 4 }]);
+    assert.ok(bad); assert.equal(bad.want, 'season'); assert.equal(bad.found, 'year'); assert.equal(bad.k, 4);
+    assert.equal(W.factsPriceClash({ F }, [{ head: 'Price and Payment', text: 'The Customer shall pay [price per season].', k: 4 }]), null);
+    const unsaid = W.factsPriceClash({ F }, [{ head: 'Fees', text: 'The fee is set out in Schedule 1.', k: 2 }]);
+    assert.equal(unsaid.found, '', 'a price that does not say its period is said too');
+    assert.equal(W.factsPriceClash({ F: {} }, [{ head: 'Fees', text: 'x per year', k: 1 }]), null, 'no facts, no check');
+  });
+  test('Draft a contract from it: the form\'s boxes filled from the facts their names read as', () => {
+    const p = W.factsPrefillFor([{ key: 'contractor_name', label: 'Contractor' }, { key: 'price_per_season', label: 'Price per season' }, { key: 'sites', label: 'Sites' }, { key: 'notice', label: 'Notice' }], { F });
+    assert.equal(p.contractor_name, 'Nordic Snow AB');
+    assert.equal(p.price_per_season, '600000');
+    assert.equal(p.sites, 'Gothenburg and Norrköping plants');
+    assert.equal(p.notice, undefined, 'a box no fact names is left to the form');
+  });
+  test('the pop-up is wired as drawn: Propose opens it first, its facts go with the outline, the stream files the template', () => {
+    const NS = strip(R('js/views/newstandard.js'));
+    const at = NS.indexOf('const propose = async btn =>'), prop = NS.slice(at, NS.indexOf('const host = nsLgHost();', at));
+    assert.match(prop, /await factsSheetOpen\(/);
+    assert.ok(prop.indexOf('factsSheetOpen(') < prop.indexOf("api('ai/outline'"), 'the facts come before the sections');
+    assert.match(prop, /factsSentence\(st\.facts\)/);
+    assert.match(NS, /folder: st\.facts\.folder/);
+    assert.match(NS, /facts: st\.facts \|\| null/);
+    const TB = strip(R('js/views/templatebuilder.js'));
+    assert.match(TB, /_tb\.facts = st\.facts \|\| null/);
+    assert.match(TB, /kind: 'price'/);
+    assert.match(TB, /factsPrefillFor\(/);
+    for (const call of ["api('ai/outline'", "ask: true, sentence: (said + tbFactsSay())", 'w.said + tbFactsSay()', 'instruction: said + tbFactsSay()'])
+      assert.ok(TB.includes(call), 'the facts go with ' + call);
+  });
+});
+
+describe('f1420 (5) the server is the wall', () => {
   let ai, h, W, viewer;
   before(async () => {
     ai = await startScriptedAi();
@@ -100,43 +175,19 @@ describe('f1420 (3) the server is the wall', () => {
     await viewer.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
   });
   after(async () => { await h.stop(); await ai.stop(); });
-  const FACTS = { title: 'Snow Clearing Services Agreement', counterparty: 'Nordic Snow AB', value: { amount: 600000, cur: 'SEK', period: 'season' } };
-  const sec = (heading, covers, p) => ({ heading, covers, source: 'jambo', paragraphs: [p] });
-  const EIGHT = (price) => [
-    sec('Parties', ['parties'], 'This agreement is between Highland Corporate Ltd ("the Customer") and Nordic Snow AB ("the Contractor").'),
-    sec('Scope of Services', ['scope'], 'The Contractor shall clear snow at the Gothenburg and Norrköping plants.'),
-    sec('Term', ['term'], 'The agreement runs for three seasons.'),
-    sec('Price and Payment', ['price'], price),
-    sec('Liability and Insurance', ['liability'], 'The Contractor carries insurance and pays for damage it causes.'),
-    sec('Termination', ['termination'], 'Either party may end it on material breach.'),
-    sec('Governing Law', ['law'], 'Swedish law governs this agreement.'),
-    sec('Signatures', ['signature'], 'Signed for and on behalf of the Customer and the Contractor.'),
-  ];
-  const write = (price) => [{ type: 'tool_use', id: 'tu_w', name: 'write_contract', input: { title: 'Snow Clearing Services Agreement',
-    roles: { ours: 'the Customer', theirs: 'the Contractor' }, sections: EIGHT(price), open_points: ['[Contractor\'s organisation number]'] } }];
-
-  test('an editor WITHOUT the grant may not have Jambo build (403, grant) — red without the wall', async () => {
-    ai.reset(); ai.script(write('The Customer shall pay SEK 600,000 per season.'));
-    const r = await W.unrestricted.raw('/api/ai/scratch', { method: 'POST', body: { do: 'build', sentence: SNOW, facts: FACTS } });
-    assert.equal(r.status, 403, r.text); assert.equal(JSON.parse(r.text).kind, 'grant');
-    assert.equal(ai.calls.length, 0, 'no Jambo call was made for them');
-  });
-  test('nor rewrite a section (403, grant)', async () => {
-    ai.reset();
-    const r = await W.unrestricted.raw('/api/ai/scratch', { method: 'POST', body: { do: 'steer', how: 'firmer', facts: FACTS, section: { heading: 'Term', text: 'Three seasons.' } } });
-    assert.equal(r.status, 403, r.text);
-  });
-  test('a Viewer may not have the facts read', async () => {
+  test('a Viewer may not have the facts read (403), and no Jambo call is made', async () => {
     ai.reset();
     const r = await viewer.raw('/api/ai/scratch', { method: 'POST', body: { do: 'facts', sentence: SNOW } });
     assert.equal(r.status, 403, r.text); assert.equal(ai.calls.length, 0);
   });
-  test('an editor without the grant may not save a record written from nothing straight to the server (PUT 403)', async () => {
-    const c = { id: 'MK-F1420-A', name: 'Snow Clearing Services Agreement', counterparty: 'Nordic Snow AB', folder: 'proc', status: 'Draft', source: 'scratch', value: 0 };
-    const r = await W.unrestricted.raw('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
-    assert.equal(r.status, 403, r.text);
-    const ok = await W.unrestricted.raw('/api/contracts/MK-F1420-B', { method: 'PUT', body: { contract: { ...c, id: 'MK-F1420-B', source: 'template' }, baseVersion: 0 } });
-    assert.equal(ok.status, 200, 'control: an ordinary draft from our paper is theirs to save — ' + ok.text);
+  test('an editor WITHOUT the right to write new paper may not have the facts read (403) — red without the wall', async () => {
+    ai.reset();
+    const r = await W.unrestricted.raw('/api/ai/scratch', { method: 'POST', body: { do: 'facts', sentence: SNOW } });
+    assert.equal(r.status, 403, r.text); assert.equal(ai.calls.length, 0);
+  });
+  test('the old build and rewrite are gone: only the facts are read', async () => {
+    const r = await W.admin.raw('/api/ai/scratch', { method: 'POST', body: { do: 'build', sentence: SNOW } });
+    assert.equal(r.status, 400, r.text);
   });
   test('the facts: a quote that is not their words is dropped; an amount not in its words is dropped', async () => {
     ai.reset();
@@ -153,53 +204,21 @@ describe('f1420 (3) the server is the wall', () => {
     const g = await W.admin.json('/api/ai/scratch', { method: 'POST', body: { do: 'facts', sentence: SNOW } });
     assert.equal(g.facts.value, undefined, 'a figure the words do not carry is not read as the value');
   });
-  test('a value with no period is asked, never written (409, period)', async () => {
-    ai.reset();
-    const r = await W.admin.raw('/api/ai/scratch', { method: 'POST', body: { do: 'build', sentence: SNOW, facts: { ...FACTS, value: { amount: 600000, cur: 'SEK' } } } });
-    assert.equal(r.status, 409, r.text); assert.equal(JSON.parse(r.text).kind, 'period'); assert.equal(ai.calls.length, 0);
-  });
-  test('D: an admin builds the whole contract at once; the price says SEK 600,000 per season', async () => {
-    ai.reset(); ai.script(write('The Customer shall pay SEK 600,000 per season, within 30 days of invoice.'));
-    const d = await W.admin.json('/api/ai/scratch', { method: 'POST', body: { do: 'build', sentence: SNOW, facts: FACTS } });
-    assert.equal(d.sections.length, 8); assert.deepEqual(S.scratchMustMissing(d.sections), []);
-    assert.match(d.sections[3].paras[0], /SEK 600,000 per season/);
-    assert.deepEqual(d.problems, []);
-    assert.equal(ai.calls.length, 1, 'right the first time, asked once');
-  });
-  test('G: a price for the wrong period is asked of Jambo once more, then said as a problem — never passed', async () => {
-    ai.reset(); ai.script(write('The Customer shall pay SEK 600,000 per year.'), write('The Customer shall pay SEK 600,000 per year.'));
-    const d = await W.admin.json('/api/ai/scratch', { method: 'POST', body: { do: 'build', sentence: SNOW, facts: FACTS } });
-    assert.equal(ai.calls.length, 2, 'asked once more');
-    assert.match(JSON.stringify(ai.calls[1].body), /must state the value exactly as SEK 600000 per season/);
-    const p = d.problems.find(x => x.k === 'price'); assert.ok(p, 'the mismatch comes back as a problem'); assert.equal(p.found, 'year');
-  });
-  test('an editor WITH the grant builds (control)', async () => {
+  test('an editor WITH the right has the facts read (control)', async () => {
     const r = await W.admin.raw('/api/users/' + W.users.unrestricted.id, { method: 'PATCH', body: { newPaper: true } });
     assert.equal(r.status, 200, r.text);
-    ai.reset(); ai.script(write('The Customer shall pay SEK 600,000 per season.'));
-    const b = await W.unrestricted.raw('/api/ai/scratch', { method: 'POST', body: { do: 'build', sentence: SNOW, facts: FACTS } });
+    ai.reset(); ai.script([{ type: 'tool_use', id: 'tu_f3', name: 'read_deal_facts', input: { counterparty: { value: 'Nordic Snow AB', quote: 'Nordic Snow AB' } } }]);
+    const b = await W.unrestricted.raw('/api/ai/scratch', { method: 'POST', body: { do: 'facts', sentence: SNOW } });
     assert.equal(b.status, 200, b.text);
-    const c = { id: 'MK-F1420-C', name: 'Snow Clearing Services Agreement', counterparty: 'Nordic Snow AB', folder: 'proc', status: 'Draft', source: 'scratch', value: 0 };
-    const p = await W.unrestricted.raw('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
-    assert.equal(p.status, 200, p.text);
   });
 });
 
-describe('f1420 (4) the browser keeps the same rules', () => {
-  const SD = strip(R('js/views/scratchdraft.js'));
+describe('f1420 (6) the rest of the browser', () => {
   const AI = strip(R('js/ai.js'));
-  test('E: a failed save is taken off the list again, its text kept, Retry offered', () => {
-    assert.match(SD, /state\.contracts = state\.contracts\.filter\(x => x !== c\);/);
-    assert.match(SD, /data-sx-act="retry-save"/);
-    assert.match(SD, /class="sx-kept"/);
-  });
-  test('F: each section rewritten goes through the one funnel, with Undo', () => {
-    assert.match(SD, /negoEditClause\(/);
-    assert.match(SD, /negoRetractDraft\(/);
-  });
-  test('J: an offer chip is dropped in the browser too, and the door that does it is a real button', () => {
+  test('J: an offer chip is dropped in the browser too, and the door in its place opens From nothing', () => {
     assert.match(AI, /scratchOfferChip/);
     assert.match(AI, /jb_create_draft/);
+    assert.match(AI, /naNewPaperOk\(\)/, 'only for a person who may write new paper');
   });
   test('the presses rule is word for word the same on both hosts', () => {
     const grab = s => { const m = s.match(/const AI_PRESSES_RULE\s*=\s*('(?:[^'\\]|\\.)*');/); return m && m[1]; };
@@ -207,9 +226,16 @@ describe('f1420 (4) the browser keeps the same rules', () => {
     assert.ok(a && b); assert.equal(a, b);
     assert.match(a, /never an offer to create, file or save something/);
   });
+  test('the old card, build and Draft tab are gone', () => {
+    assert.equal(fs.existsSync(path.join(__dirname, '..', 'js/views/scratchdraft.js')), false);
+    for (const f of ['js/copilotacts.js', 'js/ai.js', 'js/views/intake.js', 'js/paperdesk.js'])
+      assert.doesNotMatch(strip(R(f)), /scratchMayBuild|scratchDraftTab|autoBuild/, f);
+  });
   test('the words are in both books', () => {
     const I = R('js/i18n.js');
-    for (const k of ['sx_build', 'sx_period_clash_h', 'sx_lead_nofit', 'pd_tab_draft', 'jb_create_draft', 'sx_wall'])
+    for (const k of ['sx_facts_h', 'sx_facts_sub', 'sx_key_words', 'sx_key_jambo', 'sx_key_owed', 'sx_key_hati', 'sx_owed_value', 'sx_pq_period', 'sx_no_grant', 'jb_create_draft'])
       assert.equal((I.match(new RegExp('^    ' + k + ':', 'gm')) || []).length, 2, k);
+    for (const k of ['sx_build', 'pd_tab_draft', 'sx_wall', 'lib_tpl_saved_blanks'])
+      assert.equal((I.match(new RegExp('^    ' + k + ':', 'gm')) || []).length, 0, k + ' is retired');
   });
 });

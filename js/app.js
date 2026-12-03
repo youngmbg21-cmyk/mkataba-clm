@@ -162,7 +162,7 @@ import './metaclean.js';          // the reading's answer is checked before it i
 import './templateform.js';        // template-form rendering + validation (shared with the server)
 import './views/templatelib.js';   // the versioned company standard-template library
 import './views/templatebuilder.js';  // edits one draft version of a library template
-import './views/scratchdraft.js';     // a contract from nothing: the facts card, the build, the Draft tab (owner, 3 Dec 2026)
+import './views/factsheet.js';       // the facts pop-up of Create a template › From nothing (owner, 3 Dec 2026)
 import './views/newstandard.js';      // + New standard contract: one question, three starts, one builder
 import './views/designstep.js';       // the Design step: pick a structure and a style before publish
 import './views/migration.js';

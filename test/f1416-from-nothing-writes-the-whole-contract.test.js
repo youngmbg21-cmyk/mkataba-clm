@@ -58,7 +58,7 @@ test('one choice, Whole contract first, then one black button that follows it', 
   assert.match(NS, /open\(op, st\.how !== 'clause'\); \}/);
   assert.match(NS, /i18tn\(st\.how === 'clause' \? 'nsl_open_clause_n' : 'nsl_open_n', n, \{ n \}\)/);
   assert.doesNotMatch(NS, /data-nss-mine/, 'one button, not two');
-  assert.match(NS, /add: !!d, walk \}\);/);
+  assert.match(NS, /add: !!d, walk, facts: st\.facts \|\| null \}\);/ /* RE-POINTED 3 Dec 2026 (the facts pop-up's facts go with the Builder) */);
   const I = R('js/i18n.js');
   for (const k of ['nsl_how_t', 'nsl_how_whole', 'nsl_how_clause', 'nsl_how_whole_s', 'nsl_how_clause_s', 'nsl_open_clause_n_other']) assert.equal((I.match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k);
 });

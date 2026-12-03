@@ -795,10 +795,10 @@ async function caDraftRun(a){
   if (!cands.length){ a.state = 'none'; a.why = _caT('wz_no_templates_role'); paint(); return; }
   a.all = cands;
   /* ---- USE OUR PAPER, OR BUILD IT NEW (owner, 3 Dec 2026: "Ask Jambo first → contract from nothing", part B) ----
-     Asked from nothing in clear words ("from scratch", scratchAsked) → the facts card to build it new. Otherwise only
+     Asked from nothing in clear words ("from scratch", scratchAsked) → Create a template › From nothing, the words in it. Otherwise only
      a paper that STRONGLY matches is offered — its title shares a word of the kind of deal asked for, filler ignored
-     (caDraftStrong); where the words name a kind of deal and none of ours is that kind, "No paper of ours fits" and the
-     facts card, never an unrelated template (the fault: "snow clearing … from scratch" picked Pallet Pool Rental). */
+     (caDraftStrong); where the words name a kind of deal and none of ours is that kind, "No paper of ours fits" and From
+     nothing, never an unrelated template (the fault: "snow clearing … from scratch" picked Pallet Pool Rental). */
   if (a.paper !== 'theirs' && typeof scratchSheetOpen === 'function'){
     const kind = caDraftKindWords(a.sentence);
     const strong = kind.length ? cands.filter(c => caDraftStrong(a.sentence, c)) : cands;
@@ -1076,12 +1076,12 @@ function caDraftCardHtml(a, i){
   const best = caDraftBest(a), who = caDraftWho(a);
   /* THE FORM IS ON THE DESK (round 4, "One sheet"): no card — what was read,
      in his own words, and the form one press away should it have been closed */
-  /* BUILT NEW (part B and J): the card says what is true — the facts card is open, nothing is saved until Build the
-     contract is pressed there — and its one button opens that card again, nothing more */
+  /* BUILT NEW (owner, 3 Dec 2026): the card says what is true — Create a template › From nothing is open with the words,
+     nothing is made until Propose there (the facts pop-up first) — and its one button opens that page again */
   if (a.state === 'opened' && a.scratch){
-    /* WITHOUT THE RIGHT TO WRITE NEW PAPER, JAMBO SAYS THE RULE AND ITS WAY (7b): the facts card still opens (to check
-       the facts), and the request is the proper step; never "press Build", which they cannot */
-    const mayBuild = typeof window.scratchMayBuild === 'function' ? window.scratchMayBuild() : true;
+    /* WITHOUT THE RIGHT TO WRITE NEW PAPER, JAMBO SAYS THE RULE AND ITS WAY (7b): New agreement opened on Our paper with
+       the words, and the request is the proper step; never "propose", which they cannot */
+    const mayBuild = typeof window.naNewPaperOk === 'function' ? window.naNewPaperOk() : true;
     if (!mayBuild) return `<div class="ca-card ca-dr-said" data-ca-card="${i}"><p class="ca-say">${_caE(_caT(a.scratch === 'nofit' ? 'ca_dr_scratch_nofit_wall' : 'ca_dr_scratch_asked_wall'))}</p><div class="ca-acts">${B('request', _caT('sx_send_request'), true)}${B('form', _caT('ca_dr_scratch_again'), false)}</div></div>`;
     return `<div class="ca-card ca-dr-said" data-ca-card="${i}"><p class="ca-say">${_caE(_caT(a.scratch === 'nofit' ? 'ca_dr_scratch_nofit' : 'ca_dr_scratch_asked'))}</p><div class="ca-acts">${B('form', _caT('ca_dr_scratch_again'), false)}${B('ask', _caT('ca_dr_change'), false)}</div></div>`;
   }
@@ -2063,11 +2063,11 @@ function jamboDraftAsk(q){
   try { return typeof caIsDraftAsk === 'function' && caIsDraftAsk(t); } catch (_){ return false; }
 }
 /* "BUILD IT FROM NOTHING" SAID AFTER A DRAFT ASK (owner, 3 Dec 2026, problem 3: it reset New agreement and saved
-   nothing): the agreement asked for just before — the sheet's own words, else Jambo's last draft ask — opens on the
-   facts card to build it new. Nothing is saved until Build the contract is pressed there. */
+   nothing): the agreement asked for just before — the sheet's own words, else Jambo's last draft ask — opens on Create
+   a template › From nothing with those words. Nothing is made until Propose there. */
 function caLastDraftSentence(){
   try { const b = typeof document !== 'undefined' ? document.getElementById('dr-say') : null; const v = String((b && b.value) || '').trim(); if (v) return v; } catch (_){}
-  try { const S = typeof scratchSheetState === 'function' ? scratchSheetState() : null; if (S && S.said) return S.said; } catch (_){}
+  try { const b = typeof document !== 'undefined' ? document.getElementById('nss-say') : null; const v = String((b && b.value) || '').trim(); if (v) return v; } catch (_){}
   const h = (typeof intel === 'object' && intel && Array.isArray(intel.history)) ? intel.history : [];
   for (let i = h.length - 1; i >= 0; i--){ const m = h[i]; if (m && m.act && m.act.kind === 'draft' && m.act.sentence) return String(m.act.sentence); }
   return '';

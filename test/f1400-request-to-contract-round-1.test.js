@@ -145,7 +145,8 @@ describe('f1400 #1 #3 #6 Start the draft', () => {
   });
   test('the request\'s words are read as a sentence to Jambo is, its own answers winning', () => {
     assert.match(body, /const facts=\(typeof draftWordsRead==='function'\)\?draftWordsRead\(asked\):\[\];/);
-    assert.match(body, /Object\.assign\(\{\}, \(typeof draftWordsPrefill==='function'\)\?draftWordsPrefill\(facts\):\{\},\n    \(typeof window\.intakePrefillOf==='function'\)\?window\.intakePrefillOf\(r\):\{\}\)/);
+    /* RE-POINTED 3 Dec 2026: the facts checked in the From nothing pop-up (over.prefill) stand between the free reading and the request's own answers */
+    assert.match(body, /Object\.assign\(\{\}, \(typeof draftWordsPrefill==='function'\)\?draftWordsPrefill\(facts\):\{\}, \(over&&over\.prefill\)\|\|\{\},\n    \(typeof window\.intakePrefillOf==='function'\)\?window\.intakePrefillOf\(r\):\{\}\)/);
   });
   test('Wanjiru\'s own words: 45 days, 2 years, SEK 1.2m, DAP Stockholm, corrugated cartons', () => {
     const W = { i18t: (k, o) => k + (o ? JSON.stringify(o) : ''), i18tn: (k, n) => k + ':' + n, jxCurrency: () => 'SEK' }; W.window = W; vm.createContext(W);

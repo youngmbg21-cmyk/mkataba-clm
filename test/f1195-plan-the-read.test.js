@@ -113,8 +113,7 @@ describe('f1195 (3) the tab and the card', () => {
     const on = strip(fnSrc(PD, 'pd2PlanTabOn'));
     assert.match(on, /if \(pd2PlanItems\(c\)\.length\) return true;/);
     assert.match(on, /return !read && pd2PlanMay\(c\);/);
-    /* RE-POINTED 3 Dec 2026 (A contract from nothing): a Draft tab stands after Plan on a contract built from nothing */
-    assert.match(PD, /const PD_TABS = \['copilot', 'plan', 'draft', 'doc', 'oblig', 'form'\];/);
+    assert.match(PD, /const PD_TABS = \['copilot', 'plan', 'doc', 'oblig', 'form'\];/);
     assert.match(PD, /pd2TabsShownFor\(pdContract\(\)\)/);
   });
   test('the card offers Plan the read before the read', () => {

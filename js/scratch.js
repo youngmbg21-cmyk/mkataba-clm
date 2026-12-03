@@ -1,23 +1,19 @@
 /* ============================================================
-   A CONTRACT FROM NOTHING — THE READINGS BOTH HOSTS SHARE (owner, 3 Dec 2026: "Ask Jambo first → contract from
-   nothing", the flow approved by name; build A–J)
+   A TEMPLATE FROM NOTHING — THE READINGS BOTH HOSTS SHARE (owner, 3 Dec 2026: "Ask Jambo first → contract from
+   nothing"; the facts pop-up of Create a template › From nothing, "build it")
    ============================================================
    One sentence to Jambo ("Snow clearing services agreement with Nordic Snow AB, Gothenburg and Norrköping plants,
    1 Nov–31 Mar, 2-hour call-out over 5 cm, SEK 600,000 per season, 30-day payment, 3 seasons, they carry insurance
-   and pay for damage") becomes a whole draft contract. This file holds the readings the browser AND the server must
-   agree on, so neither host can say one thing while the other does another:
+   and pay for damage") is read into the facts the pop-up shows. This file holds the readings the browser AND the
+   server must agree on:
 
    · WAS IT ASKED FROM NOTHING? Only the clear phrases (owner's pick, 3 Dec 2026, "Clear phrases only"): "from
      scratch", "from nothing", "brand new", "build new", "new paper", "write it new" — never the bare word "new"
      ("Draft a new NDA with Volvo" still offers the NDA template).
-   · THE EIGHT SECTIONS EVERY CONTRACT FROM NOTHING CARRIES, locked on: parties & definitions, scope, term, price &
-     payment, liability & insurance, termination, governing law & disputes, signature block.
-   · A FIGURE'S PERIOD (per day · week · month · quarter · season · year, or the total): the value check before saving
-     (decision 2): the price clause must state the value for the SAME period the value was given for. A yearly amount
-     in a "monthly charge" clause blocks and asks; nothing is ever divided or multiplied to make them agree.
-   · ONE NAME A PARTY (problem D: "no Buyer in a lease"): every role word a section uses must be one of the two the
-     draft chose ("the Customer", "the Contractor"); any other is a stray, asked again once, then said.
-   · A LIBRARY CLAUSE KEEPS ITS WORDS: only its party words are swapped for the draft's (a role map), never reworded.
+   · A FIGURE'S PERIOD (per day · week · month · quarter · season · year, or the total): the period said beside an
+     amount, so the price written into the template keeps the value's period (the Publish check).
+   · THE FACTS THE WORDS SAY: sites, the season's window, a term in seasons, the value's period, insurance, liability,
+     each with the exact words it was read from.
 
    Reading writes nothing. No DOM, no route: plain functions, exported to both hosts.
    ============================================================ */
@@ -25,37 +21,6 @@
 /* ---- WAS IT ASKED FROM NOTHING ---- */
 const SCRATCH_SAID_RE = /(?:^|[^\p{L}])(?:from\s+scratch|from\s+nothing|brand[\s-]+new|build\s+(?:it\s+|one\s+|a\s+|this\s+)?new|new\s+paper|write\s+(?:it|one|this)\s+(?:from\s+)?new|från\s+grunden|från\s+noll|helt\s+nytt?|nytt\s+papper|bygg\s+(?:det\s+|ett\s+)?nytt)(?=$|[^\p{L}])/iu;
 function scratchAsked(sentence){ return SCRATCH_SAID_RE.test(String(sentence || '')); }
-
-/* ---- THE EIGHT SECTIONS, LOCKED ON ----
-   `re` reads a heading as covering that section (a heading may cover two: "Term and termination"). Order is the
-   order a contract of any kind is laid out in; sections the deal needs beyond these (service levels, health and
-   safety) stand between scope and the money. The words are the reader's: `en`/`sv` are the heading a section is
-   given when Jambo names none. */
-const SCRATCH_MUST = [
-  { k: 'parties', en: 'Parties and definitions', sv: 'Parter och definitioner', re: /\b(?:parties|party|definitions?|interpretation|parter|definitioner|tolkning)\b/i },
-  { k: 'scope', en: 'Scope of the services', sv: 'Uppdragets omfattning', re: /\b(?:scope|services?|the\s+work|works|deliverables|supply|supplies|goods|omfattning|tjänster?|uppdrag(?:et)?|leverans(?:er)?)\b/i },
-  { k: 'term', en: 'Term', sv: 'Avtalstid', re: /\b(?:term|duration|commencement|contract\s+period|seasons?|avtalstid|giltighet(?:stid)?|avtalsperiod)\b/i },
-  { k: 'price', en: 'Price and payment', sv: 'Pris och betalning', re: /\b(?:prices?|pricing|fees?|charges?|payments?|remuneration|compensation|consideration|pris(?:er)?|ersättning|betalning(?:svillkor)?|avgift(?:er)?)\b/i },
-  { k: 'liability', en: 'Liability and insurance', sv: 'Ansvar och försäkring', re: /\b(?:liabilit(?:y|ies)|insurance|indemnit(?:y|ies)|damages?|ansvar(?:sbegränsning)?|försäkring(?:ar)?|skadestånd)\b/i },
-  { k: 'termination', en: 'Termination', sv: 'Uppsägning och hävning', re: /\b(?:terminat\w*|cancell\w*|uppsägning|hävning)\b/i },
-  { k: 'law', en: 'Governing law and disputes', sv: 'Tillämplig lag och tvister', re: /\b(?:governing\s+law|applicable\s+law|disputes?|jurisdiction|arbitration|tillämplig\s+lag|tvist(?:er)?|skiljeförfarande)\b/i },
-  { k: 'signature', en: 'Signatures', sv: 'Underskrifter', re: /\b(?:signatures?|signing|execution|executed|underskrift(?:er)?|undertecknande)\b/i },
-];
-const SCRATCH_MUST_KEYS = SCRATCH_MUST.map(m => m.k);
-/* which of the eight a section covers: what it declared, else what its heading says */
-function scratchCovers(sec){
-  if (!sec) return [];
-  const said = (Array.isArray(sec.covers) ? sec.covers : []).filter(k => SCRATCH_MUST_KEYS.includes(k));
-  if (said.length) return [...new Set(said)];
-  const h = String(sec.heading || '');
-  /* "Term and termination": the word "term" alone, never the start of "termination" */
-  return SCRATCH_MUST.filter(m => m.re.test(h)).map(m => m.k);
-}
-/* the eight a list of sections leaves out ([] = all there) */
-function scratchMustMissing(sections){
-  const have = new Set((sections || []).flatMap(scratchCovers));
-  return SCRATCH_MUST_KEYS.filter(k => !have.has(k));
-}
 
 /* ---- A FIGURE'S PERIOD ----
    The server's AMOUNT_PERIODS (the box-and-quote rule of 2 Dec 2026) lives HERE now, with the season added (a snow
@@ -82,7 +47,6 @@ function scratchPeriodAfter(sentence, at){
 }
 
 /* ---- AN AMOUNT AS WRITTEN, EVERY DIGIT KEPT (the same reading as the browser's draftAmountNum) ---- */
-const SCRATCH_NUM_RE = /\d{1,3}(?:(?:,|\.|\s| | )\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)/g;
 function scratchNum(raw){
   let t = String(raw == null ? '' : raw).trim().replace(/[\s  ]+/g, ' ');
   if (!/^\d[\d ,.]*$/.test(t)) return 0;
@@ -98,63 +62,6 @@ function scratchNum(raw){
     else n = Number(parts.join('.'));
   }
   return isFinite(n) && n > 0 ? n : 0;
-}
-
-/* ---- THE VALUE CHECK (decision 2: before saving) ----
-   `text` is the price clause; `v` = { amount, period } as the facts card holds it. The clause must name the amount,
-   and the period said beside it (or in a "monthly charge" / "annual fee" phrase anywhere in it) must be the value's.
-   Returns { ok, why: ''|'amount'|'period'|'nosay', found } — `found` the period the clause says instead. */
-const SCRATCH_PERIOD_LABEL_RE = /\b(monthly|annual|yearly|quarterly|weekly|daily|seasonal|månads|års|kvartals|vecko|säsongs)[\s-]*(?:fee|charge|price|rent|payment|sum|amount|remuneration|avgift|hyra|pris|ersättning|betalning)s?\b/gi;
-const SCRATCH_PERIOD_LABEL_OF = { monthly: 'month', månads: 'month', annual: 'year', yearly: 'year', års: 'year', quarterly: 'quarter', kvartals: 'quarter', weekly: 'week', vecko: 'week', daily: 'day', seasonal: 'season', säsongs: 'season' };
-function scratchPriceCheck(text, v){
-  const t = String(text || ''), amount = Number(v && v.amount) || 0, want = String((v && v.period) || '');
-  if (!amount || !want) return { ok: true, why: '', found: '' };
-  const hits = [];
-  for (let m; (m = SCRATCH_NUM_RE.exec(t));) if (scratchNum(m[0]) === amount) hits.push(m.index + m[0].length);
-  SCRATCH_NUM_RE.lastIndex = 0;
-  if (!hits.length) return { ok: false, why: 'amount', found: '' };
-  const said = new Set();
-  for (const at of hits){ const p = scratchPeriodAfter(t, at); if (p) said.add(p); }
-  for (let m; (m = SCRATCH_PERIOD_LABEL_RE.exec(t));){ const p = SCRATCH_PERIOD_LABEL_OF[m[1].toLowerCase()]; if (p) said.add(p); }
-  SCRATCH_PERIOD_LABEL_RE.lastIndex = 0;
-  const other = [...said].find(p => p !== want && p !== 'total');
-  if (want === 'total') return other ? { ok: false, why: 'period', found: other } : { ok: true, why: '', found: 'total' };
-  if (other) return { ok: false, why: 'period', found: other };
-  if (!said.has(want)) return { ok: false, why: 'nosay', found: '' };
-  return { ok: true, why: '', found: want };
-}
-
-/* ---- ONE NAME A PARTY ----
-   The role words a contract may give a party. A section that uses one the draft did not choose is a stray ("the
-   Buyer" in a lease); longer words first, so "Service Provider" is one word, never "Provider" as well. */
-const SCRATCH_ROLE_WORDS = ['Service Provider', 'Disclosing Party', 'Receiving Party', 'Contracting Authority', 'Buyer', 'Seller', 'Supplier', 'Customer', 'Client',
-  'Contractor', 'Subcontractor', 'Provider', 'Vendor', 'Purchaser', 'Lessor', 'Lessee', 'Landlord', 'Tenant', 'Licensor', 'Licensee', 'Employer', 'Employee',
-  'Consultant', 'Distributor', 'Principal', 'Discloser', 'Recipient', 'Lender', 'Borrower', 'Carrier', 'Shipper', 'Manufacturer', 'Operator',
-  'Köparen', 'Säljaren', 'Leverantören', 'Kunden', 'Beställaren', 'Entreprenören', 'Hyresvärden', 'Hyresgästen', 'Uppdragsgivaren', 'Uppdragstagaren', 'Konsulten'];
-const scratchRoleBare = w => String(w || '').replace(/^\s*(?:the|den|det)\s+/i, '').replace(/["“”'’]/g, '').trim();
-const scratchEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function scratchRoleStrays(text, roles){
-  const keep = new Set((roles || []).map(r => scratchRoleBare(r).toLowerCase()).filter(Boolean));
-  let t = String(text || '');
-  /* a chosen role's own words are masked first, so "Service Provider" chosen never reads as "Provider" */
-  for (const r of [...keep].sort((a, b) => b.length - a.length)) t = t.replace(new RegExp('\\b' + scratchEsc(r) + '\\b', 'gi'), ' ');
-  const out = [];
-  for (const w of SCRATCH_ROLE_WORDS){
-    const re = new RegExp('(?<![\\p{L}])' + scratchEsc(w) + '(?![\\p{L}])', 'u');   // the capital is the defined term ("the Supplier", never "a supplier")
-    if (re.test(t)){ out.push(w); t = t.replace(new RegExp('(?<![\\p{L}])' + scratchEsc(w) + '(?![\\p{L}])', 'gu'), ' '); }
-  }
-  return out.filter(w => !keep.has(w.toLowerCase()));
-}
-/* a library clause keeps its words; only its party words become the draft's (map: [{ from, to }]) */
-function scratchRoleMapApply(text, map){
-  let t = String(text || '');
-  const pairs = (Array.isArray(map) ? map : []).map(p => ({ from: scratchRoleBare(p && p.from), to: scratchRoleBare(p && p.to) }))
-    .filter(p => p.from && p.to && p.from.toLowerCase() !== p.to.toLowerCase() && SCRATCH_ROLE_WORDS.some(w => w.toLowerCase() === p.from.toLowerCase()))
-    .sort((a, b) => b.from.length - a.from.length);
-  if (!pairs.length) return t;
-  /* one pass with every word at once, so "Supplier→Customer, Customer→Supplier" swaps and never runs twice */
-  const re = new RegExp('(?<![\\p{L}])(' + pairs.map(p => scratchEsc(p.from)).join('|') + ')(?![\\p{L}])', 'gu');
-  return t.replace(re, w => { const p = pairs.find(x => x.from.toLowerCase() === w.toLowerCase()); return p ? p.to : w; });
 }
 
 /* ---- WHAT THE FREE READER FINDS IN THE WORDS (no model) ----
@@ -230,31 +137,14 @@ function scratchWindowEnd(win, start, seasons){
   return `${y}-${String(win.to.m).padStart(2, '0')}-${String(win.to.d).padStart(2, '0')}`;
 }
 
-/* ---- THE NUMBER OF PERIODS A TERM IS ----
-   The record's value is the whole deal's: a value per season times the seasons, per year times the years — only
-   where the term is counted in the SAME unit as the value's period (both said); anything else is left owed, never
-   guessed. */
-function scratchTotalOf(amount, period, term){
-  const a = Number(amount) || 0; if (!a || !period) return 0;
-  if (period === 'total') return a;
-  const t = term || {};
-  const n = Number(t.n) || 0, unit = String(t.unit || '');
-  if (!n) return 0;
-  if (unit === period) return Math.round(a * n * 100) / 100;
-  if (period === 'month' && unit === 'year') return Math.round(a * n * 12 * 100) / 100;
-  if (period === 'quarter' && unit === 'year') return Math.round(a * n * 4 * 100) / 100;
-  return 0;
-}
-
 /* ---- A CHIP NEVER PROMISES WHAT IT CANNOT DO (part J) ----
    Jambo's follow-up chips are questions a person may ask. One that offers to make, file or save something ("Create this
    as a draft in HaTi", "File this as a new draft contract") promised a contract and, pressed, only sent its words — so
    both hosts drop it (aiPressesOf); where the talk was about drafting, the browser puts the real door in its place:
-   Create draft contract, which opens the facts card and builds it (scratchSheetOpen, autoBuild). */
+   Start from nothing, which opens Create a template › From nothing with those words (scratchSheetOpen). */
 const SCRATCH_OFFER_RE = /^\s*(?:please\s+)?(?:create|file|save|store|add|put|register|make|turn|convert|submit|skapa|spara|lägg\s+in|registrera)\s+(?:this|it|that|these|them|det|detta|den)\b|\bas\s+a\s+(?:new\s+)?draft\b|\b(?:in|into)\s+hati\b|\bsom\s+(?:ett\s+)?(?:nytt\s+)?utkast\b/i;
 const scratchOfferChip = t => SCRATCH_OFFER_RE.test(String(t || ''));
-const SCRATCH_API = { SCRATCH_OFFER_RE, scratchOfferChip, SCRATCH_SAID_RE, scratchAsked, SCRATCH_MUST, SCRATCH_MUST_KEYS, scratchCovers, scratchMustMissing, AMOUNT_PERIODS, SCRATCH_TOTAL_RE,
-  SCRATCH_PERIOD_KEYS, amountPeriodsOf, scratchPeriodAfter, scratchNum, scratchPriceCheck, SCRATCH_ROLE_WORDS, scratchRoleBare, scratchRoleStrays,
-  scratchRoleMapApply, scratchWordsRead, scratchWindowStart, scratchWindowEnd, scratchTotalOf };
+const SCRATCH_API = { SCRATCH_OFFER_RE, scratchOfferChip, SCRATCH_SAID_RE, scratchAsked, AMOUNT_PERIODS, SCRATCH_TOTAL_RE,
+  SCRATCH_PERIOD_KEYS, amountPeriodsOf, scratchPeriodAfter, scratchNum, scratchWordsRead, scratchWindowStart, scratchWindowEnd };
 if (typeof module !== 'undefined' && module.exports) module.exports = SCRATCH_API;
 if (typeof window !== 'undefined') Object.assign(window, SCRATCH_API);

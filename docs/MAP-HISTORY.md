@@ -42365,3 +42365,36 @@ the request's, else the party's last, else the default drafts stream. Survey pic
 - Handbook 2.6 "A contract from nothing" (noShot until the next picture batch); Brain parts fromnothing · factscard ·
   fromnothingai · drafttab; FLOW_MAP draft line. Re-pointed: f1400, f799 (nothing fits → the facts card first), f1195, f563
   (PD_TABS and glyphs gain Draft). CLAUDE.md MAP lines not touched: the file is over its size cap (108 KB); names live here.
+
+## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS — A TEMPLATE FROM NOTHING, THE FACTS POP-UP (owner, 3 Dec 2026; REPLACES the facts card, Build and the Draft tab above)
+The owner, seeing the facts card: "i want it differently. When you ask jambo, it takes you to this window with the prompt
+written on the highlighted window. You link the respective documents then propose. You should use the same flow as today.
+When you press propose, it gives you a fact sheet pop up in which you can change things if you see any concerns then you push
+it through the same process as today. So only draw this fact sheet pop up." Then: "lets make it a bigger pop up that looks like
+a work document which carries all the facts and designed with the colors and drop downs and you can scroll on. All facts on one
+page." Drawn (artifact 9baed666…, four pictures at three screens), then "build it". Told before building and accepted: a
+TEMPLATE is made first and the contract drafted from it afterwards (no one-press MK draft any more); the earlier card, build
+and Draft tab removed; THE OWNER'S EXCEPTION to the one Legora sheet (480 wide, six lines a step): this pop-up is 1040 wide and
+min(86vh, 860px) tall, one page that scrolls, "All facts on one page".
+- THE WAY IN: `scratchSheetOpen` (js/views/factsheet.js; the name kept so every caller stays: `caDraftRun` 'nofit'/'asked',
+  `caDraftPress` 'form', `jamboScratchGo`, `jbGoPress` {kind:'scratch'}, `intakeDraft` no fit) → `openNewAgreement({newPaper,
+  start:'scratch', said, asked, fromRequest})` → `naNewPaperGo` → `nsLgScratch` with the words in `#nss-say`. Without the grant
+  (`naNewPaperOk`): Our paper with the words and a warn toast `sx_no_grant`; a Viewer the editor wall.
+- THE POP-UP: `factsSheetOpen(o)` → a promise of {F, Q, folder} or null. `nsLgScratch`'s `propose` awaits it FIRST, keeps
+  `st.facts` (kept for a second press on the same words), names the paper from the Agreement fact, then today's
+  POST /api/ai/outline with `factsSentence` appended; `open` files the template in the chosen stream (`nsCreate` folder) and
+  passes `facts` to `nsOpen` → `tbStartWith` → `_tb.facts`. Sections 1–6 `SX_SECTIONS`; colours by `factsTone` (g words · v
+  Jambo/suggested · s HaTi · a owed · e not said); owed = `factsOwed` (a value with no period); free reading `scratchFreeFacts`,
+  Jambo fills only empty fields (`factsJambo`, POST /api/ai/scratch do:'facts'); drop-downs drawn as fields (`_fsSel`,
+  data-sel-face so the dressed 30px padding never pushes the value line to two rows; `field-sizing:content`).
+- THE BUILDER: `tbFactsSay` on the outline, the whole-draft ask and write, and one-section drafts; Publish check item `price`
+  (`factsPriceClash` over the price sections' own words, `factsPriceSay`, Show → the section); Draft a contract from it fills the
+  form's boxes (`factsPrefillFor`; `intakeDraft` takes `over.prefill`, between the free reading and the request's answers).
+- THE SERVER: POST /api/ai/scratch is facts only (build/steer, `SX_DRAFT_RULES`, the PUT scratch wall gone) and now
+  `paperMaker` (an editor without the grant 403, no call made). js/scratch.js keeps only what is read: the eight sections,
+  the price check, the role words and the total were deleted with their only callers.
+- Found and fixed building it: a form box named "Price per season" would have been filled with the season's days (the season
+  rule was read before the money rule); money is read first now.
+- Re-pointed: f1049 (Draft a contract from it carries prefill), f1400 (the prefill line), f1416 (`facts` into nsOpen), f705
+  (js/scratch.js in the ai area), f148 (`sx_sec_risk` 'Risk' same in both). Handbook 2.6 rewritten "A template from nothing";
+  Brain part drafttab removed; FLOW_MAP draft line. CLAUDE.md MAP not touched (over its size cap).

@@ -377,25 +377,18 @@ function updateTemplateRecord(id, patch){
 }
 
 /* "Save as template" from a contract's workspace — reuse paper you like. */
-/* `o.body` (a contract written from nothing, 3 Dec 2026): the wording to save in place of the contract's own — its deal's
-   facts already turned into [blanks] (scratchTemplateBody) — and `o.blanks` turns every marked blank into a fill-in
-   field on Save, the same finder and converter the paste door uses (detectBlanks, convertDetectedBlanks). The contract
-   itself is never written by this door but for its trail line. */
-function saveContractAsTemplate(c, o){
-  o=o||{};
+function saveContractAsTemplate(c){
   if(!tplCanManage()){ toast(i18t('lib_viewers_no_save'),'err'); return; }
   /* NEW PAPER IS A GRANT (Deep Check R1-7; owner, 29 Nov 2026: "close it on the server"): asked here too, so every
      way to save a contract as a template asks it, as the server's route now does (paperMaker) */
   if(typeof newPaperBlock==='function' && newPaperBlock()) return;
-  const given=typeof o.body==='string'&&o.body.trim()?o.body:null;
-  const text=given?(window.richToText?richToText(given):given.replace(/<[^>]+>/g,' ')):docPlainText(c);
+  const text=docPlainText(c);
   if(!text||text.length<40){ toast(i18t('lb_no_reusable_text'),'err'); return; }
   // a formatted contract is saved as a formatted template — reusing your own
   // paper should not strip the headings and clause numbering off it
-  const rich=given?true:!!(window.isRich && isRich(c.format) && c.redlineText);
-  const saveBody=given?sanitizeRich(given):rich?sanitizeRich(c.redlineText):text;
-  const baseName=String(o.name||c.name);
-  const defName=baseName.replace(/\s*\(Draft\)\s*$/,'').replace(/\s*—.*$/,'').trim()||baseName;
+  const rich=!!(window.isRich && isRich(c.format) && c.redlineText);
+  const saveBody=rich?sanitizeRich(c.redlineText):text;
+  const defName=c.name.replace(/\s*\(Draft\)\s*$/,'').replace(/\s*—.*$/,'').trim()||c.name;
   const opts=folderOptionsHtml(c.folder, false);
   /* A PRIVATE CONTRACT'S TEMPLATE STAYS IN ITS PRIVATE STREAM (owner, 29 Nov 2026, Deep Check round 2): the pop-up
      says so before the press, the stream cannot be changed, and the server shows it only to the people it names */
@@ -413,15 +406,10 @@ function saveContractAsTemplate(c, o){
   document.getElementById('tpl-save').addEventListener('click',()=>{
     const name=document.getElementById('tpl-name').value.trim();
     if(!name){ toast(i18t('lb_give_template_name'),'err'); return; }
-    let extra=rich?{ format:RICH_FORMAT, chars:text.length }:null;
-    /* THE DEAL'S FACTS ARE BLANKS (o.blanks): every [marked] blank a fill-in field, by the paste door's own finder */
-    let nBlanks=0;
-    if(o.blanks && typeof detectBlanks==='function' && typeof convertDetectedBlanks==='function'){
-      const found=detectBlanks(text).filter(d=>saveBody.includes(d.raw));
-      if(found.length){ const r=convertDetectedBlanks(saveBody, found); extra={ ...(extra||{}), fields:r.fields, body:r.body }; nBlanks=r.fields.length; } }
-    saveTemplateRecord(name, privFid||document.getElementById('tpl-folder').value, saveBody, 'contract:'+c.id, extra);
+    saveTemplateRecord(name, privFid||document.getElementById('tpl-folder').value, saveBody, 'contract:'+c.id,
+      rich?{ format:RICH_FORMAT, chars:text.length }:null);
     logAudit(c,'Template','Saved as reusable template “'+name+'”'); persist(c);
-    closeModal(); toast(nBlanks?i18t('lib_tpl_saved_blanks',{ name, n:nBlanks }):i18t('lib_tpl_saved',{ name }), 'ok');
+    closeModal(); toast(i18t('lib_tpl_saved',{ name }), 'ok');
     if(state.view==='templates') renderTemplatesPage();
   });
 }

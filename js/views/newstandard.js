@@ -920,24 +920,37 @@ function nsLgScratch(o = {}) {
          template's description is the request text I typed in the earlier test" — and those words, "our", "year", then
          matched every later request to it): it says "Use when …" for the kind of paper it is, from its own name */
       const made = await nsCreate({ name: nameOf() || i18t('ns_untitled'), category: d && cats.includes(d.category) ? d.category : 'other', origin: 'built_in_hati',
-        description: i18t('ns_desc_from_name', { name: nameOf() || i18t('ns_untitled') }) });
+        description: i18t('ns_desc_from_name', { name: nameOf() || i18t('ns_untitled') }), ...(st.facts && st.facts.folder ? { folder: st.facts.folder } : {}) });
       /* THE BUILDER OPENS ALREADY HOLDING THE SECTIONS KEPT HERE: the same outline, the unticked named, added at once */
       const off = (st.list || []).filter(x => !x.on).map(x => x.heading);
       const noteOf = id => { const l = (st.nb || []).find(x => x.id === id); return l && l.mode === 'note' ? String(l.note || '').trim() : ''; };
       const secs = d ? (d.sections || []).map(x => x.nb ? { ...x, nb: { ...x.nb, note: noteOf(x.nb.id) } } : x) : [];
-      await nsOpen(made.tid, made.vid, { kind: 'scratch', said: st.said, outline: d ? { sections: secs, note: d.note || '' } : null, off, extra: st.extra.filter(x => x.on).map(x => ({ heading: x.heading, intent: x.intent || '' })), add: !!d, walk });
+      await nsOpen(made.tid, made.vid, { kind: 'scratch', said: st.said, outline: d ? { sections: secs, note: d.note || '' } : null, off, extra: st.extra.filter(x => x.on).map(x => ({ heading: x.heading, intent: x.intent || '' })), add: !!d, walk, facts: st.facts || null });
     } catch (e) { st.busy = false; if (btn) { btn.disabled = false; btn.textContent = was; } nsLgSay(nsLgHost(), e.message || String(e), true); }
   };
   const propose = async btn => {
     st.said = String(st.said || '').trim().slice(0, NS_SAY_MAX);
+    if (!st.said && ai) { nsLgSay(nsLgHost(), i18t('tb_pb_say_first'), true); return; }
+    if (st.busy) return;
+    /* THE FACTS FIRST (owner, 3 Dec 2026): Propose opens the facts pop-up — every fact read from the words, each one
+       changeable; its own Propose goes on exactly as today, the facts carried with the words. Cancel changes nothing. */
+    if (st.said && typeof factsSheetOpen === 'function') {
+      const req = st.req && typeof intakeById === 'function' ? intakeById(st.req) : null;
+      const facts = await factsSheetOpen({ said: st.said, req, facts: st.facts && st.facts.said === st.said ? st.facts : null, docs: (st.nb || []).map(l => l.name) });
+      if (!facts) return;
+      st.facts = { ...facts, said: st.said };
+      /* the paper is named by the Agreement fact as checked (the outline's own name only where none is said) */
+      if (String((facts.F && facts.F.title) || '').trim()) st.name = String(facts.F.title).trim();
+      btn = document.querySelector('[data-nss-go]') || btn;
+    }
     if (!ai) return open(btn, true);
-    if (!st.said) { nsLgSay(nsLgHost(), i18t('tb_pb_say_first'), true); return; }
-    if (st.busy) return; st.busy = true; btn.disabled = true; btn.textContent = i18t('ns_proposing'); nsLgSay(nsLgHost(), '');
+    st.busy = true; btn.disabled = true; btn.textContent = i18t('ns_proposing'); nsLgSay(nsLgHost(), '');
     try {
       const nbOut = nsnBody(st);
-      const d = await api('ai/outline', 'POST', { sentence: st.said, kind: '', required: [], title: true, ...(nbOut.length ? { notebook: nbOut } : {}) }, { quiet: true });
+      const fx = typeof factsSentence === 'function' && st.facts ? factsSentence(st.facts) : '';
+      const d = await api('ai/outline', 'POST', { sentence: (st.said + fx).slice(0, 2000), kind: '', required: [], title: true, ...(nbOut.length ? { notebook: nbOut } : {}) }, { quiet: true });
       st.busy = false;
-      st.d = d; st.name = (d && d.title) || nsNameFromSentence(st.said) || '';
+      st.d = d; st.name = (st.facts && st.facts.F && String(st.facts.F.title || '').trim()) || (d && d.title) || nsNameFromSentence(st.said) || '';
       /* the same list the Builder would draw (tbOutlineFrom): the model's headings, then Our standards' open positions */
       st.list = typeof tbOutlineFrom === 'function' ? tbOutlineFrom(d, st.said).sections : ((d && d.sections) || []).map(x => ({ heading: x.heading, intent: x.intent || '', on: !x.optional }));
       st.step = 'keep'; paint();

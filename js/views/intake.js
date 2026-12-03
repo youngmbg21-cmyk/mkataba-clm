@@ -703,14 +703,15 @@ async function intakeDraft(id, over){
      the one free reader (draftWordsRead) over its title and words, the request's own answers winning where both speak */
   const asked=intakeAskedOf(r);
   const facts=(typeof draftWordsRead==='function')?draftWordsRead(asked):[];
-  const prefill=Object.assign({}, (typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{},
+  /* the facts checked in the From nothing pop-up (over.prefill, owner 3 Dec 2026) win over the free reading */
+  const prefill=Object.assign({}, (typeof draftWordsPrefill==='function')?draftWordsPrefill(facts):{}, (over&&over.prefill)||{},
     (typeof window.intakePrefillOf==='function')?window.intakePrefillOf(r):{});
   /* NOTHING FITS, NOTHING IS PICKED (user testing, 2 Dec 2026: a pallet pooling request became a property lease): only a
      paper the ask names itself (fit.strong) is chosen; otherwise the three ways to new paper we already have, the
      request's words carried into each (owner's pick, "Existing ways in") */
-  /* NO PAPER OF OURS FITS → BUILT NEW (owner, 3 Dec 2026, A2 + B): the facts card opens with the request's words
-     already in it and the request linked; Build the contract saves the draft into the request's stream. Where the
-     facts card is not on this stage, the three ways to new paper are asked as before. */
+  /* NO PAPER OF OURS FITS → A TEMPLATE FROM NOTHING (owner, 3 Dec 2026): New agreement › Create a template › From
+     nothing opens with the request's words in "What is it for?" and the request linked; its Builder drafts for it once
+     published. Where that page is not on this stage, the three ways to new paper are asked as before. */
   if(!fit||!fit.strong){
     if(typeof window.scratchSheetOpen==='function') return window.scratchSheetOpen({ asked, why:'nofit', fromRequest:r.id, req:r, prefill });
     return intakeNoFitAsk(r, asked, { facts, prefill });

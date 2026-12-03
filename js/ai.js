@@ -2737,10 +2737,10 @@ function aiPressesOf(res, q){
     if(t&&typeof window.scratchOfferChip==='function'&&scratchOfferChip(t)){ offered=true; continue; }
     if(t&&next.length<AI_PRESS_MAX&&!next.some(x=>x.toLowerCase()===t.toLowerCase())&&t.toLowerCase()!==String(q||'').trim().toLowerCase()) next.push(t);
   }
-  /* …and where the talk was about drafting a contract, the real door stands in its place: Create draft contract opens the
-     facts card and builds it (the same step as Build the contract) — only for a person who may write new paper */
+  /* …and where the talk was about drafting a contract, the real door stands in its place: Start from nothing opens Create
+     a template › From nothing with those words — only for a person who may write new paper */
   const said=offered?aiScratchSentence(q):'';
-  if(said&&typeof window.scratchMayBuild==='function'&&scratchMayBuild()&&!doors.some(d=>d.scratch))
+  if(said&&typeof window.naNewPaperOk==='function'&&naNewPaperOk()&&!doors.some(d=>d.scratch))
     doors.unshift({ label:i18t('jb_create_draft'), key:jbGoKeep({ kind:'scratch', sentence:said }), scratch:true });
   if(doors.length>AI_PRESS_MAX) doors.length=AI_PRESS_MAX;
   return (doors.length||next.length)?{ doors, next }:null;
@@ -2804,8 +2804,8 @@ function aiGotoTake(since){ const g=_aiGoto; _aiGoto=null; return (g&&g.at>=(sin
 const _jbGoActs=new Map();
 function jbGoKeep(a){ const k='g'+(_jbGoActs.size+1)+'-'+Date.now().toString(36); _jbGoActs.set(k,a); return k; }
 function jbGoPress(k){ const a=_jbGoActs.get(String(k||''));
-  /* CREATE DRAFT CONTRACT (part J): the facts card, built at once — the same step as its Build the contract */
-  if(a&&a.kind==='scratch'){ try{ return typeof window.scratchSheetOpen==='function'&&!!scratchSheetOpen({ asked:a.sentence, why:'chose', autoBuild:true }); }catch(_){ return false; } }
+  /* START FROM NOTHING (part J, owner 3 Dec 2026): Create a template › From nothing with the talk's drafting words */
+  if(a&&a.kind==='scratch'){ try{ return typeof window.scratchSheetOpen==='function'&&!!scratchSheetOpen({ asked:a.sentence, why:'chose' }); }catch(_){ return false; } }
   if(!a||typeof window.caGo!=='function') return false; try{ return !!caGo(a); }catch(_){ return false; } }
 /* the drafting sentence a chat was about: the question itself where it asks for a contract, else the last one asked */
 function aiScratchSentence(q){
