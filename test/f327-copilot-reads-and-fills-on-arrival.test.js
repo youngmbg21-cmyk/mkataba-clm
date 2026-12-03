@@ -312,7 +312,10 @@ describe('f327 (4) the reading runs at creation, at every door', () => {
        was the one creation site that did not call contractArrived, so it
        claimed nobody named and put no address in the book. It does now — and
        NO BOX MEANS NO READING (the owner's 9 Sep ruling) rides in as `read`. */
-    assert.match(strip(fnBody(CONTRACT, 'submitUpload') || ''), /contractArrived\(c,\{ read:wantTriage \}\)/,
+    /* RE-POINTED 3 Dec 2026: a drawn box is the answer; a box NOT drawn (Jambo reads on arrival, 2 Dec) leaves read unsaid,
+       so the arrival's own rule decides — never read:false for a question nobody was asked */
+    assert.match(strip(fnBody(CONTRACT, 'submitUpload') || ''), /const readAsk=triageBox\?!!triageBox\.checked:\(A&&A\.read\?true:undefined\);/);
+    assert.match(strip(fnBody(CONTRACT, 'submitUpload') || ''), /contractArrived\(c,\{ read:readAsk \}\)/,
       'submitUpload arrives through the door with the box\'s answer');
     assert.match(fnBody(TRI, 'contractArrived'), /o\.read === false/,
       'and the door reads nothing where the box was left unticked');

@@ -185,3 +185,20 @@ describe('f1418 7 a marker takes the key the server stores, and a field is never
     for (const k of ['customer.name', 'Customer', '1st_party', 'a__b', 'ok_key', 'X', '..', 'Pris.Per.Pall']) assert.equal(W.F.tbFieldKeyOf(k), S.key(k), k);
   });
 });
+
+describe('f1418 2c an upload with no read box drawn is read on arrival', () => {
+  /* found by auto-triage-verify, 3 Dec 2026: the box was hidden when "nothing is read on arrival" (27 Nov) and the owner
+     reversed that on 2 Dec, but a box not drawn still said read:false, so contractArrived read no upload at all */
+  const fnBody = (src, name) => { const i = src.indexOf('function ' + name + '('); const j = src.indexOf('\nfunction ', i + 10); return src.slice(i, j); };
+  const up = fnBody(R('js/views/contract.js'), 'submitUpload').replace(/\/\*[\s\S]*?\*\//g, '');
+  const readAsk = new Function('triageBox', 'A', (up.match(/const readAsk=[^;]+;/) || ['const readAsk=false;'])[0] + ' return readAsk;');
+  test('no box drawn: read is left unsaid, so the arrival rule reads it', () => {
+    assert.equal(readAsk(null, null), undefined);
+  });
+  test('a drawn box is the answer: unticked never reads, ticked reads; the drop reads by design', () => {
+    assert.equal(readAsk({ checked: false }, null), false);
+    assert.equal(readAsk({ checked: true }, null), true);
+    assert.equal(readAsk(null, { read: true }), true);
+  });
+  test('the arrival is told that answer', () => assert.match(up, /contractArrived\(c,\{ read:readAsk \}\)/));
+});

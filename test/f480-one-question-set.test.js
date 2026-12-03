@@ -53,7 +53,7 @@ describe('f480 (1) the saved-template fill asks which side of the money', () => 
 describe('f480 (2) every creation door arrives', () => {
   test('the upload arrives, with the tick-box\'s answer', () => {
     const up = strip(fnBody(read('js/views/contract.js'), 'submitUpload'));
-    assert.match(up, /contractArrived\(c,\{ read:wantTriage \}\)/);
+    assert.match(up, /contractArrived\(c,\{ read:readAsk \}\)/);   /* re-pointed 3 Dec 2026: no box drawn = read unsaid */
     assert.match(fnBody(read('js/triage.js'), 'contractArrived'), /o\.read === false\) return false/);
   });
   test('the amendment arrives, and still does not land on Key terms', () => {
