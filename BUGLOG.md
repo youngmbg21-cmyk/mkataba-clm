@@ -24628,3 +24628,39 @@ Tests: f1370 (new, 4 of 4 red on origin/main 1a7ddae11); f1359, f1304, f1303, f1
 - Built: at step 2 one choice "How it is written: Whole contract · Clause by clause" (Whole first) and one black button that follows it ("Write the whole contract: N sections" / "Open in the Builder: N sections"); the separate "I'll write them myself" button is gone, the choice covers it. Notebook card unchanged.
 - Fixed: Jambo's panel beside the contents said "I walk you through the rest, one at a time" whichever way was chosen; it now says what the chosen way does (nsj_then_whole / nsj_then).
 - Fixed: "Liability cap" listed twice under Our playbook beside the contents (and in the Builder's coverage) where the book keeps it as a position AND a range. Root: tbCoverageOf pushed both rows; it now keeps one row a topic, the range's reading only when it read a figure. The older downstream de-duplication in tbMissingStandards stays harmless.
+
+## 3 Dec 2026 — fresh-eyes check of the last 48 hours' merges (owner: "a deep check plus a new fresh set of eyes … fix any bugs, issues or gaps")
+Last night's run on main had 41 browser checks red and 4 node checks red; every one was traced to the owner's 1–2 Dec rulings (read on arrival, Fill in first, invite link only, the book's stages, example numbers as hints) and re-pointed, or to a real fault fixed below.
+- Fixed (server): an admin's password reset, a password change, a reset by link and removing a person now retire every reset link still open for that person (srvRetireResetLinks); one stayed usable.
+- Fixed (server): weak passwords made of repeats, a short pattern said again, or only weak pieces ("aaaa1111", "abcabcabc", "summer2026!") are refused (srvPasswordProblem).
+- Fixed (server): a draft under a code name is never sent to an asker not named on the deal (intakeCheckOpenable); the request's check page reads the paper's own words (srvReadParas), logs a private stream's open (psRecordOpen), and says so where there is no draft yet.
+- Fixed (server): the 7-day request link dies when the request leaves drafted/done, when the asker is removed or their password reset (ikCheckLinksRetire); an answer through it is refused once the draft is walled.
+- Fixed (server): a request's holder sees it only through their own streams (intakeMaySee); it is handed only to someone who sees its stream; declining your own request is refused (withdraw it).
+- Fixed (server): an admin's hand-over never gives a request to the person who asked it, and a lane never drafts for its asker (srvLaneOwnerFor).
+- Fixed (server): the read mark of a new agreement cannot be lifted by a save that leaves it out (readFirst sticky on PUT); the read stamp records the version read at the start of the read; the read gate on POST /api/shares runs after the stream wall (an outsider learned the contract existed); a quiet catch-up of a link drops asks Jambo has not read.
+- Fixed (server): once one side has signed, the paper's filled-in answers (c.fills) cannot change — the browser already refused, the server did not.
+- Fixed (server): a paper too short for Jambo to read (under 200 characters) may go with a reason; it was refused "Jambo can read this now" for ever.
+- Fixed (server): Jambo's "Signed" filter counted only the stored word (srvStatusOf now); his "ending soon" counted amendments the browser leaves out (the card carries parentId).
+- Fixed: Fill in opens while Jambo reads (Fill comes before the read: pdFillOpen, the Fill chip, the links line).
+- Fixed: a private stream's contract is never read by Jambo without a press — not on arrival, not after a save (readOnce, contractArrived, readAutoRun).
+- Fixed: the phone's Portfolio drew the book's stages twice (hmDashSlices).
+- Fixed: a signed contract (even by one side) draws no Edit clause, Add clause, deep-dive Redline or Fill note beside the paper; "change clause 3" on a contract one side has signed says an admin starts the signing again, not "press Amend" (say_signed_part).
+- Fixed: "tighten clauses 3 and 5", "revise …", "Hey Jambo, change …" sent from any Jambo box were answered as a question; they are drafted as changes (one verb list, CE_WHOLE_VERBS; a said change is a change).
+- Fixed: "Section 5.2" was read as clause 5; "Article Civil matters" as 153 and "Part C" as 100; "3 months after …" as paragraph 3 (negoClauseByRef).
+- Fixed: whole-contract rows on one clause were filed from stale wording; each is rebuilt from the clause as it reads at Apply, and one whose words are gone says so (ce_wh_moved).
+- Fixed: the Read gate's "Allow sending" and the request sheets' buttons stayed dead after a refusal (the button was read after a wait).
+- Fixed: the gate read again a contract stamped before the gate, whole; a paper too short to read says so in Read now's place (rg_short).
+- Fixed: template fields: payment days no longer fill the term, a term in months never fills years, an amount field fills nothing.
+- Fixed: "written in more than one section" fired on Price + Payment, Liability + Indemnification, Law + Disputes; it now asks for the same heading words or the same text twice. **The f1401 test's expectation changed with it.**
+- Fixed: clause number gaps: clauses 6–10 continuing 1–5 were called a gap.
+- Fixed (phone): "N to fill in · after the negotiation" for every seat; the phone's share sheet asks the read gate first.
+- Fixed: the Builder's {{customer.name}} markers took keys the server rewrote; one key cleaner, both hosts (tbFieldKeyOf).
+- Fixed: a "build our own" link left from an abandoned start matched every template; it is per person, tied to its template, and lapses.
+- Fixed: the Contracts landing's figures opened lists that did not match them; one list each (regFolderFigLists); "Need you" with nothing on a contract opens the Board's Needs you.
+- Fixed: one sentence on the form asked Jambo for a signer's name the form has no box for (pd2FormAskRows).
+- Fixed: a sign link held for its signer's turn read "Updated on their link · not emailed"; it says "Link ready — it goes out when their turn arrives".
+- Fixed: an open dropdown swallowed every key but Escape and Tab; arrows, Home/End and letters now move the choice.
+- Fixed: after a refresh, the Duties/History page could pull the reader back after they had pressed elsewhere.
+- Fixed: the Contracts shelf's "latest closed" named the list's first, not the latest; a refused stream name no longer half-saves Keeping; a new agreement is born in the sentence's currency only while its value is still the amount said.
+- Fixed (tests): F232 read names published through a spread as unpublished; f563's desk wrote (the who-is-us and template-sync writes moved beside their readings: whoIsUsSet, tplFormSyncRecord); the test AI answers a read on arrival; f1403's sample paper was too short to be read.
+Tests: f1417, f1417b, f1417c, f1417d, f1418, f1361b (new); re-pointed f44, f340, f1364, f1404, f220, f322, f485, f1392, f1393, f1397, f1361, f1340, f1398, f1401, f1403, f1413, f757, door-exam, and 41 browser checks.
