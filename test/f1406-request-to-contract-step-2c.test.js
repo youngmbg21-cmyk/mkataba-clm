@@ -21,8 +21,10 @@ describe('f1406 the whole first draft in one go', () => {
     assert.match(TB, /const TB_WHOLE_AT_ONCE = 4;/);
     assert.match(TB, /await Promise\.all\(Array\.from\(\{ length: Math\.min\(TB_WHOLE_AT_ONCE, queue\.length\) \}, async \(\) => \{ while \(queue\.length\) await one\(queue\.shift\(\)\); \}\)\);/);
   });
-  test('a paper built for a request is drafted whole by itself; any other waits for a press', () => {
-    assert.match(TB, /window\.intakeBuildingFor\(tid\)\n\s*&& tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said\);/);
+  /* RE-POINTED 2 Dec 2026 (owner: "create from nothing … build the whole contract"; f1416): every From nothing build is
+     drafted whole by itself, a request's or not */
+  test('a paper built from nothing is drafted whole by itself', () => {
+    assert.match(TB, /_tb\.start\.kind === 'scratch' && _tb\.start\.walk !== false && _tb\.said && tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said\);/);
   });
 });
 

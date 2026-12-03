@@ -889,8 +889,11 @@ function naNewPaperGo(k,x){
   /* a door that names a paper (Our paper's "Make our own", tplnOursGo) lands on that paper in its start */
   /* THE WORDS IN THE ASK BOX GO WITH THE START (user testing, 2 Dec 2026: switching tabs lost the request's words) */
   const box=document.getElementById('dr-say'), said=(x&&x.said)||String((box&&box.value)||'').trim();
-  openNewStandard({ start:k||'scratch', back, host, pick:(x&&x.pick)||null, said, tab:(x&&x.tab)||null });
+  /* THE REQUEST TRAVELS WITH THE TAB (owner, 2 Dec 2026: From nothing links to a request like the other starts): the
+     request this sheet was opened for (_naReq) goes with the start, so its Builder drafts for it */
+  openNewStandard({ start:k||'scratch', back, host, pick:(x&&x.pick)||null, said, tab:(x&&x.tab)||null, req:(x&&x.req)||_naReq||null });
 }
+let _naReq=null;
 const NA_INBOX_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7h11L20 13"/><path d="M4 13v5h16v-5h-5l-1 2h-4l-1-2z"/></svg>';
 const NA_CARET_SVG='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 /* the requests' table under the pill: what each is, who asked, the paper that fits (read, never asked of a model), the
@@ -919,7 +922,8 @@ function naFromReqClose(){ if(!_naFr) return false; const f=_naFr; _naFr=null; t
   f.btn.setAttribute('aria-expanded','false'); f.btn.classList.remove('is-open');
   document.removeEventListener('pointerdown',f.out,true); document.removeEventListener('keydown',f.key,true); document.removeEventListener('input',f.typed,true);
   return true; }
-function naFromReqToggle(btn){
+function naFromReqToggle(btn, opts){
+  const onPick=opts&&typeof opts.onPick==='function'?opts.onPick:null;
   if(naFromReqClose()) return;
   if(typeof window.popOneOpen==='function') window.popOneOpen(naFromReqClose);
   const pop=document.createElement('div'); pop.id='na-fromreq-pop'; pop.className='na-fr-pop'; pop.setAttribute('role','dialog'); pop.setAttribute('aria-label',i18t('na_from_req_start'));
@@ -929,8 +933,10 @@ function naFromReqToggle(btn){
   btn.parentNode.appendChild(pop);
   btn.setAttribute('aria-expanded','true'); btn.classList.add('is-open');
   pop.addEventListener('click',e=>{ const c=e.target.closest('[data-na-fr-chip]'); if(c){ e.preventDefault(); st.late=c.getAttribute('data-na-fr-chip')==='late'; paint(); return; }
-    const r=e.target.closest('[data-na-req]'); if(!r||typeof intakeDraft!=='function') return;
-    e.preventDefault(); const id=r.getAttribute('data-na-req'); naFromReqClose(); closeModal(); setTimeout(()=>intakeDraft(id),0); });
+    const r=e.target.closest('[data-na-req]'); if(!r) return;
+    e.preventDefault(); const id=r.getAttribute('data-na-req'); naFromReqClose();
+    if(onPick){ onPick(id); return; }
+    if(typeof intakeDraft!=='function') return; closeModal(); setTimeout(()=>intakeDraft(id),0); });
   pop.addEventListener('input',e=>{ if(e.target&&e.target.id==='na-fr-q'){ st.q=e.target.value; const at=e.target.selectionStart; paint();
     const q=pop.querySelector('#na-fr-q'); if(q){ q.focus(); try{ q.setSelectionRange(at,at); }catch(_){} } } });
   const out=e=>{ if(pop.contains(e.target)||btn.contains(e.target)) return; naFromReqClose(); };
@@ -957,6 +963,7 @@ function contractCurrencySaid(id, cur){
 function openNewAgreement(o){
   if(o===undefined) return openNewDoors();
   o=o||{};
+  _naReq=o.fromRequest||null;
   if(typeof canEdit==='function' && !canEdit()){ if(typeof draftWallToast==='function') draftWallToast(); else toast(i18t('wz_viewers_no_create'),'err'); return; }
   const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
   const tmpls=(typeof myCreatableTemplates==='function')?myCreatableTemplates():[];
@@ -2293,4 +2300,4 @@ function naPickFromDraft(pick, prefill){
   return true;
 }
 
-Object.assign(window,{contractCurrencySaid,contractCurrencyNext,contractCurrencyTake,naFromReqRows,naFromReqTableHtml,naFromReqToggle,naFromReqClose,naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});
+Object.assign(window,{NA_INBOX_SVG,NA_CARET_SVG,contractCurrencySaid,contractCurrencyNext,contractCurrencyTake,naFromReqRows,naFromReqTableHtml,naFromReqToggle,naFromReqClose,naSheetFive,naNewNow,naNewPaperOk,naNewPaperDoorHtml,naNewPaperGo,naOursNow,naTheirsNow,naUseWhen,naNoTeam,openNewDoors,TEMPLATE_PRIMARY,TEMPLATE_STARTERS,INDUSTRY_TEMPLATES,INDUSTRY_LABEL,FOR_YOU_MAX,FOR_YOU_LOB_MIN,forYouPick,workspaceIndustry,builtinUsageCount,builtinUsageRows,forYouTemplates,templateVars,templateRoles,templateAllowedForRole,myCreatableTemplates,openWizard,createFromWizard,wzFieldHtml,wzEmailHtml,wizardFormMount,openNewAgreement,naPickFromDraft,naStreamBox,naSheetUp,naSheetBack,naHomeFirst,naBackFrom,naCarryRead,naCarryWrite,naHit,naCardSub,naCardHint,naCardTitle,naSayFit,NA_SAY_MAX_LINES,naPasteJoined,NA_RAIL_W,NA_ROWS_MIN_H,NA_ROWS_FOOT,NA_FRAME_NARROW_W});

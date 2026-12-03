@@ -463,7 +463,10 @@ describe('f376 (4) Copilot’s first move, one per start', () => {
     const cov = win.tbCoverage();
     const cats = cov.rows.filter(r => r.state === 'open').map(r => r.category);
     const miss = win.tbMissingStandards(cov).map(r => r.category);
-    assert.ok(cats.length > new Set(cats).size, 'the supply book really does hold one category twice');
+    const book = win.resolvePlaybook(win.tbPbKey('procurement')), names = [...book.positions.map(x => x.category), ...(book.ranges || []).map(x => x.label)];
+    assert.ok(names.length > new Set(names).size, 'the supply book really does hold one category twice');
+    /* f1416 (2 Dec 2026): mended at the ROOT, the reading itself lists a topic once ("Liability cap" twice beside From nothing) */
+    assert.equal(cats.length, new Set(cats).size, 'the reading names each once');
     /* Joined, not deepEqual'd: the lists are born in the page's realm, and two
        identical arrays from two realms are not deepStrictEqual. */
     assert.equal(miss.join(' | '), [...new Set(cats)].join(' | '), 'and the list names each once');
