@@ -4856,7 +4856,12 @@ function dossierBlanks(c){
 /* WHAT JAMBO READ: the arrival reading's own facts, each said only where it ran */
 function dossierRead(c){
   const t = (c && c.triage) || null;
-  const read = !!(t && t.at) && ((typeof triageReadAnything !== 'function') || !!triageReadAnything(c));
+  /* READ IS ONE MEANING (3 Dec 2026, found by read-once-verify): the arrival reading with a step that answered, OR the
+     clause read — contractReadDone's rule, the one Share, the read gate and the stage line ask. The card asked only the
+     first, so a read whose arrival steps came back empty but whose clause read landed still said "not read", with no
+     Read again */
+  const bdRead = !!(c && c.breakdown && c.breakdown.ok && Array.isArray(c.breakdown.points));
+  const read = (!!(t && t.at) && ((typeof triageReadAnything !== 'function') || !!triageReadAnything(c))) || bdRead;
   let stale = false; try { stale = read && typeof triageReadingStale === 'function' && ['brief', 'playbook', 'oblig'].some(k => triageReadingStale(c, k)); } catch (_){ stale = false; }
   const bd = (c && ((c._brief && c._brief.data) || (c._briefLite && c._briefLite.data))) || null;
   const brief = String((bd && bd.overview) || '').trim();
@@ -4869,7 +4874,7 @@ function dossierRead(c){
   let found = []; try { found = (typeof triageHeldObligations === 'function') ? (triageHeldObligations(c) || []) : []; } catch (_){ found = []; }
   let tally = null; try { tally = (found.length && typeof obReviewTally === 'function') ? obReviewTally(c, found) : null; } catch (_){ tally = null; }
   const recorded = (Array.isArray(c.obligations) ? c.obligations : []).filter(Boolean).length;
-  return { read, stale, at: read ? t.at : null, brief, risks, mayScan, std: (std && std.total) ? std : null,
+  return { read, stale, at: read ? ((t && t.at) || (c.breakdown && c.breakdown.at) || null) : null, brief, risks, mayScan, std: (std && std.total) ? std : null,
     obl: (found.length || recorded) ? { found: found.length, recorded, left: tally ? tally.left : 0 } : null,
     blanks: dossierBlanks(c) };
 }

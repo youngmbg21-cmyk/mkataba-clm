@@ -202,3 +202,25 @@ describe('f1418 2c an upload with no read box drawn is read on arrival', () => {
   });
   test('the arrival is told that answer', () => assert.match(up, /contractArrived\(c,\{ read:readAsk \}\)/));
 });
+
+describe('f1418 2d the Dossier says "read" by the one meaning: the arrival reading that answered, or the clause read', () => {
+  /* found by read-once-verify, 3 Dec 2026: the card asked only the arrival reading, so a read whose arrival steps came
+     back empty but whose clause read landed said "not read", with no Read again (contractReadDone counts both) */
+  const PD = R('js/paperdesk.js');
+  const i = PD.indexOf('function dossierRead('), j = PD.indexOf('\nfunction ', i + 10);
+  const make = () => new Function('triageReadAnything', 'dossierBlanks', 'deviationSummary', PD.slice(i, j) + '\nreturn dossierRead;')(
+    c => !!(c.triage && c.triage.steps && c.triage.steps.brief && c.triage.steps.brief.ok), () => [], () => null);
+  const dossierRead = make();
+  test('arrival steps empty, clause read landed: read, dated by the clause read', () => {
+    const r = dossierRead({ triage: { at: '2026-12-03T09:00:00Z', steps: {} }, breakdown: { ok: true, at: '2026-12-03T09:01:00Z', points: [] } });
+    assert.equal(r.read, true); assert.equal(r.at, '2026-12-03T09:00:00Z');
+    assert.equal(dossierRead({ breakdown: { ok: true, at: '2026-12-03T09:01:00Z', points: [] } }).at, '2026-12-03T09:01:00Z');
+  });
+  test('nothing came back and no clause read: not read', () => {
+    assert.equal(dossierRead({ triage: { at: '2026-12-03T09:00:00Z', steps: {} } }).read, false);
+    assert.equal(dossierRead({ breakdown: { ok: false } }).read, false);
+  });
+  test('an arrival reading that answered is read, as before', () => {
+    assert.equal(dossierRead({ triage: { at: '2026-12-03T09:00:00Z', steps: { brief: { ok: true } } } }).read, true);
+  });
+});

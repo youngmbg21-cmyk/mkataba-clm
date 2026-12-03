@@ -154,7 +154,7 @@ const AGREED = [
        paper, the Plan tab drawn nowhere first; it is still marked for its one read (readFirst). */
     await page.waitForFunction(() => typeof pdTab === 'function' && pdTab() === 'copilot', null, { timeout: 10000 }).catch(() => {});
     const made = await page.evaluate(() => { const c = getContract(state.activeId);
-      return c ? { id: c.id, route: c.signRoute || '', no: c.contractNo || '', view: state.view, tab: pdTab(), plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]'), unread: !!c.readFirst && !c.triage } : null; });
+      return c ? { id: c.id, route: c.signRoute || '', no: c.contractNo || '', view: state.view, tab: pdTab(), plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]'), unread: !!c.readFirst } : null; });   /* re-pointed 3 Dec 2026: marked for its one read, which now really starts on arrival (the upload no longer says read:false) — so it may already be reading */
     check('1c it opens a working file with a working reference and no contract number yet, the Dossier beside it (no Plan first)',
       made && /^RL-\d{3}$/.test(made.id) && made.route === 'outside' && !made.no && made.view === 'dashboard' && made.tab === 'copilot' && !made.plan && made.unread, JSON.stringify(made));
     const RL = made && made.id;
