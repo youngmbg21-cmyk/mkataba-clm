@@ -255,6 +255,37 @@ Claude may *suggest* parking something it finds, but only adds it when the owner
 - **Where it came from:** user testing, test 2 #1 ("No self sign-up: /signup and /register don't exist"); the owner picked "Park it" on 2 Dec 2026.
 - **Notes:** HaTi runs one company per server today: a company column exists on contracts and people, but every setting is shared, so this is a rebuild of how settings and every query are kept apart, not a fix. Until then, each new customer gets its own server, set up by hand, and /signup shows a friendly "Page not found" (test 2 #9).
 
+### P-56 · A private stream's request that nobody can see
+- **Added:** 3 Dec 2026 · **Status:** Waiting
+- **What:** a request filed in a private stream with no admin named on it is seen by nobody (not even an admin), so it can sit unanswered. Decide who should see it: the stream's named people only, or admins too.
+- **Where it came from:** the fresh-eyes check of 3 Dec 2026, left for the owner's ruling; the owner said "park them" on 3 Dec 2026.
+
+### P-57 · Should Jambo re-read after a save without a press?
+- **Added:** 3 Dec 2026 · **Status:** Waiting
+- **What:** a minute after a save, Jambo re-reads only the changed parts by himself. That spends AI money without anyone pressing, which the rules say should happen only on a press. Decide: keep it, or ask first.
+- **Where it came from:** the fresh-eyes check of 3 Dec 2026, left for the owner's ruling; the owner said "park them" on 3 Dec 2026.
+
+### P-58 · A proof on the server that Jambo has read a contract
+- **Added:** 3 Dec 2026 · **Status:** Waiting
+- **What:** the "Jambo has read this" mark can still be faked by a crafted save. A full fix makes every reading route stamp a receipt on the server, and the save check reads that receipt.
+- **Where it came from:** the fresh-eyes check of 3 Dec 2026, left for the owner's ruling; the owner said "park them" on 3 Dec 2026.
+- **Notes:** A stricter check was tried on 3 Dec and broke a normal save, because some reading routes stamp nothing yet.
+
+### P-59 · The requester's 7-day link in an email
+- **Added:** 3 Dec 2026 · **Status:** Waiting
+- **What:** the email to a person who asked for a contract carries a 7-day link to check it. The rule "nothing secret in staff emails" says a staff email should carry only the app's address. Decide: keep the link, or make them sign in.
+- **Where it came from:** the fresh-eyes check of 3 Dec 2026, left for the owner's ruling; the owner said "park them" on 3 Dec 2026.
+
+### P-60 · Who may export a list to a spreadsheet?
+- **Added:** 3 Dec 2026 · **Status:** Waiting
+- **What:** decide whether downloading a list as a spreadsheet needs the "take a copy of data" permission, as other copies do.
+- **Where it came from:** the fresh-eyes check of 3 Dec 2026, left for the owner's ruling; the owner said "park them" on 3 Dec 2026.
+
+### P-61 · Trim the rules file
+- **Added:** 3 Dec 2026 · **Status:** Waiting
+- **What:** the project's rules file is about 107 KB, over the agreed 97 KB limit. Trim it (moving long stories to the map history), with the owner's yes for each cut.
+- **Where it came from:** the fresh-eyes check of 3 Dec 2026, left for the owner's ruling; the owner said "park them" on 3 Dec 2026.
+
 ## Done
 
 ### P-54 · The Send screen's side panel, the Stripe way — Done
