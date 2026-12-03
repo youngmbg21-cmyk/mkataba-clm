@@ -198,10 +198,16 @@ const TEXT = [
        appear until the contract is read … add a plan if you want or not then it reads"): nothing is read on arrival; the
        upload waits on its Plan tab and the reader presses "Read without a plan" — a real press — whose reading ends in
        his first words */
-    const onPlan = await until(P, i => !!(window.pdContract && pdContract() && String(pdContract().id) === String(i)) && pdTab() === 'plan'
-      && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-read]'), id, 20000);
-    const readPressed = onPlan && await P.click('#ig-dock .pd2-plan [data-pd2-plan-read]', { timeout: 4000 }).then(() => true).catch(() => false);
-    check(onPlan && readPressed, '3a2 it waits on its Plan tab, nothing read, and "Read without a plan" is pressed', { onPlan, readPressed });
+    /* RE-POINTED 3 Dec 2026 (owner, 2 Dec 2026, Request to contract step 2 round A, decision 5: "Jambo reads every contract
+       by himself on arrival … the plan becomes an extra"; READ_ON_ARRIVAL, pd2PlanFirst false; reverses 27 Nov's "read on
+       a press" and 1 Dec's "opens on Plan"): the upload opens on his notes, never the Plan tab, and his one read starts
+       with nobody pressing anything — the reading that ends in his first words */
+    const selfRead = await until(P, i => { const c = window.pdContract && pdContract();
+      return !!(c && String(c.id) === String(i)) && pdTab() !== 'plan'
+        && !!((typeof readOnceBusy === 'function' && readOnceBusy(c)) || (typeof contractReadDone === 'function' && contractReadDone(getContract(i) || c))); }, id, 20000);
+    const how = await drive(i => { const c = getContract(i); return { tab: typeof pdTab === 'function' ? pdTab() : null,
+      reading: !!(c && typeof readOnceBusy === 'function' && readOnceBusy(c)), read: !!(c && typeof contractReadDone === 'function' && contractReadDone(c)) }; }, id, null);
+    check(selfRead, '3a2 it opens on his notes, not the Plan tab, and Jambo reads it by himself — nothing pressed', how);
     const spoke = await until(P, i => (intel.history || []).some(m => m && m.firstRead === i) && !!document.querySelector('#ig-dock [data-ig-choice]'), id, 60000);
     check(spoke, '3b his first words are in his panel');
     const offer = await drive(() => { const b = [...document.querySelectorAll('#ig-dock [data-ig-choice]')].find(x => /Look them up online/.test(x.innerText));

@@ -110,10 +110,15 @@ const shot = async (page, name) => { if (!OUT) return; try { await page.screensh
     });
     await page.fill('#tm-name', 'Grace Wanjiru');
     await page.fill('#tm-email', 'grace@example.co.ke');
-    await page.fill('#tm-pass', 'temporary-pass-1');
+    /* RE-POINTED 3 Dec 2026 (owner's pick "Invite link only", 2 Dec 2026: with a server the new-person form asks no
+       temporary password — the welcome carries a link where they set their own; inviteLinkMint, stInviteLinkShow): no
+       #tm-pass box is drawn, so none is typed; where the welcome did not go the link is shown once, and put away */
+    check('4a2 no temporary password is asked — the welcome carries the invite link', await page.locator('#tm-pass').count() === 0);
     await page.evaluate(() => { const a = document.getElementById('tm-access'); a.value = '*'; a.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.locator('#st-dsave').click();
     await drawerShut();
+    await until(() => !!document.querySelector('[data-st-inv-copy]') || null, null, 2000);
+    await page.evaluate(() => { if (document.querySelector('[data-st-inv-copy]') && typeof closeModal === 'function') closeModal(); });
     /* the server's own word: bootstrap read fresh, not the page's copy */
     const stored = await until(async () => {
       const j = await api('bootstrap').catch(() => null);

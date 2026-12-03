@@ -78,12 +78,19 @@ const TEXT = [
     await P.evaluate(() => { state.aiConfigured = true; });
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): the dropped file lands on its Plan tab with nothing read; the reader presses
        "Read without a plan" — the ONE read, whose arrival reading ends in his first words. Pressed, never called. */
+    /* RE-POINTED 3 Dec 2026 (owner, 2 Dec 2026, Request to contract step 2 round A, decision 5: "Jambo reads every contract
+       by himself on arrival … the plan becomes an extra"; READ_ON_ARRIVAL in contractArrived, pd2PlanFirst false; reverses
+       27 Nov's "read on a press" and 1 Dec's "opens on Plan"): the dropped file lands beside the paper on his notes, never
+       on the Plan tab, and the ONE read starts with nobody pressing; no "Read without a plan" stands waiting for a press */
     const readOnPlan = async i => {
-      const up = await until(P, i => !!(window.pdContract && pdContract() && String(pdContract().id) === String(i)) && pdTab() === 'plan'
-        && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-read]') && !(getContract(i) || {}).triage, i, 20000);
-      /* a real press, pointer and all, as the reader's hand presses it */
-      const pressed = up && await P.click('#ig-dock .pd2-plan [data-pd2-plan-read]', { timeout: 4000 }).then(() => true).catch(() => false);
-      return { up, pressed: !!pressed };
+      const up = await until(P, i => { const c = window.pdContract && pdContract();
+        return !!(c && String(c.id) === String(i)) && pdTab() !== 'plan'
+          && !!((typeof readOnceBusy === 'function' && readOnceBusy(getContract(i) || c)) || (typeof contractReadDone === 'function' && contractReadDone(getContract(i) || c))); }, i, 20000);
+      /* nothing waits to be pressed: no Plan tab in front with its "Read without a plan" */
+      const pressed = up && await P.evaluate(() => !document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-read]')).catch(() => false);
+      const how = await P.evaluate(i => { const c = getContract(i); return { tab: typeof pdTab === 'function' ? pdTab() : null,
+        reading: !!(c && readOnceBusy(c)), read: !!(c && contractReadDone(c)) }; }, i).catch(() => null);
+      return { up, pressed: !!pressed, how };
     };
 
     /* ============ 1 · THE DROP, THE READING, HIS WORDS ============ */
@@ -95,8 +102,8 @@ const TEXT = [
     const id = got && got.id;
     check(!!id, '1a the drop area filed the file as a contract', got);
     const r1 = await readOnPlan(id);
-    check(r1.up, '1a2 it lands on its Plan tab beside the paper, nothing read on arrival', r1);
-    check(r1.pressed, '1a3 "Read without a plan" is there to press', r1);
+    check(r1.up, '1a2 it lands beside the paper on his notes, not the Plan tab, and his one read starts by itself', r1);
+    check(r1.up && r1.pressed, '1a3 nothing waits for a press: no "Read without a plan" in front', r1);
     const spoke = await until(P, i => {
       const H = (window.intel && intel.history) || [];
       return H.some(m => m && m.firstRead === i) && !!document.querySelector('#ig-dock .jb-turn');
@@ -171,6 +178,7 @@ const TEXT = [
     }, TEXT, {});
     const id2 = got2 && got2.id;
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): its one read, pressed as the first's was */
+    /* RE-POINTED 3 Dec 2026 (READ_ON_ARRIVAL, owner 2 Dec 2026): read by himself, as the first was */
     await readOnPlan(id2);
     await until(P, i => (intel.history || []).some(m => m && m.firstRead === i) && !!document.querySelector('#ig-dock [data-ig-choice]'), id2, 60000);
     let sends = 0;
