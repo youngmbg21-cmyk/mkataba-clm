@@ -625,8 +625,10 @@ const CA_DRAFT_OPTS = 3;
    Oct 2026: "NDA with Volvo Cars for a pilot"): it opens on one agreement's
    name — a or an, new, mutual, one-way … allowed before it, never "the" (that
    is a question about one already here) — and names who it is with; a
-   question (a "?" or a question word first) is never a draft. */
-const CA_DRAFT_BARE = /^\s*(?!(?:the|this|that|these|those|our|their|my|its|den|det|dessa|vårt|vår|våra|deras|mitt|min)\s)(?:(?:an?|new|ett|en|nytt?)\s+)?(?:[\p{L}-]+\s+){0,2}?(?:agreement|contract|nda|non-?disclosure agreement|lease|licen[cs]e|mou|sow|statement of work|addendum|amendment|avtal|kontrakt|sekretessavtal|hyresavtal|licensavtal|tillägg)(?=[\s.,!:]|$)/iu;
+   question (a "?" or a question word first) is never a draft. Up to FOUR words may describe it (3 Dec 2026, found by
+   one-door-verify: "Two-year raw material supply agreement with Nandi Dairy, …" — the drafting sentence the one-press
+   form is built on — has four, and the old two made it no draft at all). */
+const CA_DRAFT_BARE = /^\s*(?!(?:the|this|that|these|those|our|their|my|its|den|det|dessa|vårt|vår|våra|deras|mitt|min)\s)(?:(?:an?|new|ett|en|nytt?)\s+)?(?:[\p{L}-]+\s+){0,4}?(?:agreement|contract|nda|non-?disclosure agreement|lease|licen[cs]e|mou|sow|statement of work|addendum|amendment|avtal|kontrakt|sekretessavtal|hyresavtal|licensavtal|tillägg)(?=[\s.,!:]|$)/iu;
 const CA_DRAFT_ASKING = /\?|^\s*(?:what|which|who|whom|whose|how|when|where|why|show|list|find|open|are|is|do|does|can|vad|vilka|vilket|vilken|vem|hur|när|var|varför|visa|lista|hitta|öppna|finns)(?=[\s.,!:]|$)/i;
 /* "start negotiating the milk contract", "start signing MK-B2": an act on a contract that exists, never new paper */
 /* …and an amendment is made TO a contract that exists (its own Amend door), never new paper (stage 3d) */

@@ -115,9 +115,12 @@ const focusOf = () => { const a = document.activeElement; return a ? (a.getAttri
       const back = await until(page, id => !document.getElementById('pd2-fill-head') && !!document.querySelector('#ig-dock .pd2-card'), id, 8000);
       const srv = await page.evaluate(async id => { for (let i = 0; i < 40; i++){ const r = await fetch('/api/contracts/' + id, { credentials: 'include' }); const j = await r.json(); const c = j.contract || j;
         const f = c.fields || {}, plan = (c.signerPlan || []).map(s => [s.party, s.name, s.email]);
-        if (f.effDate && f.material && plan.length === 2) return { effDate: f.effDate, material: f.material, volume: f.volume, payDays: f.payDays, inspectDays: f.inspectDays, plan }; await new Promise(z => setTimeout(z, 250)); } return null; }, id);
-      check('5 the last Enter saves the blanks and the signers and goes back to the Dossier; the server holds them', back && srv && srv.effDate === '2026-12-01' && srv.material === 'pasteurised milk' && !!String(srv.volume || '').trim() && !!String(srv.payDays || '').trim() && !!String(srv.inspectDays || '').trim()
-        && srv.plan.some(p => p[0] === 'internal' && p[1] === me) && srv.plan.some(p => p[0] === 'counterparty' && p[1] === 'Wanjiru Otieno' && p[2] === 'wanjiru@junologistics.co.ke'), srv);
+        if (f.effDate && f.material && plan.length === 2) return { effDate: f.effDate, material: f.material, volume: f.volume, payDays: f.payDays, inspectDays: f.inspectDays, plan }; await new Promise(z => setTimeout(z, 250)); }
+        /* a miss says what the server DID hold (3 Dec 2026: it printed nothing, red on main for days with no reason given) */
+        const r = await fetch('/api/contracts/' + id, { credentials: 'include' }); const j = await r.json(); const c = j.contract || j;
+        return { miss: true, fields: c.fields || {}, form: c.templateForm ? (c.templateForm.values || {}) : null, plan: (c.signerPlan || []).map(s => [s.party, s.name, s.email]) }; }, id);
+      check('5 the last Enter saves the blanks and the signers and goes back to the Dossier; the server holds them', back && srv && !srv.miss && srv.effDate === '2026-12-01' && srv.material === 'pasteurised milk' && !!String(srv.volume || '').trim() && !!String(srv.payDays || '').trim() && !!String(srv.inspectDays || '').trim()
+        && srv.plan.some(p => p[0] === 'internal' && p[1] === me) && srv.plan.some(p => p[0] === 'counterparty' && p[1] === 'Wanjiru Otieno' && p[2] === 'wanjiru@junologistics.co.ke'), { back, srv });
       /* 6 the signing copy prints the names */
       await page.evaluate(id => pdSignOpen(id), id);
       const printed = await until(page, () => document.querySelectorAll('#ig-canvas .rl-sigplan').length === 2, null, 8000);
