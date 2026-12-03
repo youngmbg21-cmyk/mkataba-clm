@@ -105,7 +105,12 @@ const LEASE = `OFFICE LEASE AGREEMENT\n\nThis Office Lease Agreement is made bet
           t('links', () => k ? [...k.querySelectorAll('button')].map(b => (b.textContent || '').trim() + (b.disabled ? ' (off)' : '')) : null);
           t('again', () => [...document.querySelectorAll('[data-pd2-read-again],[data-pd2-read-plan]')].map(b => (b.closest('[id]') || {}).id + (b.disabled ? ' off' : '')));
           t('read', () => dossierRead(c).read); t('busy', () => readOnceBusy(c)); t('may', () => mayActOn(c)); t('planMay', () => pd2PlanMay(c));
-          t('bd', () => !!(c.breakdown && c.breakdown.ok)); t('focus', () => dossierFocusOf(dossierOf(c))); return o; }, A.id) });
+          t('bd', () => !!(c.breakdown && c.breakdown.ok)); t('glance', () => { const g = document.querySelector('#ig-dock #pd-glance'); return g ? g.className : null; });
+          t('faces', () => ({ walk: pd2WalkOn(id), fill: pd2FillOn(id), brief: typeof pd2BriefUp === 'function' ? pd2BriefUp(id) : 'n/a',
+            hist: typeof pd2HistUp === 'function' ? pd2HistUp(id) : 'n/a', deal: typeof pd2StandsUp === 'function' ? pd2StandsUp(id) : 'n/a',
+            obd: typeof obdFaceFor === 'function' ? !!obdFaceFor(id) : 'n/a' }));
+          t('dock', () => { const d = document.getElementById('ig-dock'); return d ? (d.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300) : null; });
+          return o; }, A.id) });
       if (sug){
         await page.click('#ig-dock [data-pd2-plan-usesug]');
         const R = await until(page, () => document.querySelector('#ig-dock .pd2-plan.is-reading') ? true : null, null, 4000);
