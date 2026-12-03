@@ -104,8 +104,8 @@ describe('f1364 a new agreement is read first', () => {
     /* and the other doors that would step past the read: the paper line's Share (grey, with why — never the black one),
        the links under Jambo's panel (Fill in, Redline, Share), the one Fill in door, and Jambo's first words on a draft */
     const ig = read('js/views/intelligence.js');
-    assert.match(ig, /const unreadNow=!!\(window\.contractReadOwed&&contractReadOwed\(c\)\);[\s\S]{0,300}\?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="\$\{igEsc\(i18t\('sh_unread'\)\)\}"/, 'Share grey on the paper line');
-    assert.match(read('js/views/contract.js'), /contractReadOwed\(c\)\)\s*\?`<button id="ws-share" class="ui-btn" disabled aria-disabled="true"/, 'and on the older page');
+    assert.match(ig, /const unreadNow=!!\(window\.contractReadOwed&&contractReadOwed\(c\)\);[\s\S]{0,300}\?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" aria-disabled="true" data-rg-held title="\$\{igEsc\(i18t\('sh_unread'\)\)\}"/, 'Share grey on the paper line');
+    assert.match(read('js/views/contract.js'), /contractReadOwed\(c\)\)\s*\?`<button id="ws-share" class="ui-btn" aria-disabled="true" data-rg-held/, 'and on the older page (re-pointed 3 Dec 2026: grey and pressable, its press says why with Read now)');
     assert.match(read('js/copilotacts.js'), /function caChipShut\(c, k\)\{[\s\S]{0,900}CA_ACT_CHIPS\.includes\(k\) && k !== 'fill' && k !== 'signer' && typeof window\.contractReadOwed === 'function' && window\.contractReadOwed\(c\)\) return true;/, 'the contract\'s chips that act step aside — but Fill in and Who signs come BEFORE the read (owner, 2 Dec 2026)');
     assert.match(read('js/components.js'), /if \(d === 'redline' \|\| d === 'share'\) try \{[\s\S]{0,260}contractReadOwed\(c\)\) return _jbT/, 'the links line greys Redline and Share, with why; Fill in comes first');
     assert.doesNotMatch(read('js/paperdesk.js'), /pd2_fill_unread/, 'Fill in opens while Jambo reads: Arrive → Fill → Read (owner, 2 Dec 2026; fresh-eyes check, 3 Dec 2026)');

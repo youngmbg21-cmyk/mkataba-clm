@@ -8,7 +8,7 @@ const { startHatiWithMail, seedWorkspace, plantContract, FIXTURES, FOLDER_A } = 
 const page = (h, tok, init) => fetch(h.base + '/r/' + tok, init).then(async r => ({ status: r.status, text: await r.text() }));
 const answer = (h, tok) => page(h, tok, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'a=ok' });
 
-describe('f1417 the fresh-eyes check of 3 Dec 2026', () => {
+describe('f1419 the fresh-eyes check of 3 Dec 2026', () => {
   let h, W;
   const draftFor = async (id, words) => {
     const k = JSON.parse(JSON.stringify(FIXTURES[0]));

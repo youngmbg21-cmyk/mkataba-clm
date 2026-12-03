@@ -5294,7 +5294,9 @@ function pdOgBoxHtml(c, f){
     const members = ((typeof getUsers === 'function' ? getUsers() : []) || []).filter(u => u && u.role !== 'viewer');
     const plan = Array.isArray(c.signerPlan) ? c.signerPlan : [];
     const ours = plan.find(s => s && s.party !== 'counterparty'), theirs = plan.find(s => s && s.party === 'counterparty');
-    const pick = (ours && ours.memberId) || (me && me.id) || '';
+    /* our signer as the route names them, else the contract's owner — never whoever is looking, never the first
+       member in the list (user testing, 3 Dec 2026, #15); nobody = an empty box to pick from */
+    const pick = (ours && ours.memberId) || (c.owner && c.owner.id != null ? c.owner.id : '') || '';
     const them = (typeof counterpartyContact === 'function' ? counterpartyContact(c) : null) || {};
     const tName = (theirs && theirs.name) || (them.name && !(typeof signerIsCompany === 'function' && signerIsCompany(c, { party: 'counterparty', name: them.name })) ? them.name : '');
     const tMail = (theirs && theirs.email) || (typeof contactEmail === 'function' ? contactEmail(c) : '') || them.email || '';
@@ -5305,7 +5307,7 @@ function pdOgBoxHtml(c, f){
        deleted"): "+ Add another signer" went; more signers are added in the route editor the row's
        "Add or order signers ›" opens. */
     const ml = w => `<span class="pd-og-ml" aria-hidden="true">${E(w)}</span>`;
-    const u0 = members.find(u => String(u.id) === String(pick)) || members[0] || null;
+    const u0 = (pick !== '' && members.find(u => String(u.id) === String(pick))) || null;
     const ourWords = u0 ? ((u0.name || u0.email) + (me && String(u0.id) === String(me.id) ? ' · ' + _pdT('og_you') : '')) : '';
     return ml(_pdT('og_sg_ours'))
       + pdSgBoxHtml({ side: 'ours', name: 'ours', uid: u0 ? u0.id : '', value: ourWords,
@@ -6137,8 +6139,13 @@ function pdOgSaveIn(scope, c){
    and the wording filled once (tplFormFromRecord / tplRecordFromForm, js/templateform.js) */
 function pdTplSync(c){
   if (!c || !c.templateForm || typeof window.tplFormSyncRecord !== 'function') return 0;
+  const ours = String(c.party || (typeof FIRST_PARTY === 'string' ? FIRST_PARTY : '') || '').trim();
+  /* the template's kind, for an older contract whose form does not carry it: the library's own entry */
+  let category = String(c.templateForm.category || '');
+  if (!category && typeof tplLibPublished === 'function') try { const t = tplLibPublished().find(x => x && String(x.id) === String(c.templateForm.templateId || c.libraryTemplateId || '')); category = t ? String(t.category || '') : ''; } catch (_){ category = ''; }
+  const org = (typeof window !== 'undefined' && window.ORG_BRANDING) || {};
   /* the desk names whose company we are; the writer beside the form fills and saves (js/templateform.js) */
-  return window.tplFormSyncRecord(c, c.party || (typeof FIRST_PARTY === 'string' ? FIRST_PARTY : ''));
+  return window.tplFormSyncRecord(c, { ours, ourAddress: String(org.address || '').trim(), ourReg: String(org.registrationNumber || '').trim(), category });
 }
 /* the grid is up for this contract: its Dossier is the tab, beside its paper, no face over it */
 function pdOgShows(c){

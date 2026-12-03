@@ -415,8 +415,10 @@ function payOverStandard(){
    paperPartiesOf: the parties the paper's own opening names ("between GULIZ LLC (the "Buyer") and SAINT-GOBAIN AS (the
    "Supplier")", or a "BETWEEN:" block of numbered parties), each with the role the paper gives it — read off the words,
    no model; at most four. ourNamesKnown: every name this book already holds as OUR company on a contract (c.party) and
-   the workspace's own — remembered without a new store. sideOfTheirRole: the other party's role as Who pays whom says
-   it ('supplier' = they supply us; 'customer' = they buy from us), '' where the role says neither. */
+   the workspace's own — remembered without a new store. sideOfTheirRole: the other party's role read as Who pays whom
+   says it, in Who pays whom's own words (PAY_WHO: 'customer' = we pay them, 'supplier' = they pay us): they are the
+   Supplier → 'customer', they are the Buyer → 'supplier'; '' where the role says neither. (Fixed 3 Dec 2026: it
+   used to return THEIR side, so answering "which party is us" recorded who pays whom back to front.) */
 const PAPER_ROLE_SUPPLIER = /^(?:supplier|seller|vendor|contractor|service provider|provider|licensor|lessor|landlord|consultant|manufacturer|carrier|distributor's supplier)$/i;
 const PAPER_ROLE_CUSTOMER = /^(?:buyer|purchaser|customer|client|licensee|lessee|tenant|distributor|reseller|employer)$/i;
 function paperPartiesOf(c){
@@ -459,7 +461,7 @@ function ourNamesKnown(){
   try { if (typeof window.FIRST_PARTY === 'string') add(window.FIRST_PARTY); } catch (_){ /* none */ }
   return out;
 }
-const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'supplier' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'customer' : '';
+const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'customer' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'supplier' : '';
 /* WHICH ONE IS YOU? — THE ANSWER'S ONE WRITER (user testing, 2 Dec 2026; moved off the desk, fresh-eyes check, 3 Dec 2026):
    OUR company on this agreement (c.party), the other side's name where none is set, and Who pays whom from the other
    party's role in the paper — the Key terms box's own write (metadata.category, high, a trail line). Returns
@@ -475,7 +477,7 @@ function whoIsUsSet(c, i){
   c.metadata = c.metadata || {}; c.metadata.confidence = c.metadata.confidence || {};
   if (side){ c.metadata.category = side; c.metadata.confidence.category = 'high'; }
   c.lastAction = (typeof todayStr === 'function') ? todayStr() : c.lastAction;
-  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (they are our ${side})` : ''}`);
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (we are the ${side})` : ''}`);
   if (typeof persist === 'function') persist(c);
   return { name: us.name, side };
 }

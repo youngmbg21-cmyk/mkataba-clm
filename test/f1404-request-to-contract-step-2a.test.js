@@ -43,12 +43,12 @@ describe('f1404 P1 party names fill a template\'s blanks', () => {
     T.tplRecordFromForm(c); assert.equal(c.counterparty, '');
   });
   test('the create passes our name and the asker; the bar and the box say where it came from', () => {
-    assert.match(R('server/server.js'), /tplFormFromRecord\(c, \{ ours: clean\(b\.party\) \|\| clean\(tplOrgValues\(\)\.company_name\), from: fromWho \? 'request:' \+ fromWho : 'form' \}\)/);
+    assert.match(R('server/server.js'), /tplFormFromRecord\(c, \{ ours: clean\(b\.party\) \|\| clean\(orgV\.company_name\), ourAddress: clean\(orgV\.address\), ourReg: clean\(orgV\.registration_number\), from: fromWho \? 'request:' \+ fromWho : 'form', category: t\.category \}\)/);
     assert.match(R('js/views/templatelib.js'), /fromRequestBy: \(typeof window\.intakeHeldBy === 'function' && window\.intakeHeldBy\(\)\) \|\| '',/);
     const PD = R('js/paperdesk.js');
-    /* the write sits beside the form (tplFormSyncRecord), the desk passes our name (fresh-eyes check, 3 Dec 2026, f563) */
-    assert.match(R('js/templateform.js'), /const a = tplFormFromRecord\(c, \{ ours: String\(ours \|\| ''\)\.trim\(\), from: 'form' \}\)/);
-    assert.match(PD, /return window\.tplFormSyncRecord\(c, c\.party \|\| /);
+    /* the write sits beside the form (tplFormSyncRecord), the desk passes our name, address, number and the kind (fresh-eyes check, 3 Dec 2026, f563) */
+    assert.match(R('js/templateform.js'), /const a = tplFormFromRecord\(c, \{ ours: String\(o\.ours \|\| ''\)\.trim\(\), ourAddress: [^}]*from: 'form', category: String\(o\.category \|\| ''\) \}\)/);
+    assert.match(PD, /return window\.tplFormSyncRecord\(c, \{ ours, ourAddress: [^}]*category \}\);/);
     assert.match(PD, /\+ \(from \? ' · ' \+ from : ''\)/);
     assert.match(PD, /\$\{pd2FilledFrom\(c, k\) \? ` title="/);
   });
@@ -61,8 +61,8 @@ describe('f1404 P2 the rest of the sending doors', () => {
     assert.match(S, /if \(act === 'hand' \|\| act === 'send'\) \{ const g = srvReadGate\(req\.params\.id\); if \(g\) return res\.status\(409\)\.json\(g\); \}/);
   });
   test('the browser asks before a round and before the hand-out window', () => {
-    assert.match(R('js/core.js'), /if\(!opts\.silent && typeof readGateOn==='function' && readGateOn\(\) && !\(await readGateAsk\(c\)\)\)\{/);
-    assert.match(R('js/views/handover.js'), /if \(typeof readGateOn === 'function' && readGateOn\(\) && !\(await readGateAsk\(c\)\)\) return;/);
+    assert.match(R('js/core.js'), /if\(!opts\.silent && typeof readGateOn==='function' && readGateOn\(c\) && !\(await readGateAsk\(c\)\)\)\{/);
+    assert.match(R('js/views/handover.js'), /if \(typeof readGateOn === 'function' && readGateOn\(c\) && !\(await readGateAsk\(c\)\)\) return;/);
   });
 });
 

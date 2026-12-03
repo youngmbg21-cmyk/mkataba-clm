@@ -1,5 +1,5 @@
 'use strict';
-/* f1417d — THE FRESH-EYES CHECK OF 3 DEC 2026, THE SMALLER FAULTS. AT THE PARENT every check below fails.
+/* f1419d — THE FRESH-EYES CHECK OF 3 DEC 2026, THE SMALLER FAULTS. AT THE PARENT every check below fails.
    WHO MUST NOT: the person who asked a request never answers it — not by an admin's hand-over, nor as its lane's owner. */
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const fnOf = (src, name) => { const i = src.search(new RegExp('(?:async )?function ' + name + '\\(')); assert.ok(i >= 0, name); return src.slice(i, src.indexOf('\n}\n', i) + 2); };
 
-describe('f1417d the server', () => {
+describe('f1419d the server', () => {
   let h, W;
   before(async () => { h = await startHatiWithMail(); W = await seedWorkspace(h, { approvalRules: [] }); });
   after(async () => { await h.stop(); });
@@ -27,7 +27,7 @@ describe('f1417d the server', () => {
   });
 });
 
-describe('f1417d the reading', () => {
+describe('f1419d the reading', () => {
   test('2 a lane never drafts for the person who asked', () => {
     const f = fnOf(R('server/server.js'), 'srvLaneOwnerFor');
     assert.match(f, /const may = u => \(!asker \|\| String\(u\.id\) !== asker\) && inScope\(folderScopeFor\(u\), folder\);/);

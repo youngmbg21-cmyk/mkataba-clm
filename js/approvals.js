@@ -1721,7 +1721,11 @@ function openSignerPlanEditor(c, opts){
     plan.push({ ...s, id:'sg_'+Math.random().toString(36).slice(2,7), order:plan.length+1, signed:false }); });
   if(wasEmpty){
     const hasUs=plan.some(p=>p.party!=='counterparty'), hasThem=plan.some(p=>p.party==='counterparty');
-    const me=(typeof currentUser==='function' && currentUser())||null;
+    /* OUR SIGNER STARTS AS THE CONTRACT'S OWNER, NEVER AS WHOEVER OPENED THIS (user testing, 3 Dec 2026, #15:
+       "Wanjiru appears as signer on contracts the admin uploaded"): the owner on the record, when they are a member
+       who may act (not a Viewer); otherwise the row starts empty and a person picks who signs. */
+    const own=c.owner&&c.owner.id!=null?(typeof getUsers==='function'?getUsers():[]).find(u=>u&&String(u.id)===String(c.owner.id)):null;
+    const me=own&&own.role!=='viewer'&&!own.disabled?own:null;
     const them=(typeof counterpartyContact==='function'?counterpartyContact(c):null)||{};
     const theirName=them.name && !signerIsCompany(c, { party:'counterparty', name:them.name }) ? them.name : '';
     if(!hasUs) plan.unshift({ party:'internal', name:me?me.name:'', email:me?me.email:'',

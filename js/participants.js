@@ -726,13 +726,20 @@ function participantsDirItems(carrier, o){
       words: [participantRoleLabel(p.role), participantAccessLabel(p.access)].filter(Boolean).join(' · '),
       tag: reach(p), form: () => participantRowHtml(carrier, p, Object.assign({}, o, { labels: true })) });
   });
+  /* ONE PERSON, ONE ROW (user testing, 3 Dec 2026, #17: "the same email is listed twice under Who else is on this
+     agreement", MK-437): a person already listed by their address is not listed again from the address book or the
+     automatic list — their other part joins the row's words instead. A row with no address is never merged. */
+  const byMail = it => { const k = _ptFold(it.email); return k ? items.find(x => _ptFold(x.email) === k && x.side === it.side) : null; };
+  const joinWords = (x, w) => { if (w && !String(x.words || '').split(' · ').includes(w)) x.words = [x.words, w].filter(Boolean).join(' · '); };
   if (o.book) contactsOf(carrier).filter(r => r.derived).forEach(r => {
+    const had = byMail({ email: r.email, side: 'theirs' }); if (had){ joinWords(had, participantRoleLabel(r.role)); return; }
     items.push({ key: 'd:' + _ptFold(r.email) + ':' + _ptStr(r.role), side: 'theirs', partyId: contactPartyOf(carrier, r),
       name: _ptStr(r.name), email: _ptStr(r.email),
       words: [participantRoleLabel(r.role), participantAccessLabel(r.access)].filter(Boolean).join(' · '),
       tag: reach(r), form: () => participantRowHtml(carrier, r, Object.assign({}, o, { derived: true, labels: true })) });
   });
   if (o.auto) participantsAuto(carrier).forEach(a => {
+    const had = byMail({ email: a.email, side: 'ours' }); if (had){ a.roles.forEach(r => joinWords(had, participantRoleLabel(r))); return; }
     items.push({ key: 'a:' + a.key, side: 'ours', partyId: '', name: a.name, email: a.email,
       words: a.roles.map(r => participantRoleLabel(r)).join(' · '), auto: true,
       form: () => participantAutoRowHtml(carrier, a, o) });

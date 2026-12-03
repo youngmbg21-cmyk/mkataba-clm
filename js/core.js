@@ -8467,7 +8467,7 @@ async function reshareToLastRecipient(c, opts={}){
   if(!canEdit()) throw new Error('Viewers cannot share contracts');
   /* A ROUND IS A SEND (brief 2 Dec 2026, bug 2): Jambo reads this version first, asked before anything moves; the
      sheet with Read now is shown and the send is said not to have happened */
-  if(!opts.silent && typeof readGateOn==='function' && readGateOn() && !(await readGateAsk(c))){
+  if(!opts.silent && typeof readGateOn==='function' && readGateOn(c) && !(await readGateAsk(c))){
     const e=new Error(i18t('rg_round_held')); e.readGate=true; throw e; }
   /* THE ROUND-SEND IS A SEND. This is the route every negotiation after the
      first travels on — it refreshes the copy behind the counterparty's standing
@@ -9236,7 +9236,7 @@ function shareHandOver(c, o={}){
 }
 async function openShareModal(c, opts={}){
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
-  if(opts.purpose!=='colleague' && typeof readGateOn==='function' && readGateOn() && !(await readGateAsk(c))) return;
+  if(opts.purpose!=='colleague' && typeof readGateOn==='function' && readGateOn(c) && !(await readGateAsk(c))) return;
   /* the Send screen opens for who may act; a Viewer is told why at the door, never at the end of a form (Round C) */
   if(typeof mayActOn==='function' && !mayActOn(c)){ toast(i18t('viewer_reads_only'),'warn'); return; }
   /* A NEW AGREEMENT IS READ BEFORE IT GOES OUT (owner, 1 Dec 2026: "never skip a process"): every send door opens here,
@@ -10914,6 +10914,9 @@ async function renderSharesSection(c){
   told();
   document.getElementById('seen-resend')?.addEventListener('click',e=>shareSendAgainRun(c, e.currentTarget, ()=>{ renderAuditSection(c); renderSharesSection(c); }));
   host.querySelectorAll('[data-sh-copy]').forEach(b=>b.addEventListener('click',async()=>{
+    /* COPYING A LINK IS SENDING IT (owner, 3 Dec 2026, the gaps list: "Copying an existing share link is not blocked"):
+       a link copied to pass on asks the same read as every other sending door, Read now beside it */
+    if(typeof readGateOn==='function' && readGateOn(c) && !(await readGateAsk(c))) return;
     const link=location.origin+location.pathname+'#share=t:'+b.getAttribute('data-sh-copy');
     try{ await navigator.clipboard.writeText(link); }catch(e){}
     toast(i18t('co_share_copied'),'ok');

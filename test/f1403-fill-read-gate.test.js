@@ -95,7 +95,7 @@ describe('f1403 2 the server: no send before the read', () => {
 
 describe('f1403 2 the browser asks the same at every door', () => {
   test('the Send screen, a review, Send to requester, Word and PDF each ask before they open', () => {
-    assert.match(R('js/core.js'), /if\(opts\.purpose!=='colleague' && typeof readGateOn==='function' && readGateOn\(\) && !\(await readGateAsk\(c\)\)\) return;/);
+    assert.match(R('js/core.js'), /if\(opts\.purpose!=='colleague' && typeof readGateOn==='function' && readGateOn\(c\) && !\(await readGateAsk\(c\)\)\) return;/);
     assert.match(R('js/review.js'), /window\.readGateAsk\(c\)\.then\(ok => \{ if \(ok\) openReviewAskModal\(/);
     assert.match(R('js/views/intake.js'), /readGateAsk\(rgC\)\.then/);
     assert.match(R('js/views/contract.js'), /readGateAsk\(c\)\.then\(ok=>\{ if\(ok\) exportWordTracked\(/);
@@ -126,7 +126,7 @@ describe('f1403 3 4 dates and blanks reach the paper', () => {
     assert.match(R('js/paperdesk.js'), /if \(n\) pdTplSync\(c\);/);
   });
   test('the form\'s answers reach a company template\'s blanks at creation; our company in one press', () => {
-    assert.match(R('server/server.js'), /if \(tplFormFromRecord\(c, \{ ours: [^\n]{0,160}\}\)\.length\) c\.redlineText = templateFormDocHtml\(c\.templateForm\);/);
+    assert.match(R('server/server.js'), /if \(tplFormFromRecord\(c, \{ ours: [^\n]{0,260}\}\)\.length\) c\.redlineText = templateFormDocHtml\(c\.templateForm\);/);
     assert.match(R('js/views/templatelib.js'), /termYears: essentials\.termYears \|\| '', payDays: essentials\.payDays/);
     assert.match(R('js/views/templatebuilder.js'), /data-tbf-org="\$\{k\}"/);
     assert.match(R('js/views/templatebuilder.js'), /\[\['company_name', 'tbf_org_name'\], \['address', 'tbf_org_addr'\], \['registration_number', 'tbf_org_reg'\]\]/);

@@ -325,7 +325,7 @@ async function openHandoverWindow(c){
   if (!c) return;
   if (typeof flushSaves === 'function'){ try { await flushSaves(); } catch (_) {} }
   /* SEND FOR SIGNATURE ELSEWHERE IS A SEND (brief 2 Dec 2026, bug 2): Jambo reads this version first, asked before it opens */
-  if (typeof readGateOn === 'function' && readGateOn() && !(await readGateAsk(c))) return;
+  if (typeof readGateOn === 'function' && readGateOn(c) && !(await readGateAsk(c))) return;
   const signal = typeof cpReadyToSign === 'function' && cpReadyToSign(c)
     ? (typeof negoReadySignal === 'function' ? negoReadySignal(c, 'counterparty') : null) : null;
   const who = typeof outsideSignatory === 'function' ? outsideSignatory(c) : null;

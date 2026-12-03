@@ -1,5 +1,5 @@
 'use strict';
-/* f1417b — THE REQUESTS PAGE, FRESH EYES (fresh-eyes check, 3 Dec 2026).
+/* f1419b — THE REQUESTS PAGE, FRESH EYES (fresh-eyes check, 3 Dec 2026).
    (1) THE BUILD LINK: "build our own" remembered the request with no template bound (tid null) and that matched EVERY
        template, per browser, for 14 days — a later unrelated paper's "Draft a contract from it" drafted the old
        request. Now: per person, only the bound template, and an unbound link is let go when its sheet closes.
@@ -25,7 +25,7 @@ const REQ = o => Object.assign({ id: 'REQ-1', title: 'NDA', need: 'x', counterpa
   by: { id: 'u9', name: 'Faith Njeri' }, createdAt: new Date().toISOString() }, o || {});
 const tick = () => new Promise(r => setTimeout(r, 0));
 
-describe('f1417b (1) the build link is bound, per person, let go with its sheet', () => {
+describe('f1419b (1) the build link is bound, per person, let go with its sheet', () => {
   test('(1a) an unbound link matches no template', () => {
     const { win } = ikWorld();
     win._intakeState.list = [REQ({ id: 'REQ-7' })];
@@ -59,7 +59,7 @@ describe('f1417b (1) the build link is bound, per person, let go with its sheet'
   });
 });
 
-describe('f1417b (2) a failed send says so and gives the button back', () => {
+describe('f1419b (2) a failed send says so and gives the button back', () => {
   const sheet = win => o => {
     win.document.body.insertAdjacentHTML('beforeend', `<div class="lgp">${o.html}<button type="button" ${o.primary.attr}>go</button></div>`);
   };

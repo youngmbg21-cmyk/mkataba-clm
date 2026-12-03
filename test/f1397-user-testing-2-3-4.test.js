@@ -172,7 +172,7 @@ describe('f1397 #13 which party is us', () => {
   });
   test('their role says who pays whom', () => {
     const K = W({}, {});
-    assert.equal(K.sideOfTheirRole('Supplier'), 'supplier'); assert.equal(K.sideOfTheirRole('Buyer'), 'customer'); assert.equal(K.sideOfTheirRole('Party'), '');
+    assert.equal(K.sideOfTheirRole('Supplier'), 'customer', 'they supply us: we pay them'); assert.equal(K.sideOfTheirRole('Buyer'), 'supplier', 'they buy from us: they pay us'); assert.equal(K.sideOfTheirRole('Party'), '');
   });
   test('a name already ours on another contract is remembered', () => {
     const K = W({ FIRST_PARTY: 'Young' }, { contracts: [{ party: 'GULIZ LLC' }, { party: '' }] });
@@ -189,9 +189,9 @@ describe('f1397 #13 which party is us', () => {
     const writer = (parties, side, log, save) => new Function('paperPartiesOf', 'sideOfTheirRole', 'todayStr', 'logAudit', 'persist', writerSrc + '\nreturn whoIsUsSet;')(parties, side, () => 'today', log, save);
     const set = new Function('window', 'getContract', 'mayActOn', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',
       fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')({ whoIsUsSet: writer(() => [{ name: 'GULIZ LLC', role: 'Buyer' }, { name: 'SAINT-GOBAIN AS', role: 'Supplier' }],
-      r => /supplier/i.test(r) ? 'supplier' : /buyer/i.test(r) ? 'customer' : '', (x, a, d) => said.push(d), () => said.push('saved')) }, () => c, () => true, () => {}, k => k, () => {}, () => {});
+      r => /supplier/i.test(r) ? 'customer' : /buyer/i.test(r) ? 'supplier' : '', (x, a, d) => said.push(d), () => said.push('saved')) }, () => c, () => true, () => {}, k => k, () => {}, () => {});
     assert.equal(set('MK-514', 0), true);
-    assert.deepEqual({ party: c.party, cp: c.counterparty, cat: c.metadata.category }, { party: 'GULIZ LLC', cp: 'SAINT-GOBAIN AS', cat: 'supplier' });
+    assert.deepEqual({ party: c.party, cp: c.counterparty, cat: c.metadata.category }, { party: 'GULIZ LLC', cp: 'SAINT-GOBAIN AS', cat: 'customer' });
     assert.ok(said.includes('saved') && said.some(x => /GULIZ LLC/.test(String(x))), 'saved, with a trail line');
     const v = { id: 'MK-9', metadata: {} };
     const viewer = new Function('window', 'getContract', 'mayActOn', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',

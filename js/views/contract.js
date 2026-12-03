@@ -11680,7 +11680,7 @@ function bytesToBase64(bytes){
 }
 function exportWordTracked(c,opts){
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
-  if(!(opts&&opts._rgOk)&&typeof readGateOn==='function'&&readGateOn()){ readGateAsk(c).then(ok=>{ if(ok) exportWordTracked(c,Object.assign({},opts||{},{ _rgOk:true })); }); return; }
+  if(!(opts&&opts._rgOk)&&typeof readGateOn==='function'&&readGateOn(c)){ readGateAsk(c).then(ok=>{ if(ok) exportWordTracked(c,Object.assign({},opts||{},{ _rgOk:true })); }); return; }
   if(!window.docxExportTracked||!window.redlineDocHtml){ toast(i18t('ct_word_writer_missing'),'err'); return; }
   /* ---- THE SEAT IS AN ARGUMENT NOW (15 Aug 2026) ----
      The counterparty can take a tracked-changes copy from their own link, and
@@ -12766,7 +12766,7 @@ function roomHeadHtml(c,opts={}){
              this is a per-page choice rather than a rewrite of both. */}
       ${opts.primaryFirst?(typeof opts.primary==='string'?opts.primary:primary):''}
       ${(may&&c.status!=='Declined')?((window.contractReadOwed&&contractReadOwed(c))
-        ?`<button id="ws-share" class="ui-btn" disabled aria-disabled="true" title="${esc(i18t('sh_unread'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`
+        ?`<button id="ws-share" class="ui-btn" aria-disabled="true" data-rg-held title="${esc(i18t('sh_unread'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`
         :`<button id="ws-share" class="ui-btn" title="${esc(i18t('ct_share_with_cp'))}">${icon('share','w-3.5 h-3.5')} ${i18t('ct_share')}</button>`):''}
       ${''/* THE CONTRACT'S NEXT ACT IS LAST AND FILLED (Young, 7 Oct 2026, off the
              HaTi Platform mockup): Share · Draft new · then the next act, the
@@ -12952,7 +12952,7 @@ function roomMenuWire(c){
   document.getElementById('ws-pdf')?.addEventListener('click',()=>exportPDF(c));
   document.getElementById('ws-dl-original')?.addEventListener('click',async ()=>{
     /* a file taken out is a file that can be sent: Jambo reads first, as for PDF and Word (user testing, 2 Dec 2026) */
-    if(typeof readGateOn==='function'&&readGateOn()&&!(await readGateAsk(c))) return;
+    if(typeof readGateOn==='function'&&readGateOn(c)&&!(await readGateAsk(c))) return;
     const a=document.createElement('a'); a.href=docFileUrl(c); a.download=String((c.upload||{}).fileName||'contract');
     document.body.appendChild(a); a.click(); a.remove(); });
   document.getElementById('ws-reread')?.addEventListener('click',e=>rereadUploadText(c, e.currentTarget));
@@ -13681,7 +13681,7 @@ function renderWorkspace(){
      One binding, one anchoring, every trigger. */
   window.updateAIBadge&&updateAIBadge();   // the Copilot's unread dot lives on the sidebar launcher now
 
-  document.getElementById('ws-share')?.addEventListener('click',()=>openShareModal(c));   // ws-evidence is wired by wireActionBar
+  document.getElementById('ws-share')?.addEventListener('click',ev=>{ if(ev.currentTarget.hasAttribute('data-rg-held')&&window.readGateAsk){ readGateAsk(c); return; } openShareModal(c); });   // ws-evidence is wired by wireActionBar
   /* The More menu's rows (import, compare, the exports, filing, my notes, the
      end states) are wired with the menu, in roomMenuWire, which wireRoomHead
      calls above — the one wiring for every page that draws the menu. */

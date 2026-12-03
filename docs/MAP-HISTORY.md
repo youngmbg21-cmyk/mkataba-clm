@@ -42317,6 +42317,18 @@ The owner: "I asked you previously to have the create from nothing to now build 
 ## THE TEMPLATES PAGE, THE BUILDER, AND NEW STANDARDS — FROM NOTHING, THE CHOICE (3 Dec 2026)
 The owner: "You are over complicating this. Just take the filter and put on top of the feature that is there today… leave the notebook as it was… then add a selection from whole vs clause by clause", then "You need to draw it first before changing". Shown as photos of the real page (artifact LbR6mcXbB1wTjxHEz6rAb5 v5); the four named ways (v4) were set aside by the owner. "Build it and merge right after." Two faults seen while photographing, fixed: the panel's "Then" words ignored the choice; "Liability cap" twice (a position and a range of one name in the seeded book) — mended in tbCoverageOf, not downstream.
 
+## Scope rules — "DEEP CHECK OR SKIP?" AT THE START OF EVERY BUILD (owner, 3 Dec 2026)
+The owner: "For every build, before being merged to main they have to go through a deep check with a new set of eyes to
+ensure it was built as agreed and if it meets the deep check criteria." Then: "every time when I ask for a change or a
+build on HaTi, I should [get] a survey like question whether to run a deep check or skip." The owner's picks (asked as a
+survey): ask AT THE START (not just before the merge, not both); a SHORT REPORT ALWAYS before the merge (what was checked,
+found, fixed, and anything not built as agreed); a finding only the owner can decide MAKES THE MERGE WAIT. Fixes are made
+as part of the build (the Deep Check rounds' "find only" exception does not apply to this check). Under "auto pilot" the
+deep check before the push was already required (30 Nov 2026), so there it always runs and the question is not asked.
+## THE SEND SCREEN, THE DETAILS TAB, THE SHELL — THE GAPS CLOSED, PART 1 (3 Dec 2026; f1417)
+The owner asked what had been cut short, then: "Leave out section 4. Fix the rest and merge to main." Part 1 is everything that needs no drawing; the visible items (one-click fixes, grouped blanks, the request form's questions, Builder blanks by section, the request on History, while Jambo thinks) wait for the owner's picks on the six-parts drawing.
+Found on the way: Who pays whom has one meaning ('customer' = we pay), but "which party is us" stored the OTHER side's role under it, so every payment term on such a contract read back to front. Two Share doors read two different flags; a Jambo door that only opened a pop-up shut his chat; the Board's search row wrote "/word" into the conversation.
+Not done, said plainly: Create draft "jumps" not reproduced; MK-441's stored route needs a hand fix; the Warehousing Logistics template is live data.
 ## THE FRESH-EYES CHECK OF 3 DEC 2026 (across areas)
 The owner: "Run a deep check plus new fresh set of eyes on all the new merged features the last 48 hours and fix any bugs, issues or gaps." Six reviewers read the merges of 1–2 Dec; three helpers fixed client batches; every fix was re-read before it was kept. Last night's run on main (22:45 UTC, 2 Dec) had 41 browser files red: each traced to the owner's 1–2 Dec rulings (read on arrival, Fill in first, invite link only, the book's stages, hints) and re-pointed, or to a fault fixed. What changed, by area:
 - THE LEGAL AND LAUNCH AUDITS' FIXES: reset links retired on every password event (`srvRetireResetLinks`); weak patterns refused in `srvPasswordProblem` (no test password newly refused).

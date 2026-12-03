@@ -1,5 +1,5 @@
 'use strict';
-/* f1417c — THE CONTRACTS LANDING: A FIGURE'S NUMBER IS THE LIST ITS PRESS OPENS (fresh-eyes check, 3 Dec 2026).
+/* f1419c — THE CONTRACTS LANDING: A FIGURE'S NUMBER IS THE LIST ITS PRESS OPENS (fresh-eyes check, 3 Dec 2026).
    "In review" and "Ends within 90 days" counted the whole book while their press read regFolderLive (no ended, no
    contract outside a known folder), so the figure said 2 and the press opened 1. And "Need you" counts the Board's
    THINGS (owner's ruling) — where those sit on no contract its press opened nothing and its line read "On 0

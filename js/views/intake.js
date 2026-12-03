@@ -2765,7 +2765,7 @@ function intakeCheckSend(id){
   const r = (_intake.list || []).find(x => x && String(x.id) === String(id)); if (!r) return;
   /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): asked before the door opens (readGateAsk) */
   const rgC = r.contractId && typeof getContract === 'function' ? getContract(r.contractId) : null;
-  if (rgC && !intakeCheckSend._ok && typeof readGateOn === 'function' && readGateOn()){ readGateAsk(rgC).then(ok => { if (ok){ intakeCheckSend._ok = true; try { intakeCheckSend(id); } finally { intakeCheckSend._ok = false; } } }); return; }
+  if (rgC && !intakeCheckSend._ok && typeof readGateOn === 'function' && readGateOn(rgC)){ readGateAsk(rgC).then(ok => { if (ok){ intakeCheckSend._ok = true; try { intakeCheckSend(id); } finally { intakeCheckSend._ok = false; } } }); return; }
   const first = ikFirst(r.by && r.by.name) || i18t('ikn_back_them');
   if (typeof lgpOpen !== 'function') return;
   lgpOpen({ id: 'ik-check', title: i18t('ikn_check_t', { first }), sub: i18t('ikn_check_s'),
