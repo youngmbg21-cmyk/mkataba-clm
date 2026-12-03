@@ -13681,7 +13681,7 @@ function renderWorkspace(){
      One binding, one anchoring, every trigger. */
   window.updateAIBadge&&updateAIBadge();   // the Copilot's unread dot lives on the sidebar launcher now
 
-  document.getElementById('ws-share')?.addEventListener('click',ev=>{ if(ev.currentTarget.hasAttribute('data-rg-held')&&window.readGateAsk){ readGateAsk(c); return; } openShareModal(c); });   // ws-evidence is wired by wireActionBar
+  document.getElementById('ws-share')?.addEventListener('click',ev=>{ if(ev.currentTarget.hasAttribute('data-rg-held')&&window.readGateAsk){ readGateAsk(c).then(ok=>{ if(ok) openShareModal(c); }); return; } openShareModal(c); });   // ws-evidence is wired by wireActionBar
   /* The More menu's rows (import, compare, the exports, filing, my notes, the
      end states) are wired with the menu, in roomMenuWire, which wireRoomHead
      calls above — the one wiring for every page that draws the menu. */

@@ -152,8 +152,9 @@ describe('f1417 8 both Share doors give the same answer, and the grey one says w
     const IG = R('js/views/intelligence.js'), CT = R('js/views/contract.js');
     assert.doesNotMatch(IG, /id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true"/);
     assert.doesNotMatch(CT, /id="ws-share" class="ui-btn" disabled aria-disabled="true"/);
-    assert.match(IG, /if\(ev\.currentTarget\.hasAttribute\('data-rg-held'\)\)\{ if\(window\.readGateAsk\) readGateAsk\(k\); return; \}/);
-    assert.match(CT, /if\(ev\.currentTarget\.hasAttribute\('data-rg-held'\)&&window\.readGateAsk\)\{ readGateAsk\(c\); return; \}/);
+    /* RE-POINTED 3 Dec 2026: a pass (a reason given where Jambo cannot read) goes on to Share, never a second press */
+    assert.match(IG, /if\(ev\.currentTarget\.hasAttribute\('data-rg-held'\)\)\{ if\(window\.readGateAsk\) readGateAsk\(k\)\.then\(ok=>\{ if\(ok\) go\(\); \}\); return; \}/);
+    assert.match(CT, /if\(ev\.currentTarget\.hasAttribute\('data-rg-held'\)&&window\.readGateAsk\)\{ readGateAsk\(c\)\.then\(ok=>\{ if\(ok\) openShareModal\(c\); \}\); return; \}/);
   });
 });
 

@@ -114,6 +114,11 @@ const signedOf = (cp, signer) => [
           c.playbook = { label: 'Default', wordingHash: hash, verdicts: [] };
           c.obligationsReadHash = playbookHashOf(obligationsText(c)); c.signCheck = { at: new Date().toISOString(), wordingHash: hash };
           persist(c); await flushSaves();
+          /* RE-POINTED 3 Dec 2026 (the handover is a send: Jambo reads it first, brief 2 Dec 2026, bug 2): this server has
+             no Jambo key, so the first read can never come — the person gives the reason, as the sheet offers, and the
+             door opens (readGateAsk; the server's own read-skip, which records it) */
+          await api('contracts/' + encodeURIComponent(c.id) + '/read-skip', 'POST', { reason: 'Jambo is not set up on this workspace' });
+          if (window.readGateForget) readGateForget(c.id);
           if (state.view !== 'workspace') openWorkspace(c.id, { room: true });
           renderWorkspace();
           await new Promise(r => setTimeout(r, 300));

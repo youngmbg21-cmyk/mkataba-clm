@@ -11807,9 +11807,11 @@ function igStripActsWire(c){
   strip.querySelector('#ws-walk')?.addEventListener('click',()=>{ if(window.signWalkGo) signWalkGo(getContract(c.id)||c); });
   strip.querySelector('#ws-share')?.addEventListener('click',ev=>{ const k=getContract(c.id)||c;
     /* GREY WITH WHY, NEVER A DEAD PRESS (user testing, 3 Dec 2026): Share held for Jambo's read says so, Read now beside it */
-    if(ev.currentTarget.hasAttribute('data-rg-held')){ if(window.readGateAsk) readGateAsk(k); return; }
-    if(window.pdHasUnsent&&pdHasUnsent(k)&&window.pdSendWaiting){ pdSendWaiting(k); return; }
-    if(window.openShareModal) openShareModal(k); });
+    const go=()=>{ if(window.pdHasUnsent&&pdHasUnsent(k)&&window.pdSendWaiting){ pdSendWaiting(k); return; }
+      if(window.openShareModal) openShareModal(k); };
+    /* a pass (a reason already given where Jambo cannot read) goes on to Share, never a second press (3 Dec 2026) */
+    if(ev.currentTarget.hasAttribute('data-rg-held')){ if(window.readGateAsk) readGateAsk(k).then(ok=>{ if(ok) go(); }); return; }
+    go(); });
   strip.querySelector('#ws-review')?.addEventListener('click',ev=>{ if(ev.currentTarget.disabled) return;
     if(window.rlReviewDoor) rlReviewDoor(getContract(c.id)||c,()=>{ if(window.igPaintPaper) try{ igPaintPaper(); }catch(_){ } if(window.renderIntelDock) renderIntelDock(); }); });
   strip.querySelector('#ig-actions')?.addEventListener('click',ev=>{ if(window.pdActsToggle) pdActsToggle(c.id,ev.currentTarget,{ short:true }); });

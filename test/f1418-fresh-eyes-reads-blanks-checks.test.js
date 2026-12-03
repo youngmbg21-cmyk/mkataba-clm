@@ -35,11 +35,12 @@ describe('f1418 1 a template field states only the fact its words say', () => {
 /* the read gate in a little world: the server's read state, Jambo's one read, the sheet */
 const gateWorld = (o = {}) => {
   const W = { said: [], reads: [], sheets: [], els: {}, posted: [] };
-  W.window = W; W.state = { readGate: true }; W.API_MODE = () => true;
+  W.window = W; W.state = { readGate: o.ruleOff ? false : true }; W.API_MODE = () => true;
+  if (o.owed) W.contractReadOwed = () => true;
   W.i18t = k => k; W.toast = (m, k) => W.said.push([m, k]);
   let st = o.states ? o.states.slice() : [];
   W.api = async (url, method) => {
-    if (/read-state$/.test(url)) return st.length > 1 ? st.shift() : st[0];
+    if (/read-state(\?any=1)?$/.test(url)) return st.length > 1 ? st.shift() : st[0];
     if (/read-skip$/.test(url)) { W.posted.push(url); if (o.skipFails) throw new Error('refused'); return { ok: true }; }
     return {};
   };
@@ -74,6 +75,28 @@ describe('f1418 2 3 the read gate never ends on a read that cannot happen', () =
     const run = b.on.click(ev); ev.currentTarget = null;   // as the browser does once the handler has awaited
     await run;
     assert.equal(b.disabled, false); assert.deepEqual(W.said.at(-1), ['refused', 'err']);
+  });
+});
+
+describe('f1418 2b the first read owed where Jambo cannot read never shuts the door for good', () => {
+  /* the company's read rule off, the contract's own first read owed (readFirst), no Jambo key: the sheet held Share and
+     the handover with Read now alone, a read that never comes (found by signed-copy-differs-verify, 3 Dec 2026) */
+  test('Jambo cannot read: the sheet offers Send anyway, with a reason', async () => {
+    const W = gateWorld({ ruleOff: true, owed: true, states: [{ state: 'none', gate: true, canSkip: true }] });
+    assert.equal(await W.readGateAsk({ id: 'MK-4' }), false);
+    const s = W.sheets[0];
+    assert.match(s.primary.attr, /id="rg-read"/); assert.match(s.alt.attr, /id="rg-skip"/); assert.match(s.html, /id="rg-why"/);
+  });
+  test('a reason already given opens the door', async () => {
+    const W = gateWorld({ ruleOff: true, owed: true, states: [{ state: 'skipped', gate: true }] });
+    assert.equal(await W.readGateAsk({ id: 'MK-5' }), true);
+    assert.equal(W.sheets.length, 0);
+    assert.equal(await W.readGateRead({ id: 'MK-5' }), true); assert.equal(W.reads.length, 0, 'no read asked of Jambo');
+  });
+  test('Jambo can read: no way round, Read now only', async () => {
+    const W = gateWorld({ ruleOff: true, owed: true, states: [{ state: 'none', gate: true, canSkip: false }] });
+    assert.equal(await W.readGateAsk({ id: 'MK-6' }), false);
+    assert.equal(W.sheets[0].alt, undefined); assert.equal(W.sheets[0].html, '');
   });
 });
 

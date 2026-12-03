@@ -54,8 +54,18 @@ async function readGateAsk(c){
   const st = await readGateState(c, { fresh: true });
   const owed = readGateOwed(c);
   if (readGateOk(st) && !owed) return true;
+  /* THE FIRST READ OWED, AND JAMBO CANNOT READ IT (fresh-eyes check, 3 Dec 2026: with the company's rule off, a contract's
+     own first read held every door with Read now alone — where Jambo has no key or the day's ceiling is reached that read
+     never comes, so Share and the handover were shut for good): the read's own state is asked whatever the rule
+     (?any=1); a reason already given opens the door, and where Jambo cannot read the sheet offers Send anyway, with a
+     reason — the server's own skip, which records it */
+  let any = null;
+  if (readGateOk(st) && owed){
+    any = await readGateState(c, { any: true });
+    if (any && any.state === 'skipped') return true;
+  }
   if (await readGateTooShort(c)){ readGateSheet(c, { state: 'short', gate: true, canSkip: true }); return false; }
-  readGateSheet(c, readGateOk(st) ? { state: 'none', gate: true } : st);
+  readGateSheet(c, readGateOk(st) ? { state: 'none', gate: true, canSkip: !!(any && any.canSkip) } : st);
   return false;
 }
 function readGateSheet(c, st){
@@ -90,6 +100,7 @@ async function readGateRead(c){
   const st = await readGateState(c, { fresh: true });
   if (readGateOk(st)){
     if (!readGateOwed(c)) return true;
+    { const any = await readGateState(c, { any: true }); if (any && any.state === 'skipped') return true; }
     /* the server has its stamp but the contract's own read is still owed: that read, the one Share waits for */
     try { if (typeof readOnce === 'function') await readOnce(c); } catch (e){ toast(i18t('rg_failed', { why: (e && e.message) || '' }), 'err'); return false; }
     if (readGateOwed(c)){ toast(readGateSay({ state: 'none' }), 'warn'); return false; }
