@@ -42338,3 +42338,30 @@ The owner: "Run a deep check plus new fresh set of eyes on all the new merged fe
 - EDIT WITH COPILOT: one verb list (`CE_WHOLE_VERBS`, friendly openings) and `opts.say` is a change; `negoClauseByRef` reads 5.2 whole, Roman letters only as a sane whole word, a bare figure needs its stop.
 - THE DESK READS: `whoIsUsSet` (js/payterms.js) and `tplFormSyncRecord` (js/templateform.js) took the desk's two writes (f563).
 - CLAUDE.md MAP lines not touched this round: the file is over its size cap (about 107 KB against ~97 KB); the new names live here and in the BUGLOG.
+
+## NEW AGREEMENT, DRAFT FROM A SENTENCE, THE FILL FORMS — A CONTRACT FROM NOTHING (owner, 3 Dec 2026, parts A–J)
+The owner's brief: "Ask Jambo first → contract from nothing", A–J exactly as agreed, Deep Check run. Decisions: saved first on
+"Build the contract"; the price clause must state the value for the value's own period, a mismatch blocks and asks; stream =
+the request's, else the party's last, else the default drafts stream. Survey picks: "new" = clear phrases only (`SCRATCH_SAID_RE`,
+`scratchAsked`); section acts change it right there through the funnel with Undo; only with the grant (`mayMakeNewPaperRow`).
+- READINGS, BOTH HOSTS: js/scratch.js — `scratchWordsRead` (sites, window, seasons, service, insurance, liability, period, each
+  with its words), `SCRATCH_MUST` the eight (parties, scope, term, price, liability, termination, law, signature),
+  `scratchMustMissing`, `scratchPriceCheck` (why amount · period · nosay), `scratchRoleStrays`/`scratchRoleMapApply`,
+  `scratchOfferChip` (J), `amountPeriodsOf` (the server's old local copy now reads this one).
+- STRONG MATCH (B): `caDraftKindWords`/`caDraftStrong` (title or type shares a word of the asked kind, `CA_DRAFT_FILLER`
+  ignored); `caDraftRun` offers strong fits only, else the facts card, why 'nofit'; `ikFitOf` the same on a request; a request
+  with no fit opens the facts card with the request linked (`intakeDraft` → `scratchSheetOpen`), else `intakeNoFitAsk`.
+- THE ROUTE: POST /api/ai/scratch do facts · build · steer (`sxFactsClean`, `sxSectionOf`, `sxProblems`, asked once more,
+  problems returned with `say`; 403 kind 'grant' on build/steer; 409 kind 'period'); PUT refuses a record turned
+  `source:'scratch'` without the grant. `c.scratch` never travels (not on `srvShareEnvelope`'s list).
+- THE PAGE: js/views/scratchdraft.js — `scratchSheetOpen` (#sx-root: lead, You said, facts card `scratchRowHtml`, stream seg,
+  Build), `scratchBuildPress` → `scratchAfterBuild` (eight, price) → `scratchSave` (saveDecision; failure: off the list,
+  text kept, Retry); Draft tab `scratchDraftTabHtml` (PD_TABS 'draft', shown by `pd2TabsShownFor` after Dossier), steer
+  through `negoEditClause`, Undo `negoRetractDraft`; Save as template `scratchSaveAsTemplate` → `saveContractAsTemplate(c,
+  {body, name, blanks})`.
+- J: the presses rule says a chip is a question, never an offer to create, file or save; both hosts drop offer chips
+  (`aiPressesOf`); after a drafting sentence the browser puts a real "Create draft contract" door (`jb_create_draft`,
+  `{kind:'scratch'}` in `jbGoPress`) for who may build.
+- Handbook 2.6 "A contract from nothing" (noShot until the next picture batch); Brain parts fromnothing · factscard ·
+  fromnothingai · drafttab; FLOW_MAP draft line. Re-pointed: f1400, f799 (nothing fits → the facts card first), f1195, f563
+  (PD_TABS and glyphs gain Draft). CLAUDE.md MAP lines not touched: the file is over its size cap (108 KB); names live here.

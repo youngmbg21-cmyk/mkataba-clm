@@ -2711,7 +2711,7 @@ const AI_GOVERNANCE_RULE="THE COMPANY'S RULES ARE GONE THROUGH, NEVER AROUND. Ha
 const AI_GOTO_RULE="TAKING THEM THERE: when the person asks where something is in HaTi, how to get to a page or setting, asks to be taken somewhere, or asks to see, show, open or find ONE thing (a contract or one of its tabs, a clause, a list of contracts, a party's folder, a setting, a person, a template, a standard, a duty, a request), set deliver_answer's goto and say in one short sentence where you are taking them. Name the EXACT thing in goto's door with the ids your tools returned (a clause: its contract id and the passage's quote from search_hati, or its number), and set task to the place it sits in. Our standards (the negotiation playbook, book by book) is task standards. When you cannot name the door, set goto's spot to a short phrase naming the thing in their words. A question about what a contract says is answered in words with its source; when it asks WHERE the contract says it (“where does it say…”, “show me the bit about…”, “find the clause…”), also open that clause with goto.";
 /* the server's AI_PRESSES_RULE and its limits, word for word (owner's pick, 1 Dec 2026: a short answer, then the presses) */
 const AI_PRESS_MAX=3, AI_PRESS_LABEL_MAX=40, AI_NEXT_MAX_CHARS=90;
-const AI_PRESSES_RULE='A SHORT ANSWER, THEN THE PRESSES: answer in at most three short sentences, the answer itself first; more only when they ask for detail. Then, in deliver_answer\'s doors, give up to three places where the answer is acted on — the most likely one first — each a short label that starts with a verb ("Fill in MK-101", "Open the 3 contracts", "Open Jordan\'s streams") and the place exactly as goto names one. A door only goes somewhere; it never sends, signs, approves or saves. Where a company rule stops the person, the rule\'s own door (ruleDoor) is the way, never a door around it. Then, in next, up to three short follow-up questions they are likely to ask. Leave both out when nothing fits.';
+const AI_PRESSES_RULE='A SHORT ANSWER, THEN THE PRESSES: answer in at most three short sentences, the answer itself first; more only when they ask for detail. Then, in deliver_answer\'s doors, give up to three places where the answer is acted on — the most likely one first — each a short label that starts with a verb ("Fill in MK-101", "Open the 3 contracts", "Open Jordan\'s streams") and the place exactly as goto names one. A door only goes somewhere; it never sends, signs, approves or saves. Where a company rule stops the person, the rule\'s own door (ruleDoor) is the way, never a door around it. Then, in next, up to three short follow-up questions they are likely to ask — a question, never an offer to create, file or save something (HaTi makes a contract only through its own buttons). Leave both out when nothing fits.';
 /* THE PRESSES UNDER AN ANSWER, as the browser draws them: each door is gone through the same mover a goto is (the exact
    door, the spot's words, the task; navDoorOf · navRead · jmGotoAct, their walls), kept for a press (jbGoKeep), never
    gone to by itself; a door that cannot be placed is left out, never drawn dead. The next questions are asked on a press. */
@@ -2729,9 +2729,20 @@ function aiPressesOf(res, q){
     if(doors.some(x=>x.label.toLowerCase()===label.toLowerCase())) continue;
     doors.push({ label, key:jbGoKeep(a) });
   }
+  /* the server drops an offer before it answers and says so (offered); a local answer is read here */
+  let offered=!!(res&&res.offered===true);
   for(const t0 of (res&&Array.isArray(res.next)?res.next:[])){
-    const t=cut(t0,AI_NEXT_MAX_CHARS); if(t&&next.length<AI_PRESS_MAX&&!next.some(x=>x.toLowerCase()===t.toLowerCase())&&t.toLowerCase()!==String(q||'').trim().toLowerCase()) next.push(t);
+    const t=cut(t0,AI_NEXT_MAX_CHARS);
+    /* A CHIP NEVER PROMISES WHAT IT CANNOT DO (part J, 3 Dec 2026): an offer to create, file or save is dropped */
+    if(t&&typeof window.scratchOfferChip==='function'&&scratchOfferChip(t)){ offered=true; continue; }
+    if(t&&next.length<AI_PRESS_MAX&&!next.some(x=>x.toLowerCase()===t.toLowerCase())&&t.toLowerCase()!==String(q||'').trim().toLowerCase()) next.push(t);
   }
+  /* …and where the talk was about drafting a contract, the real door stands in its place: Create draft contract opens the
+     facts card and builds it (the same step as Build the contract) — only for a person who may write new paper */
+  const said=offered?aiScratchSentence(q):'';
+  if(said&&typeof window.scratchMayBuild==='function'&&scratchMayBuild()&&!doors.some(d=>d.scratch))
+    doors.unshift({ label:i18t('jb_create_draft'), key:jbGoKeep({ kind:'scratch', sentence:said }), scratch:true });
+  if(doors.length>AI_PRESS_MAX) doors.length=AI_PRESS_MAX;
   return (doors.length||next.length)?{ doors, next }:null;
 }
 /* the server's AI_CLARIFY_RULE, word for word (stage 3) */
@@ -2792,7 +2803,16 @@ function aiGotoTake(since){ const g=_aiGoto; _aiGoto=null; return (g&&g.at>=(sin
 /* the places an answer offered (STAY ON THE ANSWER): kept by key, gone to only on the reader's press */
 const _jbGoActs=new Map();
 function jbGoKeep(a){ const k='g'+(_jbGoActs.size+1)+'-'+Date.now().toString(36); _jbGoActs.set(k,a); return k; }
-function jbGoPress(k){ const a=_jbGoActs.get(String(k||'')); if(!a||typeof window.caGo!=='function') return false; try{ return !!caGo(a); }catch(_){ return false; } }
+function jbGoPress(k){ const a=_jbGoActs.get(String(k||''));
+  /* CREATE DRAFT CONTRACT (part J): the facts card, built at once — the same step as its Build the contract */
+  if(a&&a.kind==='scratch'){ try{ return typeof window.scratchSheetOpen==='function'&&!!scratchSheetOpen({ asked:a.sentence, why:'chose', autoBuild:true }); }catch(_){ return false; } }
+  if(!a||typeof window.caGo!=='function') return false; try{ return !!caGo(a); }catch(_){ return false; } }
+/* the drafting sentence a chat was about: the question itself where it asks for a contract, else the last one asked */
+function aiScratchSentence(q){
+  const t=String(q||'').trim();
+  try{ if(t&&typeof window.caIsDraftAsk==='function'&&caIsDraftAsk(t)) return t; }catch(_){}
+  try{ return typeof window.caLastDraftSentence==='function'?(caLastDraftSentence()||''):''; }catch(_){ return ''; }
+}
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&&!document._jbGoWired){ document._jbGoWired=true;
   document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.target.closest('[data-jb-go]'):null; if(!b) return;
     e.preventDefault(); e.stopPropagation(); jbGoPress(b.getAttribute('data-jb-go')); }, true); }
@@ -6448,7 +6468,7 @@ async function aiFillSaid(c, said, blanks){
 }
 Object.assign(window,{ aiFillSaid });
 Object.assign(window,{ AI_TEACH_RULE,AI_NOTEBOOK_RULE,AI_HANDBOOK_RULE,AI_SEND_NOTE_RULE,aiSendNoteHtml,aiSendNoteClean,aiSendNoteFrom,aiSendNoteAsksBack,aiHbkWord,aiLocalChapterButton,AI_GOVERNANCE_RULE,aiRuleDoorOf,aiRuleDoorHtml,aiRuleDoorGo,AI_CALENDAR_RULE,chatTodayLine,aiAsksPastCard,aiOpenCardSays });
-Object.assign(window,{ aiAnswerTrim,jbGoKeep,jbGoPress,aiMsgHtml,aiFeedWire,aiConvoClear,aiHostsRepaint,aiDoorFace,aiFaceHtml,aiSideSync,aiSideOn,aiSideToggle,AI_SIDE_W,AI_SIDE_SPLIT,aiSideFit,aiSideShown,aiPopOut,aiPopBack,aiPopped,aiStarPress,aiPopMay,aiEl,aiWinToggle,aiConvoInWindow,aiConvoBack,aiFloatOn,aiFloatClamp,aiFloatMaxBox,aiFloatHome,AI_FLOAT_MIN,aiHereSays,aiHereAsked,aiHereExplain,aiReadFrom,aiPasteNote,aiPasteAct,aiPasteLooksLong,aiDropFile,aiOnScreenContract,aiEmbeddedHere,aiGoEmbedded,scanGoTo,aiContractByRef,aiWorkingNotes,aiExplainOf,aiExplainSet,aiJsonObjects,
+Object.assign(window,{ aiAnswerTrim,jbGoKeep,jbGoPress,aiScratchSentence,aiMsgHtml,aiFeedWire,aiConvoClear,aiHostsRepaint,aiDoorFace,aiFaceHtml,aiSideSync,aiSideOn,aiSideToggle,AI_SIDE_W,AI_SIDE_SPLIT,aiSideFit,aiSideShown,aiPopOut,aiPopBack,aiPopped,aiStarPress,aiPopMay,aiEl,aiWinToggle,aiConvoInWindow,aiConvoBack,aiFloatOn,aiFloatClamp,aiFloatMaxBox,aiFloatHome,AI_FLOAT_MIN,aiHereSays,aiHereAsked,aiHereExplain,aiReadFrom,aiPasteNote,aiPasteAct,aiPasteLooksLong,aiDropFile,aiOnScreenContract,aiEmbeddedHere,aiGoEmbedded,scanGoTo,aiContractByRef,aiWorkingNotes,aiExplainOf,aiExplainSet,aiJsonObjects,
   AI_PROPOSAL_FORMAT,AI_EDIT_FORMAT,AI_LIST_RULE,aiListLines,aiListLine,AI_ADVICE_FIELD,AI_KEEP_TAGS,AI_PROPOSAL_OPEN,aiProposals,aiSyncDock,
   AI_PLACEMENTS,AI_PLACEMENT_LABEL,AI_PLACEMENT_SHORT,aiNormalizePlacement,aiIsInsert,
   aiProposalAnchorHtml,aiProposalPlacementHtml,aiProposalSetPlacement,aiCleanAddedWording,

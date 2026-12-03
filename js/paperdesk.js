@@ -43,7 +43,7 @@
    chips). Its key stays 'copilot'; "Jambo" now names only the conversation
    the panel flips to (pdTalkKey, jamboTalkShows). */
 /* the Menu tab is retired into the dossier's All acts fold (owner, 20 Oct 2026) */
-const PD_TABS = ['copilot', 'plan', 'doc', 'oblig', 'form'];
+const PD_TABS = ['copilot', 'plan', 'draft', 'doc', 'oblig', 'form'];
 /* THE TABS DRAWN BESIDE A PAPER (owner, 23 Oct 2026: "after clauses, please bring the redline panel there";
    Obligations left the row for its line under Sign): Dossier · Clauses · Redlines. Redlines is not a tab
    of its own body — its press is the Redlines face's one door (pdRedOpen), and it is lit while that face
@@ -53,12 +53,12 @@ const PD_TAB_ALIAS = { deal: 'doc', hist: 'copilot', facts: 'copilot', menu: 'co
 /* THE ARTIFACT'S SYMBOLS, EXACTLY (owner, 10 Oct 2026: "use the Symbols that
    were in the artifact before not the ones in hati"): typed marks, each held
    to its text face (U+FE0E), never the left menu's drawings. */
-const PD_TAB_GLYPH = { red: '\u21C4', copilot: '\u2726', facts: '\u25A6', doc: '\u25A2', oblig: '\u2691', hist: '\u25F7', deal: '\u21C4', menu: '\u2630', findings: '\u25C7', guide: '\u25A4', day: '\u25D4', plan: '\u2637' };
+const PD_TAB_GLYPH = { red: '\u21C4', copilot: '\u2726', facts: '\u25A6', doc: '\u25A2', oblig: '\u2691', hist: '\u25F7', deal: '\u21C4', menu: '\u2630', findings: '\u25C7', guide: '\u25A4', day: '\u25D4', plan: '\u2637', draft: '\u270E' };
 const PD_TAB_ICON = PD_TAB_GLYPH;
 /* the room's own words for its tabs; Copilot and Deal have no room tab */
 /* THE DOCUMENT TAB IS CALLED CLAUSES (owner, 11 Oct 2026): Home's face is
    "Document" now, and this tab holds the clause list. */
-const PD_TAB_NAME = { plan: 'pd_tab_plan', red: 'pd_face_w_red', copilot: 'pd_tab_overview', facts: 'tab_overview', doc: 'pd_tab_clauses', oblig: 'tab_obligations', hist: 'tab_history', deal: 'pd_tab_deal', menu: 'pd_tab_menu', findings: 'pd_tab_findings', guide: 'pd_tab_guide', day: 'pd_tab_day' };
+const PD_TAB_NAME = { draft: 'pd_tab_draft', plan: 'pd_tab_plan', red: 'pd_face_w_red', copilot: 'pd_tab_overview', facts: 'tab_overview', doc: 'pd_tab_clauses', oblig: 'tab_obligations', hist: 'tab_history', deal: 'pd_tab_deal', menu: 'pd_tab_menu', findings: 'pd_tab_findings', guide: 'pd_tab_guide', day: 'pd_tab_day' };
 const PD_HIST_MAX = 40;          // trail rows drawn; the rest are counted and one press away
 let _pdTab = 'copilot';
 const _pdActs = new Map();       // act id -> function, refilled at every paint (resolved at press time)
@@ -4142,7 +4142,7 @@ if (typeof document !== 'undefined'){
 }
 function _pdActsFocusBack(){ const a = document.getElementById('ig-actions'); if (a) a.focus({ preventScroll: true }); }
 
-const PD_BODY = { plan: c => pd2PlanTabHtml(c), facts: pdFactsHtml, doc: pdDocHtml, oblig: pdObligHtml, menu: pdMenuHtml, form: c => pdFormHtml(c) };
+const PD_BODY = { draft: c => (typeof window.scratchDraftTabHtml === 'function' ? window.scratchDraftTabHtml(c) : ''), plan: c => pd2PlanTabHtml(c), facts: pdFactsHtml, doc: pdDocHtml, oblig: pdObligHtml, menu: pdMenuHtml, form: c => pdFormHtml(c) };
 /* THE TITLE ROW: one button per tab, the lit one carrying its name. `brain`
    is the engine's own words (copilotBrainInfo), said on Copilot's hover. */
 /* JAMBO'S OWN TAB WEARS HIS FACE (owner, 12 Oct 2026: "replace where there
@@ -9068,7 +9068,12 @@ function pd2PlanTabOn(c){
   const read = typeof window.stkOf === 'function' && !!window.stkOf(c);
   return !read && pd2PlanMay(c);
 }
-function pd2TabsShownFor(c){ return pd2PlanTabOn(c) ? ['copilot', 'plan'].concat(PD_TABS_SHOWN.filter(t => t !== 'copilot')) : PD_TABS_SHOWN; }
+/* A CONTRACT WRITTEN FROM NOTHING CARRIES ITS DRAFT TAB (owner, 3 Dec 2026, part F): right after the Dossier, while its
+   wording may still move (scratchDraftTabOn); gone once signed, as every editing door is */
+function pd2TabsShownFor(c){
+  const base = pd2PlanTabOn(c) ? ['copilot', 'plan'].concat(PD_TABS_SHOWN.filter(t => t !== 'copilot')) : PD_TABS_SHOWN;
+  return (typeof window.scratchDraftTabOn === 'function' && window.scratchDraftTabOn(c)) ? base.slice(0, 1).concat(['draft'], base.slice(1)) : base;
+}
 /* what the last read said of each line: the read's own point carrying its number; the plan it read with */
 function pd2PlanAnswers(c){
   const b = (typeof window.stkOf === 'function') ? window.stkOf(c) : null, items = pd2PlanItems(c);

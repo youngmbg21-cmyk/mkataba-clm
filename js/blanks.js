@@ -123,7 +123,9 @@ const OWN_KEY_RE = /^own_(\d{1,3})$/;
 const OWN_GAP = '____________';
 const OWN_SKIP_SEL = '.rl-paper-head,.rl-paper-foot,header,.seal-in,[data-doc-design-cover],input,textarea,select,button,script,style';
 const ownBlanksOn = c => {
-  if(!c || c.templateForm || c.source !== 'amendment') return false;
+  /* AND A CONTRACT WRITTEN FROM NOTHING (owner, 3 Dec 2026): Jambo's [blanks] are keyed gaps on our own paper, read and
+     filled the same way, so Fill in, the Draft tab's open points and every owed count see them */
+  if(!c || c.templateForm || (c.source !== 'amendment' && c.source !== 'scratch')) return false;
   try{ if(typeof isUpload === 'function' && isUpload(c)) return false; }catch(_){ return false; }
   return !!String(c.redlineText || '').trim();
 };
@@ -217,8 +219,11 @@ function ownBlanksRead(c){
        ruled line (the paper fill wrote only c.fields before contractBlankSet handed these here) is still owed */
     const done = !!(h.el && h.el.classList.contains('hati-field-done'));
     const shown = done ? String(h.el.textContent || '').trim() : '';
-    return { key: h.key, kind: 'own', type: ownBlankIsDate(lead) ? 'date' : 'text', money: false,
-      label: lead, ph: h.raw || OWN_GAP, value: done ? String(stored == null ? shown : stored) : '',
+    const ph = h.raw || (!done && h.el ? String(h.el.textContent || '').trim() : '') || OWN_GAP;
+    /* a written-from-nothing blank says what goes there itself ("[Contractor's organisation number]") */
+    const said = c.source === 'scratch' && /^\[[^\[\]]+\]$/.test(ph) ? ph.slice(1, -1).trim() : '';
+    return { key: h.key, kind: 'own', type: ownBlankIsDate(said || lead) ? 'date' : 'text', money: false,
+      label: said || lead, ph, value: done ? String(stored == null ? shown : stored) : '',
       section: '', declared: false };
   });
 }

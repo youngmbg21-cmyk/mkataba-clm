@@ -39,9 +39,10 @@ const FLOW_MAP = [
     a: [['document', _w('a row pressed → where it waits', 'en rad → där den väntar')]], d: ['board'], p: [] },
   { k: 'upload', st: 'arrive', s: _w('one reader, two doors', 'en läsare, två dörrar'),
     a: [['document', _w('Add → the paper with its Dossier, read on arrival', 'Lägg till → pappret med sin dossier, läst vid ankomst')]], d: ['contracts', 'import', 'ourpaper'], p: [] },
-  { k: 'draft', st: 'arrive', s: _w('the one sheet: our paper or theirs', 'det enda bladet: vårt papper eller deras'),
-    a: [['document', _w('Create → its Dossier, read on arrival', 'Skapa → dess dossier, läst vid ankomst')]], d: ['ourpaper', 'requests', 'contracts'],
-    p: [['requests', _w('nothing fits → ask for a paper', 'inget passar → be om ett papper')]] },
+  /* A CONTRACT FROM NOTHING (owner, 3 Dec 2026): no paper fits → the facts card, Build → the draft with its Draft tab */
+  { k: 'draft', st: 'arrive', s: _w('the one sheet: our paper, theirs, or built new from your facts', 'det enda bladet: vårt papper, deras, eller byggt nytt ur dina uppgifter'),
+    a: [['document', _w('Create, or Build the contract → its Dossier, read on arrival', 'Skapa, eller Bygg avtalet → dess dossier, läst vid ankomst')]], d: ['ourpaper', 'requests', 'contracts'],
+    p: [['requests', _w('nothing fits and no right to write new paper → ask for a paper', 'inget passar och ingen rätt att skriva nytt papper → be om ett papper')]] },
   { k: 'import', st: 'arrive', s: _w('many files at once', 'många filer på en gång'),
     a: [['contracts', _w('File the N → they stand in the list', 'Arkivera N → de står i listan')]], d: ['contracts', 'calendar'],
     p: [['fill', _w('the files that need you', 'filerna som behöver dig')]] },

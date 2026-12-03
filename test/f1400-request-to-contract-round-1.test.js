@@ -135,7 +135,9 @@ describe('f1400 #1 #3 #6 Start the draft', () => {
     assert.match(o, /ob\.observe\(document\.body,/);
   });
   test('nothing fits, nothing is picked: three ways, the words carried in', () => {
-    assert.match(body, /if\(!fit\|\|!fit\.strong\) return intakeNoFitAsk\(r, asked, \{ facts, prefill \}\);/);
+    /* RE-POINTED 3 Dec 2026 (A contract from nothing, owner's A2 + B): nothing fits → the facts card, the request linked;
+       the three ways stay where the facts card is not on the stage */
+    assert.match(body, /if\(!fit\|\|!fit\.strong\)\{\s*if\(typeof window\.scratchSheetOpen==='function'\) return window\.scratchSheetOpen\(\{ asked, why:'nofit', fromRequest:r\.id, req:r, prefill \}\);\s*return intakeNoFitAsk\(r, asked, \{ facts, prefill \}\);/);
     /* f1415: "Start from one of our papers" is the sheet's own Our paper tab, the request linked (user testing, 2 Dec 2026) */
     assert.match(IK, /const IK_NOFIT_WAYS=\[ \{ k:'scratch', start:'scratch' \}, \{ k:'template', ours:true \}, \{ k:'upload', start:'template', tab:'upload' \} \];/);
     assert.match(IK, /openNewAgreement\(Object\.assign\(base, \{ newPaper:true, start:w\.start, tab:w\.tab\|\|null, said:asked \}\)\)/);

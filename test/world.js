@@ -70,6 +70,7 @@ const MODULES = [
   'js/dealstands.js',   // where the deal stands: one reading, three surfaces
   'js/dealduties.js',   // who does what: the one duty reading both sides tick
   'js/teach.js',        // Jambo the instructor: "I'm new" (owner, 23 Nov 2026)
+  'js/scratch.js',     // a contract from nothing: the readings both hosts share (owner, 3 Dec 2026)
   'js/pricerise.js',    // a price rise is warned before it takes effect (owner, 1 Dec 2026)
   'js/readgate.js',     // the read gate's browser half (owner, 2 Dec 2026)
   'js/clashcheck.js',   // wording that contradicts itself (user testing, 2 Dec 2026)

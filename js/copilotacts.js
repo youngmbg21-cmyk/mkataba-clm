@@ -618,7 +618,7 @@ async function caCardPress(i, act, btn){
    example is a sentence Jambo reads, in English and in Svenska — "skriv ett
    NDA med Volvo" was read as a question. The verb ends at a space or the
    sentence's end (an ASCII \b does not end "gör"). */
-const CA_DRAFT_RE = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|start|set up|draw up|skriv|skapa|upprätta|förbered|gör|ta fram|starta|utforma|sätt upp)(?=[\s.,!?:]|$)/i;
+const CA_DRAFT_RE = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|build|start|set up|draw up|skriv|bygg|skapa|upprätta|förbered|gör|ta fram|starta|utforma|sätt upp)(?=[\s.,!?:]|$)/i;
 const CA_DRAFT_NOUN = /\b(agreement|contract|nda|non-?disclosure|lease|licen[cs]e|mou|memorandum|terms|deed|order|sow|statement of work|addendum|amendment)\b|avtal|kontrakt|överenskommelse|tillägg|beställning|licens/i;
 const CA_DRAFT_OPTS = 3;
 /* A SENTENCE WITHOUT A VERB STARTS A DRAFT TOO (owner's yes on round 4, 17
@@ -755,6 +755,27 @@ function caDraftShared(sentence, cand){
   }
   return out;
 }
+/* ---- A STRONG MATCH (owner, 3 Dec 2026, part B: "title or type + usage, filler words ignored") ----
+   The KIND of deal the words ask for — the words before "with" or the first comma, less the verb, the agreement word
+   and the words any deal has (CA_DRAFT_FILLER: services, standard, general…) — read with caDraftWords' stems and
+   families. A paper is a strong match when its TITLE (its name, or its HaTi title) or its TYPE shares one of those
+   words; its use only orders the strong ones (caDraftRank). No kind words read (an "NDA with Volvo") = every paper may
+   be offered, as before. */
+const CA_DRAFT_FILLER = ['service', 'servic', 'services', 'standard', 'master', 'general', 'framework', 'simple', 'basic', 'mutual', 'one-way', 'short', 'long',
+  'scratch', 'nothing', 'brand', 'paper', 'draft', 'build', 'write', 'tjänst', 'tjänster', 'ramavtal', 'allmän', 'grunden', 'noll', 'helt', 'nytt', 'papper', 'bygg'];
+function caDraftKindWords(sentence){
+  let t = String(sentence || '').split(/[,;.\n](?:\s|$)/)[0];
+  if (typeof SCRATCH_SAID_RE !== 'undefined') t = t.replace(SCRATCH_SAID_RE, ' ');
+  t = t.replace(CA_DRAFT_RE, ' ').split(/\s+(?:with|med|between|mellan)\s+/i)[0];
+  const fill = new Set(caDraftWords(CA_DRAFT_FILLER.join(' ')));
+  return [...new Set(caDraftWords(t))].filter(w => !fill.has(w));
+}
+function caDraftStrong(sentence, cand){
+  const kind = caDraftKindWords(sentence); if (!kind.length || !cand) return false;
+  const title = (cand.kind === 'builtin' && typeof TEMPLATES === 'object' && TEMPLATES && TEMPLATES[cand.id]) ? String(TEMPLATES[cand.id].name || '') : '';
+  const has = new Set(caDraftWords([cand.name, title, cand.type, cand.category && cand.category !== 'other' ? cand.category : ''].filter(Boolean).join(' ')));
+  return kind.some(w => has.has(w));
+}
 /* THE THREE CLOSEST, ALWAYS (the gaps, round 4 "One sheet", 18 Oct 2026: "the
    three closest on our paper · nothing is picked for you"): the papers that
    share the most words with the sentence first; where fewer than three share
@@ -773,6 +794,23 @@ async function caDraftRun(a){
   try { cands = draftCandidates() || []; } catch (_){ cands = []; }
   if (!cands.length){ a.state = 'none'; a.why = _caT('wz_no_templates_role'); paint(); return; }
   a.all = cands;
+  /* ---- USE OUR PAPER, OR BUILD IT NEW (owner, 3 Dec 2026: "Ask Jambo first → contract from nothing", part B) ----
+     Asked from nothing in clear words ("from scratch", scratchAsked) → the facts card to build it new. Otherwise only
+     a paper that STRONGLY matches is offered — its title shares a word of the kind of deal asked for, filler ignored
+     (caDraftStrong); where the words name a kind of deal and none of ours is that kind, "No paper of ours fits" and the
+     facts card, never an unrelated template (the fault: "snow clearing … from scratch" picked Pallet Pool Rental). */
+  if (a.paper !== 'theirs' && typeof scratchSheetOpen === 'function'){
+    const kind = caDraftKindWords(a.sentence);
+    const strong = kind.length ? cands.filter(c => caDraftStrong(a.sentence, c)) : cands;
+    const why = (typeof scratchAsked === 'function' && scratchAsked(a.sentence)) ? 'asked' : (kind.length && !strong.length) ? 'nofit' : '';
+    if (why){
+      a.scratch = why; a.options = [];
+      a.state = scratchSheetOpen({ asked: a.sentence, why, prefill: a.prefill || {} }) ? 'opened' : 'none';
+      if (a.state === 'opened') caDraftOneExchange(a);
+      paint(); return;
+    }
+    if (kind.length) cands = strong;
+  }
   /* READ WITHOUT AI FIRST (owner picked "One sheet" by name, round 4, 17 Oct 2026): the sentence is matched against
      our paper's names and its "with …" read from the words; then, in the SAME press, Jambo fills what is still empty
      (owner's pick "The Legora + Stripe way", 28 Nov 2026: the green "Let Jambo fill the form" left — fillNow) */
@@ -1038,6 +1076,15 @@ function caDraftCardHtml(a, i){
   const best = caDraftBest(a), who = caDraftWho(a);
   /* THE FORM IS ON THE DESK (round 4, "One sheet"): no card — what was read,
      in his own words, and the form one press away should it have been closed */
+  /* BUILT NEW (part B and J): the card says what is true — the facts card is open, nothing is saved until Build the
+     contract is pressed there — and its one button opens that card again, nothing more */
+  if (a.state === 'opened' && a.scratch){
+    /* WITHOUT THE RIGHT TO WRITE NEW PAPER, JAMBO SAYS THE RULE AND ITS WAY (7b): the facts card still opens (to check
+       the facts), and the request is the proper step; never "press Build", which they cannot */
+    const mayBuild = typeof window.scratchMayBuild === 'function' ? window.scratchMayBuild() : true;
+    if (!mayBuild) return `<div class="ca-card ca-dr-said" data-ca-card="${i}"><p class="ca-say">${_caE(_caT(a.scratch === 'nofit' ? 'ca_dr_scratch_nofit_wall' : 'ca_dr_scratch_asked_wall'))}</p><div class="ca-acts">${B('request', _caT('sx_send_request'), true)}${B('form', _caT('ca_dr_scratch_again'), false)}</div></div>`;
+    return `<div class="ca-card ca-dr-said" data-ca-card="${i}"><p class="ca-say">${_caE(_caT(a.scratch === 'nofit' ? 'ca_dr_scratch_nofit' : 'ca_dr_scratch_asked'))}</p><div class="ca-acts">${B('form', _caT('ca_dr_scratch_again'), false)}${B('ask', _caT('ca_dr_change'), false)}</div></div>`;
+  }
   if (a.state === 'opened'){
     /* as drawn: what was read — the agreement the words name, and with whom */
     const what = caDraftWhatOf(a.sentence);
@@ -1080,7 +1127,7 @@ function caDraftCardHtml(a, i){
 function caDraftPress(i, act, btn){
   const m = caTurn(i); const a = m && m.act; if (!a) return;
   if (act === 'request'){ if (typeof openIntakeForm === 'function') openIntakeForm({ need: a.sentence, title: (typeof intakeTitleFrom === 'function') ? intakeTitleFrom(a.sentence) : '' }); return; }
-  if (act === 'form'){ caDraftForm(a); return; }
+  if (act === 'form'){ if (a.scratch && typeof scratchSheetOpen === 'function'){ scratchSheetOpen({ asked: a.sentence, why: a.scratch, prefill: a.prefill || {} }); return; } caDraftForm(a); return; }
   /* CHANGE THE ASK: the sentence goes back into the box, to be said again */
   if (act === 'ask'){
     const inp = (typeof document !== 'undefined') ? document.getElementById('igd-input') : null; if (!inp) return;
@@ -1814,7 +1861,7 @@ Object.assign(window, { caRefFix, CA_REF_RE, caRefLinkPaint, caRefOpen, CA_MENU,
 Object.assign(window, { CA_SUMMARY_RE, CA_WRITE_MAIL_RE, caFindPersonNamed, caSummaryText, caSummaryOpen, caScreenSent, caPassSend, caPeopleFor, caPersonRowHtml, caScreenCardHtml });
 Object.assign(window, { CA_PICK_MAX, CA_NOTE_MAX, CA_SEND_RE, caPeople, caContracts, caOpenContract, caTokenAt, caMatches, caPopHtml, caPopClose, caPopRead, caChoose,
   caFindContract, caFindPerson, caNoteOf, caReadSend, caActOf, caSendBlock, caCardHtml, caCardPress,
-  CA_DRAFT_RE, CA_DRAFT_NOUN, CA_DRAFT_OPTS, CA_DRAFT_BARE, CA_DRAFT_ASKING, caIsDraftAsk, CA_DRAFT_THEIRS, caDraftTheirs, caDraftSender, caDraftTheirKind, caReadDraft, caDraftWords, caDraftScore, caDraftMatched, CA_DRAFT_PAIRS, caDraftPairOf, caDraftShared, caDraftRank, caDraftRun, caDraftCardHtml, caDraftPress, CA_DRAFT_WITH, CA_DRAFT_WITH_MAX, caDraftWith, CA_DRAFT_NOT_PARTY, CA_DRAFT_TERM_WORD, caDraftBest, caDraftTitleOf, caDraftWho, caDraftForm, caDraftAgain, CA_DRAFT_WHAT_MAX, caDraftWhatRaw, caDraftWhatOf, CA_DRAFT_KINDS, caDraftKindOf, CA_DRAFT_FOR, CA_DRAFT_FOR_MAX, caDraftForOf, caDraftOneExchange,
+  CA_DRAFT_RE, CA_DRAFT_NOUN, CA_DRAFT_OPTS, CA_DRAFT_BARE, CA_DRAFT_ASKING, caIsDraftAsk, CA_DRAFT_THEIRS, caDraftTheirs, caDraftSender, caDraftTheirKind, caReadDraft, caDraftWords, caDraftScore, caDraftMatched, CA_DRAFT_PAIRS, caDraftPairOf, caDraftShared, caDraftRank, CA_DRAFT_FILLER, caDraftKindWords, caDraftStrong, caDraftRun, caDraftCardHtml, caDraftPress, CA_DRAFT_WITH, CA_DRAFT_WITH_MAX, caDraftWith, CA_DRAFT_NOT_PARTY, CA_DRAFT_TERM_WORD, caDraftBest, caDraftTitleOf, caDraftWho, caDraftForm, caDraftAgain, CA_DRAFT_WHAT_MAX, caDraftWhatRaw, caDraftWhatOf, CA_DRAFT_KINDS, caDraftKindOf, CA_DRAFT_FOR, CA_DRAFT_FOR_MAX, caDraftForOf, caDraftOneExchange,
   CA_JOBS, CA_JOB_RE, caReadJob, caNamedOrUp, caRowsWithQuotes, caRiskList, caObligList, caListCardHtml, caReadyDoor, caJobCardHtml, caJobPress, caMayAdd, caPaperChips, caChipsHtml, caNextSteps, caNextRun, caChipShut, caNextLabel, caEditChipBtn, CA_NEXT_FACE, CA_NEXT_MAX, CA_NEXT_GO, caOwedSteps, caSignerOwed, CA_OWED_FOR,
   CA_SEL_ACTIONS, caSelKill, caSelClauseId, caSelOpen, caSelPick, CA_RISK_MAX, caRiskMark });
 
@@ -2015,7 +2062,26 @@ function jamboDraftAsk(q){
   if (!t || JB_DRAFT_NOT.test(t)) return false;
   try { return typeof caIsDraftAsk === 'function' && caIsDraftAsk(t); } catch (_){ return false; }
 }
+/* "BUILD IT FROM NOTHING" SAID AFTER A DRAFT ASK (owner, 3 Dec 2026, problem 3: it reset New agreement and saved
+   nothing): the agreement asked for just before — the sheet's own words, else Jambo's last draft ask — opens on the
+   facts card to build it new. Nothing is saved until Build the contract is pressed there. */
+function caLastDraftSentence(){
+  try { const b = typeof document !== 'undefined' ? document.getElementById('dr-say') : null; const v = String((b && b.value) || '').trim(); if (v) return v; } catch (_){}
+  try { const S = typeof scratchSheetState === 'function' ? scratchSheetState() : null; if (S && S.said) return S.said; } catch (_){}
+  const h = (typeof intel === 'object' && intel && Array.isArray(intel.history)) ? intel.history : [];
+  for (let i = h.length - 1; i >= 0; i--){ const m = h[i]; if (m && m.act && m.act.kind === 'draft' && m.act.sentence) return String(m.act.sentence); }
+  return '';
+}
+function jamboScratchGo(q){
+  const t = String(q || '').trim();
+  if (!t || t.length > 120 || typeof scratchAsked !== 'function' || !scratchAsked(t) || CA_DRAFT_NOUN.test(t) || typeof scratchSheetOpen !== 'function') return false;
+  const prev = caLastDraftSentence(); if (!prev) return false;
+  if (typeof canEdit === 'function' && !canEdit()){ if (typeof draftWallToast === 'function') draftWallToast(); return true; }
+  try { if (typeof closeModalAll === 'function' && document.getElementById('na-root')) closeModalAll(); } catch (_){}
+  return !!scratchSheetOpen({ asked: prev, why: 'chose' });
+}
 function jamboDraftGo(q){
+  if (jamboScratchGo(q)) return true;
   if (!jamboDraftAsk(q)) return false;
   if (typeof canEdit === 'function' && !canEdit()){ if (typeof draftWallToast === 'function') draftWallToast(); return true; }
   let a = null; try { a = caDraftAgain(q); } catch (_){ a = null; }
@@ -5122,7 +5188,7 @@ function caHomeRun(q, a){
 Object.assign(window, { CA_GO_LEAD, CA_AND_JOIN, CA_AND_TAIL, CA_AND_PLACES, CA_AND_WORDS, CA_AND_NARROWS, CA_AND_SAY_MAX, caAndPlaceAt, caNarrowOf, caSayCut, caReadPlaceAnd, caReadGoPlace,
   caRefCanon, caRefNum, CA_FIND_PICKS, CA_FIND_TERMS_MAX, CA_FIND_NOUN, CA_FIND_MANY, CA_FIND_LEAD, CA_FIND_SKIP, caBookIndex, caFindTerms, caContractOf, CA_CONTRACT_ACTS, caContractActOf, CA_CONTRACT_FRAME, CA_CONTRACT_ASKS, CA_CONTRACT_BRING,
   caReadContract, caReadNarrowOnly, caUnderstand, caLeavesFor, caUnderstandSay, caGoNarrowed, caMapNarrow, caNarrowSay, caBriefKept, caBriefOpen, caPickCardHtml, caPickPress, caHomeRun });
-Object.assign(window, { JB_PAGE_PLACES, JB_DRAFT_NOT, jamboDraftAsk, jamboDraftGo, SAY_NUM_RE, SAY_NAME_RE, SAY_ALL_RE, sayEditOf, sayClauseByName, sayWordingOf, jamboSayGo, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
+Object.assign(window, { JB_PAGE_PLACES, JB_DRAFT_NOT, jamboDraftAsk, caLastDraftSentence, jamboScratchGo, jamboDraftGo, SAY_NUM_RE, SAY_NAME_RE, SAY_ALL_RE, sayEditOf, sayClauseByName, sayWordingOf, jamboSayGo, jamboPageWordOf, jamboPageGo, JB_REF_OPEN_RE, jamboRefOf, jamboRefGo, jamboOnExplorer, jamboRefAskThere, CA_PLACES, CA_PLACE_LEAD, CA_PLACE_MAX, CA_PLACE_MIN_TYPED, caPlaceOf, caOnBoard, caReadPlace, CA_USES_KEY, caUses, caUseBump, CA_SLASH, CA_SLASH_MAX, caSlashWord, caSlashRows, caSlashGoHtml,
   caEchoHtml, caPlaceGo, CA_TRAIL_MAX, caPlaceNow, caTrailPush, caTrailSeen, caTrailTop, caTrailLabel, caTrailBack, caBackRowHtml, caHomeFace, caHomeWall, caRoomTab, CA_GO, caGoSay, caGo, caGoRepaint,
   caPlaceRows, caPlaceRun, CA_CARD_WORDS, caIsCardWord, caTakesWords, caHandHome, caAskAnywhere, CA_SL_MAX, CA_SL_TALL, caSlRead, caSlPaint, caSlClose, caSlTake, caGoCardHtml, caGoPress, CA_CHIPS, CA_CHIPS_WALL, CA_CHIP_WALL_WORD, caChipLead });
 /* ANSWER WHERE YOU STAND (the imports trial): published after its definitions */
