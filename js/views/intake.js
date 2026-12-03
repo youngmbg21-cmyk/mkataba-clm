@@ -654,13 +654,38 @@ async function intakeTakeDraft(id){
    opened the form empty): a request with no paper of ours that goes to be built is remembered until its template is
    published; Draft a contract from it then drafts FROM THE REQUEST on that template. Kept in this browser, two weeks. */
 const IK_BUILD_KEY='hati.v1.ikBuilding', IK_BUILD_DAYS=14;
-function ikBuildRead(){ try{ const x=JSON.parse(localStorage.getItem(IK_BUILD_KEY)||'null'); return x&&x.rid&&(Date.now()-Number(x.at||0))<IK_BUILD_DAYS*864e5?x:null; }catch(_){ return null; } }
-function intakeBuildStart(rid){ try{ localStorage.setItem(IK_BUILD_KEY, JSON.stringify({ rid:String(rid), tid:null, at:Date.now() })); }catch(_){} }
-function intakeBuildBind(tid){ const x=ikBuildRead(); if(!x||x.tid||!tid) return; x.tid=String(tid); try{ localStorage.setItem(IK_BUILD_KEY, JSON.stringify(x)); }catch(_){} }
-function intakeBuildingFor(tid){ const x=ikBuildRead(); if(!x) return null; if(x.tid&&tid&&x.tid!==String(tid)) return null;
+/* A LINK NOBODY BOUND IS NO LINK (fresh-eyes check, 3 Dec 2026): the link was kept per BROWSER and, while no template
+   was bound to it (tid null), matched EVERY template — a "build our own" left without building, then any unrelated
+   paper published and "Draft a contract from it" drafted the old request on the wrong paper (and the one-off draft
+   attached it). Now it is kept per PERSON (ikBuildKey), it matches only the template it was bound to, an unbound link
+   lives only while the sheet that started it is open (ikBuildWatch) and never past IK_BUILD_UNBOUND_MS. */
+const IK_BUILD_UNBOUND_MS=2*36e5;
+function ikBuildKey(){ const me=(typeof currentUser==='function')?currentUser():null; return IK_BUILD_KEY+'.'+String((me&&me.id)||'anon'); }
+function ikBuildRead(){ try{ const x=JSON.parse(localStorage.getItem(ikBuildKey())||'null'); const age=Date.now()-Number((x&&x.at)||0);
+  return x&&x.rid&&age<IK_BUILD_DAYS*864e5&&(x.tid||age<IK_BUILD_UNBOUND_MS)?x:null; }catch(_){ return null; } }
+let _ikBuildOb=null;
+/* the New agreement sheet that started the link closes with no Builder bound to it (nsOpen binds before it closes): let go */
+function ikBuildWatch(rid){
+  if(_ikBuildOb){ try{ _ikBuildOb.disconnect(); }catch(_){} _ikBuildOb=null; }
+  if(typeof MutationObserver!=='function' || typeof document==='undefined' || !document.body) return;
+  let seen=!!document.getElementById('na-root');
+  const from=Date.now();
+  const ob=new MutationObserver(()=>{
+    /* past the unbound window the link has lapsed on its own (ikBuildRead): nothing left to watch */
+    if(Date.now()-from>IK_BUILD_UNBOUND_MS){ ob.disconnect(); if(_ikBuildOb===ob) _ikBuildOb=null; return; }
+    if(document.getElementById('na-root')){ seen=true; return; }
+    if(!seen) return;
+    ob.disconnect(); if(_ikBuildOb===ob) _ikBuildOb=null;
+    const x=ikBuildRead(); if(x && x.rid===String(rid) && !x.tid) intakeBuildDone();
+  });
+  try{ ob.observe(document.body,{ childList:true, subtree:true }); _ikBuildOb=ob; }catch(_){ /* no watcher: the link lapses at IK_BUILD_UNBOUND_MS */ }
+}
+function intakeBuildStart(rid){ try{ localStorage.removeItem(IK_BUILD_KEY); localStorage.setItem(ikBuildKey(), JSON.stringify({ rid:String(rid), tid:null, at:Date.now() })); }catch(_){} ikBuildWatch(rid); }
+function intakeBuildBind(tid){ const x=ikBuildRead(); if(!x||x.tid||!tid) return; x.tid=String(tid); try{ localStorage.setItem(ikBuildKey(), JSON.stringify(x)); }catch(_){} }
+function intakeBuildingFor(tid){ const x=ikBuildRead(); if(!x || !x.tid || !tid || x.tid!==String(tid)) return null;
   const r=(_intake.list||[]).find(y=>y.id===x.rid); return (r&&!r.contractId)?x.rid:null; }
 function intakeById(id){ return (_intake.list||[]).find(x=>x&&x.id===id)||null; }
-function intakeBuildDone(){ try{ localStorage.removeItem(IK_BUILD_KEY); }catch(_){} }
+function intakeBuildDone(){ try{ localStorage.removeItem(ikBuildKey()); localStorage.removeItem(IK_BUILD_KEY); }catch(_){} }
 async function intakeDraft(id, over){
   if(!canEdit()){ if(typeof draftWallToast==='function') draftWallToast(); else toast(i18t('ap_viewers_no_create'),'err'); return; }
   const r=(_intake.list||[]).find(x=>x.id===id); if(!r) return;
@@ -2719,9 +2744,9 @@ function intakeAskOpen(id){
     primary: { label: i18t('ikn_ask_go'), attr: 'id="ik-ask-go"' }, cancelAttr: 'data-dlg-cancel' });
   document.getElementById('ik-ask-go')?.addEventListener('click', async ev => {
     const q = String((document.getElementById('ik-ask-q') || {}).value || '').trim(); if (!q){ toast(i18t('srv_ik_ask_write'), 'warn'); return; }
-    ev.currentTarget.disabled = true;
+    const b = ev.currentTarget; if (b.disabled) return; b.disabled = true; /* the button held before the wait (fresh-eyes check, 3 Dec 2026): ev.currentTarget is null after an await */
     try { await api('intake/' + encodeURIComponent(r.id) + '/ask', 'POST', { question: q }); closeModal(); await loadIntake(); renderIntake(); toast(i18t('ikn_ask_sent', { first }), 'ok'); }
-    catch (e){ ev.currentTarget.disabled = false; toast((e && e.message) || i18t('ik_failed'), 'err'); }
+    catch (e){ b.disabled = false; toast((e && e.message) || i18t('ik_failed'), 'err'); }
   });
 }
 function intakeAnswerOpen(id){
@@ -2731,9 +2756,9 @@ function intakeAnswerOpen(id){
     primary: { label: i18t('ikn_ans_go'), attr: 'id="ik-ans-go"' }, cancelAttr: 'data-dlg-cancel' });
   document.getElementById('ik-ans-go')?.addEventListener('click', async ev => {
     const a = String((document.getElementById('ik-ans-a') || {}).value || '').trim(); if (!a){ toast(i18t('srv_ik_ans_write'), 'warn'); return; }
-    ev.currentTarget.disabled = true;
+    const b = ev.currentTarget; if (b.disabled) return; b.disabled = true; /* the button held before the wait (fresh-eyes check, 3 Dec 2026): ev.currentTarget is null after an await */
     try { await api('intake/' + encodeURIComponent(r.id) + '/ask/answer', 'POST', { answer: a }); closeModal(); await loadIntake(); renderIntake(); toast(i18t('ikn_ans_done'), 'ok'); }
-    catch (e){ ev.currentTarget.disabled = false; toast((e && e.message) || i18t('ik_failed'), 'err'); }
+    catch (e){ b.disabled = false; toast((e && e.message) || i18t('ik_failed'), 'err'); }
   });
 }
 function intakeCheckSend(id){
@@ -2775,8 +2800,8 @@ async function intakeCheckAnswer(id, ok){
   document.getElementById('ik-change-go')?.addEventListener('click', async ev => {
     const note = String((document.getElementById('ik-change-note') || {}).value || '').trim();
     if (!note){ toast(i18t('ikn_change_say'), 'warn'); return; }
-    ev.currentTarget.disabled = true;
-    if (await send(note)) closeModal(); else ev.currentTarget.disabled = false;
+    const b = ev.currentTarget; if (b.disabled) return; b.disabled = true; /* the button held before the wait (fresh-eyes check, 3 Dec 2026): ev.currentTarget is null after an await */
+    if (await send(note)) closeModal(); else b.disabled = false;
   });
 }
 async function intakePatch(id, body){

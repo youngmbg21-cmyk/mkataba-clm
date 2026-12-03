@@ -440,8 +440,8 @@ function templateBrandingFooterHtml(c) {
 const TPL_FACT_RULES = [
   ['effDate', /\b(effective|start|commencement|commencing|starting)\b/i, 'date'],
   ['expiry', /\b(end|expiry|expiration|expires|termination)\b/i, 'date'],
-  ['termYears', /\b(term|duration)\b(?![^]*\bdate\b)/i, 'num'],
   ['payDays', /\b(payment|net|pay)\b/i, 'num'],
+  ['termYears', /\b(term|duration)\b(?![^]*\bdate\b)/i, 'num'],
   ['noticeDays', /\bnotice\b/i, 'num'],
   ['deliveryTerm', /\b(delivery\s+terms?|incoterms?)\b/i, 'text'],
 ];
@@ -463,16 +463,27 @@ function tplPartyFact(f, side) {
   if (payee === payer || (side !== 'customer' && side !== 'supplier')) return null;
   return (side === 'customer') === payee ? 'counterparty' : 'ourName';
 }
+/* A SUM IS NOT A TERM, A MONTH IS NOT A YEAR (fresh-eyes check, 3 Dec 2026: with termYears '2' and payDays '30' a
+   "Payment Term (days)" field got 2, "Initial Payment Amount", "Pay Rate" and "Number of instalments for payment" got 30,
+   "Contract term (months)" got the years, and the reverse wrote payDays from a payment amount): the payment days are
+   read before the term; the payment days only where the words say days or net; the term in years only where the
+   words say years or no unit (never months, weeks or days); a field about an amount, rate, fee, price or instalment
+   states none of these facts */
+const TPL_MONEY_RE = /\b(amounts?|rates?|fees?|prices?|instal?l?ments?|belopp|avgift(?:er)?|pris(?:er)?)\b/i;
+const TPL_NOT_YEARS_RE = /\b(months?|weeks?|days?|mån(?:ad|ader)?|veckor|dagar)\b/i;
 function tplFieldFact(f, side) {
   if (!f) return null;
   const party = tplPartyFact(f, side); if (party) return party;
   const words = `${f.label || ''} ${String(f.fieldKey || '').replace(/[_.-]+/g, ' ')}`;
   const isDate = f.fieldType === 'date' || /\bdate\b/i.test(words);
+  if (TPL_MONEY_RE.test(words)) return null;
   for (const [fact, re, kind] of TPL_FACT_RULES) {
     if (!re.test(words)) continue;
     if (kind === 'date' && !isDate) continue;
     if (kind !== 'date' && isDate) continue;
-    if (kind === 'num' && fact !== 'termYears' && !/\bdays?\b|\bnet\b/i.test(words) && f.fieldType !== 'number') continue;
+    if (kind === 'num' && fact === 'payDays' && !/\bdays?\b|\bnet\b/i.test(words)) continue;
+    if (kind === 'num' && fact === 'termYears' && TPL_NOT_YEARS_RE.test(words)) continue;
+    if (kind === 'num' && fact !== 'termYears' && fact !== 'payDays' && !/\bdays?\b|\bnet\b/i.test(words) && f.fieldType !== 'number') continue;
     return fact;
   }
   return null;
@@ -535,6 +546,16 @@ function tplDateRead(s) {
   if (isNaN(dt) || dt.getUTCMonth() !== Number(m) - 1 || dt.getUTCDate() !== Number(d)) return '';
   return dt.toISOString().slice(0, 10);
 }
+/* THE RECORD AND THE FORM AGREE, AND IT IS SAVED HERE (fresh-eyes check, 3 Dec 2026: the desk wrote it, and the desk
+   reads, it never writes — f563): each fills the other's empty boxes, the wording is filled where the form filled, and
+   the record saved once. Browser only (tplFormApply and persist live there); answers how many boxes moved. */
+function tplFormSyncRecord(c, ours) {
+  if (!c || !c.templateForm) return 0;
+  const a = tplFormFromRecord(c, { ours: String(ours || '').trim(), from: 'form' }), b = tplRecordFromForm(c);
+  if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_) { /* a frozen form keeps its wording */ }
+  if ((a.length || b.length) && typeof persist === 'function') persist(c);
+  return a.length + b.length;
+}
 const TPL_FACT_API = { TPL_FACT_RULES, TPL_PAYEE_RE, TPL_PAYER_RE, tplPartyFact, tplFieldFact, tplRecordFact, tplFormFromRecord, tplRecordFromForm, TPL_MONTHS, tplDateRead };
 /* The rich half is published on both hosts under one set of names: the server's
    PUT route and save-as-template ask the allowlist and the copier, the builder
@@ -547,4 +568,4 @@ if (typeof module !== 'undefined' && module.exports)
     ...TPLFORM_RICH_API, ...TPL_FACT_API };
 if (typeof window !== 'undefined')
   Object.assign(window, { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, tplFormHeadingNumbered,
-    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, ...TPL_FACT_API, ...TPLFORM_RICH_API });
+    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, tplFormSyncRecord, ...TPL_FACT_API, ...TPLFORM_RICH_API });

@@ -11852,6 +11852,9 @@ const srvReadSigned = c => !!(c && (c.status === 'Signed' || c.hash || (c.execut
 /* may a person send without a read: Jambo cannot read now (no key, the ceiling), or its last read of this one failed */
 function srvReadSkipOk(cid) {
   if (!aiKey()) return true;
+  /* a paper with too little wording for a read (under 200 characters, the read's own floor) can never be read, so it may
+     go with a reason (fresh-eyes check, 3 Dec 2026: the browser offered it; this refused it, "Jambo can read this now") */
+  try { const c = srvContractJson(cid); if (c && srvReadParas(c).join(' ').replace(/\s+/g, ' ').trim().length < 200) return true; } catch (_) { /* read on */ }
   try { if (aiCeilingNow()) return true; } catch (_) { /* read on */ }
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   return !!(r && r.tried_at && (!r.at || String(r.tried_at) > String(r.at)));

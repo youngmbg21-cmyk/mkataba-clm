@@ -6042,8 +6042,14 @@ function ceWholeContext(){
    guard stands: the desk, review, a colleague's lock, a signed paper. A question asked there is still only answered.
    A row that cannot be placed says so; what no clause covers is said (notFound), never invented. */
 /* does the sentence ask for a change? A question ("…?", "what/where/why…") is not; "can you change…?" is */
-const CE_WHOLE_ASK_RE = /^\s*(?:please\s+|kindly\s+)?(?:make|change|replace|add|insert|remove|delete|strike|cap|set|raise|increase|lower|reduce|extend|shorten|amend|rewrite|redraft|update|rename|substitute|limit|swap|align|harmoni[sz]e|ändra|ersätt|lägg\s+till|ta\s+bort|stryk|höj|sänk|förläng|förkorta|byt|begränsa|skriv\s+om|uppdatera)\b/i;
-const CE_WHOLE_PLEASE_RE = /^\s*(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:make|change|replace|add|insert|remove|delete|strike|cap|set|raise|increase|lower|reduce|extend|shorten|amend|rewrite|redraft|update|rename|substitute|limit|swap|align)\b|^\s*(?:kan|skulle)\s+du\s+(?:ändra|ersätta|lägga\s+till|ta\s+bort|stryka|höja|sänka|förlänga|förkorta|byta|begränsa|skriva\s+om|uppdatera)\b/i;
+/* ONE VERB LIST for "is this a change?" (fresh-eyes check, 3 Dec 2026: Jambo's box sent "tighten clauses 3 and 5" here as
+   a change — sayEditOf's SAY_VERB — and this list, lacking tighten/edit/revise…, answered it as a question: nothing
+   drafted). The two lists now carry the same verbs, and the same friendly openings (ok, hey, Jambo). */
+const CE_WHOLE_VERBS = 'make|change|replace|add|insert|remove|delete|strike|cap|set|raise|increase|lower|reduce|extend|shorten|amend|rewrite|re-?word|redraft|redline|edit|revise|tighten|soften|simplify|update|rename|substitute|limit|swap|align|harmoni[sz]e';
+const CE_WHOLE_VERBS_SV = 'ändra|ersätt|lägg\\s+till|ta\\s+bort|stryk|höj|sänk|förläng|förkorta|byt|begränsa|skriv\\s+om|uppdatera';
+const CE_WHOLE_LEAD = '^\\s*(?:(?:ok|okay|hey|hi|jambo)[\\s,!]+)*';
+const CE_WHOLE_ASK_RE = new RegExp(CE_WHOLE_LEAD + '(?:please\\s+|kindly\\s+)?(?:' + CE_WHOLE_VERBS + '|' + CE_WHOLE_VERBS_SV + ')\\b', 'i');
+const CE_WHOLE_PLEASE_RE = new RegExp(CE_WHOLE_LEAD + '(?:can|could|would|will)\\s+you\\s+(?:please\\s+)?(?:' + CE_WHOLE_VERBS + ')\\b|' + CE_WHOLE_LEAD + '(?:kan|skulle)\\s+du\\s+(?:ändra|ersätta|lägga\\s+till|ta\\s+bort|stryka|höja|sänka|förlänga|förkorta|byta|begränsa|skriva\\s+om|uppdatera)\\b', 'i');
 function ceWholeIsChange(q){
   const t = String(q || '').trim(); if (!t) return false;
   if (CE_WHOLE_PLEASE_RE.test(t)) return true;
@@ -6067,26 +6073,54 @@ function ceWholeFind(text, quote){
   }
   return null;
 }
+/* ---- WHAT THE CLAUSE READS NOW, FOR A WHOLE-CONTRACT ROW (fresh-eyes check, 3 Dec 2026) ----
+   A row's new wording was built ONCE, when Jambo answered, and Apply filed that stored wording: two rows on one clause
+   ("30 days" and "KES 5,000,000"), Apply A then Apply B, left only B (our second change on a clause in a round is
+   folded as a revision of the first), and a colleague's change filed meanwhile was undone the same way. So the row
+   keeps Jambo's ITEM and the wording is built at the press from the clause as it stands NOW: our own side's live ask
+   on it (the editor's own reading of a change, ceProposedOf; negoLeadChange picks which, as the paper draws it),
+   else the standing wording (negoClauseNowById). One reader for placing and for Apply, so the two cannot disagree. */
+function ceWholeNowOf(c, cl0){
+  const cl = (typeof window.negoClauseNowById === 'function' ? negoClauseNowById(c, cl0.clauseId) : cl0) || cl0;
+  const side = ceSide();
+  const ours = (Array.isArray(c.changes) ? c.changes : []).filter(x => x && String(x.clauseId) === String(cl0.clauseId)
+    && x.status === 'pending' && !x.withdrawn && x.authorSide === side
+    && x.changeType !== 'insertClause' && x.changeType !== 'deleteClause');
+  let lead = null;
+  if (ours.length){
+    try { lead = (typeof window.negoLeadChange === 'function' ? negoLeadChange(c, cl, ours) : null); } catch (_){ lead = null; }
+    lead = lead || ours[ours.length - 1];
+  }
+  const asked = lead ? ceProposedOf(lead) : '';
+  if (asked) return { text: String(ceWords(asked)), bodyHtml: asked };
+  return { text: String(cl.text != null ? cl.text : (window.richToText ? richToText(cl.bodyHtml || '') : '')), bodyHtml: String(cl.bodyHtml || '') };
+}
+/* the item's words changed in that reading: before, after and the body to file — null where its quote is not there */
+function ceWholeBuild(now, it){
+  const text = now.text, at = ceWholeFind(text, it.signed);
+  if (!at) return null;
+  const after = (text.slice(0, at[0]) + (it.op === 'delete' ? '' : String(it.amended || '')) + text.slice(at[1])).replace(/[ \t]{2,}/g, ' ');
+  if (after === text) return null;
+  const html = after.trim() ? ((window.richFromTextEdit && richFromTextEdit(now.bodyHtml || '', after)) || (window.textToRich ? textToRich(after) : after)) : '';
+  return { before: text, after, html };
+}
 /* one item of Jambo's answer, placed on its clause: the clause it is on, its words before and after, and the body to file */
 function ceWholeRow(c, it){
-  const row = { label: String(it.clauseLabel || it.clauseNumber || ''), why: String(it.why || ''), st: 'cant', clauseId: null };
+  const row = { label: String(it.clauseLabel || it.clauseNumber || ''), why: String(it.why || ''), st: 'cant', clauseId: null,
+    it: { signed: String(it.signed || ''), amended: String(it.amended || ''), op: String(it.op || '') } };
   const list = (typeof window.negoClauseList === 'function') ? negoClauseList(c) : [];
-  const now = cl => (typeof window.negoClauseNowById === 'function' ? negoClauseNowById(c, cl.clauseId) : cl) || cl;
-  const textOf = cl => String(cl.text != null ? cl.text : (window.richToText ? richToText(cl.bodyHtml || '') : ''));
   /* the clause its number names first, then any clause that holds the words */
   const byRef = (it.clauseNumber && typeof window.negoClauseByRef === 'function') ? negoClauseByRef(c, it.clauseNumber) : null;
   const order = byRef ? [byRef].concat(list.filter(cl => String(cl.clauseId) !== String(byRef.clauseId))) : list;
   for (const cl0 of order){
-    const cl = now(cl0), text = textOf(cl), at = ceWholeFind(text, it.signed);
-    if (!at) continue;
-    const after = (text.slice(0, at[0]) + (it.op === 'delete' ? '' : String(it.amended || '')) + text.slice(at[1])).replace(/[ \t]{2,}/g, ' ');
-    if (after === text) continue;
+    const b = ceWholeBuild(ceWholeNowOf(c, cl0), row.it);
+    if (!b) continue;
     row.clauseId = String(cl0.clauseId);
     row.label = (typeof ceClauseLabel === 'function' ? ceClauseLabel(cl0) : '') || row.label;
-    row.before = text; row.after = after;
+    row.before = b.before; row.after = b.after;
     /* REMOVING A WHOLE CLAUSE HAS ITS OWN DOOR (f245 (7): this page changes wording) — said, never filed from here */
-    if (!after.trim()){ row.say = _cet('ce_wh_whole_clause'); return row; }
-    row.html = (window.richFromTextEdit && richFromTextEdit(cl.bodyHtml || '', after)) || (window.textToRich ? textToRich(after) : after);
+    if (!b.after.trim()){ row.say = _cet('ce_wh_whole_clause'); return row; }
+    row.html = b.html;
     row.st = 'wait';
     return row;
   }
@@ -6146,6 +6180,13 @@ async function ceWholePress(key){
   const c = _ceC, mine = String(r.clauseId) === String(_ceClauseId);
   /* the clause open in the box with words typed: those words are the reader's, never written over */
   if (mine && (_ceText !== _ceBase || _ceHead !== _ceHeadBase)){ r.say = _cet('ce_wh_draft_first'); ceRenderLane(); return; }
+  /* BUILT AT THE PRESS from the clause as it reads now (fresh-eyes check, 3 Dec 2026): an earlier Apply on this clause,
+     or a colleague's change, is kept; the words gone from it = Not placed, nothing filed */
+  const cl0 = (typeof window.negoClauseList === 'function' ? negoClauseList(c) : []).find(cl => String(cl.clauseId) === String(r.clauseId));
+  const b = (cl0 && r.it) ? ceWholeBuild(ceWholeNowOf(c, cl0), r.it) : null;
+  if (!b){ r.st = 'cant'; r.say = _cet('ce_wh_moved'); ceRenderLane(); return; }
+  if (!b.after.trim()){ r.st = 'cant'; r.say = _cet('ce_wh_whole_clause'); ceRenderLane(); return; }
+  r.before = b.before; r.after = b.after; r.html = b.html;
   _ceBusy = true;
   let ch = null, err = null;
   const o = { side: ceSide(), why: r.why || undefined, note: _cet('ce_provenance') };
@@ -6374,7 +6415,7 @@ async function ceAsk(question, opts = {}){
   const whole = !scope && _ceWhole;
   /* …AND A CHANGE ASKED THERE IS DRAFTED AS REDLINES, ONE PER CLAUSE (owner, 1 Dec 2026: "build it"): a sentence that
      asks for a change (ceWholeIsChange) goes to ceWholeChange; a question is still answered as before */
-  if (whole && !opts.asking && ceWholeIsChange(q) && ceWholeMayChange()){ if (opts.say) _ceSay = null; return ceWholeChange(q, opts); }
+  if (whole && !opts.asking && (opts.say || ceWholeIsChange(q)) && ceWholeMayChange()){ if (opts.say) _ceSay = null; return ceWholeChange(q, opts); }
   /* ASK IS A QUESTION (Young, 11 Sep 2026, evening: "ask copilot simply
      allows you to ask a question but not edit"). Under an 'ask' passage the
      prompt asks for an explanation, the answer is drawn as a reading with no
@@ -8878,7 +8919,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }, { passive: true });
 }
 
-Object.assign(window, { ceSayRun, ceSayHunks, ceSayHtml, ceSayPress, ceSayArrive, CE_SAY_ROWS, ceWholeIsChange, ceWholeMayChange, ceWholeFind, ceWholeRow, ceWholeChange, ceWholeHtml, ceWholePress, ceTabOpenFor, ceTabOn, ceTabbed, ceTabNextId, ceTabPointsOf, ceTabGo, ceTabStep, ceTabPaint, ceTabBarPlace,
+Object.assign(window, { ceSayRun, ceSayHunks, ceSayHtml, ceSayPress, ceSayArrive, CE_SAY_ROWS, ceWholeIsChange, ceWholeMayChange, ceWholeFind, ceWholeRow, ceWholeNowOf, ceWholeBuild, ceWholeChange, ceWholeHtml, ceWholePress, ceTabOpenFor, ceTabOn, ceTabbed, ceTabNextId, ceTabPointsOf, ceTabGo, ceTabStep, ceTabPaint, ceTabBarPlace,
   ceApplyZoom, ceLeaveGuard, ceOfferAsk, ceOfferCarried, ceStacksOn, ceTypingRefusal, ceMarkedHtml, ceTwinHtml, ceTwinPaint,
   clauseEditorOpen, clauseEditorClauseId, clauseEditorContract, clauseEditorDirty, ceCanFile, clauseEditorCss,
   clauseEditorLeaveAsk,

@@ -6132,12 +6132,9 @@ function pdOgSaveIn(scope, c){
    fact the record holds (the start, the end, the term, the days) is filled from it, the record from it the other way,
    and the wording filled once (tplFormFromRecord / tplRecordFromForm, js/templateform.js) */
 function pdTplSync(c){
-  if (!c || !c.templateForm || typeof tplFormFromRecord !== 'function') return 0;
-  const ours = String(c.party || (typeof FIRST_PARTY === 'string' ? FIRST_PARTY : '') || '').trim();
-  const a = tplFormFromRecord(c, { ours, from: 'form' }), b = (typeof tplRecordFromForm === 'function') ? tplRecordFromForm(c) : [];
-  if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_){ /* a frozen form keeps its wording */ }
-  if ((a.length || b.length) && typeof persist === 'function') persist(c);
-  return a.length + b.length;
+  if (!c || !c.templateForm || typeof window.tplFormSyncRecord !== 'function') return 0;
+  /* the desk names whose company we are; the writer beside the form fills and saves (js/templateform.js) */
+  return window.tplFormSyncRecord(c, c.party || (typeof FIRST_PARTY === 'string' ? FIRST_PARTY : ''));
 }
 /* the grid is up for this contract: its Dossier is the tab, beside its paper, no face over it */
 function pdOgShows(c){

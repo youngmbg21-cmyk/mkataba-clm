@@ -46,7 +46,9 @@ describe('f1404 P1 party names fill a template\'s blanks', () => {
     assert.match(R('server/server.js'), /tplFormFromRecord\(c, \{ ours: clean\(b\.party\) \|\| clean\(tplOrgValues\(\)\.company_name\), from: fromWho \? 'request:' \+ fromWho : 'form' \}\)/);
     assert.match(R('js/views/templatelib.js'), /fromRequestBy: \(typeof window\.intakeHeldBy === 'function' && window\.intakeHeldBy\(\)\) \|\| '',/);
     const PD = R('js/paperdesk.js');
-    assert.match(PD, /const a = tplFormFromRecord\(c, \{ ours, from: 'form' \}\)/);
+    /* the write sits beside the form (tplFormSyncRecord), the desk passes our name (fresh-eyes check, 3 Dec 2026, f563) */
+    assert.match(R('js/templateform.js'), /const a = tplFormFromRecord\(c, \{ ours: String\(ours \|\| ''\)\.trim\(\), from: 'form' \}\)/);
+    assert.match(PD, /return window\.tplFormSyncRecord\(c, c\.party \|\| /);
     assert.match(PD, /\+ \(from \? ' · ' \+ from : ''\)/);
     assert.match(PD, /\$\{pd2FilledFrom\(c, k\) \? ` title="/);
   });

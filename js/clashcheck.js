@@ -23,6 +23,12 @@ const _clashTopicOf = head => {
   for (const t of KINDS) if ((t.head && t.head.test(h)) || t.re.test(h)) return t;
   return null;
 };
+/* a heading's words as a set (numbers, small words and plural s left out): "Payment Terms" = "payment term" */
+const _CLASH_SMALL = new Set(['of', 'the', 'and', 'for', 'to', 'in', 'on', 'a', 'an', 'or', 'och', 'av', 'för', 'om']);
+const _clashHeadWords = head => [...new Set(String(head || '').toLowerCase().replace(/^\s*(?:article|section|clause|artikel)\s+[ivxlc\d]+\.?\s*/i, '')
+  .split(/[^a-z0-9åäöéü]+/).filter(w => w && !/^\d+$/.test(w) && !_CLASH_SMALL.has(w)).map(w => w.length > 3 ? w.replace(/s$/, '') : w))].sort().join(' ');
+/* a section's wording as one clause landed twice would read: '' when there is too little to tell */
+const _clashSameText = text => { const t = String(text || '').toLowerCase().replace(/[^a-z0-9åäö]+/g, ' ').trim(); return t.length >= 40 ? t : ''; };
 /* the names the paper defines for its parties: (the "Customer"), ("Pool Operator"), hereinafter "the Seller" */
 function clashDefinedNames(text){
   const out = [], t = _clashFold(text);
@@ -37,20 +43,35 @@ function clashSectionsOfText(text){
   const HEAD = /^\s*(?:(?:\d+(?:\.\d+)*\.?|article\s+[ivxlc\d]+\.?|section\s+\d+\.?|clause\s+\d+\.?)\s+[A-Z][^.]{1,80}|[A-Z][A-Z &,\-]{3,70})\s*$/;
   for (const ln of lines){
     const l = ln.trim(); if (!l) continue;
-    if (HEAD.test(l) && l.length <= 90){ if (cur.head || cur.text) out.push(cur); cur = { head: l.replace(/^\s*(?:\d+(?:\.\d+)*\.?|article\s+[ivxlc\d]+\.?|section\s+\d+\.?|clause\s+\d+\.?)\s+/i, ''), text: '' }; }
+    /* THE NUMBER IS KEPT BESIDE THE HEADING (fresh-eyes check, 3 Dec 2026: the heading lost its "1." / "Article I" here,
+       so the skipped-numbers check never fired on a contract): the heading reads as words, the number rides in num */
+    if (HEAD.test(l) && l.length <= 90){ if (cur.head || cur.text) out.push(cur);
+      const num = (/^\s*(?:\d+(?:\.\d+)*\.?|article\s+[ivxlc\d]+\.?|section\s+\d+\.?|clause\s+\d+\.?)(?=\s)/i.exec(l) || [''])[0].trim();
+      cur = { head: l.replace(/^\s*(?:\d+(?:\.\d+)*\.?|article\s+[ivxlc\d]+\.?|section\s+\d+\.?|clause\s+\d+\.?)\s+/i, ''), text: '' };
+      if (num) cur.num = num; }
     else cur.text += (cur.text ? ' ' : '') + l;
   }
   if (cur.head || cur.text) out.push(cur);
   return out;
 }
 function wordingClashes(sections, opts){
-  const o = opts || {}, S = (Array.isArray(sections) ? sections : []).map(x => ({ head: String((x && x.head) || ''), text: _clashFold(x && x.text), k: x && x.k }))
+  const o = opts || {}, S = (Array.isArray(sections) ? sections : []).map(x => ({ head: String((x && x.head) || ''), text: _clashFold(x && x.text), k: x && x.k, num: String((x && x.num) || '') }))
     .filter(x => x.head || x.text);
   const out = [];
-  /* one topic, many sections — named by the topic and the headings */
-  const byTopic = new Map();
-  S.forEach(x => { const t = _clashTopicOf(x.head); if (!t) return; const L = byTopic.get(t.category) || []; L.push(x); byTopic.set(t.category, L); });
-  for (const [topic, L] of byTopic) if (L.length > 1) out.push({ kind: 'dup', topic, heads: L.map(x => x.head), k: L[1].k });
+  /* one topic, many sections — named by the topic and the headings.
+     ONE TOPIC IS THE SAME TOPIC, NEVER A NEIGHBOUR (fresh-eyes check, 3 Dec 2026: Price + Payment, Limitation of Liability
+     + Indemnification, Governing Law + Dispute Resolution — the usual pairs of every contract — were each said "written
+     in more than one section"): two sections of one kind are one topic written twice only where their headings say the
+     same words (two "Termination" sections) or their wording is the same clause landed twice */
+  const byTopic = new Map(), groups = [];
+  S.forEach(x => { const t = _clashTopicOf(x.head); if (!t) return;
+    const key = t.category + '|' + _clashHeadWords(x.head), same = _clashSameText(x.text);
+    let L = byTopic.get(key);
+    if (!L && same) L = groups.find(G => G.topic === t.category && G.some(y => _clashSameText(y.text) === same));
+    if (!L){ L = []; L.topic = t.category; groups.push(L); }
+    if (!byTopic.has(key)) byTopic.set(key, L);
+    L.push(x); });
+  for (const L of groups) if (L.length > 1) out.push({ kind: 'dup', topic: L.topic, heads: L.map(x => x.head), k: L[1].k });
   /* ending for convenience: ruled out in one, allowed in another */
   const NO_CONV = /\b(?:no|neither|not|nor|without)\b[^.]{0,60}\bterminat\w*\b[^.]{0,40}\bconvenience\b|\bterminat\w*\b[^.]{0,30}\bfor convenience\b[^.]{0,30}\b(?:is|are|shall be)\s+(?:not|excluded)/i;
   const YES_CONV = /\bmay\s+terminate\b[^.]{0,80}\b(?:for convenience|without cause|for any reason)\b/i;
@@ -90,7 +111,8 @@ function wordingClashes(sections, opts){
   const romanOf = r => { let n = 0, prev = 0; for (const ch of String(r).toLowerCase().split('').reverse()){ const v = ROM[ch]; if (!v) return 0; n += v < prev ? -v : v; prev = Math.max(prev, v); } return n; };
   const toRoman = n => { const T = [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let o2 = ''; for (const [v, r] of T) while (n >= v){ o2 += r; n -= v; } return o2; };
   const nums = []; let roman = false;
-  S.forEach(x => { const m = /^\s*(?:article|art\.?|section|clause|artikel)\s+([ivxlc]+|\d{1,3})\b/i.exec(x.head) || /^\s*(\d{1,3})\.?\s+[A-Za-z]/.exec(x.head);
+  S.forEach(x => { const h = x.num ? x.num + ' ' + x.head : x.head;
+    const m = /^\s*(?:article|art\.?|section|clause|artikel)\s+([ivxlc]+|\d{1,3})\b/i.exec(h) || /^\s*(\d{1,3})\.?\s+[A-Za-z]/.exec(h);
     if (!m) return; const raw = m[1]; const n = /^\d+$/.test(raw) ? Number(raw) : romanOf(raw); if (!n) return; if (!/^\d+$/.test(raw)) roman = true; nums.push({ n, k: x.k, head: x.head }); });
   if (nums.length >= 3){
     const have = new Set(nums.map(x => x.n)), hi = Math.max(...have), miss = [];

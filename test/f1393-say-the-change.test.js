@@ -132,3 +132,26 @@ test('7 a lease numbered by Articles: 3.2 is found, 3.1 never takes 3.12, a titl
   assert.equal(wordingOf(paras, cl).text, 'Tenant keeps the interior clean.');
   assert.match(fnOf(CA, 'jamboSayGo'), /cl = sayWordingOf\(c, cl\);/);
 });
+
+/* the fresh-eyes check of 3 Dec 2026: a change asked over several clauses in the verbs Jambo's box knows is drafted,
+   never answered as a question; and the clause finder reads "Section 5.2" whole and no word as a Roman number */
+test('fe-1 every verb that opens the editor as a change is one the editor drafts', () => {
+  const CE = R('js/views/clauseeditor.js');
+  assert.match(CE, /if \(whole && !opts\.asking && \(opts\.say \|\| ceWholeIsChange\(q\)\) && ceWholeMayChange\(\)\)\{/);
+  const a = CE.slice(CE.indexOf('const CE_WHOLE_VERBS ='), CE.indexOf('function ceWholeIsChange(q){'));
+  const i = CE.indexOf('function ceWholeIsChange(q){'); const f = new Function(a + CE.slice(i, CE.indexOf('\n}\n', i) + 2) + ';return ceWholeIsChange;')();
+  for (const q of ['tighten clauses 3 and 5', 'Hey Jambo, change the notice period to 60 days everywhere', 'revise sections 4 and 7', 'okay change clause 3 and 4', 'Can you edit clause 4'])
+    assert.equal(f(q), true, q);
+  for (const q of ['what does clause 3 mean?', 'What is the notice period']) assert.equal(f(q), false, 'CONTROL: ' + q);
+});
+test('fe-2 "Section 5.2" is 5.2; "Article Civil matters" and "Part C" carry no number; "3 months" is no paragraph 3', () => {
+  const NG = R('js/views/negotiation.js');
+  const fn = n => { const i = NG.indexOf('function ' + n + '('); return NG.slice(i, NG.indexOf('\n}\n', i) + 2); };
+  const list = [{ id: 'a', headingText: 'Section 5 Payment' }, { id: 'b', headingText: 'Section 5.2 Late payment' }, { id: 'c', headingText: 'Article Civil matters' },
+    { id: 'd', headingText: 'Part C' }, { id: 'e', headingText: 'ARTICLE III Lease' }, { id: 'f', headingText: '1. Term', text: '3 months after signing the term starts.' }];
+  const by = new Function('window', 'negoClauseList', fn('negoClauseByRef') + fn('negoRomanNum') + ';return negoClauseByRef;')({}, () => list);
+  const id = r => (by({ negotiation: {} }, r) || {}).id;
+  assert.equal(id('5.2'), 'b'); assert.equal(id('5'), 'a'); assert.equal(id('3'), 'e', 'CONTROL: ARTICLE III is still 3');
+  assert.equal(id('153'), undefined); assert.equal(id('100'), undefined);
+  list.splice(4, 1); assert.equal(id('3'), undefined, '"3 months" opening a sentence is not paragraph 3');
+});

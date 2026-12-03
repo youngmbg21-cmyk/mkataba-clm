@@ -27,7 +27,19 @@ async function readGateState(c, o){
 }
 const readGateOk = st => !st || !st.gate || st.state === 'ok' || st.state === 'read' || st.state === 'skipped';
 /* the sentence a held door says */
-const readGateSay = st => i18t(st && st.state === 'stale' ? 'srv_rg_stale' : st && st.state === 'unknown' ? 'rg_unknown' : 'srv_rg_first');
+const readGateSay = st => i18t(st && st.state === 'short' ? 'rg_short' : st && st.state === 'stale' ? 'srv_rg_stale' : st && st.state === 'unknown' ? 'rg_unknown' : 'srv_rg_first');
+/* TOO LITTLE WORDING TO READ IS SAID, NEVER A READ THAT CANNOT START (fresh-eyes check, 3 Dec 2026: a paper under 200
+   characters stopped Jambo's read before the server was asked — bdRun's own floor — so Read now ended on "Jambo needs
+   to read this first" for ever): the gate measures the words the read would take (bdText, after the whole contract is
+   in) and, under the floor, says so and offers Send anyway, with a reason, in Read now's place */
+const READ_GATE_MIN_CHARS = 200;   // bdRun's floor: a read below it never starts
+async function readGateTooShort(c){
+  if (!c || typeof window.bdText !== 'function') return false;
+  try { if (c._light && !c._loaded && typeof ensureFull === 'function') await ensureFull(c); } catch (_){ return false; }
+  const live = (typeof getContract === 'function' && getContract(c.id)) || c;
+  let t = ''; try { t = String(window.bdText(live) || ''); } catch (_){ return false; }
+  return t.length < READ_GATE_MIN_CHARS;
+}
 /* THE ONE ASK BEFORE A DOOR: true where it may open; otherwise the sheet that says why, with Read now (and, where Jambo
    cannot read, Send anyway… with a reason), and false */
 /* ONE ANSWER TO "HAS JAMBO READ IT?" (user testing, 2 Dec 2026: "PDF and Word downloads work before Jambo's read, even
@@ -38,16 +50,19 @@ async function readGateAsk(c){
   const st = await readGateState(c, { fresh: true });
   const owed = readGateOwed(c);
   if (readGateOk(st) && !owed) return true;
+  if (await readGateTooShort(c)){ readGateSheet(c, { state: 'short', gate: true, canSkip: true }); return false; }
   readGateSheet(c, readGateOk(st) ? { state: 'none', gate: true } : st);
   return false;
 }
 function readGateSheet(c, st){
   if (typeof lgpOpen !== 'function'){ if (typeof toast === 'function') toast(readGateSay(st), 'warn'); return; }
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  lgpOpen({ id: 'rg-sheet', title: readGateSay(st), sub: st && st.canSkip ? i18t('rg_skip_s') : '',
+  const short = !!(st && st.state === 'short');
+  lgpOpen({ id: 'rg-sheet', title: readGateSay(st), sub: short ? i18t('rg_short_s') : st && st.canSkip ? i18t('rg_skip_s') : '',
     html: st && st.canSkip ? `<label class="lgp-row"><span class="lgp-l">${E(i18t('rg_skip_l'))}</span><textarea id="rg-why" rows="2" maxlength="500" placeholder="${E(i18t('rg_skip_ph'))}"></textarea></label>` : '',
-    primary: { label: i18t('rg_read_now'), attr: 'id="rg-read"' },
-    ...(st && st.canSkip ? { alt: { label: i18t('rg_skip_go'), attr: 'id="rg-skip"' } } : {}), cancelAttr: 'data-dlg-cancel' });
+    /* a paper too short to read has no Read now: the way forward is the reason (or more wording) */
+    primary: short ? { label: i18t('rg_skip_go'), attr: 'id="rg-skip"' } : { label: i18t('rg_read_now'), attr: 'id="rg-read"' },
+    ...(st && st.canSkip && !short ? { alt: { label: i18t('rg_skip_go'), attr: 'id="rg-skip"' } } : {}), cancelAttr: 'data-dlg-cancel' });
   document.getElementById('rg-read')?.addEventListener('click', async ev => {
     const b = ev.currentTarget; b.disabled = true; if (typeof busySet === 'function') busySet(b, i18t('rg_reading'));
     const ok = await readGateRead(c);
@@ -57,10 +72,12 @@ function readGateSheet(c, st){
   document.getElementById('rg-skip')?.addEventListener('click', async ev => {
     const why = String((document.getElementById('rg-why') || {}).value || '').trim();
     if (!why){ toast(i18t('srv_rg_why'), 'warn'); return; }
-    ev.currentTarget.disabled = true;
+    /* the button is held BEFORE the wait (fresh-eyes check, 3 Dec 2026): ev.currentTarget is null once an await has run,
+       so a refused skip threw instead of giving the button back and saying why */
+    const b = ev.currentTarget; b.disabled = true;
     try { await api('contracts/' + encodeURIComponent(c.id) + '/read-skip', 'POST', { reason: why }); readGateForget(c.id);
       if (typeof closeModal === 'function') closeModal(); toast(i18t('rg_skip_done'), 'ok'); }
-    catch (e){ ev.currentTarget.disabled = false; toast((e && e.message) || i18t('rg_failed', { why: '' }), 'err'); }
+    catch (e){ b.disabled = false; toast((e && e.message) || i18t('rg_failed', { why: '' }), 'err'); }
   });
 }
 /* READ NOW: a contract never read is read whole (the one read, readOnce); a stale one reads only the paragraphs that
@@ -75,9 +92,14 @@ async function readGateRead(c){
     try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(c.id, true); } catch (_){}
     return true;
   }
+  if (await readGateTooShort(c)){ readGateSheet(c, { state: 'short', gate: true, canSkip: true }); return false; }
   try {
     if (st.state === 'none' || !(st.changed && st.changed.length) && !st.fillsChanged){
-      if (typeof readOnce === 'function') await readOnce(c, { again: st.state === 'stale' });
+      /* A READ FROM BEFORE THE GATE IS READ AGAIN (fresh-eyes check, 3 Dec 2026): a contract Jambo read before the server
+         stamped reads holds a clause read (stkOf) but no stamp (state 'none'); readOnce without again skips the clause
+         read it already has, so no read reached the server, nothing was stamped and the sheet said "Jambo needs to read
+         this first" for ever. Never stamped = read whole, again */
+      if (typeof readOnce === 'function') await readOnce(c, { again: st.state === 'stale' || st.state === 'none' });
       else if (typeof stkRun === 'function') await stkRun(c, { quiet: true });
     } else {
       const fills = st.fillsChanged ? '\n' + i18t('rg_fills_line') : '';
@@ -122,5 +144,5 @@ async function readAutoRun(id){
   try { if (typeof window.pdReadOnceRepaint === 'function') window.pdReadOnceRepaint(id, true); } catch (_){}
   return true;
 }
-const READ_GATE_API = { readGateOwed, READ_AUTO_IDLE_MS, readAutoSoon, readAutoRun, READ_GATE_KEEP_MS, readGateOn, readGateForget, readGateState, readGateOk, readGateSay, readGateAsk, readGateSheet, readGateRead };
+const READ_GATE_API = { READ_GATE_MIN_CHARS, readGateTooShort, readGateOwed, READ_AUTO_IDLE_MS, readAutoSoon, readAutoRun, READ_GATE_KEEP_MS, readGateOn, readGateForget, readGateState, readGateOk, readGateSay, readGateAsk, readGateSheet, readGateRead };
 if (typeof window !== 'undefined') Object.assign(window, READ_GATE_API);

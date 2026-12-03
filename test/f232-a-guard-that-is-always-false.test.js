@@ -59,10 +59,18 @@ const blank = s => s.replace(/\/\*[\s\S]*?\*\//g, m => ' '.repeat(m.length))
                     .replace(/\/\/[^\n]*/g, m => ' '.repeat(m.length));
 
 /* The keys at depth 1 of the object literal whose '{' is at `open`. */
-function keysOfObjectAt(s, open) {
+function keysOfObjectAt(s, open, seen) {
   let d = 1, i = open + 1, buf = '';
   const out = [];
-  const take = () => { const n = /^\s*([A-Za-z_$][\w$]*)\s*(?::|$)/.exec(buf); if (n) out.push(n[1]); buf = ''; };
+  /* a spread (`...TPL_FACT_API`) publishes every key of the object it names in the same file (fresh-eyes check,
+     3 Dec 2026: templateform.js's three names read as unpublished) — followed once, never round a loop */
+  const spread = name => {
+    seen = seen || new Set(); if (seen.has(name)) return; seen.add(name);
+    const decl = new RegExp('(?:const|let|var)\\s+' + name + '\\s*=\\s*\\{').exec(s);
+    if (decl) keysOfObjectAt(s, s.indexOf('{', decl.index), seen).forEach(n => out.push(n));
+  };
+  const take = () => { const sp = /^\s*\.\.\.\s*([A-Za-z_$][\w$]*)\s*$/.exec(buf); if (sp) { spread(sp[1]); buf = ''; return; }
+    const n = /^\s*([A-Za-z_$][\w$]*)\s*(?::|$)/.exec(buf); if (n) out.push(n[1]); buf = ''; };
   while (i < s.length && d > 0) {
     const ch = s[i];
     if ('{(['.includes(ch)) d++; else if ('})]'.includes(ch)) d--;

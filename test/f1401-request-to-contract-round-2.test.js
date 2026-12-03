@@ -43,9 +43,14 @@ describe('f1401 #9 #10 #13 wording that contradicts itself', () => {
   const W = clashCtx();
   const F = W.wordingClashes(PALLET, { template: true, ours: ['Young AB'] });
   const of = k => F.filter(f => f.kind === k);
+  /* (fresh-eyes check, 3 Dec 2026) neighbours of one kind — Fees, Invoicing, Payment Terms — are a contract's usual
+     sections, never one topic twice; the same heading twice, or the same clause landed in two sections, is */
   test('one topic in several sections', () => {
-    const d = of('dup').find(f => f.topic === 'Payment terms');
-    assert.ok(d); assert.deepEqual([...d.heads], ['Fees', 'Reconciliation & Invoicing', 'Payment Terms']);
+    assert.equal(of('dup').length, 0, 'Fees, Reconciliation & Invoicing and Payment Terms are neighbours, not one topic twice');
+    const lib = 'The Customer pays every invoice within thirty days of receipt, by bank transfer.';
+    const d = W.wordingClashes([{ head: 'Fees', text: lib }, { head: 'Governing law', text: 'Sweden.' }, { head: 'Payment Terms', text: lib }, { head: 'Payment terms', text: 'Net 30.' }])
+      .filter(f => f.kind === 'dup');
+    assert.equal(d.length, 1); assert.deepEqual([...d[0].heads], ['Fees', 'Payment Terms', 'Payment terms']);
   });
   test('ending for convenience ruled out and allowed', () => { assert.deepEqual({ ...of('conv')[0] }, { kind: 'conv', a: 'Term', b: 'Termination', k: 6 }); });
   test('two governing laws', () => { assert.deepEqual([...of('law')[0].laws], ['Sweden', 'Kenya']); });

@@ -61,20 +61,31 @@ function _pcToRoman(n){
   for (const [v, w] of T) while (n >= v){ out += w; n -= v; }
   return out;
 }
+/* A LIST INSIDE A CLAUSE IS NOT THE CLAUSES (fresh-eyes check, 3 Dec 2026: "1. deliver… 2. install…" inside clause 5
+   started a new run, clauses 6–10 then joined it, and 3, 4 and 5 were said missing "between 2 and 6"): each number
+   joins the run it continues — the one whose last number is just below it, the latest touched where two do; a 1 that
+   continues none starts a new run; any other number joins the run that has come furthest, when it is past that run's
+   last, so a real gap (1, 2, 3, 5) is still read and a repeated number is never one */
 function precheckGaps(text){
-  const runs = [[]];
+  const runs = []; let tick = 0;
   for (const line of _pcLines(text)){
     const r = line.match(_pcRomanHead);
     const m = r ? null : line.match(_pcNum);
     if (!r && !m) continue;
     const n = r ? _pcRoman(r[1]) : Number(m[1] || m[2]); if (!(n >= 1)) continue;
     const item = { n, roman: !!r, labelled: !!r || _pcLabelled.test(line) };
-    let cur = runs[runs.length - 1];
     /* a roman list and a digit list are two lists */
-    if (cur.length && cur[0].roman !== item.roman){ runs.push([]); cur = runs[runs.length - 1]; }
-    if (n === 1 && cur.length) { runs.push([item]); continue; }
-    if (cur.length && n <= cur[cur.length - 1].n) continue;
-    cur.push(item);
+    const mine = runs.filter(run => run[0].roman === item.roman);
+    const last = run => run[run.length - 1].n;
+    const next = mine.filter(run => last(run) === n - 1).sort((a, b) => b.t - a.t)[0];
+    let to = next;
+    if (!to && n !== 1 && mine.length){
+      const far = mine.reduce((a, run) => last(run) > last(a) || (last(run) === last(a) && run.t > a.t) ? run : a);
+      if (last(far) >= n) continue;
+      to = far;
+    }
+    if (!to){ to = []; runs.push(to); }
+    to.push(item); to.t = ++tick;
   }
   const best = runs.reduce((a, r) => r.length > a.length ? r : a, []);
   if (best.length < 3) return [];

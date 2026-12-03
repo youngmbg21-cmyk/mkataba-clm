@@ -15859,13 +15859,19 @@ function negoClauseByRef(c, ref, opts){
   const numOf = cl => { const t = String((cl && (cl.headingText || cl.num)) || '');
     const m = /^\s*\(?(\d+(?:\.\d+)*)/.exec(t); if (m) return m[1];
     /* the word form is read off a headingless line too ("ARTICLE III: …" written as a plain paragraph) — never a bare figure */
-    const w = /^\s*(?:article|section|clause|part|artikel|avsnitt|klausul)\s+([ivxlc]+|\d+)\b/i.exec(t || (cl && cl.headingless ? String(cl.text || '') : ''));
-    return w ? (/^\d+$/.test(w[1]) ? w[1] : String(negoRomanNum(w[1]) || '')) : ''; };
+    /* the figure first and whole ("Section 5.2" is 5.2, never 5); letters only as a whole word that is a sane Roman
+       number — "Article Civil matters" is not 153, "Part C" not 100 (fresh-eyes check, 3 Dec 2026) */
+    const w = /^\s*(?:article|section|clause|part|artikel|avsnitt|klausul)\s+(\d+(?:\.\d+)*|[ivxlc]+)(?![\p{L}\d])/iu.exec(t || (cl && cl.headingless ? String(cl.text || '') : ''));
+    if (!w) return '';
+    if (/^\d/.test(w[1])) return w[1];
+    const n = negoRomanNum(w[1]); return n > 0 && n <= 50 && w[1].length > 1 || /^(?:i|v|x)$/i.test(w[1]) ? String(n || '') : ''; };
   const exact = list.find(cl => numOf(cl) === r);
   if (exact) return exact;
   /* A PARAGRAPH THAT OPENS WITH THE NUMBER, inside a clause's words ("3.2 Maintenance and Repairs." under ARTICLE III) */
   const esc = r.replace(/\./g, '\\.');
-  const inside = new RegExp('(?:^|\\n|>)\\s*\\(?' + esc + '(?!\\.?\\d)[.)]?\\s');
+  /* a bare figure needs its stop or bracket ("3." / "3)"): "3 months after…" opening a sentence is not paragraph 3
+     (fresh-eyes check, 3 Dec 2026) */
+  const inside = new RegExp('(?:^|\\n|>)\\s*\\(?' + esc + '(?!\\.?\\d)' + (r.includes('.') ? '[.)]?' : '[.)]') + '\\s');
   const held = list.find(cl => cl && inside.test(String(cl.bodyHtml || '') + '\n' + String(cl.text || '')));
   if (held) return held;
   return list.filter(cl => numOf(cl) && r.startsWith(numOf(cl) + '.'))
