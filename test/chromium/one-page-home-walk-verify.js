@@ -122,8 +122,13 @@ const WATCH = () => { window._walk = {}; const tick = () => {
     /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): the Dossier's top is ONE card (pd2CardHtml) whose one
        black button asks what is owed (Fill in the contract, data-pd-ds-fill) — the grid's place */
     /* RE-POINTED 28 Nov 2026 ("Read once", 27 Nov 2026): beside the paper stands its Plan tab, with nothing read */
-    check('1b the file is filed and lands on Home\'s paper, Still owed\'s grid beside it', landed && await page.evaluate(i => state.view === 'dashboard' && hbFace() === 'paper'
-      && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan') && !(getContract(i).triage && getContract(i).triage.at), id), id);
+    /* RE-POINTED 3 Dec 2026 (owner, 2 Dec 2026, MAP-HISTORY "THE SEND SCREEN — REQUEST TO CONTRACT, STEP 2 ROUND A",
+       answer 5: "Jambo reads every contract by himself on arrival … the plan becomes an extra"; READ_ON_ARRIVAL, reverses
+       28 Nov's "Plan tab, nothing read"): the upload lands on the Dossier beside its paper, no Plan tab in front, and
+       Jambo's one read is under way or done by itself — no press */
+    check('1b the file is filed and lands on Home\'s paper, the Dossier beside it, Jambo reading it by himself', landed && await page.evaluate(i => state.view === 'dashboard' && hbFace() === 'paper'
+      && pdTab() === 'copilot' && !document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]')
+      && (readOnceBusy(getContract(i)) || pd2ReadDone(getContract(i))), id), id);
     await shot('1-uploaded');
     /* RE-POINTED 22 Oct 2026 (Jambo's journey, round 1: he speaks first on an upload, in his panel): once the
        arrival reading has landed he may have turned the panel to his words; the reader goes back to the
@@ -143,8 +148,9 @@ const WATCH = () => { window._walk = {}; const tick = () => {
        door after it, is said on 2's line (readStart, readLanded, cardActs). */
     let readStart = false, readLanded = false, cardActs = null;
     if (id){
-      readStart = await waitFor(page, () => !!document.querySelector('#ig-dock [data-pd2-card] [data-pd2-plan-read]'), 6000)
-        && await page.click('#ig-dock [data-pd2-card] [data-pd2-plan-read]', { timeout: 3000 }).then(() => true, () => false);
+      /* RE-POINTED 3 Dec 2026 (READ_ON_ARRIVAL, owner 2 Dec 2026): the read starts BY ITSELF on arrival — nothing is
+         pressed; readStart says it was under way (or already done) without a press */
+      readStart = !!(await waitFor(page, i => { const c = getContract(i); return !!c && (readOnceBusy(c) || pd2ReadDone(c)); }, 6000, id));
       readLanded = readStart && !!(await waitFor(page, i => { const c = getContract(i); return !!c && !readOnceBusy(c) && pd2ReadDone(c) && !!(c.triage && c.triage.at); }, 30000, id));
       /* Jambo may speak first once the read lands: the reader goes back to the Dossier by its own tab */
       await page.evaluate(() => { const d = document.getElementById('ig-dock'); const b = d && d.classList.contains('is-talk') ? d.querySelector('[data-pd-back]') : null; if (b) b.click(); });

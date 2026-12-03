@@ -155,25 +155,25 @@ const pastFirstWords = async page => {
      document, which is a template full of blanks you have not filled in — it
      should land on the terms those blanks are filled FROM. Read off the tab row
      the reader is actually looking at, not off the module's variable. */
+  /* RE-POINTED 3 Dec 2026 (A NEW DRAFT OPENS STRAIGHT IN FILL IN, owner's yes to the flow 2 Dec 2026, round I: "The draft
+     opens straight in Fill-in, showing only the missing blanks" — reverses 20 Oct's "lands on its Dossier, not on Fill in";
+     and Jambo reads it by himself as it arrives, so the Plan tab is never first, owner 2 Dec 2026, decision 5): the draft,
+     skipped with its details owed, lands beside its paper with Fill in open — on the paper's spaces (pd2FillOn) or, where the
+     paper has none, the form of the details (the Fill in door's own fallback) — marked for its one read, never on the Plan
+     tab. Asked for, bounded, before anything else is pressed; the state said on the FAIL line. */
+  const landedOf = () => page.evaluate(id => { const pid = window.intel && intel.paper && intel.paper.id;
+    const fillPaper = typeof pd2FillOn === 'function' && pd2FillOn(id);
+    const fillForm = (typeof pdTab === 'function' && pdTab() === 'form') || !!document.querySelector('#pd-fillface, :is(#ig-dock, [data-pd-mid]) #pd-og.is-form');
+    return { view: window.state.view, paper: pid, fillPaper, fillForm,
+      tab: typeof pdTab === 'function' ? pdTab() : null,
+      unread: !!(pid && getContract(pid) && getContract(pid).readFirst),
+      owed: (() => { try { return detailsOf(getContract(id)).left; } catch (_){ return null; } })(),
+      toasts: [...document.querySelectorAll('.toast, [data-toast]')].map(t => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 3) }; }, skipped.id).catch(() => null);
+  let landed = await landedOf();
+  for (const end = Date.now() + 8000; Date.now() < end && !(landed && (landed.fillPaper || landed.fillForm)); ){ await page.waitForTimeout(150); landed = await landedOf(); }
+  check('a new draft opens straight in Fill in beside its paper, marked for its one read, never on the Plan tab',
+    !!landed && landed.view === 'dashboard' && landed.paper === skipped.id && (landed.fillPaper || landed.fillForm) && landed.tab !== 'plan' && landed.unread, JSON.stringify(landed));
   await pastFirstWords(page);
-  const landed = await page.evaluate(() => ({ view: window.state.view, paper: window.intel && intel.paper && intel.paper.id,
-    face: !!document.getElementById('pd-fillface'), grid: !!document.querySelector('#ig-dock #pd-glance #pd-og')
-      /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762): the Dossier's top is ONE card (pd2CardHtml) whose
-         headline says what is owed and whose ONE black button asks it (.pd2-card-go) — the Still owed grid's place */
-      || !!document.querySelector('#ig-dock #pd-glance [data-pd2-card] .pd2-card-go'),
-    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you create a new agreement, the [notes] do not
-       appear until the contract is read … add a plan if you want or not then it reads"): a new draft lands on its Plan tab,
-       nothing read yet, the suggested plan's ONE black button (Read with this plan) its way on */
-    tab: typeof pdTab === 'function' ? pdTab() : null,
-    plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] .ui-btn-primary[data-pd2-plan-usesug]'),
-    unread: !!(intel.paper && getContract(intel.paper.id) && getContract(intel.paper.id).readFirst) }));
-  /* RE-POINTED 14 Oct 2026 (the one-page Home plan, stage 2, owner picked
-     "Form"): a new draft lands on Home's paper with Jambo's panel on Fill in
-     (12 Oct 2026: the room's Details tab) */
-  /* RE-POINTED 20 Oct 2026 (the owner: "it pushes me to fill without my asking"; then the Legora way):
-     the Dossier, its Still owed grid asking what is owed — never a face opened unasked */
-  check('a new draft lands beside the paper, Jambo\'s panel on its Plan tab, the plan offered before anything is read',
-    landed.view === 'dashboard' && landed.paper === skipped.id && !landed.face && landed.tab === 'plan' && landed.plan && landed.unread, JSON.stringify(landed));
   /* the room's head is what 2c measures: opened as a reader opens it */
   await page.evaluate(id => window.openWorkspace(id, { room: true }), skipped.id);
   await page.waitForTimeout(600);

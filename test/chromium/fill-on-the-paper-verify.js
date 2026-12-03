@@ -84,6 +84,15 @@ const focusOf = () => { const a = document.activeElement; return a ? (a.getAttri
       check('2 Enter takes you to the next space, and the panel lights it', f2, await page.evaluate(focusOf));
       await page.keyboard.type('pasteurised milk');
       await page.keyboard.press('Enter');
+      /* FIXTURE RE-POINTED 3 Dec 2026 (the fix brief of 2 Dec 2026, #2: a built-in template's example numbers are hints,
+         never values — "e.g. 5000" with the box empty and listed to fill): the RM paper's volume, pay days and inspection
+         days are spaces still to fill, so Enter walks through them (pd2FillNext: the next one left) before the signature
+         lines; each is answered, as a person would, and the walk then reaches our line */
+      for (const [k, v] of [['volume', '5000'], ['payDays', '30'], ['inspectDays', '7']]){
+        await until(page, k => document.activeElement && document.activeElement.getAttribute('data-pd2-bl') === k, k, 5000);
+        await page.keyboard.type(v);
+        await page.keyboard.press('Enter');
+      }
       /* 3 our signature line: the team offered as you type, Enter takes the lit one */
       const f3a = await until(page, () => document.activeElement && document.activeElement.getAttribute('data-pd2-ps-name') === '0:0', null, 5000);
       const me = await page.evaluate(() => currentUser().name);
@@ -106,8 +115,8 @@ const focusOf = () => { const a = document.activeElement; return a ? (a.getAttri
       const back = await until(page, id => !document.getElementById('pd2-fill-head') && !!document.querySelector('#ig-dock .pd2-card'), id, 8000);
       const srv = await page.evaluate(async id => { for (let i = 0; i < 40; i++){ const r = await fetch('/api/contracts/' + id, { credentials: 'include' }); const j = await r.json(); const c = j.contract || j;
         const f = c.fields || {}, plan = (c.signerPlan || []).map(s => [s.party, s.name, s.email]);
-        if (f.effDate && f.material && plan.length === 2) return { effDate: f.effDate, material: f.material, plan }; await new Promise(z => setTimeout(z, 250)); } return null; }, id);
-      check('5 the last Enter saves the blanks and the signers and goes back to the Dossier; the server holds them', back && srv && srv.effDate === '2026-12-01' && srv.material === 'pasteurised milk'
+        if (f.effDate && f.material && plan.length === 2) return { effDate: f.effDate, material: f.material, volume: f.volume, payDays: f.payDays, inspectDays: f.inspectDays, plan }; await new Promise(z => setTimeout(z, 250)); } return null; }, id);
+      check('5 the last Enter saves the blanks and the signers and goes back to the Dossier; the server holds them', back && srv && srv.effDate === '2026-12-01' && srv.material === 'pasteurised milk' && !!String(srv.volume || '').trim() && !!String(srv.payDays || '').trim() && !!String(srv.inspectDays || '').trim()
         && srv.plan.some(p => p[0] === 'internal' && p[1] === me) && srv.plan.some(p => p[0] === 'counterparty' && p[1] === 'Wanjiru Otieno' && p[2] === 'wanjiru@junologistics.co.ke'), srv);
       /* 6 the signing copy prints the names */
       await page.evaluate(id => pdSignOpen(id), id);

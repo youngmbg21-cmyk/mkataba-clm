@@ -234,8 +234,14 @@ const readRow = page => page.evaluate(() => {
       return { panel: p ? p.innerText.replace(/\s+/g, ' ') : '', tick: !!document.getElementById('sh-ack') };
     });
     await page.screenshot({ path: path.join(OUT, '3-send-screen.png') });
-    check('3c the Send screen names the empty boxes as a reason it is not ready',
-      /2 fields in the wording are still empty: Start date, Material/.test(send.panel), send.panel.slice(0, 200));
+    /* RE-POINTED 3 Dec 2026 (the owner's fix brief of 2 Dec 2026, #2 — MAP-HISTORY "THE FIX BRIEF FROM USER TESTING":
+       "the built-in templates' N()/M() helpers wrote their example numbers as values"): on a DRAFT a template's example
+       figure is a hint ("e.g. 30"), not an answer, so its box is open too (contractBlanksOpen). Back in Draft, MK-A2
+       therefore holds MORE than the two boxes the signing tab named under review: the start date and the material are
+       still named first, and the count is every open box (at least those two). */
+    const sendBoxes = (send.panel.match(/(\d+) fields in the wording are still empty: Start date, Material/) || [])[1];
+    check('3c the Send screen names the empty boxes as a reason it is not ready — Start date and Material first',
+      Number(sendBoxes) >= 2, send.panel.slice(0, 200));
     check('3d and asks for the tick the Send screen already uses — sending anyway stays possible', send.tick);
     /* THE TICK IS WHAT STANDS IN THE WAY, measured both ways: pressed
        without it nothing goes, pressed with it the send goes through — so a

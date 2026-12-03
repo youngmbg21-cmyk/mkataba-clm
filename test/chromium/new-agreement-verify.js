@@ -86,6 +86,12 @@ const READ = () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati();
   const W = await seedWorkspace(h);
+  /* FIXTURE, 3 Dec 2026 (owner, 2 Dec 2026, Request to contract step 2 round A: "Jambo reads every contract by himself on
+     arrival"; READ_ON_ARRIVAL → readOnce): the draft 4a creates is now read at once, and the stand-in's empty break_down
+     answer is refused by POST /api/ai/breakdown with a 502 ("could not split this wording") — the console error "no page
+     errors" caught. The stand-in now answers that read with one region, as a provider does; every other tool as before */
+  h.ai.answerWith(tool => tool === 'break_down' ? { head: 'The agreement, read', sub: 'One region',
+    regions: [{ name: 'The agreement', clauses: '1', status: 'fine', kind: 'protect', headline: 'Nothing unusual' }], points: [] } : null);
   /* Two company standards, published, so the doors have something to draw. */
   /* ONE OF THE TWO IS FILED IN A STREAM (22 Sep 2026), because the rail's row
      carries version, usage AND stream on one line and the claim has to see a

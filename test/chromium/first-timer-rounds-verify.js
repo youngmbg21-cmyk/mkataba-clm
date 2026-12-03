@@ -190,8 +190,14 @@ const DOC = ['WAREHOUSING AND TRANSPORT AGREEMENT', '', '1. SERVICES', 'The Prov
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you create a new agreement, the [notes] do not
        appear until the contract is read … add a plan if you want or not then it reads"): Create lands on the new paper's
        Plan tab, the plan offered and nothing read yet — still not on his words */
-    const onDossier = await until(P, () => !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#ig-dock .jb-turn') && pdTab() === 'plan', null, 15000);
-    check(!!onDossier, '4a0 Create lands on its Plan tab, not on his words');
+    /* RE-POINTED 3 Dec 2026 (A NEW DRAFT OPENS STRAIGHT IN FILL IN, owner's yes to the flow 2 Dec 2026, round I, "for a
+       template's draft and one built from nothing alike"; and Jambo reads it by himself as it arrives, the plan an extra —
+       pd2PlanFirst never true, owner 2 Dec 2026, decision 5): Create lands on the new paper with Fill in open on its spaces,
+       the Dossier's tab, never the Plan tab — still not on his words */
+    const onDossier = await until(P, () => { const pc = typeof pdContract === 'function' ? pdContract() : null;
+      return !!(pc && typeof pd2FillOn === 'function' && pd2FillOn(pc.id)) && !document.querySelector('#ig-dock .jb-turn') && pdTab() === 'copilot'; }, null, 15000);
+    check(!!onDossier, '4a0 Create opens the new paper straight in Fill in, not on the Plan tab nor on his words',
+      onDossier ? null : await drive(P, () => { const pc = pdContract(); return { id: pc && pc.id, fill: !!(pc && pd2FillOn(pc.id)), tab: pdTab(), talk: !!document.querySelector('#ig-dock .jb-turn') }; }, null, null));
     await drive(P, () => { if (typeof pdTalkReopen === 'function') pdTalkReopen(); });
     const spoke = await until(P, () => [...document.querySelectorAll('#ig-dock .jb-turn')].some(t => /A few things are still open/.test(t.innerText)), null, 15000);
     const id = await drive(P, () => pdContract() && pdContract().id, null, null);

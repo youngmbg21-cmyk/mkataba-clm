@@ -207,11 +207,19 @@ const pastFirstWords = async page => {
     await waitFor(page, ids => { const p = intel.paper && intel.paper.id; return !!p && !ids.includes(p); }, 15000, before);
     await pastFirstWords(page);
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): Create lands on the new paper with its Plan tab beside it, the plan offered and nothing read; Fill in not opened */
+    /* RE-POINTED 3 Dec 2026, two rulings of 2 Dec 2026: (1) A NEW DRAFT OPENS STRAIGHT IN FILL IN (owner's yes to the
+       flow, Round I: "The draft opens straight in Fill-in, showing only the missing blanks"; roomHomeLand → roomArrivesInFill
+       → pdFillGo, REVERSES 20 Oct's "Fill in only on the reader's press"); (2) JAMBO READS IT BY HIMSELF AS IT ARRIVES
+       (owner's decision 5, Round A: READ_ON_ARRIVAL, contractArrived → readOnce; the plan is an extra, so no Plan tab
+       first). The claim: Create lands on the new paper with Volvo, in the stream chosen, Fill in open on its paper (a
+       NDA owes details), never the Plan tab; and the one read starts by itself and lands, nobody pressing Read. */
     const made = await waitFor(page, ids => { const p = intel.paper && intel.paper.id; if (!p || ids.includes(p)) return false;
-      return (typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#pd-fillface .pd-ff')); }, 15000, before);
+      return typeof pd2FillOn === 'function' && pd2FillOn(p); }, 15000, before);
     const nv = await page.evaluate(() => { const c = getContract(intel.paper.id); return { id: c.id, cp: c.counterparty, folder: c.folder, view: state.view, room: window._seen.room, left: detailsOf(c).left,
-      fill: !!document.querySelector('#pd-fillface .pd-ff'), plan: (typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#pd-fillface .pd-ff')), unread: !!c.readFirst && !(c.triage && c.triage.at) }; });
-    check('3f Create lands on the new paper with Volvo, in the stream chosen — its Plan tab beside it, nothing read, Fill in not opened', made && !nv.fill && nv.plan && nv.unread && nv.cp === 'Volvo' && nv.folder === 'mktg' && nv.view === 'dashboard' && !nv.room, nv);
+      fill: typeof pd2FillOn === 'function' && pd2FillOn(c.id), tab: (typeof pdTab === 'function') ? pdTab() : null }; });
+    check('3f Create lands on the new paper with Volvo, in the stream chosen — Fill in open on its paper, never the Plan tab', made && nv.left > 0 && nv.fill && nv.tab !== 'plan' && nv.cp === 'Volvo' && nv.folder === 'mktg' && nv.view === 'dashboard' && !nv.room, nv);
+    const selfRead = await waitFor(page, id => { const c = getContract(id); return !!c && !(typeof readOnceBusy === 'function' && readOnceBusy(c)) && !!(c.triage && c.triage.at); }, 30000, nv.id);
+    check('3f2 and Jambo reads it by himself as it arrives — the one read lands with nobody pressing Read', selfRead, { id: nv.id, read: selfRead });
 
     /* the Swedish sentence the card offers drafts too */
     await page.evaluate(() => langSet('sv')); await wall();
@@ -243,10 +251,16 @@ const pastFirstWords = async page => {
        Dossier with its ‹ Dossier, as a person would */
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): the dropped file is read by nobody until a press, so it lands on its paper with its Plan tab beside it, the
        plan offered; nothing is read on arrival */
-    const landed = await waitFor(page, ids => { const p = intel.paper && intel.paper.id; return !!p && !ids.includes(p) && (typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"] [data-pd2-plan-usesug]') && !document.querySelector('#pd-fillface .pd-ff')); }, 20000, ids4);
+    /* RE-POINTED 3 Dec 2026 (JAMBO READS IT BY HIMSELF AS IT ARRIVES, owner's decision 5, 2 Dec 2026: READ_ON_ARRIVAL,
+       contractArrived → readOnce, the plan an extra — reverses 28 Nov's "nothing is read on arrival"): the dropped file
+       lands on its paper on Home, never on the Plan tab first, and its one read starts by itself and lands, unpressed */
+    const landed = await waitFor(page, ids => { const p = intel.paper && intel.paper.id; return !!p && !ids.includes(p); }, 20000, ids4);
+    const tab4 = await page.evaluate(() => (typeof pdTab === 'function') ? pdTab() : null);
+    await waitFor(page, ids => { const p = intel.paper && intel.paper.id; const c = p && !ids.includes(p) && getContract(p);
+      return !!c && !(typeof readOnceBusy === 'function' && readOnceBusy(c)) && !!(c.triage && c.triage.at); }, 30000, ids4);
     const up = await page.evaluate(() => { const c = getContract(intel.paper.id); return { id: c.id, name: c.name, src: c.source, folder: c.folder, audit: (c.audit || []).map(a => a.action),
-      popup: window._seen.popup, room: window._seen.room, face: hbFace(), view: state.view, owner: !!c.owner, unread: !!c.readFirst && !(c.triage && c.triage.at) }; });
-    check('4a a dropped Word file lands on its paper with its Plan tab beside it, nothing read, on Home', landed && up.view === 'dashboard' && up.face === 'paper' && up.unread, up);
+      popup: window._seen.popup, room: window._seen.room, face: hbFace(), view: state.view, owner: !!c.owner, read: !!(c.triage && c.triage.at) }; });
+    check('4a a dropped Word file lands on its paper on Home, never the Plan tab first, and Jambo reads it by himself', landed && up.view === 'dashboard' && up.face === 'paper' && tab4 !== 'plan' && up.read, { ...up, tab: tab4 });
     check('4b through the upload\'s own path: named off the file, uploaded, owned', up.name === 'Courier Services Agreement' && up.src === 'upload' && up.audit.includes('Uploaded') && up.owner, up);
     check('4c never the pop-up, never the room', !up.popup && !up.room, { popup: up.popup, room: up.room });
     check('4c2 filed in the stream the drop area asked', streamed && up.folder === 'sales', { streamed, folder: up.folder });
@@ -334,7 +348,9 @@ const pastFirstWords = async page => {
        its grid */
     /* RE-POINTED 26 Nov 2026 (NEGOTIATE, THEN FILL IN, owner: "You should negotiate or redline a contract and once you are
        done, you then fill in the contract right before signing"): the stages stand Arrive · Read · Negotiate · Fill · Sign · Live */
-    check('6a Jambo\'s tab opens on the dossier: the stage on the spine', gl && /^Arrived? \| Read \| Negotiate \| Fill(?: in)? \| Sign \| Live$/.test(g.title) && g.pill, g.title);
+    /* RE-POINTED 3 Dec 2026 (FILL, THEN READ, THEN SEND, MK-520, owner 2 Dec 2026: the order Arrive → Fill → Read →
+       Negotiate → Sign → Live) */
+    check('6a Jambo\'s tab opens on the dossier: the stage on the spine', gl && /^Arrived? \| Fill(?: in)? \| Read \| Negotiate \| Sign \| Live$/.test(g.title) && g.pill, g.title);
     /* RE-POINTED 1 Dec 2026 (#1175, owner: "never skip a process"): a fresh upload owes Jambo's read, and while it does
        the card's one step is the read — Fill waits and counts nothing (dossierOf: no stage after Read is counted) — so
        the details' count is asked only once the read stands; the risks' count is asked as before */

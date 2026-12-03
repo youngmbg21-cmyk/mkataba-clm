@@ -225,7 +225,15 @@ const CONTRACT = (id, over) => Object.assign({
 (async () => {
   const h = await startHati();
   const W = await seedWorkspace(h);
-  const built = CONTRACT('MK-BF1');
+  /* FIXTURE RE-STATED 3 Dec 2026 (the owner's fix brief of 2 Dec 2026, #2 — MAP-HISTORY "THE FIX BRIEF FROM USER
+     TESTING": "the built-in templates' N()/M() helpers wrote their example numbers as values"): on a DRAFT a template's
+     example figure is only a hint now (keepEg in js/views/contract.js), so the five numbers this paper used to draw as
+     answered (payDays 30, forecastWeeks 8, safetyDays 14, inspectDays 10, replaceDays 14) were open spaces and the
+     "answered blanks fold under Key terms" half of this file had nothing to measure. They are stated here as a person's
+     answers on the record (c.fields), the same figures the paper drew before, so every claim below measures what it
+     always did: answered spaces under Key terms, changed there, moving the paper and the record; packType and
+     deliveryTerm stay the open ones. */
+  const built = CONTRACT('MK-BF1', { fields: { payDays: 30, forecastWeeks: 8, safetyDays: 14, inspectDays: 10, replaceDays: 14 } });
   /* The other shape: a contract carrying a DECLARED field list, which is
      image 4's. Its wording is stored, so it has no blanks in the paper. */
   /* RE-POINTED 28 Nov 2026 (the form keeps the deal's details; the paper's spaces are filled on the paper): its wording is

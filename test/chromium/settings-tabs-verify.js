@@ -286,8 +286,13 @@ const signIn = async (page, base, email, pass) => {
       { tab: people.tabN, rows: people.warnRows });
 
     await page.click('#st-add-person'); await page.waitForTimeout(500);
-    const addV = await page.evaluate(VISIBLE, '#tm-pass');
-    check('"Add member" opens the person drawer with the temporary password on it', addV.ok, addV.why);
+    /* RE-POINTED 3 Dec 2026 (owner's pick "Invite link only", 2 Dec 2026 — MAP-HISTORY "PEOPLE — INVITE LINK ONLY"):
+       with a server the welcome mail carries a link where the new person sets their own password, so the Add drawer
+       shows the name and email boxes and NO temporary password box (the box stays only on the single-machine demo). */
+    const addV = await page.evaluate(VISIBLE, '#tm-email');
+    const addPass = await page.evaluate(() => !!document.getElementById('tm-pass'));
+    check('"Add member" opens the person drawer with name and email, and no temporary password (invite link only)',
+      addV.ok && !addPass, addPass ? 'a temporary password box is drawn' : addV.why);
     const saveV = await page.evaluate(VISIBLE, '#st-dsave');
     check('and a real form drawer shows Save & close as visible pixels', saveV.ok, saveV.why);
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);

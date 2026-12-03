@@ -23,7 +23,12 @@ let fails = 0;
 const check = (name, ok, more) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${more ? ' — ' + (typeof more === 'string' ? more : JSON.stringify(more)) : ''}`); if (!ok) fails++; };
 const until = async (page, fn, arg, ms = 12000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; } };
 const filled = (id, extra) => Object.assign(fixtureContract(id, 'Cold Chain Haulage', 'Juno Logistics', 'proc', 2000000, 'Draft'), {
-  template: 'RM', fields: { value: '2000000', effDate: '2026-12-01', material: 'pasteurised milk' }, effective: '2026-12-01', effectiveDate: '2026-12-01', expiry: '2027-11-30',
+  /* FIXTURE RE-STATED 3 Dec 2026 (the owner's fix brief of 2 Dec 2026, #2: a template's example figure is a hint on a
+     DRAFT, never a term — keepEg in js/views/contract.js): the RM paper's three numbers (volume, payDays, inspectDays)
+     used to be drawn from their examples, so "filled in" needed only three answers; now they are open spaces, Fill was
+     owed ("Fill in 3 details before you send"), the first send was held and no waiting card could stand. They are
+     answered here, as a person filling the paper would, with the same figures it drew before. */
+  template: 'RM', fields: { value: '2000000', effDate: '2026-12-01', material: 'pasteurised milk', volume: '5000', payDays: '30', inspectDays: '3' }, effective: '2026-12-01', effectiveDate: '2026-12-01', expiry: '2027-11-30',
   signerPlan: [{ id: 'sg1', party: 'internal', name: 'Admin', email: 'admin@example.co.ke', order: 1 }, { id: 'sg2', party: 'counterparty', name: 'Wanjiru Otieno', email: 'wanjiru@juno.co.ke', order: 2 }] }, extra || {});
 /* two fixes of ours on two clauses, through the one funnel */
 const FILE_TWO = async id => { const c = getContract(id); if (window.ensureFull) await ensureFull(c); if (window.ensureSharesCached) await ensureSharesCached(c);

@@ -473,8 +473,11 @@ const SAYS = { paper: 'Home\'s paper', copilot: 'Home\'s paper, Jambo', fill: 't
       boardN = await page.evaluate(s => { const b = document.querySelector(s); return b ? new Set(String(b.getAttribute('data-hb-open') || '').split(',').filter(Boolean)).size : -1; }, sel); };
     await door(A, 'the Board\'s Open N, a set (f:live)', { start: boardDoor('f:live'), press: () => domClick('[data-hb-open]:not([data-hb-stage])'),
       expect: L => boardN > 0 && E.wall(boardN)(L), says: SAYS.wall + ', narrowed to the set the number named' });
-    await door(A, 'the Board\'s Open N, a stage (f:review)', { start: boardDoor('f:review', 'Under Review'), press: () => domClick('[data-hb-open][data-hb-stage="Under Review"]'),
-      expect: L => E.wall(null)(L) && E.stageTab('Under Review')(L), says: SAYS.wall + ', on In Review' });
+    /* RE-POINTED 3 Dec 2026 (THE BOOK'S NUMBERS — ONE DEFINITION EACH, 2 Dec): the Board's stage figures name the
+       book's stages (HB_FIGS stage 'review', js/bookcount.js BOOK_STAGES), not the status word; the door carries
+       data-hb-stage="review" and lands on the Contracts place's In review tab (REG_STAGE_TABS 'review') */
+    await door(A, 'the Board\'s Open N, a stage (f:review)', { start: boardDoor('f:review', 'review'), press: () => domClick('[data-hb-open][data-hb-stage="review"]'),
+      expect: L => E.wall(null)(L) && E.stageTab('review')(L), says: SAYS.wall + ', on In Review' });
     /* Negotiations */
     /* RE-POINTED 16 Nov 2026 (#762): Negotiations is ONE table (.ngn-table, tr[data-ngn-row]); a row CHOOSES, the chosen
        row pressed again opens it (a double-click is both presses) */
