@@ -42316,3 +42316,12 @@ The owner: "I asked you previously to have the create from nothing to now build 
 
 ## THE TEMPLATES PAGE, THE BUILDER, AND NEW STANDARDS — FROM NOTHING, THE CHOICE (3 Dec 2026)
 The owner: "You are over complicating this. Just take the filter and put on top of the feature that is there today… leave the notebook as it was… then add a selection from whole vs clause by clause", then "You need to draw it first before changing". Shown as photos of the real page (artifact LbR6mcXbB1wTjxHEz6rAb5 v5); the four named ways (v4) were set aside by the owner. "Build it and merge right after." Two faults seen while photographing, fixed: the panel's "Then" words ignored the choice; "Liability cap" twice (a position and a range of one name in the seeded book) — mended in tbCoverageOf, not downstream.
+
+## Scope rules — "DEEP CHECK OR SKIP?" AT THE START OF EVERY BUILD (owner, 3 Dec 2026)
+The owner: "For every build, before being merged to main they have to go through a deep check with a new set of eyes to
+ensure it was built as agreed and if it meets the deep check criteria." Then: "every time when I ask for a change or a
+build on HaTi, I should [get] a survey like question whether to run a deep check or skip." The owner's picks (asked as a
+survey): ask AT THE START (not just before the merge, not both); a SHORT REPORT ALWAYS before the merge (what was checked,
+found, fixed, and anything not built as agreed); a finding only the owner can decide MAKES THE MERGE WAIT. Fixes are made
+as part of the build (the Deep Check rounds' "find only" exception does not apply to this check). Under "auto pilot" the
+deep check before the push was already required (30 Nov 2026), so there it always runs and the question is not asked.

@@ -30,6 +30,10 @@ THIS FILE IS RULES ONLY, loaded whole every session and sent with every step. **
   re-point them, fix all found; (2) push, open the pull request, fix and push again until GitHub's checks are green;
   (3) merge to main, without asking. Ends when merged; never skips or loosens a test, never rewrites history; a fault
   found on the way is fixed too (Fix every bug, above).
+- "DEEP CHECK OR SKIP?" — ASKED AT THE START OF EVERY HaTi CHANGE OR BUILD (owner, 3 Dec 2026): before any work, one survey
+  question (AskUserQuestion): Run a Deep Check · Skip. Run = a FRESH reviewer that did not build it checks (a) BUILT AS AGREED,
+  the request or picked drawing part by part, (b) the Deep Check recipe (every place, loose ends, Who must not?, proved); all
+  found fixed before the merge; always a short report before it; a finding needing the owner HOLDS the merge. Auto pilot: always run, not asked.
 - A CHECK-IN REMINDER (watching a pull request's checks, or anything waited on) is set for 30 MINUTES, never longer, and re-set at 30 (owner, 12 Nov 2026).
 
 THE OWNER'S OWN WORDS, 28 Nov 2026 (reverses 24 Aug 2026's "do not fix the other things you find on the way"). They GOVERN the Bug Fix Rules: Rule 2 says find every place a thing appears; this says fix what you find on the way too, at its root cause.
