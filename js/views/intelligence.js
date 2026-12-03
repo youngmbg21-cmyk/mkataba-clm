@@ -11772,7 +11772,7 @@ function igStripActsHtml(c){
      never the filled button — the read is the one black button (the Dossier's) */
   const unreadNow=!!(window.contractReadOwed&&contractReadOwed(c));
   const share=nlSend!=null?nlSend:(may&&c.status!=='Declined')?(unreadNow
-    ?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" disabled aria-disabled="true" title="${igEsc(i18t('sh_unread'))}" aria-label="${igEsc(sendWord)}">${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`
+    ?`<button type="button" id="ws-share" class="ui-btn ui-btn-sm" aria-disabled="true" data-rg-held title="${igEsc(i18t('sh_unread'))}" aria-label="${igEsc(sendWord)}">${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`
     :`<button type="button" id="ws-share" class="ui-btn ui-btn-sm${signUp?'':' ui-btn-primary'}" title="${igEsc(i18t(unsent?'pd_send_waiting_title':'ct_share_with_cp'))}" aria-label="${igEsc(sendWord)}"${unsent?' data-ws-send-all':''}>${icon('share','w-3.5 h-3.5')}<span class="ig-share-w">${igEsc(sendWord)}</span></button>`):'';
   const sealed=!!(window.negoExecuted&&negoExecuted(c));
   let review='';
@@ -11805,7 +11805,9 @@ function igStripActsWire(c){
   /* the line was drawn again: its page and size say where the signing copy stands */
   if(strip.querySelector('[data-ig-sc]')){ try{ if(window.scApplyZoom) scApplyZoom(); if(window.scPaintPage) scPaintPage(); }catch(_){ } }
   strip.querySelector('#ws-walk')?.addEventListener('click',()=>{ if(window.signWalkGo) signWalkGo(getContract(c.id)||c); });
-  strip.querySelector('#ws-share')?.addEventListener('click',()=>{ const k=getContract(c.id)||c;
+  strip.querySelector('#ws-share')?.addEventListener('click',ev=>{ const k=getContract(c.id)||c;
+    /* GREY WITH WHY, NEVER A DEAD PRESS (user testing, 3 Dec 2026): Share held for Jambo's read says so, Read now beside it */
+    if(ev.currentTarget.hasAttribute('data-rg-held')){ if(window.readGateAsk) readGateAsk(k); return; }
     if(window.pdHasUnsent&&pdHasUnsent(k)&&window.pdSendWaiting){ pdSendWaiting(k); return; }
     if(window.openShareModal) openShareModal(k); });
   strip.querySelector('#ws-review')?.addEventListener('click',ev=>{ if(ev.currentTarget.disabled) return;

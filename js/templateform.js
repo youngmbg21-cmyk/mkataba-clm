@@ -454,9 +454,23 @@ const TPL_PAYEE_RE = /\b(supplier|seller|vendor|service provider|provider|operat
 const TPL_PAYER_RE = /\b(customer|buyer|client|purchaser|licensee|lessee|tenant|depositor|brand owner)\b/i;
 const TPL_NAME_RE = /\b(name|legal name|company|party|entity)\b/i;
 const TPL_NOT_NAME_RE = /\b(address|registration|reg|number|no|id|email|e-mail|phone|title|signatory|signature|contact|vat|org(?:anisation)? ?nr)\b/i;
+/* OUR SIDE'S ADDRESS AND NUMBER (user testing, 3 Dec 2026: "Depositor Address should fill from our company record";
+   older templates carry no {{org.…}} default): a field naming OUR side's role and an address, or a registration /
+   organisation number, takes Settings › Company's own. Never the other side's — HaTi holds no record of theirs. */
+const TPL_ADDR_RE = /\baddress\b/i;
+const TPL_REGNO_RE = /\b(registration|reg(?:istered)?\.? ?(?:no|nr|number)|org(?:anisation|anization)? ?(?:nr|no|number)|company (?:no|number))\b/i;
+function tplOurSide(words, side) {
+  const payee = TPL_PAYEE_RE.test(words), payer = TPL_PAYER_RE.test(words);
+  if (payee === payer || (side !== 'customer' && side !== 'supplier')) return null;
+  return (side === 'customer') !== payee;
+}
 function tplPartyFact(f, side) {
   const words = `${f.label || ''} ${String(f.fieldKey || '').replace(/[_.-]+/g, ' ')}`;
-  if (f.fieldType === 'date' || TPL_NOT_NAME_RE.test(words)) return null;
+  if (f.fieldType === 'date') return null;
+  if (/\b(email|e-mail|phone|signatory|signature|contact|title)\b/i.test(words)) return null;
+  if (TPL_ADDR_RE.test(words)) return tplOurSide(words, side) ? 'ourAddress' : null;
+  if (TPL_REGNO_RE.test(words)) return tplOurSide(words, side) ? 'ourReg' : null;
+  if (TPL_NOT_NAME_RE.test(words)) return null;
   if (/\b(counter ?party|other party|their company)\b/i.test(words)) return 'counterparty';
   if (!TPL_NAME_RE.test(words)) return null;
   const payee = TPL_PAYEE_RE.test(words), payer = TPL_PAYER_RE.test(words);
@@ -483,6 +497,8 @@ function tplRecordFact(c, fact, opts) {
   const fd = c.fields || {}, md = c.metadata || {};
   const v = fact === 'counterparty' ? c.counterparty
     : fact === 'ourName' ? ((opts && opts.ours) || '')
+    : fact === 'ourAddress' ? ((opts && opts.ourAddress) || '')
+    : fact === 'ourReg' ? ((opts && opts.ourReg) || '')
     : fact === 'effDate' ? (fd.effDate || md.effectiveDate)
     : fact === 'expiry' ? (c.expiry || fd.expiry || md.expiryDate)
     : fact === 'termYears' ? fd.termYears
@@ -493,10 +509,15 @@ function tplRecordFact(c, fact, opts) {
 }
 /* every empty template field that states a fact the record holds, filled from it; returns the keys filled. Writes only
    c.templateForm.values (the wording is filled by the host's tplFormApply). */
+const TPL_CAT_SIDE = { procurement: 'customer', sales: 'supplier' };
 function tplFormFromRecord(c, opts) {
   const form = c && c.templateForm; if (!form || !Array.isArray(form.fields)) return [];
   form.values = form.values || {};
-  const out = [], side = String(((c.metadata || {}).category) || '');
+  /* WHO PAYS WHOM, OR THE TEMPLATE'S OWN KIND (user testing, 3 Dec 2026: "the other company's name should fill its
+     blanks even when Who pays whom is left empty"): the record's answer first; where it holds none, a purchasing
+     template says we pay and a sales template says they pay — the template's category, a recorded fact, never read
+     off the wording. Any other kind leaves it unsaid, and then only "Counterparty"-named blanks fill. */
+  const out = [], side = String(((c.metadata || {}).category) || '') || TPL_CAT_SIDE[String((opts && opts.category) || form.category || '').toLowerCase()] || '';
   form.fields.forEach(f => { const fact = tplFieldFact(f, side); if (!fact) return;
     if (String(form.values[f.fieldKey] == null ? '' : form.values[f.fieldKey]).trim()) return;
     const v = tplRecordFact(c, fact, opts); if (!v) return;
@@ -510,7 +531,7 @@ function tplRecordFromForm(c) {
   const form = c && c.templateForm; if (!form || !Array.isArray(form.fields)) return [];
   const vals = form.values || {}, out = [];
   c.fields = c.fields || {}; c.metadata = c.metadata || {};
-  form.fields.forEach(f => { const fact = tplFieldFact(f); if (!fact || fact === 'counterparty' || fact === 'ourName') return;
+  form.fields.forEach(f => { const fact = tplFieldFact(f); if (!fact || fact === 'counterparty' || fact === 'ourName' || fact === 'ourAddress' || fact === 'ourReg') return;
     const v = String(vals[f.fieldKey] == null ? '' : vals[f.fieldKey]).trim(); if (!v || tplRecordFact(c, fact)) return;
     if (fact === 'effDate' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { c.fields.effDate = v; c.metadata.effectiveDate = v; }
     else if (fact === 'expiry' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { c.expiry = v; c.metadata.expiryDate = v; }
@@ -535,7 +556,7 @@ function tplDateRead(s) {
   if (isNaN(dt) || dt.getUTCMonth() !== Number(m) - 1 || dt.getUTCDate() !== Number(d)) return '';
   return dt.toISOString().slice(0, 10);
 }
-const TPL_FACT_API = { TPL_FACT_RULES, TPL_PAYEE_RE, TPL_PAYER_RE, tplPartyFact, tplFieldFact, tplRecordFact, tplFormFromRecord, tplRecordFromForm, TPL_MONTHS, tplDateRead };
+const TPL_FACT_API = { TPL_FACT_RULES, TPL_PAYEE_RE, TPL_PAYER_RE, tplPartyFact, tplFieldFact, tplRecordFact, TPL_CAT_SIDE, tplFormFromRecord, tplRecordFromForm, TPL_MONTHS, tplDateRead };
 /* The rich half is published on both hosts under one set of names: the server's
    PUT route and save-as-template ask the allowlist and the copier, the builder
    asks the projection and the replacement, and a check asks all of them. */

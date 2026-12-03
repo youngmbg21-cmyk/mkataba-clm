@@ -11842,9 +11842,11 @@ function srvReadSkipOk(cid) {
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   return !!(r && r.tried_at && (!r.at || String(r.tried_at) > String(r.at)));
 }
-function srvReadState(cid) {
+/* o.any: the read's own state whether or not the gate is on (owner, 3 Dec 2026: "Jambo only re-reads after a save when
+   the switch is on" was a gap) — Jambo's quiet re-read after a save asks it this way; the gate itself never does */
+function srvReadState(cid, o) {
   const c = srvContractJson(cid); if (!c) return null;
-  if (!READ_GATE_ON() || srvReadSigned(c)) return { state: 'ok', gate: false };
+  if ((!READ_GATE_ON() && !(o && o.any)) || srvReadSigned(c)) return { state: 'ok', gate: false };
   const S = srvReadSigOf(c);
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   if (r && r.sig === S.sig) return { state: r.kind === 'skip' ? 'skipped' : 'read', gate: true, at: r.at };
@@ -11874,7 +11876,7 @@ function srvReadTried(cid) {
 }
 app.get('/api/contracts/:id/read-state', auth, (req, res) => {
   if (!idInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'Contract not found' });
-  const st = srvReadState(req.params.id);
+  const st = srvReadState(req.params.id, { any: String(req.query.any || '') === '1' });
   if (!st) return res.status(404).json({ error: 'Contract not found' });
   res.json(st);
 });
@@ -24316,7 +24318,7 @@ function srvShareEnvelope(payload, stored) {
       baselineBody: r.baselineBody || '', baselineText: r.baselineText || '', changeIds: (shxArr(r.changeIds) || []).slice() }));
   }
   if (shxObj(k.upload)) c.upload = shxPick(k.upload, ['fileName', 'size', 'mime', 'fileHash', 'dataUrl', 'extractedText']);
-  if (shxObj(k.templateForm)) c.templateForm = shxPick(k.templateForm, ['templateId', 'templateVersionId', 'templateName', 'versionNumber', 'blocks', 'fields', 'values']);
+  if (shxObj(k.templateForm)) c.templateForm = shxPick(k.templateForm, ['templateId', 'templateVersionId', 'templateName', 'versionNumber', 'blocks', 'fields', 'values', 'category']);
   if (shxArr(k.rounds)) c.rounds = k.rounds.filter(shxObj).map(r => ({ n: r.n, at: r.at, by: r.by, status: r.status, comment: r.comment || null,
     blockDecisions: shxArr(r.blockDecisions) ? r.blockDecisions.filter(shxObj).map(b => shxPick(b, ['id', 'decision', 'before', 'after', 'note', 'reply'])) : undefined,
     resolution: shxObj(r.resolution) ? shxPick(r.resolution, ['decision', 'at', 'comment']) : null }));
@@ -34034,6 +34036,8 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
   const form = {
     templateId: t.id, templateVersionId: pub.id, templateName: t.name,
     versionNumber: pub.version_number, blocks, fields, values,
+    /* the template's kind travels with its form: who pays whom when the record has no answer (tplFormFromRecord) */
+    ...(TPL_CATEGORIES.includes(String(t.category || '')) ? { category: String(t.category) } : {}),
   };
   const branding = db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID);
   // the template's own design override, if its manager picked one at publish
@@ -34150,7 +34154,8 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
   /* the parties' names too (bug 1): the other company's from the form, ours from Settings › Company; each answer says
      where it came from — the asker's request when the draft was made from one, else the form */
   const fromWho = clean(b.fromRequestBy).slice(0, 80);
-  if (tplFormFromRecord(c, { ours: clean(b.party) || clean(tplOrgValues().company_name), from: fromWho ? 'request:' + fromWho : 'form' }).length) c.redlineText = templateFormDocHtml(c.templateForm);
+  const orgV = tplOrgValues();
+  if (tplFormFromRecord(c, { ours: clean(b.party) || clean(orgV.company_name), ourAddress: clean(orgV.address), ourReg: clean(orgV.registration_number), from: fromWho ? 'request:' + fromWho : 'form', category: t.category }).length) c.redlineText = templateFormDocHtml(c.templateForm);
   c._seq = nextSeq();
   txn(() => {
     upsertContract(c, 1);

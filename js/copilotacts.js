@@ -1806,7 +1806,7 @@ async function caDraftReply(prompt, cid){
     return (e && e.needsKey) ? { why: 'nokey' } : { why: 'failed', msg: (e && e.message) || '' };
   }
 }
-Object.assign(window, { CA_VAGUE_RE, caDraftReply, caAiFirst, caActRead, CA_WH_Q, CA_WH_WORKLISTS, caAnswerIds, CA_ANSWER_IDS_MAX, DRAFT_WALL_PANEL, draftWallAdmins, draftWallAsked, draftWallSay, draftWallWhen, draftWallWhyHtml, draftWallActHtml, draftWallSend, draftWallToast });
+Object.assign(window, { caGoWhere, caGoOnlyPopped, CA_VAGUE_RE, caDraftReply, caAiFirst, caActRead, CA_WH_Q, CA_WH_WORKLISTS, caAnswerIds, CA_ANSWER_IDS_MAX, DRAFT_WALL_PANEL, draftWallAdmins, draftWallAsked, draftWallSay, draftWallWhen, draftWallWhyHtml, draftWallActHtml, draftWallSend, draftWallToast });
 Object.assign(window, { caRefFix, CA_REF_RE, caRefLinkPaint, caRefOpen, CA_MENU, CA_MENU_INBOUND, CA_MENU_THEIR_FILE, CA_FILE_OUT, CA_FILE_KEEP, CA_MENU_NOT, caReadMenu, caMenuRows, caMenuCardHtml, caMenuPress, CA_DOORS, CA_DOOR_NOT, caReadDoor, caRoomSign, CA_DOOR_GO, CA_DOOR_SHUT, CA_DOOR_NEEDS, caDoorCardHtml, caDoorPress });
 Object.assign(window, { CA_SUMMARY_RE, CA_WRITE_MAIL_RE, caFindPersonNamed, caSummaryText, caSummaryOpen, caScreenSent, caPassSend, caPeopleFor, caPersonRowHtml, caScreenCardHtml });
 Object.assign(window, { CA_PICK_MAX, CA_NOTE_MAX, CA_SEND_RE, caPeople, caContracts, caOpenContract, caTokenAt, caMatches, caPopHtml, caPopClose, caPopRead, caChoose,
@@ -3965,9 +3965,25 @@ function caGo(a){
     caGoRepaint(); return true;
   }
   const go = CA_GO[a.place]; if (typeof go !== 'function') return false;
+  const was = caGoWhere();
   try { go(c, a); } catch (e){ if (typeof toast === 'function') toast((e && e.message) || String(e), 'err'); return false; }
+  /* A POP-UP OVER THE PAGE IS NO MOVE (user testing, 3 Dec 2026, #21: "Opening Upload still closes the Jambo chat"): a
+     door that only opened a pop-up where you are (the upload card, a sheet) keeps his conversation open behind it */
+  if (caGoOnlyPopped(was)) return true;
   caGoRepaint();
   return true;
+}
+/* where the reader stands before a door runs: the page, and whether a pop-up is already up */
+function caGoWhere(){
+  const v = (typeof state !== 'undefined' && state) ? String(state.view || '') : '';
+  const root = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('modal-root') : null;
+  return { view: v, pop: !!(root && root.querySelector('.modal-in:not([data-dlg-page])')) };
+}
+/* the door stayed on the same page and opened a pop-up (never a page: a [data-dlg-page] is a move) */
+function caGoOnlyPopped(was){
+  if (!was || was.pop) return false;
+  const now = caGoWhere();
+  return now.view === was.view && now.pop;
 }
 /* the right-hand panel on one tab: opened there, never closed by the ask
    (openPanel closes a panel pressed open on the same tab) */
@@ -4002,9 +4018,10 @@ function caPlaceRows(q){
 function caPlaceRun(k){
   const word = _caT('ca_w_' + k);
   /* a pressed row names the page: it goes there, even where the screen in
-     front could show the same contracts ("negotiations" on Explorer) — said
-     as "/" says it (caHereRead leaves a "/" word to the page) */
-  if (typeof state !== 'undefined' && state && state.view === 'dashboard' && typeof intelAsk === 'function') return intelAsk(caHereRead(word) ? '/' + caSlashWord(k) : word);
+     front could show the same contracts ("negotiations" on Explorer) */
+  /* A PAGE NAME CHOSEN IN A SEARCH GOES TO THE PAGE, NEVER INTO JAMBO'S CHAT (user testing, 3 Dec 2026, #18: "a page
+     name typed in page search is sometimes sent to Jambo as a chat message"): on the Board this row was handed to
+     Home's Jambo as "/word", which wrote a turn into his conversation; it now moves through the one mover anywhere */
   const a = caReadPlace(word); if (!a) return false;
   if (caIsCardWord(a.place)){ caUseBump(a.place); return caHandHome(word, a); }
   return caGo(a);

@@ -42325,3 +42325,7 @@ survey): ask AT THE START (not just before the merge, not both); a SHORT REPORT 
 found, fixed, and anything not built as agreed); a finding only the owner can decide MAKES THE MERGE WAIT. Fixes are made
 as part of the build (the Deep Check rounds' "find only" exception does not apply to this check). Under "auto pilot" the
 deep check before the push was already required (30 Nov 2026), so there it always runs and the question is not asked.
+## THE SEND SCREEN, THE DETAILS TAB, THE SHELL — THE GAPS CLOSED, PART 1 (3 Dec 2026; f1417)
+The owner asked what had been cut short, then: "Leave out section 4. Fix the rest and merge to main." Part 1 is everything that needs no drawing; the visible items (one-click fixes, grouped blanks, the request form's questions, Builder blanks by section, the request on History, while Jambo thinks) wait for the owner's picks on the six-parts drawing.
+Found on the way: Who pays whom has one meaning ('customer' = we pay), but "which party is us" stored the OTHER side's role under it, so every payment term on such a contract read back to front. Two Share doors read two different flags; a Jambo door that only opened a pop-up shut his chat; the Board's search row wrote "/word" into the conversation.
+Not done, said plainly: Create draft "jumps" not reproduced; MK-441's stored route needs a hand fix; the Warehousing Logistics template is live data.

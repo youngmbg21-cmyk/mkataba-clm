@@ -1552,3 +1552,7 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE TEMPLATES PAGE, THE BUILDER, AND NEW STANDARDS — FROM NOTHING, THE CHOICE (3 Dec 2026)
 - test/f1416-from-nothing-writes-the-whole-contract.test.js: request pill first under the tabs; one Whole/Clause choice and one button; the panel's words follow the choice; Our standards list each topic once (red at the parent). test/f376 re-pointed: the reading itself names a topic once.
+
+## THE SEND SCREEN, THE DETAILS TAB, THE SHELL — THE GAPS CLOSED, PART 1 (3 Dec 2026)
+- test/f1417-the-gaps-closed.test.js: copy-link gate; re-read with the rule off; blanks by template kind and our address/number; "which party is us" the right way round; signer default never the viewer; one person one row; page name → page; pop-up keeps the chat; both Share doors one answer; no stray **.
+- Re-pointed: f1397 (#13 side), f1403, f1404, f1413, f1364 (grey Share pressable), f737 (caPlaceRun never intelAsk).
