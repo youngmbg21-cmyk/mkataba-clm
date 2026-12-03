@@ -141,7 +141,7 @@ const check = (name, pass, detail) => {
     await toExplorer();
     if (await has('igDayHtml')){
       await page.evaluate(() => { igSetView(0); rebuildIntelGraph(); renderIntelDock(); });
-      const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
+      const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [role="tab"][data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
       check('2a "Your day" is the first tab on Explorer\'s panel, before the Overview', tabs[0] === 'day' && tabs[1] === 'copilot', JSON.stringify(tabs));
       await page.click('#ig-dock [data-pd-tab="day"]'); await until(() => !!document.getElementById('ig-day'));
       /* RE-POINTED 16 Nov 2026 (the new look is the only look, #762; THE FIVE PARTS, owner 15 Nov 2026 "Build as drawn"): Your

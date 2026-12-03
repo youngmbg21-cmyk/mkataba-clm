@@ -716,12 +716,9 @@ function pdFillShowsRetired(){
    grid's row, its box in the hand — answered where it is asked */
 function pdFillOpen(id, opts){
   const o = opts || {};
-  /* A NEW AGREEMENT IS READ FIRST (owner, 1 Dec 2026, "never skip a process"): the one Fill in door waits for the read,
-     said where the reader looks, and lands them on the read (its Dossier, standing at Read) */
-  { const c0 = (typeof getContract === 'function' && getContract(id)) || null;
-    if (c0 && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c0)){
-      if (typeof toast === 'function') toast(_pdT('pd2_fill_unread'), 'warn');
-      return false; } }
+  /* FILL COMES BEFORE THE READ (owner, 2 Dec 2026: Arrive → Fill → Read; reverses 1 Dec "the Fill in door waits for the
+     read"): the door opens while Jambo reads — every new draft lands in Fill in (fresh-eyes check, 3 Dec 2026: a paper
+     with no blanks but owed details landed nowhere, refused here mid-read) */
   /* WHO SIGNS HAS ONE DOOR, the signing route's window (owner, 28 Nov 2026: "isnt their signer on the side panel?"): the
      form keeps no signers, so a door asking for them opens the route */
   if (String(o.key || '') === 'signers' && typeof window.openSignerPlanEditor === 'function'){
@@ -4859,7 +4856,12 @@ function dossierBlanks(c){
 /* WHAT JAMBO READ: the arrival reading's own facts, each said only where it ran */
 function dossierRead(c){
   const t = (c && c.triage) || null;
-  const read = !!(t && t.at) && ((typeof triageReadAnything !== 'function') || !!triageReadAnything(c));
+  /* READ IS ONE MEANING (3 Dec 2026, found by read-once-verify): the arrival reading with a step that answered, OR the
+     clause read — contractReadDone's rule, the one Share, the read gate and the stage line ask. The card asked only the
+     first, so a read whose arrival steps came back empty but whose clause read landed still said "not read", with no
+     Read again */
+  const bdRead = !!(c && c.breakdown && c.breakdown.ok && Array.isArray(c.breakdown.points));
+  const read = (!!(t && t.at) && ((typeof triageReadAnything !== 'function') || !!triageReadAnything(c))) || bdRead;
   let stale = false; try { stale = read && typeof triageReadingStale === 'function' && ['brief', 'playbook', 'oblig'].some(k => triageReadingStale(c, k)); } catch (_){ stale = false; }
   const bd = (c && ((c._brief && c._brief.data) || (c._briefLite && c._briefLite.data))) || null;
   const brief = String((bd && bd.overview) || '').trim();
@@ -4872,7 +4874,7 @@ function dossierRead(c){
   let found = []; try { found = (typeof triageHeldObligations === 'function') ? (triageHeldObligations(c) || []) : []; } catch (_){ found = []; }
   let tally = null; try { tally = (found.length && typeof obReviewTally === 'function') ? obReviewTally(c, found) : null; } catch (_){ tally = null; }
   const recorded = (Array.isArray(c.obligations) ? c.obligations : []).filter(Boolean).length;
-  return { read, stale, at: read ? t.at : null, brief, risks, mayScan, std: (std && std.total) ? std : null,
+  return { read, stale, at: read ? ((t && t.at) || (c.breakdown && c.breakdown.at) || null) : null, brief, risks, mayScan, std: (std && std.total) ? std : null,
     obl: (found.length || recorded) ? { found: found.length, recorded, left: tally ? tally.left : 0 } : null,
     blanks: dossierBlanks(c) };
 }
@@ -5928,6 +5930,10 @@ function pd2FormOwedRows(){
   const fm = document.querySelector('[data-pd-mid^="form:"] #pd-og.is-form'); if (!fm) return [];
   return [...fm.querySelectorAll('tr[data-pd2-owed]')].filter(r => !r.classList.contains('is-saved') && !pd2FormRowHas(r));
 }
+/* the rows ONE SENTENCE can fill: the signers' one row (owner, 2 Dec 2026: no box, its one door openSignerPlanEditor) is
+   owed and named, but has no box to put an answer in — asking Jambo for a name there read one nobody could keep
+   (fresh-eyes check, 3 Dec 2026) */
+function pd2FormAskRows(){ return pd2FormOwedRows().filter(r => !r.classList.contains('is-signer')); }
 function pd2FormRowHas(r){
   if (r.getAttribute('data-pd-og-kind') === 'signer'){ const n = r.querySelector('[data-pd-og-sg="tname"]'); return !!(n && String(n.value || '').trim()); }
   return pdFormBoxHas(r);
@@ -5955,14 +5961,14 @@ function pd2FormFaceHtml(c, D){
 function pd2FormAskPh(){ const inp = document.getElementById('igd-input'); if (inp && typeof window.igAskPlaceholder === 'function') try { inp.placeholder = igAskPlaceholder(); } catch (_){} }
 /* the box at the panel's foot takes the sentence while the form is up and may be answered (igAskPlaceholder, intelAsk) */
 function pd2FormAskTakes(){
-  return !!(pd2On() && typeof pdFormMidUp === 'function' && pdFormMidUp() && ((typeof canEdit !== 'function') || canEdit()) && pd2FormOwedRows().length);
+  return !!(pd2On() && typeof pdFormMidUp === 'function' && pdFormMidUp() && ((typeof canEdit !== 'function') || canEdit()) && pd2FormAskRows().length);
 }
 /* the owed rows asked of Jambo's one fill route (POST /api/ai/fill), with the person's sentence as what was SAID; each
    answer put only into a row that is still owed (the route and this both drop a key not asked) */
 async function pd2FormAsk(q){
   const c = pdContract(); const text = String(q || '').trim(); if (!c || !text) return false;
   const id = String(c.id);
-  const rows = pd2FormOwedRows();
+  const rows = pd2FormAskRows();
   const blanks = [];
   rows.forEach(r => {
     const k = r.getAttribute('data-pd-og-row'), l = pd2FormRowLabel(r);
@@ -6137,16 +6143,14 @@ function pdOgSaveIn(scope, c){
    fact the record holds (the start, the end, the term, the days) is filled from it, the record from it the other way,
    and the wording filled once (tplFormFromRecord / tplRecordFromForm, js/templateform.js) */
 function pdTplSync(c){
-  if (!c || !c.templateForm || typeof tplFormFromRecord !== 'function') return 0;
+  if (!c || !c.templateForm || typeof window.tplFormSyncRecord !== 'function') return 0;
   const ours = String(c.party || (typeof FIRST_PARTY === 'string' ? FIRST_PARTY : '') || '').trim();
   /* the template's kind, for an older contract whose form does not carry it: the library's own entry */
   let category = String(c.templateForm.category || '');
   if (!category && typeof tplLibPublished === 'function') try { const t = tplLibPublished().find(x => x && String(x.id) === String(c.templateForm.templateId || c.libraryTemplateId || '')); category = t ? String(t.category || '') : ''; } catch (_){ category = ''; }
   const org = (typeof window !== 'undefined' && window.ORG_BRANDING) || {};
-  const a = tplFormFromRecord(c, { ours, ourAddress: String(org.address || '').trim(), ourReg: String(org.registrationNumber || '').trim(), from: 'form', category }), b = (typeof tplRecordFromForm === 'function') ? tplRecordFromForm(c) : [];
-  if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_){ /* a frozen form keeps its wording */ }
-  if ((a.length || b.length) && typeof persist === 'function') persist(c);
-  return a.length + b.length;
+  /* the desk names whose company we are; the writer beside the form fills and saves (js/templateform.js) */
+  return window.tplFormSyncRecord(c, { ours, ourAddress: String(org.address || '').trim(), ourReg: String(org.registrationNumber || '').trim(), category });
 }
 /* the grid is up for this contract: its Dossier is the tab, beside its paper, no face over it */
 function pdOgShows(c){
@@ -8705,17 +8709,9 @@ function pd2WhoIsUsHtml(c){
 function pd2WhoIsUsSet(id, i){
   const c = (typeof getContract === 'function') ? getContract(id) : null; if (!c) return false;
   if (typeof mayActOn === 'function' && !mayActOn(c)){ if (typeof toast === 'function') toast(_pdT('viewer_reads_only'), 'warn'); return false; }
-  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ P = []; }
-  const us = P[Number(i)]; if (!us) return false;
-  const them = P.filter((p, j) => j !== Number(i));
-  c.party = us.name;
-  if (!String(c.counterparty || '').trim() || String(c.counterparty).trim().toLowerCase() === us.name.toLowerCase()) c.counterparty = them[0] ? them[0].name : c.counterparty;
-  const side = them.length && typeof sideOfTheirRole === 'function' ? sideOfTheirRole(them[0].role) : '';
-  c.metadata = c.metadata || {}; c.metadata.confidence = c.metadata.confidence || {};
-  if (side){ c.metadata.category = side; c.metadata.confidence.category = 'high'; }
-  c.lastAction = (typeof todayStr === 'function') ? todayStr() : c.lastAction;
-  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (we are the ${side})` : ''}`);
-  if (typeof persist === 'function') persist(c);
+  /* the record is written by its writer beside the reading (js/templateform.js whoIsUsSet): the desk reads, it does not write */
+  const w = typeof window.whoIsUsSet === 'function' ? window.whoIsUsSet(c, i) : null; if (!w) return false;
+  const us = { name: w.name }, side = w.side;
   if (typeof toast === 'function') toast(_pdT(side ? 'pd2_us_done_side' : 'pd2_us_done', { name: us.name }), 'ok');
   try { if (typeof pdGlanceRepaint === 'function') pdGlanceRepaint(); } catch (_){ /* redrawn on the next paint */ }
   try { if (typeof renderIntelDock === 'function') renderIntelDock(); } catch (_){ /* redrawn on the next paint */ }
@@ -8989,8 +8985,14 @@ function pd2RoadCardHtml(c, D, R){
 }
 /* Jambo not yet read: the notes are not counted yet, so the read's own door stays at the foot (the card's own foot) */
 function pd2RoadReadHtml(c, D){
-  const RR = D.read || {}; if (RR.read) return '';
-  const E = _pdE;
+  const RR = D.read || {}, E = _pdE;
+  /* ONCE READ, THE READ LINE STAYS WITH ITS READ AGAIN (3 Dec 2026, found by read-once-verify 1d): the road face dropped
+     its whole foot once Jambo had read, so a paper read clean — the face it then wears — offered no Read again nor "with
+     a plan" (owner, 1–2 Dec 2026: once read, a press reads it all afresh). The same line the other faces draw */
+  if (RR.read){
+    const again = pd2ReadAgainHtml(c, RR);
+    return `<div class="pd2-card-foot"><p class="pd2-read">${E(_pdT(pd2ReadSayKey(c, RR)))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd2-wk-open>${E(_pdT('pd2_wk_watch'))}</button>${again ? '<span class="pd2-card-sep" aria-hidden="true">|</span>' + again : ''}</p></div>`;
+  }
   return `<div class="pd2-card-foot"><p class="pd2-read">${E(_pdT('pd2_read_not'))}</p><p class="pd2-card-links"><button type="button" class="ui-link" data-pd-ds-read>${E(_pdT('pd2_card_read_it'))}</button><span class="pd2-card-sep" aria-hidden="true">|</span><button type="button" class="ui-link" data-pd2-wk-open>${E(_pdT('pd2_wk_watch'))}</button></p></div>`;
 }
 /* THE STAGE LINE, LABELLED (Jambo's panels, round 3b; owner, 15 Nov 2026: "Build as drawn"): the six stages as
@@ -9560,7 +9562,9 @@ const PD2_NOTE_GAP = 12, PD2_SHEET_LEFT = 40, PD2_NOTES_MIN = 220, PD2_NOTES_MAX
 function pd2Notes(c){
   const E = _pdE, out = [];
   let blanks = []; try { blanks = (typeof contractBlanks === 'function') ? contractBlanks(c) : []; } catch (_){ blanks = []; }
-  const sealed = pd2Sealed(c);
+  /* once anyone has signed the wording is frozen (negoWordingFrozen): the space is a fact, no Fill link is drawn — the
+     Clauses tab's card already said so; this note drew a live link negoFillsSet then refused (fresh-eyes check, 3 Dec 2026) */
+  const sealed = pd2Sealed(c) || !!(typeof negoWordingFrozen === 'function' && negoWordingFrozen(c));
   blanks.filter(b => b && !String(b.value || '').trim()).forEach(b => out.push({ tone: sealed ? 'fact' : 'owe', k: _pdT('pd2_n_blank', { label: b.label || b.key }), w: _pdT(sealed ? 'pd2_n_blank_signed_w' : 'pd2_n_blank_w'),
     acts: sealed ? '' : `<button type="button" class="ui-link" data-pd2-go="fill" data-pd2-key="${E(b.key)}">${E(_pdT('pd2_fill'))}</button>`,
     at: { sel: `[data-upblank="${CSS.escape(b.key)}"], [data-field-key="${CSS.escape(b.key)}"], [data-field="${CSS.escape(b.key)}"], [data-sync="${CSS.escape(b.key)}"]` } }));

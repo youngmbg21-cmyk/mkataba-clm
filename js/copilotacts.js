@@ -625,8 +625,10 @@ const CA_DRAFT_OPTS = 3;
    Oct 2026: "NDA with Volvo Cars for a pilot"): it opens on one agreement's
    name — a or an, new, mutual, one-way … allowed before it, never "the" (that
    is a question about one already here) — and names who it is with; a
-   question (a "?" or a question word first) is never a draft. */
-const CA_DRAFT_BARE = /^\s*(?!(?:the|this|that|these|those|our|their|my|its|den|det|dessa|vårt|vår|våra|deras|mitt|min)\s)(?:(?:an?|new|ett|en|nytt?)\s+)?(?:[\p{L}-]+\s+){0,2}?(?:agreement|contract|nda|non-?disclosure agreement|lease|licen[cs]e|mou|sow|statement of work|addendum|amendment|avtal|kontrakt|sekretessavtal|hyresavtal|licensavtal|tillägg)(?=[\s.,!:]|$)/iu;
+   question (a "?" or a question word first) is never a draft. Up to FOUR words may describe it (3 Dec 2026, found by
+   one-door-verify: "Two-year raw material supply agreement with Nandi Dairy, …" — the drafting sentence the one-press
+   form is built on — has four, and the old two made it no draft at all). */
+const CA_DRAFT_BARE = /^\s*(?!(?:the|this|that|these|those|our|their|my|its|den|det|dessa|vårt|vår|våra|deras|mitt|min)\s)(?:(?:an?|new|ett|en|nytt?)\s+)?(?:[\p{L}-]+\s+){0,4}?(?:agreement|contract|nda|non-?disclosure agreement|lease|licen[cs]e|mou|sow|statement of work|addendum|amendment|avtal|kontrakt|sekretessavtal|hyresavtal|licensavtal|tillägg)(?=[\s.,!:]|$)/iu;
 const CA_DRAFT_ASKING = /\?|^\s*(?:what|which|who|whom|whose|how|when|where|why|show|list|find|open|are|is|do|does|can|vad|vilka|vilket|vilken|vem|hur|när|var|varför|visa|lista|hitta|öppna|finns)(?=[\s.,!:]|$)/i;
 /* "start negotiating the milk contract", "start signing MK-B2": an act on a contract that exists, never new paper */
 /* …and an amendment is made TO a contract that exists (its own Amend door), never new paper (stage 3d) */
@@ -1489,7 +1491,8 @@ function caChipShut(c, k){
   if (CA_ACT_CHIPS.includes(k) && typeof window.mayActOn === 'function' && !window.mayActOn(c)) return true;
   /* a new agreement not read yet: every chip that acts steps aside until the read is done (owner, 1 Dec 2026, "never skip
      a process") — the Dossier's one black button is the read */
-  if (CA_ACT_CHIPS.includes(k) && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return true;
+  /* …except Fill in and Who signs, which come BEFORE the read (owner, 2 Dec 2026: Arrive → Fill → Read) */
+  if (CA_ACT_CHIPS.includes(k) && k !== 'fill' && k !== 'signer' && typeof window.contractReadOwed === 'function' && window.contractReadOwed(c)) return true;
   if (k === 'redline' || k === 'answer') return typeof negoMayStart === 'function' && !negoMayStart(c).ok;
   /* NO BUTTON THAT TAKES YOU NOWHERE (owner, 15 Oct 2026): nothing is left to
      sign on an executed or expired agreement; an amendment asks its own one
@@ -2142,7 +2145,9 @@ function jamboSayGo(q){
     if (typeof toast === 'function') toast(_caT('say_viewer') + (W ? ' ' + W.body : ''), 'warn', W ? { action: { label: W.ask, onClick(){ draftWallSend(); } } } : undefined);
     return true;
   }
-  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return say('say_signed', { ref: typeof caRef === 'function' ? caRef(c) : c.id });
+  /* signed by everyone: an amendment; signed by one side (or handed over) only: an admin starts the signing again — the
+     Amend door is shut until it is executed, so it is not offered then (fresh-eyes check, 3 Dec 2026) */
+  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return say(typeof negoExecuted === 'function' && !negoExecuted(c) ? 'say_signed_part' : 'say_signed', { ref: typeof caRef === 'function' ? caRef(c) : c.id });
   if (typeof negoMayStart === 'function' && !negoMayStart(c).ok){ if (typeof toast === 'function') toast(negoMayStartLine(c), 'warn'); return true; }
   if (typeof openRedlineWorkbench !== 'function') return false;
   if (s.many){ openRedlineWorkbench(c.id, { from: 'say', land: { say: s.q, whole: true } }); return true; }

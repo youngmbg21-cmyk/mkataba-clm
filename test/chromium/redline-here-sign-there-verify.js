@@ -148,11 +148,15 @@ const AGREED = [
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not
        appear until the contract is read … add a plan if you want or not then it reads"): nothing is read on arrival, so
        the working file lands beside its paper with the Plan tab up, the plan offered; the wait asks for that, bounded */
-    await page.waitForFunction(() => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]'), null, { timeout: 10000 }).catch(() => {});
+    /* RE-POINTED 3 Dec 2026 (owner, 2 Dec 2026, MAP-HISTORY "THE SEND SCREEN — REQUEST TO CONTRACT, STEP 2 ROUND A",
+       answer 5: "Jambo reads every contract by himself on arrival … the plan becomes an extra"; READ_ON_ARRIVAL,
+       pd2PlanFirst false): the working file no longer opens on its Plan tab — it lands on the Dossier beside its
+       paper, the Plan tab drawn nowhere first; it is still marked for its one read (readFirst). */
+    await page.waitForFunction(() => typeof pdTab === 'function' && pdTab() === 'copilot', null, { timeout: 10000 }).catch(() => {});
     const made = await page.evaluate(() => { const c = getContract(state.activeId);
-      return c ? { id: c.id, route: c.signRoute || '', no: c.contractNo || '', view: state.view, tab: pdTab(), plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]'), unread: !!c.readFirst && !c.triage } : null; });
-    check('1c it opens a working file with a working reference and no contract number yet, its Plan tab beside it',
-      made && /^RL-\d{3}$/.test(made.id) && made.route === 'outside' && !made.no && made.view === 'dashboard' && made.tab === 'plan' && made.plan && made.unread, JSON.stringify(made));
+      return c ? { id: c.id, route: c.signRoute || '', no: c.contractNo || '', view: state.view, tab: pdTab(), plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]'), unread: !!c.readFirst } : null; });   /* re-pointed 3 Dec 2026: marked for its one read, which now really starts on arrival (the upload no longer says read:false) — so it may already be reading */
+    check('1c it opens a working file with a working reference and no contract number yet, the Dossier beside it (no Plan first)',
+      made && /^RL-\d{3}$/.test(made.id) && made.route === 'outside' && !made.no && made.view === 'dashboard' && made.tab === 'copilot' && !made.plan && made.unread, JSON.stringify(made));
     const RL = made && made.id;
 
     /* ===== 2. IT LIVES ON NEGOTIATIONS ===== */

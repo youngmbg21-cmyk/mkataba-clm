@@ -65,9 +65,10 @@ describe('f1413 4 what is supplied, and the panel beside Fill in', () => {
 describe('f1413 5 6 7', () => {
   test('5 born in the currency said, on both creation paths and the server', () => {
     const WZ = R('js/wizard.js');
-    assert.match(WZ, /contractCurrencyNext\(sentCur\);\n\s*try\{ await fn\(\); \}/);
-    assert.match(WZ, /\{ const cur=contractCurrencyTake\(\); if\(cur\)\{ c\.metadata=c\.metadata\|\|\{\}; c\.metadata\.currency=cur;/);
-    assert.match(R('js/views/templatelib.js'), /currency: \(typeof window\.contractCurrencyTake === 'function' && window\.contractCurrencyTake\(\)\) \|\| '',/);
+    /* RE-POINTED 3 Dec 2026 (fresh-eyes check): the said amount rides with its currency; a moved value is not dressed in it */
+    assert.match(WZ, /contractCurrencyNext\(sentCur, saidAmt\);\n\s*try\{ await fn\(\); \}/);
+    assert.match(WZ, /\{ const cur=contractCurrencyTake\(c\.value\); if\(cur\)\{ c\.metadata=c\.metadata\|\|\{\}; c\.metadata\.currency=cur;/);
+    assert.match(R('js/views/templatelib.js'), /currency: \(typeof window\.contractCurrencyTake === 'function' && window\.contractCurrencyTake\(essentials\.value\)\) \|\| '',/);
     assert.match(R('server/server.js'), /if \(\/\^\[A-Z\]\{3\}\$\/\.test\(String\(b\.currency \|\| ''\)\)\) put\('currency', String\(b\.currency\)\);/);
   });
   test('6 never the request\'s words', () => { assert.doesNotMatch(R('js/views/newstandard.js'), /description: String\(st\.said/); });

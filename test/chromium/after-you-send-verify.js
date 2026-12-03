@@ -23,7 +23,12 @@ let fails = 0;
 const check = (name, ok, more) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${more ? ' — ' + (typeof more === 'string' ? more : JSON.stringify(more)) : ''}`); if (!ok) fails++; };
 const until = async (page, fn, arg, ms = 12000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; } };
 const filled = (id, extra) => Object.assign(fixtureContract(id, 'Cold Chain Haulage', 'Juno Logistics', 'proc', 2000000, 'Draft'), {
-  template: 'RM', fields: { value: '2000000', effDate: '2026-12-01', material: 'pasteurised milk' }, effective: '2026-12-01', effectiveDate: '2026-12-01', expiry: '2027-11-30',
+  /* FIXTURE RE-STATED 3 Dec 2026 (the owner's fix brief of 2 Dec 2026, #2: a template's example figure is a hint on a
+     DRAFT, never a term — keepEg in js/views/contract.js): the RM paper's three numbers (volume, payDays, inspectDays)
+     used to be drawn from their examples, so "filled in" needed only three answers; now they are open spaces, Fill was
+     owed ("Fill in 3 details before you send"), the first send was held and no waiting card could stand. They are
+     answered here, as a person filling the paper would, with the same figures it drew before. */
+  template: 'RM', fields: { value: '2000000', effDate: '2026-12-01', material: 'pasteurised milk', volume: '5000', payDays: '30', inspectDays: '3' }, effective: '2026-12-01', effectiveDate: '2026-12-01', expiry: '2027-11-30',
   signerPlan: [{ id: 'sg1', party: 'internal', name: 'Admin', email: 'admin@example.co.ke', order: 1 }, { id: 'sg2', party: 'counterparty', name: 'Wanjiru Otieno', email: 'wanjiru@juno.co.ke', order: 2 }] }, extra || {});
 /* two fixes of ours on two clauses, through the one funnel */
 const FILE_TWO = async id => { const c = getContract(id); if (window.ensureFull) await ensureFull(c); if (window.ensureSharesCached) await ensureSharesCached(c);
@@ -70,7 +75,11 @@ const SEND_NOW = () => { const b = [...document.querySelectorAll('button')].find
       n1 === 2 && up && /round 1 · clean copy/.test(S.what) && /Your 2 fixes stay in your history/.test(S.what) && /A clean copy, your fixes folded in/.test(S.goes), { n1, S });
     await page.screenshot({ path: path.join(OUT, 'send-clean.png') });
     const sent = up && await page.evaluate(SEND_NOW);
-    const went = sent && await until(page, async () => { try { const r = await api('contracts/MK-AS1/shares'); return (r.shares || []).length > 0; } catch (_) { return false; } }, null, 12000);
+    /* A WAIT ASKS FOR THE STATE (3 Dec 2026, red once on a run green twice before: the link was in the list but History's
+       line, written once the send reached them (handOver), not yet): the send is done when its History line stands */
+    const went = sent && await until(page, async () => { try { const r = await api('contracts/MK-AS1/shares'); const c = getContract('MK-AS1');
+      return (r.shares || []).length > 0 && (c.audit || []).some(a => /Clean copy for the first send/.test(String(a.detail || ''))); } catch (_) { return false; } }, null, 12000)
+      || (sent && await until(page, async () => { try { const r = await api('contracts/MK-AS1/shares'); return (r.shares || []).length > 0; } catch (_) { return false; } }, null, 2000));
     const A = went ? await page.evaluate(async () => {
       const c = getContract('MK-AS1'); const sh = await api('contracts/MK-AS1/shares'); const tok = ((sh.shares || [])[0] || {}).token;
       const t = tok ? await fetch('/api/shares/' + tok).then(x => x.json()) : {}; const pc = ((t.payload || t).contract) || {};

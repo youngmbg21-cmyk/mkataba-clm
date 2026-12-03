@@ -42,7 +42,12 @@ const check = (name, pass, detail) => {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail != null ? ' — ' + detail : ''}`);
   if (!pass) failures++;
 };
-const SAY = "Two-year supply agreement with Nandi Dairy, 45-day payment, 90 days' notice";
+/* FIXTURE RE-POINTED 3 Dec 2026 (#1209, user testing 2 Dec 2026: "It chose Pallet Pool Rental, which only matched the
+   words year and our" — caDraftScore counts each word once, a word in the paper's NAME double, and how people speak of
+   any deal is never a reason): "supply" alone now ties three of our papers by name (Raw Material Supply, Packaging
+   Supply, Retail Listing & Supply), a close call that picks nothing by the owner's "Pick it when clear"; the sentence
+   names the paper it means, so one is clearly the closest */
+const SAY = "Two-year raw material supply agreement with Nandi Dairy, 45-day payment, 90 days' notice";
 
 (async () => {
   try { fs.mkdirSync(OUT, { recursive: true }); } catch (_) {}
@@ -148,11 +153,14 @@ const SAY = "Two-year supply agreement with Nandi Dairy, 45-day payment, 90 days
     /* RE-POINTED 28 Nov 2026 ("Jambo reads a contract once", owner's yes to the drawing, 27 Nov 2026): a new contract opens
        clean on its Plan tab — nothing read yet, the plan offered (pdLandOnDossier → 'plan', pd2PlanBeforeHtml) — beside
        the paper, not on the conversation */
-    const land = await until(() => !document.getElementById('na-root') && window.intel && intel.paper && document.querySelector('#ig-dock [data-pd2-plan]')
-      ? { view: state.view, face: window.hbS && hbS().face, tab: window.pdTab && pdTab(), talk: !!document.querySelector('#ig-dock [data-jb-turns]'),
-        before: !!document.querySelector('#ig-dock .pd2-plan.is-before[data-pd2-plan="none"]') } : null, null, 15000);
-    check('5 Create lands in the Workspace on its Plan tab beside the paper, nothing read yet, not on the conversation',
-      !!land && land.face === 'paper' && land.tab === 'plan' && land.before && !land.talk, JSON.stringify(land));
+    /* RE-POINTED 3 Dec 2026, two rulings of 2 Dec 2026: A NEW DRAFT OPENS STRAIGHT IN FILL IN (Round I, roomHomeLand →
+       roomArrivesInFill → pdFillGo; reverses 20 Oct's "lands on its Dossier, not on Fill in") and JAMBO READS IT BY
+       HIMSELF AS IT ARRIVES (owner's decision 5, READ_ON_ARRIVAL; the plan an extra, so no Plan tab first): Create lands
+       on the paper with Fill in open on it, never on the Plan tab nor the conversation */
+    const land = await until(() => !document.getElementById('na-root') && window.intel && intel.paper && typeof pd2FillOn === 'function' && pd2FillOn(intel.paper.id)
+      ? { view: state.view, face: window.hbS && hbS().face, tab: window.pdTab && pdTab(), talk: !!document.querySelector('#ig-dock [data-jb-turns]'), fill: true } : null, null, 15000);
+    check('5 Create lands in the Workspace with Fill in open on its paper, never the Plan tab, not on the conversation',
+      !!land && land.face === 'paper' && land.fill && land.tab !== 'plan' && !land.talk, JSON.stringify(land));
     await still(); await page.screenshot({ path: path.join(OUT, '05-landed.png') });
 
     /* 8 their paper, read from the words: the sheet opens on Their paper, says who sent it, and the file is filed under that name */

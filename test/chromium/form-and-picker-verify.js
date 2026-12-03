@@ -88,6 +88,13 @@ const MEASURE = () => {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const h = await startHati();
+  /* FIXTURE, 3 Dec 2026 (JAMBO READS IT BY HIMSELF AS IT ARRIVES, owner's decision 5, 2 Dec 2026: READ_ON_ARRIVAL):
+     step 3's Create now starts the one read (readOnce → stkRun → POST /api/ai/breakdown). The shared stand-in answers a
+     tool it does not know with {} — no regions — and the route then says, honestly, 502 "Jambo could not split this
+     wording into clauses this time" (ASKED ONCE MORE, NEVER FAKED), which the browser logs as a failed resource. This
+     world answers break_down as the provider would — one section, one clause — so "no page errors" still asks what it
+     always asked: nothing in the app failed. Every other tool falls through to the stand-in's own answers. */
+  h.ai.answerWith(tool => tool === 'break_down' ? { regions: [{ name: 'The whole agreement', status: 'fine', items: [{ ref: '1' }] }], points: [] } : null);
   await seedWorkspace(h);
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
@@ -95,6 +102,8 @@ const MEASURE = () => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|404/i.test(m.text())) errors.push(m.text().slice(0, 140)); });
+  /* a server error names its request, so a red "no page errors" says which call failed */
+  page.on('response', r => { if (r.status() >= 500) errors.push(r.status() + ' ' + r.request().method() + ' ' + r.url().replace(h.base, '')); });
 
   try {
     await page.goto(h.base + '/', { waitUntil: 'networkidle' });

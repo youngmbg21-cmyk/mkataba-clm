@@ -1,3 +1,7 @@
+/* RE-POINTED 3 Dec 2026 (owner, user testing round 5: RL-001, picked "Show on paper"; uploadBlanksShowOnly, #1191): an
+   answer the record ALREADY keeps for their paper's space is painted over it on our screen (data-upshown) — shown, never
+   asked, never a box, never written into the wording. 1b/2a/4b/9/9i now read the paper's own characters under a shown
+   answer and count only marks that ASK; 1d and 9i prove the shown answer is the kept one and nothing else. */
 /* RE-POINTED 26 Nov 2026 (f1246, #1035 — the owner: "For counter party contracts or 3rd party contracts, they should be
    filled in using their tools"): EVERY UPLOAD IS THEIR PAPER, so the form and the marks this file was built to prove stand
    down on every upload, whoever signs it. The machinery stays (a ruling can be lifted) and f342 keeps proving it reads and
@@ -129,7 +133,16 @@ const SEEN = () => {
   const canvas = document.getElementById('ig-canvas');
   const host = document.getElementById('pd-og');
   const wording = canvas ? canvas.querySelector('[data-upwording]') : null;
-  const marks = canvas ? [...canvas.querySelectorAll('span.up-blank')] : [];
+  /* RE-POINTED 3 Dec 2026 (owner, user testing round 5, RL-001, picked "Show on paper"; uploadBlanksShowOnly, #1191): an
+     answer the record already KEEPS for their paper's space is painted over it on OUR screen — span.up-blank[data-upshown],
+     never data-upblank (the press that starts Fill in), never a box. So a mark that ASKS is data-upblank; a mark that only
+     SHOWS a kept answer is counted apart, and the paper's own words are read with each shown answer put back to the
+     characters it covers (data-upraw) */
+  const marks = canvas ? [...canvas.querySelectorAll('span.up-blank:not([data-upshown])')] : [];
+  const shown = canvas ? [...canvas.querySelectorAll('span.up-blank[data-upshown]')] : [];
+  const rawOf = el => { if (!el) return ''; const k = el.cloneNode(true);
+    k.querySelectorAll('[data-upshown]').forEach(m => { m.textContent = m.getAttribute('data-upraw') || ''; });
+    return k.textContent || ''; };
   const boxes = host ? [...host.querySelectorAll('[data-blankf]')] : [];
   /* RE-POINTED 17 Oct 2026 (round 8, "Owed first"): the questions' host is laid flat in Fill in's worklist, so the face is what is drawn */
   /* RE-POINTED 23 Oct 2026 (Spine): Needs you takes no box (its rows stand under their stages); the panel is measured by the Fill in stage's line */
@@ -156,9 +169,15 @@ const SEEN = () => {
     /* RE-POINTED 26 Nov 2026 (f1246): the wording's own words as painted, and the file's own fields — what their paper
        carries, unmarked */
     wordingText: wording ? (wording.textContent || '') : '',
+    /* the paper's own characters under any kept answer shown over them (RE-POINTED 3 Dec 2026, #1191) */
+    rawText: wording ? rawOf(wording) : '',
+    shownKeys: shown.map(m => m.getAttribute('data-upshown')),
+    shownText: shown.map(m => (m.textContent || '').trim()),
+    shownRaw: shown.map(m => m.getAttribute('data-upraw') || ''),
+    shownInWording: shown.every(m => !!(wording && wording.contains(m))),
     /* the paper's words wherever they are drawn: a redlined upload is drawn as the negotiation's paper, with no
        [data-upwording] wrapper */
-    canvasText: canvas ? (canvas.textContent || '') : '',
+    canvasText: canvas ? rawOf(canvas) : '',
     wfields: wording ? wording.querySelectorAll('span.hati-wfield').length : 0,
     wfDrawn: wording ? [...wording.querySelectorAll('span.hati-wfield')].filter(m => { const r = m.getBoundingClientRect(); return r.width > 1 && r.height > 1; }).length : 0,
     wfMarked: wording ? wording.querySelectorAll('span.hati-wfield.up-blank, span.hati-wfield[data-upblank], span.hati-wfield.is-filled').length : 0,
@@ -260,13 +279,23 @@ const CONTRACT = (id, over) => Object.assign({
     const s = await page.evaluate(SEEN);
     check('1a the received document draws its wording in a named container',
       s.canvas && s.wording, s.canvas ? (s.wording ? 'yes' : 'no [data-upwording]') : 'no canvas');
-    /* GATE: what the old build marked is really on the page, or "nothing marked" is true of a page with no wording */
-    const placeholders = !!s.wording && (s.wordingText.match(/Insert Company Name/g) || []).length === 2
-      && /effective_date/.test(s.wordingText) && /Delivery address/.test(s.wordingText);
+    /* GATE: what the old build marked is really on the page, or "nothing marked" is true of a page with no wording.
+       RE-POINTED 3 Dec 2026 (#1191, "Show on paper"): read under any kept answer shown over a space (rawText); the spaces
+       with no answer kept stand exactly as written */
+    const placeholders = !!s.wording && (s.rawText.match(/\[Insert Company Name\]/g) || []).length === 2
+      && /\{\{effective_date\}\}/.test(s.wordingText) && /\[Registered Address\]/.test(s.wordingText)
+      && /Delivery address: _+/.test(s.wordingText);
     check('1b GATE — the placeholders stand on the page as the drafter wrote them', placeholders,
-      s.wordingText.slice(0, 160));
+      s.rawText.slice(0, 160));
     check('1c THEIR PAPER: none of them is marked as a blank for us', placeholders && s.markKeys.length === 0,
       s.markKeys.length + ' marks: ' + s.markKeys.join(', '));
+    /* the owner's "Show on paper" (user testing round 5, 2 Dec 2026): the one answer kept before the ruling is SHOWN over
+       its two spaces, inside the wording, asking nothing; the spaces with no answer kept are left alone */
+    check('1d the answer kept before the ruling is shown over its spaces, and only there — never a press, never a box',
+      placeholders && s.shownKeys.length === 2 && s.shownKeys.every(k => k === 'up_insert_company_name')
+      && s.shownText.every(t => t === 'Highland Corporate Ltd') && s.shownRaw.every(r => r === '[Insert Company Name]')
+      && s.shownInWording && s.boxKeys.length === 0,
+      JSON.stringify({ keys: s.shownKeys, text: s.shownText, raw: s.shownRaw, boxes: s.boxKeys.length }));
     check('1e GATE — the canvas really carries something an unscoped walk would take',
       s.outsideRules > 0, s.outsideRules + ' candidates outside the agreement');
     check('1e2 and nothing outside the agreement is marked either',
@@ -278,10 +307,12 @@ const CONTRACT = (id, over) => Object.assign({
       return { theirs: typeof uploadBlanksTheirs === 'function' ? uploadBlanksTheirs(c) : null,
         live: typeof uploadBlanksLive === 'function' ? uploadBlanksLive(c) : null,
         none: typeof contractBlanksNone === 'function' ? contractBlanksNone(c) : null,
-        open: typeof contractBlanksOpen === 'function' ? contractBlanksOpen(c).length : null }; });
+        open: typeof contractBlanksOpen === 'function' ? contractBlanksOpen(c).length : null,
+        showOnly: typeof uploadBlanksShowOnly === 'function' ? uploadBlanksShowOnly(c) : null }; });
     check('2a the reading stands down too: nothing read, nothing painted, and the reason is "theirs"',
       placeholders && rd.theirs === true && rd.live === false && rd.none === 'theirs' && rd.open === 0
-      && s.seq.length === 0 && s.markKeys.length === 0, JSON.stringify(rd) + ' · seq ' + s.seq.length);
+      /* RE-POINTED 3 Dec 2026 (#1191): the walk is read only to SHOW the kept answer (uploadBlanksShowOnly), never to ask */
+      && rd.showOnly === true && s.markKeys.length === 0, JSON.stringify(rd) + ' · seq ' + s.seq.length);
 
     /* ============ 3. THE FORM IN THE MIDDLE ASKS NO BLANK OF THEIR PAPER ============ */
     check('3a the panel is DRAWN on a received document', s.panel && s.panelW > 2,
@@ -311,7 +342,8 @@ const CONTRACT = (id, over) => Object.assign({
       if (owed) ['pdMidClose', 'pdFormClose'].forEach(f => { if (typeof window[f] === 'function') try { window[f](); } catch (_){} });
       const c2 = getContract(id);
       return { want: owed ? 'form' : want, owed, upRows, said, boxes: document.querySelectorAll('#ig-canvas [data-pd2-bl]').length,
-        head: !!document.getElementById('pd2-fill-head'), marks: document.querySelectorAll('#ig-canvas span.up-blank').length,
+        /* RE-POINTED 3 Dec 2026 (#1191): a mark that ASKS (data-upblank); a kept answer shown is not one */
+        head: !!document.getElementById('pd2-fill-head'), marks: document.querySelectorAll('#ig-canvas span.up-blank:not([data-upshown])').length,
         same: JSON.stringify([c2.redlineText, c2.fields || {}, c2.fills || null]) === before };
     }, up.id);
     check('4a the Dossier\'s Fill in door says it is their paper, where the reader looks',
@@ -388,7 +420,7 @@ const CONTRACT = (id, over) => Object.assign({
        its placeholders, or "nothing is drawn" passes on a page that draws nothing. */
     await openRoom(page, up.id);
     const m9 = await page.evaluate(SEEN);
-    const drew9 = !!m9.wording && /Insert Company Name/.test(m9.wordingText);
+    const drew9 = !!m9.wording && /\[Insert Company Name\]/.test(m9.rawText);
     const inkOf = () => page.evaluate(() => {
       const w = document.querySelector('#ig-canvas [data-upwording]');
       const el = w && w.querySelector('h1,h4,p');
@@ -496,9 +528,13 @@ const CONTRACT = (id, over) => Object.assign({
     check('9h back on HaTi\'s own signing it is still their paper: no box returns',
       back9 && b9.wording && b9.boxKeys.length === 0 && !b9.blankRows,
       (toOurs ? 'pressed' : 'no link back') + ' · route ' + route2 + ' · ' + b9.boxKeys.length + ' boxes');
-    check('9i and no mark returns, and the kept answer is never printed on their paper',
-      back9 && b9.wording && b9.copy === 'work' && b9.markKeys.length === 0 && !/Highland Corporate Ltd/.test(b9.wordingText),
-      (b9.markText.join(' | ') || 'no marks') + ' · the paper is the ' + b9.copy + ' copy');
+    /* RE-POINTED 3 Dec 2026 (owner's "Show on paper", #1191; reverses "the kept answer is never printed"): the kept answer
+       is shown over its spaces on OUR screen only — never a mark that asks, never written into the wording that travels */
+    check('9i and no mark returns, and the kept answer is only shown on our screen, never written into their wording',
+      back9 && b9.wording && b9.copy === 'work' && b9.markKeys.length === 0
+      && b9.shownKeys.length === 2 && b9.shownText.every(t => t === 'Highland Corporate Ltd')
+      && !/Highland Corporate Ltd/.test(b9.rawText) && !/Highland Corporate Ltd/.test(b9.stored),
+      (b9.markText.join(' | ') || 'no marks') + ' · shown ' + (b9.shownText.join(' | ') || 'none') + ' · the paper is the ' + b9.copy + ' copy');
     const tile2 = await tileHead();
     const chip2 = await page.evaluate(() => {
       const t = [...document.querySelectorAll('#kt-triage .kt-tri-tile')]

@@ -843,7 +843,7 @@ const nsnBody = st => (st.nb || []).map(l => ({ id: l.id, note: l.mode === 'note
    own "Start from a request" pill (the same picker, na-fr-*), drawn only while requests wait and only for who may draft */
 function nsReqLineHtml(st) {
   const r = st.req && typeof intakeById === 'function' ? intakeById(st.req) : null;
-  if (r) return `<div class="na-fromreq-row nss-req"><span class="na-fromreq-pill is-on">${typeof NA_INBOX_SVG === 'string' ? NA_INBOX_SVG : ''}<span>${nsEsc(i18t('nsl_req_on', { title: r.title || r.id }))}</span><button type="button" class="nss-req-x" data-nss-req-x aria-label="${nsEsc(i18t('nsl_req_off'))}" title="${nsEsc(i18t('nsl_req_off'))}">×</button></span></div>`;
+  if (r) return `<div class="na-fromreq-row nss-req"><span class="na-fromreq-pill is-on">${typeof NA_INBOX_SVG === 'string' ? NA_INBOX_SVG : ''}<span>${nsEsc(i18t('nsl_req_on', { title: r.title || r.id }))}</span><button type="button" class="nss-req-x" data-nss-req-x aria-label="${nsEsc(i18t('nsl_req_off'))}" title="${nsEsc(i18t('nsl_req_off'))}">${typeof icon === 'function' ? icon('x', 'w-4 h-4') : ''}</button></span></div>`;
   const L = typeof intakeDraftable === 'function' ? intakeDraftable() : [];
   if (!L.length) return '';
   return `<div class="na-fromreq-row nss-req"><button type="button" id="nss-req-btn" class="na-fromreq-pill" aria-haspopup="dialog" aria-expanded="false">${typeof NA_INBOX_SVG === 'string' ? NA_INBOX_SVG : ''}<span>${nsEsc(i18t('na_from_req_start'))}</span><span class="na-fromreq-n">${L.length}</span>${typeof NA_CARET_SVG === 'string' ? NA_CARET_SVG : ''}</button></div>`;

@@ -22,11 +22,11 @@ const T = require('../js/templateform.js');
 
 describe('f1403 2 the server: no send before the read', () => {
   let ai, h, W;
-  const WORDS = '<p>1. Supply. The Supplier supplies cartons.</p><p>2. Price. The Buyer pays SEK 100 per carton within 30 days of invoice.</p><p>3. Law. Swedish law governs this agreement.</p>';
+  const WORDS = '<p>1. Supply. The Supplier supplies cartons.</p><p>2. Price. The Buyer pays SEK 100 per carton within 30 days of invoice.</p><p>3. Law. Swedish law governs this agreement.</p><p>4. Term. This agreement runs for two years from signing and renews for one year at a time.</p>';
   const tool = input => [{ type: 'tool_use', id: 'tu', name: 'break_down', input }];
   const readOk = () => tool({ head: 'h', sub: 's', regions: [{ name: 'All', clauses: '1-3', status: 'fine' }], points: [] });
   const put = async (k) => { const r = await W.admin.raw('/api/contracts/' + k.id, { method: 'PUT', body: { contract: k, baseVersion: k._v || 0 } }); assert.equal(r.status, 200, r.text.slice(0, 200)); k._v = r.json.version || ((k._v || 0) + 1); return r; };
-  const share = id => W.admin.raw('/api/shares', { method: 'POST', body: { payload: { contract: { id } }, purpose: 'negotiate', recipient: 'them@example.com' } });
+  const share = id => W.admin.raw('/api/shares', { method: 'POST', body: { payload: { kind: 'hati-share', contract: { id } }, purpose: 'negotiate', recipient: 'them@example.com' } });
   let k;
   before(async () => {
     ai = await startScriptedAi(); h = await startHati({ ANTHROPIC_BASE_URL: ai.base, HATI_READ_GATE: 'on' }); W = await seedWorkspace(h, { approvalRules: [] });
@@ -43,6 +43,13 @@ describe('f1403 2 the server: no send before the read', () => {
   });
   test('while Jambo can read, nobody sends anyway', async () => {
     assert.equal((await W.admin.raw('/api/contracts/MK-RG1/read-skip', { method: 'POST', body: { reason: 'urgent' } })).status, 409);
+  });
+  test('a paper too short to read may go with a reason (fresh-eyes check, 3 Dec 2026)', async () => {
+    const t = JSON.parse(JSON.stringify(FIXTURES[0]));
+    Object.assign(t, { id: 'MK-RG9', status: 'Draft', redlineText: '<p>1. Pay on time.</p>', format: 'rich', hash: null, signatures: [], signedAt: null, execution: null });
+    await put(t);
+    assert.equal((await W.admin.raw('/api/contracts/MK-RG9/read-skip', { method: 'POST', body: { reason: 'one line only' } })).status, 200);
+    assert.equal((await W.admin.json('/api/contracts/MK-RG9/read-state')).state, 'skipped');
   });
   test('a read of the contract stamps it; the link goes', async () => {
     ai.reset(); ai.script(readOk());

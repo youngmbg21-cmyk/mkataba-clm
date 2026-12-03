@@ -113,7 +113,11 @@ const signedOf = (cp, signer) => [
           const hash = playbookHashOf(playbookText(c));
           c.playbook = { label: 'Default', wordingHash: hash, verdicts: [] };
           c.obligationsReadHash = playbookHashOf(obligationsText(c)); c.signCheck = { at: new Date().toISOString(), wordingHash: hash };
+          /* RE-POINTED 3 Dec 2026 (the handover is a send: Jambo reads it first, brief 2 Dec 2026, bug 2): Jambo's one read
+             is staged as done, as the brief, the playbook and the check above are (contractReadDone) */
+          c.breakdown = { ok: true, at: new Date().toISOString(), points: [], regions: [] };
           persist(c); await flushSaves();
+          if (window.readGateForget) readGateForget(c.id);
           if (state.view !== 'workspace') openWorkspace(c.id, { room: true });
           renderWorkspace();
           await new Promise(r => setTimeout(r, 300));

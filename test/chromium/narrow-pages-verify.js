@@ -65,7 +65,10 @@ const isoIn = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d
   const rDecl = await ask(admin, 'Admin: a request I declined');
   await admin.json('/api/intake/' + rHeld, { method: 'PATCH', body: { status: 'open', assignee: ADMIN_ID } });
   await admin.json('/api/intake/' + rOver, { method: 'PATCH', body: { status: 'open', promisedAt: '2020-01-01' } });
-  await admin.json('/api/intake/' + rDecl, { method: 'PATCH', body: { status: 'declined', note: 'Not needed after all.' } });
+  /* RE-POINTED 3 Dec 2026: nobody hands back their own request (owner, 2 Dec 2026, item 18 — the server refuses it), so
+     the admin's request is handed to a colleague, and the colleague declines it; it still sits in the admin's own list */
+  await admin.json('/api/intake/' + rDecl, { method: 'PATCH', body: { status: 'open', assignee: W.users.unrestricted.id } });
+  await W.unrestricted.json('/api/intake/' + rDecl, { method: 'PATCH', body: { status: 'declined', note: 'Not needed after all.' } });
 
   const browser = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const errors = [];

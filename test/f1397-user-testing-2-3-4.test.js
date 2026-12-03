@@ -183,17 +183,23 @@ describe('f1397 #13 which party is us', () => {
   test('the press writes our company, the other side and who pays whom; a Viewer is refused; nothing writes on drawing', () => {
     const fn = name => { const i = PD.indexOf('function ' + name + '('); return PD.slice(i, PD.indexOf('\n}\n', i) + 2); };
     const c = { id: 'MK-514', counterparty: '', metadata: {} }, said = [];
-    const set = new Function('getContract', 'mayActOn', 'paperPartiesOf', 'sideOfTheirRole', 'todayStr', 'logAudit', 'persist', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',
-      fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')(() => c, () => true, () => [{ name: 'GULIZ LLC', role: 'Buyer' }, { name: 'SAINT-GOBAIN AS', role: 'Supplier' }],
-      r => /supplier/i.test(r) ? 'customer' : /buyer/i.test(r) ? 'supplier' : '', () => 'today', (x, a, d) => said.push(d), () => said.push('saved'), () => {}, k => k, () => {}, () => {});
+    /* the record is written by ONE writer beside the form's record writer (js/templateform.js whoIsUsSet, fresh-eyes check 3 Dec 2026; not on the
+       payment-terms reading, which writes nothing, f267):
+       the desk's press asks the seat, then hands the write to it */
+    const TFS = R('js/templateform.js'), wi = TFS.indexOf('function whoIsUsSet('), writerSrc = TFS.slice(wi, TFS.indexOf('\n}\n', wi) + 2);
+    const writer = (parties, side, log, save) => new Function('paperPartiesOf', 'sideOfTheirRole', 'todayStr', 'logAudit', 'persist', writerSrc + '\nreturn whoIsUsSet;')(parties, side, () => 'today', log, save);
+    const set = new Function('window', 'getContract', 'mayActOn', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',
+      fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')({ whoIsUsSet: writer(() => [{ name: 'GULIZ LLC', role: 'Buyer' }, { name: 'SAINT-GOBAIN AS', role: 'Supplier' }],
+      r => /supplier/i.test(r) ? 'customer' : /buyer/i.test(r) ? 'supplier' : '', (x, a, d) => said.push(d), () => said.push('saved')) }, () => c, () => true, () => {}, k => k, () => {}, () => {});
     assert.equal(set('MK-514', 0), true);
     assert.deepEqual({ party: c.party, cp: c.counterparty, cat: c.metadata.category }, { party: 'GULIZ LLC', cp: 'SAINT-GOBAIN AS', cat: 'customer' });
     assert.ok(said.includes('saved') && said.some(x => /GULIZ LLC/.test(String(x))), 'saved, with a trail line');
     const v = { id: 'MK-9', metadata: {} };
-    const viewer = new Function('getContract', 'mayActOn', 'paperPartiesOf', 'sideOfTheirRole', 'todayStr', 'logAudit', 'persist', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',
-      fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')(() => v, () => false, () => [{ name: 'A', role: '' }, { name: 'B', role: '' }], () => '', () => '', () => {}, () => {}, () => {}, k => k, () => {}, () => {});
+    const viewer = new Function('window', 'getContract', 'mayActOn', 'toast', '_pdT', 'pdGlanceRepaint', 'renderIntelDock',
+      fn('pd2WhoIsUsSet') + '\nreturn pd2WhoIsUsSet;')({ whoIsUsSet: writer(() => [{ name: 'A', role: '' }, { name: 'B', role: '' }], () => '', () => {}, () => {}) }, () => v, () => false, () => {}, k => k, () => {}, () => {});
     assert.equal(viewer('MK-9', 0), false); assert.equal(v.party, undefined);
     assert.doesNotMatch(fn('pd2WhoIsUsHtml'), /persist\(|logAudit\(/, 'drawing writes nothing');
+    assert.doesNotMatch(fn('pd2WhoIsUsSet'), /persist\(|logAudit\(/, 'the desk hands the write to its writer');
   });
   test('asked before the first read and where the read had no side', () => {
     assert.match(PD, /\$\{E\(T\('pd2_ro_before_s'\)\)\}<\/p>\$\{pd2WhoIsUsHtml\(c\)\}/);

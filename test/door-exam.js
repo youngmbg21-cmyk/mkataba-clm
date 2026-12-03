@@ -61,6 +61,7 @@ const PLACE = [
   ['week', 'my week', { page: 'calendar' }],
   ['profile', 'my profile', { page: 'settings', settings: { tab: 'you' } }],
   ['company', 'company settings', { page: 'settings', settings: { tab: 'company' } }],
+  ['people', 'people & roles', { page: 'settings', settings: { page: 'team' } }],
   ['access', 'access review', { page: 'settings', settings: { page: 'sheet' } }],
   ['keeping', 'retention', { page: 'settings', settings: { page: 'streams' } }],
   ['privstreams', 'private streams', { page: 'settings', settings: { page: 'streams' } }],

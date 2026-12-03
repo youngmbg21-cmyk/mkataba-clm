@@ -189,9 +189,19 @@ function mDetBoxHtml(c, x, bmap){
   const type=b.type==='date'?'date':(b.type==='number'?'number':'text');
   return `<input type="${type}" data-blankf="${mEsc(b.key)}" value="${mEsc(b.value==null?'':b.value)}" placeholder="${mEsc(b.ph||'')}" style="${IN}">`;
 }
+/* the paper's blanks that wait for the negotiation: one quiet line, no button (the computer's pd2_dx_after · pd2_dx_after_w) */
+function mDetWaitHtml(waits){
+  return waits?`<div class="m-card" data-m-det-wait style="margin:0 var(--s-3) var(--s-3);padding:var(--s-3) var(--s-4)">
+      <div style="font-weight:var(--w-strong)">${mEsc(i18tn('pd2_dx_after',waits,{n:waits}))}</div>
+      <div class="m-note" style="margin-top:4px">${mEsc(i18t('pd2_dx_after_w'))}</div></div>`:'';
+}
 function mDetHtml(c){
   const R=mDetRead(c), d=R.d, waits=R.waits;
   const may=(typeof canEdit!=='function'||canEdit())&&!mLocked(c);
+  /* ONLY THE PAPER'S BLANKS OWED, WHILE A CHANGE IS OPEN, IS THE WAIT LINE (fresh-eyes check, 3 Dec 2026): mDetRead takes
+     them out, so nothing was left and the page said "Jambo has nothing to suggest" (a Viewer too) — the computer's
+     pd2DetailsHtml says "N to fill in · after the negotiation", and so does the phone, for every seat (no button on it) */
+  if(d&&d.live&&!d.all&&waits) return `<div class="m-scroll" id="m-det">${mDetWaitHtml(waits).replace('margin:0 var(--s-3) var(--s-3)','margin:var(--s-3)')}</div>`;
   /* a Viewer is told the true reason, not "nothing to suggest" (Round C) */
   if(d&&d.live&&d.all&&typeof window.mayActOn==='function'&&!window.mayActOn(c)) return `<div class="m-scroll"><div class="m-card" style="margin:var(--s-3);padding:var(--s-4)"><div class="m-note">${mEsc(i18t('viewer_reads_only'))}</div></div></div>`;
   if(!d||!d.live||!d.all||!may) return `<div class="m-scroll"><div class="m-card" style="margin:var(--s-3);padding:var(--s-4)"><div class="m-note">${mEsc(i18t(d&&d.all&&!d.left?'det_all_filled':'det_jambo_none'))}</div></div></div>`;
@@ -201,9 +211,7 @@ function mDetHtml(c){
   const done=d.all-d.left, pct=Math.round(done*100/d.all);
   const owesFill=!!(c.templateForm&&typeof tplFormPending==='function'&&tplFormPending(c));
   /* the one quiet line, no button (the computer's pd2_dx_after · pd2_dx_after_w) */
-  const wait=waits?`<div class="m-card" data-m-det-wait style="margin:0 var(--s-3) var(--s-3);padding:var(--s-3) var(--s-4)">
-      <div style="font-weight:var(--w-strong)">${mEsc(i18tn('pd2_dx_after',waits,{n:waits}))}</div>
-      <div class="m-note" style="margin-top:4px">${mEsc(i18t('pd2_dx_after_w'))}</div></div>`:'';
+  const wait=mDetWaitHtml(waits);
   return `<div class="m-scroll" id="m-det">
     <div class="m-card" style="margin:var(--s-3);padding:var(--s-3) var(--s-4)">
       <div style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-weight:var(--w-strong)">${mEsc(i18t('det_head'))}</span>
@@ -1253,6 +1261,13 @@ async function mShareCreate(){
   }else if(window.linkRefusal){
     let no=null; try{ no=linkRefusal(c,{ purpose:s.share, email }); }catch(_){ no=null; }
     if(no){ s.shareErr=no.why; mRender(); return; }
+  }
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT, FROM THE PHONE TOO (fresh-eyes check, 3 Dec 2026): this sheet posts
+     /api/shares itself, so the server's read refusal came back as bare error text; the computer's doors ask the one
+     gate first (readGateAsk) — its sheet says why, with Read now. The address typed stays in the sheet's state. */
+  if(typeof window.readGateOn==='function' && window.readGateOn() && typeof window.readGateAsk==='function'){
+    let ok=false; try{ ok=await window.readGateAsk(c); }catch(_){ ok=false; }
+    if(!ok){ s.shareErr=''; mCloseSheet(); return; }
   }
   s.shareErr=''; mRender();
   try{

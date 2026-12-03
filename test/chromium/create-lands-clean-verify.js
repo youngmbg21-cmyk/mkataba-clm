@@ -68,13 +68,21 @@ const TONES = sels => {
    plan offered and nothing read yet ('plan' — the panel's Plan tab before the read, data-pd2-plan="none"); the Dossier
    ('cd') and his words ('jb') stay landings for a paper that was read */
 const PLAN_UP = () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]');
+/* RE-POINTED 3 Dec 2026, two rulings of 2 Dec 2026: A NEW DRAFT OPENS STRAIGHT IN FILL IN (Round I: "The draft opens
+   straight in Fill-in, showing only the missing blanks", for a template's draft alike; roomHomeLand → roomArrivesInFill →
+   pdFillGo, which fills ON THE PAPER — pd2FillOn) and JAMBO READS IT BY HIMSELF AS IT ARRIVES (owner's decision 5:
+   READ_ON_ARRIVAL; the plan an extra, so the Plan tab is no landing). The landing is Home's paper with Fill in open on
+   it ('fillp'); until the one Fill in door has the paper drawn, Home's paper stands with its Dossier ('cd') — the same
+   screen; the old form face ('fill'), the Plan tab ('plan') or any other page is a frame of another screen */
 const WATCH = () => { window._frames = []; let n = 0;
   const planUp = () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]');
-  const tick = () => { const s = document.getElementById('na-root') ? 'na' : document.getElementById('pd-fillface') ? 'fill' : document.getElementById('pd-glance') ? 'cd'
-      : (state.view === 'dashboard' && planUp()) ? 'plan'
+  const fillUp = () => state.view === 'dashboard' && typeof pd2FillOn === 'function' && window.intel && intel.paper && pd2FillOn(intel.paper.id) && !!document.getElementById('pd2-fill-head');
+  const tick = () => { const s = document.getElementById('na-root') ? 'na' : document.getElementById('pd-fillface') ? 'fill' : fillUp() ? 'fillp'
+      : (state.view === 'dashboard' && planUp()) ? 'plan' : document.getElementById('pd-glance') ? 'cd'
       : (state.view === 'dashboard' && document.querySelector('#ig-dock .pd-trail .pd-back') && document.querySelector('#ig-dock .jb-turn')) ? 'jb' : ('other:' + state.view);
-    window._frames.push(s); if (s !== 'cd' && s !== 'jb' && s !== 'plan' && n++ < 2000) requestAnimationFrame(tick); };
+    window._frames.push(s); if (s !== 'fillp' && n++ < 2000) requestAnimationFrame(tick); };
   requestAnimationFrame(tick); };
+const FILL_UP = () => state.view === 'dashboard' && typeof pd2FillOn === 'function' && window.intel && intel.paper && pd2FillOn(intel.paper.id) && !!document.getElementById('pd2-fill-head') && !document.getElementById('na-root');
 
 /* RE-POINTED 22 Oct 2026 (the first-timer rounds, round 4 "He speaks"): a new draft's panel turns to
    Jambo's first words once; the reader's own ‹ back (the trail's .pd-back) returns it to the Dossier */
@@ -139,12 +147,12 @@ const pastFirstWords = async page => {
       return { up: !!document.getElementById('na-root'), disabled: !!(b && b.disabled), ring: !!(b && b.querySelector('.ob-spin')) }; });
     check('3a while the server makes it, the page stays and the pressed button turns',
       busy.up && busy.disabled && busy.ring, JSON.stringify(busy));
-    const cd1 = await waitFor(page, () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]') && !document.getElementById('na-root'), 10000);
+    const cd1 = await waitFor(page, FILL_UP, 10000);
     await pause(200);
     let frames = await page.evaluate(() => window._frames || []);
-    const others1 = frames.filter(f => f !== 'na' && f !== 'plan');
-    check('3b New agreement hands straight over to Home\'s paper, Jambo\'s Plan tab beside it before anything is read, Fill in not opened — no frame of another screen',
-      cd1 && others1.length === 0 && frames.includes('na'), `${frames.length} frames · others ${JSON.stringify([...new Set(others1)])} · landed ${cd1}`);
+    const others1 = frames.filter(f => f !== 'na' && f !== 'cd' && f !== 'fillp');
+    check('3b New agreement hands straight over to Home\'s paper, Fill in open on it (never the Plan tab, never the form face) — no frame of another screen',
+      cd1 && others1.length === 0 && frames.includes('na') && frames[frames.length - 1] === 'fillp', `${frames.length} frames · others ${JSON.stringify([...new Set(others1)])} · landed ${cd1}`);
     await page.screenshot({ path: path.join(OUT, '02-complete.png') });
     await pastFirstWords(page);
 
@@ -193,12 +201,12 @@ const pastFirstWords = async page => {
     await page.fill('#wz-counterparty', 'Popup Test Ltd');
     await page.evaluate(WATCH);
     await page.click('#na-create');
-    const cd2 = await waitFor(page, () => typeof pdTab === 'function' && pdTab() === 'plan' && !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]') && !document.getElementById('na-root'), 10000);
+    const cd2 = await waitFor(page, FILL_UP, 10000);
     await pause(200);
     frames = await page.evaluate(() => window._frames || []);
-    const others2 = frames.filter(f => f !== 'na' && f !== 'plan');
+    const others2 = frames.filter(f => f !== 'na' && f !== 'cd' && f !== 'fillp');
     const left2 = await page.evaluate(() => { const c = getContract(intel.paper && intel.paper.id); return c ? detailsOf(c).left : -1; });
-    check('4a a HaTi template hands straight over too', cd2 && others2.length === 0,
+    check('4a a HaTi template hands straight over too, Fill in open on its paper', cd2 && others2.length === 0 && left2 > 0 && frames[frames.length - 1] === 'fillp',
       `${frames.length} frames · others ${JSON.stringify([...new Set(others2)])} · landed ${cd2} · details left ${left2}`);
 
     check('9 no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

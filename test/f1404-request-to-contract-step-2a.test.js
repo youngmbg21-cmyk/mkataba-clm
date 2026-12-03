@@ -46,7 +46,9 @@ describe('f1404 P1 party names fill a template\'s blanks', () => {
     assert.match(R('server/server.js'), /tplFormFromRecord\(c, \{ ours: clean\(b\.party\) \|\| clean\(orgV\.company_name\), ourAddress: clean\(orgV\.address\), ourReg: clean\(orgV\.registration_number\), from: fromWho \? 'request:' \+ fromWho : 'form', category: t\.category \}\)/);
     assert.match(R('js/views/templatelib.js'), /fromRequestBy: \(typeof window\.intakeHeldBy === 'function' && window\.intakeHeldBy\(\)\) \|\| '',/);
     const PD = R('js/paperdesk.js');
-    assert.match(PD, /const a = tplFormFromRecord\(c, \{ ours, ourAddress: [^}]*from: 'form', category \}\)/);
+    /* the write sits beside the form (tplFormSyncRecord), the desk passes our name, address, number and the kind (fresh-eyes check, 3 Dec 2026, f563) */
+    assert.match(R('js/templateform.js'), /const a = tplFormFromRecord\(c, \{ ours: String\(o\.ours \|\| ''\)\.trim\(\), ourAddress: [^}]*from: 'form', category: String\(o\.category \|\| ''\) \}\)/);
+    assert.match(PD, /return window\.tplFormSyncRecord\(c, \{ ours, ourAddress: [^}]*category \}\);/);
     assert.match(PD, /\+ \(from \? ' · ' \+ from : ''\)/);
     assert.match(PD, /\$\{pd2FilledFrom\(c, k\) \? ` title="/);
   });
@@ -68,7 +70,10 @@ describe('f1404 P3 Jambo reads by himself', () => {
   test('a new contract is read as it arrives; a lane\'s draft and an unticked upload are not', () => {
     const TR = R('js/triage.js');
     assert.match(TR, /const READ_ON_ARRIVAL = true;/);
-    assert.match(TR, /if \(READ_ON_ARRIVAL && !o\.elsewhere\)\{[\s\S]{0,200}window\.readOnce\(live\)/);
+    assert.match(TR, /if \(READ_ON_ARRIVAL && !o\.elsewhere\)\{[\s\S]{0,900}window\.readOnce\(live, \{ auto: !asked \}\)/);
+    /* a private stream's contract is never read unasked (fresh-eyes check, 3 Dec 2026), here and inside readOnce */
+    assert.match(TR, /if \(!asked && typeof jamboOnPress === 'function' && jamboOnPress\(c\)\) return false;/);
+    assert.match(R('js/views/breakdown.js'), /if \(o && o\.auto && typeof window\.jamboOnPress === 'function' && window\.jamboOnPress\(c\)\) return null;/);
     assert.ok(TR.indexOf('if (o.read === false) return false;') < TR.indexOf('if (READ_ON_ARRIVAL && !o.elsewhere)'));
   });
   test('a save starts one quiet timer; it reads only what changed, never for a Viewer, a signed paper or a read under way', () => {
@@ -76,7 +81,7 @@ describe('f1404 P3 Jambo reads by himself', () => {
     const RG = R('js/readgate.js');
     assert.match(RG, /const READ_AUTO_IDLE_MS = 60 \* 1000;/);
     const run = RG.slice(RG.indexOf('async function readAutoRun('), RG.indexOf('const READ_GATE_API'));
-    for (const re of [/mayActOn\(c\)\) return false;/, /pd2Sealed\(c\)\) return false;/, /readOnceBusy\(c\)\) return false;/, /st\.state !== 'stale'\) return false;/, /delta: true/])
+    for (const re of [/mayActOn\(c\)\) return false;/, /jamboOnPress\(c\)\) return false;/, /pd2Sealed\(c\)\) return false;/, /readOnceBusy\(c\)\) return false;/, /st\.state !== 'stale'\) return false;/, /delta: true/])
       assert.match(run, re);
   });
   test('Read again reads; with a plan opens the Plan tab; the Plan tab is never first', () => {

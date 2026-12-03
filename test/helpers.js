@@ -153,6 +153,10 @@ function startAiStub() {
               /* a yes-or-no question ("Does this contract mention a rebate?"): yes where the document carries its last word */
               ...(yesNo ? { yes: !!yesWord && txt.toLowerCase().includes(yesWord) } : {}) })) };
           })()
+        /* JAMBO READS ON ARRIVAL (owner, 2 Dec 2026): every new contract in a world is read by itself, so the read is
+           answered as a real one is shaped — no points, nothing found — never an empty object the route refuses as
+           "no structured result" (fresh-eyes check, 3 Dec 2026) */
+        : toolName === 'break_down' ? { head: 'Read', sub: 'Nothing to flag in this stubbed read.', regions: [], points: [] }
         : {};
       res.writeHead(200, { 'Content-Type': 'application/json' });
       const answer = () => res.end(JSON.stringify({

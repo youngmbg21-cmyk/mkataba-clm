@@ -94,11 +94,14 @@ const check = (name, pass, detail) => {
     const B = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('#hb-book .hb-stagerow')];
       return { labels: rows.map(r => (r.querySelector('.hb-sr-l') || {}).textContent), thenPress: rows[0] ? rows[0].querySelectorAll('button').length : -1,
-        todayPress: rows[1] ? rows[1].querySelectorAll('button').length : 0, brackets: [...document.querySelectorAll('#hb-book .hb-sk-then')].map(x => x.textContent),
+        todayPress: rows[1] ? rows[1].querySelectorAll('button').length : 0, brackets: [...document.querySelectorAll('#hb-book .hb-sk-then')].map(x => x.textContent), keys: document.querySelectorAll('#hb-book .hb-stagekey > button').length,
         note: (document.querySelector('#hb-book .hb-sk-note') || {}).textContent || '', then: hbThenWord(), month: hbThenWord(true) };
     });
+    /* RE-POINTED 3 Dec 2026 (THE BOOK'S NUMBERS — ONE DEFINITION EACH, owner 2 Dec 2026: "the bar Drafting · In review · Live ·
+       Ended adding up to the book", js/bookcount.js): the stage bar has FOUR parts now, so the key carries four "then"
+       numbers — one in brackets beside each of its stages, however many the book defines */
     check('3 the stage bar twice: six months ago above Today; the then bar presses nothing; the key says then in brackets',
-      JSON.stringify(B.labels) === JSON.stringify([B.then, 'Today']) && B.thenPress === 0 && B.todayPress > 0 && B.brackets.length === 3 && B.brackets.every(t => /^\(\d+\)$/.test(t)) && B.note === `${B.month} in brackets`, JSON.stringify(B));
+      JSON.stringify(B.labels) === JSON.stringify([B.then, 'Today']) && B.thenPress === 0 && B.todayPress > 0 && B.keys === 4 && B.brackets.length === B.keys && B.brackets.every(t => /^\(\d+\)$/.test(t)) && B.note === `${B.month} in brackets`, JSON.stringify(B));
     if (OUT) await page.screenshot({ path: path.join(OUT, 'then-and-now-1440x780.png') });
 
     /* ---- 4 the owner's three screens ---- */

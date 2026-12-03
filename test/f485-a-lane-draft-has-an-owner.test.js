@@ -223,11 +223,17 @@ describe('f485 (5) the SWEEP clears a request somebody already picked up', () =>
   const forYou = () => mail.sent.filter(m => /^(Drafted for you|Utkast åt dig):/.test(String(m.subject)));
 
   test('5a a holder who could hold the draft keeps the request and owns the draft; one who could not hands both to the lane\'s owner', async () => {
-    const a = (await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'Held NDA', need: 'nda', folder: FOLDER_B } })).request;
-    const b = (await W.unrestricted.json('/api/intake', { method: 'POST', body: { title: 'Mis-held NDA', need: 'nda', folder: FOLDER_B } })).request;
+    /* RE-POINTED 3 Dec 2026 (fresh-eyes check): asked by an admin, not by the lane's owner — the person who asked never
+       holds their own request, nor its lane's draft (srvLaneOwnerFor), so the lane's owner here is someone else */
+    const a = (await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Held NDA', need: 'nda', folder: FOLDER_B } })).request;
+    const b = (await W.admin.json('/api/intake', { method: 'POST', body: { title: 'Mis-held NDA', need: 'nda', folder: FOLDER_B } })).request;
     assert.equal(a.status, 'open', 'no lane yet');
     await W.admin.json('/api/intake/' + a.id, { method: 'PATCH', body: { status: 'open', assignee: W.users.novalues.id } });
-    await W.admin.json('/api/intake/' + b.id, { method: 'PATCH', body: { status: 'open', assignee: W.users.restricted.id } });
+    /* RE-POINTED 3 Dec 2026 (fresh-eyes check): a request is handed only to someone who can see its stream, so the
+       mis-held one is taken while Restricted Legal could see B, and then their access is narrowed back to A */
+    await W.admin.json('/api/settings', { method: 'PUT', body: { folderAccess: { [W.users.restricted.id]: [FOLDER_A, FOLDER_B] } } });
+    assert.equal((await W.admin.raw('/api/intake/' + b.id, { method: 'PATCH', body: { status: 'open', assignee: W.users.restricted.id } })).status, 200);
+    await W.admin.json('/api/settings', { method: 'PUT', body: { folderAccess: { [W.users.restricted.id]: [FOLDER_A] } } });
     mail.reset();
     await W.admin.json('/api/settings', { method: 'PUT', body: { approvalRules: [],
       intakeLanes: [{ id: 'l1', on: true, name: 'Routine NDA', template: 'ND', words: 'nda', knownOnly: false, ownerId: W.users.unrestricted.id }] } });

@@ -77,14 +77,22 @@ const check = (name, pass, detail) => {
     check('2. Stop ends Fill in and keeps nothing typed', !!g2 && now2 === was2 && now2 !== 'Nairobi', `before "${was2}" · after "${now2}"`);
 
     /* 3 */
-    await open(); await startFill(); await typeIn('Kept by Save');
+    /* RE-POINTED 3 Dec 2026 (MK-520, owner's report 2 Dec 2026: "a typed date saved as 202703-01-dd"; pd2FillSave reads a
+       date box as people write it and keeps what reads as no date OFF the record, said in a warning): the first box on
+       this paper is a date (effDate, 2 above), so Save is proved with a date written the way people write it, kept as
+       yyyy-mm-dd; a text box keeps its words */
+    await open(); await startFill();
+    const isDate3 = await page.evaluate(() => { const b = document.querySelector('#ig-canvas input[type=text][data-pd2-bl]'); return !!(b && b.classList.contains('is-date')); });
+    const typed3 = isDate3 ? '1 March 2027' : 'Kept by Save', want3 = isDate3 ? '2027-03-01' : 'Kept by Save';
+    const had3 = await page.evaluate(([id, w]) => JSON.stringify(getContract(id)).includes(w), [ID, want3]);
+    const k3 = await typeIn(typed3);
     await page.evaluate(() => { pdSetTab('doc'); renderIntelDock(); });
     const asked3 = await until(() => !!document.querySelector('#modal-root [data-pd2-fl-save]'));
     check('3a. another tab with something typed: the question', !!asked3);
     await page.click('#modal-root [data-pd2-fl-save]');
     const g3 = await until(id => !pd2FillOn(id) && !document.querySelector('#modal-root [data-pd2-fl-save]'), ID);
-    const v3 = await page.evaluate(id => JSON.stringify(getContract(id)).includes('Kept by Save') ? 'Kept by Save' : 'not on the record', ID);
-    check('3. Save keeps what was typed and ends Fill in', !!g3 && v3 === 'Kept by Save', v3);
+    const v3 = await page.evaluate(([id, w]) => JSON.stringify(getContract(id)).includes(w) ? w : 'not on the record', [ID, want3]);
+    check('3. Save keeps what was typed and ends Fill in', !!k3 && !had3 && !!g3 && v3 === want3, `typed "${typed3}" in ${k3} · ${v3}${had3 ? ' (already on the record before Save)' : ''}`);
 
     /* 4 */
     await open(); await startFill();

@@ -497,7 +497,7 @@ function createFromWizard(tid, vars, opts){
      (js/participants.js), which keeps the record's copy in step. */
   if(cpEmail){ if(window.contactSet) contactSet(c,{ main:true, email:cpEmail }); else c.counterpartyEmail=cpEmail; }
   applyTemplateValues(c, vars, values);
-  { const cur=contractCurrencyTake(); if(cur){ c.metadata=c.metadata||{}; c.metadata.currency=cur; c.metadata.confidence=c.metadata.confidence||{}; c.metadata.confidence.currency='high'; } }
+  { const cur=contractCurrencyTake(c.value); if(cur){ c.metadata=c.metadata||{}; c.metadata.currency=cur; c.metadata.confidence=c.metadata.confidence||{}; c.metadata.confidence.currency='high'; } }
   if(t.valueType==='none'){ c.value=0; c.valueType='none'; }
   c._loaded=true; c._light=false; c._v=0;
   if(window.contractOwnerStamp) contractOwnerStamp(c);
@@ -950,8 +950,12 @@ function naFromReqToggle(btn, opts){
 /* the currency the next contract made is born in ('' = the workspace's): set by the New agreement sheet around its
    Create, read once by the creation (createFromWizard here, tplLibCreate for a company template) */
 let _naBornCur='';
-function contractCurrencyNext(cur){ _naBornCur=/^[A-Z]{3}$/.test(String(cur||''))?String(cur):''; }
-function contractCurrencyTake(){ const c=_naBornCur; return c; }
+/* the currency the sentence said, WITH the amount it was said for (fresh-eyes check, 3 Dec 2026): the contract is born in
+   it only while its value is still that amount — a value cleared or typed again in the home currency is not dressed in
+   the sentence's currency */
+let _naBornAmt=null;
+function contractCurrencyNext(cur, amount){ _naBornCur=/^[A-Z]{3}$/.test(String(cur||''))?String(cur):''; _naBornAmt=_naBornCur&&amount!=null&&isFinite(Number(amount))?Number(amount):null; }
+function contractCurrencyTake(value){ if(!_naBornCur) return ''; if(_naBornAmt!=null && Number(String(value==null?'':value).replace(/[^\d.]/g,''))!==_naBornAmt) return ''; return _naBornCur; }
 function contractCurrencySaid(id, cur){
   const c=(typeof getContract==='function')?getContract(id):null; if(!c||!/^[A-Z]{3}$/.test(String(cur||''))) return false;
   c.metadata=c.metadata||{}; c.metadata.confidence=c.metadata.confidence||{};
@@ -1929,7 +1933,8 @@ function openNewAgreement(o){
     /* THE CONTRACT IS BORN IN THE CURRENCY SAID (user testing, 2 Dec 2026: "Fill-in shows SEK 3 500 000; the normal view
        shows KES"): handed to the creation itself, so the paper it opens on (straight in Fill in) is drawn in it; the
        stamp after stays as the net for a door that does not read it */
-    contractCurrencyNext(sentCur);
+    let saidAmt=null; try{ const f=(typeof draftWordsRead==='function'?draftWordsRead(asked):[]).find(x=>x.k==='value'); saidAmt=f&&f.put?Number(f.put.value):null; }catch(_){ saidAmt=null; }
+    contractCurrencyNext(sentCur, saidAmt);
     try{ await fn(); }catch(_){ /* the act says its own refusal */ }
     contractCurrencyNext('');
     naCurStamp(before);
@@ -1951,6 +1956,11 @@ function openNewAgreement(o){
      currency (contractCurrencySaid, below) */
   function naCurStamp(before){
     if(!sentCur||typeof state==='undefined'||!state||state.activeId===before) return;
+    /* ONLY WHILE THE AMOUNT IS STILL THE ONE SAID (fresh-eyes check, 3 Dec 2026): a value cleared or typed again in the
+       home currency before Create is not stamped with the sentence's currency */
+    let said=null; try{ const f=(typeof draftWordsRead==='function'?draftWordsRead(asked):[]).find(x=>x.k==='value'); said=f&&f.put?Number(f.put.value):null; }catch(_){ said=null; }
+    const made=(typeof getContract==='function')?getContract(state.activeId):null;
+    if(said!=null && made && Number(made.value)!==said) return;
     contractCurrencySaid(state.activeId, sentCur);
   }
   const createOurs=goCreate(()=>api.create());

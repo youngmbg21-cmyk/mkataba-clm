@@ -121,7 +121,10 @@ const lastUser = body => { const m = (body.messages || []).filter(x => x.role ==
     check('2b the last step shows Replay and Save, and Next is gone', !!end);
     const lit = await A.page.evaluate(() => { const bd = document.querySelector('.lsn .lsn-step[data-lsn-step="0"] .lsn-bd');
       return bd ? { has: bd.classList.contains('has-lit'), lit: [...bd.querySelectorAll('.is-lit')].map(x => x.getAttribute('data-lsn-k')) } : null; });
-    check('2c the highlight step lit "In review" on the drawing before it', !!lit && lit.has && JSON.stringify(lit.lit) === '["Under Review"]', JSON.stringify(lit));
+    /* RE-POINTED 3 Dec 2026 (owner, 2 Dec 2026, "THE BOOK'S NUMBERS — ONE DEFINITION EACH": the stages are the one count
+       of the book, Drafting · In review · Live · Ended, bookCountHere; the lesson's stage bars are keyed by its words
+       'drafting' · 'review' · 'live' · 'ended', no longer the status word "Under Review"): the one bar lit is In review's */
+    check('2c the highlight step lit "In review" on the drawing before it', !!lit && lit.has && JSON.stringify(lit.lit) === '["review"]', JSON.stringify(lit));
     await A.page.click('.lsn [data-lsn-act="save"]');
     const saved = await A.until(async n => { const r = await fetch('/api/me/items?kind=note'); const L = (await r.json()).items || []; return L.length === n + 1 ? L[0].title : null; }, notesBefore, 8000);
     check('2d Save adds one note to My notes', !!saved, saved);

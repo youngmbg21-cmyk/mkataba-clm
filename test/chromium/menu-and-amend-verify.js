@@ -98,8 +98,11 @@ const ok = (name, good, detail) => { good ? pass++ : fail++;
        panel"): the landing's own cards are not in the conversation view, so the count is of the cards the
        answer drew — none in the conversation — never the landing's less the conversation's */
     const up = await page.evaluate(n => { const m = intel.history[intel.history.length - 1] || {};
-      const talk = document.querySelector('#igd-feed.igd-talk');
-      return { cards: talk ? talk.querySelectorAll('[data-ca-menu]').length : Math.max(0, document.querySelectorAll('#igd-feed [data-ca-menu]').length - n), act: m.act ? { kind: m.act.kind, place: m.act.place } : null }; }, cards0);
+      /* RE-POINTED 3 Dec 2026 (#1214: the upload keeps Jambo's chat, so the earlier answers' Menu cards — "export",
+         "add a signed document" — stay in the conversation): the count is of the cards THIS answer drew, by the turn
+         each card carries (data-ca-card = its place in intel.history), never of the whole conversation */
+      const at = String(intel.history.length - 1);
+      return { cards: [...document.querySelectorAll('#igd-feed [data-ca-menu]')].filter(x => x.getAttribute('data-ca-card') === at).length, act: m.act ? { kind: m.act.kind, place: m.act.place } : null }; }, cards0);
     ok('2h typed beside the paper, "I want to upload a pdf" goes to the upload, no PDF card', up.cards === 0 && !!up.act && up.act.kind === 'go' && up.act.place === 'upload', JSON.stringify(up));
     /* RE-POINTED 18 Oct 2026 (LAND ON IT, the owner's rule): the upload lands on
        Jambo's drop area on the Contracts place, lit — the paper is left — so the

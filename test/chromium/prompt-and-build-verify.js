@@ -186,7 +186,17 @@ const RAIL = () => {
     /* RE-POINTED IN PLACE, 24 Sep 2026: the next EMPTY section is no longer
        section 3, because Payment terms now arrives written from the library.
        The claim was always "the next empty one" — asked of the paper. */
-    check('5c · the walk moves on to the next section still to write', !!nextOwed && new RegExp('^' + nextOwed.n + '\\. ' + nextOwed.head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(s.scope), { scope: s.scope, expected: nextOwed });
+    /* RE-POINTED 3 Dec 2026 (user testing, 2 Dec 2026, "Apply moves to the next section by itself. That makes Next
+       section skip one" — tbAccept: APPLY STAYS ON ITS SECTION): Apply keeps the section in hand, and the chip under
+       the receipt — "Next: N · head", the next section still to write (tbChipsRowHtml, data-tb-next) — is the one
+       way on. The claim is still "the walk reaches the next section still to write", now by that chip's press. */
+    const nextOwedRe = nextOwed ? new RegExp('^' + nextOwed.n + '\\. ' + nextOwed.head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : null;
+    const nextChip = await page.evaluate(() => { const b = document.querySelector('#tb-chips [data-tb-next]'); return b ? b.textContent.trim() : null; });
+    check('5c · Apply stays on its section, and the chip under the receipt names the next section still to write',
+      !!nextOwed && /^1\. Definitions$/.test(s.scope) && !!nextChip && nextChip.includes(nextOwed.head), { scope: s.scope, chip: nextChip, expected: nextOwed });
+    let walked = '';
+    if (nextChip){ await page.click('#tb-chips [data-tb-next]'); await page.waitForFunction(() => !/^1\. Definitions$/.test(((document.querySelector('.tb-secpick.is-named .tb-secname') || {}).textContent || '').trim()), null, { timeout: 4000 }).catch(() => {}); walked = (await page.evaluate(RAIL)).scope; }
+    check('5c2 · its press moves the walk on to that section', !!nextOwedRe && nextOwedRe.test(walked), { scope: walked, expected: nextOwed });
     /* RE-POINTED IN PLACE, 17 Sep 2026 (the build plan's upgrade 1). The claim
        is that Apply leaves work owing and the strip SAYS so; what it says
        changed, because the work is now kept in this browser and "Unsaved

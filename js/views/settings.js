@@ -8758,14 +8758,16 @@ async function stPsSave(){
     if(near){ stDrawerRefuse(i18t('st_sw_new_near',{name:near.name})); return; }
   }
   const kpMoved=stKpDirty(d.fid);
-  if(!(await stKpSave(d.fid))) return;
   const ps=stPsSaved(d.fid), psSame=d.on===!!(ps&&ps.on) && stPsIds(ps).slice().sort().join('|')===d.ids.slice().sort().join('|');
+  /* THE NAME FIRST (fresh-eyes check, 3 Dec 2026): Keeping was saved before the rename, so a refused name left the sheet
+     half saved — the period kept, the name said "not saved". A refused name now saves nothing */
   if(renamed){
     if(!(await renameCustomFolder(d.fid,nm))){ d.name=f.name; stPsPaint(); stDrawerRefuse(i18t('st_ps_name_failed')); return; }
     d.name=nm;
     if(psSame && !kpMoved){ toast(i18t('st_p_folders_renamed',{name:nm}),'ok'); stPsPaint(); if(_stPage==='streams'&&typeof stSwRepaint==='function') stSwRepaint(); return; }
     toast(i18t('st_p_folders_renamed',{name:nm}),'ok');
   }
+  if(!(await stKpSave(d.fid))) return;
   if(kpMoved && psSame){
     const r=stKpSaved(d.fid);
     toast(r?i18t('st_kp_saved',{name:f.name,period:stKpYearsWord(r.years)}):i18t('st_kp_saved_none',{name:f.name}),'ok');

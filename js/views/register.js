@@ -3990,11 +3990,15 @@ function regFolderNeedWords(r){
   const parts = Object.entries(r.needs).map(([k, n]) => CTF_WORDS[k] ? i18tn(CTF_WORDS[k], n, { n }) : '').filter(Boolean);
   return parts.slice(0, 2).join(', ');
 }
-function regFoldersHtml(){
+/* what the Folders landing reads, ONE place: its drawing and its figures' presses (fresh-eyes check, 3 Dec 2026) */
+function regFoldersInput(){
   const live = (state.contracts || []).filter(c => !!c);   /* a code-named deal counted too, as on the Board (2 Dec 2026) */
   const fids = Object.keys(FOLDERS || {}).filter(f => (typeof canAccessFolder !== 'function' || canAccessFolder(f)));
   const ended = live.filter(regLsEnded);   // the shelf's one rule, the deal as amended (Deep Check R27-1)
-  const endIds = new Set(ended.map(c => c.id));
+  return { live, fids, ended, endIds: new Set(ended.map(c => c.id)) };
+}
+function regFoldersHtml(){
+  const { live, fids, ended, endIds } = regFoldersInput();
   const money = v => v == null ? '' : (typeof fmtMoneyShort === 'function' ? fmtMoneyShort(v) : String(v));
   const cards = fids.map(fid => {
     const cs = live.filter(c => c.folder === fid && !endIds.has(c.id)); if (!cs.length) return '';
@@ -4110,14 +4114,20 @@ function regLandingAllOf(){
   catch(_){ return { list:[], n:0 }; }
   finally{ R.type=was.type; R.view=was.view; R.only=was.only; }
 }
-function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
-  const all=fids.flatMap(fid=>live.filter(c=>c.folder===fid&&!endIds.has(c.id)));
-  const D=regFolderSummaryData(all, ended);
+/* THE NUMBER ON A FIGURE IS THE LIST ITS PRESS OPENS (fresh-eyes check, 3 Dec 2026): the figures counted In review and
+   Ends within 90 days over the whole book while the press read regFolderLive (no ended, no folder-less), so 49 opened
+   47. Both now read these lists, built once from regFoldersInput. */
+function regFolderFigLists(I){
+  const all=I.fids.flatMap(fid=>I.live.filter(c=>c.folder===fid&&!I.endIds.has(c.id)));
+  const D=regFolderSummaryData(all, I.ended);
   /* IN REVIEW AND ENDS SOON COUNT THE BOOK, AS THE BAR UNDER THEM AND THE BOARD DO (user testing, 2 Dec 2026: the In
      review tile said 47 while "Where all 218 stand" and the Board said 49 — the tile counted only contracts in a folder,
      the bar every contract you can see): both read bookCountHere over the same list */
-  const DB=regFolderSummaryData(live, ended);
-  const need=all.filter(c=>D.needIds.has(c.id));
+  const DB=regFolderSummaryData(I.live, I.ended);
+  return { all, D, DB, need:all.filter(c=>D.needIds.has(c.id)), review:DB.review, ends:DB.ends, needThings:D.needThings };
+}
+function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
+  const { all, D, DB, need }=regFolderFigLists({ live, fids, ended, endIds });
   const card=(k,n,label,sub,tone)=>`<button type="button" class="ctf-fig${tone?' is-'+tone:''}" data-ctf-fig="${k}"${n?'':' disabled'}><span>${esc(label)}</span><b>${n}</b><small>${esc(sub)}</small></button>`;
   /* P-31 AS DRAWN: Contracts counts the shelf's unarchived too ("13 · in 2 folders and the shelf") — THE NUMBER IS THE
      "All" LIST IT OPENS (owner, 30 Nov 2026; supersedes P-31's count of the whole shelf): the archived leave it, as All
@@ -4130,7 +4140,7 @@ function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
   const nx=regLsNextEnd(DB.ends), soon=!!(nx&&nx.n!=null&&nx.n<=CTF_END_SOON);
   const nxSay=nx?i18t('ctls_next_end',{ name:nx.c.name||nx.c.id, d:regLsDayMonth(nx.e) }):i18t('ctf_t_nothing');
   const figs=`<div class="ctf-figs">${card('all',allOf.n,i18t('ctf_fig_all'),inF)}`
-    +card('need',D.needThings,i18t('ctf_fig_need'),need.length?regLsOwesWords(regLsOwes(need),true):D.needThings?i18tn('ctf_need_things',need.length,{ n:need.length }):i18t('ctf_t_nothing'),D.needThings?'amber':'')
+    +card('need',D.needThings,i18t('ctf_fig_need'),need.length?regLsOwesWords(regLsOwes(need),true):D.needThings?i18t('ctf_need_board'):i18t('ctf_t_nothing'),D.needThings?'amber':'')
     +card('review',DB.review.length,i18t('ctf_fig_review'),waits||i18t('ctf_fig_review_s'))
     +card('end',DB.ends.length,i18t('ctls_fig_end',{ n:CTF_VIEW_DAYS }),nxSay,soon?'ruby':'')+`</div>`;
   /* where all N stand: in review · signed · ended, one bar and its legend */
@@ -4151,7 +4161,8 @@ function regFolderRowsHtml(live, fids, ended, endIds, isAdmin){
     <td>${x.r.needN?`<span class="reg-badge is-amber ctls-b"><i></i>${x.r.needN} ${esc(i18tn('ctf_t_need',x.r.needN,{ n:x.r.needN }))}</span>`:'<span class="reg-dash">—</span>'}</td><td>${mix(x.cs)}</td><td class="ctf-next${nx2.amb?' is-amb':''}" title="${esc(nx2.t)}">${nx2.h}</td></tr>`; }).join('');
   /* the shelf's latest: the last that truly ENDED (its day passed); else one closed early, said so with no day */
   const last=ended.map(c=>({ c, e:regLsEndOf(c) })).filter(x=>x.e&&!(regLsDaysTo(x.e)>0)).sort((a,b)=>b.e.localeCompare(a.e))[0];
-  const shut=last?null:ended[0]||null;
+  /* closed early: the one put away or declined LAST, never the list's first (fresh-eyes check, 3 Dec 2026) */
+  const shut=last?null:ended.slice().sort((a,b)=>String(b.updatedAt||b.updated_at||'').localeCompare(String(a.updatedAt||a.updated_at||'')))[0]||null;
   const endNext=last?i18t('ctls_ended_next',{ name:last.c.name||last.c.id, d:regDotDate(last.e) }):shut?i18t(regLsShelfWord(shut)+'_next',{ name:shut.name||shut.id }):'\u2014';
   const endNextH=last?(()=>{ const w=i18t('ctls_ended_next',{ name:'\u0001', d:'\u0002' }), i=w.indexOf('\u0001'), j=w.indexOf('\u0002');
     return i>=0&&j>i?`<span class="ctf-nx">${esc(w.slice(0,i))}<span class="ctf-nx-n">${esc(last.c.name||last.c.id)}</span><span class="ctf-nx-d">${esc(w.slice(i+1,j))}${esc(regDotDate(last.e))}${esc(w.slice(j+1))}</span></span>`:esc(endNext); })():shut?`<span class="ctf-nx"><span class="ctf-nx-n">${esc(endNext)}</span></span>`:'\u2014';
@@ -4175,11 +4186,14 @@ function regLsDayMonth(iso){
 }
 if(typeof document!=='undefined'&&!document._ctfFigWired){ document._ctfFigWired=true;
   document.addEventListener('click',e=>{ const f=e.target&&e.target.closest?e.target.closest('[data-ctf-fig]'):null; if(!f||f.disabled) return; e.preventDefault();
-    const k=f.getAttribute('data-ctf-fig'), R=regState(), live=regFolderLive();
+    const k=f.getAttribute('data-ctf-fig'), R=regState();
     if(k==='all'){ _ctFolders=false; R.type='all'; R.view=null; R.only=null; regRepaint(); ctfDockAgain(); return; }
-    /* "Need you" opens the contracts it counts (live, in a folder, not ended), never the whole Needs you list (FE27-3) */
-    const D=regFolderSummaryData(live,[]); const L=k==='need'?D.live.filter(c=>D.needIds.has(c.id)):k==='review'?D.review:D.ends;
-    if(L.length){ _ctFolders=false; regShowOnly(L.map(c=>c.id), f.querySelector('span').textContent); ctfDockAgain(); } }); }
+    /* the very lists the figures counted (regFolderFigLists, fresh-eyes check, 3 Dec 2026); "Need you" opens the
+       contracts it sits on (FE27-3) — and where its things sit on no contract, the Board's Needs you, where they are
+       listed, never an empty list */
+    const F=regFolderFigLists(regFoldersInput()); const L=k==='need'?F.need:k==='review'?F.review:F.ends;
+    if(L.length){ _ctFolders=false; regShowOnly(L.map(c=>c.id), f.querySelector('span').textContent); ctfDockAgain(); return; }
+    if(k==='need'&&F.needThings&&typeof ndOpenBoard==='function') ndOpenBoard('all'); }); }
 /* EVEN TILES' parts, one builder for Contracts' folders and Parties' folders */
 function regTileBig(n){
   return n ? `<span class="ctf-big">${n}<small>${esc(i18tn('ctf_t_need', n, { n }))}</small></span>`
@@ -5754,7 +5768,7 @@ function ftsSearch(q){
     }catch(e){ box.classList.add('hidden'); }
   },220);
 }
-Object.assign(window,{regTileBig,regTileBar,regTileKeyHtml,regFolderCount,regFolderViewsData,regFolderViewsHtml,regFolderLive,CTF_VIEW_DAYS,CTF_VIEW_BIG,regFolderRowsHtml,regLandingAllOf,regNlFootPut,regFolderPanelOn,regFolderPanelHtml,regScopeWords,regFolderOdd,RFP_ODD_MIN,regNl,regStdMissHtml,regNlFootHtml,REG_COL_W_NL,regFoldersUp, regFoldersShut,regFoldersPanelHtml,regFoldersOn,regFoldersHtml,regFolderRead,regOpenContract,regPlace,regPlacePut,regSignedOn,regSignedYear,regSignedYears,regSignedCell,
+Object.assign(window,{regTileBig,regTileBar,regTileKeyHtml,regFolderCount,regFolderViewsData,regFolderViewsHtml,regFolderLive,regFoldersInput,regFolderFigLists,CTF_VIEW_DAYS,CTF_VIEW_BIG,regFolderRowsHtml,regLandingAllOf,regNlFootPut,regFolderPanelOn,regFolderPanelHtml,regScopeWords,regFolderOdd,RFP_ODD_MIN,regNl,regStdMissHtml,regNlFootHtml,REG_COL_W_NL,regFoldersUp, regFoldersShut,regFoldersPanelHtml,regFoldersOn,regFoldersHtml,regFolderRead,regOpenContract,regPlace,regPlacePut,regSignedOn,regSignedYear,regSignedYears,regSignedCell,
   REG_COL_KEYS,REG_COL_KEYS_NEGO,REG_COL_W,REG_COL_W_NEGO,REG_COL_KEYS_NARROW,REG_COL_KEYS_NEGO_NARROW,REG_COL_W_NARROW,REG_COL_W_NEGO_NARROW,REG_NARROW_W,regNarrowTable,REG_COL_MIN_PX,regReopenAsk,
   /* the list inspector (26 Sep 2026) */
   REG_COL_KEYS_INS,REG_COL_KEYS_NEGO_INS,REG_INS_COL_PX,regInspecting,regColKeys,regColKeysSeat,regColKeysSeatAll,regSeeMoney,regMoneyCols,regMoneyW,regInsSeat,regInsActs,regInsPaint,

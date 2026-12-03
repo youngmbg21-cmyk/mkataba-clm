@@ -93,14 +93,21 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
       c.counterpartyEmail = 'deals@juno.example';
       negoInit(c);
       const cl = negoClauseList(c);
-      await negoEditClause(c, cl[0].clauseId,
-        cl[0].bodyHtml.replace(/\b(\d[\d,]*)\b/, m => String(+String(m).replace(/,/g, '') + 500)),
+      /* FIXTURE, 3 Dec 2026 (the owner's fix brief from user testing, 2 Dec 2026, #2: "a template's example number is a
+         hint on a draft, never a value"): a built-in template's paper on a DRAFT no longer prints its example figures, so
+         clause 1 may carry no number to raise — the edit then changed nothing and the funnel filed nothing (no-op), and
+         Send all had nothing to send. The change is now one the paper really takes: the figure raised where there is one,
+         else a sentence added to the clause */
+      const was = cl[0].bodyHtml || '';
+      let body = was.replace(/\b(\d[\d,]*)\b/, m => String(+String(m).replace(/,/g, '') + 500));
+      if (body === was) body = /<\/p>\s*$/.test(was) ? was.replace(/<\/p>\s*$/, ' The volumes are reviewed each year.</p>') : was + '<p>The volumes are reviewed each year.</p>';
+      await negoEditClause(c, cl[0].clauseId, body,
         { author: 'Amina Otieno', side: 'owner', why: 'Matches this year’s volumes.' });
       persist(c); await flushSaves();
-      return { id: c.id, status: c.status };
+      return { id: c.id, status: c.status, unsent: (window.negoUnsentAsks ? negoUnsentAsks(c, 'owner') : []).length };
     });
     check('1a staged: a real draft with a change on the table',
-      staged.status === 'Draft', staged);
+      staged.status === 'Draft' && staged.unsent > 0, staged);
 
     await page.evaluate(id => openRedlineWorkbench(id), staged.id);
     await pause(2200);

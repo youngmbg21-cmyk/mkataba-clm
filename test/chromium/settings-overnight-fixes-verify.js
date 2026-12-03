@@ -130,13 +130,25 @@ const openSettings = async (page, tab) => {
     await until(page, () => !!document.getElementById('tm-email'));
     await page.fill('#tm-name', 'Baraka Mwangi');
     await page.fill('#tm-email', 'baraka@example.co.ke');
-    await page.fill('#tm-pass', 'temporary-pass-2');
+    /* RE-POINTED 3 Dec 2026 (owner's pick, user testing 2–4, 2 Dec 2026: "Invite link only" — inviteLinkMint,
+       INVITE_LINK_DAYS 7, stInviteLinkShow; the screen never sends a temporary password): the sheet asks no password; with
+       no email set up the toast says no invite went and to give them the link, and the link is shown ONCE with Copy */
+    const pwBox = await page.evaluate(() => !!document.getElementById('tm-pass'));
     await page.evaluate(() => { const a = document.getElementById('tm-access'); if (a && !a.disabled) a.value = '*'; });
     await page.click('#st-dsave');
     await until(page, () => /Baraka/.test(document.getElementById('toast-root')?.textContent || ''), null, 6000);
     const said = await page.evaluate(() => document.getElementById('toast-root').textContent
       || ('[no toast] refusal: ' + ((document.getElementById('st-drawer-refusal') || {}).textContent || '') + ' · access: ' + JSON.stringify([...(document.getElementById('tm-access')?.options || [])].map(o => o.value))));
-    check('D4 adding a member with no email set up says so, and what to do', /email is not set up/i.test(said) && /temporary password yourself/i.test(said) && !/queued/i.test(said), said.trim().slice(0, 160));
+    /* the helper above answers only yes or no (3 Dec 2026: the link was read off its true, so it was never there):
+       wait for the sheet, then read it */
+    const invShown = await until(page, () => !!document.querySelector('#modal-root .st-pw-code') && !!document.querySelector('#modal-root [data-st-inv-copy]'), null, 6000);
+    const inv = invShown ? await page.evaluate(() => ({ link: document.querySelector('#modal-root .st-pw-code').textContent.trim(),
+      head: ((document.querySelector('#modal-root .lgp-h') || {}).textContent || '').trim() })) : null;
+    check('D4 adding a member with no email set up says so, and what to do: no password asked, the invite link shown once with Copy',
+      !pwBox && /email is not set up/i.test(said) && /give them the link/i.test(said) && !/temporary password/i.test(said) && !/queued/i.test(said)
+      && !!inv && /^https?:\/\//.test(inv.link) && /Baraka/.test(inv.head),
+      JSON.stringify({ pwBox, said: said.trim().slice(0, 160), inv }));
+    await page.evaluate(() => { if (typeof closeModal === 'function') closeModal(); });
 
     /* ================= D8 — a mail key from the screen ================= */
     await openSettings(page, 'build');

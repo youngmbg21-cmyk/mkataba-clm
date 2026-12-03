@@ -25,15 +25,21 @@ const until = async (page, fn, arg, ms = 6000) => { const t = Date.now(); while 
     await page.goto(h.base + '/', { waitUntil: 'networkidle' });
     await page.fill('#li-email', 'admin@example.co.ke'); await page.fill('#li-pass', 'adminpassword1'); await page.click('#li-go');
     await until(page, () => typeof window.openTemplateBuilder === 'function' && !!window.REMOTE && !!window.REMOTE.me, null, 10000);
-    const mk = name => page.evaluate(async n => {
+    /* FIXTURE RE-POINTED 3 Dec 2026 (owner, 2 Dec 2026, decision 2 of the request-to-contract brief: a template with no
+       signature block is BLOCKED from publishing — "Block it"; Publish anyway stands grey with its reason): the paper whose
+       Publish steps are walked (3) carries a place to sign, so the check still has open things (no title, an empty
+       section) and Publish anyway is live to move on; the refusal itself is pinned by f1409 (round F) */
+    const mk = (name, sig) => page.evaluate(async ([n, withSig]) => {
       const d = await api('templates', 'POST', { name: n, category: 'procurement', folder: '', description: '' });
       const t = await api('templates/' + d.template.id); const vid = t.versions[0].id;
-      await api(`templates/${d.template.id}/versions/${vid}`, 'PUT', { blocks: [{ orderIndex: 1, blockType: 'heading', content: 'Parties' }, { orderIndex: 2, blockType: 'fixed_text', content: 'The Landlord lets the house to the Tenant.' }, { orderIndex: 3, blockType: 'heading', content: 'Term' }], fields: [] }).catch(() => null);
+      const blocks = [{ orderIndex: 1, blockType: 'heading', content: 'Parties' }, { orderIndex: 2, blockType: 'fixed_text', content: 'The Landlord lets the house to the Tenant.' }, { orderIndex: 3, blockType: 'heading', content: 'Term' }];
+      if (withSig) blocks.push({ orderIndex: 4, blockType: 'signature_block', content: 'Company' });
+      await api(`templates/${d.template.id}/versions/${vid}`, 'PUT', { blocks, fields: [] }).catch(() => null);
       return { tid: d.template.id, vid };
-    }, name);
+    }, [name, !!sig]);
 
     /* 1 · THE DESK AND THE ZOOM */
-    const A = await mk('Residential House Lease Agreement');
+    const A = await mk('Residential House Lease Agreement', true);
     await page.evaluate(i => openTemplateBuilder(i.tid, i.vid), A);
     const up = await until(page, () => !!document.getElementById('tb-paper'));
     const D = up && await page.evaluate(() => ({ desk: getComputedStyle(document.getElementById('tb-scroll')).backgroundColor,
@@ -55,9 +61,9 @@ const until = async (page, fn, arg, ms = 6000) => { const t = Date.now(); while 
 
     /* 3 · PUBLISH IS ONE POP-UP IN THREE STEPS */
     await page.click('#tb-publish');
-    const P1 = await until(page, () => { const f = document.querySelector('#modal-root #tb-pub'); return f ? { steps: (f.querySelector('.lgp-steps') || {}).textContent || '', amber: f.querySelectorAll('[data-tb-pq]').length, go: !!f.querySelector('#tb-pq-go') } : null; });
-    check('3a Publish opens one pop-up on its Check step, open things with their own way forward', !!P1 && /Check · How it looks · On the shelf/.test(P1.steps) && P1.amber >= 1 && P1.go, P1);
-    if (P1) {
+    const P1 = await until(page, () => { const f = document.querySelector('#modal-root #tb-pub'); return f ? { steps: (f.querySelector('.lgp-steps') || {}).textContent || '', amber: f.querySelectorAll('[data-tb-pq]').length, go: !!f.querySelector('#tb-pq-go'), goLive: !!(f.querySelector('#tb-pq-go') && !f.querySelector('#tb-pq-go').disabled) } : null; });
+    check('3a Publish opens one pop-up on its Check step, open things with their own way forward', !!P1 && /Check · How it looks · On the shelf/.test(P1.steps) && P1.amber >= 1 && P1.go && P1.goLive, P1);
+    if (P1 && P1.goLive) {
       await page.click('#tb-pq-go');
       const P2 = await until(page, () => { const f = document.querySelector('#modal-root #tb-pub'); const b = f && f.querySelector('.lgp-steps b'); return b && /How it looks/.test(b.textContent) ? { back: !!f.querySelector('#tb-look-back'), forms: document.querySelectorAll('#modal-root form.lgp').length } : null; }, null, 8000);
       check('3b Publish anyway moves the same pop-up to How it looks, with Back', !!P2 && P2.back && P2.forms === 1, P2);

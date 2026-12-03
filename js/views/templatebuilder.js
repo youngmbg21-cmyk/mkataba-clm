@@ -1561,8 +1561,15 @@ const TB_MARK_RE = /\{\{\s*([a-z0-9_.]+)\s*\}\}/gi;
 const TB_KEY_DATE = /(^|_)(date|day|start|end|expiry|expires|effective|commencement|signed|signing)(_|$)/i;
 const TB_KEY_NUM = /(^|_)(amount|value|fee|fees|price|rate|days|weeks|months|years|qty|quantity|volume|count|percent|pct|cap|limit|sum|total)(_|$)/i;
 const tbMarkerWords = key => { const w = String(key || '').replace(/[._]+/g, ' ').trim(); return w ? w.charAt(0).toUpperCase() + w.slice(1) : ''; };
+/* A MARKER'S KEY IS THE KEY THE SERVER STORES (fresh-eyes check, 3 Dec 2026: {{customer.name}} and {{Customer}} were
+   kept as written, the server stored customer_name and customer, so publishing still refused the marker, the next adopt
+   pushed the field again and every save after — autosave too — failed "Duplicate field key"): the one cleaning, the
+   server's own (TPL_KEY_RE, else tplSlugKey), word for word */
+const TB_FIELD_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
+const tbFieldKeyOf = k => TB_FIELD_KEY_RE.test(String(k || '')) ? String(k)
+  : (String(k || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^([0-9])/, 'f$1').slice(0, 64) || 'field');
 function tbMarkerField(key) {
-  const p = (_tb.proposed || []).find(q => q && q.key === key);
+  const p = (_tb.proposed || []).find(q => q && q.key === key) || (_tb.proposed || []).find(q => q && tbFieldKeyOf(q.key) === key);
   const type = p ? p.type : TB_KEY_DATE.test(key) ? 'date' : TB_KEY_NUM.test(key) ? 'number' : 'short_text';
   return { fieldKey: key, label: (p && p.label) || tbMarkerWords(key), section: '', fieldType: type,
     control: p && p.opts && p.opts.length ? 'guided' : 'free', options: (p && p.opts) || [], required: !!(p && p.required),
@@ -1577,9 +1584,20 @@ function tbMarkersUnfielded() {
 }
 /* a field for each of them; the proposal it answers is put away. Returns how many were made. */
 function tbMarkersAdopt() {
-  const keys = tbMarkersUnfielded(); if (!keys.length) return 0;
-  keys.forEach(k => { _tb.fields.push(tbMarkerField(k)); _tb.proposed = (_tb.proposed || []).filter(q => q.key !== k); });
-  tbTouch();
+  if (!_tb) return 0;
+  let moved = 0;
+  /* the wording says the key that is stored: {{customer.name}} → {{customer_name}}, {{Customer}} → {{customer}} */
+  (_tb.blocks || []).forEach(b => { if (!b) return; const was = String(b.content || '');
+    const now = was.replace(TB_MARK_RE, (m, k) => { const key = tbFieldKeyOf(k); if (key === k) return m; moved++; return '{{' + key + '}}'; });
+    if (now !== was) b.content = now; });
+  /* a field kept under a key the server would rewrite takes that key; two that end as one are one (never a duplicate) */
+  const seen = new Set();
+  _tb.fields = (_tb.fields || []).filter(f => { if (!f) return false; const key = tbFieldKeyOf(f.fieldKey || f.label);
+    if (key !== f.fieldKey){ f.fieldKey = key; moved++; }
+    if (seen.has(key)){ moved++; return false; } seen.add(key); return true; });
+  const keys = tbMarkersUnfielded();
+  keys.forEach(k => { if (seen.has(k)) return; seen.add(k); _tb.fields.push(tbMarkerField(k)); _tb.proposed = (_tb.proposed || []).filter(q => q.key !== k && tbFieldKeyOf(q.key) !== k); });
+  if (keys.length || moved) tbTouch();
   return keys.length;
 }
 function tbFixAllBlanks() {
@@ -4331,7 +4349,7 @@ Object.assign(window, {
   tbDefinedNames, tbPartyNamesSay, tbClashes, tbCompanyToBlank,
   TB_TOPIC_STOP, tbLibScore, tbLibHomeIs, tbLibOnePerTopic,
   TB_AUTOSAVE_MS, TB_AUTOSAVE_RETRY_MS, tbAutoSoon, tbAutoSave,
-  TB_MARK_RE, tbMarkerWords, tbMarkerField, tbMarkersUnfielded, tbMarkersAdopt, tbFixAllBlanks, tbMarkerToWords, tbScopeAll, tbScopeLabel, tbScopeToggle, tbWholeStart, tbWholeAnswer, tbWholeWrite, tbWholeStop, tbWholeApplyAll, tbWholeDiscardAll, tbWholeOneByOne, tbWholePending, tbWholeLaneHtml, TB_WHOLE_Q_MAX, tbOlFilter, tbApplyZoom, tbMoreBtnHtml, tbMoreToggle, tbMoreClose, tbDeleteAsk, tbEverPublished, tbMayDelete, tbLookAsk, tbPublishedLand, tbDesignStepGo, openTemplateBuilder, tbCardWording, TB_BLOCK_META, TB_PB_KEY, TB_ASK_MAX, TB_BLANK_TYPE, TB_RAIL_MIN, TB_CHIP_ASK,
+  TB_MARK_RE, TB_FIELD_KEY_RE, tbFieldKeyOf, tbMarkerWords, tbMarkerField, tbMarkersUnfielded, tbMarkersAdopt, tbFixAllBlanks, tbMarkerToWords, tbScopeAll, tbScopeLabel, tbScopeToggle, tbWholeStart, tbWholeAnswer, tbWholeWrite, tbWholeStop, tbWholeApplyAll, tbWholeDiscardAll, tbWholeOneByOne, tbWholePending, tbWholeLaneHtml, TB_WHOLE_Q_MAX, tbOlFilter, tbApplyZoom, tbMoreBtnHtml, tbMoreToggle, tbMoreClose, tbDeleteAsk, tbEverPublished, tbMayDelete, tbLookAsk, tbPublishedLand, tbDesignStepGo, openTemplateBuilder, tbCardWording, TB_BLOCK_META, TB_PB_KEY, TB_ASK_MAX, TB_BLANK_TYPE, TB_RAIL_MIN, TB_CHIP_ASK,
   tbSplit, tbFitSplit, tbWireSplit, TB_SPLIT_KEY, TB_FMIN, TB_FMAX, TB_LEFT_MIN, TB_RIGHT_MIN, TB_GAP,
   tbSections, tbSectionText, tbDropExtraBody, tbKindOf, tbLibraryFor, tbLibraryOffers, tbCoverage, tbCoverageOf, tbFinderOf, tbSectionFor, tbMarksOf, tbMarksHtml, tbPbKey, tbStandardFor, tbPrecedentFor,
   tbFocus, tbSetTab, tbRailFits, tbNextEmpty, tbQuestionFor, tbChipsHtml, tbReadEditable, tbPaint, tbPaintRail, tbSend, tbAccept, tbOutlineAdd, tbTurn, tbSetWalk,

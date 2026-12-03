@@ -78,7 +78,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++;
       await fresh(0, false); await page.waitForTimeout(200);
 
       /* ================= 1. THE TAB, AFTER FINDINGS ================= */
-      const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
+      const tabs = await page.evaluate(() => [...document.querySelectorAll('#ig-dock [role="tab"][data-pd-tab]')].map(b => b.getAttribute('data-pd-tab')));
       /* RE-POINTED 9 Nov 2026 (owner picked "The SAP Way"): Your day stands first, before Jambo's Overview */
       /* RE-POINTED (P-40, owner's pick 20 Nov 2026: Explorer's panel has no Guide tab; its pages live in the nav panel): the
          tabs read Your day · Jambo (· Findings), and no Guide tab — the guide below is reached by its own door */

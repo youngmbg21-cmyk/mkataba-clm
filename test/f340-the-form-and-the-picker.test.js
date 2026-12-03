@@ -157,7 +157,8 @@ describe('f340 (3) draft from a sentence prefers approved paper', () => {
     assert.match(SRV, /const DRAFT_BUCKET_WORD = \{ lib:'company standard', mine:'saved template', builtin:'HaTi template' \}/);
     assert.match(SRV, /DRAFT_BUCKET_WORD\[String\(c\.kind \|\| ''\)\] \? \{ from:/,
       'an ALLOW-LIST, so a caller cannot invent a fourth shelf');
-    assert.match(SRV, /"company standard" is paper this company has approved and published\. PREFER IT\./);
+    assert.match(SRV, /"company standard" is paper this company has approved and published\. PREFER IT — but ONLY over templates for the SAME kind of agreement\./,
+      'preferred, but a standard for a different kind never wins (user testing, 2 Dec 2026)');
   });
 
   test('3d and both escapes the owner named are in the prompt', () => {
@@ -260,7 +261,9 @@ describe('f340 (5) the company standards are loaded before they are offered', ()
   test('5b the draft door reads the list at the PRESS, once the shelf is loaded', () => {
     assert.match(DRAFT_CODE, /async function draftRead\(given\)/);
     assert.match(DRAFT_CODE, /if\(!given && typeof tplLibReady==='function'\) await tplLibReady\(\);/);
-    assert.match(DRAFT_CODE, /const cands=given\|\|draftCandidates\(\);/);
+    assert.match(DRAFT_CODE, /const all=given\|\|draftCandidates\(\);/);
+    assert.match(DRAFT_CODE, /const cands=topN>0\?all\.filter\(c=>scoreOf\(c\)===topN\):all;/,
+      'Jambo chooses among the closest by the words, never the whole shelf (user testing, 2 Dec 2026)');
     assert.match(DRAFT_CODE, /addEventListener\('click',\(\)=>draftRead\(\)\)/,
       'the door names no list, so it is read fresh');
   });
@@ -275,8 +278,8 @@ describe('f340 (5) the company standards are loaded before they are offered', ()
     assert.match(DRAFT_CODE, /function draftNoStandards\(cands\)\{[\s\S]{0,160}c\.kind === 'lib'/);
     assert.match(DRAFT_CODE, /pick\.kind!=='lib'&&draftNoStandards\(all\)/,
       'said only where the pick is not a standard AND there was none to be');
-    assert.match(DRAFT_CODE, /draftOffer\(pick, prefill, String\(\(r&&r\.why\)\|\|''\), cands[,)]/,
-      'the card is handed the list it was chosen from');
+    assert.match(DRAFT_CODE, /draftOffer\(pick, prefill, String\(\(r&&r\.why\)\|\|''\), all[,)]/,
+      'the card is handed the whole shelf, so "pick another" offers every paper, not only the closest');
     assert.equal((I18N.match(/\bdr_no_standards:/g) || []).length, 2, 'both books');
   });
 

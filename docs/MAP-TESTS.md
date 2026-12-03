@@ -1554,5 +1554,13 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - test/f1416-from-nothing-writes-the-whole-contract.test.js: request pill first under the tabs; one Whole/Clause choice and one button; the panel's words follow the choice; Our standards list each topic once (red at the parent). test/f376 re-pointed: the reading itself names a topic once.
 
 ## THE SEND SCREEN, THE DETAILS TAB, THE SHELL — THE GAPS CLOSED, PART 1 (3 Dec 2026)
-- test/f1417-the-gaps-closed.test.js: copy-link gate; re-read with the rule off; blanks by template kind and our address/number; "which party is us" the right way round; signer default never the viewer; one person one row; page name → page; pop-up keeps the chat; both Share doors one answer; no stray **.
+- test/f1419-the-gaps-closed.test.js: copy-link gate; re-read with the rule off; blanks by template kind and our address/number; "which party is us" the right way round; signer default never the viewer; one person one row; page name → page; pop-up keeps the chat; both Share doors one answer; no stray **.
 - Re-pointed: f1397 (#13 side), f1403, f1404, f1413, f1364 (grey Share pressable), f737 (caPlaceRun never intelAsk).
+## THE FRESH-EYES CHECK OF 3 DEC 2026 (across areas)
+- test/f1419-fresh-eyes-3-dec.test.js — request link behind the code-name wall, old links retired, weak passwords, hand-on through the stream, own decline 403, readFirst sticky, fill-ins frozen at the first signature.
+- test/f1419b-intake-fresh-eyes.test.js — the "build our own" link per person and per template; buttons held before the wait.
+- test/f1419c-folders-figures-open-their-list.test.js — the Contracts landing's figures open the lists they count.
+- test/f1419d-fresh-eyes-small.test.js — no request to its asker (hand-over, lane); Jambo's status filter and ending; signers' row; held-for-turn label; keyboard in an open list; the middle page lets go; shelf latest; stream rename order; the said currency.
+- test/f1418-fresh-eyes-reads-blanks-checks.test.js — read gate (no stamp, short paper, skip button), template field filling, clause checks, number gaps, phone, Builder keys.
+- test/f1361b-whole-rows-read-now.test.js — whole-contract rows rebuilt at Apply.
+- Also: f1392 test 5 (signed: no Edit/Add clause, deep-dive Redline, Fill note), f1393 fe-1/fe-2 (every change verb drafts; clause numbers), f1403 (a paper too short may go with a reason).

@@ -262,7 +262,7 @@ describe('f322 (6) absent stays absent, and an editor is the only one who may sa
     /* RE-POINTED 30 Nov 2026 (Deep Check R22-7 grew the route): the region is the route, not 4000 bytes of it */
     const at = SRV.indexOf("app.patch('/api/intake/:id'");
     const p = SRV.slice(at, SRV.indexOf('\napp.', at + 10));
-    assert.match(p, /SELECT id,name(,role)? FROM users WHERE id=\?/);
+    assert.match(p, /const u = db\.prepare\('SELECT (\*|id,name(,role)?) FROM users WHERE id=\?'\)\.get\(want\)/);
     assert.ok(!/assignee_name=\?[^;]*b\.assigneeName/.test(p), 'a name in a request body is a name anybody could type');
   });
   /* RE-POINTED 4 Oct 2026: the region is the route, to its answer — not 4000

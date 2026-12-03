@@ -88,12 +88,16 @@ const waitFor = async (page, fn, arg, ms = 8000) => {
       const boxes = [...document.querySelectorAll('#ig-canvas :is(input, select)[data-pd2-bl^="own_"]')];
       const keys = [...new Set(boxes.map(b => b.getAttribute('data-pd2-bl')))];
       const rows = [...document.querySelectorAll('#ig-dock .pd2-fp[data-pd2-fp-row^="own_"]')];
-      return boxes.length && rows.length ? { n: boxes.length, keys, types: boxes.map(b => b.type), labels: boxes.map(b => b.getAttribute('aria-label') || ''),
+      return boxes.length && rows.length ? { n: boxes.length, keys, types: boxes.map(b => b.type), dates: boxes.map(b => b.classList.contains('is-date')), labels: boxes.map(b => b.getAttribute('aria-label') || ''),
         rows: rows.map(r => r.getAttribute('data-pd2-fp-row')), form: document.querySelectorAll('#pd-og [data-blankf]').length } : null;
     }, aid);
     check('1  the fill panel draws with the ruled lines as boxes', p1 && p1.n >= 1 && JSON.stringify(p1.rows) === JSON.stringify(p1.keys) && p1.form === 0, JSON.stringify(p1));
+    /* RE-POINTED 3 Dec 2026 (MK-520, owner 2 Dec 2026: "a typed date saved as 202703-01-dd"): a date on the paper is typed
+       as words in a TEXT box wearing the date face (.is-date, read on Save by the one date reader, tplDateRead) — the
+       browser's own date box mangled a typed date, so it is no longer drawn (pd2FillPaint). Still the date's own box,
+       still named by the paper. */
     check('2  the date box is a date box named by the paper ("Made on")',
-      p1 && p1.keys[0] === 'own_1' && p1.types[0] === 'date' && /^Made on$/.test(p1.labels[0] || ''), p1 && (p1.keys[0] + ' / ' + p1.types[0] + ' / ' + p1.labels[0]));
+      p1 && p1.keys[0] === 'own_1' && p1.types[0] === 'text' && p1.dates[0] === true && /^Made on$/.test(p1.labels[0] || ''), p1 && (p1.keys[0] + ' / ' + p1.types[0] + (p1.dates[0] ? ' .is-date' : '') + ' / ' + p1.labels[0]));
     check('2b the paper marks the same blanks', p1 && marked === p1.n, `${marked} marked`);
 
     /* Fill the date in its box on the paper, and Save it through Fill in's own Exit question. */

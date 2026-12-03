@@ -11214,13 +11214,19 @@ function hbPlacePut(p){
         /* THE MIDDLE PAGE WAITS FOR ITS PAPER, BOUNDED (2 Dec 2026: every-door G went red one run in two — a fixed 300ms
            wait gave up when the contract was still being read on a slow runner): it is put back once this contract's
            paper stands, never while another contract is in front, never after the reader's own hand, never past ~6s */
-        const whenPaper = fn => { let k = 0; const tick = () => { if (gaveUp) return; try {
+        /* THE READER'S OWN PRESS ENDS THE WAIT (fresh-eyes check, 3 Dec 2026): gaveUp is set only while no paper stands,
+           so a reader who pressed away once the paper stood (to Contracts) and came back within the wait was pulled onto
+           the old middle page. Any press, key, wheel or touch while it waits lets it go. */
+        const whenPaper = fn => { let k = 0, moved = false; const mine = () => { moved = true; };
+          const off = () => HB_RESUME_HAND.forEach(e => window.removeEventListener(e, mine, true));
+          const tick = () => { if (gaveUp || moved){ off(); return; } try {
           const pc = (typeof window.pdContract === 'function') ? pdContract() : null;
-          if (pc && String(pc.id) !== String(want.id)) return;
+          if (pc && String(pc.id) !== String(want.id)){ off(); return; }
           /* …and only while its paper is still what stands: a reader who left for a page with no paper (Contracts) is never pulled back */
-          if (pc && (typeof window.pdOnPaper !== 'function' || pdOnPaper()) && !(window.intel && intel.opening)){ fn(pc); return; }
-          } catch (_){ return; }
-          if (++k < 60) setTimeout(tick, 100); };
+          if (pc && (typeof window.pdOnPaper !== 'function' || pdOnPaper()) && !(window.intel && intel.opening)){ off(); fn(pc); return; }
+          } catch (_){ off(); return; }
+          if (++k < 60) setTimeout(tick, 100); else off(); };
+          HB_RESUME_HAND.forEach(e => window.addEventListener(e, mine, { capture: true, passive: true }));
           setTimeout(tick, 300); };
         const midBack = () => { fillBack();
           if ((want.mid === 'hist' || want.mid === 'where') && typeof window.hbStripBring === 'function') whenPaper(() => { try { hbStripBring(want.id, want.mid); } catch (_){} });

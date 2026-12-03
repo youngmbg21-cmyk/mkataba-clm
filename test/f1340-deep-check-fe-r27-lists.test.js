@@ -79,9 +79,10 @@ test('FE27-3 · the landing\'s "Need you" figure opens exactly the contracts it 
   const REG = strip(read('js/views/register.js'));
   const at = REG.indexOf("addEventListener('click',e=>{ const f=e.target&&e.target.closest?e.target.closest('[data-ctf-fig]')");
   assert.ok(at > 0, 'the figures\' press');
-  const press = REG.slice(at, REG.indexOf('\n', REG.indexOf('ctfDockAgain(); } });', at)));
+  /* RE-POINTED (fresh-eyes check, 3 Dec 2026): the press reads the figures' own lists (regFolderFigLists) */
+  const press = REG.slice(at, REG.indexOf('\n', REG.indexOf("ndOpenBoard('all'); }); }", at)));
   assert.doesNotMatch(press, /R\.view=k==='need'\?'needs'/, 'the press no longer opens the whole Needs you list');
-  assert.match(press, /k==='need'\?D\.live\.filter\(c=>D\.needIds\.has\(c\.id\)\)/, 'it hands the figure\'s own ids to the one door a set has');
+  assert.match(press, /const F=regFolderFigLists\(regFoldersInput\(\)\); const L=k==='need'\?F\.need:/, 'it hands the figure\'s own ids to the one door a set has');
 });
 
 test('FE27-4 · the register export reads each contract as it stands today, as the list does', async () => {

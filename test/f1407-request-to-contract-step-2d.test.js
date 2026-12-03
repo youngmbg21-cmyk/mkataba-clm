@@ -29,7 +29,8 @@ describe('f1407 18 the request picker, the Stripe way', () => {
   test('the table: filter, All · Late, four columns, a row starts the draft', () => {
     const t = WZ.slice(WZ.indexOf('function naFromReqTableHtml('), WZ.indexOf('let _naFr=null;'));
     for (const k of ['na_fr_filter', 'na_fr_all', 'na_fr_late', 'na_fr_c_req', 'na_fr_c_by', 'na_fr_c_paper', 'na_fr_c_wait']) assert.ok(t.includes(k), k);
-    assert.match(WZ, /naFromReqClose\(\); closeModal\(\); setTimeout\(\(\)=>intakeDraft\(id\),0\);/);
+    assert.match(WZ, /naFromReqClose\(\);\s*if\(onPick\)\{ onPick\(id\); return; \}\s*if\(typeof intakeDraft!=='function'\) return; closeModal\(\); setTimeout\(\(\)=>intakeDraft\(id\),0\);/,
+      'a row starts the draft, or hands the request to the caller that opened the picker (From nothing, #1212)');
   });
   test('closed by a second press, Esc, a press outside, typing outside; one at a time', () => {
     const f = WZ.slice(WZ.indexOf('function naFromReqToggle('), WZ.indexOf('/* THE CURRENCY A SENTENCE'));

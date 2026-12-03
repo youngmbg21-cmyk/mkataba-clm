@@ -367,6 +367,9 @@ function hmDashSlices(){
     return { k:s.k, color:s.color, get label(){ return s.label; }, n:list.length, val:valOf(list) }; });
   /* …and the book's four parts, the shared count's (js/bookcount.js), which the map draws */
   const _bkAll=(typeof bookCountHere==='function')?bookCountHere(cs):null;
+  /* THE BOOK'S FOUR REPLACE THE OLD FOUR, never stand beside them (fresh-eyes check, 3 Dec 2026): the phone's Portfolio
+     and the Active contracts card read the whole list and printed every stage twice ("Drafting … Drafting") */
+  if(_bkAll) stages.length=0;
   if(_bkAll) ['drafting','review','live','ended'].forEach(k=>{ const ids=new Set(_bkAll.ids[k]); const list=cs.filter(c=>ids.has(c.id));
     stages.push({ k, color:hmStageTone(k), get label(){ return i18t(k==='review'?'home_stage_in_review':'home_stage_'+k); }, n:list.length, val:valOf(list) }); });
 

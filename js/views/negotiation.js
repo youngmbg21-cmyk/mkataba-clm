@@ -10813,7 +10813,7 @@ function renderRedline(){
                    room … there should be a button or door available to bring
                    you there"). The paper reads; this opens the edit room on
                    the clause being read. See rlEditClauseBtnHtml. */}
-            ${mayMenu && !(window.negoExecuted && negoExecuted(c)) ? rlEditClauseBtnHtml(c, { preview }, 'owner') : ''}
+            ${mayMenu ? rlEditClauseBtnHtml(c, { preview }, 'owner') : ''}
             ${''/* A PREVIEW OF WHAT THE OTHER SIDE WILL SEE is a question about
                    the round, and the round is not the reviewer's job. It also
                    mounts a whole second surface for somebody whose task is one
@@ -15167,6 +15167,8 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._r
    button never wears a live one's clothes. */
 function rlAddClauseBtnHtml(c, opts = {}, side = 'owner', cls = ''){
   if (side === 'counterparty' || rlOnTheirPage()) return '';
+  /* A SIGNED CONTRACT HAS NO EDITING LINKS (owner, 2 Dec 2026): from the first signature none is drawn, not even grey */
+  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return '';
   const why = opts.preview ? i18t('ng_preview_dead')
     : !rlEditorTakesIt(side, opts) ? i18t('ce_too_narrow') : '';
   return `<button type="button"${cls ? ` class="${cls}"` : ''} data-rl-add-clause${why ? ' disabled aria-disabled="true" data-rl-dead="1"' : ''}
@@ -15184,11 +15186,13 @@ function rlAddClauseBtnHtml(c, opts = {}, side = 'owner', cls = ''){
    frozen by a signature. */
 function rlEditClauseBtnHtml(c, opts = {}, side = 'owner', cls = 'ui-btn rl-edit-clause-door'){
   if (side === 'counterparty' || rlOnTheirPage()) return '';
+  /* A SIGNED CONTRACT HAS NO EDITING LINKS (owner, 2 Dec 2026; fresh-eyes check, 3 Dec 2026): the builder every door
+     shares leaves it out from the first signature, so no caller can draw it grey */
+  if (typeof negoWordingFrozen === 'function' && negoWordingFrozen(c)) return '';
   const to = rlEditorTakesIt(side, opts) ? 'editor' : 'panel';
   /* A MOUNT WITH NO CLAUSE PANEL (Jambo's Redlines face, stage 3) has nowhere
      for the narrow-window destination to open: greyed with the reason. */
   const why = opts.preview ? i18t('ng_preview_dead')
-    : (window.negoWordingFrozen && negoWordingFrozen(c)) ? i18t('ce_wording_frozen')
     : (to === 'panel' && opts.cpPanel === false) ? i18t('ce_too_narrow') : '';
   return `<button type="button" class="${cls}" data-rl-edit-clause="${to}"${why ? ' disabled aria-disabled="true" data-rl-dead="1"' : ''}
       title="${_nea(why || i18t('ng_edit_clause_door_title'))}">${icon('pencil', 'w-3.5 h-3.5')}${_ne(i18t('ng_edit_clause'))}</button>`;
@@ -15855,13 +15859,19 @@ function negoClauseByRef(c, ref, opts){
   const numOf = cl => { const t = String((cl && (cl.headingText || cl.num)) || '');
     const m = /^\s*\(?(\d+(?:\.\d+)*)/.exec(t); if (m) return m[1];
     /* the word form is read off a headingless line too ("ARTICLE III: …" written as a plain paragraph) — never a bare figure */
-    const w = /^\s*(?:article|section|clause|part|artikel|avsnitt|klausul)\s+([ivxlc]+|\d+)\b/i.exec(t || (cl && cl.headingless ? String(cl.text || '') : ''));
-    return w ? (/^\d+$/.test(w[1]) ? w[1] : String(negoRomanNum(w[1]) || '')) : ''; };
+    /* the figure first and whole ("Section 5.2" is 5.2, never 5); letters only as a whole word that is a sane Roman
+       number — "Article Civil matters" is not 153, "Part C" not 100 (fresh-eyes check, 3 Dec 2026) */
+    const w = /^\s*(?:article|section|clause|part|artikel|avsnitt|klausul)\s+(\d+(?:\.\d+)*|[ivxlc]+)(?![\p{L}\d])/iu.exec(t || (cl && cl.headingless ? String(cl.text || '') : ''));
+    if (!w) return '';
+    if (/^\d/.test(w[1])) return w[1];
+    const n = negoRomanNum(w[1]); return n > 0 && n <= 50 && w[1].length > 1 || /^(?:i|v|x)$/i.test(w[1]) ? String(n || '') : ''; };
   const exact = list.find(cl => numOf(cl) === r);
   if (exact) return exact;
   /* A PARAGRAPH THAT OPENS WITH THE NUMBER, inside a clause's words ("3.2 Maintenance and Repairs." under ARTICLE III) */
   const esc = r.replace(/\./g, '\\.');
-  const inside = new RegExp('(?:^|\\n|>)\\s*\\(?' + esc + '(?!\\.?\\d)[.)]?\\s');
+  /* a bare figure needs its stop or bracket ("3." / "3)"): "3 months after…" opening a sentence is not paragraph 3
+     (fresh-eyes check, 3 Dec 2026) */
+  const inside = new RegExp('(?:^|\\n|>)\\s*\\(?' + esc + '(?!\\.?\\d)' + (r.includes('.') ? '[.)]?' : '[.)]') + '\\s');
   const held = list.find(cl => cl && inside.test(String(cl.bodyHtml || '') + '\n' + String(cl.text || '')));
   if (held) return held;
   return list.filter(cl => numOf(cl) && r.startsWith(numOf(cl) + '.'))

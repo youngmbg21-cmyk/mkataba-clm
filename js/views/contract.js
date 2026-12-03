@@ -2072,6 +2072,11 @@ async function submitUpload(ans){
      reading that did not happen is a card they notice is missing. */
   const triageBox=A?null:document.getElementById('up-triage');
   const wantTriage=!!(triageBox&&triageBox.checked)||!!(A&&A.read);
+  /* NO BOX IS NOT AN UNTICKED BOX (3 Dec 2026, found by auto-triage-verify): the box went with "nothing is read on
+     arrival" (27 Nov, triageOptInHtml under STK_READ_ONCE), and the owner reversed that on 2 Dec ("Jambo reads by
+     himself on arrival", READ_ON_ARRIVAL) — but a box not drawn still said read:false, so no upload was ever read.
+     A drawn box is the person's answer; with none drawn the arrival's own rule decides (read left unsaid). */
+  const readAsk=triageBox?!!triageBox.checked:(A&&A.read?true:undefined);
   /* WHO RUNS THE SIGNING, read before the dialog goes. Absent (a stage with no
      box) is the old answer: HaTi runs it. */
   const routeBox=A?null:document.getElementById('up-route');
@@ -2187,7 +2192,7 @@ async function submitUpload(ans){
      READING — the owner's 9 Sep 2026 ruling, NO BOX MEANS NO READING — so the
      box's answer rides in as `read`; what the reading does, and why it is
      neither awaited nor started before the save lands, is in triageAndPaint. */
-  if(window.contractArrived) contractArrived(c,{ read:wantTriage });
+  if(window.contractArrived) contractArrived(c,{ read:readAsk });
   else if(wantTriage) triageAndPaint(c);
 }
 /* ---- A FILE DROPPED ON JAMBO'S PANEL (the overnight work order, step 4;
@@ -13681,7 +13686,7 @@ function renderWorkspace(){
      One binding, one anchoring, every trigger. */
   window.updateAIBadge&&updateAIBadge();   // the Copilot's unread dot lives on the sidebar launcher now
 
-  document.getElementById('ws-share')?.addEventListener('click',ev=>{ if(ev.currentTarget.hasAttribute('data-rg-held')&&window.readGateAsk){ readGateAsk(c); return; } openShareModal(c); });   // ws-evidence is wired by wireActionBar
+  document.getElementById('ws-share')?.addEventListener('click',ev=>{ if(ev.currentTarget.hasAttribute('data-rg-held')&&window.readGateAsk){ readGateAsk(c).then(ok=>{ if(ok) openShareModal(c); }); return; } openShareModal(c); });   // ws-evidence is wired by wireActionBar
   /* The More menu's rows (import, compare, the exports, filing, my notes, the
      end states) are wired with the menu, in roomMenuWire, which wireRoomHead
      calls above — the one wiring for every page that draws the menu. */

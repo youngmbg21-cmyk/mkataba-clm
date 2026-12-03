@@ -194,12 +194,18 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     /* RE-POINTED (P-32, owner's pick 20 Nov 2026: Requests the Legora + Stripe way) */
     /* held by the reader: Start the draft the black button, Put it down and Hand back as links beside it */
     /* RE-POINTED 21 Nov 2026 (P-32, as drawn): held by the reader — Start the draft (black) and Hand on (grey), Hand back a quiet link after them */
-    check('2b Start the draft (black), Hand on and Hand back, each whole, inside the panel', !!P && P.go === 'Start the draft' && JSON.stringify(P.doors) === '["Start the draft","Hand on","Hand back"]' && P.inside, P && JSON.stringify({ go: P.go, doors: P.doors }));
+    /* RE-POINTED 3 Dec 2026 (owner's picks, Request to contract round 3 and the target process, 2 Dec 2026: ONE QUESTION,
+       ASKED AND ANSWERED IN THE PANEL — intakeAskMay, POST /api/intake/:id/ask): an editor holding someone else's request
+       also has "Ask <first name>" after Hand back */
+    check('2b Start the draft (black), Hand on, Hand back and Ask Wanjiru, each whole, inside the panel', !!P && P.go === 'Start the draft' && JSON.stringify(P.doors) === '["Start the draft","Hand on","Hand back","Ask Wanjiru"]' && P.inside, P && JSON.stringify({ go: P.go, doors: P.doors }));
     /* RE-POINTED 17 Nov 2026 (the owner's picks on the drawings, "2 Bring it back"): the NDA line stands under the party,
        and each file is its own row by name, who added it beside it */
     /* RE-POINTED 21 Nov 2026 (P-32, as drawn): label rows Party · NDA · Paper that fits · Came by · Stream · File */
-    check('2c her words whole; Party · NDA · Paper that fits · Came by · Stream · File read from the ask, the one file by name', !!P && /^Naivas want/.test(P.quote || '') && /standard one\?$/.test(P.quote || '')
-      && JSON.stringify(Object.keys(P.rows)) === '["Party","NDA","Paper that fits","Came by","Stream","File"]' && P.rows.Party === 'Naivas Supermarkets' && /pilot-brief\.pdf/.test(P.rows.File || ''), P && JSON.stringify({ quote: (P.quote || '').slice(0, 40), rows: P.rows }));
+    /* RE-POINTED 3 Dec 2026 (owner's picks, round 3 and the target process, 2 Dec 2026: targets "2 · 5 · 3 days";
+       intakeReadiness, intakeTargets): "Details known" (k of 7, what is missing) and "Turnaround" stand after Paper that fits */
+    check('2c her words whole; Party · NDA · Paper that fits · Details known · Turnaround · Came by · Stream · File read from the ask, the one file by name', !!P && /^Naivas want/.test(P.quote || '') && /standard one\?$/.test(P.quote || '')
+      && JSON.stringify(Object.keys(P.rows)) === '["Party","NDA","Paper that fits","Details known","Turnaround","Came by","Stream","File"]' && P.rows.Party === 'Naivas Supermarkets' && /pilot-brief\.pdf/.test(P.rows.File || '')
+      && /^\d+ of 7\b/.test(P.rows['Details known'] || '') && /\b5 days\b/.test(P.rows.Turnaround || ''), P && JSON.stringify({ quote: (P.quote || '').slice(0, 40), rows: P.rows }));
     /* KEPT AS IT WAS PROMISED (question for the owner): "no NDA with them today" beside the party, and who added each attachment */
     /* RE-POINTED 21 Nov 2026 (P-32, as drawn): NDA "none with them today" (amber), who added the file on the file's own line */
     check('2c+ "none with them today" and who added the file', !!P && P.rows.NDA === 'none with them today' && /added by Wanjiru/.test(P.fileBy), P && JSON.stringify({ nda: P.rows.NDA, by: P.fileBy }));
@@ -227,8 +233,16 @@ const SCREENS = [[1440, 780], [1536, 730], [1366, 950]];
     const BK = await page.evaluate(() => { const b = document.getElementById('wz-pick-cancel'); const n = document.getElementById('na-card-name');
       return { back: b ? b.textContent.trim() : null, name: n ? n.textContent.trim() : null }; });
     check('3c the sheet names the paper as Jambo said, with Cancel to go back', !!P && BK.name === P.rows['Paper that fits'] && BK.back === 'Cancel', JSON.stringify(BK));
-    if (BK.back) { await press('#wz-pick-cancel'); await until(() => !document.getElementById('na-root') && state.view === 'intake' ? true : null, null, 4000); }
-    check('3d Cancel goes back to Requests', !!S && await page.evaluate(() => !document.getElementById('na-root') && state.view === 'intake'));
+    /* RE-POINTED 3 Dec 2026 (Request to contract round 1, 2 Dec 2026: the request's words fill the form, intakeWordsFill):
+       the sheet now holds answers, so Cancel asks first ("NOTHING TYPED IS LOST WITHOUT A QUESTION", naAskLeave); leaving
+       is the question's own Leave button (#cf-ok), and the sheet still goes back to Requests */
+    let askedLeave = false;
+    if (BK.back) { await press('#wz-pick-cancel');
+      askedLeave = !!(await until(() => (document.getElementById('cf-ok') || document.getElementById('na-root') === null) ? true : null, null, 3000))
+        && await page.evaluate(() => !!document.getElementById('cf-ok'));
+      if (askedLeave) await press('#cf-ok');
+      await until(() => !document.getElementById('na-root') && state.view === 'intake' ? true : null, null, 4000); }
+    check('3d Cancel (and, with the request\'s words in the form, Leave) goes back to Requests', !!S && await page.evaluate(() => !document.getElementById('na-root') && state.view === 'intake'), 'asked to leave ' + askedLeave);
     await page.keyboard.press('Escape').catch(() => {});
     await until(() => !document.getElementById('na-root'), null, 4000);
     await page.evaluate(() => { if (document.getElementById('na-root')) { const b = document.querySelector('#modal-root [data-dlg-cancel], #na-cancel'); if (b) b.click(); } });

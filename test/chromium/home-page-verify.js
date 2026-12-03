@@ -524,7 +524,10 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b);
         clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
       })));
       const clipped = t.filter(x => x.clipped).map(x => x.name);
-      check(`10 ${w}: nothing on Your book has its content cut off`, t.length === 7 && clipped.length === 0, // RE-POINTED 11 Oct 2026: five figures (owner) + the stage key
+      /* RE-POINTED 3 Dec 2026 (THE BOOK'S NUMBERS — ONE DEFINITION EACH, owner's pick 2 Dec 2026: "the bar Drafting · In
+         review · Live · Ended adding up to the book"; HB_BOOK_STAGES): the stage key has FOUR stages now, so four cards +
+         four stage keys = 8; what is measured — nothing clipped at four widths — is unchanged */
+      check(`10 ${w}: nothing on Your book has its content cut off`, t.length === 8 && clipped.length === 0, // RE-POINTED 11 Oct 2026: five figures (owner) + the stage key
         /* RE-POINTED (P-39, owner's pick 20 Nov 2026: never more than four figure cards; Value under contract not in the usual four): four cards + the three stage keys = 7 */
         clipped.length ? 'clipped: ' + clipped.join(', ') : `${t.length} figures clear`);
     }

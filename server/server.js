@@ -4923,6 +4923,14 @@ function srvPasswordProblem(pw, who) {
   if (PW_COMMON.has(low) || PW_COMMON.has(bare) || (bare.length >= 3 && PW_COMMON.has(bare))) return easy;
   if (/^(.)\1+$/.test(p) || /^\d+$/.test(p) && new Set(p).size <= 2) return easy;
   if (pwRun(low) || pwRun(low.replace(/\d+$/, '')) && low.replace(/\d+$/, '').length >= 6) return easy;
+  /* AND THE SAME TESTS ON EVERY SHAPE OF IT (fresh-eyes check, 3 Dec 2026: "Aaaaaaaa", "aaaaaaa1", "asdfasdf",
+     "abcd12345", "11111111a" all passed): two kinds of character at most, a short piece said again and again, or a
+     password made only of runs, repeats and common words, piece by piece (letters, digits, the rest) */
+  if (new Set(low).size <= 2) return easy;
+  if (/^(.{1,4})\1+$/.test(low) || /^(.{1,4})\1+$/.test(bare)) return easy;
+  const pieces = low.match(/[a-zåäö]+|\d+|[^a-zåäö\d]+/g) || [];
+  const pieceWeak = t => t.length === 1 || /^(.)\1+$/.test(t) || (t.length >= 3 && pwRun(t.length >= 4 ? t : t + String.fromCharCode(t.charCodeAt(2) + (t.charCodeAt(1) - t.charCodeAt(0))))) || PW_COMMON.has(t);
+  if (pieces.length && pieces.every(pieceWeak)) return easy;
   if (/^(?:0?1234567890?|1234567890|0987654321|9876543210)/.test(p) || /^1234/.test(p) && /^\d+$/.test(p)) return easy;
   const mail = String((who && who.email) || '').toLowerCase(), local = mail.split('@')[0];
   const names = String((who && who.name) || '').toLowerCase().split(/\s+/).filter(n => n.length >= 3);
@@ -7077,6 +7085,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
      id it does not hold — is refused while the stored record still owes its read. A save that CARRIES the read is not
      owing it (2 Dec 2026, measured: saves are gathered, so the read and the first change reach the server in ONE save;
      it was refused, and the page then loaded the stored copy back — the read and its risk scan lost) */
+  /* …and THE MARK IS THE STORED RECORD'S (fresh-eyes check, 3 Dec 2026): a save that left readFirst out filed changes and
+     then passed the send gate — the stored mark stands while the stored record still owes its read */
+  if (prev && srvReadOwed(prev) && !c.readFirst) c.readFirst = true;
   if (prev && srvReadOwed(prev) && srvReadOwed(c)) {
     const had = new Set((Array.isArray(prev.changes) ? prev.changes : []).map(x => x && String(x.id)));
     const added = (Array.isArray(c.changes) ? c.changes : []).filter(x => x && !had.has(String(x.id)));
@@ -7195,6 +7206,9 @@ app.put('/api/contracts/:id', auth, editor, (req, res) => {
          the wording's source (the other side's page draws from them; "Fill the document" writes them in), so they are
          what was signed too: a save that moves them is refused, and the form stops asking (tplFormLocked). */
       .concat(stable(prev.templateForm) !== stable(c.templateForm) ? ['templateForm'] : [])
+      /* the paper's filled-in answers are wording on every face (negoFillsBody): frozen from the first signature, as the
+         browser's negoFillsSet already says (fresh-eyes check, 3 Dec 2026) */
+      .concat(stable(prev.fills) !== stable(c.fills) ? ['fills'] : [])
       .filter((k, i, a) => a.indexOf(k) === i);
     if (changed.length) {
       return res.status(409).json({
@@ -11838,6 +11852,9 @@ const srvReadSigned = c => !!(c && (c.status === 'Signed' || c.hash || (c.execut
 /* may a person send without a read: Jambo cannot read now (no key, the ceiling), or its last read of this one failed */
 function srvReadSkipOk(cid) {
   if (!aiKey()) return true;
+  /* a paper with too little wording for a read (under 200 characters, the read's own floor) can never be read, so it may
+     go with a reason (fresh-eyes check, 3 Dec 2026: the browser offered it; this refused it, "Jambo can read this now") */
+  try { const c = srvContractJson(cid); if (c && srvReadParas(c).join(' ').replace(/\s+/g, ' ').trim().length < 200) return true; } catch (_) { /* read on */ }
   try { if (aiCeilingNow()) return true; } catch (_) { /* read on */ }
   const r = db.prepare('SELECT * FROM contract_reads WHERE cid=?').get(String(cid));
   return !!(r && r.tried_at && (!r.at || String(r.tried_at) > String(r.at)));
@@ -11863,9 +11880,11 @@ function srvReadGate(cid) {
   return { error: st.state === 'stale' ? 'The contract changed since Jambo read it. Jambo needs to read the changes first. Read now?'
     : 'Jambo needs to read this first. Read now?', readGate: true, state: st.state, canSkip: !!st.canSkip };
 }
-function srvReadStamp(cid, kind, who, reason) {
+function srvReadStamp(cid, kind, who, reason, sigAt) {
   const c = srvContractJson(cid); if (!c) return false;
-  const S = srvReadSigOf(c), at = now();
+  /* a read stamps the version it was ASKED about (sigAt, taken when the read began): edits saved while Jambo was reading
+     stay unread (fresh-eyes check, 3 Dec 2026) */
+  const S = sigAt || srvReadSigOf(c), at = now();
   db.prepare(`INSERT INTO contract_reads (cid, sig, paras, kind, at, by_name, reason, tried_at) VALUES (?,?,?,?,?,?,?,NULL)
     ON CONFLICT(cid) DO UPDATE SET sig=excluded.sig, paras=excluded.paras, kind=excluded.kind, at=excluded.at, by_name=excluded.by_name, reason=excluded.reason, tried_at=NULL`)
     .run(String(cid), S.sig, JSON.stringify(S.marks), kind, at, who || '', reason || null);
@@ -11901,6 +11920,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
   const readOf = readCid && idInScope(folderScopeFor(req.user), readCid) ? readCid : '';
   const readDelta = !!(req.body && req.body.delta);
   if (readOf) srvReadTried(readOf);
+  const readSigAt = readOf ? (() => { const c0 = srvContractJson(readOf); return c0 ? srvReadSigOf(c0) : null; })() : null;
   /* THE READER'S PLAN (the Dossier L+S, step 2, owner 23 Nov 2026): what the reader asked this read to look for, each
      answered with a point carrying its number (plan), or none — never invented; at most READ_PLAN_MAX, plain lines */
   const plan = readPlanClean(req.body && req.body.plan);
@@ -12004,7 +12024,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
     });
     /* `lang`: the language it was written in, kept on the reading so a reader in another language is not served it (js/views/breakdown.js bdOf) */
     /* THE READ LANDED: its contract's stored version is stamped read (the read gate) */
-    if (readOf) srvReadStamp(readOf, 'read', req.user.name, null);
+    if (readOf) srvReadStamp(readOf, 'read', req.user.name, null, readSigAt);
     res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, role, ...aiNotice(req, resp) });
   } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
 });
@@ -14378,7 +14398,10 @@ const intakeRowFor = (r, reader) => {
 function intakeMaySee(r, u, scope) {
   if (!r || !u) return false;
   if (String(r.by_id) === String(u.id)) return true;
-  if (r.assignee_id != null && String(r.assignee_id) === String(u.id) && u.role !== 'viewer') return true;
+  /* THE HOLDER SEES IT ONLY THROUGH THEIR OWN STREAMS (fresh-eyes check, 3 Dec 2026: a request handed to someone outside
+     its stream showed them its words and its files; and someone narrowed out after taking one kept seeing it) */
+  if (r.assignee_id != null && String(r.assignee_id) === String(u.id) && u.role !== 'viewer'
+    && inScope(scope || folderScopeFor(u), r.folder || '')) return true;
   return u.role === 'admin' && inScope(scope || folderScopeFor(u), r.folder || '');
 }
 const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: r.counterparty || '',
@@ -14553,6 +14576,10 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   const status = clean(b.status);
   const isEditor = req.user.role !== 'viewer';
   const isOwner = r.by_id === req.user.id;
+  /* NO HAND BACK ON ONE'S OWN REQUEST, AT THE SERVER (owner, 2 Dec 2026, item 18; fresh-eyes check, 3 Dec 2026: only one
+     panel hid the button) — withdrawing is the asker's way */
+  if (status === 'declined' && isOwner && r.status !== 'declined')
+    return res.status(403).json({ error: 'This is your own request: withdraw it instead.', ownAsk: true });
   if (!['open', 'accepted', 'declined', 'withdrawn', 'drafted', 'done'].includes(status))
     return res.status(400).json({ error: 'Unknown status' });
   if (status === 'withdrawn') {
@@ -14610,8 +14637,10 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
     const want = clean(b.assignee).slice(0, 60);
     if (!want) { asgId = null; asgName = null; }
     else {
-      const u = db.prepare('SELECT id,name,role FROM users WHERE id=?').get(want);
+      const u = db.prepare('SELECT * FROM users WHERE id=?').get(want);
       if (!u) return res.status(400).json({ error: 'No such member' });
+      /* only to who can see the request's stream (the same refusal as Hand over their work) */
+      if (!inScope(folderScopeFor(u), r.folder || '')) return res.status(400).json({ error: `${u.name || u.email} cannot see that request's stream. Ask an admin to give them access, or choose someone who can.`, streamWalled: true });
       if (!srvMayAct(u)) return res.status(400).json({ error: `${u.name} is a Viewer and cannot hold a request. Choose a member who edits.`, viewerNamed: true });
       /* NOT ONE'S OWN (owner, 2 Dec 2026, item 18): the person who asked never holds their own request */
       if (String(u.id) === String(r.by_id) && String(u.id) !== String(r.assignee_id || '')) return res.status(400).json({ error: 'The person who asked cannot take their own request. A colleague takes it.', ownAsk: true });
@@ -14633,6 +14662,7 @@ app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   db.prepare('UPDATE intake_requests SET status=?, note=?, contract_id=?, decided_by=?, decided_at=?, updated_at=?, assignee_id=?, assignee_name=?, promised_at=?, lane=?, taken_at=? WHERE id=?')
     .run(status2, clean(b.note).slice(0, 2000) || r.note, contractId || null,
       req.user.name || '', now(), now(), asgId, asgName, promised, lane, takenAt, req.params.id);
+  if (!['drafted', 'done'].includes(status2)) ikCheckLinksRetire('request', req.params.id);
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
   /* Only where the answer actually MOVED, and never back to the person who
      moved it. Re-saving the same status is not news. */
@@ -14656,6 +14686,10 @@ function intakeCheckOpenable(r) {
   if (!asker) return { ok: false, error: 'The person who asked is no longer a member.' };
   if (!inScope(folderScopeFor(asker), ct.folder))
     return { ok: false, error: `${asker.name || 'The person who asked'} cannot open the stream this draft is filed in. Ask an admin to give them access, or file the draft where they can see it.`, askerWalled: true };
+  /* A CODE-NAMED DRAFT IS ITS NAMED PEOPLE'S, HERE TOO (fresh-eyes check, 3 Dec 2026: the emailed link showed the real
+     name and the wording to an asker the app refuses with 403) */
+  if (cnOutsideFor(asker).has(String(ct.id)))
+    return { ok: false, error: `${asker.name || 'The person who asked'} is not named on this confidential deal. Ask an admin to name them on it first.`, askerWalled: true };
   return { ok: true, ct, asker };
 }
 app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
@@ -14773,7 +14807,17 @@ function ikCheckTargetDays() { const t = ((getSetting('appSettings') || {}).inta
 function ikCheckByToken(tok) {
   if (!/^[a-f0-9]{48}$/.test(String(tok || ''))) return null;
   const h = crypto.createHash('sha256').update(String(tok)).digest('hex');
-  return db.prepare('SELECT * FROM intake_requests WHERE check_token_hash=?').get(h) || null;
+  const r = db.prepare('SELECT * FROM intake_requests WHERE check_token_hash=?').get(h) || null;
+  /* THE LINK LIVES ONLY WHILE THE ASKER AND THE REQUEST DO (fresh-eyes check, 3 Dec 2026): a removed asker's link, or
+     one on a request withdrawn, declined or sent back to open, answers nothing and shows nothing */
+  if (!r) return null;
+  if (!['drafted', 'done'].includes(r.status)) return null;
+  if (!db.prepare('SELECT id FROM users WHERE id=?').get(r.by_id)) return null;
+  return r;
+}
+/* every check link of one person's requests, or of one request, retired */
+function ikCheckLinksRetire(where, id) {
+  db.prepare(`UPDATE intake_requests SET check_token_hash=NULL WHERE ${where === 'user' ? 'by_id' : 'id'}=? AND check_token_hash IS NOT NULL`).run(String(id || ''));
 }
 const IK_PAGE_ESC = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 function ikCheckPage(L, inner) {
@@ -14791,9 +14835,12 @@ function ikCheckPageFor(req, r, said) {
   if (O.ok) {
     const row = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(r.contract_id));
     let c = {}; try { c = JSON.parse((row && row.json) || '{}') || {}; } catch (_) { c = {}; }
-    const text = String(c.redlineText || (c.upload && c.upload.extractedText) || '').replace(/<\/(p|h[1-6]|li|div|tr)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim().slice(0, 200000);
-    draft = `<div style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:20px;margin:16px 0;font:15px/1.6 'Source Serif 4','Iowan Old Style',Georgia,serif;white-space:pre-wrap">${E(text)}</div>`;
+    /* the server's one reader of the wording (srvReadParas: the working text, else the upload's, else a drawn paper's) */
+    const text = srvReadParas(c).join('\n\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').slice(0, 200000);
+    /* a private stream's contract read through the link is an open, kept like any other (opens logged) */
+    try { psRecordOpen(O.ct.folder, O.ct.id, O.asker); } catch (_) { /* the page still shows */ }
+    if (!text.trim()) draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
+    else draft = `<div style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:20px;margin:16px 0;font:15px/1.6 'Source Serif 4','Iowan Old Style',Georgia,serif;white-space:pre-wrap">${E(text)}</div>`;
   } else draft = `<p style="color:#6E6E73">${E(tFor(L, 'ik_page_no_draft'))}</p>`;
   const form = r.check_state === 'sent'
     ? `<form method="post" style="background:#fff;border:1px solid #E3E3E8;border-radius:10px;padding:16px;margin:16px 0">`
@@ -14820,6 +14867,9 @@ app.post('/r/:token', express.urlencoded({ extended: false, limit: '16kb' }), rl
   const asker = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id) || {};
   const L = (asker.lang && I18N_STRINGS[asker.lang]) ? asker.lang : I18N_DEFAULT;
   if (!ok && !answer) return res.status(400).type('html').send(ikCheckPageFor(req, r, tFor(L, 'ik_page_say_what')));
+  /* the answer stands only while the asker may still open the draft (the same wall as the send) */
+  if (!intakeCheckOpenable(r).ok)
+    return res.status(404).type('html').send(ikCheckPage(L, `<p style="font-size:16px;line-height:1.6">${IK_PAGE_ESC(tFor(L, 'ik_page_gone'))}</p>`));
   await ikCheckAnswerApply(req, r, ok, answer, asker.name || '');
   const after = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id);
   res.type('html').send(ikCheckPageFor(req, after, tFor(L, ok ? 'ik_page_thanks_ok' : 'ik_page_thanks_change')));
@@ -14957,7 +15007,10 @@ const srvKnownCounterparty = name => {
    the request moves to that person. */
 function srvLaneOwnerFor(L, folder, r) {
   const users = db.prepare('SELECT * FROM users ORDER BY created_at').all();
-  const may = u => inScope(folderScopeFor(u), folder);
+  /* the person who asked never holds their own request (PATCH /api/intake) — nor its lane's draft, even as the lane's
+     named owner or its first admin: the next who may is asked (fresh-eyes check, 3 Dec 2026) */
+  const asker = r && r.by_id ? String(r.by_id) : '';
+  const may = u => (!asker || String(u.id) !== asker) && inScope(folderScopeFor(u), folder);
   const held = r && r.assignee_id ? users.find(u => String(u.id) === String(r.assignee_id)) : null;
   if (held && held.role !== 'viewer' && may(held)) return { id: held.id, name: String(held.name || ''), how: 'held' };
   return intakeLaneOwner(L, users, may);
@@ -16006,7 +16059,8 @@ function copilotList(ctx, filter = {}) {
   const effOf = w ? copilotEffExpiryOf(cs) : null;
   if (!wantShelf) cs = cs.filter(c => !c.archived);
   if (w) { const briefs = copilotBriefIds(ctx); cs = cs.filter(c => graphWhereHit(copilotCardOf(c, briefs, effOf), w, { daysUntil: copilotDaysUntil, folderIdOf: () => '' })); }
-  if (filter.status) cs = cs.filter(c => (c.status || '') === filter.status);
+  /* the status Jambo is told is the one each row reports (srvStatusOf): a sealed "Draft" is Signed here too (fresh-eyes check, 3 Dec 2026) */
+  if (filter.status) cs = cs.filter(c => srvStatusOf(c) === filter.status);
   if (filter.folder) cs = cs.filter(c => (c.folder || '') === filter.folder);
   // A minimum-value filter is itself a way to read values by binary search, so
   // it is ignored (not rejected) for a caller who may not see them.
@@ -16099,6 +16153,9 @@ function copilotCardOf(c, briefIds, effOf) {
     overdue, offStandard, read, move, archived: !!c.archived,
     /* brought in on the Import page — its import record, as the browser's card (and CA_HERE_FACTS) reads it */
     imported: !!c.migration,
+    /* an amendment's own end is its agreement's (graphWhereHit's expiringWithinDays skips it): the browser's card says
+       whose it is; this one did not, so "ending within 90 days" counted amendments here only (fresh-eyes check, 3 Dec 2026) */
+    parentId: c.parentId || '', relation: c.relation || '',
     side: ({ customer: 'customer', supplier: 'supplier' })[(c.metadata && c.metadata.category) || ''] || '' };
 }
 /* ---- OBLIGATIONS AND THE TRAIL (phase 8) ----
@@ -22360,9 +22417,9 @@ function srvHoldingsOf(target, reader) {
     for (const u of db.prepare(`SELECT id, name, email FROM users WHERE ${col}=?`).all(id))
       out.push({ kind: 'person', ref: String(u.id) + ':' + k, title: String(u.name || u.email || ''), sub: k });
   /* a request in a stream the reader cannot see is counted, never listed by its title (G5-5: the request list's own wall) */
-  for (const q of db.prepare(`SELECT id, title, status, folder FROM intake_requests WHERE assignee_id=? AND status IN (${HO_REQ_STATES.map(() => '?').join(',')})`).all(id, ...HO_REQ_STATES)) {
+  for (const q of db.prepare(`SELECT id, title, status, folder, by_id FROM intake_requests WHERE assignee_id=? AND status IN (${HO_REQ_STATES.map(() => '?').join(',')})`).all(id, ...HO_REQ_STATES)) {
     if (q.folder && !inScope(scope, q.folder)) { hidden++; continue; }
-    out.push({ kind: 'request', ref: String(q.id), title: String(q.title || ''), status: q.status, folder: q.folder || null });
+    out.push({ kind: 'request', ref: String(q.id), title: String(q.title || ''), status: q.status, folder: q.folder || null, byId: q.by_id ? String(q.by_id) : null });
   }
   return { items: out, hidden };
 }
@@ -22434,6 +22491,9 @@ app.post('/api/users/:id/handover', auth, admin, async (req, res) => {
     }
     if (p.it.kind === 'request') {
       if (u && p.it.folder && !inScope(folderScopeFor(u), p.it.folder)) { refused.push({ kind: 'request', ref: p.it.ref, why: `${u.name || u.email} cannot see that request's stream` }); continue; }
+      /* nobody answers their own request (PATCH /api/intake refuses the asker as its holder): handing it to them is
+         refused here too (fresh-eyes check, 3 Dec 2026) */
+      if (u && p.it.byId && String(u.id) === p.it.byId) { refused.push({ kind: 'request', ref: p.it.ref, why: `${u.name || u.email} asked for this request, so it cannot be theirs to answer` }); continue; }
       db.prepare('UPDATE intake_requests SET assignee_id=?, assignee_name=?, taken_at=?, updated_at=? WHERE id=? AND assignee_id=?')
         .run(u ? String(u.id) : null, u ? (u.name || u.email || '') : null, u ? at : null, at, p.it.ref, String(t.id));
       moved.push({ kind: 'request', ref: p.it.ref, to: u ? (u.name || u.email) : 'the queue', toId: u ? String(u.id) : null });
@@ -22484,6 +22544,10 @@ app.post('/api/users/:id/reset-password', auth, admin, async (req, res) => {
   prefs.pwResetAt = now(); prefs.pwResetBy = String(req.user.name || req.user.email || '');
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(temp, salt), JSON.stringify(prefs), now(), u.id);
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
+  /* A NEW PASSWORD RETIRES EVERY OLD LINK (fresh-eyes check, 3 Dec 2026): an invite or reset link still in a mailbox
+     would otherwise set a password over this one for days */
+  srvRetireResetLinks(u.id);
+  ikCheckLinksRetire('user', u.id);
   /* on the company trail (Deep Check R28-4): who reset whose; never the password */
   acctRecord(req.user, u, 'pwreset', 'a temporary password set by an admin; signed out everywhere; they choose their own at their next sign-in');
   /* A RESET IS A WAY INTO THEIR PRIVATE STREAMS (Deep Check R2-7, owner 29 Nov 2026): the reset stands — people do
@@ -23143,6 +23207,8 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
     handedOn = srvViewerHandOn(target, req.user, { removed: true });
     db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
+    srvRetireResetLinks(req.params.id);
+    ikCheckLinksRetire('user', req.params.id);
   });
   res.json({ ok: true, ...srvHandedOnBody(handedOn) });
 });
@@ -24328,9 +24394,6 @@ function srvShareEnvelope(payload, stored) {
   return out;
 }
 app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
-  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): every link — to negotiate, to sign, to look — waits for the read */
-  { const pl = (req.body || {}).payload; const cidRG = clean((pl && pl.contract && pl.contract.id) || '').slice(0, 60);
-    const g = srvReadGate(cidRG); if (g) return res.status(409).json(g); }
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   const shareId = (payload.contract && payload.contract.id) || null;
@@ -24338,6 +24401,9 @@ app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
      address under our name with no check asked and no line on any record. Refused before anything is stored or mailed. */
   if (!shareId) return res.status(400).json({ error: 'A send names the contract it is about.' });
   if (!idInScope(folderScopeFor(req.user), shareId) || !srvStoredContract(shareId)) return res.status(404).json({ error: 'Contract not found' });
+  /* NOTHING LEAVES BEFORE JAMBO HAS READ IT (owner, 2 Dec 2026): every link — to negotiate, to sign, to look — waits for
+     the read; asked AFTER the stream wall, so someone outside it learns nothing of the contract (fresh-eyes check, 3 Dec 2026) */
+  { const g = srvReadGate(String(shareId)); if (g) return res.status(409).json(g); }
   /* a new agreement not read yet goes out to nobody (owner, 1 Dec 2026, "never skip a process") */
   if (srvReadOwed(srvStoredContract(shareId))) return res.status(409).json({ error: 'Jambo reads a new agreement before it is sent. Read it first.', readFirst: true });
   /* ---- WHICH PARTY, AND THE SERVER IS THE WALL (22 Sep 2026) ----
@@ -26702,7 +26768,11 @@ app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
     if (no && !silent) return res.status(no.status).json(no.body);
     let holds = [];
     try { const was = JSON.parse(s.payload || '{}'); holds = (was && was.contract && Array.isArray(was.contract.changes)) ? was.contract.changes : []; } catch (_) { holds = []; }
-    linkStripped = srvLinkStrip(linkStored, payload, { unsent: !!no, holds });
+    /* A QUIET CATCH-UP CARRIES NO UNREAD WORDING EITHER (fresh-eyes check, 3 Dec 2026: `silent` stepped round the read
+       gate): where the read gate would refuse a send, the catch-up still goes, as for a table refusal, without our asks
+       they have not seen */
+    const readNo = silent && s.contract_id ? srvReadGate(s.contract_id) : null;
+    linkStripped = srvLinkStrip(linkStored, payload, { unsent: !!no || !!readNo, holds });
   }
   /* THE ROUND SEND KEEPS WHAT THE FIRST SEND KEEPS (R3-5): the one allow-list, never a shorter list of its own */
   { const env = srvShareEnvelope(payload, linkStored); for (const k of Object.keys(payload)) delete payload[k]; Object.assign(payload, env); }
@@ -28070,9 +28140,13 @@ app.post('/api/password/change', auth, rlPwChange, (req, res) => {
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(password, salt), JSON.stringify(prefs), now(), u.id);
   // every other session for this user is invalidated; this one keeps working
   db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(u.id, req.token);
+  srvRetireResetLinks(u.id);
   res.json({ ok: true });
 });
 
+/* EVERY UNUSED INVITE OR RESET LINK OF ONE PERSON, RETIRED (fresh-eyes check, 3 Dec 2026): called wherever a password
+   is set and when the person is removed — the only links left working are ones minted after it */
+function srvRetireResetLinks(userId){ db.prepare('UPDATE resets SET used=1 WHERE user_id=? AND used=0').run(String(userId || '')); }
 app.post('/api/password/reset', (req, res) => {
   const { token, password } = req.body || {};
   const [id, raw] = String(token || '').split('.');
@@ -28084,7 +28158,7 @@ app.post('/api/password/reset', (req, res) => {
   const salt = rid(16);
   const rprefs = ru ? userPrefs(ru) : {}; delete rprefs.mustChangePassword;
   db.prepare('UPDATE users SET salt=?, hash=?, prefs=?, pw_at=? WHERE id=?').run(salt, hashPw(password, salt), JSON.stringify(rprefs), now(), row.user_id);
-  db.prepare('UPDATE resets SET used=1 WHERE id=?').run(id);
+  srvRetireResetLinks(row.user_id);   /* this link and every other one still unused (an invite too) */
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(row.user_id); // force re-login everywhere
   res.json({ ok: true });
 });

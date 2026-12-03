@@ -40,7 +40,7 @@ describe('f1398 #1 the amount keeps the currency it was said in', () => {
     assert.ok(asked > 0 && cur > asked && cur - asked < 400, 'read beside the sentence, before any pick can ask it');
     assert.match(WZ, /    dress\(host\);\n    naCurDress\(host\);/);
     /* RE-POINTED 2 Dec 2026 (f1413 #5: the contract is born in the currency said, the stamp after it the net) */
-    assert.match(WZ, /const before=\(typeof state!=='undefined'&&state\)\?state\.activeId:null;[\s\S]{0,400}contractCurrencyNext\(sentCur\);\n    try\{ await fn\(\); \}catch\(_\)\{ \/\* the act says its own refusal \*\/ \}\n    contractCurrencyNext\(''\);\n    naCurStamp\(before\);/);
+    assert.match(WZ, /const before=\(typeof state!=='undefined'&&state\)\?state\.activeId:null;[\s\S]{0,700}contractCurrencyNext\(sentCur, saidAmt\);\n    try\{ await fn\(\); \}catch\(_\)\{ \/\* the act says its own refusal \*\/ \}\n    contractCurrencyNext\(''\);\n    naCurStamp\(before\);/);
   });
   test('the stamp: only a contract Create made, in the currency said, kept for every money reader', () => {
     /* RE-POINTED 2 Dec 2026 (f1404): the pop-up saves nothing itself (f345); its stamp hands the contract to the one
@@ -93,11 +93,14 @@ describe('f1398 the book\'s numbers agree on the Contracts page and the Board', 
   const RG = R('js/views/register.js'), HB = R('js/views/homeboard.js');
   test('"In review" and "Ends soon" count the same contracts as the bar under them and the list they open', () => {
     const a = RG.indexOf('function regFolderRowsHtml('), b = RG.indexOf('\n}\n', a), body = RG.slice(a, b);
-    assert.match(body, /const DB=regFolderSummaryData\(live, ended\);/);
+    /* RE-POINTED (fresh-eyes check, 3 Dec 2026): the figures' lists are built once (regFolderFigLists), for the drawing and the press */
+    const fa = RG.indexOf('function regFolderFigLists('), figs = RG.slice(fa, RG.indexOf('\n}\n', fa));
+    assert.match(figs, /const DB=regFolderSummaryData\(I\.live, I\.ended\);/);
+    assert.match(body, /const \{ all, D, DB, need \}=regFolderFigLists\(\{ live, fids, ended, endIds \}\);/);
     assert.match(body, /card\('review',DB\.review\.length,/);
     assert.match(body, /card\('end',DB\.ends\.length,/);
     assert.match(body, /const whereN=\(typeof bookCountHere==='function'\)\?bookCountHere\(live\)\.total/);
-    assert.match(RG, /const D=regFolderSummaryData\(live,\[\]\); const L=k==='need'\?D\.live\.filter\(c=>D\.needIds\.has\(c\.id\)\):k==='review'\?D\.review:D\.ends;/, 'the press opens that list');
+    assert.match(RG, /const F=regFolderFigLists\(regFoldersInput\(\)\); const L=k==='need'\?F\.need:k==='review'\?F\.review:F\.ends;/, 'the press opens that list');
   });
   test('the Board\'s Needs you list is drawn again when the count beside it moved on', () => {
     assert.match(HB, /_hbNyDockN = n; _hbNyDockBook = \(state\.contracts \|\| \[\]\)\.length;\n  hbNdBoardCatchUp\(n\);/);

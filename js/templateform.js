@@ -440,8 +440,8 @@ function templateBrandingFooterHtml(c) {
 const TPL_FACT_RULES = [
   ['effDate', /\b(effective|start|commencement|commencing|starting)\b/i, 'date'],
   ['expiry', /\b(end|expiry|expiration|expires|termination)\b/i, 'date'],
-  ['termYears', /\b(term|duration)\b(?![^]*\bdate\b)/i, 'num'],
   ['payDays', /\b(payment|net|pay)\b/i, 'num'],
+  ['termYears', /\b(term|duration)\b(?![^]*\bdate\b)/i, 'num'],
   ['noticeDays', /\bnotice\b/i, 'num'],
   ['deliveryTerm', /\b(delivery\s+terms?|incoterms?)\b/i, 'text'],
 ];
@@ -477,16 +477,27 @@ function tplPartyFact(f, side) {
   if (payee === payer || (side !== 'customer' && side !== 'supplier')) return null;
   return (side === 'customer') === payee ? 'counterparty' : 'ourName';
 }
+/* A SUM IS NOT A TERM, A MONTH IS NOT A YEAR (fresh-eyes check, 3 Dec 2026: with termYears '2' and payDays '30' a
+   "Payment Term (days)" field got 2, "Initial Payment Amount", "Pay Rate" and "Number of instalments for payment" got 30,
+   "Contract term (months)" got the years, and the reverse wrote payDays from a payment amount): the payment days are
+   read before the term; the payment days only where the words say days or net; the term in years only where the
+   words say years or no unit (never months, weeks or days); a field about an amount, rate, fee, price or instalment
+   states none of these facts */
+const TPL_MONEY_RE = /\b(amounts?|rates?|fees?|prices?|instal?l?ments?|belopp|avgift(?:er)?|pris(?:er)?)\b/i;
+const TPL_NOT_YEARS_RE = /\b(months?|weeks?|days?|mån(?:ad|ader)?|veckor|dagar)\b/i;
 function tplFieldFact(f, side) {
   if (!f) return null;
   const party = tplPartyFact(f, side); if (party) return party;
   const words = `${f.label || ''} ${String(f.fieldKey || '').replace(/[_.-]+/g, ' ')}`;
   const isDate = f.fieldType === 'date' || /\bdate\b/i.test(words);
+  if (TPL_MONEY_RE.test(words)) return null;
   for (const [fact, re, kind] of TPL_FACT_RULES) {
     if (!re.test(words)) continue;
     if (kind === 'date' && !isDate) continue;
     if (kind !== 'date' && isDate) continue;
-    if (kind === 'num' && fact !== 'termYears' && !/\bdays?\b|\bnet\b/i.test(words) && f.fieldType !== 'number') continue;
+    if (kind === 'num' && fact === 'payDays' && !/\bdays?\b|\bnet\b/i.test(words)) continue;
+    if (kind === 'num' && fact === 'termYears' && TPL_NOT_YEARS_RE.test(words)) continue;
+    if (kind === 'num' && fact !== 'termYears' && fact !== 'payDays' && !/\bdays?\b|\bnet\b/i.test(words) && f.fieldType !== 'number') continue;
     return fact;
   }
   return null;
@@ -556,6 +567,17 @@ function tplDateRead(s) {
   if (isNaN(dt) || dt.getUTCMonth() !== Number(m) - 1 || dt.getUTCDate() !== Number(d)) return '';
   return dt.toISOString().slice(0, 10);
 }
+/* THE RECORD AND THE FORM AGREE, AND IT IS SAVED HERE (fresh-eyes check, 3 Dec 2026: the desk wrote it, and the desk
+   reads, it never writes — f563): each fills the other's empty boxes, the wording is filled where the form filled, and
+   the record saved once. Browser only (tplFormApply and persist live there); answers how many boxes moved. */
+function tplFormSyncRecord(c, o) {
+  if (!c || !c.templateForm) return 0;
+  o = o || {};
+  const a = tplFormFromRecord(c, { ours: String(o.ours || '').trim(), ourAddress: String(o.ourAddress || '').trim(), ourReg: String(o.ourReg || '').trim(), from: 'form', category: String(o.category || '') }), b = tplRecordFromForm(c);
+  if (a.length && typeof tplFormApply === 'function') try { tplFormApply(c); } catch (_) { /* a frozen form keeps its wording */ }
+  if ((a.length || b.length) && typeof persist === 'function') persist(c);
+  return a.length + b.length;
+}
 const TPL_FACT_API = { TPL_FACT_RULES, TPL_PAYEE_RE, TPL_PAYER_RE, tplPartyFact, tplFieldFact, tplRecordFact, TPL_CAT_SIDE, tplFormFromRecord, tplRecordFromForm, TPL_MONTHS, tplDateRead };
 /* The rich half is published on both hosts under one set of names: the server's
    PUT route and save-as-template ask the allowlist and the copier, the builder
@@ -563,9 +585,29 @@ const TPL_FACT_API = { TPL_FACT_RULES, TPL_PAYEE_RE, TPL_PAYER_RE, tplPartyFact,
 const TPLFORM_RICH_API = { TPLFORM_RICH, TPLFORM_RICH_MAX, TPLFORM_RICH_TAGS, TPLFORM_SHAPES, TPLFORM_COPY_BODY_MAX,
   TPLFORM_COPY_MAX_BLOCKS, tplFormRich, tplFormRichSafe, tplFormNumbersOff, tplFormRichText, tplFormBlockText,
   tplFormRichReplace, tplFormBlockReplace, tplFormSplitRich, tplFormSplitTable, tplFormCopyBlocks, tplFormSpanClassOk };
+/* WHICH ONE IS YOU? — THE ANSWER'S ONE WRITER (user testing, 2 Dec 2026; moved off the desk, fresh-eyes check, 3 Dec 2026; it sits
+   beside the form's record writer, never on js/payterms.js, a reading that writes nothing, f267):
+   OUR company on this agreement (c.party), the other side's name where none is set, and Who pays whom from the other
+   party's role in the paper — the Key terms box's own write (metadata.category, high, a trail line). Returns
+   { name, side } or null. */
+function whoIsUsSet(c, i){
+  if (!c) return null;
+  let P = []; try { P = paperPartiesOf(c) || []; } catch (_){ P = []; }
+  const us = P[Number(i)]; if (!us) return null;
+  const them = P.filter((p, j) => j !== Number(i));
+  c.party = us.name;
+  if (!String(c.counterparty || '').trim() || String(c.counterparty).trim().toLowerCase() === us.name.toLowerCase()) c.counterparty = them[0] ? them[0].name : c.counterparty;
+  const side = them.length ? sideOfTheirRole(them[0].role) : '';
+  c.metadata = c.metadata || {}; c.metadata.confidence = c.metadata.confidence || {};
+  if (side){ c.metadata.category = side; c.metadata.confidence.category = 'high'; }
+  c.lastAction = (typeof todayStr === 'function') ? todayStr() : c.lastAction;
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (we are the ${side})` : ''}`);
+  if (typeof persist === 'function') persist(c);
+  return { name: us.name, side };
+}
 if (typeof module !== 'undefined' && module.exports)
   module.exports = { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, templateFormStripMarker, tplFormHeadingNumbered,
     ...TPLFORM_RICH_API, ...TPL_FACT_API };
 if (typeof window !== 'undefined')
   Object.assign(window, { templateFormDocHtml, templateFormResolveDefaults, templateFormProblems, templateFormAnswered, tplFormHeadingNumbered,
-    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, ...TPL_FACT_API, ...TPLFORM_RICH_API });
+    templateFormStripMarker, templateBrandingHeaderHtml, templateBrandingFooterHtml, tplFormSyncRecord, whoIsUsSet, ...TPL_FACT_API, ...TPLFORM_RICH_API });

@@ -279,7 +279,7 @@ describe('f679 (4) the drop area: the upload\'s own path, no pop-up', () => {
     /* re-pointed 1 Dec 2026 (the in-house counsel test): the paper's own title first, the file's name where it says none */
     assert.match(up, /const name=\(A\?'':fval\('up-name'\)\)\|\|_ctDocTitle\(wordHtml, extractedText\)\|\|_ctFileTitle\(file\.name\);/);
     assert.match(up, /const wantTriage=!!\(triageBox&&triageBox\.checked\)\|\|!!\(A&&A\.read\);/, 'no box means no reading — except the drop area\'s own promise');
-    assert.match(up, /contractArrived\(c,\{ read:wantTriage \}\)/);
+    assert.match(up, /contractArrived\(c,\{ read:readAsk \}\)/);   /* re-pointed 3 Dec 2026: no box drawn = read unsaid */
     assert.match(up, /setView\('workspace'\)/, 'the landing is roomArrivesOnHome\'s');
   });
   test('4d the drop area says the reading and its cost, refuses a viewer, and wears the ring while reading', () => {

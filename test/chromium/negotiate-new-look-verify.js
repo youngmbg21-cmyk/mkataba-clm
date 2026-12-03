@@ -90,7 +90,9 @@ const back = async page => { await page.keyboard.press('Escape'); await until(pa
         return { up: true, ns, counters: host ? [...host.querySelectorAll('[data-rl-1p-counter]')].map(b => b.textContent.trim()) : [], holds: host ? [...host.querySelectorAll('[data-pd2-go="press"]')].map(b => b.textContent.trim()) : [], sheetRight: sheet ? sheet.getBoundingClientRect().right : null, sideways: document.documentElement.scrollWidth - innerWidth };
       });
       check(`${nm} 1 their asks beside the paper, numbered, Counter at the limit, else Reject; what they left alone said once`, up && n1.ns.length >= 3
-        && /^1\s*Parcelway asks 60 days/.test(n1.ns[0].t) && /^2\s*Parcelway asks 6 months/.test(n1.ns[1].t)
+        /* RE-POINTED 3 Dec 2026 (the owner's fix brief from user testing, 2 Dec 2026, #16: the other side is named by its
+           whole name, never its first word — "Parcelway Logistics Ltd", not "Parcelway") */
+        && /^1\s*Parcelway Logistics Ltd asks 60 days/.test(n1.ns[0].t) && /^2\s*Parcelway Logistics Ltd asks 6 months/.test(n1.ns[1].t)
         && n1.ns.some(n => /^Untouched: scope, data, governing law/.test(n.t))
         && n1.counters.some(t => /Counter at 45/.test(t)) && n1.holds.some(t => /^Reject$/.test(t))
         && n1.ns.every(n => n1.sheetRight != null && n.left >= n1.sheetRight) && n1.sideways <= 0, n1);

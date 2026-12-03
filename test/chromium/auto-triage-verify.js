@@ -90,22 +90,20 @@ const SEED = t => {
     try { return arg === undefined ? await page.evaluate(fn) : await page.evaluate(fn, arg); }
     catch (e) { blocked.push(String(e && e.message || e).split('\n')[0]); return fallback; }
   };
-  /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "I do not want jambo to read a contract twice when i load it … when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"):
-     nothing is read on arrival; a new contract waits on its Plan tab, and the ONE read starts on a person's press. This
-     presses it as a reader does — the Plan tab's "Read without a plan" — and waits, bounded, for the reading to land. */
-  const readByPress = async cid => {
-    await drive(i => { if (i && typeof pdOpenOnHome === 'function'){ pdOpenOnHome(i, 'plain'); pdSetTab('plan'); renderIntelDock(); } }, cid);
-    let pressed = false;
-    for (const end = Date.now() + 6000; Date.now() < end && !pressed; ){
-      pressed = await drive(() => { const b = document.querySelector('#ig-dock [data-pd2-plan-read]'); if (!b || b.disabled) return false; b.click(); return true; }, undefined, false);
-      if (!pressed) await pause(150);
-    }
-    let landed = false;
-    for (const end = Date.now() + 30000; pressed && Date.now() < end && !landed; ){
-      landed = await drive(i => { const c = getContract(i); return !!(c && c.triage && c.triage.at && !c._triaging && !readOnceBusy(c)); }, cid, false);
+  /* RE-POINTED 3 Dec 2026 (Jambo reads by himself on arrival, owner 2 Dec 2026, decision 5 of the request-to-contract
+     brief: "all contracts read once when they are created … only read [again] when you have added a plan"; reverses 27
+     Nov's "the one read starts on a person's press"): a new contract is read ONCE, BY ITSELF, as it arrives (contractArrived
+     → readOnce, READ_ON_ARRIVAL); nobody presses. This waits, bounded, for that one read to start and to land — and says
+     which, so a read that never started reports rather than times out. */
+  const readLands = async cid => {
+    let started = false, landed = false;
+    for (const end = Date.now() + 30000; cid && Date.now() < end && !landed; ){
+      const v = await drive(i => { const c = getContract(i); if (!c) return { s: false, l: false };
+        return { s: !!(c.triage || c._triaging || readOnceBusy(c)), l: !!(c.triage && c.triage.at && !c._triaging && !readOnceBusy(c)) }; }, cid, { s: false, l: false });
+      started = started || v.s; landed = v.l;
       if (!landed) await pause(200);
     }
-    return { pressed, landed };
+    return { started: started || landed, landed };
   };
 
   try {
@@ -274,15 +272,16 @@ const SEED = t => {
       return { made: state.contracts.length > n, source: c && c.source,
         started: !!(c && (c.triage || c._triaging)) };
     }, nBefore, { made: false, started: false });
-    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "I do not want jambo to read a contract twice when i load it … when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): pressing it files the contract and reads NOTHING — it waits for its one read (readFirst), on its Plan tab */
-    const waitsOf = () => drive(() => { const c = state.contracts[0];
-      return { readFirst: !!(c && c.readFirst), tab: typeof pdTab === 'function' ? pdTab() : null, plan: !!document.querySelector('#ig-dock .pd2-plan[data-pd2-plan="none"]') }; }, undefined, {});
-    let waits = await waitsOf();
-    for (const end = Date.now() + 8000; Date.now() < end && !(waits.tab === 'plan' && waits.plan); ){ await pause(150); waits = await waitsOf(); }
-    check('7b · pressing it files the contract and reads nothing yet — it waits on its Plan tab for its one read',
-      madeIt.made === true && madeIt.source === 'upload' && madeIt.started === false && waits.readFirst === true && waits.tab === 'plan' && waits.plan === true, Object.assign({}, madeIt, waits));
-    const read7 = await readByPress(await drive(() => state.contracts[0] && state.contracts[0].id, undefined, null));
-    check('7b2 · the Plan tab\'s "Read without a plan" is the press that reads it, and the reading lands', read7.pressed && read7.landed, read7);
+    /* RE-POINTED 3 Dec 2026 (Jambo reads by himself on arrival, owner 2 Dec 2026; the plan is an extra, so the Plan tab is
+       never first — pd2PlanFirst): pressing it files the contract, marks it for its one read (readFirst) and that read
+       STARTS BY ITSELF — no press — while the contract lands beside its paper, not on the Plan tab */
+    const cid7 = await drive(() => state.contracts[0] && state.contracts[0].id, undefined, null);
+    const read7 = await readLands(cid7);
+    const waits = await drive(() => { const c = state.contracts[0];
+      return { readFirst: !!(c && c.readFirst), tab: typeof pdTab === 'function' ? pdTab() : null }; }, undefined, {});
+    check('7b · pressing it files the contract and Jambo starts its one read by himself — not held on the Plan tab',
+      madeIt.made === true && madeIt.source === 'upload' && read7.started === true && waits.readFirst === true && waits.tab !== 'plan', Object.assign({}, madeIt, waits, read7));
+    check('7b2 · and that one read lands, nobody pressing anything', read7.landed, read7);
     /* THE REPORTED FAULT ITSELF. Asserted as the exact refusal rather than as
        "the brief succeeded", so it stays true on a workspace with no Copilot
        key — there the brief refuses for its own honest reason, and THAT is a
@@ -481,8 +480,8 @@ const SEED = t => {
     await pause(4000);
     const badId = await drive(() => state.contracts[0] && state.contracts[0].id,
       undefined, null);
-    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "I do not want jambo to read a contract twice when i load it … when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): its one read is pressed as a reader presses it */
-    await readByPress(badId);
+    /* RE-POINTED 3 Dec 2026 (Jambo reads by himself on arrival, owner 2 Dec 2026): its one read starts by itself; waited for, bounded */
+    await readLands(badId);
     /* the upload lands beside the paper on Home now (stage 2, 14 Oct 2026): its room is opened here */
     await drive(id => { if (id && state.view !== 'workspace' && window.openWorkspace) openWorkspace(id, { room: true }); }, badId);
     await pause(900);
@@ -770,16 +769,14 @@ const SEED = t => {
     /* THE FAULT ITSELF, as one measurement: a contract nobody uploaded is
        read. Before this work `triageRun` had exactly one caller and this was
        false on every door but the upload. */
-    /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "I do not want jambo to read a contract twice when i load it … when you upload a new contract or when you create a new agreement, the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"):
-       the drawn contract is NOT read on arrival — it waits, marked for its one read, on its Plan tab; the press reads it,
-       every reading the arrival reading ever ran included. */
-    /* asked once the save has landed — the moment the old arrival reading would have started (triageAndPaint waits for it) */
-    const drewWaits = await drive(async id => { if (typeof flushSaves === 'function') try { await flushSaves(); } catch (_){ /* said elsewhere */ }
-      await new Promise(r => setTimeout(r, 0)); const c = state.contracts.find(x => x.id === id);
-      return { readFirst: !!(c && c.readFirst), read: !!(c && (c.triage || c._triaging)) }; }, drew.id, {});
-    check('12a2 · and nothing is read on arrival: it waits, marked for its one read',
-      drew.started === false && drewWaits.readFirst === true && drewWaits.read === false, drewWaits);
-    const read12 = await readByPress(drew.id);
+    /* RE-POINTED 3 Dec 2026 (Jambo reads by himself on arrival, owner 2 Dec 2026: "all contracts read once when they are
+       created"; reverses 27 Nov's "nothing is read on arrival"): the drawn contract is marked for its one read and that
+       read starts BY ITSELF — the measurement is the door reading, with nobody pressing (readLands waits, bounded). */
+    const read12 = await readLands(drew.id);
+    const drewWaits = await drive(id => { const c = state.contracts.find(x => x.id === id);
+      return { readFirst: !!(c && c.readFirst) }; }, drew.id, {});
+    check('12a2 · and it is read on arrival by itself, marked for its one read — nobody pressed',
+      drewWaits.readFirst === true && read12.started === true, Object.assign({}, drewWaits, read12));
     /* back to the room the template door opened, where sections 13-15 measure its strip */
     await drive(id => { if (window.openWorkspace) openWorkspace(id, { room: true }); }, drew.id);
     const drewRead = await drive(id => {
@@ -801,8 +798,8 @@ const SEED = t => {
        after the press, because triageAndPaint waits for the save to land
        before it starts — its own note says why — so `c.triage` the same tick
        is a race, not a claim. Still in Draft is what makes it "on arrival". */
-    check('12b · and a contract HaTi drew is READ on its one read, still a Draft, not only on send',
-      read12.pressed && read12.landed && drewRead.ran === true && drewRead.status === 'Draft', Object.assign({}, read12, drewRead));
+    check('12b · and a contract HaTi drew is READ on its one read, by itself, still a Draft, not only on send',
+      read12.landed && drewRead.ran === true && drewRead.status === 'Draft', Object.assign({}, read12, drewRead));
     check('12c · every reading runs on it, the fill one included',
       drewRead.ran === true && /fill/.test(drewRead.steps || ''), drewRead);
     check('12d · the open fields are filled in, and the reading names them',
