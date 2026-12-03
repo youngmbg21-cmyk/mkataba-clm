@@ -393,8 +393,12 @@ const contract = () => ({
     const editor = await page.evaluate(async () => {
       if (window.closeModal) closeModal();
       /* A contract with no route at all — the state the editor is opened in. */
+      /* RE-POINTED 3 Dec 2026 (user testing #15, owner: "Wanjiru appears as signer on contracts the admin uploaded"):
+         our signer starts as the contract's OWNER on the record, never whoever opened the window — so the record names
+         its owner (the signed-in person here), and that is what "what the record already knows" fills in */
+      const me = currentUser();
       const c = { id: 'ED1', name: 'Editor', counterparty: 'Juno Limited',
-        counterpartyEmail: 'juno@example.co.ke', status: 'Under Review', fields: {},
+        counterpartyEmail: 'juno@example.co.ke', status: 'Under Review', fields: {}, owner: { id: me.id, name: me.name },
         metadata: {}, audit: [], comments: [], signatures: [], signerPlan: [] };
       openSignerPlanEditor(c, { onDone() {} });
       await new Promise(r => setTimeout(r, 400));

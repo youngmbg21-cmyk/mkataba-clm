@@ -139,8 +139,11 @@ const openSettings = async (page, tab) => {
     await until(page, () => /Baraka/.test(document.getElementById('toast-root')?.textContent || ''), null, 6000);
     const said = await page.evaluate(() => document.getElementById('toast-root').textContent
       || ('[no toast] refusal: ' + ((document.getElementById('st-drawer-refusal') || {}).textContent || '') + ' · access: ' + JSON.stringify([...(document.getElementById('tm-access')?.options || [])].map(o => o.value))));
-    const inv = await until(page, () => { const code = document.querySelector('#modal-root .st-pw-code'), copy = document.querySelector('#modal-root [data-st-inv-copy]');
-      return code && copy ? { link: code.textContent.trim(), head: ((document.querySelector('#modal-root .lgp-h') || {}).textContent || '').trim() } : null; }, null, 6000);
+    /* the helper above answers only yes or no (3 Dec 2026: the link was read off its true, so it was never there):
+       wait for the sheet, then read it */
+    const invShown = await until(page, () => !!document.querySelector('#modal-root .st-pw-code') && !!document.querySelector('#modal-root [data-st-inv-copy]'), null, 6000);
+    const inv = invShown ? await page.evaluate(() => ({ link: document.querySelector('#modal-root .st-pw-code').textContent.trim(),
+      head: ((document.querySelector('#modal-root .lgp-h') || {}).textContent || '').trim() })) : null;
     check('D4 adding a member with no email set up says so, and what to do: no password asked, the invite link shown once with Copy',
       !pwBox && /email is not set up/i.test(said) && /give them the link/i.test(said) && !/temporary password/i.test(said) && !/queued/i.test(said)
       && !!inv && /^https?:\/\//.test(inv.link) && /Baraka/.test(inv.head),
