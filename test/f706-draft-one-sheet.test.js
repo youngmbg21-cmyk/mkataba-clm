@@ -79,6 +79,12 @@ describe('f706 (1) which sentences start a draft', () => {
       'NDA', 'NDA for a pilot', 'NDA with a two-year term', 'vilka avtal med Volvo', 'Volvo'])
       assert.equal(ctx.caIsDraftAsk(q), false, q);
   });
+  test('1d a contract word that only says what a piece of work is about is no draft (CA_DRAFT_ABOUT, 5 Dec 2026)', () => {
+    for (const q of ['build our quarterly contract review', 'make the contracts report', 'build me a contract summary', 'prepare an agreement overview', 'bygg vår avtalsgenomgång'])
+      assert.equal(ctx.caIsDraftAsk(q), false, q);
+    for (const q of ['build a supply agreement with Volvo', 'draft a contract review agreement with Acme'])
+      assert.equal(ctx.caIsDraftAsk(q), true, 'control: ' + q);
+  });
   /* RE-POINTED (owner, 10 Nov 2026): the Counter's box went with Home; every box reads through caAskAnywhere */
   test('1c Jambo reads it, and the one reader sends it to the same place', () => {
     assert.ok(ctx.caReadDraft('NDA with Volvo Cars for a pilot'), 'a draft act');

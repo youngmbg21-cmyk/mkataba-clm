@@ -76,6 +76,13 @@ describe('f1420 (2) B: a strong match only — the snow sentence is offered no t
     assert.match(run, /'nofit'/);
     assert.match(run, /scratchSheetOpen\(/);
   });
+  test('a confusable pair stays whole: the strong one keeps its partner the words also name, so the one question is asked', () => {
+    const run = strip(CA.slice(CA.indexOf('async function caDraftRun('), CA.indexOf('\n}\n', CA.indexOf('async function caDraftRun('))));
+    assert.match(run, /CA_DRAFT_PAIRS\.forEach\(p => \{/);
+    assert.match(run, /if \(!strong\.some\(c => p\.ids\.includes\(String\(c\.id\)\)\)\) return;/);
+    assert.match(run, /caDraftScore\(a\.sentence, x\) > 0\) keep\.push\(x\)/);
+    assert.match(run, /cands = keep;/);
+  });
 });
 
 /* the pop-up's own readings, run as the browser runs them (window = the context) */

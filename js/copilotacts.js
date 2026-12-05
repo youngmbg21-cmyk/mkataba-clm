@@ -636,9 +636,14 @@ const CA_DRAFT_NOT = /\b(negotiat\w*|redlin\w*|förhandl\w*|signing|signera\w*|r
 /* "create a table for juno llc payment terms" (owner, 24 Oct 2026) is an ask of the brain, never new paper: the verb
    followed by a thing that is drawn or written ABOUT contracts */
 const CA_DRAFT_ANALYSIS = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|build|start|set up|draw up|draw|skriv|skapa|upprätta|förbered|gör|ta fram|bygg|rita)\s+(?:me\s+|us\s+|mig\s+|oss\s+)?(?:an?\s+|the\s+|en\s+|ett\s+)?(?:quick\s+|short\s+|simple\s+|snabb\s+|kort\s+|enkel\s+)?(?:table|chart|graph|plot|list|report|summary|overview|column|comparison|dashboard|breakdown|timeline|tabell|diagram|graf|lista|rapport|sammanfattning|översikt|jämförelse|tidslinje)\b/i;
+/* A CONTRACT WORD THAT ONLY SAYS WHAT A PIECE OF WORK IS ABOUT ("build our quarterly contract review", "make the
+   contracts report") is no ask for a new paper: the thing asked for is the review, the report, the summary — read by
+   the Board, never New agreement ("build" joined the draft verbs on 3 Dec 2026, f1421) */
+const CA_DRAFT_ABOUT = /\b(?:agreements?|contracts?|ndas?|leases?|portfolio)\s+(?:review|report|summary|overview|dashboard|analysis|breakdown|audit|health[\s-]*check|status|update|story)s?\b(?!\s+(?:agreement|contract)\b)|\bavtals(?:genomgång|rapport|översikt|sammanfattning|analys)\w*/i;
 function caIsDraftAsk(q){
   const t = String(q || '');
   if (CA_DRAFT_ANALYSIS.test(t)) return false;
+  if (CA_DRAFT_ABOUT.test(t)) return false;
   if (CA_DRAFT_NOT.test(t)) return false;
   if (CA_DRAFT_RE.test(t) && CA_DRAFT_NOUN.test(t)) return true;
   return !CA_DRAFT_ASKING.test(t) && CA_DRAFT_BARE.test(t) && (!!caDraftWith(t) || caDraftTheirs(t));
@@ -818,7 +823,18 @@ async function caDraftRun(a){
       if (a.state === 'opened') caDraftOneExchange(a);
       paint(); return;
     }
-    if (kind.length) cands = strong;
+    /* A CONFUSABLE PAIR STAYS WHOLE: where one of an easily confused pair is the strong match and the words also name
+       its partner ("a warehouse partnership with Kilifi Haulage" — store or move?), the partner stays beside it, so the
+       one question that decides it (CA_DRAFT_PAIRS) is still asked and nothing is picked */
+    if (kind.length){
+      const keep = strong.slice();
+      CA_DRAFT_PAIRS.forEach(p => {
+        if (!strong.some(c => p.ids.includes(String(c.id)))) return;
+        p.ids.forEach(id => { const x = cands.find(c => String(c.id) === id && (c.kind === 'builtin' || c.kind === 'tid'));
+          if (x && !keep.includes(x) && caDraftScore(a.sentence, x) > 0) keep.push(x); });
+      });
+      cands = keep;
+    }
   }
   /* READ WITHOUT AI FIRST (owner picked "One sheet" by name, round 4, 17 Oct 2026): the sentence is matched against
      our paper's names and its "with …" read from the words; then, in the SAME press, Jambo fills what is still empty
@@ -1876,7 +1892,7 @@ Object.assign(window, { caRefFix, CA_REF_RE, caRefLinkPaint, caRefOpen, CA_MENU,
 Object.assign(window, { CA_SUMMARY_RE, CA_WRITE_MAIL_RE, caFindPersonNamed, caSummaryText, caSummaryOpen, caScreenSent, caPassSend, caPeopleFor, caPersonRowHtml, caScreenCardHtml });
 Object.assign(window, { CA_PICK_MAX, CA_NOTE_MAX, CA_SEND_RE, caPeople, caContracts, caOpenContract, caTokenAt, caMatches, caPopHtml, caPopClose, caPopRead, caChoose,
   caFindContract, caFindPerson, caNoteOf, caReadSend, caActOf, caSendBlock, caCardHtml, caCardPress,
-  CA_DRAFT_RE, CA_DRAFT_NOUN, CA_DRAFT_OPTS, CA_DRAFT_BARE, CA_DRAFT_ASKING, caIsDraftAsk, CA_DRAFT_THEIRS, caDraftTheirs, caDraftSender, caDraftTheirKind, caReadDraft, caDraftWords, caDraftScore, caDraftMatched, CA_DRAFT_PAIRS, caDraftPairOf, caDraftShared, caDraftRank, CA_DRAFT_FILLER, caDraftKindWords, caDraftStrong, caDraftRun, caDraftCardHtml, caDraftPress, CA_DRAFT_WITH, CA_DRAFT_WITH_MAX, caDraftWith, CA_DRAFT_NOT_PARTY, CA_DRAFT_TERM_WORD, caDraftBest, caDraftTitleOf, caDraftWho, caDraftForm, caDraftAgain, CA_DRAFT_WHAT_MAX, caDraftWhatRaw, caDraftWhatOf, CA_DRAFT_KINDS, caDraftKindOf, CA_DRAFT_FOR, CA_DRAFT_FOR_MAX, caDraftForOf, caDraftOneExchange,
+  CA_DRAFT_RE, CA_DRAFT_NOUN, CA_DRAFT_ABOUT, CA_DRAFT_OPTS, CA_DRAFT_BARE, CA_DRAFT_ASKING, caIsDraftAsk, CA_DRAFT_THEIRS, caDraftTheirs, caDraftSender, caDraftTheirKind, caReadDraft, caDraftWords, caDraftScore, caDraftMatched, CA_DRAFT_PAIRS, caDraftPairOf, caDraftShared, caDraftRank, CA_DRAFT_FILLER, caDraftKindWords, caDraftStrong, caDraftRun, caDraftCardHtml, caDraftPress, CA_DRAFT_WITH, CA_DRAFT_WITH_MAX, caDraftWith, CA_DRAFT_NOT_PARTY, CA_DRAFT_TERM_WORD, caDraftBest, caDraftTitleOf, caDraftWho, caDraftForm, caDraftAgain, CA_DRAFT_WHAT_MAX, caDraftWhatRaw, caDraftWhatOf, CA_DRAFT_KINDS, caDraftKindOf, CA_DRAFT_FOR, CA_DRAFT_FOR_MAX, caDraftForOf, caDraftOneExchange,
   CA_JOBS, CA_JOB_RE, caReadJob, caNamedOrUp, caRowsWithQuotes, caRiskList, caObligList, caListCardHtml, caReadyDoor, caJobCardHtml, caJobPress, caMayAdd, caPaperChips, caChipsHtml, caNextSteps, caNextRun, caChipShut, caNextLabel, caEditChipBtn, CA_NEXT_FACE, CA_NEXT_MAX, CA_NEXT_GO, caOwedSteps, caSignerOwed, CA_OWED_FOR,
   CA_SEL_ACTIONS, caSelKill, caSelClauseId, caSelOpen, caSelPick, CA_RISK_MAX, caRiskMark });
 

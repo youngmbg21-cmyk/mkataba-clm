@@ -10670,7 +10670,7 @@ const sxStr = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 /* their words, as typed, or nothing */
 const sxQuote = (said, q) => { const t = sxStr(q, 240); if (!t) return ''; const at = said.toLowerCase().indexOf(t.toLowerCase()); return at >= 0 ? said.slice(at, at + t.length) : ''; };
 /* only who may write new paper has the facts read: the pop-up stands only on the way to a new template (paperMaker) */
-app.post('/api/ai/scratch', auth, paperMaker, rlAiLight, aiFeature('scratch'), aiBudgetGuard, capAiInput, async (req, res) => {
+app.post('/api/ai/scratch', auth, passwordCurrent, paperMaker, rlAiLight, aiFeature('scratch'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
   if (!key) return res.status(400).json({ error: 'Jambo engine not configured', needsKey: true, kind: 'noKey' });
   const b = req.body || {};
