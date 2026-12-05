@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HaTi — how it works today (architecture audit, 5 Dec 2026)</title>
+<style>
+  :root { --ink:#1D1D1F; --grey:#6E6E73; --line:#E3E3E8; --bg:#F5F5F7; --red:#C62828; --redbg:#FDECEC; --green:#1B7F3B; --greenbg:#E8F5EC; --unclear:#8A8A8E; --unclearbg:#EFEFF2; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:22px 28px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0 0 4px; font-size:22px; }
+  header p { margin:0; color:var(--grey); font-size:14px; }
+  .bar { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  button#toggle { font:inherit; font-weight:600; background:var(--ink); color:#fff; border:0; border-radius:10px; padding:9px 16px; cursor:pointer; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--grey); }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:6px; border:2px solid; }
+  .sw.red { background:var(--redbg); border-color:var(--red); }
+  .sw.green { background:var(--greenbg); border-color:var(--green); }
+  .sw.grey { background:var(--unclearbg); border-color:var(--unclear); border-style:dashed; }
+  main { max-width:1180px; margin:0 auto; padding:24px 20px 60px; }
+  section.card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin:0 0 22px; }
+  section.card h2 { margin:0 0 6px; font-size:19px; }
+  .chart { overflow-x:auto; padding:8px 0; text-align:center; min-height:120px; }
+  .explain { color:#333; margin:6px 0 0; }
+  .note { background:#FFF8E1; border:1px solid #F3D36B; border-radius:10px; padding:12px 16px; margin:0 0 22px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; vertical-align:top; padding:9px 10px; border-bottom:1px solid var(--line); }
+  th { background:#FAFAFC; font-weight:600; }
+  td.num { font-weight:700; color:var(--red); white-space:nowrap; }
+  td.dev { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12px; color:#444; }
+  .sev { font-weight:600; padding:2px 8px; border-radius:20px; font-size:12px; white-space:nowrap; }
+  .sev.High { background:#FDECEC; color:var(--red); }
+  .sev.Medium { background:#FFF1E0; color:#A4560C; }
+  .sev.Low { background:#EEF1F5; color:#4A5566; }
+  ul.good li { margin-bottom:6px; }
+  .rules td:first-child { white-space:nowrap; font-weight:600; }
+  .pass { color:var(--green); font-weight:600; }
+  .prob { color:var(--red); font-weight:600; }
+  .na { color:var(--grey); font-weight:600; }
+  body.clean .probtext { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HaTi: how it works today</h1>
+  <p>A read-only check of the real code on 5 Dec 2026. Nothing was changed. Each flowchart shows how HaTi works now, not how it should work.</p>
+  <div class="bar">
+    <button id="toggle" type="button">Hide problems</button>
+    <div class="legend">
+      <span><span class="sw red"></span>Red with ⚠ N = a problem (N matches the table below)</span>
+      <span><span class="sw green"></span>Green with ✓ = done well</span>
+      <span><span class="sw grey"></span>Grey, dashed = unclear from the code</span>
+    </div>
+  </div>
+</header>
+<main>
+
+<div class="note">
+  <b>One important fact first.</b> One HaTi server holds exactly <b>one company</b>. Once the first company signs up, the server refuses any other sign-up.
+  So today each customer company needs its own copy of HaTi on Render. Inside one company, HaTi keeps people out of the streams (folders) they are not allowed to see. That wall is checked by the server, not only hidden on screen.
+</div>
+
+<section class="card"><h2>A. The big picture</h2><div class="chart" id="cA"></div>
+<p class="explain">People use HaTi in a web browser (computer or phone). The other side of a deal never logs in. They open a private link instead. Everything goes through one server on Render, which keeps contracts, people and uploaded files in one database on Render's permanent disk.</p>
+<p class="explain">The server calls outside services: Resend for email, Anthropic for the AI assistant (Jambo), and phone alert services. It can also notify your other systems through webhooks (automatic messages HaTi sends to another program).</p></section>
+
+<section class="card"><h2>B. Sign-up and login</h2><div class="chart" id="cB"></div>
+<p class="explain">The first person sets up the company and becomes its admin. After that, sign-up is closed. New people are added by an admin, start with a temporary password and must choose their own before they can change anything.</p>
+<p class="explain">Logging in uses email and password. A two-step code from a phone app is available but not required today. Wrong guesses are counted and slowed down. A login lasts 30 days.</p></section>
+
+<section class="card"><h2>C. Creating a contract</h2><div class="chart" id="cC"></div>
+<p class="explain">A contract starts from your own template, from the other side's paper (an upload), or from an email forwarded to HaTi. The browser reads the file itself, including scanned pages, so a big file never slows the server down for others.</p>
+<p class="explain">The server then saves the contract. It checks who may file it where, that the value is a real number, and that nobody else saved it at the same moment. Jambo then reads it with the AI.</p></section>
+
+<section class="card"><h2>D. The negotiation room</h2><div class="chart" id="cD"></div>
+<p class="explain">Your team marks up the contract in HaTi, can ask a colleague to review, and then sends it. The other side gets a private link (optionally protected by an emailed code). Through it they see only what was actually sent: never your internal notes, reviews or held-back changes.</p>
+<p class="explain">Their answers (accept, reject, counter-proposal, notes) come back to the server, which files them on the contract for your team to answer.</p></section>
+
+<section class="card"><h2>E. Sending and signing</h2><div class="chart" id="cE"></div>
+<p class="explain">Signers are named in order. Each one gets their own signing link, which only works in their turn. The server checks the rules again before every signature: approvals, signing limits, and no open changes.</p>
+<p class="explain">When the last person signs, the server seals the final copy (a PDF fingerprint that shows if anything changes later) and emails a copy to everyone who signed.</p></section>
+
+<section class="card"><h2>F. Background jobs and timed reminders</h2><div class="chart" id="cF"></div>
+<p class="explain">Timers inside the server wake up on their own. They send duty and renewal reminders, daily briefs and the monthly report, run Jambo's helpers at the hour an admin chose, and check saved alerts.</p>
+<p class="explain">Most of these jobs write a note an admin can see when they fail. One does not.</p></section>
+
+<section class="card"><h2>G. Admin tools: asking many contracts at once, and exporting everything</h2><div class="chart" id="cG"></div>
+<p class="explain">On Discover, someone types a question that Jambo asks of many contracts at once. An admin can also download the whole workspace as one zip file. The deployment guide gives this as the backup method.</p>
+<p class="explain">The Discover step handles failures well. The export is the weak spot when the data is large.</p></section>
+
+<section class="card probtext">
+<h2>Problems found</h2>
+<p class="explain" style="margin-bottom:10px">No High problems were found. The numbers match the red badges in the flowcharts.</p>
+<table>
+<thead><tr><th>#</th><th>What is wrong (plain English)</th><th>What could happen to a customer</th><th>How serious</th><th>Rule broken</th><th>For the developer (file + line)</th></tr></thead>
+<tbody id="ptable"></tbody>
+</table>
+</section>
+
+<section class="card">
+<h2>The 8 rules, one by one</h2>
+<table class="rules"><tbody id="rtable"></tbody></table>
+</section>
+
+<section class="card">
+<h2>What is already done well</h2>
+<ul class="good">
+  <li><b>Stream walls are on the server.</b> Opening a contract, a file, its messages or its AI answers by changing the ID in the web address returns "not found" if you may not see that stream. Private streams and code-named deals are walled too.</li>
+  <li><b>The other side sees only what was sent.</b> Their link is long and random. The server builds their copy from an allow-list, and internal notes, reviews and held-back changes never travel.</li>
+  <li><b>Heavy reading happens in the browser.</b> Word files, PDFs and scanned pages are read on the person's own computer, not on the shared server.</li>
+  <li><b>Money is careful.</b> The amount must be a real number. Each contract keeps its own currency. Totals are converted at the admin's rates, and a missing rate is said, not guessed. People without money rights never receive figures.</li>
+  <li><b>Two people saving at once is caught.</b> Every save carries a version number, and a clash is refused with a clear message instead of overwriting someone's work.</li>
+  <li><b>"Sent" means sent.</b> Every email attempt is logged in an outbox with the provider's answer, and screens are told when nothing went.</li>
+  <li><b>Outgoing webhooks are done properly.</b> They are signed with a secret, timed, carry an ID so duplicates can be dropped, refuse internal addresses, and switch off after repeated failures.</li>
+  <li><b>Login is solid.</b> Passwords are stored scrambled (scrypt). Wrong guesses are counted. Sessions expire, and temporary passwords must be changed. Two-step codes exist, and password-reset links are never shown on screen.</li>
+  <li><b>AI calls cannot hang forever.</b> Each one has a time limit and one retry, and spending is capped per day.</li>
+  <li><b>A failing request always gets an answer.</b> One safety net on the server catches every failure, so a screen is never left waiting and the server does not crash.</li>
+  <li><b>Errors never show the server's insides.</b> Every failure answers with a plain sentence, and the details go to the server log.</li>
+</ul>
+</section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+/* Each chart is written once. Problem nodes carry :::bad and a "⚠ N" badge; the
+   "Hide problems" button re-draws every chart with those removed. */
+const CLASSES = `
+classDef bad fill:#FDECEC,stroke:#C62828,stroke-width:2.5px,color:#7A1010;
+classDef good fill:#E8F5EC,stroke:#1B7F3B,stroke-width:2px,color:#0F4D24;
+classDef unclear fill:#EFEFF2,stroke:#8A8A8E,stroke-width:1.5px,stroke-dasharray:5 4,color:#444;
+classDef plain fill:#FFFFFF,stroke:#B8B8C0,stroke-width:1px,color:#1D1D1F;
+classDef ext fill:#F2F4FA,stroke:#7A86A8,stroke-width:1px,color:#1D1D1F;`;
+
+const CHARTS = {
+cA: `flowchart LR
+  T["Your team, in a web browser<br/>(computer or phone)"]:::plain
+  O["The other side of the deal<br/>opens a private link, no login"]:::plain
+  S["HaTi server on Render<br/>(one company per server)"]:::plain
+  W["Stream wall checked on every request ✓"]:::good
+  DB[("Database on Render's permanent disk<br/>contracts, people, uploaded files")]:::plain
+  BK["Backups: depend on someone pressing Export<br/>or on Render's own disk snapshots — unclear"]:::unclear
+  EX["Admin: export everything as one zip ⚠ 1"]:::bad
+  R["Resend sends HaTi's emails ⚠ 2"]:::bad
+  A["Anthropic: the AI behind Jambo<br/>time limit + retry ✓"]:::good
+  P["Phone alert services"]:::ext
+  WH["Your other systems<br/>signed outgoing webhooks ✓"]:::good
+  M["Emails forwarded into HaTi<br/>(the Mailroom) ⚠ 4"]:::bad
+  J["Timers inside the server:<br/>reminders, briefs, Jambo's helpers ⚠ 5"]:::bad
+  T --> S
+  O --> S
+  S --> W --> DB
+  DB -.-> BK
+  T --> EX --> S
+  S --> R
+  S --> A
+  S --> P
+  S --> WH
+  M --> S
+  J --> S`,
+
+cB: `flowchart TD
+  A["First person opens HaTi"]:::plain --> B{"Does a company already exist<br/>on this server?"}:::plain
+  B -- "No" --> C["Creates the company and becomes its admin"]:::plain
+  B -- "Yes" --> X["Sign-up refused: one company per server"]:::plain
+  C --> L["Log in with email + password<br/>wrong guesses counted and slowed ✓"]:::good
+  L --> T{"Two-step code turned on<br/>for this person?"}:::plain
+  T -- "Yes" --> T2["Types the 6-digit code from their phone app"]:::plain
+  T -- "No" --> SS
+  T2 --> SS["Login lasts 30 days<br/>secure cookie, can be ended from Settings ✓"]:::good
+  SS --> WS["Inside the company workspace"]:::plain
+  WS --> I["Admin adds a colleague:<br/>role (Admin, Editor or Viewer) + which streams"]:::plain
+  I --> IE["Welcome email sent through Resend ⚠ 2"]:::bad
+  IE --> TP["Colleague logs in with a temporary password<br/>must set their own before changing anything ✓"]:::good
+  L -.-> FP["Forgot password: reset link by email only,<br/>never shown on screen ✓"]:::good`,
+
+cC: `flowchart TD
+  N["Person presses New agreement"]:::plain --> Q{"Where does the paper come from?"}:::plain
+  Q -- "Our template" --> TP["Template filled in on screen"]:::plain
+  Q -- "Their paper" --> UP["Person drops in a Word or PDF file"]:::plain
+  Q -- "Forwarded by email" --> MR["Mailroom files the attachment<br/>secret key checked ✓<br/>same email twice = filed twice ⚠ 4"]:::bad
+  UP --> BR["The browser reads the file itself,<br/>scanned pages too — server stays free ✓"]:::good
+  BR --> FS["File stored in the database<br/>storage ceiling checked ✓"]:::good
+  TP --> SV
+  FS --> SV["Server saves the contract:<br/>stream allowed? value a real number? nobody else saved meanwhile? ✓"]:::good
+  MR --> SV
+  SV --> SH["Rest of the contract record is stored<br/>as the browser sent it, no full shape check ⚠ 7"]:::bad
+  SH --> RD["Jambo reads it with the AI"]:::plain
+  RD --> Z["A contract with no value entered is described<br/>to Jambo as worth 0 ⚠ 3"]:::bad
+  Z --> D["Contract appears in its Dossier"]:::plain`,
+
+cD: `flowchart TD
+  E["Your team marks up clauses in the editor"]:::plain --> F["Each change filed through one checked path ✓"]:::good
+  F --> RV{"Company asks for a colleague's review<br/>before sending?"}:::plain
+  RV -- "Yes" --> RV2["Reviewer says yes or holds a change back"]:::plain
+  RV -- "No" --> SEND
+  RV2 --> SEND["Send screen: checks, then Send"]:::plain
+  SEND --> LK["Server makes a long random private link ✓"]:::good
+  LK --> EM["Email with the link sent through Resend ⚠ 2"]:::bad
+  EM --> OP["Other side opens the link<br/>(optional emailed code first)"]:::plain
+  OP --> AL["Server gives them only what was sent:<br/>no internal notes, reviews or held-back changes ✓"]:::good
+  AL --> RS["They accept, reject, counter or write a note"]:::plain
+  RS --> SR["Server files their answers on the contract ✓"]:::good
+  SR --> BK["Your team answers; the next round starts"]:::plain
+  BK --> E`,
+
+cE: `flowchart TD
+  S1["Signers named in order, both sides"]:::plain --> S2["Approvals before signing, if the company uses them"]:::plain
+  S2 --> S3["Server makes one signing link per signer,<br/>usable only in their turn ✓"]:::good
+  S3 --> S4["Signing email sent through Resend ⚠ 2"]:::bad
+  S4 --> S5["Signer opens link; emailed code if turned on"]:::plain
+  S5 --> S6["Signer signs"]:::plain
+  S6 --> S7["Server checks again: no open changes,<br/>signing limit, approvals; value frozen ✓"]:::good
+  S7 --> S8{"Everyone signed?"}:::plain
+  S8 -- "No" --> S3
+  S8 -- "Yes" --> S9["Server seals the final copy (PDF + fingerprint) ✓"]:::good
+  S9 --> S10["Signed copies emailed to everyone, in the background ⚠ 2"]:::bad
+  S6 -.-> S11["Reminder or chase with no address on file:<br/>'not sent' comes back as a success code ⚠ 6"]:::bad`,
+
+cF: `flowchart TD
+  CLK["Timers inside the HaTi server"]:::plain
+  CLK --> R12["Every 12 hours: duty and renewal reminders,<br/>daily briefs"]:::plain
+  R12 --> RM["Emails sent one after another through Resend ⚠ 2"]:::bad
+  R12 --> RF["If the whole run fails, a note is left<br/>for the admin ✓"]:::good
+  CLK --> AG["Every 5 minutes: is it time for Jambo's helpers?<br/>Runs logged, failures noted ✓"]:::good
+  CLK --> MO["Every 6 hours: monthly report;<br/>failures recorded ✓"]:::good
+  CLK --> WA["Saved alerts ('tell me when…') checked;<br/>failures written to the server log"]:::plain
+  CLK --> IK["Requests sweep: drafts contracts for<br/>approved requests — failures hidden ⚠ 5"]:::bad
+  CLK --> SN["Every hour: a snapshot of the book for charts"]:::plain
+  CLK --> RL["Webhooks to your other systems:<br/>sent in the background, time-limited ✓"]:::good`,
+
+cG: `flowchart TD
+  D1["Someone types a question on Discover"]:::plain --> D2["Jambo turns it into one clear question"]:::plain
+  D2 --> D3["If the AI fails, the screen is told so in a sentence ✓"]:::good
+  D3 --> D4["The question is asked of each allowed contract<br/>in small batches, can be stopped ✓"]:::good
+  X1["Admin presses Export everything (the backup)"]:::plain --> X2["Server packs every contract and every file<br/>into one zip, all at once, in memory ⚠ 1"]:::bad
+  X2 --> X3["While it packs, everyone else's HaTi is frozen;<br/>a large book can run the server out of memory"]:::bad
+  X3 --> X4["Zip downloads; private streams left out ✓"]:::good`
+};
+
+const PROBLEMS = [
+ [1,'Exporting everything (the backup the deployment guide recommends) packs all contracts and all files into one zip in one go, in memory, on the server\'s only worker.','While the export runs, HaTi freezes for everyone in the company. With a lot of stored files (the limit is 750 MB) the server can run out of memory and restart, so the backup fails exactly when it is most needed.','Medium','1 Slow work off the main line','server/server.js 18341–18390 (GET /api/export/workspace.zip: .all() on files at 18383, makeZip at 18387); makeZip with zlib.deflateRawSync at 128–140; ceiling 23299'],
+ [2,'The call to Resend (which sends every email) has no time limit. Every other outside call (AI, phone alerts, webhooks) has one.','If Resend is slow or stuck, the person who pressed Send or Invite stares at a spinner for minutes. Timed reminder runs send emails one after another, so one stuck email holds up every reminder behind it.','Medium','6 Waiting for outside services','server/server.js 4421–4429 (fetch to Resend, no signal); compare 9285–9286, 29108, 14346'],
+ [3,'A contract with no value entered is described to Jambo (the AI) as worth 0, and nothing tells Jambo that 0 means "not filled in".','Jambo can tell someone a contract is worth nothing, or list it among the smallest deals, when really nobody has entered its value yet. That is a wrong answer about money.','Medium','3 Exact comparisons / 5 Missing data','server/server.js 15872 (copilotCard), 15900 (contract detail), 15938 (copilotMoneyOf), 16164 (portfolio rows): value: Number(c.value) || 0'],
+ [4,'The Mailroom (emails forwarded into HaTi) has no protection against the same email arriving twice.','Email providers resend a message if HaTi answers slowly. The same contract then shows up twice in the import list, and someone may file it twice.','Low','7 Incoming messages (duplicates)','server/server.js 15273–15360 (POST /api/mailroom; no message-id or file-fingerprint check before upsertContract at 15355)'],
+ [5,'The timed sweep that drafts contracts for approved requests hides its failures completely, and throws away its own list of requests it skipped.','If this sweep stops working, approved requests quietly stop turning into drafts and no admin is told.','Low','4 Honest errors (empty error handler)','server/server.js 15148: setInterval(() => { try { runIntakeLanes(); } catch (_) {} }); skipped list built at 15144 and discarded'],
+ [6,'When a reminder or chase cannot be sent (for example, no email address on file), the server answers with the normal "success" code and puts "not sent" inside the message.','HaTi\'s own screens read this correctly and show it. But any monitoring tool, or a future program that only checks the code, would count these as successes.','Low','4 Honest errors (200 OK on failure)','server/server.js 21053 (handover chase), 21317 and 21345 (obligation chase), 21741 (sign-approval notice)'],
+ [7,'When a contract is saved, the server checks the important fields one by one (status, value, signatures, streams, files) but stores everything else exactly as the browser sent it. It has no full checklist of what a contract may contain.','A bug in a screen, or a hand-made request, can store odd or wrongly shaped information on a contract. That can confuse other screens later.','Low','2 Clear data types (checked shape)','server/server.js 6617–6631 (PUT /api/contracts/:id: const c = { ...contract }), field checks 6648–6666'],
+ [8,'One shared screen file uses the old "var" way of declaring values (33 times), on purpose, to share memory between screens.','No customer effect today. It is an older pattern that makes mistakes easier for the developer.','Low','2 Clear data types (no var)','js/components.js 1545 onward (33 top-level var declarations)'],
+];
+
+const RULES = [
+ ['1. Slow work off the main line','prob','Problem (#1). Uploads, PDF reading and scanned pages are read in the browser ✓. AI calls wait without freezing anyone ✓. Only the whole-workspace export blocks everyone.'],
+ ['2. Clear data types','prob','Mostly pass. Money must be a real number, and currencies are kept apart ✓. Problems: the contract record has no full shape check (#7), and "var" appears in one file (#8). There is no "any", because HaTi is not written in TypeScript.'],
+ ['3. Exact comparisons','prob','"===" is used everywhere in the code. The loose form appears only on purpose, to catch "missing". Signing limits keep 0, blank and "no limit" apart ✓. One problem: a missing value is turned into 0 for Jambo (#3).'],
+ ['4. Honest errors','prob','Mostly pass. Every failure answers with a plain sentence and a proper error code, and most background failures leave a note for the admin ✓. Problems: #5 and #6.'],
+ ['5. Missing data','pass','Pass in every place checked. Missing names, addresses and lists are cleaned before use, and "no email address on file" is handled and said. Not every one of the 35,000 server lines was proven. The one weak spot is #3.'],
+ ['6. Waiting for the database and outside services','prob','The database answers instantly by design (it is built into the server), and waits up to 5 seconds when two people save at once ✓. Outside services: AI, phone alerts and webhooks are time-limited ✓. Resend is not (#2).'],
+ ['7. Incoming messages / webhooks','prob','The one incoming webhook is the Mailroom. It checks a secret key safely and limits how often it can be called ✓, but it does not ignore duplicates (#4). HaTi receives no webhooks from Render or Resend, so delivery bounces are not tracked in HaTi. Outgoing webhooks are done well ✓.'],
+ ['8. Customer data separation','pass','Inside a company: pass. Changing an ID in the web address returns "not found" for streams you may not see, and the server enforces it ✓. Between customer companies: not applicable today, because each server holds one company only. Selling to many companies means one HaTi server each, until HaTi is changed to hold many.'],
+];
+
+const tb = document.getElementById('ptable');
+tb.innerHTML = PROBLEMS.map(p => `<tr><td class="num">⚠ ${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td><td><span class="sev ${p[3]}">${p[3]}</span></td><td>${p[4]}</td><td class="dev">${p[5]}</td></tr>`).join('');
+document.getElementById('rtable').innerHTML = RULES.map(r => `<tr><td>${r[0]}</td><td class="${r[1]}">${r[1] === 'pass' ? 'Pass' : r[1] === 'na' ? 'Not applicable' : 'Problem'}</td><td>${r[2]}</td></tr>`).join('');
+
+let showProblems = true, n = 0;
+function cleanOf(src) {
+  return src.replace(/\s*⚠ \d+/g, '').replace(/:::bad/g, ':::plain');
+}
+async function drawAll() {
+  for (const [id, src] of Object.entries(CHARTS)) {
+    const el = document.getElementById(id);
+    const body = (showProblems ? src : cleanOf(src)) + '\n' + CLASSES;
+    try {
+      const { svg } = await mermaid.render('m' + id + (n++), body);
+      el.innerHTML = svg;
+    } catch (e) {
+      el.innerHTML = '<p style="color:#C62828">This chart could not be drawn. The flowchart program (Mermaid) is loaded from the internet, so check the connection and reload the page.</p>';
+    }
+  }
+}
+if (window.mermaid) {
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'loose', theme: 'base', flowchart: { htmlLabels: true, curve: 'basis' },
+    themeVariables: { fontFamily: '-apple-system, Segoe UI, Roboto, Arial, sans-serif', fontSize: '14px' } });
+  drawAll();
+} else {
+  document.querySelectorAll('.chart').forEach(el => el.innerHTML = '<p style="color:#C62828">The flowchart program (Mermaid) could not be loaded. It comes from the internet: check the connection and reload.</p>');
+}
+document.getElementById('toggle').addEventListener('click', () => {
+  showProblems = !showProblems;
+  document.body.classList.toggle('clean', !showProblems);
+  document.getElementById('toggle').textContent = showProblems ? 'Hide problems' : 'Show problems';
+  if (window.mermaid) drawAll();
+});
+</script>
+</body>
+</html>
