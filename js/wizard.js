@@ -34,7 +34,8 @@ function templateVars(tid){
 function wzPaperPaysWho(tid){
   const T=(typeof window!=='undefined'&&window.TEMPLATE_OBLIGATIONS)||null;
   const pay=((T&&T[tid])||[]).find(o=>o&&o.key==='pay');
-  return !pay?'':pay.party==='ours'?'customer':pay.party==='theirs'?'supplier':'';
+  /* the record's one meaning, the OTHER company's kind (MK-527 fix 1): ours to pay = they supply us = 'supplier' */
+  return !pay?'':pay.party==='ours'?'supplier':pay.party==='theirs'?'customer':'';
 }
 
 /* ---- role gating (E6-T4): which templates each role may self-serve ---- */
@@ -542,7 +543,7 @@ function wzFieldHtml(v){
   if(v.type==='stream') return `<label style="display:block;">${lbl}
     <select id="${id}" style="${WZ_ST}">${(typeof folderOptionsHtml==='function') ? folderOptionsHtml(v.def||null, false, { reach:true }) : ''}</select></label>`;
   /* WHO PAYS WHOM: the side of the money as three presses, its meaning said under them (payWhoHtml) */
-  if(v.key==='side' && v.maps==='category' && typeof payWhoHtml==='function') return `<div class="pw-field">${lbl}${payWhoHtml(id, v.def)}</div>`;
+  if(v.key==='side' && v.maps==='category' && typeof payWhoHtml==='function') return `<div class="pw-field">${lbl}${payWhoHtml(id, v.def, v.sideAsk)}</div>`;
   if(v.type==='select') return `<label style="display:block;">${lbl}
     <select id="${id}" style="${WZ_ST}"${(typeof needAttrs==='function'?needAttrs(v,v.def||((v.opts||[])[0]!=null&&typeof fieldOpt==='function'?fieldOpt(v.opts[0]).v:'')):'')}>
       ${(v.opts||[]).map(o=>(typeof fieldOpt==='function')?fieldOpt(o):{v:String(o),l:String(o)}).map(o=>
@@ -2073,7 +2074,9 @@ function openNewAgreement(o){
       if(!t){ if(sayEl) try{ sayEl.focus(); }catch(_){} return; }
       if(!(await naAskLeave(true))) return;
       dropHeld(); _naClaimed=true; closeModal();
-      setTimeout(()=>{ if(typeof caDraftAgain==='function') caDraftAgain(t, { paper }); else openNewAgreement({ asked:t, streamAsk:true, paper }); },0); };
+      /* THE CHOSEN PAPER STAYS CHOSEN (MK-527 fix 6: re-reading "…from scratch" looped back to Create a template) */
+      const held=(sel&&sel.kind==='lib'&&sel.id!=null)?{ kind:sel.kind, id:sel.id }:null;
+      setTimeout(()=>{ if(typeof caDraftAgain==='function') caDraftAgain(t, { paper, pick:held }); else openNewAgreement({ asked:t, streamAsk:true, paper, ...(held?{ pick:held }:{}) }); },0); };
     document.getElementById('na-reask')?.addEventListener('click', reask);
     root._naReask=reask;
     /* the whole search list, one press away (pressed again it folds) */

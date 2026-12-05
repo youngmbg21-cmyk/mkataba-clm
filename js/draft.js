@@ -132,6 +132,17 @@ function draftApplyPrefill(fields, prefill){
     const has=Object.prototype.hasOwnProperty.call(p, f.key);
     const v=has?String(p[f.key]==null?'':p[f.key]):'';
     if(!has || !v) return f;
+    /* WORDS AND THE PAPER DISAGREE ON WHO PAYS: ASKED, NEVER GUESSED (MK-527 fix 1) — the paper's chosen pill and the
+       words' answer differ, so neither is chosen and the box says both (payWhoHtml's ask) */
+    if(f.key==='side' && f.maps==='category' && (v==='customer'||v==='supplier')){
+      let was=''; try{ was=String(f.def||''); }catch(_){ was=''; }
+      if((was==='customer'||was==='supplier') && was!==v){
+        const a=Object.defineProperties({}, Object.getOwnPropertyDescriptors(f));
+        Object.defineProperty(a,'def',{ value:'', enumerable:true, configurable:true, writable:true });
+        Object.defineProperty(a,'sideAsk',{ value:{ words:v, paper:was }, enumerable:true, configurable:true, writable:true });
+        return a;
+      }
+    }
     /* Copied by DESCRIPTOR, never spread — `label` and `def` are getters on
        the built-ins, and {...f} reads them once and freezes the answer. This
        is the getter trap THE MAP names four times over. */
@@ -451,6 +462,11 @@ function draftWordsRead(sentence){
     || new RegExp('\\b(?:pay(?:ment)?|paid|invoices?(?:\\s+(?:are|is))?\\s+(?:paid|due))\\s+(?:with)?in\\s+(\\d{1,3})\\s*days?\\b', 'i').exec(s)
     || new RegExp('\\b(\\d{1,3})\\s*dagars\\s*betal\\w*', 'i').exec(s);
   if (m){ const n = String(Number(m[1])); add('pay', i18tn('na_rd_days', Number(n), { n }), m[0], { payDays: n, paymentDays: n, creditDays: n }); }
+  /* WHO PAYS WHOM (MK-527 fix 1): "we pay them" fills Who pays whom as "We pay them" (the record's 'supplier': they supply
+     us); words saying both ways fill nothing and say so, so the person answers */
+  const pw = typeof payWhoOfWords === 'function' ? payWhoOfWords(s) : { side: '' };
+  if (pw.side === 'supplier' || pw.side === 'customer') add('side', i18t(pw.side === 'supplier' ? 'na_rd_we_pay' : 'na_rd_they_pay'), pw.quote, { side: pw.side });
+  else if (pw.side === 'both') add('side', i18t('na_rd_pays_both'), pw.quote, {});
   /* NOTICE: "90 days' notice", "notice of 90 days", "90 dagars uppsägning"; months are said, filled only as days */
   m = new RegExp('\\b' + NUMW + '[\\s-]*(days?|months?)[\'’]?\\s*(?:written\\s+)?notice\\b', 'i').exec(s)
     || new RegExp('\\bnotice(?:\\s+period)?(?:\\s+of)?\\s+' + NUMW + '\\s*(days?|months?)\\b', 'i').exec(s)

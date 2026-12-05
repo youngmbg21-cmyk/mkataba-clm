@@ -160,10 +160,11 @@ describe('f332 (2) Apply answers the whole section', () => {
        and the removal. The claim was always the ORDER — write the answer, then
        take out the blocks it replaced, before anything else — and nothing but
        that one line may stand between them. */
-    const at = body.indexOf('_tb.blocks[bi].content = a.text;');
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 3): the answer's plain [gaps] become fields as it is written */
+    const at = body.indexOf('_tb.blocks[bi].content = tbGapsToMarkers(a.text).text;');
     const drop = body.indexOf('tbDropExtraBody(sec, bi);');
     assert.ok(at > 0 && drop > at, 'the accepted text replaces the section, so the blocks it replaced go');
-    assert.equal(body.slice(at + '_tb.blocks[bi].content = a.text;'.length, drop).replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+    assert.equal(body.slice(at + '_tb.blocks[bi].content = tbGapsToMarkers(a.text).text;'.length, drop).replace(/\/\*[\s\S]*?\*\//g, '').trim(),
       'delete _tb.blocks[bi].format;', 'and only the format goes between the two');
   });
 
@@ -309,7 +310,8 @@ describe('f332 (6) which side of the money we are on is asked at creation', () =
     for (const f of ['js/templates.js', 'js/templatefields.js']) {
       const src = read(f);
       assert.match(src, /key:'side'[\s\S]{0,200}type:'select'[\s\S]{0,60}maps:'category'/, f);
-      assert.match(src, /v:'customer'[\s\S]{0,120}v:'supplier'/, f + ' offers both sides');
+      /* RE-POINTED 3 Dec 2026 (MK-527 fix 1, ONE stored meaning): "we are the customer" stores 'supplier' (they supply us) */
+      assert.match(src, /v:'supplier'[\s\S]{0,120}v:'customer'/, f + ' offers both sides');
     }
     assert.match(read('js/payterms.js'), /paySide = c => PAY_SIDES\[\(c && c\.metadata && c\.metadata\.category\)/,
       'the same field the upload path fills — one reading, not two');

@@ -464,8 +464,10 @@ const CONTRACT_ESSENTIALS = [
        nothing either way, so it now says what it is — not recorded — and
        HaTi never guesses who pays. tf_side_none is inert in both books. */
     get opts(){ return [ { v:'', l:i18t('tf_side_unset') },
-                         { v:'customer', l:i18t('tf_side_customer') },
-                         { v:'supplier', l:i18t('tf_side_supplier') } ]; } },
+                         /* THE RECORD STORES THE OTHER COMPANY'S KIND (owner, 3 Dec 2026, MK-527 fix 1): 'supplier' = they supply
+                            us, so we pay them and we are the customer; 'customer' = they buy from us, so they pay us */
+                         { v:'supplier', l:i18t('tf_side_customer') },
+                         { v:'customer', l:i18t('tf_side_supplier') } ]; } },
   { key:'effDate',      label:'Start date',   type:'date', maps:'effDate' },
   { key:'expiry',       label:'End date', type:'date', maps:'expiry' },
   /* ---- WHERE THIS ONE IS FILED (Young ruled 18 Sep 2026) ----
@@ -538,7 +540,7 @@ function openContractEssentials(opts){
     /* WHO PAYS WHOM, as the three presses every form asks it with (payWhoHtml; owner-reported 1 Dec 2026: a company
        template's form still drew it as a dropdown); the box Create reads is still #ce-side */
     if (f.key==='side' && f.maps==='category' && typeof payWhoHtml==='function') return `<div class="pw-field" style="display:block">
-      <span style="display:block;font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-700);margin-bottom:var(--s-1)">${esc(f.label)}</span>${payWhoHtml('ce-side', f.def)}</div>`;
+      <span style="display:block;font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-700);margin-bottom:var(--s-1)">${esc(f.label)}</span>${payWhoHtml('ce-side', f.def, f.sideAsk)}</div>`;
     /* The same control the wizard's answer step draws for a select, so the two
        creation doors ask this question in one shape. */
     if (f.type==='select') return `<label style="display:block">
@@ -753,14 +755,22 @@ function applyContractEssentials(c, values){
    template's fill form); the box the forms read stays an input with the field's
    own id, so Create reads it as before. "No money" writes nothing, as "Not
    recorded" did. */
-const PAY_WHO = [['customer', 'tf_pw_we_pay'], ['supplier', 'tf_pw_they_pay'], ['none', 'tf_pw_no_money']];
-function payWhoSay(k){ return k === 'customer' ? i18t('tf_pw_say_customer') : k === 'supplier' ? i18t('tf_pw_say_supplier') : k === 'none' ? i18t('tf_pw_say_none') : ''; }
-function payWhoHtml(id, def){
+/* ONE STORED MEANING (owner, 3 Dec 2026, MK-527 fix 1: "we pay them" was read as "they pay us"): metadata.category names
+   the OTHER company's kind, as every reader of it does (the upload reader, the charts, the Board's lenses, paySide) —
+   'supplier' = they supply us, WE PAY THEM, we are the customer; 'customer' = they buy from us, THEY PAY US. The
+   presses say it from our side; what they store is that one meaning. */
+const SIDE_WE_PAY = 'supplier', SIDE_THEY_PAY = 'customer';
+const PAY_WHO = [[SIDE_WE_PAY, 'tf_pw_we_pay'], [SIDE_THEY_PAY, 'tf_pw_they_pay'], ['none', 'tf_pw_no_money']];
+function payWhoSay(k){ return k === SIDE_WE_PAY ? i18t('tf_pw_say_customer') : k === SIDE_THEY_PAY ? i18t('tf_pw_say_supplier') : k === 'none' ? i18t('tf_pw_say_none') : ''; }
+function payWhoHtml(id, def, ask){
   const v = (def === 'customer' || def === 'supplier') ? def : '';
+  /* WORDS AND PAPER DISAGREE (MK-527 fix 1): nothing chosen, and the line asks which it is in both their words */
+  const pwWord = k => i18t(k === SIDE_WE_PAY ? 'tf_pw_we_pay' : 'tf_pw_they_pay');
+  const askSay = ask && ask.words && ask.paper && ask.words !== ask.paper && !v ? i18t('tf_pw_ask', { words: pwWord(ask.words), paper: pwWord(ask.paper) }) : '';
   const e = x => String(x == null ? '' : x).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   return `<div class="pw" data-pw-for="${e(id)}" data-pw-now="${v}"><span class="na-seg pw-seg" role="radiogroup" aria-label="${e(i18t('tf_our_side'))}">${PAY_WHO.map(([k, w]) =>
     `<button type="button" class="na-seg-b" role="radio" data-pw-v="${k}" aria-checked="${v === k}">${e(i18t(w))}</button>`).join('')}</span>`
-    + `<input id="${e(id)}" type="text" hidden value="${v}" data-pw-input><span class="pw-say" data-pw-say>${e(payWhoSay(v))}</span></div>`;
+    + `<input id="${e(id)}" type="text" hidden value="${v}" data-pw-input><span class="pw-say${askSay ? ' is-ask' : ''}" data-pw-say>${e(askSay || payWhoSay(v))}</span></div>`;
 }
 /* the press, and an answer written into the box from elsewhere (a carried answer, Jambo's fill): the presses follow the box */
 function payWhoSet(wrap, k){
@@ -768,7 +778,7 @@ function payWhoSet(wrap, k){
   const box = wrap.querySelector('[data-pw-input]'); if (box) box.value = (k === 'customer' || k === 'supplier') ? k : '';
   wrap.setAttribute('data-pw-now', k || '');
   wrap.querySelectorAll('[data-pw-v]').forEach(b => b.setAttribute('aria-checked', String(b.getAttribute('data-pw-v') === k)));
-  const say = wrap.querySelector('[data-pw-say]'); if (say) say.textContent = payWhoSay(k);
+  const say = wrap.querySelector('[data-pw-say]'); if (say){ say.textContent = payWhoSay(k); say.classList.remove('is-ask'); }
 }
 if (typeof document !== 'undefined' && document.addEventListener && !document._pwWired){
   document._pwWired = true;
@@ -784,7 +794,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !document._p
     if (wrap && v !== (wrap.getAttribute('data-pw-now') === 'none' ? '' : wrap.getAttribute('data-pw-now'))) payWhoSet(wrap, (v === 'customer' || v === 'supplier') ? v : '');
   });
 }
-Object.assign(window,{PAY_WHO,payWhoSay,payWhoHtml,payWhoSet,CONTRACT_ESSENTIALS,essentialFields,fieldOpt,fieldOptHit,FIELD_GRID_CSS,openContractEssentials,ceWirePreview,applyContractEssentials});
+Object.assign(window,{SIDE_WE_PAY,SIDE_THEY_PAY,PAY_WHO,payWhoSay,payWhoHtml,payWhoSet,CONTRACT_ESSENTIALS,essentialFields,fieldOpt,fieldOptHit,FIELD_GRID_CSS,openContractEssentials,ceWirePreview,applyContractEssentials});
 
 /* ============================================================
    THE PAPER BESIDE THE QUESTIONS (the build plan's upgrade 2, 18 Sep 2026)

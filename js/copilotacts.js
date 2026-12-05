@@ -799,6 +799,15 @@ async function caDraftRun(a){
      a paper that STRONGLY matches is offered — its title shares a word of the kind of deal asked for, filler ignored
      (caDraftStrong); where the words name a kind of deal and none of ours is that kind, "No paper of ours fits" and From
      nothing, never an unrelated template (the fault: "snow clearing … from scratch" picked Pallet Pool Rental). */
+  /* ONCE A TEMPLATE IS CHOSEN, "from scratch / from nothing" in the words is not read again (MK-527 fix 6): the chosen
+     paper leads, and the form opens on it */
+  const held = a.pick && cands.find(c => String(c.id) === String(a.pick.id));
+  if (held){
+    a.options = [held].concat(caDraftRank(a.sentence, cands.filter(c => c !== held), null)).slice(0, CA_DRAFT_OPTS);
+    a.bestId = held.id; a.fillNow = true;
+    if (caDraftForm(a)){ a.state = 'opened'; caDraftOneExchange(a); } else a.state = 'ready';
+    a.fillNow = false; paint(); return;
+  }
   if (a.paper !== 'theirs' && typeof scratchSheetOpen === 'function'){
     const kind = caDraftKindWords(a.sentence);
     const strong = kind.length ? cands.filter(c => caDraftStrong(a.sentence, c)) : cands;
@@ -985,7 +994,7 @@ function caDraftForm(a){
   const opts = a.options || [];
   const sc = o => caDraftScore(a.sentence, o);
   /* their paper is a file to drop, so none of ours is picked for it */
-  const clear = a.paper !== 'theirs' && !!best && !caDraftPairOf(opts.map(key)) && sc(best) > 0 && opts.every(o => o === best || sc(o) < sc(best));
+  const clear = (!!a.pick && !!best && String(best.id) === String(a.pick.id)) || a.paper !== 'theirs' && !!best && !caDraftPairOf(opts.map(key)) && sc(best) > 0 && opts.every(o => o === best || sc(o) < sc(best));
   a.picked = clear;
   /* Jambo fills the gaps only on the press that asked (caDraftRun), never on a sheet opened again from the card */
   openNewAgreement({ pick: clear ? key(best) : null, prefill, asked: a.sentence, streamAsk: true, paper: a.paper || '', jamboFill: a.fillNow === true,
@@ -997,7 +1006,8 @@ function caDraftForm(a){
 function caDraftAgain(sentence, o){
   const t = String(sentence || '').trim(); if (!t) return null;
   /* words that say they sent it move the sheet to Their paper; otherwise the tab stays as chosen */
-  const a = { kind: 'draft', sentence: t.slice(0, (typeof DRAFT_SENTENCE_MAX === 'number') ? DRAFT_SENTENCE_MAX : 2000), state: 'reading', options: null, prefill: {}, why: '', ai: false, paper: caDraftTheirs(t) ? 'theirs' : ((o && o.paper) || '') };
+  const a = { kind: 'draft', sentence: t.slice(0, (typeof DRAFT_SENTENCE_MAX === 'number') ? DRAFT_SENTENCE_MAX : 2000), state: 'reading', options: null, prefill: {}, why: '', ai: false, paper: caDraftTheirs(t) ? 'theirs' : ((o && o.paper) || ''),
+    ...(o && o.pick && o.pick.id != null ? { pick: o.pick } : {}) };
   caDraftRun(a);
   return a;
 }

@@ -22,7 +22,10 @@ test('f1368 (1) one reader of our side, from the record', () => {
     c => ({ customer: 'customer', supplier: 'supplier' })[(c.metadata || {}).category] || null, k => k);
   assert.deepEqual(f.ourSideOf({ metadata: { category: 'customer' }, nda: { dir: 'theirs' } }), { pays: 'customer', nda: 'theirs' });
   assert.deepEqual(f.ourSideOf({ metadata: { category: 'lease' }, nda: { dir: 'sideways' } }), { pays: '', nda: '' }, 'never guessed');
-  assert.equal(f.ourSideWords({ pays: 'supplier', nda: 'mutual' }), 'side_we_supplier · side_nda_mutual');
+  /* RE-POINTED 3 Dec 2026 (MK-527 fix 1, ONE stored meaning): pays names the OTHER company's kind — 'supplier' = they
+     supply us, so WE are the customer; 'customer' = they buy from us, so we are the supplier */
+  assert.equal(f.ourSideWords({ pays: 'supplier', nda: 'mutual' }), 'side_we_customer · side_nda_mutual');
+  assert.equal(f.ourSideWords({ pays: 'customer', nda: '' }), 'side_we_supplier');
   assert.equal(f.ourSideWords({ pays: '', nda: '' }), '');
   assert.equal(f.ourSideSame({ pays: 'customer', nda: '' }, { pays: 'customer', nda: '' }), true);
   const i18n = read('js/i18n.js');
@@ -34,7 +37,9 @@ test('f1368 (2) the server allow-lists it and says it to the model; unknown is s
   const a = SRV.indexOf('const READ_ROLE_PAYS'), b = SRV.indexOf('\n}\n', SRV.indexOf('function readRoleSays')) + 3;
   const f = new Function(SRV.slice(a, b) + '; return { readRoleClean, readRoleSays, srvOurSideOf };')();
   assert.deepEqual(f.readRoleClean({ pays: 'boss', nda: 'theirs', x: 1 }), { pays: '', nda: 'theirs' });
-  assert.match(f.readRoleSays({ pays: 'customer', nda: 'theirs' }), /CUSTOMER[\s\S]*WE RECEIVE[\s\S]*never from the other party's seat/);
+  /* RE-POINTED 3 Dec 2026 (MK-527 fix 1): the other company is our customer, so WE are the SUPPLIER */
+  assert.match(f.readRoleSays({ pays: 'customer', nda: 'theirs' }), /we are the SUPPLIER[\s\S]*WE RECEIVE[\s\S]*never from the other party's seat/);
+  assert.match(f.readRoleSays({ pays: 'supplier', nda: '' }), /we are the CUSTOMER/);
   assert.match(f.readRoleSays({}), /NOT ON THE RECORD: do not guess/);
   assert.deepEqual(f.srvOurSideOf({ metadata: { category: 'supplier' }, nda: { dir: 'ours' } }), { pays: 'supplier', nda: 'ours' });
   const bd = SRV.slice(SRV.indexOf("app.post('/api/ai/breakdown',"), SRV.indexOf("app.post('/api/ai/breakdown/point'"));

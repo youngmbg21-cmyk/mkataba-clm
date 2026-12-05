@@ -2681,8 +2681,11 @@ function popListFloat(list, anchor){
   const place = () => {
     if (list.hidden || !list.isConnected || !anchor.isConnected) return;
     const a = anchor.getBoundingClientRect(), vh = window.innerHeight || 800;
-    const below = vh - a.bottom - 8, above = a.top - 8, up = below < 160 && above > below;
-    const room = Math.max(120, Math.min(320, up ? above : below));
+    /* placed where the whole list fits, below first; never past the window's edge (MK-527 fix 11, the same fault as
+       selectMenuOpen's: a list with too little room ran off the window) */
+    const full = Math.min(320, list.scrollHeight || 320);
+    const below = vh - a.bottom - 8, above = a.top - 8, up = full > below && above > below;
+    const room = Math.max(1, Math.min(320, up ? above : below));
     const S = list.style;
     S.position = 'fixed'; S.zIndex = String(POP_LIST_Z); S.margin = '0'; S.right = 'auto'; S.bottom = 'auto';
     S.width = Math.round(a.width) + 'px'; S.maxHeight = Math.round(room) + 'px'; S.overflowY = 'auto';

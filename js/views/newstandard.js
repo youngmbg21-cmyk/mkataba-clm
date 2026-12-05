@@ -233,9 +233,23 @@ function nsOpen(tid, vid, start) {
    the builder opens with the list waiting (tbOutlineFrom). The same outline
    route the builder's rail has always asked; the answer now also carries a
    suggested NAME and CATEGORY, which fill the builder's head. */
+/* a name Jambo returns is kept only when it names a paper, never an instruction nor "Contract :" (MK-527 fix 8) */
+function nsNameOk(t) {
+  t = String(t || '').replace(/\s+/g, ' ').trim();
+  if (!t || /:\s*$|^\s*(?:contract|agreement|avtal)\s*:/i.test(t)) return '';
+  if ((typeof SCRATCH_SAID_RE !== 'undefined' && SCRATCH_SAID_RE.test(t)) || /^(?:please\s+)?(?:draft|write|build|create|make|prepare|skriv|gör|bygg)\b/i.test(t)) return '';
+  if (/^(?:(?:a|an|the|new|en|ett|ny|nytt)\s+)*(?:contract|agreement|paper|template|avtal|kontrakt|mall)s?$/i.test(t)) return '';
+  return t;
+}
 function nsNameFromSentence(said) {
+  /* THE ONE NAMER first (MK-527 fix 8): "Build a contract from scratch: Snow clearing services agreement …" is named
+     "Snow Clearing Services Agreement", never its instruction */
+  const named = typeof window.scratchTitleOf === 'function' ? window.scratchTitleOf(said) : '';
+  if (named) return named;
   const first = String(said || '').split(/[:.;\n]/)[0].trim();
-  if (first && first.length <= 60) return first.charAt(0).toUpperCase() + first.slice(1);
+  const instr = (typeof SCRATCH_SAID_RE !== 'undefined' && SCRATCH_SAID_RE.test(first))
+    || /^\s*(?:please\s+)?(?:draft|write|build|create|make|prepare|start|skriv|gör|bygg)\b/i.test(first);
+  if (first && first.length <= 60 && !instr) return first.charAt(0).toUpperCase() + first.slice(1);
   /* A LONG SENTENCE STILL NAMES ITS PAPER (owner, 14 Nov 2026: the paper is named from your words, not "New standard
      contract"): what is leased is read off "leasing us …"/"lease of …", else the kind the free draft reader names;
      nothing read, nothing named (the caller falls back to Untitled) — never a guess */
@@ -276,7 +290,7 @@ function nsOpenScratch(o = {}) {
     }
     try {
       const cats = typeof templateCategories === 'function' ? templateCategories().map(c => c.id) : ['sales', 'procurement', 'employment', 'nda', 'other'];
-      const made = await nsCreate({ name: (d && d.title) || nsNameFromSentence(said) || i18t('ns_untitled'),
+      const made = await nsCreate({ name: nsNameOk(d && d.title) || nsNameFromSentence(said) || i18t('ns_untitled'),
         category: d && cats.includes(d.category) ? d.category : 'other', origin: 'built_in_hati' });
       await nsOpen(made.tid, made.vid, { kind: 'scratch', said, outline: d ? { sections: d.sections || [], note: d.note || '' } : null });
     } catch (e) { go.disabled = false; go.textContent = was; nsSayOn(e.message || String(e), true); }
@@ -919,7 +933,11 @@ function nsLgScratch(o = {}) {
       /* A TEMPLATE'S DESCRIPTION IS WHAT IT IS FOR, NEVER ONE DEAL'S WORDS (user testing, 2 Dec 2026: "the Pallet Pool
          template's description is the request text I typed in the earlier test" — and those words, "our", "year", then
          matched every later request to it): it says "Use when …" for the kind of paper it is, from its own name */
-      const made = await nsCreate({ name: nameOf() || i18t('ns_untitled'), category: d && cats.includes(d.category) ? d.category : 'other', origin: 'built_in_hati',
+      /* WHO PAYS, AS CHECKED ON THE FACTS (MK-527 fix 1): we pay them = a purchasing paper, they pay us = a sales paper */
+      const paid = st.facts && st.facts.F ? st.facts.F.pays : '';
+      const cat = paid === 'supplier' && cats.includes('procurement') ? 'procurement' : paid === 'customer' && cats.includes('sales') ? 'sales'
+        : d && cats.includes(d.category) ? d.category : 'other';
+      const made = await nsCreate({ name: nameOf() || i18t('ns_untitled'), category: cat, origin: 'built_in_hati',
         description: i18t('ns_desc_from_name', { name: nameOf() || i18t('ns_untitled') }), ...(st.facts && st.facts.folder ? { folder: st.facts.folder } : {}) });
       /* THE BUILDER OPENS ALREADY HOLDING THE SECTIONS KEPT HERE: the same outline, the unticked named, added at once */
       const off = (st.list || []).filter(x => !x.on).map(x => x.heading);
@@ -950,7 +968,7 @@ function nsLgScratch(o = {}) {
       const fx = typeof factsSentence === 'function' && st.facts ? factsSentence(st.facts) : '';
       const d = await api('ai/outline', 'POST', { sentence: (st.said + fx).slice(0, 2000), kind: '', required: [], title: true, ...(nbOut.length ? { notebook: nbOut } : {}) }, { quiet: true });
       st.busy = false;
-      st.d = d; st.name = (st.facts && st.facts.F && String(st.facts.F.title || '').trim()) || (d && d.title) || nsNameFromSentence(st.said) || '';
+      st.d = d; st.name = (st.facts && st.facts.F && String(st.facts.F.title || '').trim()) || nsNameOk(d && d.title) || nsNameFromSentence(st.said) || '';
       /* the same list the Builder would draw (tbOutlineFrom): the model's headings, then Our standards' open positions */
       st.list = typeof tbOutlineFrom === 'function' ? tbOutlineFrom(d, st.said).sections : ((d && d.sections) || []).map(x => ({ heading: x.heading, intent: x.intent || '', on: !x.optional }));
       st.step = 'keep'; paint();
@@ -1034,7 +1052,7 @@ function nsShelfPanelHtml() {
   const n = k => L.filter(x => (x.src || 'ai') === k).length, tot = L.length || 1;
   const parts = ['nb', 'lib', 'std', 'ai'].filter(k => n(k));
   const cat = st.d && st.d.category;
-  const key = typeof tbPbKey === 'function' ? tbPbKey(cat || '') : '_default';
+  const key = typeof tbPbKey === 'function' ? tbPbKey(cat || '', st.name || (typeof nsNameFromSentence === 'function' ? nsNameFromSentence(st.said) : '') || '') : '_default';
   const on = L.map((x, i) => ({ x, i })).filter(o => o.x.on);
   const cov = typeof tbCoverageOf === 'function' ? tbCoverageOf(on.map(o => ({ head: o.x.heading, text: o.x.heading, s: o.i })), key)   /* a kept heading is on the paper: the Builder writes it */ : null;
   const rows = cov ? cov.rows : [];
@@ -1181,4 +1199,4 @@ Object.assign(window, { nsReqLineHtml, nsHowHtml, nsSayUp, nsnHtml, nsnBody, nsn
   nsMount, nsHostSet, nsHostBack, nsHostOn, nsTplMake, nsCtrMake,
   nsShelfPanelHtml, nsShelfUp,
   nsLgOn, nsLgInitials, nsLgRowHtml, nsLgFirstLine, nsLgMatches, nsLgTemplate, nsLgContract, nsLgScratch, nsOpenTheirs, nsTheirParty,
-  nsReadFile, nsCopy, nsDocTitle, nsNameFromSentence, nsBuiltinCategory, nsHasWording, nsCreate, nsFill });
+  nsReadFile, nsCopy, nsDocTitle, nsNameFromSentence, nsNameOk, nsBuiltinCategory, nsHasWording, nsCreate, nsFill });

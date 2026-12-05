@@ -146,7 +146,10 @@ describe('f762 (3) Jambo proposes on the paper', () => {
   });
   test('3b Add is our standard\'s own wording through the one push; Skip is kept for this template', async () => {
     assert.match(TB, /if \(\(b = hit\('\[data-tb-prop-add\]'\)\)\) \{ tbAddStandard\(b\.getAttribute\('data-tb-prop-add'\)\); return; \}/);
-    assert.match(fnBody(TB, 'tbAddStandard'), /const h = tbAddBlock\('heading', category\); const w = tbAddBlock\('field_group', lib \? tbSafeWords\(lib\.preferred\) : ''\);/);
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 7): the library's words go through tbLibWords — tbSafeWords, then this paper's
+       party names in place of the library's own */
+    assert.match(fnBody(TB, 'tbAddStandard'), /const h = tbAddBlock\('heading', category\); const w = tbAddBlock\('field_group', lib \? tbLibWords\(lib\.preferred\) : ''\);/);
+    assert.match(fnBody(TB, 'tbLibWords'), /const w = tbSafeWords\(t\);/);
     const s = await stage(RESELLER, FIELDS);
     const cat = /data-tb-prop="([^"]+)"/.exec(s.paper)[1];
     CALLS.length = 0;
