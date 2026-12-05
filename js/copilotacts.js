@@ -937,7 +937,9 @@ function caDraftKindOf(sentence){
    for a pilot" — the words after the party's "for", read as "with" is read,
    never guessed: a term ("for two years", "for 30 days") is no purpose, and a
    sentence that does not say is "Not read yet" */
-const CA_DRAFT_FOR = /(?:^|\s)(?:with|med)\s+.+?\s(?:for|för)\s+(.+?)[\s.!?]*$/i;
+/* "… they pay for damage", "liable for loss": what a party answers for is never the paper's purpose (5 Dec 2026, the
+   same rule as draftWordsRead's product) */
+const CA_DRAFT_FOR = /(?:^|\s)(?:with|med)\s+.+?(?<!\b(?:pay|pays|paid|paying|liable|responsible|accountable|compensate|compensates|charge|charges|account))\s(?:for|för)\s+(.+?)[\s.!?]*$/i;
 const CA_DRAFT_FOR_MAX = 8;
 function caDraftForOf(sentence){
   const m = CA_DRAFT_FOR.exec(String(sentence || '').trim()); if (!m) return '';
@@ -980,6 +982,9 @@ function caDraftForm(a){
   const prefill = Object.assign({}, (best && typeof draftPrefillFor === 'function') ? draftPrefillFor(best.fields, a.prefill || {}) : {},
     (typeof draftWordsPrefill === 'function') ? draftWordsPrefill(facts) : {});
   const who = caDraftWho(a); if (who) prefill.counterparty = who;
+  /* the same words read again keep what the sheet held that this reading leaves empty, with the words each came from */
+  if (a.keep && a.keep.prefill) Object.keys(a.keep.prefill).forEach(k => { if (prefill[k] == null || prefill[k] === '') prefill[k] = a.keep.prefill[k]; });
+  if (a.keep && Array.isArray(a.keep.facts)) a.keep.facts.forEach(f => { if (f && f.k && !facts.some(x => x.k === f.k)) facts.push(f); });
   /* what it is for, read from the words: it reaches a paper's own purpose box, where one is declared */
   const purpose = caDraftForOf(a.sentence); if (purpose && !prefill.purpose) prefill.purpose = purpose;
   /* ONE SHEET (round 4): NOTHING IS PICKED FOR THE READER — the closest of
@@ -1007,7 +1012,7 @@ function caDraftAgain(sentence, o){
   const t = String(sentence || '').trim(); if (!t) return null;
   /* words that say they sent it move the sheet to Their paper; otherwise the tab stays as chosen */
   const a = { kind: 'draft', sentence: t.slice(0, (typeof DRAFT_SENTENCE_MAX === 'number') ? DRAFT_SENTENCE_MAX : 2000), state: 'reading', options: null, prefill: {}, why: '', ai: false, paper: caDraftTheirs(t) ? 'theirs' : ((o && o.paper) || ''),
-    ...(o && o.pick && o.pick.id != null ? { pick: o.pick } : {}) };
+    ...(o && o.pick && o.pick.id != null ? { pick: o.pick } : {}), ...(o && o.keep ? { keep: o.keep } : {}) };
   caDraftRun(a);
   return a;
 }

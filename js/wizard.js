@@ -2076,7 +2076,11 @@ function openNewAgreement(o){
       dropHeld(); _naClaimed=true; closeModal();
       /* THE CHOSEN PAPER STAYS CHOSEN (MK-527 fix 6: re-reading "…from scratch" looped back to Create a template) */
       const held=(sel&&sel.kind==='lib'&&sel.id!=null)?{ kind:sel.kind, id:sel.id }:null;
-      setTimeout(()=>{ if(typeof caDraftAgain==='function') caDraftAgain(t, { paper, pick:held }); else openNewAgreement({ asked:t, streamAsk:true, paper, ...(held?{ pick:held }:{}) }); },0); };
+      /* THE SAME WORDS KEEP WHAT THE SHEET ALREADY HELD (5 Dec 2026: re-reading the snow sentence on a just-published paper
+         dropped the dates the facts had read) — only while the words are unchanged; new words are read afresh */
+      const same=t===String(o.asked||'').trim();
+      const keep=same&&o.prefill?{ prefill:o.prefill, facts:(o.words&&Array.isArray(o.words.facts))?o.words.facts:[] }:null;
+      setTimeout(()=>{ if(typeof caDraftAgain==='function') caDraftAgain(t, { paper, pick:held, keep }); else openNewAgreement({ asked:t, streamAsk:true, paper, ...(held?{ pick:held }:{}) }); },0); };
     document.getElementById('na-reask')?.addEventListener('click', reask);
     root._naReask=reask;
     /* the whole search list, one press away (pressed again it folds) */

@@ -191,7 +191,7 @@ describe('f1421 (5) a change that names its sections changes only those', () => 
 describe('f1421 (6) a chosen template stays chosen', () => {
   test('re-reading carries the chosen paper; the reader skips the from-nothing route when one is chosen', () => {
     const CA = R('js/copilotacts.js'), WZ = R('js/wizard.js');
-    assert.match(WZ, /caDraftAgain\(t, \{ paper, pick:held \}\)/);
+    assert.match(WZ, /caDraftAgain\(t, \{ paper, pick:held, keep \}\)/);
     const run = CA.slice(CA.indexOf('async function caDraftRun('), CA.indexOf('\n}\n', CA.indexOf('async function caDraftRun(')));
     assert.ok(run.indexOf('const held = a.pick') > 0 && run.indexOf('const held = a.pick') < run.indexOf('scratchSheetOpen('), 'asked before the from-nothing route');
   });
@@ -399,5 +399,17 @@ describe('f1421 each box of the draft form says where it came from', () => {
   test('who pays and the dates quote the words, never "the paper\'s own" for what the person said', () => {
     assert.match(R('js/wizard.js'), /purpose:'for', cpemail:'email', side:'side' \};/);
     assert.match(R('js/views/templatebuilder.js'), /\[\['effDate', 'start', 'start'\], \['expiry', 'term', 'end'\]\]\.forEach/);
+  });
+});
+
+describe('f1421 re-reading the same words keeps what the sheet held; "pay for damage" is no purpose', () => {
+  test('the same sentence carries the sheet\'s values and their words; new words are read afresh', () => {
+    assert.match(R('js/wizard.js'), /const same=t===String\(o\.asked\|\|''\)\.trim\(\);/);
+    assert.match(R('js/copilotacts.js'), /if \(a\.keep && a\.keep\.prefill\) Object\.keys\(a\.keep\.prefill\)\.forEach/);
+  });
+  test('"…with Nordic Snow AB, they pay for damage" names no purpose; "with Acme for the merger talks" still does', () => {
+    const CA = R('js/copilotacts.js'), re = new RegExp(/const CA_DRAFT_FOR = \/(.*)\/i;/.exec(CA)[1], 'i');
+    assert.equal(re.exec(SNOW), null);
+    assert.equal(re.exec('An NDA with Acme for the merger talks')[1], 'the merger talks');
   });
 });
