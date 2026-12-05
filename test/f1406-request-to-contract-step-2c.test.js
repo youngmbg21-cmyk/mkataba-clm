@@ -24,7 +24,7 @@ describe('f1406 the whole first draft in one go', () => {
   /* RE-POINTED 2 Dec 2026 (owner: "create from nothing … build the whole contract"; f1416): every From nothing build is
      drafted whole by itself, a request's or not */
   test('a paper built from nothing is drafted whole by itself', () => {
-    assert.match(TB, /_tb\.start\.kind === 'scratch' && _tb\.start\.walk !== false && _tb\.said && tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said\);/);
+    assert.match(TB, /_tb\.start\.kind === 'scratch' && _tb\.start\.walk !== false && _tb\.said && tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said, \{ first: true \}\);/ /* RE-POINTED 5 Dec 2026 (Deep Check R1): the first draft is never narrowed */);
   });
 });
 

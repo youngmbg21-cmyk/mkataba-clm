@@ -42427,3 +42427,6 @@ may when there is no room; the real-Jambo run waits for the owner's key (HATI_AN
   side, scrolling. popListFloat had the same squeeze (a 120px floor off the window's top); fixed alike.
 - Found on the way: f1401 x4 and f977 red since #1216 (the facts pop-up's CSS sat inside the HARMONY block); factsOwed with no
   quotes crashed.
+
+## THE TWELVE FIXES (3 Dec 2026) — the Deep Check, 5 Dec 2026
+A fresh reviewer read the twelve fixes. Proved and fixed: the describing sentence narrowed the FIRST draft (R1, the serious one: the snow sentence named "Services" and the title, so only those were written); "payment terms" named Term (R2); [X]/[N] not gaps, cross-references gaps (R3/R4); three namer slips (R5); who-pays subjects other than "they" (R6); no Undo on a swap (R8); "customer service desk" flagged as a party (R9). LEFT FOR THE OWNER (R7): records filled by the old buttons before 3 Dec stored "We are the customer" as 'customer', the reverse of today's one meaning; uploads stored it the right way, so no blind switch can repair them. Tests: f1421 "Deep Check findings".

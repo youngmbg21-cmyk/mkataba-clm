@@ -255,7 +255,7 @@ async function openTemplateBuilder(tid, vid, opts = {}) {
      typed on From nothing was the press that asked; Legal then edits section by section (Apply all, or One by one).
      "I'll write them myself" (walk:false) is the other choice: the sections open empty, nothing drafted */
   if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.walk !== false && _tb.said && tbSections().length && tbSections().every(tbSectionOwes)) {
-    _tb.scope = 'all'; tbWholeStart(_tb.said);
+    _tb.scope = 'all'; tbWholeStart(_tb.said, { first: true });
   }
   /* THE CONFLICT IS ASKED OVER THE SERVER'S OWN WORDING, never before it: the
      reader is being asked whether to put their draft back over what is on the
@@ -1255,6 +1255,8 @@ const TB_SWAP_TO_RES = [
   /\breplace\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?\s+with\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?/gi,
   /\bchange\s+(?:the\s+word\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?\s+(?:to|into)\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?/gi,
 ];
+const TB_CHANGE_CUE = /\b(?:fix|change|changes|only|rewrite|redo|update|edit|amend|revise|shorten|tighten|improve|adjust|correct|make|add|remove|delete|replace|use|ändra|fixa|bara|skriv\s+om|uppdatera|justera)\b|\bsection\b|\bclause\b|§/i;
+const TB_NAME_CUE = /^(?:fix|change|only|rewrite|redo|update|edit|amend|revise|shorten|tighten|improve|adjust|correct|section|clause|ändra|fixa|bara|uppdatera|justera|and|och|also|plus)$/;
 const TB_HEAD_SMALL = new Set(['and', 'the', 'of', 'for', 'to', 'in', 'on', 'a', 'an', 'or', 'och', 'av', 'för']);
 const tbReEsc = w => String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const tbStem = w => (w.length > 3 ? w.replace(/s$/, '') : w);
@@ -1270,17 +1272,27 @@ function tbWholeTargetOf(msg) {
   const rest = swaps.reduce((t, [f, to]) => t.replace(new RegExp('\\b(?:' + [f, to].map(tbReEsc).join('|') + ')\\b', 'gi'), ' '), m).toLowerCase();
   /* a heading is named when its words stand together in the message; the longest headings are read first and their
      words used up, so "Service Levels" never also names "Services" */
-  const said = rest.split(/[^a-z0-9åäöéü]+/).filter(w => w && !TB_HEAD_SMALL.has(w)).map(tbStem);
+  /* each word with the word before it: a one-word heading is named only where it stands as a name — after a change word,
+     "only", "and", a comma, "section" — never inside another phrase ("the payment terms" is no Term section) */
+  const toks = rest.split(/([^a-z0-9åäöéü]+)/);
+  const said = [], prev = [];
+  let last = '';
+  toks.forEach(x => { if (!x) return; if (/^[^a-z0-9åäöéü]+$/.test(x)) { if (/[,;:&]/.test(x)) last = ','; return; }
+    if (!TB_HEAD_SMALL.has(x)) { said.push(tbStem(x)); prev.push(last); last = x; } else if (TB_NAME_CUE.test(x)) last = x; });
+  const free = p => !p || p === ',' || TB_NAME_CUE.test(p);
   /* "the whole contract", "all of it", "every section" is the whole paper, whatever heading words it also says */
   const whole = /\b(?:whole|entire|every\s+section|all\s+(?:of\s+it|sections|the\s+sections)|everything|hela|alla\s+avsnitt|allt)\b/i.test(m);
   const only = [];
   secs.forEach(s => { const no = String(tbPaperNo(s) || '').replace(/\.$/, '');
     if (no && new RegExp('(?:\\bsection|\\bclause|§)\\s*' + tbReEsc(no) + '(?![\\d.])', 'i').test(m)) only.push(s.k); });
-  secs.map(s => ({ s, hw: String(s.head || '').toLowerCase().split(/[^a-z0-9åäöéü]+/).filter(w => w && !TB_HEAD_SMALL.has(w) && !/^\d+$/.test(w)).map(tbStem) }))
+  const title = tbTitleIndex(_tb.blocks || []);
+  /* no change word at all is a description of a paper, never a change to named sections */
+  if (!TB_CHANGE_CUE.test(m)) return { only: only.filter(k => k !== title), swaps };
+  secs.filter(s => s.headIndex !== title).map(s => ({ s, hw: String(s.head || '').toLowerCase().split(/[^a-z0-9åäöéü]+/).filter(w => w && !TB_HEAD_SMALL.has(w) && !/^\d+$/.test(w)).map(tbStem) }))
     .filter(x => x.hw.length && !whole).sort((p, q) => q.hw.length - p.hw.length)
     .forEach(({ s, hw }) => { for (let i = 0; i + hw.length <= said.length; i++) {
-      if (hw.every((w, j) => said[i + j] === w)) { said.splice(i, hw.length, '\u0000'); if (!only.includes(s.k)) only.push(s.k); return; } } });
-  return { only: secs.filter(s => only.includes(s.k)).map(s => s.k), swaps };
+      if (hw.every((w, j) => said[i + j] === w) && (hw.length > 1 || free(prev[i]))) { said.splice(i, hw.length, '\u0000'); prev.splice(i, hw.length, ''); if (!only.includes(s.k)) only.push(s.k); return; } } });
+  return { only: secs.filter(s => only.includes(s.k) && s.headIndex !== title).map(s => s.k), swaps };
 }
 /* a word swap made through the whole paper, "the Buyer" → "the Customer", keeping each word's first-letter case; nothing
    inside a {{marker}} or an HTML tag is touched. Returns how many places changed. */
@@ -1297,15 +1309,24 @@ function tbWholeSwap(swaps) {
   if (n) tbTouch();
   return n;
 }
-async function tbWholeStart(said) {
+async function tbWholeStart(said, o = {}) {
   said = String(said || '').trim().slice(0, TB_ASK_MAX);
   if (!said) { toast(i18t('tb_pb_say_first'), 'err'); return; }
   const box = document.getElementById('tb-ask'); if (box) box.value = ''; _tb.ask._all = '';
   /* NAMED SECTIONS AND WORD SWAPS ARE DONE AS ASKED, NOTHING ELSE TOUCHED, NO "keep or rewrite all" asked (fix 5) */
-  const aim = tbWholeTargetOf(said);
+  /* the sentence that made the paper is a description, never a change: the first draft writes every section (Deep Check) */
+  const aim = o.first ? { only: [], swaps: [] } : tbWholeTargetOf(said);
   if (aim.only.length || aim.swaps.length) {
-    if (aim.swaps.length) { const swapped = tbWholeSwap(aim.swaps); tbPaintPaper();
-      toast(i18tn('tb_w_swapped', swapped, { n: swapped, list: aim.swaps.map(([f, t]) => `${f} → ${t}`).join(', ') }), swapped ? 'ok' : 'warn'); }
+    if (aim.swaps.length) {
+      /* a swap through the whole paper carries its Undo (Deep Check, 5 Dec 2026: Undo over asking) — put back through the
+         same one writer, only while each block still reads what the swap left */
+      const was = new Map((_tb.blocks || []).map(b => [b, String((b && b.content) || '')]));
+      const swapped = tbWholeSwap(aim.swaps); tbPaintPaper();
+      const left = new Map((_tb.blocks || []).map(b => [b, String((b && b.content) || '')]));
+      const undo = () => { const idx = (_tb.blocks || []).map((b, i) => (was.has(b) && left.get(b) === String(b.content || '') && was.get(b) !== left.get(b) ? i : -1)).filter(i => i >= 0);
+        if (tbReplaceWords(idx, b => ({ content: was.get(b), n: 1 }))) { tbTouch(); tbPaintPaper(); tbPaintRail(); } };
+      toast(i18tn('tb_w_swapped', swapped, { n: swapped, list: aim.swaps.map(([f, t]) => `${f} → ${t}`).join(', ') }), swapped ? 'ok' : 'warn',
+        swapped ? { action: { label: i18t('act_undo'), onClick: undo } } : undefined); }
     if (!aim.only.length) { tbPaintRail(); return; }
     if (!(typeof copilotAvailable === 'function' && copilotAvailable())) { _tb.whole = { said, phase: 'nokey', qs: [], ans: [], items: [] }; tbPaintRail(); return; }
     _tb.whole = { said, phase: 'loading', qs: [], ans: [], at: 0, items: [] };
@@ -1730,7 +1751,8 @@ function tbGapsToMarkers(text) {
   let out = '', from = 0, n = 0;
   gaps.forEach(g => {
     let key;
-    if (g.bare){ let i = 1; while (taken.has('blank_' + i)) i++; key = 'blank_' + i; taken.add(key); }
+    /* "[X] days", "[N] sites": a one-letter stand-in is its own number each time, never one shared field */
+    if (g.bare || /^[a-z]$/i.test(g.words)){ let i = 1; while (taken.has('blank_' + i)) i++; key = 'blank_' + i; taken.add(key); }
     else { key = tbFieldKeyOf(typeof bracketKeyOf === 'function' ? bracketKeyOf(g.words) : g.words); _tb.gapLabels[key] = _tb.gapLabels[key] || g.words; }
     out += t.slice(from, g.at) + '{{' + key + '}}'; from = g.at + g.raw.length; n++;
   });

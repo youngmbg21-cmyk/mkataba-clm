@@ -249,7 +249,8 @@ function nsNameFromSentence(said) {
   const first = String(said || '').split(/[:.;\n]/)[0].trim();
   const instr = (typeof SCRATCH_SAID_RE !== 'undefined' && SCRATCH_SAID_RE.test(first))
     || /^\s*(?:please\s+)?(?:draft|write|build|create|make|prepare|start|skriv|gör|bygg)\b/i.test(first);
-  if (first && first.length <= 60 && !instr) return first.charAt(0).toUpperCase() + first.slice(1);
+  /* a bare kind word ("Contract", "Agreement") is never a name (Deep Check, 5 Dec 2026) */
+  if (first && first.length <= 60 && !instr && nsNameOk(first)) return first.charAt(0).toUpperCase() + first.slice(1);
   /* A LONG SENTENCE STILL NAMES ITS PAPER (owner, 14 Nov 2026: the paper is named from your words, not "New standard
      contract"): what is leased is read off "leasing us …"/"lease of …", else the kind the free draft reader names;
      nothing read, nothing named (the caller falls back to Untitled) — never a guess */

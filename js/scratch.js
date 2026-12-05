@@ -157,8 +157,8 @@ const scratchOfferChip = t => SCRATCH_OFFER_RE.test(String(t || ''));
    "they pay us / we sell / we supply / our customer / they buy from us" = THEY PAY US, we are the supplier. Answered in
    the record's one meaning, the OTHER company's kind (js/templatefields.js SIDE_WE_PAY): 'supplier' (they supply us)
    or 'customer' (they buy from us); '' when the words say neither; 'both' when they say both, so the caller ASKS. */
-const PAY_WE_PAY_RE = /\b(?:we(?:'ll| will| shall| would)?\s+(?:pay|buy|purchase|hire|rent|lease|procure|order)(?!\s+(?:nothing|no\b))|we\s+are\s+(?:the\s+)?(?:customer|buyer|client|purchaser|tenant|lessee|licensee)|our\s+(?:supplier|vendor|contractor|service\s+provider|provider|landlord|carrier)|(?:they|the\s+supplier|the\s+contractor)\s+(?:supply|supplies|provide|provides|deliver|delivers)\s+(?:to\s+)?us|paid\s+by\s+us|vi\s+(?:betalar|köper|hyr)|vår\s+leverantör)\b/i;
-const PAY_THEY_PAY_RE = /\b(?:(?:they|the\s+customer|the\s+client|the\s+buyer)(?:'ll| will| shall| would)?\s+(?:pay|pays)\s+us|we(?:'ll| will| shall)?\s+(?:sell|supply|provide|deliver)\b(?!\s+(?:to\s+)?(?:nothing))|we\s+are\s+(?:the\s+)?(?:supplier|seller|vendor|contractor|service\s+provider|provider|landlord|lessor|licensor)|our\s+(?:customer|client|buyer)|(?:they|the\s+customer)\s+(?:buy|buys|purchase|purchases)\s+(?:from\s+us)|paid\s+to\s+us|de\s+betalar\s+oss|vi\s+säljer|vår\s+kund)\b/i;
+const PAY_WE_PAY_RE = /\b(?:we(?:'ll| will| shall| would)?\s+(?:pay|buy|purchase|hire|rent|lease|procure|order)(?!\s+(?:nothing|no\b))|we\s+are\s+(?:the\s+)?(?:customer|buyer|client|purchaser|tenant|lessee|licensee)|our\s+(?:supplier|vendor|contractor|service\s+provider|provider|landlord|carrier)|(?:they|the\s+supplier|the\s+contractor)\s+(?:supply|supplies|provide|provides|deliver|delivers)\s+(?:to\s+)?us|paid\s+by\s+us|(?:they|the\s+supplier|the\s+contractor|(?<!['’])(?!(?:we|not|never|nobody|no|t)\b)[\w&.\-]+)(?:'ll| will| shall)?\s+(?:invoices?|bills?|charges?)\s+us|vi\s+(?:betalar|köper|hyr)|vår\s+leverantör)\b/i;
+const PAY_THEY_PAY_RE = /\b(?:(?<!['’])(?!(?:we|not|never|nobody|no|t|who)\b)[\w&.\-]+(?:'ll| will| shall| would)?\s+(?:pay|pays)\s+us|we(?:'re|\s+are|\s+will\s+be|\s+get)\s+paid\s+by|we(?:'ll| will| shall)?\s+(?:invoice|bill|charge)\s+(?!nobody|no\b)|we(?:'ll| will| shall)?\s+(?:sell|supply|provide|deliver)\b(?!\s+(?:to\s+)?(?:nothing))|we\s+are\s+(?:the\s+)?(?:supplier|seller|vendor|contractor|service\s+provider|provider|landlord|lessor|licensor)|our\s+(?:customer|client|buyer)|(?:they|the\s+customer)\s+(?:buy|buys|purchase|purchases)\s+(?:from\s+us)|paid\s+to\s+us|de\s+betalar\s+oss|vi\s+säljer|vår\s+kund)\b/i;
 function payWhoOfWords(sentence){
   const s = String(sentence || '');
   const we = PAY_WE_PAY_RE.exec(s), they = PAY_THEY_PAY_RE.exec(s);
@@ -174,12 +174,12 @@ function payWhoOfWords(sentence){
    [Reserved] / [Intentionally left blank]. The browser turns each into a {{marker}} when Jambo's wording is applied;
    the server's publish refuses a version whose wording still carries one (both read THIS list). */
 const BRACKET_GAP_RE = /\[([^\[\]{}<>\n]{1,80})\]/g;
-const BRACKET_NOT_GAP_RE = /^\s*(?:\d{1,3}|[a-z]|[ivxlc]{1,6}|sic|emphasis\s+(?:added|ours|original)|reserved|intentionally\s+(?:left\s+)?blank|omitted|deleted|redacted)\s*$/i;
+const BRACKET_NOT_GAP_RE = /^\s*(?:\d{1,3}|(?![xn]\s*$)[a-z]|(?!x\s*$)[ivxlc]{1,6}|(?:section|clause|article|schedule|annex(?:ure)?|appendix|exhibit|paragraph|para|bilaga|punkt|avsnitt|§)\s*[\w.()]{1,12}|[^"“”]*["“”][^"“”]+["“”][^"“”]*|sic|emphasis\s+(?:added|ours|original)|reserved|intentionally\s+(?:left\s+)?blank|omitted|deleted|redacted)\s*$/i;
 function bracketGapsOf(text){
   const t = String(text == null ? '' : text), out = [];
   BRACKET_GAP_RE.lastIndex = 0;
   for (let m; (m = BRACKET_GAP_RE.exec(t));){
-    const words = m[1].replace(/&nbsp;|\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    const words = m[1].replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
     /* a word-less gap ([●], [___], […]) is a gap too: it prints as brackets all the same */
     const bare = /^[\s●•_.…*\-–]+$/.test(m[1]);
     if (!bare && (!/\p{L}/u.test(words) || BRACKET_NOT_GAP_RE.test(words))) continue;
@@ -190,7 +190,7 @@ function bracketGapsOf(text){
 }
 /* the field key a gap's words give ("Customer legal name" → customer_legal_name), the builder's own key shape */
 function bracketKeyOf(words){
-  const k = String(words || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  const k = String(words || '').replace(/&amp;/g, ' ').replace(/&[a-z]+;/g, ' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/^(?:insert|please\s+add|add|enter|type|state)\s+/i, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
   return k ? (/^[0-9]/.test(k) ? 'f' + k : k) : 'blank';
 }

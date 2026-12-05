@@ -102,11 +102,14 @@ function wordingClashes(sections, opts){
   /* NO PARTY DEFINED, STILL TWO NAMES FOR ONE PARTY (MK-527 fix 7: "The Buyer" in a Customer/Supplier contract went
      unflagged): two words for the same side of the money, each used as "the …", are said */
   if (!defined.length){
-    const usedOf = list => list.filter(w => S.some(x => new RegExp('\\bthe\\s+' + w + '\\b', 'i').test(x.text)))
+    /* a party word NAMES a party only capitalised: "the customer service desk", "the client portal" are plain words
+       (Deep Check, 5 Dec 2026) */
+    const asName = w => new RegExp('\\b[Tt]he\\s+' + w + '\\b');
+    const usedOf = list => list.filter(w => S.some(x => asName(w).test(x.text)))
       .filter((w, i, a) => !a.some(v => v !== w && v.toLowerCase().endsWith(' ' + w.toLowerCase())));
     for (const side of [CLASH_PAYER_WORDS, CLASH_PAYEE_WORDS]){
       const u = usedOf(side);
-      if (u.length > 1){ const at = S.find(x => new RegExp('\\bthe\\s+' + u[1] + '\\b', 'i').test(x.text));
+      if (u.length > 1){ const at = S.find(x => asName(u[1]).test(x.text));
         out.push({ kind: 'mixed', used: u, k: at ? at.k : undefined }); }
     }
   }

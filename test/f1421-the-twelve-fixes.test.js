@@ -308,3 +308,43 @@ describe('f1421 the words in both books', () => {
     'clash_mixed', 'tb_pq_gaps_one', 'tb_pq_gaps_other', 'tb_pq_make_fields', 'tb_pq_gaps_blocks', 'tb_w_pick_first', 'tb_w_swapped_one', 'tb_w_swapped_other'])
     test(k, () => { assert.equal((I.match(new RegExp('^\\s*' + k + ':', 'mg')) || []).length, 2, k + ' in both books'); });
 });
+
+/* DEEP CHECK, 5 Dec 2026: the fresh reviewer's proved findings, each red before its fix */
+describe('f1421 Deep Check findings', () => {
+  const PAPER = SNOW_PAPER.slice(0, -1).concat([['heading', 'Term'], ['fixed_text', 'Three seasons.'], ['signature_block', 'Company']]);
+  test('R1 the sentence that made the paper never narrows its first draft; the title is never a section to change', async () => {
+    const win = builder({ blocks: PAPER });
+    await win.openTemplateBuilder('tpl_1', 'tv_1'); await settle();
+    assert.deepEqual(JSON.parse(win.__run(`JSON.stringify(tbWholeTargetOf(${JSON.stringify(SNOW)}).only)`)), [], 'a description names no section');
+    assert.deepEqual(JSON.parse(win.__run("JSON.stringify(tbWholeTargetOf('Fix the Snow Clearing Services Agreement').only)")), [], 'never the title');
+    assert.match(R('js/views/templatebuilder.js'), /tbWholeStart\(_tb\.said, \{ first: true \}\)/);
+    assert.match(R('js/views/templatebuilder.js'), /const aim = o\.first \? \{ only: \[\], swaps: \[\] \} : tbWholeTargetOf\(said\);/);
+  });
+  test('R2 "the payment terms" is no Term section; "change only Fees" and "fix the Term" are', async () => {
+    const win = builder({ blocks: PAPER });
+    await win.openTemplateBuilder('tpl_1', 'tv_1'); await settle();
+    const heads = q => JSON.parse(win.__run(`JSON.stringify(tbWholeTargetOf(${JSON.stringify(q)}).only.map(k => tbSectionAt(k).head))`));
+    assert.deepEqual(heads('Make the payment terms 30 days instead of 45'), []);
+    assert.deepEqual(heads('change only Fees'), ['Fees']);
+    assert.deepEqual(heads('fix the Term and Fees'), ['Fees', 'Term']);
+  });
+  test('R3/R4/R10 [X] and [N] are gaps, each its own field; a cross-reference or a quoted term is not; &amp; never in a key', () => {
+    assert.deepEqual(S.bracketGapsOf('[X] days and [N] sites').map(g => g.words), ['X', 'N']);
+    for (const t of ['see [Section 2]', '[Clause 4]', '[the "Agreement"]', '[Schedule 1]', '[1]', '[a]', '[iv]']) assert.equal(S.bracketGapsOf(t).length, 0, t);
+    assert.equal(S.bracketKeyOf(S.bracketGapsOf('[Smith &amp; Co]')[0].words), 'smith_co');
+    assert.match(R('js/views/templatebuilder.js'), /if \(g\.bare \|\| \/\^\[a-z\]\$\/i\.test\(g\.words\)\)\{ let i = 1;/);
+  });
+  test('R5 names: a need, a bare kind word, a one-word kind before a colon', () => {
+    const fs2 = R('js/views/factsheet.js'), a = fs2.indexOf('const SX_NOUN_RE'), b = fs2.indexOf('/* ---- WHAT THE WORDS SAY');
+    const f = new Function('SCRATCH_SAID_RE', fs2.slice(a, b) + ';return scratchTitleOf;')(S.SCRATCH_SAID_RE);
+    assert.equal(f('We need a cleaning contract: for 3 sites'), 'Cleaning Contract');
+    assert.equal(f('Contract : Snow Clearing for Acme'), 'Snow Clearing');
+    assert.equal(f('Lease: warehouse in Malmö'), 'Warehouse Lease');
+    assert.match(R('js/views/newstandard.js'), /!instr && nsNameOk\(first\)\) return/);
+  });
+  test('R6 who pays: a named party, "paid by", invoicing — and a "won\'t" never reads as paying', () => {
+    for (const t of ['Acme pays us 100', 'Acme will pay us', 'we are paid by them', 'we invoice them']) assert.equal(S.payWhoOfWords(t).side, 'customer', t);
+    assert.equal(S.payWhoOfWords('Nordic Snow invoices us monthly').side, 'supplier');
+    for (const t of ["they won't pay us", "we don't pay them anything", 'we buy nothing', 'who pays us?']) assert.equal(S.payWhoOfWords(t).side, '', t);
+  });
+});

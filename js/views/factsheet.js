@@ -83,18 +83,27 @@ const SX_NOUN_RE = /\b(?:agreement|contract|nda|sla|msa|dpa|lease|licen[cs]e|avt
    "Contract"/"Agreement" names nothing. Used by the facts card AND the template's own name (nsNameFromSentence). */
 const SX_GENERIC_NAME_RE = /^(?:(?:a|an|the|new|our|en|ett|ny|nytt)\s+)*(?:contract|agreement|paper|template|avtal|kontrakt|mall)s?$/i;
 function scratchTitleOf(said){
-  let t = String(said || '');
+  let t = String(said || ''), generic = false;
   const colon = t.match(/^([^:\n]{0,120}):\s*([\s\S]+)$/);
   if (colon) { const after = colon[2].split(/[,;.\n](?:\s|$)/)[0];
     const before = colon[1].replace(typeof SCRATCH_SAID_RE !== 'undefined' ? SCRATCH_SAID_RE : /$^/, ' ');
-    t = SX_NOUN_RE.test(after) || !SX_NOUN_RE.test(before) || SX_GENERIC_NAME_RE.test(before.replace(/^\s*(?:please\s+)?(?:draft|write|build|create|make|prepare|start|skriv|gör|bygg)\s+(?:me\s+|us\s+)?/i, '').trim()) ? colon[2] : colon[1]; }
+    const bare = before.replace(/^\s*(?:please\s+)?(?:draft|write|build|create|make|prepare|start|skriv|gör|bygg)\s+(?:me\s+|us\s+)?/i, '').trim();
+    /* "Contract : Snow Clearing for Acme" — a bare kind word before the colon names nothing; the words after do */
+    if (SX_GENERIC_NAME_RE.test(bare)) { t = colon[2]; generic = true; }
+    /* "Lease: warehouse in Malmö" — one kind word, then what it is about: "Warehouse Lease" */
+    else if (/^\s*[\p{L}-]+\s*$/u.test(colon[1]) && SX_NOUN_RE.test(colon[1]) && !SX_NOUN_RE.test(after)) {
+      const what = after.split(/\s+(?:in|at|with|for|of|med|för|i|på)\s+/i)[0].trim();
+      t = what && what.split(/\s+/).length <= 4 ? what + ' ' + colon[1].trim() : colon[1]; }
+    else t = SX_NOUN_RE.test(after) || !SX_NOUN_RE.test(before) ? colon[2] : colon[1]; }
   t = t.split(/[,;.\n](?:\s|$)/)[0];
   t = t.replace(typeof SCRATCH_SAID_RE !== 'undefined' ? SCRATCH_SAID_RE : /$^/, ' ');
   t = t.replace(/^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+need\s+|we\s+need\s+)*(?:draft|write|build|create|make|prepare|start|set\s+up|skriv|gör|ta\s+fram|upprätta|bygg)\s+(?:me\s+|us\s+)?(?:up\s+)?/i, '');
+  /* "We need a cleaning contract" names the cleaning contract, never "We Need …" (Deep Check, 5 Dec 2026) */
+  t = t.replace(/^\s*(?:i|we)\s+(?:need|want|would\s+like|require|behöver|vill\s+ha)\s+/i, '');
   t = t.split(/\s+(?:with|for|med|för|between)\s+/i)[0];
   t = t.replace(/^\s*(?:a|an|the|new|en|ett|ny|nytt)\s+/ig, '').replace(/\s+/g, ' ').trim();
   t = t.replace(/^[\s:–—-]+|[\s:–—-]+$/g, '').replace(/^(?:contract|agreement|avtal|kontrakt)\s*[:–—-]\s*/i, '').trim();
-  if (!t || !SX_NOUN_RE.test(t) || SX_GENERIC_NAME_RE.test(t) || t.split(' ').length > 8) return '';
+  if (!t || (!generic && !SX_NOUN_RE.test(t)) || SX_GENERIC_NAME_RE.test(t) || t.split(' ').length > 8) return '';
   return t.replace(/(^|\s)(\p{Ll})/gu, (m, p, ch) => p + ch.toUpperCase());
 }
 

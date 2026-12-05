@@ -12,7 +12,7 @@ test('every From nothing build with words starts the whole draft, a request or n
   const TB = R('js/views/templatebuilder.js');
   const at = TB.indexOf("tbOutlineAdd({ walk: _tb.start.walk !== false });");
   const reg = TB.slice(at, TB.indexOf('function tbAskRestore', at));
-  assert.match(reg, /if \(_tb\.start && _tb\.start\.kind === 'scratch' && _tb\.start\.walk !== false && _tb\.said && tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said\);/);
+  assert.match(reg, /if \(_tb\.start && _tb\.start\.kind === 'scratch' && _tb\.start\.walk !== false && _tb\.said && tbSections\(\)\.length && tbSections\(\)\.every\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said, \{ first: true \}\);/ /* RE-POINTED 5 Dec 2026 (Deep Check R1): the first draft is never narrowed */);
   assert.doesNotMatch(reg.replace(/\/\*[\s\S]*?\*\//g, ''), /intakeBuildingFor/, 'not only for a request');
 });
 test('the button says what it does, both books', () => {
