@@ -638,8 +638,10 @@ const CA_DRAFT_NOT = /\b(negotiat\w*|redlin\w*|förhandl\w*|signing|signera\w*|r
 const CA_DRAFT_ANALYSIS = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|build|start|set up|draw up|draw|skriv|skapa|upprätta|förbered|gör|ta fram|bygg|rita)\s+(?:me\s+|us\s+|mig\s+|oss\s+)?(?:an?\s+|the\s+|en\s+|ett\s+)?(?:quick\s+|short\s+|simple\s+|snabb\s+|kort\s+|enkel\s+)?(?:table|chart|graph|plot|list|report|summary|overview|column|comparison|dashboard|breakdown|timeline|tabell|diagram|graf|lista|rapport|sammanfattning|översikt|jämförelse|tidslinje)\b/i;
 /* A CONTRACT WORD THAT ONLY SAYS WHAT A PIECE OF WORK IS ABOUT ("build our quarterly contract review", "make the
    contracts report") is no ask for a new paper: the thing asked for is the review, the report, the summary — read by
-   the Board, never New agreement ("build" joined the draft verbs on 3 Dec 2026, f1421) */
-const CA_DRAFT_ABOUT = /\b(?:agreements?|contracts?|ndas?|leases?|portfolio)\s+(?:review|report|summary|overview|dashboard|analysis|breakdown|audit|health[\s-]*check|status|update|story)s?\b(?!\s+(?:agreement|contract)\b)|\bavtals(?:genomgång|rapport|översikt|sammanfattning|analys)\w*/i;
+   the Board, never New agreement ("build" joined the draft verbs on 3 Dec 2026, f1421). Read like CA_DRAFT_ANALYSIS:
+   the verb, then that piece of work as the THING asked for, at the end or before "for/of/on" — an agreement asked
+   for something about a review ("an NDA with Deloitte for the contracts audit") stays a draft */
+const CA_DRAFT_ABOUT = /^\s*(?:please\s+|snälla\s+|vänligen\s+)?(?:draft|create|write|prepare|make|build|start|set up|draw up|skriv|skapa|upprätta|förbered|gör|ta fram|bygg)\s+(?:me\s+|us\s+|mig\s+|oss\s+)?(?:an?\s+|the\s+|our\s+|my\s+|en\s+|ett\s+|vår\s+|min\s+)?(?:[\p{L}-]+\s+){0,2}?(?:(?:agreements?|contracts?|ndas?|leases?|portfolio)\s+(?:review|report|summary|overview|dashboard|analysis|breakdown|audit|health[\s-]*check|story)s?|avtals(?:genomgång|rapport|översikt|sammanfattning|analys)\p{L}*)(?=\s*(?:[.!?]|$)|\s+(?:for|of|on|this|next|för|om|denna|nästa)\b(?!.*\b(?:with|med)\b))/iu;
 function caIsDraftAsk(q){
   const t = String(q || '');
   if (CA_DRAFT_ANALYSIS.test(t)) return false;
