@@ -128,7 +128,7 @@ describe('f1396 #7 an email in the sentence fills Their email', () => {
     assert.ok(f, 'an email fact'); assert.deepEqual({ ...f.put }, { cpemail: 'young.mbagaya@yahoo.com' });
   });
   test('the sheet names the fact and every form\'s box takes the address', () => {
-    assert.match(WZ, /purpose:'for', cpemail:'email' \};/);
+    assert.match(WZ, /purpose:'for', cpemail:'email'(?:, side:'side')? \};/);
     assert.match(WZ, /const keys=new Set\(\(c\.fields\|\|\[\]\)\.map\(f=>f\.key\)\.concat\(\['cpemail'\]\)\);/);
     assert.match(WZ, /wzEmailHtml\(prefill&&prefill\.cpemail\)/);
     const LB = R('js/views/library.js');
