@@ -190,7 +190,9 @@ const RAIL = () => {
        section skip one" — tbAccept: APPLY STAYS ON ITS SECTION): Apply keeps the section in hand, and the chip under
        the receipt — "Next: N · head", the next section still to write (tbChipsRowHtml, data-tb-next) — is the one
        way on. The claim is still "the walk reaches the next section still to write", now by that chip's press. */
-    const nextOwedRe = nextOwed ? new RegExp('^' + nextOwed.n + '\\. ' + nextOwed.head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : null;
+    /* RE-POINTED 5 Dec 2026: the paper's first section prints UNNUMBERED (lane D check #2, read above), so where the
+       next section still to write is that one ("Parties"), the walk names it as the paper does — no "0." */
+    const nextOwedRe = nextOwed ? new RegExp('^' + (nextOwed.n ? nextOwed.n + '\\. ' : '') + nextOwed.head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : null;
     const nextChip = await page.evaluate(() => { const b = document.querySelector('#tb-chips [data-tb-next]'); return b ? b.textContent.trim() : null; });
     check('5c · Apply stays on its section, and the chip under the receipt names the next section still to write',
       !!nextOwed && /^1\. Definitions$/.test(s.scope) && !!nextChip && nextChip.includes(nextOwed.head), { scope: s.scope, chip: nextChip, expected: nextOwed });

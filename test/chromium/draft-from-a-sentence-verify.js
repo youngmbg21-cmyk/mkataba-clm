@@ -192,7 +192,9 @@ async function press(page, sel, what){
 
   /* ============ 6. NOTHING FITS ============ */
   /* An honest "nothing here matches" is a better answer than a template the
-     reader then has to undo — and it must create nothing. */
+     reader then has to undo — and it must create nothing. NOTHING FITS → FROM NOTHING (owner, 3 Dec 2026; MAP-HISTORY
+     "A CONTRACT FROM NOTHING", B): no paper is stretched to; the sheet opens Create a template's From nothing with the
+     words carried, Propose the sections the way on, Our paper's own picker still a tab away. */
   await page.evaluate(() => window.setView('register'));
   await page.waitForTimeout(700);
   const had = await page.evaluate(() => (window.state.contracts || []).length);
@@ -201,14 +203,17 @@ async function press(page, sel, what){
   await page.evaluate(() => window.openDraftFromSentence && window.openDraftFromSentence());
   await until(() => !!document.getElementById('dr-say'), null, 5000);
   if (await page.$('#dr-say')){ await page.fill('#dr-say', 'A shareholders agreement for a new joint venture'); await page.focus('#dr-say'); await page.keyboard.press('Enter'); }
-  const none = await until(() => { const say = document.getElementById('na-jb-say'); const r = document.getElementById('na-root');
-    if (!r || !say || say.hidden || /is-busy/.test(say.className)) return null;
-    return { note: say.textContent || '', picked: r.classList.contains('is-picked'),
-      pick: !!document.getElementById('wz-pick') && document.querySelectorAll('[data-wz-tid]').length > 0,
-      n: (window.state.contracts || []).length }; }, null, 15000) || { note: '', picked: null, pick: false, n: -1 };
-  check(/no paper that fits|fit|match/i.test(none.note),
-    '6a it says nothing fits rather than stretching to the nearest', none.note.slice(0, 90));
-  check(none.pick, '6b the way forward is still on the same screen');
+  const none = await until(() => { const r = document.getElementById('na-root'); const say = document.getElementById('nss-say');
+    if (!r || !say) return null;
+    return { said: say.value || '', picked: r.classList.contains('is-picked'),
+      go: !!document.querySelector('[data-nss-go]'),
+      /* the Our paper tab is ON SCREEN (a hidden list proves nothing): the topmost thing at its middle is the tab */
+      pick: (() => { const t = document.querySelector('[data-na-paper="ours"]'); if (!t) return false; const b = t.getBoundingClientRect();
+        const at = b.width > 0 && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!(at && t.contains(at)); })(),
+      n: (window.state.contracts || []).length }; }, null, 15000) || { said: '', picked: null, go: false, pick: false, n: -1 };
+  check(/shareholders agreement/i.test(none.said) && none.picked === false,
+    '6a nothing fits: no paper is stretched to; From nothing opens with the words carried', JSON.stringify(none).slice(0, 120));
+  check(none.go && none.pick, '6b the way forward is on the same screen: Propose the sections, Our paper a tab away');
   check(none.n === had, '6c and nothing was created', `${had} → ${none.n}`);
   await page.screenshot({ path: path.join(OUT, 'nothing-fits.png') });
 
@@ -216,12 +221,18 @@ async function press(page, sel, what){
      RE-POINTED 21 Sep 2026: there is no "pick a template myself" press any
      more because the picker never left the screen — pressing a chip after a
      refusal lights it and its questions arrive in the card. */
-  const back = await page.evaluate(async () => {
-    const chip = document.querySelector('[data-wz-tid="ND"]'); if (!chip) return { chip: false };
-    chip.click(); await new Promise(r => setTimeout(r, 400));
+  /* RE-POINTED 5 Dec 2026: nothing fits now lands on From nothing (step 6), so the way back is PRESSED as a person
+     does — the Our paper tab, then the chip — and the chip must be on screen before it is pressed */
+  if (await page.$('[data-na-paper="ours"]')) await page.click('[data-na-paper="ours"]');
+  await until(() => { const c = document.querySelector('[data-wz-tid="ND"]'); if (!c) return null; const b = c.getBoundingClientRect();
+    const at = b.width > 0 && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return at && c.contains(at) ? true : null; }, null, 5000);
+  let pressed = true; try { await page.click('[data-wz-tid="ND"]', { timeout: 5000 }); } catch (_){ pressed = false; }
+  await page.waitForTimeout(400);
+  const back = await page.evaluate(pressed => {
+    const chip = document.querySelector('[data-wz-tid="ND"]'); if (!chip || !pressed) return { chip: false };
     return { chip: true, on: chip.classList.contains('on'), name: (document.getElementById('na-card-name') || {}).textContent || '',
       boxes: document.querySelectorAll('#na-form input,#na-form select').length, say: !!document.getElementById('dr-say') };
-  });
+  }, pressed);
   check(back.chip && back.on && /NDA|Non-Disclosure/i.test(back.name) && back.boxes > 0 && back.say,
     '7a picking a template after a refusal lights it and draws its questions, with the box still there', JSON.stringify(back));
 

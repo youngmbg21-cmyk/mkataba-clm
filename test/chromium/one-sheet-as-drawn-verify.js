@@ -201,7 +201,10 @@ const SAY = 'NDA with Volvo Cars for a pilot';
       /^Closest on our paper Search all our paper \(\d+\) ?· none fits\? ?Ask Legal$/.test(S1.step1), S1.step1);
     /* RE-POINTED 21 Nov 2026 (P-36, as drawn): the chosen card says "✓ chosen" at its badge's right (the closest mark
        steps aside for it while it is chosen) */
-    check('4b three rows, each with a radio and when to use it, the closest marked and checked', S1.cards.length === 3 && S1.cards.every(c => c.radio)
+    /* RE-POINTED 5 Dec 2026 (owner, 3 Dec 2026, part B "a strong match only": only a paper whose title or type is the
+       kind of deal asked for is offered — "an NDA" offers NDAs, never three of anything to make up the number) */
+    check('4b only papers of the kind asked for, each with a radio and when to use it, the closest marked and checked', S1.cards.length >= 1 && S1.cards.every(c => c.radio)
+      && S1.cards.every(c => /NDA|Non-Disclosure/i.test(c.t))
       && /the closest|✓ chosen/.test(S1.cards[0].t) && S1.cards[0].checked === 'true' && S1.cards.slice(1).every(c => c.checked === 'false') && S1.cards.every(c => /Use when|template|standard/i.test(c.t)), JSON.stringify(S1.cards));
     await shot(page, '4-one-sheet-1440x780');
     /* 5 picked */

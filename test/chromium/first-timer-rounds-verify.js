@@ -157,7 +157,9 @@ const DOC = ['WAREHOUSING AND TRANSPORT AGREEMENT', '', '1. SERVICES', 'The Prov
        wzPaperPaysWho): where HaTi's own paper names who pays in its payment duty, that answer is the chosen pill and its
        line says so; a paper that names no payer still chooses nothing — HaTi never guesses */
     if (before) before.paper = await drive(P, () => { const pay = ((window.TEMPLATE_OBLIGATIONS || {}).WH || []).find(o => o && o.key === 'pay');
-      return !pay ? '' : pay.party === 'ours' ? 'customer' : pay.party === 'theirs' ? 'supplier' : ''; }, null, null);
+      /* RE-POINTED 5 Dec 2026 (MK-527 fix 1, ONE stored meaning): the side names the OTHER company's kind — our
+         paper says WE pay ('ours') → they supply us → 'supplier'; THEY pay → 'customer' */
+      return !pay ? '' : pay.party === 'ours' ? 'supplier' : pay.party === 'theirs' ? 'customer' : ''; }, null, null);
     if (before) before.on = await drive(P, () => [...document.querySelectorAll('[data-pw-for="wz-side"] [data-pw-v][aria-checked="true"]')].map(b => b.getAttribute('data-pw-v')), null, []);
     check(!!(before && before.label === 'Who pays whom?' && before.words.join(' · ') === 'We pay them · They pay us · No money'
       && (before.paper ? before.v === before.paper && before.on.join() === before.paper && /^So we are the /.test(before.say) : before.v === '' && before.say === '' && !before.on.length)),
