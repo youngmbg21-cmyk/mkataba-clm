@@ -254,7 +254,9 @@ async function openTemplateBuilder(tid, vid, opts = {}) {
      contract, then legal can edit clause by clause"; was only for a request, brief 2 Dec 2026 Process B): the sentence
      typed on From nothing was the press that asked; Legal then edits section by section (Apply all, or One by one).
      "I'll write them myself" (walk:false) is the other choice: the sections open empty, nothing drafted */
-  if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.walk !== false && _tb.said && tbSections().length && tbSections().every(tbSectionOwes)) {
+  /* the library's approved clauses fill some sections first; the whole draft writes the rest (5 Dec 2026: with five
+     library clauses in, "every section owes" was never true and Write the whole contract drafted nothing) */
+  if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.walk !== false && _tb.said && tbSections().length && tbSections().some(tbSectionOwes)) {
     _tb.scope = 'all'; tbWholeStart(_tb.said, { first: true });
   }
   /* THE CONFLICT IS ASKED OVER THE SERVER'S OWN WORDING, never before it: the
@@ -305,7 +307,7 @@ function tbSections(blocks) {
   return out;
 }
 const tbSectionAt = k => tbSections().find(s => s.k === k) || null;
-const tbSectionText = (sec, blocks) => { const bs = blocks || (_tb && _tb.blocks) || [];
+const tbSectionText = (sec, blocks) => { const bs = Array.isArray(blocks) ? blocks : (_tb && _tb.blocks) || [];
   return sec ? sec.body.map(i => (bs[i] ? tbBlockText(bs[i]) : '')).join('\n\n').trim() : ''; };
 /* ---- A COPIED HEADING OWES NO WORDING (24 Sep 2026) ----
    A section is still to write where its heading was written HERE and nothing
@@ -318,6 +320,8 @@ const tbSectionText = (sec, blocks) => { const bs = blocks || (_tb && _tb.blocks
    reading, asked by the paper's prompt, the rail's count, its walk, the
    section in hand at open, and the question Publish asks. */
 function tbSectionOwes(sec, blocks) {
+  /* passed straight to .some/.every/.filter the second argument is the INDEX — only a list of blocks is a paper */
+  if (!Array.isArray(blocks)) blocks = undefined;
   if (!sec || tbSectionText(sec, blocks)) return false;
   const bs = blocks || (_tb && _tb.blocks) || [];
   /* THE PAPER'S TITLE OWES NO WORDING (MK-527 fix 9): an empty heading that stands alone as the title is the title */
@@ -1550,6 +1554,7 @@ function tbSafeWords(t){ return tbCardWording({ text: t }) ? t : ''; }
    Buyer" in a Customer/Supplier contract): every way a library clause comes in (the outline, Add a standard, the
    section's library card) swaps the other side words — Buyer, Client, Purchaser for the paying party's name; Seller,
    Vendor, Provider for the paid party's — keeping "the"/"The"; a paper with no such pair keeps the words */
+const TB_CUR_CODES_RE = /\b(?:SEK|EUR|USD|GBP|NOK|DKK|KES|TZS|UGX|RWF|ZAR|CHF|JPY|CNY|INR|AUD|CAD|ISK|PLN)\b/g;
 function tbLibWords(t) {
   const w = tbSafeWords(t); if (!w) return '';
   const roles = typeof tbRoleWords === 'function' ? tbRoleWords() : [];
@@ -1560,6 +1565,11 @@ function tbLibWords(t) {
     .forEach(x => { out = out.replace(new RegExp('\\b(the|The|THE)\\s+' + x + '\\b', 'g'), (m, the) => the + ' ' + to); }); };
   swap(window.CLASH_PAYER_WORDS || ['Customer', 'Buyer', 'Client', 'Purchaser'], payer);
   swap(window.CLASH_PAYEE_WORDS || ['Supplier', 'Seller', 'Vendor', 'Service Provider', 'Provider', 'Contractor'], payee);
+  /* THE LIBRARY'S CURRENCY IS THIS DEAL'S (5 Dec 2026, MK-527 fix 2 seen on the real page: an approved Fees clause said
+     "in KES" on a SEK 600,000 snow contract): a currency the facts name replaces any other code in the borrowed words */
+  const fv = _tb && _tb.facts && ((_tb.facts.F && _tb.facts.F.value) || _tb.facts.value);
+  const cur = String((fv && fv.cur) || '').toUpperCase();
+  if (/^[A-Z]{3}$/.test(cur)) out = out.replace(TB_CUR_CODES_RE, m => (m === cur ? m : cur));
   return out;
 }
 /* A SAVED TEMPLATE IS LOOKED OVER ON OPEN, NEVER CHANGED: any section whose
@@ -2424,7 +2434,8 @@ function tbPaperHtml() {
      here so the paper and the published contract cannot disagree. */
   const richDoc = _tb.blocks.some(tbRich);
   const ownNos = richDoc && typeof tplFormNumbersOff === 'function' ? tplFormNumbersOff(_tb.blocks) : false;
-  let titled = richDoc;
+  /* a paper that carries its own title heading (MK-527 fix 9) is not given the name a second time above it */
+  let titled = richDoc || tbHasTitle();
   const closeSigs = () => { if (sigs) { html += '</div>'; sigs = false; } };
   const title = () => { if (!titled) { html += `<h2 class="tb-title">${esc(t.name)}</h2>`; titled = true; } };
   _tb.blocks.forEach((b, i) => {
@@ -3224,7 +3235,11 @@ function tbClashes() {
   const ours = [];
   try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) ours.push(ORG_BRANDING.companyName); } catch (_) { /* none */ }
   try { if (typeof window.FIRST_PARTY === 'string') ours.push(window.FIRST_PARTY); } catch (_) { /* none */ }
-  return wordingClashes(tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k })), { template: true, ours, currency: (typeof jxCurrency === 'function' ? jxCurrency() : '') });
+  /* the deal's own currency where the facts name one (a SEK snow contract is not "in SEK, but your company works in
+     KES"), else the company's */
+  const fv = _tb.facts && ((_tb.facts.F && _tb.facts.F.value) || _tb.facts.value);
+  const dealCur = fv && /^[A-Z]{3}$/i.test(String(fv.cur || '')) ? String(fv.cur).toUpperCase() : '';
+  return wordingClashes(tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k })), { template: true, ours, currency: dealCur || (typeof jxCurrency === 'function' ? jxCurrency() : '') });
 }
 /* A COMPANY'S NAME BECOMES THE COUNTERPARTY'S BLANK (#13): every place it stands, through the one blank rule */
 function tbCompanyToBlank(name) {
@@ -4408,10 +4423,19 @@ function tbPubWire(step, x = {}) {
     /* a paper built for a request drafts FROM THAT REQUEST (bug 6): its words in the form, linked to it, never picked again */
     on('tb-pub-draft', () => {
       /* THE FACTS CHECKED IN THE POP-UP FILL THE FORM'S BOXES (owner, 3 Dec 2026): each box by the fact its name reads as */
-      const facts = _tb && _tb.facts, prefill = facts && typeof factsPrefillFor === 'function' ? factsPrefillFor((_tb.fields || []).map(f => ({ key: f.fieldKey, label: f.label, type: f.fieldType })).concat([{ key: 'side', maps: 'category' }]), facts) : {};
+      const facts = _tb && _tb.facts, prefill = facts && typeof factsPrefillFor === 'function' ? factsPrefillFor((_tb.fields || []).map(f => ({ key: f.fieldKey, label: f.label, type: f.fieldType })).concat([{ key: 'side', maps: 'category' },
+        /* the form's own deal boxes too (5 Dec 2026, seen on the real page: "Nordic Snow AB" and the dates were read but
+           the form said "not said yet" — only the template's fields were offered); the value only by its own period rule */
+        { key: 'counterparty', label: 'Counterparty' }, { key: 'value', label: 'Contract value total', type: 'number' },
+        { key: 'effDate', label: 'Start date', type: 'date' }, { key: 'expiry', label: 'End date', type: 'date' }]), facts) : {};
       const rid = (typeof window.intakeBuildingFor === 'function') ? window.intakeBuildingFor(tid) : null;
       if (rid && typeof window.intakeDraft === 'function'){ closeModal(); return window.intakeDraft(rid, { kind: 'lib', id: tid, name: (st && st.name) || '', prefill }); }
-      if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid }, ...(Object.keys(prefill).length ? { prefill, asked: (typeof scratchWordsOff === 'function' ? scratchWordsOff((_tb && _tb.said) || '') : ((_tb && _tb.said) || '')) } : {}) }); });
+      /* the words go with their reading, so each filled box quotes the words it came from — never "the paper's own" for
+         what the person said (5 Dec 2026, seen on the real page: Nordic Snow AB tagged as the paper's own) */
+      const asked = typeof scratchWordsOff === 'function' ? scratchWordsOff((_tb && _tb.said) || '') : ((_tb && _tb.said) || '');
+      let words = null;
+      try { if (asked && typeof draftWordsRead === 'function') words = { what: (st && st.name) || '', who: typeof caDraftWith === 'function' ? caDraftWith(asked) || '' : '', known: false, purpose: '', facts: draftWordsRead(asked) }; } catch (_) { words = null; }
+      if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid }, ...(Object.keys(prefill).length ? { prefill, asked, ...(words ? { words } : {}) } : {}) }); });
     on('tb-pub-shelf', () => { closeModal(); if (typeof openTemplateLibDetail === 'function') openTemplateLibDetail(tid); });
   }
 }

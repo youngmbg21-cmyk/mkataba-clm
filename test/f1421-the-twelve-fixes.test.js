@@ -348,3 +348,49 @@ describe('f1421 Deep Check findings', () => {
     for (const t of ["they won't pay us", "we don't pay them anything", 'we buy nothing', 'who pays us?']) assert.equal(S.payWhoOfWords(t).side, '', t);
   });
 });
+
+describe('f1421 seen on the real page, 5 Dec 2026', () => {
+  const TB = R('js/views/templatebuilder.js');
+  test('handed straight to .some/.every, the index is never read as the paper (the whole draft never started with library clauses in)', async () => {
+    const win = builder({ blocks: SNOW_PAPER.concat([['heading', 'Term']]) });
+    await win.openTemplateBuilder('tpl_1', 'tv_1'); await settle();
+    assert.equal(win.__run('tbSections().some(tbSectionOwes)'), true, 'the empty Term owes');
+    assert.match(TB, /if \(!Array\.isArray\(blocks\)\) blocks = undefined;/);
+    assert.match(TB, /tbSections\(\)\.some\(tbSectionOwes\)\) \{\n\s*_tb\.scope = 'all'; tbWholeStart\(_tb\.said, \{ first: true \}\);/);
+  });
+  test('a library clause takes the deal\'s currency; the check measures against the deal\'s', () => {
+    assert.match(TB, /if \(\/\^\[A-Z\]\{3\}\$\/\.test\(cur\)\) out = out\.replace\(TB_CUR_CODES_RE, m => \(m === cur \? m : cur\)\);/);
+    assert.match(TB, /currency: dealCur \|\| \(typeof jxCurrency/);
+  });
+  test('a paper with its own title heading is not given the name again above it', () => {
+    assert.match(TB, /let titled = richDoc \|\| tbHasTitle\(\);/);
+  });
+});
+
+describe('f1421 the sentence reader, seen on the real page 5 Dec 2026', () => {
+  const vm2 = require('node:vm');
+  const W = { i18t: (k, o) => k + (o ? JSON.stringify(o) : ''), i18tn: (k, n) => k + ':' + n, jxCurrency: () => 'SEK' }; W.window = W; vm2.createContext(W);
+  vm2.runInContext(R('js/draft.js'), W);
+  test('a price per season fills no Contract value box (a year still does, as settled 2 Dec)', () => {
+    const v = W.draftWordsRead(SNOW).find(f => f.k === 'value');
+    assert.ok(v && !('value' in v.put) && v.put.currency === 'SEK', JSON.stringify(v));
+    assert.equal(W.draftWordsRead('SEK 2,000,000 per year').find(f => f.k === 'value').put.value, '2000000');
+  });
+  test('"they pay for damage" is no product', () => {
+    assert.ok(!W.draftWordsRead(SNOW).some(f => f.k === 'product'), JSON.stringify(W.draftWordsRead(SNOW).filter(f => f.k === 'product')));
+  });
+  test('the published paper\'s form is handed its own deal boxes too', () => {
+    assert.match(R('js/views/templatebuilder.js'), /\{ key: 'counterparty', label: 'Counterparty' \}, \{ key: 'value', label: 'Contract value total', type: 'number' \},\n\s*\{ key: 'effDate', label: 'Start date', type: 'date' \}, \{ key: 'expiry', label: 'End date', type: 'date' \}/);
+  });
+});
+
+describe('f1421 the facts keep a per-season price the form\'s value box refuses', () => {
+  test('SEK 600,000 per season: the facts hold it with its period', () => {
+    const vm2 = require('node:vm');
+    const W = { console, i18t: k => k, i18tn: k => k, jxCurrency: () => 'KES', todayISO: () => '2026-12-05' };
+    Object.assign(W, S); W.window = W; vm2.createContext(W);
+    vm2.runInContext(R('js/draft.js'), W); vm2.runInContext(R('js/views/factsheet.js'), W);
+    const F = W.scratchFreeFacts(SNOW).F;
+    assert.deepEqual({ ...F.value }, { amount: 600000, cur: 'SEK', period: 'season' });
+  });
+});

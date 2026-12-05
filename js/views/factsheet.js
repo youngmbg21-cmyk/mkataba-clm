@@ -145,8 +145,10 @@ function scratchFreeFacts(said, o){
       if (end && !F.end){ F.end = end; Q.end = { q: (free.seasons ? free.seasons.q + ' · ' : '') + free.window.q, by: 'sug' }; } }
   }
   const val = R('value');
-  if (val && val.put && Number(val.put.value) > 0){
-    F.value = { amount: Number(val.put.value), cur: String(val.put.currency || '').toUpperCase(), period: free.period ? free.period.v : '' };
+  /* the amount said per season fills no value box (draftWordsRead), yet the facts keep it with its period */
+  const amt = val ? Number((val.put && val.put.value) || val.amount) : 0;
+  if (val && val.put && amt > 0){
+    F.value = { amount: amt, cur: String(val.put.currency || '').toUpperCase(), period: free.period ? free.period.v : '' };
     Q.value = { q: free.period ? free.period.q : val.quote, by: 'words' };
   }
   const pay = R('pay');

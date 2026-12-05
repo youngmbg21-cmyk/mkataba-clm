@@ -509,8 +509,16 @@ function draftWordsRead(sentence){
          written into the contract, as SEK 3 500 000): the value is filled and its currency carried with it (`cur`), so
          the new contract is stamped in that currency (draftCurrencyOf, the New agreement sheet's Create) */
       const shown = (typeof fmtMoneyShortIn === 'function') ? fmtMoneyShortIn(num, cur) : `${cur} ${num}`;
-      add('value', shown, m[0], { value: String(Math.round(num)), currency: cur });
-      out.find(f => f.k === 'value').cur = cur;
+      /* A PRICE PER SEASON IS NOT THE CONTRACT'S VALUE (5 Dec 2026, MK-527 seen on the real page: "SEK 600,000 per season"
+         went into the Contract value box): an amount said per season, month, quarter, week or day is shown with its period and fills no value box
+         — never multiplied into a total (the same rule as the volume below, and the facts' factsBoxPeriod) */
+      /* a year stays the value, as user testing settled ("SEK 2,000,000 per year" is 2,000,000, 2 Dec 2026) */
+      const per = /^\s*(?:(?:per|a|an|each|every|\/)\s*(season|month|quarter|week|day)\b|(seasonal(?:ly)?|monthly|quarterly|weekly|daily)\b|per\s+(säsong|månad|kvartal|vecka|dag))/i.exec(s.slice(m.index + m[0].length));
+      if (per) add('value', shown + ' ' + per[0].trim(), m[0] + per[0], { currency: cur });
+      else add('value', shown, m[0], { value: String(Math.round(num)), currency: cur });
+      const vf = out.find(f => f.k === 'value'); vf.cur = cur;
+      /* the amount as said, with its period, for the readers that keep a period (the facts' Value line) — never a box */
+      vf.amount = Math.round(num); if (per) vf.per = String(per[1] || per[2] || per[3] || '').toLowerCase();
     }
   }
   /* THE DELIVERY TERM (user testing, 2 Dec 2026: a request for "DAP Stockholm" reached a form that never heard it): one
@@ -566,7 +574,8 @@ function draftWordsRead(sentence){
       /\b(?:supplying|supplies|supply|deliver(?:s|ing)?|sell(?:s|ing)?|buy(?:ing)?|purchas(?:e|ing))\s+(?:us\s+|to\s+us\s+)?(?:with\s+)?(?:\d[\d.,]*\s*(?:tonnes?|tons?|kg|kilos?|litres?|liters?|units?|bags?|pallets?|containers?)\s+(?:of\s+)?)?([A-Za-zÅÄÖåäö][^,.;:()\n]{2,50}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bevery\b|\beach\b|\bmonthly\b|\bstarting\b|\buntil\b|\bagreement\b))/i,
       /* "we need quicklime for the kilns", "we require 3 forklifts": what is needed, never what it is for */
       /\b(?:need|needs|require|requires|order|orders|ordering)\s+(?:some\s+|more\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,2}?)(?=\s*(?:[,.;:()\n]|$|\bfor\b|\bfrom\b|\bat\b|\bto\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
-      /\bfor\s+(?:the\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,3})(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
+      /* "they pay for damage", "liable for loss": what a party answers for, never what is bought (5 Dec 2026) */
+      /(?<!\b(?:pay|pays|paid|paying|liable|responsible|accountable|compensate|compensates|charge|charges|account)\s+)\bfor\s+(?:the\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,3})(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
     ];
     for (const re of PATS){
       const g = new RegExp(re.source, 'gi');
