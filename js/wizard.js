@@ -1642,7 +1642,7 @@ function openNewAgreement(o){
      before), the term its label, the third column what filled the box — the
      words of your sentence quoted, "You typed it", the paper's own default, or
      amber "Not said yet" where a needed box is empty. */
-  const NA_FACT_OF={ counterparty:'with', payDays:'pay', paymentDays:'pay', creditDays:'pay', noticeDays:'notice', value:'value', effDate:'start', expiry:'term', purpose:'for', cpemail:'email' };
+  const NA_FACT_OF={ counterparty:'with', payDays:'pay', paymentDays:'pay', creditDays:'pay', noticeDays:'notice', value:'value', effDate:'start', expiry:'term', purpose:'for', cpemail:'email', side:'side' };
   const naFactFor=k=>{ const fk=NA_FACT_OF[k]; if(!fk) return null;
     if(fk==='with'){ const who=String((o.words&&o.words.who)||'').trim(); return who?{ val:who, quote:naQuoteOf(who) }:null; }
     if(fk==='for'){ const p=String((o.words&&o.words.purpose)||'').trim(); return p?{ val:p, quote:naQuoteOf(p) }:null; }

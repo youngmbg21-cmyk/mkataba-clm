@@ -394,3 +394,10 @@ describe('f1421 the facts keep a per-season price the form\'s value box refuses'
     assert.deepEqual({ ...F.value }, { amount: 600000, cur: 'SEK', period: 'season' });
   });
 });
+
+describe('f1421 each box of the draft form says where it came from', () => {
+  test('who pays and the dates quote the words, never "the paper\'s own" for what the person said', () => {
+    assert.match(R('js/wizard.js'), /purpose:'for', cpemail:'email', side:'side' \};/);
+    assert.match(R('js/views/templatebuilder.js'), /\[\['effDate', 'start', 'start'\], \['expiry', 'term', 'end'\]\]\.forEach/);
+  });
+});

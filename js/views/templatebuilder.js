@@ -4435,6 +4435,10 @@ function tbPubWire(step, x = {}) {
       const asked = typeof scratchWordsOff === 'function' ? scratchWordsOff((_tb && _tb.said) || '') : ((_tb && _tb.said) || '');
       let words = null;
       try { if (asked && typeof draftWordsRead === 'function') words = { what: (st && st.name) || '', who: typeof caDraftWith === 'function' ? caDraftWith(asked) || '' : '', known: false, purpose: '', facts: draftWordsRead(asked) }; } catch (_) { words = null; }
+      /* the dates the facts pop-up read off "1 Nov–31 Mar" carry the words they were read from, as the facts showed them */
+      const FQ = (facts && facts.Q) || {};
+      if (words) [['effDate', 'start', 'start'], ['expiry', 'term', 'end']].forEach(([box, fk, qk]) => {
+        if (prefill[box] && FQ[qk] && FQ[qk].q && !words.facts.some(f => f.k === fk)) words.facts.push({ k: fk, say: prefill[box], quote: FQ[qk].q, put: { [box]: prefill[box] } }); });
       if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid }, ...(Object.keys(prefill).length ? { prefill, asked, ...(words ? { words } : {}) } : {}) }); });
     on('tb-pub-shelf', () => { closeModal(); if (typeof openTemplateLibDetail === 'function') openTemplateLibDetail(tid); });
   }
