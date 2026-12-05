@@ -44,7 +44,7 @@ const SX_PERIOD_SAY = { day: 'sx_per_day', week: 'sx_per_week', month: 'sx_per_m
 const SX_UNIT_SAY = { season: 'sx_unit_season', year: 'sx_unit_year', month: 'sx_unit_month', week: 'sx_unit_week', day: 'sx_unit_day', quarter: 'sx_unit_quarter' };
 /* the facts, in the paper's six sections (the owner's drawing) */
 const SX_SECTIONS = [
-  { h: 'sx_sec_parties', rows: ['ours', 'counterparty'] },
+  { h: 'sx_sec_parties', rows: ['ours', 'counterparty', 'pays'] },
   { h: 'sx_sec_work', rows: ['title', 'sites', 'service'] },
   { h: 'sx_sec_when', rows: ['season', 'start', 'end', 'term'] },
   { h: 'sx_sec_money', rows: ['value', 'payDays'] },
@@ -52,7 +52,7 @@ const SX_SECTIONS = [
   { h: 'sx_sec_filing', rows: ['folder', 'docs'] },
 ];
 /* the facts a person can see counted (HaTi's own — our company, the stream, the linked documents — are not "read") */
-const SX_READ_KEYS = ['counterparty', 'title', 'sites', 'service', 'season', 'start', 'end', 'term', 'value', 'payDays', 'insurance', 'liability'];
+const SX_READ_KEYS = ['counterparty', 'pays', 'title', 'sites', 'service', 'season', 'start', 'end', 'term', 'value', 'payDays', 'insurance', 'liability'];
 
 /* ---- WHERE THE TEMPLATE IS FILED ---- the request's stream, else New agreement's one reader of a stream from the words
    (draftStreamFor: the words · the party's last · the only one) — never a guessed default; each only where the person may
@@ -78,13 +78,32 @@ function scratchStreamFor(o){
 
 /* ---- THE KIND OF AGREEMENT, IN THEIR WORDS ("Snow clearing services agreement") ---- */
 const SX_NOUN_RE = /\b(?:agreement|contract|nda|sla|msa|dpa|lease|licen[cs]e|avtal|kontrakt|överenskommelse)\b/i;
+/* ONE NAMER (MK-527 fix 8: "Contract : Snow Clearing…" and "BUILD A CONTRACT FROM SCRATCH" were names): the
+   instruction before a colon is never the name — the part that says what kind of paper it is, is; a bare
+   "Contract"/"Agreement" names nothing. Used by the facts card AND the template's own name (nsNameFromSentence). */
+const SX_GENERIC_NAME_RE = /^(?:(?:a|an|the|new|our|en|ett|ny|nytt)\s+)*(?:contract|agreement|paper|template|avtal|kontrakt|mall)s?$/i;
 function scratchTitleOf(said){
-  let t = String(said || '').split(/[,;.\n](?:\s|$)/)[0];
+  let t = String(said || ''), generic = false;
+  const colon = t.match(/^([^:\n]{0,120}):\s*([\s\S]+)$/);
+  if (colon) { const after = colon[2].split(/[,;.\n](?:\s|$)/)[0];
+    const before = colon[1].replace(typeof SCRATCH_SAID_RE !== 'undefined' ? SCRATCH_SAID_RE : /$^/, ' ');
+    const bare = before.replace(/^\s*(?:please\s+)?(?:draft|write|build|create|make|prepare|start|skriv|gör|bygg)\s+(?:me\s+|us\s+)?/i, '').trim();
+    /* "Contract : Snow Clearing for Acme" — a bare kind word before the colon names nothing; the words after do */
+    if (SX_GENERIC_NAME_RE.test(bare)) { t = colon[2]; generic = true; }
+    /* "Lease: warehouse in Malmö" — one kind word, then what it is about: "Warehouse Lease" */
+    else if (/^\s*[\p{L}-]+\s*$/u.test(colon[1]) && SX_NOUN_RE.test(colon[1]) && !SX_NOUN_RE.test(after)) {
+      const what = after.split(/\s+(?:in|at|with|for|of|med|för|i|på)\s+/i)[0].trim();
+      t = what && what.split(/\s+/).length <= 4 ? what + ' ' + colon[1].trim() : colon[1]; }
+    else t = SX_NOUN_RE.test(after) || !SX_NOUN_RE.test(before) ? colon[2] : colon[1]; }
+  t = t.split(/[,;.\n](?:\s|$)/)[0];
   t = t.replace(typeof SCRATCH_SAID_RE !== 'undefined' ? SCRATCH_SAID_RE : /$^/, ' ');
   t = t.replace(/^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+need\s+|we\s+need\s+)*(?:draft|write|build|create|make|prepare|start|set\s+up|skriv|gör|ta\s+fram|upprätta|bygg)\s+(?:me\s+|us\s+)?(?:up\s+)?/i, '');
+  /* "We need a cleaning contract" names the cleaning contract, never "We Need …" (Deep Check, 5 Dec 2026) */
+  t = t.replace(/^\s*(?:i|we)\s+(?:need|want|would\s+like|require|behöver|vill\s+ha)\s+/i, '');
   t = t.split(/\s+(?:with|for|med|för|between)\s+/i)[0];
   t = t.replace(/^\s*(?:a|an|the|new|en|ett|ny|nytt)\s+/ig, '').replace(/\s+/g, ' ').trim();
-  if (!t || !SX_NOUN_RE.test(t) || t.split(' ').length > 8) return '';
+  t = t.replace(/^[\s:–—-]+|[\s:–—-]+$/g, '').replace(/^(?:contract|agreement|avtal|kontrakt)\s*[:–—-]\s*/i, '').trim();
+  if (!t || (!generic && !SX_NOUN_RE.test(t)) || SX_GENERIC_NAME_RE.test(t) || t.split(' ').length > 8) return '';
   return t.replace(/(^|\s)(\p{Ll})/gu, (m, p, ch) => p + ch.toUpperCase());
 }
 
@@ -100,6 +119,10 @@ function scratchFreeFacts(said, o){
   try { who = typeof caDraftWith === 'function' ? caDraftWith(s) : ''; } catch (_){ who = ''; }
   if (!who && o && o.prefill && o.prefill.counterparty) who = String(o.prefill.counterparty).trim();
   if (who) put('counterparty', who, s.toLowerCase().includes(who.toLowerCase()) ? who : '');
+  /* WHO PAYS WHOM, off the words (MK-527 fix 1): "we pay them" = we are the customer; words saying both are ASKED */
+  const pw = typeof payWhoOfWords === 'function' ? payWhoOfWords(s) : { side: '' };
+  if (pw.side === 'supplier' || pw.side === 'customer') put('pays', pw.side, pw.quote);
+  else if (pw.side === 'both'){ F.pays = ''; Q.pays = { q: pw.quote, by: 'both' }; }
   const free = typeof scratchWordsRead === 'function' ? scratchWordsRead(s) : {};
   let read = [];
   try { read = typeof draftWordsRead === 'function' ? (draftWordsRead(s) || []) : []; } catch (_){ read = []; }
@@ -122,8 +145,10 @@ function scratchFreeFacts(said, o){
       if (end && !F.end){ F.end = end; Q.end = { q: (free.seasons ? free.seasons.q + ' · ' : '') + free.window.q, by: 'sug' }; } }
   }
   const val = R('value');
-  if (val && val.put && Number(val.put.value) > 0){
-    F.value = { amount: Number(val.put.value), cur: String(val.put.currency || '').toUpperCase(), period: free.period ? free.period.v : '' };
+  /* the amount said per season fills no value box (draftWordsRead), yet the facts keep it with its period */
+  const amt = val ? Number((val.put && val.put.value) || val.amount) : 0;
+  if (val && val.put && amt > 0){
+    F.value = { amount: amt, cur: String(val.put.currency || '').toUpperCase(), period: free.period ? free.period.v : '' };
     Q.value = { q: free.period ? free.period.q : val.quote, by: 'words' };
   }
   const pay = R('pay');
@@ -233,10 +258,13 @@ function factsHas(me, k){
   if (k === 'value') return !!(v && Number(v.amount) > 0);
   return v != null && String(v).trim() !== '';
 }
-/* what Propose waits for: a value with no period (said BEFORE a word of the price is written) */
+/* what Propose waits for: a value with no period (said BEFORE a word of the price is written), and who pays where the
+   words said both ways (asked, never guessed; MK-527 fix 1) */
 function factsOwed(me){
-  const v = me.F.value;
-  return (v && Number(v.amount) > 0 && !v.period) ? ['value'] : [];
+  const v = me.F.value, out = [];
+  if (v && Number(v.amount) > 0 && !v.period) out.push('value');
+  if (!me.F.pays && me.Q && me.Q.pays && me.Q.pays.by === 'both') out.push('pays');
+  return out;
 }
 function factsOurName(){
   try { if (typeof FIRST_PARTY === 'object' && FIRST_PARTY && FIRST_PARTY.name) return String(FIRST_PARTY.name); } catch (_){ /* none */ }
@@ -272,6 +300,9 @@ function factsLineHtml(me, k){
     v = _fsSel('value.cur', curs.map(c => [c, c]), cur, read, _sxT('sx_k_cur'))
       + _fsIn('value.amount', amt, read, L, _sxT('sx_ph_value'), 'text', ' inputmode="decimal"')
       + _fsSel('value.period', SX_PERIODS.map(p => [p, _sxT(SX_PERIOD_SAY[p])]), val.period || '', tone === 'a' ? 'a' : (q && q.periodBy === 'jambo' ? 'v' : read), _sxT('sx_k_period'), _sxT('sx_period_pick'));
+  } else if (k === 'pays'){
+    /* the record's one meaning (SIDE_WE_PAY): 'supplier' = they supply us, we pay them */
+    v = _fsSel('pays', [['supplier', _sxT('sx_pays_we')], ['customer', _sxT('sx_pays_they')]], F.pays || '', tone, L, _sxT('sx_pays_pick'));
   } else if (k === 'payDays'){
     const n = Number(F.payDays) || 0, list = n && !SX_PAY_DAYS.includes(n) ? SX_PAY_DAYS.concat([n]).sort((a, b) => a - b) : SX_PAY_DAYS;
     v = _fsSel('payDays', list.map(d => [d, _sxT('sx_days_n', { n: d })]), n || '', tone, L, _sxT('sx_pay_pick'))
@@ -280,7 +311,7 @@ function factsLineHtml(me, k){
   else v = _fsIn(k, F[k] || '', tone, L, ph);
   /* the margin: where it was read (your words quoted; Jambo's "from" his words), what HaTi filled, or the question owed */
   let note = '';
-  if (tone === 'a') note = `<span class="fs-mn is-a">${_sxE(_sxT('sx_owed_value'))}</span>`;
+  if (tone === 'a') note = `<span class="fs-mn is-a">${_sxE(_sxT(k === 'pays' ? 'sx_owed_pays' : 'sx_owed_value', { said: (q && q.q) || '' }))}</span>`;
   else if (tone === 's') note = `<span class="fs-mn is-s">${_sxE(_sxT(k === 'ours' ? 'sx_mn_ours' : k === 'folder' ? 'sx_mn_folder' : 'sx_mn_docs'))}</span>`;
   else if (tone === 'e') note = `<span class="fs-mn is-e">${_sxE(_sxT('sx_q_none'))}</span>`;
   else if (q && q.by === 'you') note = `<span class="fs-mn is-g">${_sxE(_sxT('sx_mn_you'))}</span>`;
@@ -326,7 +357,7 @@ function factsLineMend(me, t){
 function factsLight(me){
   const owed = factsOwed(me);
   const go = document.getElementById('fs-go');
-  if (go){ go.disabled = !!owed.length; go.title = owed.length ? _sxT('sx_why_period') : ''; }
+  if (go){ go.disabled = !!owed.length; go.title = owed.length ? _sxT(owed[0] === 'pays' ? 'sx_why_pays' : 'sx_why_period') : ''; }
   const cnt = document.getElementById('fs-cnt'); if (!cnt) return;
   const has = SX_READ_KEYS.filter(k => factsHas(me, k));
   const words = has.filter(k => factsTone(me, k) === 'g').length, jb = has.filter(k => factsTone(me, k) === 'v').length;
@@ -353,6 +384,7 @@ function factsTake(me, t){
     else F.value.period = SX_PERIODS.includes(v) ? v : '';
     own('value'); return; }
   if (k === 'payDays'){ F.payDays = Number(v) || 0; own('payDays'); return; }
+  if (k === 'pays'){ F.pays = (v === 'supplier' || v === 'customer') ? v : ''; own('pays'); return; }
   F[k] = v; own(k);
   if (k === 'title'){ const h = document.querySelector('#fs-paper .fs-t'); if (h) h.textContent = v || _sxT('nsl_new_paper'); }
 }
@@ -364,6 +396,8 @@ async function factsJambo(me){
   if (me.done) return;
   const f = (out && out.facts) || {}, F = me.F, Q = me.Q;
   const fill = (k, v, q) => { if (v == null || v === '' || factsHas(me, k)) return 0; F[k] = v; Q[k] = { q: String(q || ''), by: 'jambo' }; return 1; };
+  /* a title Jambo reads is kept only when it names a paper, never the instruction (fix 8) */
+  if (f.title && f.title.v && typeof window.nsNameOk === 'function' && !window.nsNameOk(f.title.v)) f.title = null;
   for (const k of ['title', 'counterparty', 'sites', 'start', 'end', 'service', 'insurance', 'liability', 'season']) if (f[k] && f[k].v) fill(k, String(f[k].v), f[k].q);
   if (f.payment && f.payment.v){ const n = Number((/\d+/.exec(String(f.payment.v)) || [])[0] || 0); if (n) fill('payDays', n, f.payment.q); }
   if (f.term && Number(f.term.n) > 0) fill('term', { n: Number(f.term.n), unit: SX_TERM_UNITS.includes(f.term.unit) ? f.term.unit : 'year' }, f.term.q);
@@ -382,7 +416,10 @@ function factsSentence(facts){
   const per = p => p === 'total' ? 'in total' : p ? 'per ' + p : '';
   const lines = [];
   const add = (k, v) => { if (v != null && String(v).trim()) lines.push(`- ${k}: ${String(v).trim().slice(0, SX_SAY_FACT_MAX)}`); };
-  add('Agreement', F.title); add('The other company', F.counterparty); add('Sites', F.sites); add('Service levels', F.service);
+  add('Agreement', F.title); add('The other company', F.counterparty);
+  add('Who pays', F.pays === 'supplier' ? 'WE pay the other company: we are the Customer, they are the Supplier'
+    : F.pays === 'customer' ? 'the other company pays US: we are the Supplier, they are the Customer' : '');
+  add('Sites', F.sites); add('Service levels', F.service);
   add('Season', F.season); add('Starts', F.start); add('Ends', F.end);
   if (F.term && Number(F.term.n) > 0) add('Runs for', `${F.term.n} ${F.term.unit || 'year'}${Number(F.term.n) === 1 ? '' : 's'}`);
   if (F.value && Number(F.value.amount) > 0) add('Value', `${F.value.cur || ''} ${Number(F.value.amount)} ${per(F.value.period)}`.replace(/\s+/g, ' '));
@@ -423,15 +460,34 @@ function factsPriceSay(it){
    name in ours. Only words that mean "the other side" fill it. */
 const SX_FIELD_OF = [
   ['counterparty', /\b(?:counter[\s-]?party|other\s+(?:company|party|side)|motpart(?:en)?)\b/i],
-  ['sites', /\b(?:sites?|premises|locations?|address|plats|anläggning)\b/i],
-  ['service', /\b(?:service\s+levels?|response|call[\s-]?out|sla)\b/i],
-  ['start', /\b(?:start|commence\w*|effective|begin\w*|startdatum)\b/i],
+  /* insurance before the money and the liability: "insurance coverage amount" is the insurance */
+  ['insurance', /\b(?:insurance|insured|försäkring\w*)\b/i],
+  ['liability', /\b(?:liabilit\w*|ansvar\w*)\b/i],
+  /* the days to pay before the money and the term: "Payment terms (days)" is neither a price nor the contract's term */
+  ['payDays', /\b(?:payment\s+(?:days|terms?|period)|days\s+to\s+pay|invoice\s+days|betalningsvillkor|betalningsdagar)\b/i],
+  ['service', /\b(?:service\s+levels?|response(?:\s+time)?|call[\s-]?out|sla|svarstid|inställelsetid)\b/i],
+  ['sites', /\b(?:sites?|premises|locations?|address|plants?|depots?|plats|anläggning\w*)\b/i],
+  ['start', /\b(?:start\w*|commence\w*|effective|begin\w*|startdatum)\b/i],
   ['end', /\b(?:end\s+date|expir\w*|terminat\w*\s+date|until|slutdatum)\b/i],
   /* money before the season: "Price per season" is a price, never the season's days */
   ['value', /\b(?:price|fee|value|amount|sum|remuneration|pris|avgift|belopp)\b/i],
+  ['term', /\b(?:term|duration|number\s+of\s+(?:seasons|years|months)|avtalstid)\b/i],
   ['season', /\b(?:season|säsong)\b/i],
-  ['payDays', /\b(?:payment\s+(?:days|terms)|days\s+to\s+pay|betalningsvillkor)\b/i],
 ];
+/* the fact a box answers: a party's NAME box by the role it names and who pays (tplPartyFact, the form's own reading:
+   "Service Provider legal name" is the other company where we pay them), else the first fact its words name */
+function factsKeyOfBox(f, facts){
+  const F = (facts && facts.F) || {};
+  const label = (() => { try { return String(f.label || ''); } catch (_){ return ''; } })();
+  const words = `${f.key} ${label}`.replace(/[_-]+/g, ' ');
+  if (typeof tplPartyFact === 'function' && (F.pays === 'supplier' || F.pays === 'customer')){
+    const p = tplPartyFact({ label, fieldKey: f.key, fieldType: f.type || '' }, F.pays);
+    if (p === 'counterparty') return 'counterparty';
+    if (p === 'ourName') return 'ours';
+  }
+  const hit = SX_FIELD_OF.find(([, re]) => re.test(words));
+  return hit ? hit[0] : '';
+}
 /* the period a box's name says ('' none): "price per season" → season, "total fee" → total */
 function factsBoxPeriod(words){
   const w = String(words || '');
@@ -446,20 +502,53 @@ function factsPrefillFor(fields, facts){
   const F = (facts && facts.F) || {}, out = {};
   (fields || []).forEach(f => {
     if (!f || !f.key) return;
+    /* who pays: the form's own Who pays whom box (key side, maps category), in the record's one meaning */
+    if (f.key === 'side'){ if (F.pays === 'supplier' || F.pays === 'customer') out.side = F.pays; return; }
     const words = `${f.key} ${(() => { try { return String(f.label || ''); } catch (_){ return ''; } })()}`.replace(/[_-]+/g, ' ');
-    const hit = SX_FIELD_OF.find(([, re]) => re.test(words)); if (!hit) return;
-    const k = hit[0];
+    const k = factsKeyOfBox(f, facts); if (!k) return;
     let v = '';
     /* a figure fills a box only where the box names the same period ("price per season"; a total only "total"): a
        per-season figure in a "Contract value" box would lower the value approvals and signing limits read */
     if (k === 'value') v = F.value && Number(F.value.amount) > 0 && factsBoxPeriod(words) === (F.value.period || '-') ? String(F.value.amount) : '';
     else if (k === 'payDays') v = Number(F.payDays) > 0 ? String(F.payDays) : '';
+    else if (k === 'term') v = F.term && Number(F.term.n) > 0 ? (/\b(?:number|seasons|years|months)\b/i.test(words) || f.type === 'number' ? String(F.term.n) : factsTermSay(F.term)) : '';
+    else if (k === 'ours') v = factsOurName();
     else v = String(F[k] || '');
     if (v && !(f.key in out)) out[f.key] = v;
   });
   return out;
 }
 
-const FACTSHEET_API = { factsBoxPeriod, SX_PERIODS, SX_TERM_UNITS, SX_PERIOD_SAY, SX_UNIT_SAY, SX_SECTIONS, SX_READ_KEYS, FS_W, scratchStreamsOf, scratchStreamFor, scratchTitleOf,
+/* "3 seasons", "2 years" (the record's words, English as the paper's) */
+function factsTermSay(t){ const n = Number(t && t.n) || 0; const u = (t && t.unit) || 'year'; return n ? `${n} ${u}${n === 1 ? '' : 's'}` : ''; }
+/* EVERY FACT HAS A FIELD (owner, 3 Dec 2026, MK-527 fix 4: "the contract left them empty or 'no box for it'"): the facts
+   that hold a value and that no box of the template answers, each as the field to make — its key, its label, its type.
+   The Builder makes them (tbFactsFields) so the form drafted from the template asks them and the facts fill them; the
+   template's own fields stay empty (owner, 3 Dec 2026: the template is reused). */
+const SX_FACT_FIELD = {
+  counterparty: ['counterparty', 'Counterparty', 'short_text'], sites: ['sites', 'Sites', 'short_text'],
+  service: ['service_levels', 'Service levels', 'short_text'], season: ['season', 'Season', 'short_text'],
+  start: ['start_date', 'Start date', 'date'], end: ['end_date', 'End date', 'date'], term: ['contract_term', 'Contract term', 'short_text'],
+  payDays: ['payment_days', 'Payment days', 'number'], insurance: ['insurance', 'Insurance', 'short_text'], liability: ['liability', 'Liability', 'short_text'],
+};
+function factsMissingFields(fields, facts){
+  const F = (facts && facts.F) || {};
+  const have = new Set(), keys = new Set((fields || []).map(f => f && f.key));
+  (fields || []).forEach(f => { if (!f || !f.key) return; const k = factsKeyOfBox(f, facts); if (!k) return;
+    if (k === 'value'){ const words = `${f.key} ${String(f.label || '')}`.replace(/[_-]+/g, ' ');
+      if (F.value && factsBoxPeriod(words) === (F.value.period || '-')) have.add('value'); return; }
+    have.add(k); });
+  const out = [];
+  const val = (k) => k === 'term' ? !!(F.term && Number(F.term.n) > 0) : k === 'payDays' ? Number(F.payDays) > 0 : String(F[k] || '').trim() !== '';
+  Object.keys(SX_FACT_FIELD).forEach(k => { if (have.has(k) || !val(k)) return; const [key, label, type] = SX_FACT_FIELD[k];
+    if (!keys.has(key)) out.push({ k, key, label, type }); });
+  if (F.value && Number(F.value.amount) > 0 && !have.has('value')){
+    const p = F.value.period || 'total';
+    const key = p === 'total' ? 'total_price' : 'price_per_' + p;
+    if (!keys.has(key)) out.push({ k: 'value', key, label: p === 'total' ? 'Total price' : `Price per ${p}`, type: 'number' });
+  }
+  return out;
+}
+const FACTSHEET_API = { factsBoxPeriod, factsKeyOfBox, factsTermSay, SX_FACT_FIELD, factsMissingFields, SX_PERIODS, SX_TERM_UNITS, SX_PERIOD_SAY, SX_UNIT_SAY, SX_SECTIONS, SX_READ_KEYS, FS_W, scratchStreamsOf, scratchStreamFor, scratchTitleOf,
   scratchFreeFacts, scratchWhy, scratchSheetOpen, factsSheetOpen, factsOwed, factsTone, factsSentence, factsPriceClash, factsPriceSay, factsPrefillFor };
 if (typeof window !== 'undefined') Object.assign(window, FACTSHEET_API);

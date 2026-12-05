@@ -21,6 +21,14 @@
 /* ---- WAS IT ASKED FROM NOTHING ---- */
 const SCRATCH_SAID_RE = /(?:^|[^\p{L}])(?:from\s+scratch|from\s+nothing|brand[\s-]+new|build\s+(?:it\s+|one\s+|a\s+|this\s+)?new|new\s+paper|write\s+(?:it|one|this)\s+(?:from\s+)?new|från\s+grunden|från\s+noll|helt\s+nytt?|nytt\s+papper|bygg\s+(?:det\s+|ett\s+)?nytt)(?=$|[^\p{L}])/iu;
 function scratchAsked(sentence){ return SCRATCH_SAID_RE.test(String(sentence || '')); }
+/* the words with "from scratch / from nothing" taken out, for a sentence carried onto a CHOSEN paper (MK-527 fix 6), and
+   an instruction left bare before a colon ("Build a contract :") taken with it */
+function scratchWordsOff(sentence){
+  const g = new RegExp(SCRATCH_SAID_RE.source, SCRATCH_SAID_RE.flags.includes('g') ? SCRATCH_SAID_RE.flags : SCRATCH_SAID_RE.flags + 'g');
+  let t = String(sentence || '').replace(g, m => (/^[^\p{L}]/u.test(m) ? m.charAt(0) : '') + ' ');
+  t = t.replace(/^\s*(?:please\s+)?(?:build|write|draft|create|make|bygg|skriv)\s+(?:me\s+|us\s+)?(?:an?\s+|the\s+|ett?\s+)?(?:contract|agreement|paper|avtal|kontrakt)?\s*:\s*/i, '');
+  return t.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
+}
 
 /* ---- A FIGURE'S PERIOD ----
    The server's AMOUNT_PERIODS (the box-and-quote rule of 2 Dec 2026) lives HERE now, with the season added (a snow
@@ -144,7 +152,49 @@ function scratchWindowEnd(win, start, seasons){
    Start from nothing, which opens Create a template › From nothing with those words (scratchSheetOpen). */
 const SCRATCH_OFFER_RE = /^\s*(?:please\s+)?(?:create|file|save|store|add|put|register|make|turn|convert|submit|skapa|spara|lägg\s+in|registrera)\s+(?:this|it|that|these|them|det|detta|den)\b|\bas\s+a\s+(?:new\s+)?draft\b|\b(?:in|into)\s+hati\b|\bsom\s+(?:ett\s+)?(?:nytt\s+)?utkast\b/i;
 const scratchOfferChip = t => SCRATCH_OFFER_RE.test(String(t || ''));
-const SCRATCH_API = { SCRATCH_OFFER_RE, scratchOfferChip, SCRATCH_SAID_RE, scratchAsked, AMOUNT_PERIODS, SCRATCH_TOTAL_RE,
+/* ---- WHO PAYS WHOM, READ OFF THE WORDS (owner, 3 Dec 2026, MK-527 fix 1: "we pay them" was read as "they pay us") ----
+   "we pay / we buy / we purchase / we hire / our supplier / they supply us" = WE PAY THEM, we are the customer;
+   "they pay us / we sell / we supply / our customer / they buy from us" = THEY PAY US, we are the supplier. Answered in
+   the record's one meaning, the OTHER company's kind (js/templatefields.js SIDE_WE_PAY): 'supplier' (they supply us)
+   or 'customer' (they buy from us); '' when the words say neither; 'both' when they say both, so the caller ASKS. */
+const PAY_WE_PAY_RE = /\b(?:we(?:'ll| will| shall| would)?\s+(?:pay|buy|purchase|hire|rent|lease|procure|order)(?!\s+(?:nothing|no\b))|we\s+are\s+(?:the\s+)?(?:customer|buyer|client|purchaser|tenant|lessee|licensee)|our\s+(?:supplier|vendor|contractor|service\s+provider|provider|landlord|carrier)|(?:they|the\s+supplier|the\s+contractor)\s+(?:supply|supplies|provide|provides|deliver|delivers)\s+(?:to\s+)?us|paid\s+by\s+us|(?:they|the\s+supplier|the\s+contractor|(?<!['’])(?!(?:we|not|never|nobody|no|t)\b)[\w&.\-]+)(?:'ll| will| shall)?\s+(?:invoices?|bills?|charges?)\s+us|vi\s+(?:betalar|köper|hyr)|vår\s+leverantör)\b/i;
+const PAY_THEY_PAY_RE = /\b(?:(?<!['’])(?!(?:we|not|never|nobody|no|t|who)\b)[\w&.\-]+(?:'ll| will| shall| would)?\s+(?:pay|pays)\s+us|we(?:'re|\s+are|\s+will\s+be|\s+get)\s+paid\s+by|we(?:'ll| will| shall)?\s+(?:invoice|bill|charge)\s+(?!nobody|no\b)|we(?:'ll| will| shall)?\s+(?:sell|supply|provide|deliver)\b(?!\s+(?:to\s+)?(?:nothing))|we\s+are\s+(?:the\s+)?(?:supplier|seller|vendor|contractor|service\s+provider|provider|landlord|lessor|licensor)|our\s+(?:customer|client|buyer)|(?:they|the\s+customer)\s+(?:buy|buys|purchase|purchases)\s+(?:from\s+us)|paid\s+to\s+us|de\s+betalar\s+oss|vi\s+säljer|vår\s+kund)\b/i;
+function payWhoOfWords(sentence){
+  const s = String(sentence || '');
+  const we = PAY_WE_PAY_RE.exec(s), they = PAY_THEY_PAY_RE.exec(s);
+  if (we && they) return { side: 'both', quote: we[0].trim() + ' · ' + they[0].trim() };
+  if (we) return { side: 'supplier', quote: we[0].trim() };
+  if (they) return { side: 'customer', quote: they[0].trim() };
+  return { side: '', quote: '' };
+}
+/* ---- A [BRACKETED] GAP IS A FIELD, NEVER TEXT (owner, 3 Dec 2026, MK-527 fix 3: "[Customer legal name]", "[Site 1
+   name]", "[maximum response time]" stayed plain text — not in Fill in, printed as brackets) ----
+   A gap is square brackets round words a person fills: at least one letter, under 80 characters, no markup, no
+   braces. Not a gap: a list or cross-reference mark ([1], [a], [iv]), an editor's note ([sic], [emphasis added]),
+   [Reserved] / [Intentionally left blank]. The browser turns each into a {{marker}} when Jambo's wording is applied;
+   the server's publish refuses a version whose wording still carries one (both read THIS list). */
+const BRACKET_GAP_RE = /\[([^\[\]{}<>\n]{1,80})\]/g;
+const BRACKET_NOT_GAP_RE = /^\s*(?:\d{1,3}|(?![xn]\s*$)[a-z]|(?!x\s*$)[ivxlc]{1,6}|(?:section|clause|article|schedule|annex(?:ure)?|appendix|exhibit|paragraph|para|bilaga|punkt|avsnitt|§)\s*[\w.()]{1,12}|[^"“”]*["“”][^"“”]+["“”][^"“”]*|sic|emphasis\s+(?:added|ours|original)|reserved|intentionally\s+(?:left\s+)?blank|omitted|deleted|redacted)\s*$/i;
+function bracketGapsOf(text){
+  const t = String(text == null ? '' : text), out = [];
+  BRACKET_GAP_RE.lastIndex = 0;
+  for (let m; (m = BRACKET_GAP_RE.exec(t));){
+    const words = m[1].replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+    /* a word-less gap ([●], [___], […]) is a gap too: it prints as brackets all the same */
+    const bare = /^[\s●•_.…*\-–]+$/.test(m[1]);
+    if (!bare && (!/\p{L}/u.test(words) || BRACKET_NOT_GAP_RE.test(words))) continue;
+    if (bare){ out.push({ raw: m[0], words: '', at: m.index, bare: true }); continue; }
+    out.push({ raw: m[0], words, at: m.index });
+  }
+  return out;
+}
+/* the field key a gap's words give ("Customer legal name" → customer_legal_name), the builder's own key shape */
+function bracketKeyOf(words){
+  const k = String(words || '').replace(/&amp;/g, ' ').replace(/&[a-z]+;/g, ' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^(?:insert|please\s+add|add|enter|type|state)\s+/i, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+  return k ? (/^[0-9]/.test(k) ? 'f' + k : k) : 'blank';
+}
+const SCRATCH_API = { BRACKET_GAP_RE, BRACKET_NOT_GAP_RE, bracketGapsOf, bracketKeyOf, PAY_WE_PAY_RE, PAY_THEY_PAY_RE, payWhoOfWords, SCRATCH_OFFER_RE, scratchOfferChip, SCRATCH_SAID_RE, scratchAsked, scratchWordsOff, AMOUNT_PERIODS, SCRATCH_TOTAL_RE,
   SCRATCH_PERIOD_KEYS, amountPeriodsOf, scratchPeriodAfter, scratchNum, scratchWordsRead, scratchWindowStart, scratchWindowEnd };
 if (typeof module !== 'undefined' && module.exports) module.exports = SCRATCH_API;
 if (typeof window !== 'undefined') Object.assign(window, SCRATCH_API);

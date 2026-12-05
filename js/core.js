@@ -3735,11 +3735,24 @@ function selectMenuOpen(sel){
   const foot = dlg ? dlg.querySelector('.lgp-ft, .lgp-foot, .dlg-foot, [data-dlg-foot], footer') : null;
   const floorY = foot ? foot.getBoundingClientRect().top - 6 : window.innerHeight - 8;
   const roofY = dlg ? Math.max(8, dlg.getBoundingClientRect().top + 6) : 8;
+  /* THE WHOLE LIST IS SEEN, AND NEVER OVER ITS OWN BOX (owner, 3 Dec 2026, MK-527 fix 11: the stream list covered the
+     rows round it): it is placed where it fits whole — below, clear of the pop-up's buttons; else above, clear of them;
+     else below or above in the whole window (the buttons may then be covered: the list stands over everything); with
+     no room for the whole list anywhere, it takes the larger side of the window and scrolls. Its top or foot always
+     meets the control's own edge, so the box chosen from stays in sight. */
   let mh = box.offsetHeight; const mw = box.offsetWidth;
   const below = floorY - r.bottom - 4, above = r.top - 4 - roofY;
-  const up = below < Math.min(mh, 160) && above > below;
-  const room = Math.max(96, up ? above : below);
-  if (mh > room){ box.style.maxHeight = room + 'px'; box.style.overflowY = 'auto'; mh = room; }
+  const belowW = window.innerHeight - 8 - r.bottom - 4, aboveW = r.top - 4 - 8;
+  let up;
+  if (mh <= below) up = false;
+  else if (mh <= above) up = true;
+  else if (mh <= belowW) up = false;
+  else if (mh <= aboveW) up = true;
+  else {
+    up = aboveW > belowW;
+    const room = Math.max(1, up ? aboveW : belowW);
+    box.style.maxHeight = room + 'px'; box.style.overflowY = 'auto'; mh = Math.min(mh, room);
+  }
   box.style.top = up ? (r.top - mh - 4) + 'px' : (r.bottom + 4) + 'px';
   box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8)) + 'px';
   box.style.minWidth = Math.round(r.width) + 'px';

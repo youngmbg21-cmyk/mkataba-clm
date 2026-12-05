@@ -4605,7 +4605,7 @@ const AI_TEMPLATE_RULE = () =>
   /* NO COMPANY'S NAME IN A TEMPLATE, AND A BLANK ASKED IS A BLANK (brief 2 Dec 2026, bug 12: "it hard-coded Nordic Pallet
      Pool AB after being asked for a blank"): the paper is used again for other deals */
   + 'Never write a particular company\'s or person\'s name into the wording, even one the drafter mentions: the other '
-  + 'company is {{counterparty}} or its role word ("the Pool Operator"). When the drafter asks for something to be a '
+  + 'company is {{counterparty}} or the role word this paper gives it, never one from another contract. When the drafter asks for something to be a '
   + 'blank, it is a blank: that ask wins over anything else they said.';
 
 async function copilotProposeTemplate(o){

@@ -66,7 +66,8 @@ describe('f1417 3 the other company and our own details fill without Who pays wh
     assert.deepEqual(T.tplFormFromRecord(n, Object.assign({ category: 'other' }, opts)), []);
   });
   test('the record\'s own answer wins over the template\'s kind', () => {
-    const c = { counterparty: 'Acme Foods', metadata: { category: 'supplier' }, fields: {}, templateForm: form() };
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 1): 'customer' = they buy from us, against a procurement template */
+    const c = { counterparty: 'Acme Foods', metadata: { category: 'customer' }, fields: {}, templateForm: form() };
     T.tplFormFromRecord(c, Object.assign({ category: 'procurement' }, opts));
     assert.equal(c.templateForm.values.dep, 'Acme Foods');
   });
@@ -85,8 +86,9 @@ describe('f1417 3 the other company and our own details fill without Who pays wh
 describe('f1417 4 "which party is us" records who pays whom the right way round', () => {
   const PT = R('js/payterms.js');
   const K = new Function('window', 'state', PT.slice(PT.indexOf('const PAPER_ROLE_SUPPLIER'), PT.indexOf('Object.assign(window, {\n  PAY_STD_FALLBACK')) + '; return { sideOfTheirRole };')({}, {});
-  test('they are the Supplier: we pay them (customer); they are the Buyer: they pay us (supplier)', () => {
-    assert.equal(K.sideOfTheirRole('Supplier'), 'customer'); assert.equal(K.sideOfTheirRole('Buyer'), 'supplier');
+  /* RE-POINTED 3 Dec 2026 (MK-527 fix 1, ONE stored meaning: the category is the OTHER company's kind) */
+  test('they are the Supplier: we pay them (supplier); they are the Buyer: they pay us (customer)', () => {
+    assert.equal(K.sideOfTheirRole('Supplier'), 'supplier'); assert.equal(K.sideOfTheirRole('Buyer'), 'customer');
   });
 });
 

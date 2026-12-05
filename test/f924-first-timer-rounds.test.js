@@ -138,15 +138,17 @@ describe('f924 (3) a form in plain words', () => {
   const stage = () => {
     const ctx = { window: {}, i18t: k => ({ tf_pw_say_customer: 'So we are the customer.', tf_pw_say_supplier: 'So we are the supplier.', tf_pw_say_none: 'No side.', tf_pw_we_pay: 'We pay them', tf_pw_they_pay: 'They pay us', tf_pw_no_money: 'No money', tf_our_side: 'Who pays whom?' })[k] || k };
     vm.createContext(ctx);
-    vm.runInContext(['PAY_WHO', 'payWhoSay', 'payWhoHtml'].map(n => decl(TF, n)).join('\n') + ';this.H=payWhoHtml;', ctx);
+    vm.runInContext(['SIDE_WE_PAY', 'PAY_WHO', 'payWhoSay', 'payWhoHtml'].map(n => decl(TF, n)).join('\n') + ';this.H=payWhoHtml;', ctx);
     return ctx;
   };
   test('3a three presses; the answer box keeps the field\'s own id and value; its meaning said under it', () => {
-    const h = stage().H('wz-side', 'customer');
-    assert.match(h, /data-pw-v="customer" aria-checked="true">We pay them<\/button>/);
-    assert.match(h, /data-pw-v="supplier" aria-checked="false">They pay us<\/button>/);
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 1, ONE stored meaning: the category is the OTHER company's kind): "We pay them"
+       stores 'supplier' (they supply us), "They pay us" stores 'customer' */
+    const h = stage().H('wz-side', 'supplier');
+    assert.match(h, /data-pw-v="supplier" aria-checked="true">We pay them<\/button>/);
+    assert.match(h, /data-pw-v="customer" aria-checked="false">They pay us<\/button>/);
     assert.match(h, /data-pw-v="none" aria-checked="false">No money<\/button>/);
-    assert.match(h, /<input id="wz-side" type="text" hidden value="customer" data-pw-input>/);
+    assert.match(h, /<input id="wz-side" type="text" hidden value="supplier" data-pw-input>/);
     assert.match(h, /data-pw-say>So we are the customer\.<\/span>/);
     const e = stage().H('tf-side', '');
     assert.match(e, /value="" data-pw-input>/); assert.match(e, /data-pw-say><\/span>/, 'unanswered says nothing');
@@ -155,7 +157,7 @@ describe('f924 (3) a form in plain words', () => {
     assert.match(strip(WZ), /if\(v\.key==='side' && v\.maps==='category' && typeof payWhoHtml==='function'\) return/);
     assert.match(strip(LIB), /payWhoHtml\('tf-side', sideF\.def\|\|''\)/);
     assert.match(strip(decl(TF, 'payWhoSet')), /box\.value = \(k === 'customer' \|\| k === 'supplier'\) \? k : '';/);
-    assert.match(TF, /\{ v:'customer', l:i18t\('tf_side_customer'\) \}/, 'the field keeps its values');
+    assert.match(TF, /\{ v:'supplier', l:i18t\('tf_side_customer'\) \}/, 'the field keeps its values ("we are the customer" = they supply us)');
   });
   test('3c the words: "Who pays whom?" and "The other company", with where its name is found', () => {
     assert.equal(word(EN, 'tf_our_side'), 'Who pays whom?');

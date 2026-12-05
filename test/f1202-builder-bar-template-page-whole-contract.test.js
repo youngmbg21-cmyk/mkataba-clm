@@ -142,10 +142,16 @@ test('f1202 (3b) Contract: he asks first, drafts every empty section as a card, 
   const q = win.document.querySelector('.tb-wq-q');
   assert.ok(q, 'the first question is drawn');
   assert.match(q.textContent, /already written/, 'the keep-or-rewrite question comes first, without AI');
-  win.document.querySelector('[data-tb-wopt="0"]').click(); await settle();
+  /* RE-POINTED 3 Dec 2026 (MK-527 fix 10, "answers picked without a click"): an answer only CHOOSES; Next moves on, and
+     a press in the first moments after a question is drawn is not read (the settle is waived here, not the click) */
+  const choose = async i => { win.__run('_tb.whole.drawnAt = 0'); win.document.querySelector(`[data-tb-wopt="${i}"]`).click(); await settle();
+    win.__run('_tb.whole.drawnAt = 0'); win.document.querySelector('[data-tb-wnext]').click(); await settle(80); };
+  await choose(0);
   assert.equal(win.document.querySelector('.tb-wq-q').textContent, 'How is the rent paid?');
   assert.ok(win.document.querySelector('[data-tb-wopt="0"] .s'), 'his usual pick is marked');
-  win.document.querySelector('[data-tb-wnext]').click(); await settle(80);
+  win.__run('_tb.whole.drawnAt = 0');
+  assert.ok(win.document.querySelector('[data-tb-wnext]').disabled, 'nothing chosen: Next waits (his usual is marked, never chosen for you)');
+  await choose(0);
   const writes = asked.filter(b => !b.ask);
   assert.deepEqual(writes.map(b => b.heading), ['Parties and Property', 'Term of Lease', 'Repairs and Maintenance'], 'every EMPTY section, the written one kept');
   assert.match(writes[0].sentence, /How is the rent paid\?: Monthly, in advance/, 'the answers ride with each section');
@@ -164,7 +170,8 @@ test('f1202 (3c) Discard all writes nothing; no key is said, never silent', asyn
   await win.openTemplateBuilder('tpl_1', 'tv_1'); await settle();
   const before = win.__run('JSON.stringify(_tb.blocks.map(b => b.content))');
   win.__run("tbScopeToggle(); tbWholeStart('Write it all')"); await settle();
-  win.document.querySelector('[data-tb-wopt="0"]').click(); await settle(80);
+  win.__run('_tb.whole.drawnAt = 0'); win.document.querySelector('[data-tb-wopt="0"]').click(); await settle();
+  win.__run('_tb.whole.drawnAt = 0'); win.document.querySelector('[data-tb-wnext]').click(); await settle(80);
   win.document.querySelector('[data-tb-wdrop]').click(); await settle();
   assert.equal(win.__run('JSON.stringify(_tb.blocks.map(b => b.content))'), before);
   assert.equal(win.document.querySelectorAll('.tb-wprop').length, 0);

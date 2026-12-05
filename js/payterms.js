@@ -111,11 +111,12 @@ const paySide = c => PAY_SIDES[(c && c.metadata && c.metadata.category) || ''] |
 const OUR_SIDE_NDA = ['mutual', 'ours', 'theirs'];
 const ourSideOf = c => ({ pays: paySide(c) || '', nda: (c && c.nda && OUR_SIDE_NDA.includes(c.nda.dir)) ? c.nda.dir : '' });
 const ourSideSame = (a, b) => !!a && !!b && String(a.pays || '') === String(b.pays || '') && String(a.nda || '') === String(b.nda || '');
-/* in words: "the customer (we pay them) · NDA: we keep theirs secret"; '' where nothing is on record */
+/* in words: "the customer (we pay them) · NDA: we keep theirs secret"; '' where nothing is on record. The record names
+   the OTHER company's kind (MK-527 fix 1, 3 Dec 2026): 'supplier' = they supply us, so WE are the customer */
 function ourSideWords(r){
   if (!r) return '';
   const t = (k) => (typeof i18t === 'function') ? i18t(k) : k;
-  const parts = [r.pays === 'customer' ? t('side_we_customer') : r.pays === 'supplier' ? t('side_we_supplier') : '',
+  const parts = [r.pays === 'supplier' ? t('side_we_customer') : r.pays === 'customer' ? t('side_we_supplier') : '',
     r.nda ? t('side_nda_' + r.nda) : ''].filter(Boolean);
   return parts.join(' \u00b7 ');
 }
@@ -416,9 +417,9 @@ function payOverStandard(){
    "Supplier")", or a "BETWEEN:" block of numbered parties), each with the role the paper gives it — read off the words,
    no model; at most four. ourNamesKnown: every name this book already holds as OUR company on a contract (c.party) and
    the workspace's own — remembered without a new store. sideOfTheirRole: the other party's role read as Who pays whom
-   says it, in Who pays whom's own words (PAY_WHO: 'customer' = we pay them, 'supplier' = they pay us): they are the
-   Supplier → 'customer', they are the Buyer → 'supplier'; '' where the role says neither. (Fixed 3 Dec 2026: it
-   used to return THEIR side, so answering "which party is us" recorded who pays whom back to front.) */
+   says it, in the record's one meaning (the OTHER company's kind; MK-527 fix 1, 3 Dec 2026, reverses the morning's
+   fix, which matched the then-reversed Who pays whom presses): they are the Supplier → 'supplier' (we pay them), they
+   are the Buyer → 'customer' (they pay us); '' where the role says neither. */
 const PAPER_ROLE_SUPPLIER = /^(?:supplier|seller|vendor|contractor|service provider|provider|licensor|lessor|landlord|consultant|manufacturer|carrier|distributor's supplier)$/i;
 const PAPER_ROLE_CUSTOMER = /^(?:buyer|purchaser|customer|client|licensee|lessee|tenant|distributor|reseller|employer)$/i;
 function paperPartiesOf(c){
@@ -461,7 +462,7 @@ function ourNamesKnown(){
   try { if (typeof window.FIRST_PARTY === 'string') add(window.FIRST_PARTY); } catch (_){ /* none */ }
   return out;
 }
-const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'customer' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'supplier' : '';
+const sideOfTheirRole = role => PAPER_ROLE_SUPPLIER.test(String(role || '').trim()) ? 'supplier' : PAPER_ROLE_CUSTOMER.test(String(role || '').trim()) ? 'customer' : '';
 Object.assign(window, {
   PAY_STD_FALLBACK, PAY_BUCKETS, PAY_SIDES,
   payParseDays, payClampDays, payDays, paySide, OUR_SIDE_NDA, ourSideOf, ourSideSame, ourSideWords, payInScope, payLiveBook,

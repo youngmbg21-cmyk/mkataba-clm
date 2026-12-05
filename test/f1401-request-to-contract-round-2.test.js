@@ -67,8 +67,9 @@ describe('f1401 #9 #10 #13 wording that contradicts itself', () => {
   });
   test('the Builder\'s check and the Send screen read it; Jambo is told the names', () => {
     assert.match(TB, /tbClashes\(\)\.forEach\(f => out\.push\(\{ kind: 'clash', tone: 'amb', f, k: f\.k \}\)\);/);
-    assert.match(TB, /instruction: said \+ tbPartyNamesSay\(\),/);
-    assert.match(TB, /\+ tbPartyNamesSay\(\)\)\.slice\(0, 2000\);/);
+    /* RE-POINTED 3 Dec 2026 (red since #1216: the checked facts ride after the names) */
+    assert.match(TB, /instruction: said \+ tbPartyNamesSay\(\)(?: \+ tbFactsSay\(\))?,/);
+    assert.match(TB, /\+ tbPartyNamesSay\(\)(?: \+ tbFactsSay\(\))?\)\.slice\(0, 2000\)/);
     assert.match(R('js/core.js'), /wordingClashesOfContract\(c\)\.forEach\(f=>add\('warn','clash',clashSay\(f\)\)\)/);
     assert.match(TB, /it\.f\.kind === 'company'\) \{ const n = tbCompanyToBlank\(it\.f\.name\);/);
   });
@@ -128,7 +129,8 @@ describe('f1401 #11 #12 the Builder', () => {
   /* RE-POINTED 2 Dec 2026 (f1413, user testing: "the Pallet Pool template's description is the request text I typed"):
      what it is for, said from its own name — never one deal's words */
   test('a template started from nothing says what it is for, never the request\'s words', () => {
-    assert.match(R('js/views/newstandard.js'), /description: i18t\('ns_desc_from_name', \{ name: nameOf\(\) \|\| i18t\('ns_untitled'\) \}\) \}\);/);
+    /* RE-POINTED 3 Dec 2026 (red since #1216: the stream chosen in the facts pop-up rides on the same call) */
+    assert.match(R('js/views/newstandard.js'), /description: i18t\('ns_desc_from_name', \{ name: nameOf\(\) \|\| i18t\('ns_untitled'\) \}\),/);
     assert.doesNotMatch(R('js/views/newstandard.js'), /description: String\(st\.said/);
   });
 });

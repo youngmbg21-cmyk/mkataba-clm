@@ -355,8 +355,10 @@ const TEMPLATE_BASE_FIELDS = [
        nothing either way, so it now says what it is — not recorded — and
        HaTi never guesses who pays. tf_side_none is inert in both books. */
     get opts(){ return [ { v:'', l:i18t('tf_side_unset') },
-                         { v:'customer', l:i18t('tf_side_customer') },
-                         { v:'supplier', l:i18t('tf_side_supplier') } ]; } },
+                         /* THE RECORD STORES THE OTHER COMPANY'S KIND (owner, 3 Dec 2026, MK-527 fix 1): 'supplier' = they supply
+                            us, so we pay them and we are the customer; 'customer' = they buy from us, so they pay us */
+                         { v:'supplier', l:i18t('tf_side_customer') },
+                         { v:'customer', l:i18t('tf_side_supplier') } ]; } },
   { key:'effDate',      label:'Start date', type:'date', maps:'effDate', required:false, def:'' },
   { key:'expiry',       label:'End / expiry date', type:'date', maps:'expiry', required:false, def:'' },
   /* ---- WHERE THIS ONE IS FILED, ASKED WHERE IT IS CREATED (Young ruled

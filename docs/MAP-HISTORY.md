@@ -42401,3 +42401,32 @@ min(86vh, 860px) tall, one page that scrolls, "All facts on one page".
 
 ## THE SHORTCUT CHECK (owner, 3 Dec 2026)
 The owner: "I need another rule that complements well with the deep dive. The rule is about asking whether any shortcuts were taken by claude and keeping claude honest against the original prompt or intent. Then fixing those gaps." What set it off the same week: asked "how do I change the name of a folder as an admin?", Claude answered from the old Streams & categories list's code, not from the live page; the owner followed the steps and found none of them true (the Contract streams page had lost renaming in its redraw, fixed in #1192). The owner picked the name "The Shortcut Check" and said yes to it covering questions too ("yes to both"). Deep Check checks the app against its promises; the Shortcut Check checks Claude's work, and Claude's answers, against the owner's own words. The fresh helper is given only the owner's words and the change, never Claude's summary, so it is not anchored on Claude's own account.
+
+## THE TEMPLATES PAGE, THE BUILDER, AND NEW STANDARDS — THE TWELVE FIXES (3 Dec 2026)
+The owner, after testing the snow sentence end to end, sent twelve headings ("Who pays is reversed", "Wording from another
+contract leaks in", "[Bracket] gaps are plain text, not fields", "Facts card values don't reach the contract", "Targeted fixes
+ignored in whole-contract mode", "Re-reading loops back to building a template", "Library clauses keep their old party names",
+"Wrong names", "Paper has no title", "Answers picked without a click", "Stream dropdown covers other rows", "Clauses that don't
+fit the contract type"); out of scope: currency conversion, and the order of Fill vs Read. Plan agreed ("ok"); defaults taken:
+templates stay empty and reusable (the facts fill only the drafted contract); a dropdown prefers not to cover Save/Cancel but
+may when there is no room; the real-Jambo run waits for the owner's key (HATI_ANTHROPIC_API_KEY).
+- Fix 1, the root: metadata.category had two meanings. The upload path, the heuristic, extraction, charts and the Board read it
+  as the OTHER company's kind ('supplier' = they supply us = we pay); "Who pays whom?" (PAY_WHO, since 22 Oct), the side field's
+  opts, ourSideWords/readRoleSays, sideOfTheirRole/whoIsUsSet (since 3 Dec), tplOurSide/tplPartyFact/TPL_CAT_SIDE read it the
+  other way. All now read the first meaning (SIDE_WE_PAY = 'supplier'). Words: payWhoOfWords (js/scratch.js, both hosts);
+  disagreement asked (sideAsk → payWhoHtml's tf_pw_ask, amber, nothing chosen). Old records set by those buttons are stored
+  reversed and were NOT flipped (no safe way to tell them apart) — told to the owner.
+- Fix 5: tbWholeTargetOf reads named headings (longest first, so "Service Levels" never names "Services"; "whole/all/every"
+  means the whole paper) and swaps; tbWholeSwap goes through tbReplaceWords (a reading for the find — still the one writer,
+  f907 (7)); tbWholeWrite({only}) sends each named section's own words with "Change ONLY this section".
+- Fix 9: first built by taking the title out of tbSections; that broke section moves and numbering (f879 red), so it was
+  reverted to the smaller rule: the title stays the first section (number '·') and tbSectionOwes says it owes nothing.
+- Fix 10: an option only chooses (tbWholeAnswer), Next is grey until an answer (tb_w_pick_first), TB_WQ_SETTLE_MS 350 drops a
+  press as a question is drawn (the layout shift the owner saw); data-tb-wq-since lets a browser check wait on the state.
+- Fix 11: selectMenuOpen — fits whole below clear of the foot → above clear of it → below/above in the window → the larger
+  side, scrolling. popListFloat had the same squeeze (a 120px floor off the window's top); fixed alike.
+- Found on the way: f1401 x4 and f977 red since #1216 (the facts pop-up's CSS sat inside the HARMONY block); factsOwed with no
+  quotes crashed.
+
+## THE TWELVE FIXES (3 Dec 2026) — the Deep Check, 5 Dec 2026
+A fresh reviewer read the twelve fixes. Proved and fixed: the describing sentence narrowed the FIRST draft (R1, the serious one: the snow sentence named "Services" and the title, so only those were written); "payment terms" named Term (R2); [X]/[N] not gaps, cross-references gaps (R3/R4); three namer slips (R5); who-pays subjects other than "they" (R6); no Undo on a swap (R8); "customer service desk" flagged as a party (R9). LEFT FOR THE OWNER (R7): records filled by the old buttons before 3 Dec stored "We are the customer" as 'customer', the reverse of today's one meaning; uploads stored it the right way, so no blind switch can repair them. Tests: f1421 "Deep Check findings".

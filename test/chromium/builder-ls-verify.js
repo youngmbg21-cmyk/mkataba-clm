@@ -121,7 +121,14 @@ const until = async (page, fn, arg, ms = 6000) => { const t = Date.now(); while 
       const q = await until(page, () => { const x = document.querySelector('.tb-wq-q'); return x ? x.textContent : null; });
       check('6c he asks first, one question at a time', !!q, q);
       if (q) {
-        for (let i = 0; i < 3; i++) { const more = await page.evaluate(() => !!document.querySelector('[data-tb-wopt="0"]')); if (!more) break; await page.click('[data-tb-wopt="0"]'); await page.waitForTimeout(150); }
+        /* RE-POINTED 3 Dec 2026 (MK-527 fix 10): an answer only chooses, Next moves on; a press in the first moments after a
+           question is drawn is not read, so each press waits for the question to settle */
+        for (let i = 0; i < 3; i++) { const more = await page.evaluate(() => !!document.querySelector('[data-tb-wopt="0"]')); if (!more) break;
+          const settled = () => { const q = document.querySelector('[data-tb-wq-since]'); return q && Date.now() - Number(q.getAttribute('data-tb-wq-since')) > (window.TB_WQ_SETTLE_MS || 350) ? true : null; };
+          await until(page, settled, null, 3000); await page.click('[data-tb-wopt="0"]');
+          await until(page, () => { const n = document.querySelector('[data-tb-wnext]'); return n && !n.disabled ? true : null; }, null, 3000);
+          await page.click('[data-tb-wnext]');
+          await until(page, (k) => { const q = document.querySelector('[data-tb-wq]'); return !q || q.getAttribute('data-tb-wq') !== String(k) ? true : null; }, i, 3000); }
         const ready = await until(page, () => document.querySelector('[data-tb-wall]') ? { props: document.querySelectorAll('.tb-wprop').length, paper: document.getElementById('tb-paper').textContent } : null, null, 10000);
         check('6d every empty section drafted, shown on the paper, nothing written', !!ready && ready.props >= 1, ready && { props: ready.props });
         if (ready) {

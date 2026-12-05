@@ -88,7 +88,10 @@ test('f1049 (4) Publish: one clear choice; the design step dresses one paper; th
   assert.match(L, /\{ changeNote, design: null \}/, 'the company look: this paper wears no look of its own');
   assert.match(L, /tbPublishedLand\(_tb\.tid, st\.name, r\.versionNumber\)/);
   /* RE-POINTED 3 Dec 2026: the From nothing pop-up's facts fill the form's boxes where there are any */
-  assert.match(L, /openNewAgreement\(\{ pick: \{ kind: 'lib', id: tid \}, \.\.\.\(Object\.keys\(prefill\)\.length \? \{ prefill, asked: \(_tb && _tb\.said\) \|\| '' \} : \{\}\) \}\)/);
+  /* the words carried onto the chosen paper lose "from scratch" (MK-527 fix 6), so a re-read never loops back */
+  /* RE-POINTED 5 Dec 2026 (MK-527): the words, without "from scratch", go with their reading */
+  assert.match(L, /const asked = typeof scratchWordsOff === 'function' \? scratchWordsOff\(\(_tb && _tb\.said\) \|\| ''\)/);
+  assert.match(L, /openNewAgreement\(\{ pick: \{ kind: 'lib', id: tid \}, \.\.\.\(Object\.keys\(prefill\)\.length \? \{ prefill, asked, \.\.\.\(words \? \{ words \} : \{\}\) \} : \{\}\) \}\)/);
   const DS = read('js/views/designstep.js');
   /* RE-POINTED 24 Nov 2026 (review: the look goes through the one writer that sends it for a second admin's yes when
      needed, lookSaveOrSend; still only when not publishing one paper) */

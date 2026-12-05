@@ -55,7 +55,9 @@ describe('f1407 19 one pop-up at a time', () => {
 describe('f1407 20 a dropdown in a pop-up', () => {
   test('its room ends above the pop-up\'s buttons; a longer list scrolls', () => {
     assert.match(CORE, /const foot = dlg \? dlg\.querySelector\('\.lgp-ft, \.lgp-foot, \.dlg-foot, \[data-dlg-foot\], footer'\) : null;/);
-    assert.match(CORE, /if \(mh > room\)\{ box\.style\.maxHeight = room \+ 'px'; box\.style\.overflowY = 'auto'; mh = room; \}/);
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 11): clear of the buttons first, then above, then the whole window; only with no
+       room anywhere does the list scroll (measured in test/f1421-the-twelve-fixes.test.js) */
+    assert.match(CORE, /if \(mh <= below\) up = false;\n  else if \(mh <= above\) up = true;\n  else if \(mh <= belowW\) up = false;\n  else if \(mh <= aboveW\) up = true;/);
   });
   test('Escape puts back what was chosen when the list opened', () => {
     assert.match(CORE, /if \(sel && was >= 0 && sel\.selectedIndex !== was\)\{ sel\.selectedIndex = was;/);

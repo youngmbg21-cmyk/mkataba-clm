@@ -21,8 +21,9 @@ describe('f1409 14 a title and a place to sign, before publishing', () => {
   test('the check names both, with their fixes; no signature block blocks', () => {
     assert.match(TB, /out\.unshift\(\{ kind: 'sig', tone: 'red', blocks: true \}\);/);
     assert.match(TB, /if \(!tbHasTitle\(\)\) out\.unshift\(\{ kind: 'title', tone: 'amb' \}\);/);
-    assert.match(TB, /attr: st\.items\.some\(x => x\.blocks\) \? `id="tb-pq-go" disabled aria-disabled="true" title="\$\{esc\(i18t\('tb_pq_sig_blocks'\)\)\}"`/);
-    assert.match(TB, /if \(it\.kind === 'sig'\) tbFixSig\(\); else tbFixTitle\(\);\n\s*lgpRepaint\(tbPubOpts\(1,/);
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 3): a plain [gap] blocks too, and the grey button says which */
+    assert.match(TB, /attr: st\.items\.some\(x => x\.blocks\) \? `id="tb-pq-go" disabled aria-disabled="true" title="\$\{esc\(i18t\(st\.items\.find\(x => x\.blocks\)\.kind === 'gaps' \? 'tb_pq_gaps_blocks' : 'tb_pq_sig_blocks'\)\)\}"`/);
+    assert.match(TB, /if \(it\.kind === 'sig'\) tbFixSig\(\); else if \(it\.kind === 'gaps'\) \{ tbGapsAllToFields\(\); tbPaint\(\); \} else tbFixTitle\(\);\n\s*lgpRepaint\(tbPubOpts\(1,/);
   });
   test('a title reads as one; a clause heading is not one', () => {
     const re = new RegExp(/const TB_TITLE_RE = (\/.*\/i);/.exec(TB)[1].slice(1, -2), 'i');

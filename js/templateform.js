@@ -448,8 +448,8 @@ const TPL_FACT_RULES = [
 /* THE PARTIES' NAMES (brief of 2 Dec 2026, bug 1: "Warehouse Operator Legal Name" and "Counterparty" stayed empty though
    the form named the other company). A name field (name, legal name, company, party — never an address, number, email,
    title or signatory) is the OTHER company's when it says counterparty / other party, or names the role on the side
-   opposite ours; it is OURS when it names our side's role. Our side is the record's own (metadata.category: customer =
-   we pay, supplier = we are paid) — never guessed from the wording: with no side on the record only "counterparty" fills. */
+   opposite ours; it is OURS when it names our side's role. Our side is the record's own (metadata.category, the OTHER
+   company's kind: supplier = we pay, customer = we are paid; MK-527 fix 1) — never guessed from the wording: with no side on the record only "counterparty" fills. */
 const TPL_PAYEE_RE = /\b(supplier|seller|vendor|service provider|provider|operator|contractor|consultant|carrier|licensor|lessor|landlord|distributor|manufacturer|co-?packer|agency|pool operator)\b/i;
 const TPL_PAYER_RE = /\b(customer|buyer|client|purchaser|licensee|lessee|tenant|depositor|brand owner)\b/i;
 const TPL_NAME_RE = /\b(name|legal name|company|party|entity)\b/i;
@@ -462,7 +462,8 @@ const TPL_REGNO_RE = /\b(registration|reg(?:istered)?\.? ?(?:no|nr|number)|org(?
 function tplOurSide(words, side) {
   const payee = TPL_PAYEE_RE.test(words), payer = TPL_PAYER_RE.test(words);
   if (payee === payer || (side !== 'customer' && side !== 'supplier')) return null;
-  return (side === 'customer') !== payee;
+  /* the record names the OTHER company's kind (MK-527 fix 1): 'supplier' = we pay them, so OUR role is the payer's */
+  return (side === 'supplier') !== payee;
 }
 function tplPartyFact(f, side) {
   const words = `${f.label || ''} ${String(f.fieldKey || '').replace(/[_.-]+/g, ' ')}`;
@@ -475,7 +476,7 @@ function tplPartyFact(f, side) {
   if (!TPL_NAME_RE.test(words)) return null;
   const payee = TPL_PAYEE_RE.test(words), payer = TPL_PAYER_RE.test(words);
   if (payee === payer || (side !== 'customer' && side !== 'supplier')) return null;
-  return (side === 'customer') === payee ? 'counterparty' : 'ourName';
+  return (side === 'supplier') === payee ? 'counterparty' : 'ourName';
 }
 /* A SUM IS NOT A TERM, A MONTH IS NOT A YEAR (fresh-eyes check, 3 Dec 2026: with termYears '2' and payDays '30' a
    "Payment Term (days)" field got 2, "Initial Payment Amount", "Pay Rate" and "Number of instalments for payment" got 30,
@@ -520,7 +521,7 @@ function tplRecordFact(c, fact, opts) {
 }
 /* every empty template field that states a fact the record holds, filled from it; returns the keys filled. Writes only
    c.templateForm.values (the wording is filled by the host's tplFormApply). */
-const TPL_CAT_SIDE = { procurement: 'customer', sales: 'supplier' };
+const TPL_CAT_SIDE = { procurement: 'supplier', sales: 'customer' };   /* the OTHER company's kind (MK-527 fix 1) */
 function tplFormFromRecord(c, opts) {
   const form = c && c.templateForm; if (!form || !Array.isArray(form.fields)) return [];
   form.values = form.values || {};
@@ -601,7 +602,7 @@ function whoIsUsSet(c, i){
   c.metadata = c.metadata || {}; c.metadata.confidence = c.metadata.confidence || {};
   if (side){ c.metadata.category = side; c.metadata.confidence.category = 'high'; }
   c.lastAction = (typeof todayStr === 'function') ? todayStr() : c.lastAction;
-  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (we are the ${side})` : ''}`);
+  if (typeof logAudit === 'function') logAudit(c, 'Edited', `Our company on this agreement: ${us.name}${side ? ` (we are the ${side === 'supplier' ? 'customer' : 'supplier'})` : ''}`);
   if (typeof persist === 'function') persist(c);
   return { name: us.name, side };
 }

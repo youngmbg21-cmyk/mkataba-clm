@@ -328,7 +328,9 @@ describe('f907 (7) — one door into the record', () => {
   test('Apply, typing and the one word-replacing act are the only three things that write a block', () => {
     const writes = TB.match(/_tb\.blocks\[[a-z]+\]\.content = [^;]+;/g) || [];
     assert.deepEqual(writes.map(w => w.replace(/\s+/g, ' ')), [
-      '_tb.blocks[bi].content = a.text;',
+      /* RE-POINTED 3 Dec 2026 (MK-527 fix 3): Apply's answer has its plain [gaps] made fields as it is written; a gap made
+         a field and a party word swapped go through the one word-replacing writer (tbReplaceWords, a reading for the find) */
+      '_tb.blocks[bi].content = tbGapsToMarkers(a.text).text;',
       '_tb.blocks[bi].content = r.content;',
       '_tb.blocks[i].content = kind === \'rich\' ? tbReadRich(el) : kind === \'rheading\' ? tbReadRich(el, el.getAttribute(\'data-tb-lv\') || tbRichTag(_tb.blocks[i].content)) : tbReadEditable(el);',
     ]);
@@ -358,7 +360,7 @@ describe('f907 (7) — one door into the record', () => {
   test('accepted wording lands on the block content a keystroke fills', () => {
     const body = tbBodyOf('tbAccept');
     assert.ok(body, 'tbAccept is there');
-    assert.match(body, /_tb\.blocks\[bi\]\.content = a\.text/);
+    assert.match(body, /_tb\.blocks\[bi\]\.content = tbGapsToMarkers\(a\.text\)\.text/);
     /* ---- AND A REMARK ABOUT THE JOB IS NOT WORDING (17 Sep 2026) ----
        Young, over a screenshot of a refusal drawn as section 3's wording and
        applied into the template. The cause is fixed in aiLooksConversational;

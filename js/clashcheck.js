@@ -36,6 +36,18 @@ function clashDefinedNames(text){
   for (let m; (m = re.exec(t));){ const n = (m[1] || m[2] || '').trim(); if (n && !out.includes(n)) out.push(n); }
   return out;
 }
+/* THE PARTIES' NAMES, NEVER ANY OTHER DEFINED TERM (owner, 3 Dec 2026, MK-527 fix 7: the check said "The parties are
+   defined as 'Season Fee'"): of the paper's defined terms, only those that are a party's role word ("Customer",
+   "Service Provider", "Pool Operator") */
+const _clashRoleFold = w => String(w || '').toLowerCase().replace(/\s+/g, ' ').trim();
+function clashPartyNames(text){
+  const roles = CLASH_ROLE_WORDS.map(_clashRoleFold);
+  return clashDefinedNames(text).filter(n => { const f = _clashRoleFold(n); return roles.some(r => f === r || f.endsWith(' ' + r)); });
+}
+/* the two sides of the money, for a paper that defines no party at all: two words for the same side is one party called
+   two names (Customer and Buyer) */
+const CLASH_PAYER_WORDS = ['Customer', 'Buyer', 'Client', 'Purchaser'];
+const CLASH_PAYEE_WORDS = ['Supplier', 'Seller', 'Vendor', 'Service Provider', 'Provider', 'Contractor'];
 /* plain text into sections, for a paper that has no outline of its own: a numbered or capitalised heading line starts one */
 function clashSectionsOfText(text){
   const lines = String(text || '').split(/\n+/), out = [];
@@ -86,7 +98,21 @@ function wordingClashes(sections, opts){
   S.forEach(x => { const m = /\bcourts?\s*\(?\s*(?:or|\/)\s*arbitration\)?|\barbitration\s*\(?\s*(?:or|\/)\s*(?:the\s+)?courts?\)?|\[\s*courts?\s*\/\s*arbitration\s*\]/i.exec(x.text);
     if (m) out.push({ kind: 'dispute', head: x.head, words: m[0], k: x.k }); });
   /* the parties called by names the paper does not define */
-  const defined = o.defined || clashDefinedNames(S.map(x => x.text).join(' '));
+  const defined = o.defined || clashPartyNames(S.map(x => x.text).join(' '));
+  /* NO PARTY DEFINED, STILL TWO NAMES FOR ONE PARTY (MK-527 fix 7: "The Buyer" in a Customer/Supplier contract went
+     unflagged): two words for the same side of the money, each used as "the …", are said */
+  if (!defined.length){
+    /* a party word NAMES a party only capitalised: "the customer service desk", "the client portal" are plain words
+       (Deep Check, 5 Dec 2026) */
+    const asName = w => new RegExp('\\b[Tt]he\\s+' + w + '\\b');
+    const usedOf = list => list.filter(w => S.some(x => asName(w).test(x.text)))
+      .filter((w, i, a) => !a.some(v => v !== w && v.toLowerCase().endsWith(' ' + w.toLowerCase())));
+    for (const side of [CLASH_PAYER_WORDS, CLASH_PAYEE_WORDS]){
+      const u = usedOf(side);
+      if (u.length > 1){ const at = S.find(x => asName(u[1]).test(x.text));
+        out.push({ kind: 'mixed', used: u, k: at ? at.k : undefined }); }
+    }
+  }
   if (defined.length){
     const d = new Set(defined.map(n => n.toLowerCase()));
     const used = [];
@@ -148,6 +174,7 @@ function clashSay(f){
   if (f.kind === 'law') return T('clash_law', { laws: list(f.laws) });
   if (f.kind === 'dispute') return T('clash_dispute', { head: f.head, words: f.words });
   if (f.kind === 'names') return T('clash_names', { defined: list(f.defined), used: list(f.used) });
+  if (f.kind === 'mixed') return T('clash_mixed', { used: list(f.used) });
   if (f.kind === 'company') return T('clash_company', { name: f.name, head: f.head });
   if (f.kind === 'annex') return T('clash_annex', { label: f.label, head: f.head });
   if (f.kind === 'gap') return T('clash_gap', { list: (f.missing || []).join(', ') });
@@ -162,6 +189,6 @@ function wordingClashesOfContract(c){
   if (!String(text || '').trim()) return [];
   return wordingClashes(clashSectionsOfText(text)).filter(f => f.kind !== 'company');
 }
-const CLASH_API = { CLASH_ROLE_WORDS, CLASH_COMPANY_RE, clashDefinedNames, clashSectionsOfText, wordingClashes, clashSay, wordingClashesOfContract };
+const CLASH_API = { CLASH_ROLE_WORDS, CLASH_PAYER_WORDS, CLASH_PAYEE_WORDS, clashPartyNames, CLASH_COMPANY_RE, clashDefinedNames, clashSectionsOfText, wordingClashes, clashSay, wordingClashesOfContract };
 if (typeof module !== 'undefined' && module.exports) module.exports = CLASH_API;
 if (typeof window !== 'undefined') Object.assign(window, CLASH_API);

@@ -254,8 +254,10 @@ async function openTemplateBuilder(tid, vid, opts = {}) {
      contract, then legal can edit clause by clause"; was only for a request, brief 2 Dec 2026 Process B): the sentence
      typed on From nothing was the press that asked; Legal then edits section by section (Apply all, or One by one).
      "I'll write them myself" (walk:false) is the other choice: the sections open empty, nothing drafted */
-  if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.walk !== false && _tb.said && tbSections().length && tbSections().every(tbSectionOwes)) {
-    _tb.scope = 'all'; tbWholeStart(_tb.said);
+  /* the library's approved clauses fill some sections first; the whole draft writes the rest (5 Dec 2026: with five
+     library clauses in, "every section owes" was never true and Write the whole contract drafted nothing) */
+  if (_tb.start && _tb.start.kind === 'scratch' && _tb.start.walk !== false && _tb.said && tbSections().length && tbSections().some(tbSectionOwes)) {
+    _tb.scope = 'all'; tbWholeStart(_tb.said, { first: true });
   }
   /* THE CONFLICT IS ASKED OVER THE SERVER'S OWN WORDING, never before it: the
      reader is being asked whether to put their draft back over what is on the
@@ -297,14 +299,15 @@ function tbAskRestore(d) {
 /* ---- ONE READING OF WHAT A SECTION IS ---- */
 function tbSections(blocks) {
   const out = []; let cur = null;
-  (blocks || (_tb && _tb.blocks) || []).forEach((b, i) => {
+  const bs = blocks || (_tb && _tb.blocks) || [];
+  bs.forEach((b, i) => {
     if (b.blockType === 'heading') { cur = { k: b._k, head: tbRich(b) ? tbBlockText(b).replace(/\s+/g, ' ').trim() : (b.content || ''), headIndex: i, body: [] }; out.push(cur); return; }
     if (cur && (b.blockType === 'fixed_text' || b.blockType === 'field_group')) cur.body.push(i);
   });
   return out;
 }
 const tbSectionAt = k => tbSections().find(s => s.k === k) || null;
-const tbSectionText = (sec, blocks) => { const bs = blocks || (_tb && _tb.blocks) || [];
+const tbSectionText = (sec, blocks) => { const bs = Array.isArray(blocks) ? blocks : (_tb && _tb.blocks) || [];
   return sec ? sec.body.map(i => (bs[i] ? tbBlockText(bs[i]) : '')).join('\n\n').trim() : ''; };
 /* ---- A COPIED HEADING OWES NO WORDING (24 Sep 2026) ----
    A section is still to write where its heading was written HERE and nothing
@@ -317,8 +320,12 @@ const tbSectionText = (sec, blocks) => { const bs = blocks || (_tb && _tb.blocks
    reading, asked by the paper's prompt, the rail's count, its walk, the
    section in hand at open, and the question Publish asks. */
 function tbSectionOwes(sec, blocks) {
+  /* passed straight to .some/.every/.filter the second argument is the INDEX — only a list of blocks is a paper */
+  if (!Array.isArray(blocks)) blocks = undefined;
   if (!sec || tbSectionText(sec, blocks)) return false;
   const bs = blocks || (_tb && _tb.blocks) || [];
+  /* THE PAPER'S TITLE OWES NO WORDING (MK-527 fix 9): an empty heading that stands alone as the title is the title */
+  if (sec.headIndex === tbTitleIndex(bs)) return false;
   return !tbRich(bs[sec.headIndex]);
 }
 
@@ -355,7 +362,20 @@ function tbLibraryFor(head) {
    one answered. */
 const TB_ASK_MAX = 400;
 const TB_PB_KEY = { nda: 'nda', procurement: 'supply' };
-const tbPbKey = category => TB_PB_KEY[category != null ? category : ((_tb && _tb.template && _tb.template.category) || '')] || '_default';
+/* THE PLAYBOOK FOLLOWS THE KIND OF PAPER ITS NAME SAYS (owner, 3 Dec 2026, MK-527 fix 12: "Quality & rejection", a goods
+   clause, was proposed for a services agreement because buying anything read as the goods shelf): the words of the
+   paper's name first — services, lease, NDA, goods — and only where they say none, its category */
+const TB_PB_BY_NAME = [
+  ['nda', /\b(?:nda|non[\s-]?disclosure|confidentiality|sekretess)\b/i],
+  ['lease', /\b(?:lease|tenancy|hyresavtal|hyra)\b/i],
+  ['services', /\b(?:services?|consult\w*|maintenance|clearing|cleaning|transport\w*|logistics|haulage|staffing|support|tjänst\w*|konsult\w*)\b/i],
+  ['supply', /\b(?:supply|goods|products?|materials?|purchase|packaging|leverans|varor)\b/i],
+];
+const tbPbKind = name => { const n = String(name || ''); const hit = n && TB_PB_BY_NAME.find(([, re]) => re.test(n)); return hit ? hit[0] : ''; };
+const tbPbKey = (category, name) => {
+  const nm = name != null ? name : ((_tb && _tb.template && _tb.template.name) || '');
+  return tbPbKind(nm) || TB_PB_KEY[category != null ? category : ((_tb && _tb.template && _tb.template.category) || '')] || '_default';
+};
 
 /* ---- WHAT THE PLAYBOOK ASKS OF THIS TEMPLATE — arithmetic, not a call ----
    Recomputed on every paint. A position with no section is a DOOR; a range a
@@ -680,13 +700,17 @@ function tbOutlineAdd(opts = {}) {
   list.forEach(x => {
     const h = tbAddBlock('heading', x.heading);
     const lib = (x.src || tbSourceOf(x.heading)) === 'lib' ? tbLibraryFor(x.heading) : null;
-    tbAddBlock('field_group', lib ? tbSafeWords(lib.preferred) : '');
+    tbAddBlock('field_group', lib ? tbLibWords(lib.preferred) : '');
     if (h) _tb.intent[h._k] = x.intent || '';
     /* the Notebook source rides with the section for this sitting, as its intent does: ids, labels and the note only */
     if (h && x.nb && x.nb.id) (_tb.nb || (_tb.nb = {}))[h._k] = { id: x.nb.id, name: x.nb.name || '', refs: Array.isArray(x.nb.refs) ? x.nb.refs : [], note: x.nb.note || '' };
   });
   _tb.outline = null;
   _tb.walk = opts.walk !== false;
+  /* A PAPER JAMBO BUILDS WEARS ITS NAME ON TOP (owner, 3 Dec 2026, MK-527 fix 9: it began straight with "Parties and
+     Definitions"): a paper started from nothing gets its title as it gets its sections; "Add the title" in the publish
+     check stays as the backup */
+  if (_tb.start && _tb.start.kind === 'scratch' && !tbHasTitle() && String((_tb.template && _tb.template.name) || '').trim()) tbFixTitle({ quiet: true });
   toast(i18tn('tb_pb_added', list.length, { n: list.length }));
   tbPaint();
   const first = tbSections().find(s => tbSectionOwes(s)) || tbSections()[0];
@@ -972,7 +996,7 @@ function tbCompareFirst(clauseId) {
 function tbAddStandard(category) {
   const lib = tbLibraryFor(category);
   const at = tbProposalSpot();
-  const h = tbAddBlock('heading', category); const w = tbAddBlock('field_group', lib ? tbSafeWords(lib.preferred) : '');
+  const h = tbAddBlock('heading', category); const w = tbAddBlock('field_group', lib ? tbLibWords(lib.preferred) : '');
   if (h && w && at >= 0 && at < _tb.blocks.indexOf(h)) {
     _tb.blocks = _tb.blocks.filter(b => b !== h && b !== w);
     _tb.blocks.splice(at, 0, h, w);
@@ -1112,7 +1136,7 @@ function tbUseLibrary(k) {
   const lib = tbLibraryFor(sec.head); if (!lib) return;
   if (!tbLibraryOffers(sec, lib)) { toast(i18t('tb_pb_lib_same'), 'warn'); return; }
   tbTurn(k, { who: 'ai', text: i18t('tb_pb_rests_lib', { name: lib.name }),
-    card: { src: i18t('tb_pb_src_lib'), tone: 'lib', free: true, text: lib.preferred, before: tbSectionText(sec), rests: tbRestsLine(sec, lib) } });
+    card: { src: i18t('tb_pb_src_lib'), tone: 'lib', free: true, text: tbLibWords(lib.preferred) || lib.preferred, before: tbSectionText(sec), rests: tbRestsLine(sec, lib) } });
   tbPaintRail();
 }
 
@@ -1223,10 +1247,95 @@ function tbWholeAnswersText(w) {
   const lines = (w.qs || []).map((q, i) => { const a = w.ans[i]; if (!a || a.skip) return ''; return `- ${q.question}: ${a.text}`; }).filter(Boolean);
   return lines.length ? '\n\nTheir answers:\n' + lines.join('\n') : '';
 }
-async function tbWholeStart(said) {
+/* A CHANGE THAT NAMES ITS SECTIONS CHANGES ONLY THOSE (owner, 3 Dec 2026, MK-527 fix 5: "Fix Fees and Service Levels, use
+   Customer not Buyer" got "Nothing is left to write"): read off the words, no model — the sections whose heading's
+   words the message all says ("Fees", "Service Levels", or "section 4"), and each word swap it asks ("use Customer not
+   Buyer", "Customer instead of Buyer", "replace Buyer with Customer", "change Buyer to Customer") */
+const TB_SWAP_RES = [
+  /\buse\s+["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?\s*,?\s+(?:not|instead\s+of|rather\s+than)\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?/gi,
+  /\b(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?\s+instead\s+of\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?/gi,
+];
+const TB_SWAP_TO_RES = [
+  /\breplace\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?\s+with\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?/gi,
+  /\bchange\s+(?:the\s+word\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?\s+(?:to|into)\s+(?:the\s+)?["“'‘]?([A-Za-zÅÄÖåäö][\w\-]{0,30})["”'’]?/gi,
+];
+const TB_CHANGE_CUE = /\b(?:fix|change|changes|only|rewrite|redo|update|edit|amend|revise|shorten|tighten|improve|adjust|correct|make|add|remove|delete|replace|use|ändra|fixa|bara|skriv\s+om|uppdatera|justera)\b|\bsection\b|\bclause\b|§/i;
+const TB_NAME_CUE = /^(?:fix|change|only|rewrite|redo|update|edit|amend|revise|shorten|tighten|improve|adjust|correct|section|clause|ändra|fixa|bara|uppdatera|justera|and|och|also|plus)$/;
+const TB_HEAD_SMALL = new Set(['and', 'the', 'of', 'for', 'to', 'in', 'on', 'a', 'an', 'or', 'och', 'av', 'för']);
+const tbReEsc = w => String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const tbStem = w => (w.length > 3 ? w.replace(/s$/, '') : w);
+function tbWholeTargetOf(msg) {
+  const m = String(msg || ''), swaps = [];
+  const secs = tbSections(), heads = new Set(secs.map(s => String(s.head || '').toLowerCase()));
+  const add = (to, from) => { to = String(to || '').trim(); from = String(from || '').trim();
+    if (!to || !from || to.toLowerCase() === from.toLowerCase() || heads.has(from.toLowerCase()) || /^(?:section|clause|it|this|that)$/i.test(from)) return;
+    if (!swaps.some(x => x[0].toLowerCase() === from.toLowerCase())) swaps.push([from, to]); };
+  TB_SWAP_RES.forEach(re => { re.lastIndex = 0; for (let x; (x = re.exec(m));) add(x[1], x[2]); });
+  TB_SWAP_TO_RES.forEach(re => { re.lastIndex = 0; for (let x; (x = re.exec(m));) add(x[2], x[1]); });
+  /* the swap's own words never name a section */
+  const rest = swaps.reduce((t, [f, to]) => t.replace(new RegExp('\\b(?:' + [f, to].map(tbReEsc).join('|') + ')\\b', 'gi'), ' '), m).toLowerCase();
+  /* a heading is named when its words stand together in the message; the longest headings are read first and their
+     words used up, so "Service Levels" never also names "Services" */
+  /* each word with the word before it: a one-word heading is named only where it stands as a name — after a change word,
+     "only", "and", a comma, "section" — never inside another phrase ("the payment terms" is no Term section) */
+  const toks = rest.split(/([^a-z0-9åäöéü]+)/);
+  const said = [], prev = [];
+  let last = '';
+  toks.forEach(x => { if (!x) return; if (/^[^a-z0-9åäöéü]+$/.test(x)) { if (/[,;:&]/.test(x)) last = ','; return; }
+    if (!TB_HEAD_SMALL.has(x)) { said.push(tbStem(x)); prev.push(last); last = x; } else if (TB_NAME_CUE.test(x)) last = x; });
+  const free = p => !p || p === ',' || TB_NAME_CUE.test(p);
+  /* "the whole contract", "all of it", "every section" is the whole paper, whatever heading words it also says */
+  const whole = /\b(?:whole|entire|every\s+section|all\s+(?:of\s+it|sections|the\s+sections)|everything|hela|alla\s+avsnitt|allt)\b/i.test(m);
+  const only = [];
+  secs.forEach(s => { const no = String(tbPaperNo(s) || '').replace(/\.$/, '');
+    if (no && new RegExp('(?:\\bsection|\\bclause|§)\\s*' + tbReEsc(no) + '(?![\\d.])', 'i').test(m)) only.push(s.k); });
+  const title = tbTitleIndex(_tb.blocks || []);
+  /* no change word at all is a description of a paper, never a change to named sections */
+  if (!TB_CHANGE_CUE.test(m)) return { only: only.filter(k => k !== title), swaps };
+  secs.filter(s => s.headIndex !== title).map(s => ({ s, hw: String(s.head || '').toLowerCase().split(/[^a-z0-9åäöéü]+/).filter(w => w && !TB_HEAD_SMALL.has(w) && !/^\d+$/.test(w)).map(tbStem) }))
+    .filter(x => x.hw.length && !whole).sort((p, q) => q.hw.length - p.hw.length)
+    .forEach(({ s, hw }) => { for (let i = 0; i + hw.length <= said.length; i++) {
+      if (hw.every((w, j) => said[i + j] === w) && (hw.length > 1 || free(prev[i]))) { said.splice(i, hw.length, '\u0000'); prev.splice(i, hw.length, ''); if (!only.includes(s.k)) only.push(s.k); return; } } });
+  return { only: secs.filter(s => only.includes(s.k) && s.headIndex !== title).map(s => s.k), swaps };
+}
+/* a word swap made through the whole paper, "the Buyer" → "the Customer", keeping each word's first-letter case; nothing
+   inside a {{marker}} or an HTML tag is touched. Returns how many places changed. */
+function tbWholeSwap(swaps) {
+  let n = 0;
+  (swaps || []).forEach(([from, to]) => {
+    const re = new RegExp('(\\{\\{[^}]*\\}\\}|<[^>]*>)|\\b' + tbReEsc(from) + '\\b', 'gi');
+    const idx = (_tb.blocks || []).map((b, i) => (b && ['heading', 'fixed_text', 'field_group'].includes(b.blockType) ? i : -1)).filter(i => i >= 0);
+    n += tbReplaceWords(idx, b => { let k = 0;
+      const content = String(b.content || '').replace(re, (mm, keep) => { if (keep) return mm; k++;
+        return mm === mm.toUpperCase() && mm.length > 1 ? to.toUpperCase() : /^[A-ZÅÄÖ]/.test(mm) ? to.charAt(0).toUpperCase() + to.slice(1) : to.charAt(0).toLowerCase() + to.slice(1); });
+      return { content, n: k }; });
+  });
+  if (n) tbTouch();
+  return n;
+}
+async function tbWholeStart(said, o = {}) {
   said = String(said || '').trim().slice(0, TB_ASK_MAX);
   if (!said) { toast(i18t('tb_pb_say_first'), 'err'); return; }
   const box = document.getElementById('tb-ask'); if (box) box.value = ''; _tb.ask._all = '';
+  /* NAMED SECTIONS AND WORD SWAPS ARE DONE AS ASKED, NOTHING ELSE TOUCHED, NO "keep or rewrite all" asked (fix 5) */
+  /* the sentence that made the paper is a description, never a change: the first draft writes every section (Deep Check) */
+  const aim = o.first ? { only: [], swaps: [] } : tbWholeTargetOf(said);
+  if (aim.only.length || aim.swaps.length) {
+    if (aim.swaps.length) {
+      /* a swap through the whole paper carries its Undo (Deep Check, 5 Dec 2026: Undo over asking) — put back through the
+         same one writer, only while each block still reads what the swap left */
+      const was = new Map((_tb.blocks || []).map(b => [b, String((b && b.content) || '')]));
+      const swapped = tbWholeSwap(aim.swaps); tbPaintPaper();
+      const left = new Map((_tb.blocks || []).map(b => [b, String((b && b.content) || '')]));
+      const undo = () => { const idx = (_tb.blocks || []).map((b, i) => (was.has(b) && left.get(b) === String(b.content || '') && was.get(b) !== left.get(b) ? i : -1)).filter(i => i >= 0);
+        if (tbReplaceWords(idx, b => ({ content: was.get(b), n: 1 }))) { tbTouch(); tbPaintPaper(); tbPaintRail(); } };
+      toast(i18tn('tb_w_swapped', swapped, { n: swapped, list: aim.swaps.map(([f, t]) => `${f} → ${t}`).join(', ') }), swapped ? 'ok' : 'warn',
+        swapped ? { action: { label: i18t('act_undo'), onClick: undo } } : undefined); }
+    if (!aim.only.length) { tbPaintRail(); return; }
+    if (!(typeof copilotAvailable === 'function' && copilotAvailable())) { _tb.whole = { said, phase: 'nokey', qs: [], ans: [], items: [] }; tbPaintRail(); return; }
+    _tb.whole = { said, phase: 'loading', qs: [], ans: [], at: 0, items: [] };
+    return tbWholeWrite({ only: aim.only });
+  }
   const me = _tb;
   /* asked again once his drafts wait: the change goes to the whole draft, with the answers already given */
   if (_tb.whole && _tb.whole.phase === 'ready' && _tb.whole.items.some(x => x.st === 'done' && tbWholePending(x.k))) {
@@ -1253,14 +1362,20 @@ async function tbWholeStart(said) {
   if (!_tb.whole.qs.length) return tbWholeWrite();
   _tb.whole.phase = 'asking'; tbPaintRail();
 }
+/* ONLY WHAT THE PERSON PRESSES IS AN ANSWER (owner, 3 Dec 2026, MK-527 fix 10: question 3 was answered "No specific
+   remedy" unchosen): pressing an answer CHOOSES it and stays on the question; Next moves on only once one is chosen or
+   typed, and is grey until then (never "the usual" put in by itself); Skip is its own press. A press in the first
+   moments after the question is drawn is let go — the panel may still be settling under the hand (TB_WQ_SETTLE_MS) */
+const TB_WQ_SETTLE_MS = 350;
 function tbWholeAnswer(o) {
   const w = _tb && _tb.whole; if (!w || w.phase !== 'asking') return;
   const q = w.qs[w.at]; if (!q) return;
   if (o.back) { w.at = Math.max(0, w.at - 1); tbPaintRail(); return; }
+  if (!o.back && w.drawnAt && Date.now() - w.drawnAt < TB_WQ_SETTLE_MS) return;
+  if (o.opt != null) { if (!q.options[o.opt]) return; w.ans[w.at] = { opt: o.opt, text: q.options[o.opt] }; tbPaintRail({ keep: true }); return; }
   if (o.skip) w.ans[w.at] = { skip: true };
-  else if (o.opt != null) w.ans[w.at] = { opt: o.opt, text: q.options[o.opt] };
   else if (o.text) w.ans[w.at] = { text: String(o.text).trim().slice(0, 200) };
-  else if (o.next) { if (!w.ans[w.at]) w.ans[w.at] = q.usual >= 0 ? { opt: q.usual, text: q.options[q.usual] } : { skip: true }; }
+  else if (o.next) { if (!w.ans[w.at] || w.ans[w.at].skip) return; }
   else return;
   w.at++;
   if (w.at >= w.qs.length) { tbWholeWrite(); return; }
@@ -1274,12 +1389,14 @@ async function tbWholeWrite(o = {}) {
   const keep = w.qs.findIndex(q => q.own === 'keep');
   const rewrite = keep >= 0 && w.ans[keep] && w.ans[keep].opt === 1;
   let targets;
-  if (o.again) {
+  if (o.only) targets = tbSections().filter(s => o.only.includes(s.k));
+  else if (o.again) {
     targets = w.items.filter(x => x.st === 'done' && tbWholePending(x.k)).map(x => tbSectionAt(x.k)).filter(Boolean);
     targets.forEach(s => { const p = tbWholePending(s.k); if (p) p.a.discarded = true; });
-  } else targets = tbSections().filter(s => rewrite ? !tbRich(_tb.blocks[s.headIndex]) : tbSectionOwes(s));
+  } else { const ti = tbTitleIndex(_tb.blocks); targets = tbSections().filter(s => s.headIndex !== ti && (rewrite ? !tbRich(_tb.blocks[s.headIndex]) : tbSectionOwes(s))); }
   if (!targets.length) { w.phase = 'none'; tbPaintRail(); return; }
   const kept = o.again ? w.kept : tbSections().length - targets.length;
+  const only = !!o.only;
   w.kept = kept;
   w.items = targets.map(s => ({ k: s.k, st: 'wait' })); w.phase = 'writing'; w.stop = false; w.why = '';
   /* the person's own words first, the facts last: a cut at the cap never takes their answers or their change */
@@ -1295,7 +1412,10 @@ async function tbWholeWrite(o = {}) {
     const std = tbStandardFor(sec.head);
     try {
       const nbOf = _tb.nb && _tb.nb[sec.k], nbx = nbOf ? { notebook: { id: nbOf.id, refs: nbOf.refs, note: nbOf.note } } : {};
-      const d = await api('ai/section', 'POST', { sentence, heading: sec.head || i18t('tb_untitled'), intent: (_tb.intent && _tb.intent[sec.k]) || '', ...nbx,
+      /* a section named for a change is changed FROM ITS OWN WORDS (fix 5): what it reads now goes with the ask */
+      const now = only ? tbSectionText(sec).slice(0, 900) : '';
+      const ask = only ? (`Change ONLY this section, as asked: ${w.said}\n\nIt reads now:\n“${now}”\nKeep everything the ask does not touch.` + tbPartyNamesSay() + tbFactsSay()).slice(0, 2000) : sentence;
+      const d = await api('ai/section', 'POST', { sentence: ask, heading: sec.head || i18t('tb_untitled'), intent: (_tb.intent && _tb.intent[sec.k]) || '', ...nbx,
         standards: std ? [{ category: sec.head || '', rule: std }] : [] }, { quiet: true });
       if (_tb !== me || _tb.whole !== w) return;
       _tb.reads++;
@@ -1330,7 +1450,20 @@ function tbWholeStop() { const w = _tb && _tb.whole; if (w && w.phase === 'writi
 async function tbWholeApplyAll() {
   const w = _tb && _tb.whole; if (!w) return;
   for (const it of w.items) { const p = tbWholePending(it.k); if (p) await tbAccept(it.k, p.i); }
+  tbFactsFields();
   tbPaintRail(); tbPaintPaper();
+}
+/* EVERY FACT HAS A FIELD (owner, 3 Dec 2026, MK-527 fix 4): a fact checked in the pop-up that no field of this template
+   answers gets one — empty here (the template is reused), filled from the facts when a contract is drafted from it
+   (factsPrefillFor at Draft a contract from it). Never dropped; a field the wording does not place is asked on the
+   fill form (the server's publish says so as a note). Returns how many were made. */
+function tbFactsFields() {
+  if (!_tb || !_tb.facts || typeof factsMissingFields !== 'function') return 0;
+  const miss = factsMissingFields((_tb.fields || []).map(f => ({ key: f.fieldKey, label: f.label, type: f.fieldType })), _tb.facts);
+  miss.forEach(m => _tb.fields.push({ fieldKey: tbFieldKeyOf(m.key), label: m.label, section: '', fieldType: m.type, control: 'free', options: [],
+    required: false, defaultValue: '', helpText: '', detectionConfidence: 'manual', humanReviewed: true }));
+  if (miss.length) tbTouch();
+  return miss.length;
 }
 function tbWholeDiscardAll() {
   const w = _tb && _tb.whole; if (!w) return;
@@ -1361,13 +1494,15 @@ function tbWholeLaneHtml() {
   const done = w.qs.map((q, i) => { const a = w.ans[i]; return i < w.at && a ? `<div class="tb-w-ans"><span class="ok">✓</span><span>${E(q.question)}</span><b>${E(a.skip ? i18t('tb_w_skipped') : a.text)}</b></div>` : ''; }).join('');
   if (w.phase === 'asking') {
     const q = w.qs[w.at], a = w.ans[w.at];
+    /* the moment a NEW question is drawn (TB_WQ_SETTLE_MS lets a press that lands while it settles go) */
+    if (w.drawnFor !== w.at) { w.drawnFor = w.at; w.drawnAt = Date.now(); }
     const dots = w.qs.map((x, i) => `<i class="${i < w.at ? 'd' : i === w.at ? 'n' : ''}"></i>`).join('');
-    return `<div class="tb-w">${said}${done}<div class="tb-wq" data-tb-wq="${w.at}">
+    return `<div class="tb-w">${said}${done}<div class="tb-wq" data-tb-wq="${w.at}" data-tb-wq-since="${w.drawnAt || 0}">
       <div class="tb-wq-h"><span>${E(i18t('tb_w_before'))}</span><span class="dots" aria-hidden="true">${dots}</span><span>${E(i18t('tb_w_q_of', { k: w.at + 1, n: w.qs.length }))}</span></div>
       <p class="tb-wq-q">${E(q.question)}</p>
       ${q.options.map((o, i) => `<button type="button" class="tb-wq-o${a && a.opt === i ? ' is-on' : ''}" data-tb-wopt="${i}"><span class="k">${i + 1}</span><span class="t">${E(o)}</span>${q.usual === i ? `<span class="s">${E(i18t('tb_w_usual'))}</span>` : ''}</button>`).join('')}
       <div class="tb-wq-o is-other"><span class="k">${q.options.length + 1}</span><input type="text" id="tb-wother" maxlength="200" placeholder="${E(i18t('tb_w_other'))}" aria-label="${E(i18t('tb_w_other'))}" value="${a && a.opt == null && !a.skip ? E(a.text || '') : ''}"></div>
-      <div class="tb-wq-f">${w.at > 0 ? `<button type="button" class="tb-w-link" data-tb-wback>‹ ${E(i18t('tb_w_back'))}</button>` : ''}<button type="button" class="tb-w-link" data-tb-wskip>${E(i18t('tb_w_skip'))}</button><span class="sp"></span><button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-tb-wnext>${E(i18t('tb_w_next'))}</button></div>
+      <div class="tb-wq-f">${w.at > 0 ? `<button type="button" class="tb-w-link" data-tb-wback>‹ ${E(i18t('tb_w_back'))}</button>` : ''}<button type="button" class="tb-w-link" data-tb-wskip>${E(i18t('tb_w_skip'))}</button><span class="sp"></span><button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-tb-wnext${a && !a.skip && (a.opt != null || a.text) ? '' : ` disabled aria-disabled="true" title="${E(i18t('tb_w_pick_first'))}"`}>${E(i18t('tb_w_next'))}</button></div>
     </div></div>`;
   }
   const n = w.items.length, drafted = w.items.filter(x => x.st === 'done').length;
@@ -1415,6 +1550,28 @@ function tbWholeLaneHtml() {
    section arrive through tbAddBlock with no press, so they ask it here, and a
    note is left out — the section arrives empty, never written with a remark */
 function tbSafeWords(t){ return tbCardWording({ text: t }) ? t : ''; }
+/* A LIBRARY CLAUSE TAKES THIS PAPER'S PARTY NAMES (owner, 3 Dec 2026, MK-527 fix 7: the library Fees clause said "The
+   Buyer" in a Customer/Supplier contract): every way a library clause comes in (the outline, Add a standard, the
+   section's library card) swaps the other side words — Buyer, Client, Purchaser for the paying party's name; Seller,
+   Vendor, Provider for the paid party's — keeping "the"/"The"; a paper with no such pair keeps the words */
+const TB_CUR_CODES_RE = /\b(?:SEK|EUR|USD|GBP|NOK|DKK|KES|TZS|UGX|RWF|ZAR|CHF|JPY|CNY|INR|AUD|CAD|ISK|PLN)\b/g;
+function tbLibWords(t) {
+  const w = tbSafeWords(t); if (!w) return '';
+  const roles = typeof tbRoleWords === 'function' ? tbRoleWords() : [];
+  const PAYER = window.TPL_PAYER_RE || /\b(customer|buyer|client|purchaser)\b/i, PAYEE = window.TPL_PAYEE_RE || /\b(supplier|seller|vendor|provider)\b/i;
+  const payer = roles.find(r => PAYER.test(r) && !PAYEE.test(r)), payee = roles.find(r => PAYEE.test(r) && !PAYER.test(r));
+  let out = w;
+  const swap = (list, to) => { if (!to) return; list.filter(x => x.toLowerCase() !== to.toLowerCase() && !to.toLowerCase().endsWith(' ' + x.toLowerCase()))
+    .forEach(x => { out = out.replace(new RegExp('\\b(the|The|THE)\\s+' + x + '\\b', 'g'), (m, the) => the + ' ' + to); }); };
+  swap(window.CLASH_PAYER_WORDS || ['Customer', 'Buyer', 'Client', 'Purchaser'], payer);
+  swap(window.CLASH_PAYEE_WORDS || ['Supplier', 'Seller', 'Vendor', 'Service Provider', 'Provider', 'Contractor'], payee);
+  /* THE LIBRARY'S CURRENCY IS THIS DEAL'S (5 Dec 2026, MK-527 fix 2 seen on the real page: an approved Fees clause said
+     "in KES" on a SEK 600,000 snow contract): a currency the facts name replaces any other code in the borrowed words */
+  const fv = _tb && _tb.facts && ((_tb.facts.F && _tb.facts.F.value) || _tb.facts.value);
+  const cur = String((fv && fv.cur) || '').toUpperCase();
+  if (/^[A-Z]{3}$/.test(cur)) out = out.replace(TB_CUR_CODES_RE, m => (m === cur ? m : cur));
+  return out;
+}
 /* A SAVED TEMPLATE IS LOOKED OVER ON OPEN, NEVER CHANGED: any section whose
    wording reads like a note about the drafting is said on its own thread, in
    amber, for a person to look at */
@@ -1452,7 +1609,8 @@ async function tbAccept(k, idx) {
   }
   a.snap = tbBlocksSnap();
   const bi = tbWordingBlock(sec);
-  _tb.blocks[bi].content = a.text;
+  /* every [bracketed] gap in Jambo's wording is a field from the press on (MK-527 fix 3); tbMarkersAdopt below makes them */
+  _tb.blocks[bi].content = tbGapsToMarkers(a.text).text;
   /* Copilot's wording is plain text, so the block is plain from here on: the
      card showed the section's whole text against it before the press. */
   delete _tb.blocks[bi].format;
@@ -1547,7 +1705,9 @@ function tbReplaceWords(indices, find, repl, asText) {
   for (const bi of indices || []) {
     const b = _tb.blocks[bi]; if (!b || !find) continue;
     const put = asText && tbRich(b) ? tbEscText(repl) : repl;
-    const r = typeof tplFormBlockReplace === 'function' ? tplFormBlockReplace(b, find, put)
+    /* a READING of the words may stand for the literal find (MK-527 fixes 3 and 5: a [gap] made a field, a party word
+       swapped through the paper) — it returns { content, n }, and this is still the one statement that writes */
+    const r = typeof find === 'function' ? find(b) : typeof tplFormBlockReplace === 'function' ? tplFormBlockReplace(b, find, put)
       : { content: String(b.content || '').split(String(find)).join(put), n: String(b.content || '').split(String(find)).length - 1 };
     if (!r.n) continue;
     _tb.blocks[bi].content = r.content;
@@ -1574,7 +1734,9 @@ const tbFieldKeyOf = k => TB_FIELD_KEY_RE.test(String(k || '')) ? String(k)
 function tbMarkerField(key) {
   const p = (_tb.proposed || []).find(q => q && q.key === key) || (_tb.proposed || []).find(q => q && tbFieldKeyOf(q.key) === key);
   const type = p ? p.type : TB_KEY_DATE.test(key) ? 'date' : TB_KEY_NUM.test(key) ? 'number' : 'short_text';
-  return { fieldKey: key, label: (p && p.label) || tbMarkerWords(key), section: '', fieldType: type,
+  /* a field made from a [bracketed] gap keeps the gap's own words as its label (MK-527 fix 3) */
+  const said = _tb.gapLabels && _tb.gapLabels[key];
+  return { fieldKey: key, label: (p && p.label) || (said ? said.charAt(0).toUpperCase() + said.slice(1) : '') || tbMarkerWords(key), section: '', fieldType: type,
     control: p && p.opts && p.opts.length ? 'guided' : 'free', options: (p && p.opts) || [], required: !!(p && p.required),
     defaultValue: '', helpText: '', detectionConfidence: 'manual', humanReviewed: true };
 }
@@ -1584,6 +1746,41 @@ function tbMarkersUnfielded() {
   const have = new Set((_tb.fields || []).map(f => f.fieldKey)), out = [];
   (_tb.blocks || []).forEach(b => { String((b && b.content) || '').replace(TB_MARK_RE, (m, k) => { if (!have.has(k) && !out.includes(k)) out.push(k); return m; }); });
   return out;
+}
+/* EVERY [BRACKETED] GAP BECOMES A FIELD (owner, 3 Dec 2026, MK-527 fix 3): the gap turns into its {{marker}} — the key
+   from its words (bracketKeyOf, js/scratch.js, the reading the server's publish check shares), a word-less [●] a
+   numbered blank — and tbMarkersAdopt then makes the field, labelled with the gap's words. Returns the new text and
+   how many gaps it turned. */
+function tbGapsToMarkers(text) {
+  if (!_tb || typeof bracketGapsOf !== 'function') return { text: String(text || ''), n: 0 };
+  const t = String(text == null ? '' : text), gaps = bracketGapsOf(t);
+  if (!gaps.length) return { text: t, n: 0 };
+  _tb.gapLabels = _tb.gapLabels || {};
+  const taken = new Set((_tb.fields || []).map(f => f.fieldKey));
+  (_tb.blocks || []).forEach(b => String((b && b.content) || '').replace(TB_MARK_RE, (m, k) => { taken.add(k); return m; }));
+  let out = '', from = 0, n = 0;
+  gaps.forEach(g => {
+    let key;
+    /* "[X] days", "[N] sites": a one-letter stand-in is its own number each time, never one shared field */
+    if (g.bare || /^[a-z]$/i.test(g.words)){ let i = 1; while (taken.has('blank_' + i)) i++; key = 'blank_' + i; taken.add(key); }
+    else { key = tbFieldKeyOf(typeof bracketKeyOf === 'function' ? bracketKeyOf(g.words) : g.words); _tb.gapLabels[key] = _tb.gapLabels[key] || g.words; }
+    out += t.slice(from, g.at) + '{{' + key + '}}'; from = g.at + g.raw.length; n++;
+  });
+  return { text: out + t.slice(from), n };
+}
+/* every block of the paper at once (the publish check's fix, and a paper copied in with brackets) */
+function tbGapsAllToFields() {
+  if (!_tb) return 0;
+  let n = 0;
+  const idx = (_tb.blocks || []).map((b, i) => (b && ['heading', 'fixed_text', 'field_group'].includes(b.blockType) ? i : -1)).filter(i => i >= 0);
+  n = tbReplaceWords(idx, b => { const r = tbGapsToMarkers(b.content); return { content: r.text, n: r.n }; });
+  if (n){ tbMarkersAdopt(); tbTouch(); }
+  return n;
+}
+/* the plain [bracketed] gaps still on the paper (the publish check counts them, and refuses while any is left) */
+function tbPlainGaps() {
+  if (!_tb || typeof bracketGapsOf !== 'function') return 0;
+  return (_tb.blocks || []).reduce((n, b) => n + (b && ['heading', 'fixed_text', 'field_group'].includes(b.blockType) ? bracketGapsOf(b.content).length : 0), 0);
 }
 /* a field for each of them; the proposal it answers is put away. Returns how many were made. */
 function tbMarkersAdopt() {
@@ -2237,7 +2434,8 @@ function tbPaperHtml() {
      here so the paper and the published contract cannot disagree. */
   const richDoc = _tb.blocks.some(tbRich);
   const ownNos = richDoc && typeof tplFormNumbersOff === 'function' ? tplFormNumbersOff(_tb.blocks) : false;
-  let titled = richDoc;
+  /* a paper that carries its own title heading (MK-527 fix 9) is not given the name a second time above it */
+  let titled = richDoc || tbHasTitle();
   const closeSigs = () => { if (sigs) { html += '</div>'; sigs = false; } };
   const title = () => { if (!titled) { html += `<h2 class="tb-title">${esc(t.name)}</h2>`; titled = true; } };
   _tb.blocks.forEach((b, i) => {
@@ -3008,13 +3206,28 @@ function tbMetaOpen(focus) {
    any other party word in the wording is a check before publishing (clashcheck.js, kind names) */
 function tbDefinedNames() {
   const text = (_tb && _tb.blocks || []).map(b => String((b && b.content) || '')).join('\n');
-  return (typeof clashDefinedNames === 'function') ? clashDefinedNames(text) : [];
+  /* the PARTIES' names only, never another defined term ("Season Fee"; MK-527 fix 7) */
+  return (typeof clashPartyNames === 'function') ? clashPartyNames(text) : (typeof clashDefinedNames === 'function') ? clashDefinedNames(text) : [];
+}
+/* THE ROLE WORDS FOR A PAPER THAT DEFINES NONE YET (owner, 3 Dec 2026, MK-527 fix 2: "the Pool Operator" from another
+   contract leaked into the snow Fees clause): the pair the kind of paper uses — a lease Landlord and Tenant, a licence
+   Licensor and Licensee, everything else Customer (who pays) and Supplier (who is paid) — never a word from elsewhere */
+function tbRoleWords() {
+  const d = tbDefinedNames(); if (d.length >= 2) return d;
+  const name = String((_tb && _tb.template && _tb.template.name) || (_tb && _tb.facts && _tb.facts.F && _tb.facts.F.title) || '');
+  if (/\b(?:lease|tenancy|hyresavtal)\b/i.test(name)) return ['Landlord', 'Tenant'];
+  if (/\b(?:licen[cs]e|licensing)\b/i.test(name)) return ['Licensor', 'Licensee'];
+  if (/\b(?:employment|anställning)\b/i.test(name)) return ['Employer', 'Employee'];
+  if (/\b(?:nda|non-disclosure|confidentiality|sekretess)\b/i.test(name)) return [];
+  return ['Customer', 'Supplier'];
 }
 /* the facts checked in the pop-up, said to the writer ('' when this sitting has none) */
 function tbFactsSay() { return (_tb && _tb.facts && typeof factsSentence === 'function') ? factsSentence(_tb.facts) : ''; }
 function tbPartyNamesSay() {
-  const d = tbDefinedNames(); if (!d.length) return '';
-  return `\n\nCall the parties only by the names this template defines: ${d.map(n => '"' + n + '"').join(', ')}. Never use any other word for them (such as Supplier, buyer or seller) unless it is one of these.`;
+  const d = tbDefinedNames();
+  if (d.length) return `\n\nCall the parties only by the names this template defines: ${d.map(n => '"' + n + '"').join(', ')}. Never use any other word for them (such as Supplier, buyer or seller) unless it is one of these.`;
+  const r = tbRoleWords(); if (r.length < 2) return '';
+  return `\n\nCall the parties only "the ${r[0]}" and "the ${r[1]}"${r[0] === 'Customer' ? ' (the Customer pays, the Supplier is paid)' : ''}. Never use any other word for them (no Buyer, Seller, Operator or any name from another contract).`;
 }
 /* the wording checks over this template's sections (one reader with the Send screen's: wordingClashes) */
 function tbClashes() {
@@ -3022,7 +3235,11 @@ function tbClashes() {
   const ours = [];
   try { if (window.ORG_BRANDING && ORG_BRANDING.companyName) ours.push(ORG_BRANDING.companyName); } catch (_) { /* none */ }
   try { if (typeof window.FIRST_PARTY === 'string') ours.push(window.FIRST_PARTY); } catch (_) { /* none */ }
-  return wordingClashes(tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k })), { template: true, ours, currency: (typeof jxCurrency === 'function' ? jxCurrency() : '') });
+  /* the deal's own currency where the facts name one (a SEK snow contract is not "in SEK, but your company works in
+     KES"), else the company's */
+  const fv = _tb.facts && ((_tb.facts.F && _tb.facts.F.value) || _tb.facts.value);
+  const dealCur = fv && /^[A-Z]{3}$/i.test(String(fv.cur || '')) ? String(fv.cur).toUpperCase() : '';
+  return wordingClashes(tbSections().map(x => ({ head: x.head, text: tbSectionText(x), k: x.k })), { template: true, ours, currency: dealCur || (typeof jxCurrency === 'function' ? jxCurrency() : '') });
 }
 /* A COMPANY'S NAME BECOMES THE COUNTERPARTY'S BLANK (#13): every place it stands, through the one blank rule */
 function tbCompanyToBlank(name) {
@@ -3090,6 +3307,10 @@ function tbOpenItems() {
   if (!_tb.blocks.some(b => b.blockType === 'signature_block') && !_tb.fields.some(f => f.fieldType === 'signature_name_title'))
     out.unshift({ kind: 'sig', tone: 'red', blocks: true });
   if (!tbHasTitle()) out.unshift({ kind: 'title', tone: 'amb' });
+  /* A [BRACKETED] GAP LEFT AS TEXT BLOCKS PUBLISHING (owner, 3 Dec 2026, MK-527 fix 3): counted, with Make them fields
+     in its row; the server's publish refuses it too */
+  const gaps = tbPlainGaps();
+  if (gaps) out.unshift({ kind: 'gaps', tone: 'red', blocks: true, n: gaps });
   /* TWO PLACES TO SIGN (brief 2 Dec 2026, bug 16: the Warehousing template had two signature blocks): said, Show goes to
      the second */
   const sigs = _tb.blocks.map((b, i) => b.blockType === 'signature_block' ? i : -1).filter(i => i >= 0);
@@ -3102,24 +3323,35 @@ function tbOpenItems() {
 /* the paper's title is its first heading (templateFormDocHtml prints it as the h1): a title only when it reads as one —
    the template's own name, or the words an agreement is called by — never a clause heading such as "Parties" */
 const TB_TITLE_RE = /\b(agreement|contract|terms|memorandum|deed|lease|licen[cs]e|addendum|amendment|order|policy|undertaking|letter|avtal|kontrakt|villkor|överenskommelse)\b/i;
-function tbHasTitle() {
-  const first = (_tb.blocks || []).find(b => b.blockType !== 'branding'); if (!first || first.blockType !== 'heading') return false;
+/* the paper HAS a title when its first heading reads as one (as before); it is taken out of the sections only where
+   tbTitleIndex says it stands alone as the title */
+function tbHasTitle() { return tbTitleIndex(_tb.blocks || [], { alone: true }) >= 0; }
+/* where the title stands: the first block (after the branding) when it is a heading that reads as a title, carries no
+   clause number, and is not the paper's only heading (a one-heading paper's heading is its one section; an opening
+   paragraph under the title — "This agreement is made between…" — is the title's preamble) — -1 where it has none */
+function tbTitleIndex(bs, o) {
+  const L = bs || [], i = L.findIndex(b => b && b.blockType !== 'branding');
+  const first = L[i]; if (!first || first.blockType !== 'heading') return -1;
+  const rest = L.slice(i + 1).filter(b => b && b.blockType !== 'branding');
+  if (!(o && o.alone) && rest.length && !rest.some(b => b.blockType === 'heading') && rest[0].blockType !== 'signature_block') return -1;
   const t = String(tbRich(first) ? tbRichInner(first.content) : first.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  const name = String((_tb.template && _tb.template.name) || '').trim().toLowerCase();
-  return !!t && (TB_TITLE_RE.test(t) || (name && t.toLowerCase() === name));
+  if (/^(?:§\s*)?\d+(?:\.\d+)*\.?\s/.test(t)) return -1;
+  const name = String((_tb && _tb.template && _tb.template.name) || '').trim().toLowerCase();
+  return t && (TB_TITLE_RE.test(t) || (name && t.toLowerCase() === name)) ? i : -1;
 }
 /* the two fixes: the title goes on top (the template's name), the signature block at the end */
-function tbFixTitle() {
+function tbFixTitle(o = {}) {
   const name = String((_tb.template && _tb.template.name) || '').trim() || i18t('tb_untitled');
   const b = { blockType: 'heading', content: name, _k: ++_tb.seq };
   const at = _tb.blocks.findIndex(x => x.blockType !== 'branding');
   _tb.blocks.splice(at < 0 ? _tb.blocks.length : at, 0, b);
-  tbTouch(); tbPaint();
+  tbTouch(); if (!o.quiet) tbPaint();
 }
 function tbFixSig() { tbAddBlock('signature_block'); tbPaint(); }
 const TB_PQ_NAMED = 3;   /* missing clauses named in the row before "…" — the rest are on the Playbook tab */
 function tbOpenItemLine(it) {
   if (it.kind === 'sig') return i18t('tb_pq_sig');
+  if (it.kind === 'gaps') return i18tn('tb_pq_gaps', it.n, { n: it.n });
   if (it.kind === 'title') return i18t('tb_pq_title_missing');
   if (it.kind === 'sig2') return i18t('tb_pq_sig2', { n: it.n });
   if (it.kind === 'stream') return i18t('tb_pq_stream');
@@ -3141,7 +3373,7 @@ function tbPubLines(items) {
   const h = tbHeadFacts(), secs = tbSections(), cov = tbCoverage();
   const line = (tone, words, act) => `<div class="tb-del-l"><i style="background:var(--st-${tone}-dot)"></i><span>${esc(words)}</span>${act || ''}</div>`;
   const out = items.map((it, i) => line(it.tone === 'gry' ? 'gray' : it.tone === 'red' ? 'ruby' : 'amber', tbOpenItemLine(it),
-    `<span class="sp"></span><button type="button" class="ui-link tb-pq-go" data-tb-pq="${i}">${esc(tbNamesFixWords(it) ? i18t('tb_pq_use_names', tbNamesFixWords(it)) : i18t(it.kind === 'sig' ? 'tb_pq_add_sig' : it.kind === 'title' ? 'tb_pq_add_title' : it.kind === 'stream' ? 'tb_pq_choose' : (it.kind === 'clash' && it.f.kind === 'company') ? 'tb_pq_blank_it' : 'tb_pq_show'))}</button>`));
+    `<span class="sp"></span><button type="button" class="ui-link tb-pq-go" data-tb-pq="${i}">${esc(tbNamesFixWords(it) ? i18t('tb_pq_use_names', tbNamesFixWords(it)) : i18t(it.kind === 'sig' ? 'tb_pq_add_sig' : it.kind === 'gaps' ? 'tb_pq_make_fields' : it.kind === 'title' ? 'tb_pq_add_title' : it.kind === 'stream' ? 'tb_pq_choose' : (it.kind === 'clash' && it.f.kind === 'company') ? 'tb_pq_blank_it' : 'tb_pq_show'))}</button>`));
   const has = k => items.some(it => it.kind === k);
   if (!has('stream') && h.streamName) out.push(line('green', i18t('tb_pq_ok_stream', { name: h.streamName })));
   if (!has('empty') && secs.length) out.push(line('green', i18t('tb_pq_ok_written')));
@@ -3167,7 +3399,7 @@ function tbPubOpts(step, st) {
     sub: st.items.length ? i18tn('tb_pq_lead', st.items.length, { n: st.items.length }) : i18t('tb_pq_lead_none'),
     /* a check that BLOCKS (no signature block) leaves Publish anyway grey with its reason (bug 14, "Block it") */
     html: tbPubRefusedHtml(st.refused) + tbPubLines(st.items), primary: { label: st.items.length ? i18t('tb_pq_go') : i18t('of_next'),
-      attr: st.items.some(x => x.blocks) ? `id="tb-pq-go" disabled aria-disabled="true" title="${esc(i18t('tb_pq_sig_blocks'))}"` : 'id="tb-pq-go"' },
+      attr: st.items.some(x => x.blocks) ? `id="tb-pq-go" disabled aria-disabled="true" title="${esc(i18t(st.items.find(x => x.blocks).kind === 'gaps' ? 'tb_pq_gaps_blocks' : 'tb_pq_sig_blocks'))}"` : 'id="tb-pq-go"' },
     cancelAttr: 'id="tb-pq-keep"', cancelLabel: i18t('tb_pq_keep') };
   if (step === 2) {
     const has = !!(st.org && st.org.designId), v = _tb.versionNumber;
@@ -3710,6 +3942,13 @@ function tbWire() {
 
   /* ---- THE RAIL ---- */
   const rail = document.getElementById('tb-railslot');
+  /* an answer typed in "Other" lights Next; emptied, Next is grey again unless an answer was pressed (MK-527 fix 10) */
+  rail?.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'tb-wother') return;
+    const w = _tb && _tb.whole, a = w && w.ans && w.ans[w.at], nx = rail.querySelector('[data-tb-wnext]'); if (!nx) return;
+    const on = !!e.target.value.trim() || !!(a && !a.skip && a.opt != null);
+    nx.disabled = !on; if (on) { nx.removeAttribute('aria-disabled'); nx.removeAttribute('title'); } else { nx.setAttribute('aria-disabled', 'true'); nx.title = i18t('tb_w_pick_first'); }
+  });
   rail?.addEventListener('click', async e => {
     const el = e.target; const hit = sel => (el.closest ? el.closest(sel) : null);
     let b;
@@ -4083,12 +4322,16 @@ async function tbAutoSave() {
 function tbPublish() {
   /* THE QUESTION COMES BEFORE THE SAVE (24 Sep 2026): "Keep writing" leaves the draft exactly as it was. One pop-up
      for the whole publish (23 Nov 2026): it opens on Check, which says what is open and what is fine. */
+  tbFactsFields();   /* every fact checked has its field before the check reads the paper (MK-527 fix 4) */
   const open = tbOpenItems();
   /* nothing open, no question about it: the one pop-up opens on its second step, How it looks (Back shows the check) */
   if (!open.length) { if (_tb) _tb._pub = { items: [], name: tbHeadFacts().name, note: '' }; return tbPublishGo(); }
   tbPublishAsk(open);
 }
 async function tbPublishGo() {
+  /* a check that BLOCKS is asked again here, whichever press reached it (MK-527 fix 3: a plain [gap]; no signature block) */
+  const stop = tbOpenItems().filter(x => x.blocks);
+  if (stop.length) { tbPublishAsk(tbOpenItems()); return; }
   /* no marker HaTi put in the wording stops a publish: each has its field before the save */
   tbMarkersAdopt();
   if (!await tbSave(true)) return;
@@ -4126,7 +4369,7 @@ function tbPubWire(step, x = {}) {
       e.preventDefault();
       const it = st.items[Number(b.getAttribute('data-tb-pq'))];
       /* fixed IN the check, which reads itself again (bug 14): the title on top, the signature block at the end */
-      if (it && (it.kind === 'sig' || it.kind === 'title')) { if (it.kind === 'sig') tbFixSig(); else tbFixTitle();
+      if (it && (it.kind === 'sig' || it.kind === 'title' || it.kind === 'gaps')) { if (it.kind === 'sig') tbFixSig(); else if (it.kind === 'gaps') { tbGapsAllToFields(); tbPaint(); } else tbFixTitle();
         lgpRepaint(tbPubOpts(1, Object.assign(st, { items: tbOpenItems() }))); tbPubWire(1); return; }
       closeModal(); if (!it) return;
       if (it.kind === 'stream') tbMetaOpen('stream');
@@ -4180,10 +4423,23 @@ function tbPubWire(step, x = {}) {
     /* a paper built for a request drafts FROM THAT REQUEST (bug 6): its words in the form, linked to it, never picked again */
     on('tb-pub-draft', () => {
       /* THE FACTS CHECKED IN THE POP-UP FILL THE FORM'S BOXES (owner, 3 Dec 2026): each box by the fact its name reads as */
-      const facts = _tb && _tb.facts, prefill = facts && typeof factsPrefillFor === 'function' ? factsPrefillFor((_tb.fields || []).map(f => ({ key: f.fieldKey, label: f.label })), facts) : {};
+      const facts = _tb && _tb.facts, prefill = facts && typeof factsPrefillFor === 'function' ? factsPrefillFor((_tb.fields || []).map(f => ({ key: f.fieldKey, label: f.label, type: f.fieldType })).concat([{ key: 'side', maps: 'category' },
+        /* the form's own deal boxes too (5 Dec 2026, seen on the real page: "Nordic Snow AB" and the dates were read but
+           the form said "not said yet" — only the template's fields were offered); the value only by its own period rule */
+        { key: 'counterparty', label: 'Counterparty' }, { key: 'value', label: 'Contract value total', type: 'number' },
+        { key: 'effDate', label: 'Start date', type: 'date' }, { key: 'expiry', label: 'End date', type: 'date' }]), facts) : {};
       const rid = (typeof window.intakeBuildingFor === 'function') ? window.intakeBuildingFor(tid) : null;
       if (rid && typeof window.intakeDraft === 'function'){ closeModal(); return window.intakeDraft(rid, { kind: 'lib', id: tid, name: (st && st.name) || '', prefill }); }
-      if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid }, ...(Object.keys(prefill).length ? { prefill, asked: (_tb && _tb.said) || '' } : {}) }); });
+      /* the words go with their reading, so each filled box quotes the words it came from — never "the paper's own" for
+         what the person said (5 Dec 2026, seen on the real page: Nordic Snow AB tagged as the paper's own) */
+      const asked = typeof scratchWordsOff === 'function' ? scratchWordsOff((_tb && _tb.said) || '') : ((_tb && _tb.said) || '');
+      let words = null;
+      try { if (asked && typeof draftWordsRead === 'function') words = { what: (st && st.name) || '', who: typeof caDraftWith === 'function' ? caDraftWith(asked) || '' : '', known: false, purpose: '', facts: draftWordsRead(asked) }; } catch (_) { words = null; }
+      /* the dates the facts pop-up read off "1 Nov–31 Mar" carry the words they were read from, as the facts showed them */
+      const FQ = (facts && facts.Q) || {};
+      if (words) [['effDate', 'start', 'start'], ['expiry', 'term', 'end']].forEach(([box, fk, qk]) => {
+        if (prefill[box] && FQ[qk] && FQ[qk].q && !words.facts.some(f => f.k === fk)) words.facts.push({ k: fk, say: prefill[box], quote: FQ[qk].q, put: { [box]: prefill[box] } }); });
+      if (typeof openNewAgreement === 'function') openNewAgreement({ pick: { kind: 'lib', id: tid }, ...(Object.keys(prefill).length ? { prefill, asked, ...(words ? { words } : {}) } : {}) }); });
     on('tb-pub-shelf', () => { closeModal(); if (typeof openTemplateLibDetail === 'function') openTemplateLibDetail(tid); });
   }
 }
@@ -4360,7 +4616,7 @@ Object.assign(window, {
   tbDefinedNames, tbPartyNamesSay, tbClashes, tbCompanyToBlank,
   TB_TOPIC_STOP, tbLibScore, tbLibHomeIs, tbLibOnePerTopic,
   TB_AUTOSAVE_MS, TB_AUTOSAVE_RETRY_MS, tbAutoSoon, tbAutoSave,
-  TB_MARK_RE, TB_FIELD_KEY_RE, tbFieldKeyOf, tbMarkerWords, tbMarkerField, tbMarkersUnfielded, tbMarkersAdopt, tbFixAllBlanks, tbMarkerToWords, tbScopeAll, tbScopeLabel, tbScopeToggle, tbWholeStart, tbWholeAnswer, tbWholeWrite, tbWholeStop, tbWholeApplyAll, tbWholeDiscardAll, tbWholeOneByOne, tbWholePending, tbWholeLaneHtml, TB_WHOLE_Q_MAX, tbOlFilter, tbApplyZoom, tbMoreBtnHtml, tbMoreToggle, tbMoreClose, tbDeleteAsk, tbEverPublished, tbMayDelete, tbLookAsk, tbPublishedLand, tbDesignStepGo, openTemplateBuilder, tbCardWording, TB_BLOCK_META, TB_PB_KEY, TB_ASK_MAX, TB_BLANK_TYPE, TB_RAIL_MIN, TB_CHIP_ASK,
+  TB_MARK_RE, TB_FIELD_KEY_RE, tbFieldKeyOf, tbMarkerWords, tbMarkerField, tbMarkersUnfielded, tbMarkersAdopt, tbGapsToMarkers, tbGapsAllToFields, tbPlainGaps, tbFactsFields, tbTitleIndex, tbWholeTargetOf, tbWholeSwap, TB_WQ_SETTLE_MS, tbLibWords, tbRoleWords, tbPbKind, TB_PB_BY_NAME, tbFixAllBlanks, tbMarkerToWords, tbScopeAll, tbScopeLabel, tbScopeToggle, tbWholeStart, tbWholeAnswer, tbWholeWrite, tbWholeStop, tbWholeApplyAll, tbWholeDiscardAll, tbWholeOneByOne, tbWholePending, tbWholeLaneHtml, TB_WHOLE_Q_MAX, tbOlFilter, tbApplyZoom, tbMoreBtnHtml, tbMoreToggle, tbMoreClose, tbDeleteAsk, tbEverPublished, tbMayDelete, tbLookAsk, tbPublishedLand, tbDesignStepGo, openTemplateBuilder, tbCardWording, TB_BLOCK_META, TB_PB_KEY, TB_ASK_MAX, TB_BLANK_TYPE, TB_RAIL_MIN, TB_CHIP_ASK,
   tbSplit, tbFitSplit, tbWireSplit, TB_SPLIT_KEY, TB_FMIN, TB_FMAX, TB_LEFT_MIN, TB_RIGHT_MIN, TB_GAP,
   tbSections, tbSectionText, tbDropExtraBody, tbKindOf, tbLibraryFor, tbLibraryOffers, tbCoverage, tbCoverageOf, tbFinderOf, tbSectionFor, tbMarksOf, tbMarksHtml, tbPbKey, tbStandardFor, tbPrecedentFor,
   tbFocus, tbSetTab, tbRailFits, tbNextEmpty, tbQuestionFor, tbChipsHtml, tbReadEditable, tbPaint, tbPaintRail, tbSend, tbAccept, tbOutlineAdd, tbTurn, tbSetWalk,

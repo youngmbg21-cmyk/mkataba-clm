@@ -9065,6 +9065,7 @@
   .pw .na-seg-b[aria-checked="true"]{ background:var(--color-accent-50); color:var(--accent-ink); }
   .pw-say{ display:block; margin-top:4px; font-size:var(--t-label); color:var(--accent-ink); line-height:1.4; }
   .pw-say:empty{ display:none; }
+  .pw-say.is-ask{ color:var(--st-amber-fg); }   /* words and paper disagree on who pays: asked (MK-527 fix 1) */
   .wz-help{ display:block; margin-top:4px; font-size:var(--t-label); color:var(--color-neutral-600); font-weight:var(--w-body); }
   .na-one .na-card-h h3{ flex:none; }
   .na-one .na-card-sub{ flex:1; text-align:left; max-width:none; }
@@ -27280,6 +27281,9 @@
   html.lg-new:not(#_) .jb-turn + .jb-turn:has(.ai-msg.justify-end, .st-jb-me){margin-top:24px}
   /* the conversation starts below the waves: it opens under them, and what scrolls up fades before it reaches them */
   html.lg-new:not(#_) :is(#ig-dock:not(:has(> .igd-door)):not(:has(> .igd-head[data-pd-head="paper"])) #igd-feed.igd-talk, #app-shell .ins-panel.is-jambo #jl-talk-sc, .st-cr #st-jb-feed):has(.jb-turn){padding-top:96px;-webkit-mask-image:linear-gradient(to bottom, transparent 0, transparent 24px, black 96px);mask-image:linear-gradient(to bottom, transparent 0, transparent 24px, black 96px)}
+</style>
+<style>
+  /* (its own block, never inside THE NEW LOOK: HARMONY, whose every rule waits on html.lg-new — f977) */
   /* ==== THE FACTS POP-UP (owner, 3 Dec 2026: "a bigger pop up that looks like a work document … all facts on one page"):
      a grey desk that scrolls, a white paper, numbered sections, each fact a coloured field, the words it came from in the
      margin. Wider and longer than the 480 sheet, on the owner's word. Tokens only. ==== */

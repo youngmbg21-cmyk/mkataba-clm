@@ -194,7 +194,8 @@ describe('f1400 #4 #5 every blank Jambo writes has its field; Not a blank leaves
     const acc = TB.slice(TB.indexOf('async function tbAccept('), TB.indexOf('async function tbAccept(') + 2000);
     assert.match(acc, /tbMarkersAdopt\(\);\n  tbPaintPaper\(\); tbPatchDirty\(\);/);
     assert.match(TB, /_tb\.blocks\.push\(b\);\n  if \(b\.content\) tbMarkersAdopt\(\);/);
-    assert.match(TB, /async function tbPublishGo\(\) \{\n[^\n]*\n  tbMarkersAdopt\(\);\n  if \(!await tbSave\(true\)\) return;/);
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 3): a blocking check is asked again first, then the markers get their fields */
+    assert.match(TB, /async function tbPublishGo\(\) \{\n(?:[^\n]*\n){1,4}  tbMarkersAdopt\(\);\n  if \(!await tbSave\(true\)\) return;/);
     assert.match(TB, /data-tb-fix-all>/); assert.match(TB, /data-tb-bl-not="\$\{esc\(x\.key\)\}"/);
   });
 });

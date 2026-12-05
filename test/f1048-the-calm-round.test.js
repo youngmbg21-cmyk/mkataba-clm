@@ -48,7 +48,8 @@ test('f1048 (3) New agreement: Our paper and Their paper; From scratch is the th
 test('f1048 (4) From scratch on Our paper: what happens next, and a long sentence names its paper', () => {
   const NS = read('js/views/newstandard.js');
   assert.match(body(NS, 'nsOpenScratch'), /i18t\('ns_what_next'\)/);
-  const fn = new Function('window', body(NS, 'nsNameFromSentence') + '; return nsNameFromSentence;')({});
+  /* RE-POINTED 5 Dec 2026 (MK-527 Deep Check): the short-sentence name is checked by nsNameOk, loaded beside it */
+  const fn = new Function('window', body(NS, 'nsNameOk') + '\n' + body(NS, 'nsNameFromSentence') + '; return nsNameFromSentence;')({});
   assert.equal(fn('Create a contract we want to build as a company contract for agreements between two parties for leasing us equipment for managing our warehouses'), 'Equipment Lease Agreement');
   assert.equal(fn('Two-year forklift lease'), 'Two-year forklift lease', 'a short sentence is its own name, as before');
   assert.equal(fn('x'.repeat(80)), '', 'nothing read, nothing named');

@@ -132,6 +132,17 @@ function draftApplyPrefill(fields, prefill){
     const has=Object.prototype.hasOwnProperty.call(p, f.key);
     const v=has?String(p[f.key]==null?'':p[f.key]):'';
     if(!has || !v) return f;
+    /* WORDS AND THE PAPER DISAGREE ON WHO PAYS: ASKED, NEVER GUESSED (MK-527 fix 1) — the paper's chosen pill and the
+       words' answer differ, so neither is chosen and the box says both (payWhoHtml's ask) */
+    if(f.key==='side' && f.maps==='category' && (v==='customer'||v==='supplier')){
+      let was=''; try{ was=String(f.def||''); }catch(_){ was=''; }
+      if((was==='customer'||was==='supplier') && was!==v){
+        const a=Object.defineProperties({}, Object.getOwnPropertyDescriptors(f));
+        Object.defineProperty(a,'def',{ value:'', enumerable:true, configurable:true, writable:true });
+        Object.defineProperty(a,'sideAsk',{ value:{ words:v, paper:was }, enumerable:true, configurable:true, writable:true });
+        return a;
+      }
+    }
     /* Copied by DESCRIPTOR, never spread — `label` and `def` are getters on
        the built-ins, and {...f} reads them once and freezes the answer. This
        is the getter trap THE MAP names four times over. */
@@ -451,6 +462,11 @@ function draftWordsRead(sentence){
     || new RegExp('\\b(?:pay(?:ment)?|paid|invoices?(?:\\s+(?:are|is))?\\s+(?:paid|due))\\s+(?:with)?in\\s+(\\d{1,3})\\s*days?\\b', 'i').exec(s)
     || new RegExp('\\b(\\d{1,3})\\s*dagars\\s*betal\\w*', 'i').exec(s);
   if (m){ const n = String(Number(m[1])); add('pay', i18tn('na_rd_days', Number(n), { n }), m[0], { payDays: n, paymentDays: n, creditDays: n }); }
+  /* WHO PAYS WHOM (MK-527 fix 1): "we pay them" fills Who pays whom as "We pay them" (the record's 'supplier': they supply
+     us); words saying both ways fill nothing and say so, so the person answers */
+  const pw = typeof payWhoOfWords === 'function' ? payWhoOfWords(s) : { side: '' };
+  if (pw.side === 'supplier' || pw.side === 'customer') add('side', i18t(pw.side === 'supplier' ? 'na_rd_we_pay' : 'na_rd_they_pay'), pw.quote, { side: pw.side });
+  else if (pw.side === 'both') add('side', i18t('na_rd_pays_both'), pw.quote, {});
   /* NOTICE: "90 days' notice", "notice of 90 days", "90 dagars uppsägning"; months are said, filled only as days */
   m = new RegExp('\\b' + NUMW + '[\\s-]*(days?|months?)[\'’]?\\s*(?:written\\s+)?notice\\b', 'i').exec(s)
     || new RegExp('\\bnotice(?:\\s+period)?(?:\\s+of)?\\s+' + NUMW + '\\s*(days?|months?)\\b', 'i').exec(s)
@@ -493,8 +509,16 @@ function draftWordsRead(sentence){
          written into the contract, as SEK 3 500 000): the value is filled and its currency carried with it (`cur`), so
          the new contract is stamped in that currency (draftCurrencyOf, the New agreement sheet's Create) */
       const shown = (typeof fmtMoneyShortIn === 'function') ? fmtMoneyShortIn(num, cur) : `${cur} ${num}`;
-      add('value', shown, m[0], { value: String(Math.round(num)), currency: cur });
-      out.find(f => f.k === 'value').cur = cur;
+      /* A PRICE PER SEASON IS NOT THE CONTRACT'S VALUE (5 Dec 2026, MK-527 seen on the real page: "SEK 600,000 per season"
+         went into the Contract value box): an amount said per season, month, quarter, week or day is shown with its period and fills no value box
+         — never multiplied into a total (the same rule as the volume below, and the facts' factsBoxPeriod) */
+      /* a year stays the value, as user testing settled ("SEK 2,000,000 per year" is 2,000,000, 2 Dec 2026) */
+      const per = /^\s*(?:(?:per|a|an|each|every|\/)\s*(season|month|quarter|week|day)\b|(seasonal(?:ly)?|monthly|quarterly|weekly|daily)\b|per\s+(säsong|månad|kvartal|vecka|dag))/i.exec(s.slice(m.index + m[0].length));
+      if (per) add('value', shown + ' ' + per[0].trim(), m[0] + per[0], { currency: cur });
+      else add('value', shown, m[0], { value: String(Math.round(num)), currency: cur });
+      const vf = out.find(f => f.k === 'value'); vf.cur = cur;
+      /* the amount as said, with its period, for the readers that keep a period (the facts' Value line) — never a box */
+      vf.amount = Math.round(num); if (per) vf.per = String(per[1] || per[2] || per[3] || '').toLowerCase();
     }
   }
   /* THE DELIVERY TERM (user testing, 2 Dec 2026: a request for "DAP Stockholm" reached a form that never heard it): one
@@ -550,7 +574,8 @@ function draftWordsRead(sentence){
       /\b(?:supplying|supplies|supply|deliver(?:s|ing)?|sell(?:s|ing)?|buy(?:ing)?|purchas(?:e|ing))\s+(?:us\s+|to\s+us\s+)?(?:with\s+)?(?:\d[\d.,]*\s*(?:tonnes?|tons?|kg|kilos?|litres?|liters?|units?|bags?|pallets?|containers?)\s+(?:of\s+)?)?([A-Za-zÅÄÖåäö][^,.;:()\n]{2,50}?)(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bto\b|\bat\b|\bfor\b|\bwith\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bevery\b|\beach\b|\bmonthly\b|\bstarting\b|\buntil\b|\bagreement\b))/i,
       /* "we need quicklime for the kilns", "we require 3 forklifts": what is needed, never what it is for */
       /\b(?:need|needs|require|requires|order|orders|ordering)\s+(?:some\s+|more\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,2}?)(?=\s*(?:[,.;:()\n]|$|\bfor\b|\bfrom\b|\bat\b|\bto\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
-      /\bfor\s+(?:the\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,3})(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
+      /* "they pay for damage", "liable for loss": what a party answers for, never what is bought (5 Dec 2026) */
+      /(?<!\b(?:pay|pays|paid|paying|liable|responsible|accountable|compensate|compensates|charge|charges|account)\s+)\bfor\s+(?:the\s+)?([a-zåäö][a-zåäö-]{2,}(?:\s+[a-zåäö][a-zåäö-]{2,}){0,3})(?=\s*(?:[,.;:()\n]|$|\bfrom\b|\bat\b|\bworth\b|\bon\b|\bover\b|\bper\b|\bstarting\b))/i,
     ];
     for (const re of PATS){
       const g = new RegExp(re.source, 'gi');

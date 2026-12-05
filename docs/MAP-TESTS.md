@@ -1565,3 +1565,14 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 - test/f1361b-whole-rows-read-now.test.js — whole-contract rows rebuilt at Apply.
 - Also: f1392 test 5 (signed: no Edit/Add clause, deep-dive Redline, Fill note), f1393 fe-1/fe-2 (every change verb drafts; clause numbers), f1403 (a paper too short may go with a reason).
 - test/f1420-a-contract-from-nothing.test.js — (rewritten 3 Dec 2026 for the facts pop-up) the snow sentence read (every fact with its words, per season), clear phrases only, strong match (no template for snow); the way in lands on From nothing with the words; Propose waits for the value's period; the facts sentence, the Publish price-period check, the form prefill (money before season); the wiring (pop-up before the outline, folder, facts into the Builder); WHO MUST NOT: without the grant Our paper, never From nothing; a Viewer nothing opens; on the server a Viewer and an editor without the grant are refused the facts read (403, no call), a quote not theirs or an amount not in its words is dropped — each red without its refusal.
+
+## THE TEMPLATES PAGE, THE BUILDER, AND NEW STANDARDS — THE TWELVE FIXES (3 Dec 2026)
+- test/f1421-the-twelve-fixes.test.js — the owner's twelve fixes to a contract from nothing, each where it acts: who pays (one
+  stored meaning, read off the words, asked when words and paper disagree), no other contract's role words, [brackets] made
+  fields and refused at Publish (the server too: WHO MUST NOT), facts make their missing fields, named sections changed only
+  ("Fix Fees and Service Levels, use Customer not Buyer"), a chosen template stays chosen, library clauses take the paper's
+  names and mixed names flagged, one namer, the title owes nothing, no answer picked for you (Next waits, the settle), the
+  dropdown seen whole, the playbook by the kind of deal; every new word in both books.
+- Re-pointed to the one who-pays meaning: f1368, f1397, f1404, f1417, f924, f332 (6); browser first-timer-rounds-verify 3c/4e.
+  To "choose, then Next": f1202 (3b, 3c); browser builder-ls-verify 6c. Gaps made fields as Apply writes: f332 (2), f907 (7),
+  f1400; f1409 (the gaps block). f1407 20 (the list's placement). f762 3b (tbLibWords). f1049 (4) (scratchWordsOff).

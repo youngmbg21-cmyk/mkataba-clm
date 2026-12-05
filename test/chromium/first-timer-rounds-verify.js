@@ -167,9 +167,11 @@ const DOC = ['WAREHOUSING AND TRANSPORT AGREEMENT', '', '1. SERVICES', 'The Prov
     /* RE-POINTED 22 Nov 2026 (P-36, New agreement as drawn, PR 881): one open line per detail — the term, the value, where
        it came from; the required star and the help line under the term are not drawn (an owed box says "not said yet") */
     check(!!(before && /^The other company “Kilifi Haulage” your words$/.test(before.cp)), '3b the other company is named in plain words, with where the name is found', before && before.cp);
-    await press(P, '[data-pw-for="wz-side"] [data-pw-v="customer"]');
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 1, ONE stored meaning: the category names the OTHER company's kind): "We pay
+       them" stores 'supplier' (they supply us), and says we are the customer */
+    await press(P, '[data-pw-for="wz-side"] [data-pw-v="supplier"]');
     const after = await drive(P, () => ({ v: document.getElementById('wz-side').value, say: document.querySelector('[data-pw-for="wz-side"] [data-pw-say]').textContent }), null, null);
-    check(!!(after && after.v === 'customer' && /^So we are the customer\./.test(after.say)), '3c "We pay them" stores customer and says so', after);
+    check(!!(after && after.v === 'supplier' && /^So we are the customer\./.test(after.say)), '3c "We pay them" stores supplier (they supply us) and says we are the customer', after);
     for (const [w, hgt] of SCREENS){
       await P.setViewportSize({ width: w, height: hgt });
       await drive(P, () => document.querySelector('[data-pw-for="wz-side"]').scrollIntoView({ block: 'center' }));
@@ -211,7 +213,7 @@ const DOC = ['WAREHOUSING AND TRANSPORT AGREEMENT', '', '1. SERVICES', 'The Prov
        his one choice is Read — Fill them in and Send wait for the read (f924 4b-read, f1364) */
     check(!!(said && /^First I read it\. Then we fill in what is open and send it to Kilifi Haulage\./.test(said.T[1])), '4c and what comes after: the read first', said && said.T[1]);
     check(!!(said && said.choices.length === 1 && said.choices[0][0] === 'Read' && said.choices[0][1]), '4d Read leads, the one filled button', said && said.choices);
-    check((await drive(P, c => getContract(c) && getContract(c).metadata && getContract(c).metadata.category, id, null)) === 'customer', '4e "We pay them" is stored as customer on the record');
+    check((await drive(P, c => getContract(c) && getContract(c).metadata && getContract(c).metadata.category, id, null)) === 'supplier', '4e "We pay them" is stored as supplier (they supply us) on the record');
     for (const [w, hgt] of SCREENS){
       await P.setViewportSize({ width: w, height: hgt });
       check(await painted(P, '#ig-dock .igd-choices .ui-btn-primary') && !(await sideways(P)), `4f his words and Fill them in are painted, nothing sideways, at ${w}×${hgt}`);

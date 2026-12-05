@@ -53,6 +53,7 @@ describe('f1411 16 the checks that find what was wrong with the Warehousing temp
   });
   test('two signature blocks are said; the check is handed the company currency', () => {
     assert.match(TB, /if \(sigs\.length > 1\) out\.push\(\{ kind: 'sig2', tone: 'amb', n: sigs\.length, at: sigs\[1\] \}\);/);
-    assert.match(TB, /\{ template: true, ours, currency: \(typeof jxCurrency === 'function' \? jxCurrency\(\) : ''\) \}/);
+    /* RE-POINTED 5 Dec 2026 (MK-527): the deal's own currency first where the facts name one, else the company's */
+    assert.match(TB, /\{ template: true, ours, currency: dealCur \|\| \(typeof jxCurrency === 'function' \? jxCurrency\(\) : ''\) \}/);
   });
 });

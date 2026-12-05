@@ -24,13 +24,14 @@ describe('f1404 P1 party names fill a template\'s blanks', () => {
     { fieldKey: 'cp', label: 'Counterparty' }, { fieldKey: 'opaddr', label: 'Warehouse Operator Address' },
     { fieldKey: 'opsig', label: 'Warehouse Operator Signatory' }, { fieldKey: 'opreg', label: 'Operator Registration Number' }] });
   test('we pay: the operator is the other company, the depositor is us; addresses, numbers, signatories never', () => {
-    const c = { counterparty: 'Nordic Storage AB', metadata: { category: 'customer' }, fields: {}, templateForm: form() };
+    /* RE-POINTED 3 Dec 2026 (MK-527 fix 1, ONE stored meaning): we pay them = they are our 'supplier' */
+    const c = { counterparty: 'Nordic Storage AB', metadata: { category: 'supplier' }, fields: {}, templateForm: form() };
     assert.deepEqual([...T.tplFormFromRecord(c, { ours: 'Young AB', from: 'request:Wanjiru Kamau' })].sort(), ['cp', 'dep', 'op']);
     assert.equal(c.templateForm.values.op, 'Nordic Storage AB'); assert.equal(c.templateForm.values.dep, 'Young AB');
     assert.equal(c.templateForm.from.op, 'request:Wanjiru Kamau');
   });
   test('we are paid: the roles swap', () => {
-    const c = { counterparty: 'Acme Foods', metadata: { category: 'supplier' }, fields: {}, templateForm: form() };
+    const c = { counterparty: 'Acme Foods', metadata: { category: 'customer' }, fields: {}, templateForm: form() };
     T.tplFormFromRecord(c, { ours: 'Young AB' });
     assert.equal(c.templateForm.values.op, 'Young AB'); assert.equal(c.templateForm.values.dep, 'Acme Foods');
   });
