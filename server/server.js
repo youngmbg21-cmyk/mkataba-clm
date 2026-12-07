@@ -11,7 +11,7 @@ const express = require('express');
    moved, and the two would then describe different markets to the same model. */
 const { jxPack, JX_DEFAULT, JURISDICTIONS,
   fxSetRatesReader, fxSetHomeReader, fxSetPrivateReader, fxHome, fxCounted, fxAmendSetsValue, fxPrivate, fxMissing, contractCurrency,
-  fxIsPay, payClean } = require('../js/jurisdiction.js');
+  fxIsPay, payClean, moneyPlus, moneyTimes, fxPlus, fxCmp } = require('../js/jurisdiction.js');
 /* An NDA's two facts — who keeps it secret, and until when — one shape on
    both hosts (owner picked "The tail on the life line", 17 Oct 2026) */
 const { ndaClean, ndaFacts } = require('../js/nda.js');
@@ -1884,7 +1884,7 @@ function srvSignCapRefusal(user, prev, c) {
   /* AN UNANSWERABLE QUESTION IS REFUSED, NEVER WAVED THROUGH — and it is
      refused if EITHER reading cannot be made, because a rate missing on the
      currency being claimed is exactly the state that must not become a pass. */
-  const conv = [convStored, convAsked].find(x => x.missing) || (convAsked.v > convStored.v ? convAsked : convStored);
+  const conv = [convStored, convAsked].find(x => x.missing) || (fxCmp(convAsked.v, convStored.v) > 0 ? convAsked : convStored);
   if (cap.answered && cap.limit != null && moneyPasses && conv.missing)
     return srvRefuse403({
       error: `This contract is in ${conv.code} and no exchange rate for it has been set, `
@@ -1893,7 +1893,8 @@ function srvSignCapRefusal(user, prev, c) {
   const value = conv.v;
   /* A SIGNER WHO MAY NOT SEE MONEY IS NOT TOLD THE AMOUNT BY ITS REFUSAL (Deep Check R4-7): the limit is their
      own, the contract's figure is not theirs to learn */
-  if (cap.answered && cap.limit != null && moneyPasses && value > cap.limit)
+  /* compared in whole minor units (Rule 5): a value equal to the limit to the cent is not over it */
+  if (cap.answered && cap.limit != null && moneyPasses && fxCmp(value, cap.limit) > 0)
     return srvRefuse403(canViewValues(user) ? {
       error: `This contract is ${value} and your signing limit is ${cap.limit}. `
         + 'Ask somebody with a higher limit to sign it, or ask an admin to raise yours.',
@@ -2529,7 +2530,7 @@ function srvReviewValueMet(c, g) {
   if (h.missing) return true;
   /* the line as rvGateCfg reads it (Rule 4): 0 is 0; blank, missing or not a number the default 0, never NaN */
   const tv = g ? g.value : undefined, n = (tv == null || (typeof tv === 'string' && !tv.trim())) ? 0 : Number(tv);
-  return h.v >= (Number.isFinite(n) && n >= 0 ? n : 0);
+  return fxCmp(h.v, Number.isFinite(n) && n >= 0 ? n : 0) >= 0;   // in whole minor units (Rule 5)
 }
 /* WHAT THE VALUE DECIDES, FOR A SCREEN THAT CANNOT SEE THE VALUE (Deep Check R4-8/R4-9): a reader without money rights
    holds the record with its figures taken out, so their browser cannot measure a value rule, the review's value line
@@ -2550,7 +2551,7 @@ function srvValueRuleState(c, user, cx) {
     const cap = signCapOfRow(user), cv = srvApprovalValueView(c);
     if (cap.answered && cap.limit != null && cv && cv.valueType !== 'none' && Number(cv.value) > 0) {
       const h = fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} });
-      if (h.missing) out.cap = 'norate'; else if (h.v > cap.limit) out.cap = 'over';
+      if (h.missing) out.cap = 'norate'; else if (fxCmp(h.v, cap.limit) > 0) out.cap = 'over';
     }
   }
   return out;
@@ -3263,8 +3264,8 @@ function srvRuleMatches(rule, c) {
          through) and a missing one NaN (a "≥" rule never asked). Twin: ruleMatches / ruleThresholdOf. */
       const tv = cond.value;
       if (tv == null || (typeof tv === 'string' && !tv.trim()) || !Number.isFinite(Number(tv))) return true;
-      const lim = Number(tv);
-      return cond.op === '>=' ? h.v >= lim : h.v <= lim; }
+      /* in whole minor units (Rule 5): 0.7 − 0.4 is thirty cents, and meets a rule of 0.30 */
+      const k = fxCmp(h.v, Number(tv)); return cond.op === '>=' ? k >= 0 : k <= 0; }
     case 'folder': return c.folder === cond.value;
     /* the browser's twin: the type the record holds (copilotContractType), so
        an upload is matched by what it is, not as "External Document" */
@@ -6399,13 +6400,13 @@ app.get('/api/stats', auth, (req, res) => {
   const scope = folderScopeFor(req.user);
   const f = scopeFrag(scope);
   const w = whereOf(NOT_ARCH, f.sql);
+  /* NO MONEY IS ADDED IN SQL (Rule 5): a SUM over the REAL column is floating point; the figures are added below,
+     in whole minor units, over the records */
   const g = db.prepare(`SELECT
-      COALESCE(SUM(CASE WHEN status!='Declined' THEN value ELSE 0 END),0) totalValue,
       SUM(status='Under Review') pending, SUM(status='Signed') signed,
       SUM(status='Declined') declined, SUM(status='Draft') drafts, COUNT(*) total
     FROM contracts ${w}`).get(...f.args);
   const byFolder = db.prepare(`SELECT folder, COUNT(*) n,
-      COALESCE(SUM(CASE WHEN status!='Declined' THEN value ELSE 0 END),0) val,
       SUM(status='Under Review') pending FROM contracts ${w} GROUP BY folder`).all(...f.args);
   /* ---- AND THE ONES WHOSE TERM HAS RUN OUT ----
 
@@ -6441,8 +6442,8 @@ app.get('/api/stats', auth, (req, res) => {
   for (const { r } of valued) {
     if (r.status === 'Declined') continue;
     const h = fxCounted(dashOf(r));   // a private stream adds nothing; an amendment its agreement carries adds nothing
-    totalHome += h.v;
-    folderHome[r.folder || ''] = (folderHome[r.folder || ''] || 0) + h.v;
+    totalHome = fxPlus(totalHome, h.v);
+    folderHome[r.folder || ''] = fxPlus(folderHome[r.folder || ''] || 0, h.v);
   }
   g.totalValue = totalHome;
   for (const row of byFolder) row.val = folderHome[row.folder || ''] || 0;
@@ -6460,12 +6461,12 @@ app.get('/api/stats', auth, (req, res) => {
   for (const { r, c } of valued) {
     if (r.status !== 'Signed') continue;
     const day = effExpiry(r);
-    if (day && day < today) { expired++; expiredValue += fxCounted(dashOf(r)).v; }
+    if (day && day < today) { expired++; expiredValue = fxPlus(expiredValue, fxCounted(dashOf(r)).v); }
   }
   g.expired = expired;
   g.expiredValue = expiredValue;
   g.fxMissing = fxMissing(valued.map(({ r }) => dashOf(r)));
-  g.totalValue = Math.max(0, (Number(g.totalValue) || 0) - expiredValue);
+  g.totalValue = Math.max(0, fxPlus(g.totalValue, -expiredValue));
   if (!canViewValues(req.user)) {
     delete g.totalValue; delete g.expiredValue; delete g.fxMissing;
     return res.json({ ...g, byFolder: byFolder.map(({ val, ...rest }) => rest), valuesHidden: true });
@@ -6496,7 +6497,7 @@ app.get('/api/analytics', auth, (req, res) => {
       if (liveOnly && x.r.status === 'Declined') continue;
       const k = keyOf(x); if (k == null || k === '') continue;
       const cur = m.get(k) || { n: 0, val: 0 };
-      cur.n++; cur.val += x.home; m.set(k, cur);
+      cur.n++; cur.val = fxPlus(cur.val, x.home); m.set(k, cur);
     }
     return m;
   };
@@ -6515,7 +6516,7 @@ app.get('/api/analytics', auth, (req, res) => {
     const months = (d.getFullYear() - today.getFullYear()) * 12 + (d.getMonth() - today.getMonth());
     if (months >= 0 && months < 12) {
       const k = String(x.r.expiry).slice(0, 7);
-      pipeline[k] = (pipeline[k] || 0) + x.home;
+      pipeline[k] = fxPlus(pipeline[k] || 0, x.home);
       pipelineCount[k] = (pipelineCount[k] || 0) + 1;
     }
   }
@@ -10965,7 +10966,7 @@ function portfolioFigures(ctx) {
     out.homeCurrency = orgJx().currency;
     /* counted once, at its value as amended (Deep Check R18), the family read over the readable book */
     const pv = srvValueViews(rows);
-    out.valueTotalInHomeCurrency = live.reduce((s, c) => s + fxCounted(pv.get(c.id) || c).v, 0);
+    out.valueTotalInHomeCurrency = live.reduce((s, c) => fxPlus(s, fxCounted(pv.get(c.id) || c).v), 0);
     out.valueLeftOut = fxMissing(live.map(c => pv.get(c.id) || c));
   }
   return out;
@@ -14404,7 +14405,7 @@ function partyFactsFor(req, name) {
   /* counted once, at its value as amended (Deep Check R18): an amendment its agreement carries adds nothing */
   const pbViews = money ? srvValueViews(items) : new Map();
   if (money) for (const f0 of live) { const f = pbViews.get(f0.id) || f0; const hc = fxCounted(f); if (hc.pay || hc.private || hc.amendment) continue;
-    const v = Number(f.value) || 0; if (v > 0) { const cur = String((f.metadata && f.metadata.currency) || f.currency || 'KES'); value[cur] = (value[cur] || 0) + v; } }
+    const v = Number(f.value) || 0; if (v > 0) { const cur = String((f.metadata && f.metadata.currency) || f.currency || 'KES'); value[cur] = moneyPlus(value[cur] || 0, v, cur); } }
   let dutiesOurs = 0, dutiesTheirs = 0;
   for (const f of items) for (const ob of (Array.isArray(f.obligations) ? f.obligations : [])) {
     if (!ob || ob.status === 'done') continue;
@@ -17390,7 +17391,7 @@ function copilotList(ctx, filter = {}) {
     if (fxIsPay(c)) return false;
     const h = fxHome({ value: Number(c.value) || 0, metadata: c.metadata || {} });
     if (h.missing) { minLeftOut++; return false; }
-    return h.v >= Number(filter.minValue);
+    return fxCmp(h.v, filter.minValue) >= 0;
   });
   if (Number(filter.expiringWithinDays) > 0) {
     const h = Number(filter.expiringWithinDays);
@@ -17423,7 +17424,7 @@ function copilotList(ctx, filter = {}) {
     out.homeCurrency = orgJx().currency;
     /* counted once, at its value as amended (Deep Check R18), the family read over the whole readable book */
     const lv = srvValueViews(rows);
-    out.valueTotalInHomeCurrency = cs.reduce((s, c) => s + fxCounted(lv.get(c.id) || c).v, 0);
+    out.valueTotalInHomeCurrency = cs.reduce((s, c) => fxPlus(s, fxCounted(lv.get(c.id) || c).v), 0);
     out.valueLeftOut = fxMissing(cs.map(c => lv.get(c.id) || c));
   }
   return out;
@@ -30009,7 +30010,7 @@ function bookSnapshotTake(now) {
     if (c.archived || r.status === 'Declined') continue;
     const f = String(r.folder || ''); const h = fxCounted(views.get(r.id));
     const row = byFolder[f] || (byFolder[f] = { live: 0, value: 0, inForce: 0 });
-    row.live++; row.value += h.missing ? 0 : (Number(h.v) || 0);
+    row.live++; row.value = fxPlus(row.value, h.missing ? 0 : h.v);
     /* signed and in force, the ONE reading of live (owner, 1 Dec 2026); a picture taken before has none, and is never
        read as if it had (the route says null) */
     if (srvContractIsLive({ ...c, status: r.status, parentId: c.parentId || r.parent_id || null }, effOfSnap(r), snapDay)) row.inForce++;
@@ -33461,7 +33462,7 @@ function buildMonthlyReport(month, reader) {
   /* counted once, at its value as amended (Deep Check R18) */
   const letterViews = srvValueViews(parsed.map(x => ({ ...x.c, id: x.r.id, parentId: x.c.parentId || null, status: x.r.status, value: x.r.value, folder: x.r.folder })));
   const homeOf = r => fxCounted(letterViews.get(r.id));
-  const totalValue = active.reduce((s, r) => s + homeOf(r).v, 0);
+  const totalValue = active.reduce((s, r) => fxPlus(s, homeOf(r).v), 0);
   const fxLeftOut = fxMissing(active.map(r => letterViews.get(r.id)));
   const byStatus = {};
   for (const r of active) byStatus[r.status] = (byStatus[r.status] || 0) + 1;
@@ -34748,7 +34749,9 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
   if (!/.+@.+\..+/.test(email)) return res.status(400).json({ error: 'A valid email is required' });
   const urgency = b.urgency === 'priority' ? 'priority' : 'standard';
   const base = adviceRateFor(b.service);
-  const rate = urgency === 'priority' ? Math.round(base.rate * 1.25) : base.rate;
+  /* the fee in whole minor units (Rule 5): a priority rate is the exact 1.25× rounded to a whole unit as before, the
+     range the exact rate × hours, in the workspace currency */
+  const rate = urgency === 'priority' ? Math.round(moneyTimes(base.rate, 1.25)) : base.rate;
   const days = (urgency === 'priority' ? Math.max(1, Math.ceil(base.days / 2)) : base.days)
     + Math.min(5, Math.floor(adviceActiveCount() / 3));
   const submittedAt = now();
@@ -34760,7 +34763,7 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
     contractName: String(b.contractName || '').trim().slice(0, 200), description,
     submittedAt, eta: adviceAddBusinessDays(submittedAt, days),
     quote: { rate, hoursMin: base.hoursMin, hoursMax: base.hoursMax,
-      feeMin: rate * base.hoursMin, feeMax: rate * base.hoursMax, days },
+      feeMin: moneyTimes(rate, base.hoursMin), feeMax: moneyTimes(rate, base.hoursMax), days },
     assignee: null, notes: [], history: [{ at: submittedAt, to: 'Submitted' }],
   };
   saveAdviceRequest(r);

@@ -3536,8 +3536,8 @@ function obwHomeSum(list){
     if(typeof window.fxHome === 'function' && o._c){
       const h = fxHome({ ...o._c, value: n });
       if(h && h.missing){ missing[h.code || '?'] = (missing[h.code || '?'] || 0) + 1; continue; }
-      sum += (h && typeof h.v === 'number') ? h.v : n;
-    } else sum += n;
+      sum = fxPlus(sum, (h && typeof h.v === 'number') ? h.v : n);
+    } else sum = fxPlus(sum, n);
   }
   return { sum, missing };
 }

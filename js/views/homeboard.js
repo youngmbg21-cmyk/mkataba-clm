@@ -331,7 +331,7 @@ function hbValueOf(cs){
   let v = 0, left = 0;
   for (const c of cs){
     const h = (typeof fxCounted === 'function') ? fxCounted(c) : { v: Number(c.value || 0), missing: false };   // a private stream adds nothing
-    if (h && h.missing) left++; else v += (h && h.v) || 0;
+    if (h && h.missing) left++; else v = fxPlus(v, (h && h.v) || 0);
   }
   return { v, left };
 }
@@ -530,7 +530,7 @@ function hbFigSeries(k, d){
       /* the signing day, else the start (never a day after today: a signed paper is signed by today, as the figure counts it) */
       let sd = signedDay(c); if (sd && sd > hbToday()) sd = day(c.createdAt) && day(c.createdAt) <= hbToday() ? day(c.createdAt) : hbToday(); if (sd && sd > iso) return false;
       const e = endOf(c); return !(e && e < iso && !rolls(c)); }).length;
-    if (k === 'value') return lv.reduce((a, c) => a + hbValueOfOne(c), 0);
+    if (k === 'value') return lv.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0);
     if (k === 'ending'){ const hi = plus90(iso); return agr.filter(c => { const e = endOf(c), b = born(c); return e && e >= iso && e <= hi && (!b || b <= iso); }).length; }
     if (k === 'past') return agr.filter(c => { const e = endOf(c); return c.status === 'Signed' && e && e < iso && !rolls(c); }).length;
     const signedOn = c => c.status === 'Signed' ? (signedDay(c) || '0000-01-01') : null;
@@ -2346,7 +2346,7 @@ function hbObOpen(c){ return (Array.isArray(c.obligations) ? c.obligations : [])
 function hbDaysTo(iso){ const t = new Date(hbToday() + 'T00:00:00'), d = new Date(iso + 'T00:00:00'); return Math.round((d - t) / 864e5); }
 function hbGroupsOf(cs, field, money){
   const groups = {}; cs.forEach(c => { const g = hbGroupOf(c, field); (groups[g] || (groups[g] = [])).push(c); });
-  const rows = Object.keys(groups).map(g => { const list = groups[g]; const v = list.reduce((a, c) => a + hbValueOfOne(c), 0); return { g, label: hbGroupLabel(field, g), list, n: list.length, v }; });
+  const rows = Object.keys(groups).map(g => { const list = groups[g]; const v = list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0); return { g, label: hbGroupLabel(field, g), list, n: list.length, v }; });
   if (field === 'status') rows.sort((a, b) => HB_STATUS_ORDER.indexOf(a.g) - HB_STATUS_ORDER.indexOf(b.g));
   else if (HB_DEAL_ORDER[field]){ const at = g => { const i = HB_DEAL_ORDER[field].indexOf(g); return i < 0 ? 98 : i; }; rows.sort((a, b) => at(a.g) - at(b.g)); }
   else if (field === 'payterms'){ const at = g => { const i = (typeof PAY_BUCKETS !== 'undefined' ? PAY_BUCKETS : []).findIndex(b => b.k === g); return g ? (i < 0 ? 98 : i) : 99; }; rows.sort((a, b) => at(a.g) - at(b.g)); }
@@ -2478,7 +2478,7 @@ function hbRingSvg(D, cs, field, money, P){
       <text x="20" y="29" font-size="12" class="hb-sv-ink2">${_hbE(sayOf(g.n, g.v))} · ${Math.round(share * 100)}%</text>${bar}</g>`;
   });
   if (drawn < rows.length) legend += `<text x="${legX}" y="${(legY + drawn * rowH + rowH / 2 + 4).toFixed(1)}" font-size="12" class="hb-sv-mute">${_hbE(i18t(_hbFit.step === 'full' ? 'hb_more_rows_full' : 'hb_more_rows', { n: _hbN(rows.length - drawn), all: _hbN(rows.length) }))}</text>`;
-  const total = cs.reduce((a, c) => a + hbValueOfOne(c), 0);
+  const total = cs.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0);
   const centre = `<text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="44" font-weight="700" class="hb-sv-ink">${_hbN(cs.length)}</text>
     <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="13" class="hb-sv-ink2">${_hbE(i18tn('hb_contracts_word', cs.length, { n: cs.length }))}</text>
     ${money ? `<text x="${cx}" y="${cy + 38}" text-anchor="middle" font-size="15" font-weight="600" class="hb-sv-glow">${_hbE(_hbM(total))}</text>` : ''}`;
@@ -2592,7 +2592,7 @@ function hbTimelineSvg(D, cs, money){
     const label = hbMonthLabel(k, false); const ttl = label + (n ? ': ' + i18tn('hb_tl_end_n', n, { n: _hbN(n) }) : '');
     out += `<g class="hb-sv-month" ${_hbSvgDoor(n ? 'qm:' + D.key + HB_KEY_SEP + 'm' + HB_KEY_SEP + k : '', ttl)}><rect x="${x.toFixed(1)}" y="${axisY - 24}" width="${(x2 - x).toFixed(1)}" height="22" fill="transparent"/>${i % nameEvery === 0 ? `<text x="${(x + 4).toFixed(1)}" y="${axisY - 8}" font-size="11" class="hb-sv-ink2">${_hbE(label)}</text>` : ''}
       ${n && i % nameEvery === 0 && !underToday ? `<text x="${((x + x2) / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" font-weight="600" class="hb-sv-ink2">${_hbE(i18tn('hb_tl_end_n', n, { n: _hbN(n) }))}</text>` : ''}</g>`; }
-  lanes.filter(l => !fitted || l.n).forEach(l => { const top = y; const lv = l.all.reduce((a, it) => a + hbValueOfOne(it.c), 0); const hue = hbHueOf('status', l.s, 0);
+  lanes.filter(l => !fitted || l.n).forEach(l => { const top = y; const lv = l.all.reduce((a, it) => fxPlus(a, hbValueOfOne(it.c)), 0); const hue = hbHueOf('status', l.s, 0);
     lanesOut += `<g class="hb-sv-lane" ${_hbSvgDoor('qg:' + D.key + HB_KEY_SEP + 'status' + HB_KEY_SEP + l.s, l.label + ': ' + (money ? _hbM(lv) + ' · ' : '') + _hbN(l.all.length))}><rect x="0" y="${top - 2}" width="${L - 10}" height="${l.n * rowH}" fill="transparent"/><rect x="4" y="${top - 2}" width="3" height="${l.n * rowH}" rx="1.5" style="fill:${hue}"/>
       <text x="12" y="${top + 14}" font-size="13" font-weight="600" class="hb-sv-ink">${_hbE(l.label)}</text>${!fitted || l.n * rowH >= 30 ? `<text x="12" y="${top + 30}" font-size="11" class="hb-sv-ink2">${_hbE(_hbN(l.all.length))}${money ? ' · ' + _hbE(_hbM(lv)) : ''}</text>` : ''}</g>`;
     placed.filter(p => p[0] === l).forEach(([, ri, it, s, e]) => { const yy = top + ri * rowH; const xs = X(s), past = it.end && it.end < today && it.status === 'Signed', xe = it.end ? X(e) : xs + 8; const fill = past ? 'var(--hb-ruby)' : hue;
@@ -2637,7 +2637,7 @@ function hbBarsFamily(D, cs, mode, field, money){
     const vals = cs.map(hbValueOfOne);
     const bands = hbValueBands(Math.min(...vals), Math.max(...vals));
     const rows = bands.map((b, i) => { const last = i === bands.length - 1; const list = cs.filter(c => { const v = hbValueOfOne(c); return v >= b.lo && (v < b.hi || (last && v <= b.hi)); });
-      const v = list.reduce((a, c) => a + hbValueOfOne(c), 0);
+      const v = list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0);
       return { label: _hbM(b.lo) + ' – ' + _hbM(b.hi), n: list.length, v, say: sayOf(list.length, v), dig: 'qv:' + D.key + HB_KEY_SEP + b.lo + HB_KEY_SEP + b.hi + HB_KEY_SEP + (last ? '1' : '0') }; }).filter(r => r.n);
     body = hbChartBarsHtml(rows, false);
     by = i18t('hb_by_band');
@@ -2656,14 +2656,14 @@ function hbBarsFamily(D, cs, mode, field, money){
     }
     const today = hbToday().slice(0, byYear ? 4 : 7);
     const sep = HB_KEY_SEP, unit = byYear ? 'y' : 'm';
-    const cols = span.map(k => { const list = cs.filter(c => hbMonthOf(c, byYear) === k); const v = list.reduce((a, c) => a + hbValueOfOne(c), 0);
+    const cols = span.map(k => { const list = cs.filter(c => hbMonthOf(c, byYear) === k); const v = list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0);
       return { label: hbMonthLabel(k, byYear), n: list.length, v, say: sayOf(list.length, v), dig: 'qm:' + D.key + sep + unit + sep + k, tone: k < today ? 'past' : '' }; });
-    if (none){ const list = cs.filter(c => hbMonthOf(c, byYear) === 'none'); const v = list.reduce((a, c) => a + hbValueOfOne(c), 0); cols.push({ label: hbMonthLabel('none'), n: none, v, say: sayOf(none, v), dig: 'qm:' + D.key + sep + unit + sep + 'none', tone: 'none' }); }
+    if (none){ const list = cs.filter(c => hbMonthOf(c, byYear) === 'none'); const v = list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0); cols.push({ label: hbMonthLabel('none'), n: none, v, say: sayOf(none, v), dig: 'qm:' + D.key + sep + unit + sep + 'none', tone: 'none' }); }
     body = hbChartColsHtml(cols, money);
     by = i18t(byYear ? 'hb_by_year' : 'hb_by_month');
   } else {
     const groups = {}; cs.forEach(c => { const g = hbGroupOf(c, field); (groups[g] || (groups[g] = [])).push(c); });
-    let rows = Object.keys(groups).map(g => { const list = groups[g]; const v = list.reduce((a, c) => a + hbValueOfOne(c), 0);
+    let rows = Object.keys(groups).map(g => { const list = groups[g]; const v = list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0);
       return { g, label: hbGroupLabel(field, g), n: list.length, v, say: sayOf(list.length, v), dig: 'qg:' + D.key + HB_KEY_SEP + field + HB_KEY_SEP + g,
         color: field === 'status' && typeof hmStageTone === 'function' ? hmStageTone(g) : '' }; });
     if (field === 'status') rows.sort((a, b) => HB_STATUS_ORDER.indexOf(a.g) - HB_STATUS_ORDER.indexOf(b.g));
@@ -3117,7 +3117,7 @@ function hbMeasureOne(c, m){
 }
 function hbMeasure(list, m){
   if (m === 'count' || m === 'live') return { y: list.length, n: list.length, left: 0 };
-  if (m === 'value') return { y: list.reduce((a, c) => a + hbValueOfOne(c), 0), n: list.length, left: 0 };
+  if (m === 'value') return { y: list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0), n: list.length, left: 0 };
   const ok = list.map(c => hbMeasureOne(c, m)).filter(v => v != null && isFinite(v));
   /* exposure ADDS UP (the unread are left out and said); the median is the middle one */
   if (m === 'exposure') return { y: ok.reduce((a, b) => a + b, 0), n: ok.length, left: list.length - ok.length };
@@ -3348,7 +3348,7 @@ function hbColsSvg(D, cs, P){
   if (leftN > 0) note = [note, i18t('hb_ms_left', { n: _hbN(leftN), what: i18t('hb_ms_' + m).toLowerCase() })].filter(Boolean).join(' ');
   /* what is left off is said with its money, so a small total is never
      mistaken for the book's (the 1-billion question) */
-  const offV = hbMoneyOk() && unsigned.length ? unsigned.reduce((a, c) => a + hbValueOfOne(c), 0) : 0;
+  const offV = hbMoneyOk() && unsigned.length ? unsigned.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0) : 0;
   if (unsigned.length) note = [note, offV > 0 ? i18tn('hb_cols_unsigned_value', unsigned.length, { n: _hbN(unsigned.length), v: _hbM(offV) }) : i18tn('hb_cols_unsigned', unsigned.length, { n: _hbN(unsigned.length) })].filter(Boolean).join(' ');
   const by = hbSplitWord(P.split);
   const money = hbMoneyOk();
@@ -4166,7 +4166,7 @@ function _hbRolls(c){
 }
 function hbExtraSets(pic, P, cs0){
   const money = P.measure === 'value' && hbMoneyOk();
-  const yOf = list => money ? list.reduce((a, c) => a + hbValueOfOne(c), 0) : list.length;
+  const yOf = list => money ? list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0) : list.length;
   if (pic === 'wf'){
     /* THE WATERFALL: live at the period's start + signed in it − ended in it =
        live at its end. An executed contract with no signing date has been
@@ -4546,7 +4546,7 @@ function hbWhatIfToggle(key){
   _hbWhatIf.add(key); if (!s.digBig){ s.digBig = true; hbSave(); } hbPaintBoard({ jump: 'focus' });
 }
 function hbWhatIfSvg(D, cs, P){
-  const money = hbMoneyOk(), yOf = l => money ? l.reduce((a, c) => a + hbValueOfOne(c), 0) : l.length, fmt = v => money ? _hbM(v) : _hbN(Math.round(v));
+  const money = hbMoneyOk(), yOf = l => money ? l.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0) : l.length, fmt = v => money ? _hbM(v) : _hbN(Math.round(v));
   const these = new Set(cs.map(c => c.id)), book = hbBook(hbS().lens).filter(c => c.status === 'Signed');
   const ends = []; let b = hbBucketOf(hbToday(), 'm'); for (let i = 0; i < 12; i++){ ends.push(hbBucketEnd(b, 'm')); b = hbBucketNext(b, 'm'); }
   const liveAt = (c, d, renew) => { const e = hbEndOf(c); return !e || e > d || (renew && (these.has(c.id) || _hbAuto(c))) || (!renew && !these.has(c.id) && _hbAuto(c)); };
@@ -4769,7 +4769,7 @@ function hbCopyChartTable(btn){
 }
 function hbLeadMoneyHtml(cs, m, total){
   if (m === 'exposure') return ` · <b>${_hbE(_hbM(hbMeasure(cs, 'exposure').y || 0))}</b> <span class="hb-lead-w">${_hbE(i18t('hb_lead_exposure'))}</span>`;
-  return ` · <b>${_hbE(_hbM(total == null ? cs.reduce((a, c) => a + hbValueOfOne(c), 0) : total))}</b>`;
+  return ` · <b>${_hbE(_hbM(total == null ? cs.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0) : total))}</b>`;
 }
 function hbChartHtml(D, cs0, big){
   const money = hbMoneyOk();
@@ -4810,7 +4810,7 @@ function hbChartHtml(D, cs0, big){
         title: P.title || D.title || D.crumb || '', by: R.by || '', n: cs.length });
     }
   }
-  const total = money ? cs.reduce((a, c) => a + hbValueOfOne(c), 0) : null;
+  const total = money ? cs.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0) : null;
   const lead = R.lead || `<b>${_hbN(cs.length)}</b> ${_hbE(i18tn('hb_contracts_word', cs.length, { n: cs.length }))}${money ? hbLeadMoneyHtml(cs, P.measure, total) : ''}`;
   /* enlarged, the chart opens with HaTi's reading in place of the trend
      line's arithmetic (READ, THEN ASK, below) */
@@ -5450,7 +5450,7 @@ function hbFactSheet(src){
   const lines = [`FACT SHEET — ${src.title || ''}`];
   if (src.head) lines.push(src.head);
   lines.push(`- Contracts on this card: ${cs.length}`);
-  if (money){ const v = cs.reduce((a, c) => a + hbValueOfOne(c), 0); if (v > 0) lines.push(`- Value under contract: ${_hbM(v)}`); }
+  if (money){ const v = cs.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0); if (v > 0) lines.push(`- Value under contract: ${_hbM(v)}`); }
   if (src.reading && src.reading.lines) src.reading.lines.forEach(l => lines.push('- HaTi read: ' + hbFactPlain(l)));
   (src.data || []).forEach(l => lines.push(String(l)));
   (src.extra || []).forEach(l => lines.push(String(l)));
@@ -6465,7 +6465,7 @@ function hbRdnRead(){
   const today = typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10);
   const inYear = (() => { const d = new Date(today + 'T12:00:00'); d.setFullYear(d.getFullYear() + 1); return hbIsoLocal(d); })();   /* the reader's own day (R25-6) */
   const exp = c => { let e = ''; try { e = String((typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : c.expiry) || '').slice(0, 10); } catch (_){ e = ''; } return e; };
-  const total = L.reduce((s, c) => s + val(c), 0), sig = L.filter(signed), sigV = sig.reduce((s, c) => s + val(c), 0);
+  const total = L.reduce((s, c) => fxPlus(s, val(c)), 0), sig = L.filter(signed), sigV = sig.reduce((s, c) => fxPlus(s, val(c)), 0);
   const ending = L.filter(c => { const e = exp(c); return e && e >= today && e <= inYear; }).sort((a, b) => exp(a).localeCompare(exp(b)));
   /* renewing by itself, by the ONE reading (contractRenewsItself); c.autoRenew was a field nothing writes — it always said 0 */
   const autoEnd = ending.filter(c => typeof contractRenewsItself === 'function' && contractRenewsItself(c));
@@ -6839,7 +6839,7 @@ function hbPackData(name, lens){
   if (_hbPackMemo.has(memoKey)) return _hbPackMemo.get(memoKey);
   const book = hbBook(lens || 'all'), money = hbMoneyOk();
   const fv = v => money ? _hbM(v) : _hbN(v);
-  const V = list => list.reduce((a, c) => a + hbValueOfOne(c), 0);
+  const V = list => list.reduce((a, c) => fxPlus(a, hbValueOfOne(c)), 0);
   const P = { name, title: i18t('hb_pk_' + name), money, cards: [], rows: [], cols: [], lines: [], counts: new Set(), facts: [], next: [], steps: [], lists: {}, cs: book };
   const say = (key, parts, n) => { const l = hbReadLine(key, parts, n); if (l) P.lines.push(l); if (n != null) P.counts.add(n); };
   const list = (id, title, cs) => { P.lists[id] = { title, ids: cs.map(c => c.id) }; return 'pk:' + name + '.k:' + id; };
@@ -6878,7 +6878,7 @@ function hbPackData(name, lens){
   if (name === 'ending'){
     const live = book.filter(c => _hbLive(c));
     const ahead = live.map(c => ({ c, e: hbEndOf(c) })).filter(r => r.e && hbDaysTo(r.e) >= 0 && hbDaysTo(r.e) <= HB_PACK_MONTHS * 31);
-    const by = new Map(); ahead.forEach(r => { const k = r.e.slice(0, 7); const t = by.get(k) || { k, cs: [], v: 0 }; t.cs.push(r.c); t.v += hbValueOfOne(r.c); by.set(k, t); });
+    const by = new Map(); ahead.forEach(r => { const k = r.e.slice(0, 7); const t = by.get(k) || { k, cs: [], v: 0 }; t.cs.push(r.c); t.v = fxPlus(t.v, hbValueOfOne(r.c)); by.set(k, t); });
     const months = [...by.values()].sort((a, b) => (money ? b.v - a.v : b.cs.length - a.cs.length) || (a.k < b.k ? -1 : 1));
     const peak = months[0], second = months[1];
     P.cols = [i18t('hb_pk_col_contract'), money ? i18t('hb_ms_value') : i18t('hb_pk_col_ends'), i18t('hb_pk_col_why')];
@@ -6909,7 +6909,7 @@ function hbPackData(name, lens){
     const off = live.filter(c => hbStdStateOf(c) === 'off').sort((a, b) => hbValueOfOne(b) - hbValueOfOne(a));
     const unchecked = live.filter(c => hbStdStateOf(c) === 'unchecked');
     const checked = live.length - unchecked.length;
-    const by = new Map(); off.forEach(c => hbStdBreaches(c).forEach(s => { const t = by.get(s) || { s, cs: [], v: 0 }; if (!t.cs.includes(c)){ t.cs.push(c); t.v += hbValueOfOne(c); } by.set(s, t); }));
+    const by = new Map(); off.forEach(c => hbStdBreaches(c).forEach(s => { const t = by.get(s) || { s, cs: [], v: 0 }; if (!t.cs.includes(c)){ t.cs.push(c); t.v = fxPlus(t.v, hbValueOfOne(c)); } by.set(s, t); }));
     const stds = [...by.values()].sort((a, b) => b.cs.length - a.cs.length || b.v - a.v);
     P.cols = [i18t('hb_pk_col_contract'), money ? i18t('hb_ms_value') : i18t('hb_pk_col_breaks'), i18t('hb_pk_col_why')];
     P.rows = off.slice(0, HB_PACK_ROWS).map(c => { const b = hbStdBreaches(c); return { c, cells: [money ? _hbM(hbValueOfOne(c)) : _hbN(b.length)], why: b.join(' · ') }; });
@@ -8484,7 +8484,7 @@ function hbInsCandidate(k){
   if (k === 'cp'){
     if (!hbMoneyOk()) return null;
     const by = new Map(); let tot = 0;
-    for (const c of book){ const v = hbValueOfOne(c); if (!v) continue; const g = hbGroupOf(c, 'counterparty') || ''; if (!g) continue; by.set(g, (by.get(g) || 0) + v); tot += v; }
+    for (const c of book){ const v = hbValueOfOne(c); if (!v) continue; const g = hbGroupOf(c, 'counterparty') || ''; if (!g) continue; by.set(g, fxPlus(by.get(g) || 0, v)); tot = fxPlus(tot, v); }
     const rows = [...by.entries()].sort((a, b) => b[1] - a[1]);
     if (!tot || rows.length < 2) return null;
     hbInsRecipeOn(k);

@@ -347,7 +347,7 @@ function hmDashSlices(){
      each foreign contract converted at the admin's dated rate (fxHomeValue).
      A currency with no rate is left out and hmDashSlices carries fxMissing
      so the card can say so. */
-  const valOf=arr=>arr.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+  const valOf=arr=>arr.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
   const dU=window.daysUntil||(iso=>Math.ceil((new Date(iso+'T00:00:00')-Date.now())/86400000));
   const idleOf=c=>{ const t=Date.parse(c.lastAction); return isNaN(t)?0:Math.max(0,Math.floor((Date.now()-t)/86400000)); };
 
@@ -751,9 +751,10 @@ function hmOwed(cs, money){
          converts through the contract exactly as the contract's value does —
          and an unconvertible one is LEFT OUT and counted, never summed at par. */
       const h=(typeof fxCounted==='function')?fxCounted({ value:amt, metadata:c.metadata, folder:c.folder }):{v:amt,missing:false};
-      if(h&&h.missing) left++; else sum+=(h&&h.v)||0;
+      if(h&&h.missing) left++; else sum+=fxMinor((h&&h.v)||0);   /* whole minor units: exact (Rule 5) */
     }
   }
+  sum=fxMajor(sum);
   return { n, late, sum, left, canMoney };
 }
 
@@ -902,9 +903,9 @@ function hmMapData(sl){
     if(money){ const h=(typeof fxCounted==='function')?fxCounted(c):{ v:Number(c.value||0), missing:false };
       v=(h&&!h.missing)?(h.v||0):0; }
     const M=months[i];
-    M[pile].n++; M[pile].v+=v; M[pile].ids.push(c.id);
-    M.n++; M.v+=v; M.ids.push(c.id);
-    if(ed<=winDays){ win.n++; win.v+=v; win.ids.push(c.id); }
+    M[pile].n++; M[pile].v = fxPlus(M[pile].v, v); M[pile].ids.push(c.id);
+    M.n++; M.v = fxPlus(M.v, v); M.ids.push(c.id);
+    if(ed<=winDays){ win.n++; win.v = fxPlus(win.v, v); win.ids.push(c.id); }
   }
   /* WHERE THE WINDOW SITS, as a column and a fraction of it — today to today
      plus ninety days, measured in days, never rounded to whole months. */

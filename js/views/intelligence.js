@@ -31,7 +31,7 @@ function buildGraph(){
   state.contracts.forEach(c=>{ if(!c.counterparty) return;
     (parties[c.counterparty]||(parties[c.counterparty]=[])).push(c); });
   Object.entries(parties).forEach(([name,cs])=>{
-    const val=cs.filter(x=>x.status!=='Declined'&&!x.archived).reduce((s,x)=>s+(window.fxHomeValue?fxHomeValue(x):Number(x.value||0)),0);
+    const val=cs.filter(x=>x.status!=='Declined'&&!x.archived).reduce((s, x) => fxPlus(s, (window.fxHomeValue?fxHomeValue(x):Number(x.value||0))),0);
     nodes.push({ id:'p:'+name, type:'party', party:name, cs, label:trunc(name), sub:cs.length+' deal'+(cs.length===1?'':'s')+' \u00b7 '+fmtMoneyShort(val),
       kind:'party', bar:'#2c455d', w:0,h:0,x:0,y:0 });
     cs.forEach(c=>edges.push({from:c.id, to:'p:'+name, label:'party to'}));
@@ -271,7 +271,7 @@ function graphDependents(id){
   const money=(typeof canViewValues!=='function')||canViewValues();
   if(money){
     let v=0; cs.forEach(x=>{ if(!(typeof isMonetary==='function'?isMonetary(x):true)) return; if(!(Number(x.value||0)>0)) return;
-      const h=(typeof fxCounted==='function')?fxCounted(x):{v:Number(x.value||0),missing:false}; if(!h.missing) v+=h.v; });
+      const h=(typeof fxCounted==='function')?fxCounted(x):{v:Number(x.value||0),missing:false}; if(!h.missing) v = fxPlus(v, h.v); });
     out.value=v; out.missing=(typeof fxMissing==='function')?fxMissing(cs):{};
   }
   out.held=cs.reduce((n,x)=>n+((x.obligations||[]).filter(o=>(typeof obligationBlocked==='function')?obligationBlocked(o,x):false).length),0);
@@ -411,7 +411,7 @@ function graphPartyStats(name){
   out.found=true; out.name=mine[0].counterparty; out.contracts=mine.length; out.ids=mine.map(c=>c.id);
   const money=(typeof canViewValues!=='function')||canViewValues();
   const sum=cs=>{ let v=0; cs.forEach(x=>{ if(!(typeof isMonetary==='function'?isMonetary(x):true)) return; if(!(Number(x.value||0)>0)) return;
-    const h=(typeof fxCounted==='function')?fxCounted(x):{v:Number(x.value||0),missing:false}; if(!h.missing) v+=h.v; }); return v; };
+    const h=(typeof fxCounted==='function')?fxCounted(x):{v:Number(x.value||0),missing:false}; if(!h.missing) v = fxPlus(v, h.v); }); return v; };
   if(money){
     out.value=sum(mine); out.missing=(typeof fxMissing==='function')?fxMissing(mine):{};
     const all=sum(book); out.share=all>0?out.value/all:null;
@@ -568,9 +568,10 @@ function graphStreamFlow(cs){
     const h=(typeof fxCounted==='function')?fxCounted(c):{v:Number(c.value||0),missing:false,code:''};
     if(h.missing){ S.missing[h.code]=(S.missing[h.code]||0)+1; return; }
     S.sided++;
-    if(side==='customer') S.in+=h.v; else S.out+=h.v;
+    if(side==='customer') S.in+=fxMinor(h.v); else S.out+=fxMinor(h.v);   /* whole minor units while counting: exact (Rule 5) */
     S.net=S.in-S.out;
   });
+  Object.values(out).forEach(S=>{ S.in=fxMajor(S.in); S.out=fxMajor(S.out); S.net=fxMajor(S.net); });
   return out;
 }
 /* The hub's lines — In / Out on one, Net with its sign on the next — each
@@ -1184,7 +1185,7 @@ document.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return
 /* the three parties holding most of the map's home value, and their share (money's legend and walk) */
 function igLensTopParties(){
   const by=new Map(); let all=0;
-  igLensKids().forEach(n=>{ const v=igHomeValue(n.c); if(v==null) return; all+=v; const k=String(n.c.counterparty||'').trim(); if(!k) return; by.set(k,(by.get(k)||0)+v); });
+  igLensKids().forEach(n=>{ const v=igHomeValue(n.c); if(v==null) return; all = fxPlus(all, v); const k=String(n.c.counterparty||'').trim(); if(!k) return; by.set(k,fxPlus(by.get(k) || 0, v)); });
   if(!(all>0)||by.size<2) return null;
   const top=[...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
   return { p:Math.round(100*top.reduce((s,x)=>s+x[1],0)/all), names:top.map(x=>x[0]), ids:igLensKids().filter(n=>top.some(t=>t[0]===String(n.c.counterparty||'').trim())).map(n=>n.id) };
@@ -1292,7 +1293,7 @@ function igLensTourSteps(base){
   const L=intel.lens; _igLensWorst=null;
   const kids=igLensKids(); if(!L||!kids.length) return base;
   const hot=n=>igLensHot(n.c,L);
-  const val=list=>{ let t=0; list.forEach(n=>{ const h=igHomeValue(n.c); if(h!=null) t+=h; }); return t; };
+  const val=list=>{ let t=0; list.forEach(n=>{ const h=igHomeValue(n.c); if(h!=null) t = fxPlus(t, h); }); return t; };
   const money=v=>(typeof fmtMoneyShort==='function')?fmtMoneyShort(v):String(Math.round(v));
   const H=kids.filter(hot), steps=[];
   let parts;
@@ -1528,7 +1529,7 @@ function graphInterpret(qRaw){
   else if(has('under review','pending','awaiting','in review')) { vis=cs.filter(c=>c.status==='Under Review'); note='In review'; }
   else if(has('signed','executed','sealed')) { vis=cs.filter(c=>c.status==='Signed'); note='Executed'; }
   else if(has('declined','closed','rejected')) { vis=cs.filter(c=>c.status==='Declined'); note='Closed'; }
-  else if(has('high value','high-value','biggest','largest','top ','most valuable')) { vis=cs.filter(c=>(igHomeValue(c)||0)>=20e6); note=`High-value (≥ ${jxCurrency()} 20M)`; }
+  else if(has('high value','high-value','biggest','largest','top ','most valuable')) { vis=cs.filter(c=>fxCmp(igHomeValue(c)||0, 20e6)>=0); note=`High-value (≥ ${jxCurrency()} 20M)`; }
   else if(has('non-monetary','no value')) { vis=cs.filter(c=>!isMonetary(c)); note='Non-monetary'; }
   else {
     // counterparty name match
@@ -1892,9 +1893,9 @@ function igConditions(text){
   const inRange=/\b(?:between|mellan)\b/.test(t);
   const mv=t.match(/(?:^|\s)(over|above|more than|greater than|at least|bigger than|larger than|över|mer än|minst|större än)\s*(?:sek|kes|usd|eur|kr)?\s*([\d][\d.,]*)\s*(m|mn|million|millions|k|thousand|bn|billion|miljoner|miljon|mkr|tusen|miljarder)?\b/);
   const igUnitShort=u=>!u?'':/^(m|mn|million|millions|miljon|miljoner|mkr)$/.test(u)?'M':/^(k|thousand|tusen)$/.test(u)?'K':/^(bn|b|billion|miljard|miljarder)$/.test(u)?'B':u;
-  if(mv&&moneyOk&&!inRange){ const v=igMoneyOf(mv[2],mv[3]); if(v!=null) add(mv[1]+' '+mv[2]+igUnitShort(mv[3]), c=>{ const h=igHomeValue(c); return h!=null&&h>=v; }, 'valueAbove', mv[0]); }
+  if(mv&&moneyOk&&!inRange){ const v=igMoneyOf(mv[2],mv[3]); if(v!=null) add(mv[1]+' '+mv[2]+igUnitShort(mv[3]), c=>{ const h=igHomeValue(c); return h!=null&&fxCmp(h, v)>=0; }, 'valueAbove', mv[0]); }
   const lv=t.match(/\b(under|below|less than|smaller than|under|mindre än)\s*(?:sek|kes|usd|eur|kr)?\s*([\d][\d.,]*)\s*(m|mn|million|millions|k|thousand|bn|billion|miljoner|miljon|mkr|tusen|miljarder)?\b/);
-  if(lv&&moneyOk&&!inRange&&!/\b(days?|dagar)\b/.test(t.slice(t.indexOf(lv[0])+lv[0].length, t.indexOf(lv[0])+lv[0].length+8))){ const v=igMoneyOf(lv[2],lv[3]); if(v!=null) add(lv[1]+' '+lv[2]+igUnitShort(lv[3]), c=>{ const h=igHomeValue(c); return h!=null&&h<v; }, 'valueBelow', lv[0]); }
+  if(lv&&moneyOk&&!inRange&&!/\b(days?|dagar)\b/.test(t.slice(t.indexOf(lv[0])+lv[0].length, t.indexOf(lv[0])+lv[0].length+8))){ const v=igMoneyOf(lv[2],lv[3]); if(v!=null) add(lv[1]+' '+lv[2]+igUnitShort(lv[3]), c=>{ const h=igHomeValue(c); return h!=null&&fxCmp(h, v)<0; }, 'valueBelow', lv[0]); }
   // a range: "between 2 million and 80 million", "from 2M to 80M", "2M–80M"
   const U='(m|mn|million|millions|k|thousand|bn|billion|miljoner|miljon|mkr|tusen|miljarder)';
   const bt=t.match(new RegExp('\\b(?:between|from|mellan|från)\\s*(?:sek|kes|usd|eur|kr)?\\s*([\\d][\\d.,]*)\\s*'+U+'?\\s*(?:and|to|och|till|-|–)\\s*(?:sek|kes|usd|eur|kr)?\\s*([\\d][\\d.,]*)\\s*'+U+'?(?![\\p{L}\\p{N}])','u'))
@@ -1902,7 +1903,7 @@ function igConditions(text){
   if(bt&&moneyOk&&!/^\s*(?:days?|dagar)\b/.test(t.slice(t.indexOf(bt[0])+bt[0].length))){
     const u2=bt[4]||bt[2]||'', u1=bt[2]||u2; const lo=igMoneyOf(bt[1],u1), hi=igMoneyOf(bt[3],u2);
     if(lo!=null&&hi!=null&&hi>=lo){ const short=u=>/^(m|mn|million|millions|miljon|miljoner|mkr)$/.test(u)?'M':/^(k|thousand|tusen)$/.test(u)?'K':/^(bn|b|billion|miljard|miljarder)$/.test(u)?'B':'';
-      add('between '+bt[1]+short(u1)+' and '+bt[3]+short(u2), c=>{ const h=igHomeValue(c); return h!=null&&h>=lo&&h<=hi; }, 'valueBetween', bt[0]); } }
+      add('between '+bt[1]+short(u1)+' and '+bt[3]+short(u2), c=>{ const h=igHomeValue(c); return h!=null&&fxCmp(h, lo)>=0&&fxCmp(h, hi)<=0; }, 'valueBetween', bt[0]); } }
   { const h=hit(/ (?:no money|non-monetary|without value|utan värde) /); if(h) add('non-monetary', c=>igHomeValue(c)==null, 'money', h); }
   // renewal / expiry windows — HOME'S OWN READING of an ending: a live
   // agreement (not closed, not archived, not an amendment) whose effective
@@ -2770,7 +2771,7 @@ function igRecipeRun(parsed, opts){
       intel.lenses=intel.lenses.filter(l=>l.action!=='filter'); addLens({ label:i18t('int_compare_lens',{ a:a.compare.aLabel, b:a.compare.bLabel }), ids:Object.keys(groups), action:'filter' });
       Object.defineProperty(groups,'_name',{ value:i18t('int_compare_group',{ a:a.compare.aLabel, b:a.compare.bLabel }), enumerable:false });
       intel.groupBy='custom'; intel.groups=groups;
-      const tot=ids=>{ let s=0; ids.forEach(id=>{ const v=igHomeValue(getContract(id)); if(v!=null) s+=v; }); return s; };
+      const tot=ids=>{ let s=0; ids.forEach(id=>{ const v=igHomeValue(getContract(id)); if(v!=null) s = fxPlus(s, v); }); return s; };
       const money=(typeof canViewValues!=='function')||canViewValues(), fmt=v=>(typeof fmtMoneyShort==='function')?fmtMoneyShort(v):String(Math.round(v));
       lensNote=i18t('int_did_compare',{ a:a.compare.aLabel, na:A.length, b:a.compare.bLabel, nb:B.length })+(money?' · '+fmt(tot(A))+' / '+fmt(tot(B)):'');
       list=Object.keys(groups); listTitle=i18t('int_compare_lens',{ a:a.compare.aLabel, b:a.compare.bLabel }); changed=true; continue; }
@@ -2790,7 +2791,7 @@ function igRecipeRun(parsed, opts){
          drawn, and said — with them, through a link, the streams it reaches,
          the obligations still open and, for a reader who may see money, how much */
       const reach=[...more].map(getContract).filter(Boolean), money=(typeof canViewValues!=='function')||canViewValues();
-      let v=0; reach.forEach(c=>{ const h=igHomeValue(c); if(h!=null) v+=h; });
+      let v=0; reach.forEach(c=>{ const h=igHomeValue(c); if(h!=null) v = fxPlus(v, h); });
       const nS=new Set(reach.map(c=>groupLabelOf(c,'folder'))).size, nO=reach.reduce((t,c)=>t+igObOpenOf(c),0);
       lensNote=i18t('int_did_party_reach',{ x:a.linkedParty, n:i18tn('int_n_contracts',more.size,{ n:more.size }), k:ids.length, l:more.size-ids.length, s:i18tn('int_n_streams',nS,{ n:nS }), o:i18tn('int_n_ob_open',nO,{ n:nO }) })
         +(money&&v>0?' · '+((typeof fmtMoneyShort==='function')?fmtMoneyShort(v):String(Math.round(v))):'');
@@ -4939,7 +4940,7 @@ function igbLayout(G){
      so a value that is not the reader's or has no rate home adds nothing;
      from .6 to 1.4 of the spread it has by count */
   const sizeByV=intel.lobeSize==='value'&&((typeof canViewValues!=='function')||canViewValues());
-  hubs.forEach(h=>{ h.val=0; h.kids.forEach(n=>{ const v=igHomeValue(n.c); if(v!=null) h.val+=v; }); });
+  hubs.forEach(h=>{ h.val=0; h.kids.forEach(n=>{ const v=igHomeValue(n.c); if(v!=null) h.val = fxPlus(h.val, v); }); });
   const vTop=hubs.reduce((a,h)=>Math.max(a,h.val),0);
   hubs.forEach(h=>{ h.sizeK=sizeByV&&vTop>0?.6+.8*Math.sqrt(h.val/vTop):1;
     /* THE GLOW'S COUNT: how many of the group's contracts sit in the
@@ -5037,7 +5038,7 @@ function igbAxes(G, hubs, order){
      value" had no tool): intel.groupOrder { by value|count|name, dir down|up } orders the columns and lanes; the
      "Other" column keeps the end */
   if(intel.groupOrder&&cols.length>1){ const o=intel.groupOrder, tot=cols.map(()=>({ n:0, v:0 }));
-    kids.forEach(n=>{ const t=tot[n._col]; if(!t) return; t.n++; const h=igHomeValue(n.c); if(h!=null) t.v+=h; });
+    kids.forEach(n=>{ const t=tot[n._col]; if(!t) return; t.n++; const h=igHomeValue(n.c); if(h!=null) t.v = fxPlus(t.v, h); });
     const idx=cols.map((c,i)=>i), key=i=>o.by==='count'?tot[i].n:o.by==='name'?0:tot[i].v, sgn=o.dir==='up'?1:-1;
     idx.sort((a,b)=>(!!cols[a].rest-!!cols[b].rest)||(o.by==='name'?sgn*-1*String(cols[a].label).localeCompare(String(cols[b].label)):sgn*(key(a)-key(b)))||(a-b));
     const to=[]; idx.forEach((oldI,newI)=>{ to[oldI]=newI; }); cols=idx.map(i=>cols[i]); kids.forEach(n=>{ if(to[n._col]!=null) n._col=to[n._col]; }); }
@@ -5063,7 +5064,7 @@ function igbAxes(G, hubs, order){
      the same count and the same igHomeValue the grid's cells sum — a contract
      whose value is not the reader's, or has no rate home, adds nothing */
   G.floors.forEach(f=>{ f.n=0; f.v=0; f.over=0; });
-  kids.forEach(n=>{ const f=G.floors[n._floor]; if(!f) return; f.n++; const h=igHomeValue(n.c); if(h!=null) f.v+=h; });
+  kids.forEach(n=>{ const f=G.floors[n._floor]; if(!f) return; f.n++; const h=igHomeValue(n.c); if(h!=null) f.v = fxPlus(f.v, h); });
   /* OUR PAYMENT STANDARD ON THE FLOORS (stage 2): with the floors by payment
      terms, each floor counts the contracts over their OWN standard (payOver —
      the side's target where an admin set one, else the contract type's
@@ -5097,7 +5098,7 @@ function igbAxes(G, hubs, order){
     const per=Math.max(1,Math.ceil(Math.sqrt(list.length*gcw/gch))), rows=Math.ceil(list.length/per);
     const x0=gx0+ci*gcw, z0=gz0+fi*gch, px=gcw*.8/per, pz=Math.min(gch*.62/Math.max(1,rows), px);
     list.forEach((n,j)=>{ n.Gt=[x0+gcw*.1+px*((j%per)+.5), 0, z0+gch*.3+pz*(Math.floor(j/per)+.5)]; });
-    let v=0; list.forEach(n=>{ const h=igHomeValue(n.c); if(h!=null) v+=h; });
+    let v=0; list.forEach(n=>{ const h=igHomeValue(n.c); if(h!=null) v = fxPlus(v, h); });
     G.grid.cells[key]={ n:list.length, v, ci, fi }; });
   /* the timeline: dates along, one lane per group */
   const tKey=IG_TIME_KEYS.includes(intel.timeBy)?intel.timeBy:'decision';
@@ -5240,7 +5241,7 @@ const IGB_BUBBLE_R=[12,48];
 function igBubbleRadius(G,h){
   const by=intel.bubbleBy==='value'&&((typeof canViewValues!=='function')||canViewValues())?'value':'count';
   if(!G._bub||G._bub.by!==by){ const m=new Map(); let top=0;
-    G.hubs.forEach(x=>{ let v=x.kids.length; if(by==='value'){ v=0; x.kids.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v+=hv; }); } m.set(x,v); if(v>top) top=v; });
+    G.hubs.forEach(x=>{ let v=x.kids.length; if(by==='value'){ v=0; x.kids.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v = fxPlus(v, hv); }); } m.set(x,v); if(v>top) top=v; });
     G._bub={ by, m, top }; }
   const v=G._bub.m.get(h)||0, t=G._bub.top||1;
   /* many groups share the stage: the biggest bubble gives way so a crowd of
@@ -5263,7 +5264,7 @@ function igCellFolded(n,v){ const h=n&&n.hub; if(!h||!n._cell||v<2) return false
 function igHubCellsOpen(h){ const pre=h&&h.foldKey+'|', O=intel.cellOpen||{}; return !!h&&Object.keys(O).some(k=>k.startsWith(pre)); }
 function igCellRadius(G,c){
   if(!G._bub) igBubbleRadius(G,c.hub);
-  let v=c.kids.length; if(G._bub.by==='value'){ v=0; c.kids.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v+=hv; }); }
+  let v=c.kids.length; if(G._bub.by==='value'){ v=0; c.kids.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v = fxPlus(v, hv); }); }
   const top=Math.max(IGB_BUBBLE_R[0]+6,IGB_BUBBLE_R[1]*Math.min(1,Math.sqrt(12/Math.max(1,G.hubs.length))));
   return IGB_BUBBLE_R[0]+(top-IGB_BUBBLE_R[0])*Math.sqrt(Math.max(0,v)/(G._bub.top||1));
 }
@@ -5301,11 +5302,11 @@ function igbDrawBundles(G,ctx,bw,txt){
   G._bundles=[];
   const B=Array.isArray(intel.bundles)?intel.bundles:[], S=igBundleSets(); if(!B.length||bw<=.05) return;
   const zs=Math.sqrt(igbCam().zoom), byVal=intel.bubbleBy==='value'&&((typeof canViewValues!=='function')||canViewValues());
-  let top=0; G.hubs.forEach(h=>{ let v=h.kids.length; if(byVal){ v=0; h.kids.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v+=hv; }); } if(v>top) top=v; });
+  let top=0; G.hubs.forEach(h=>{ let v=h.kids.length; if(byVal){ v=0; h.kids.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v = fxPlus(v, hv); }); } if(v>top) top=v; });
   B.forEach((b,i)=>{ const ms=G.contracts.filter(n=>S[i]&&S[i].has(n.id)); if(ms.length<2) return;
     const f=Math.min(1,ms.reduce((s,n)=>s+(n.bd||0),0)/ms.length)*bw; if(f<.05) return;
     let x=0, y=0; ms.forEach(n=>{ x+=n.q[0]; y+=n.q[1]; }); x/=ms.length; y/=ms.length;
-    let v=ms.length; if(byVal){ v=0; ms.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v+=hv; }); }
+    let v=ms.length; if(byVal){ v=0; ms.forEach(n=>{ const hv=n.c?igHomeValue(n.c):null; if(hv) v = fxPlus(v, hv); }); }
     const t=Math.max(top,v)||1, r=(IGB_BUBBLE_R[0]+(IGB_BUBBLE_R[1]-IGB_BUBBLE_R[0])*Math.sqrt(Math.max(0,v)/t))*zs*(intel.dotScale||1)*Math.max(.25,f);
     const col=IGB_PALETTE[(i+5)%IGB_PALETTE.length];
     igbGlow(ctx,x,y,r*1.9,col,.32*f);
@@ -6598,7 +6599,7 @@ function igCliffCardOpen(hit, x, y){
   if(intel.cliffCard===s.a){ igCliffCardClose(); return; }
   igCliffCardClose();
   const cs=(s.ids||[]).map(id=>getContract(id)).filter(Boolean);
-  let v=0, vk=0; cs.forEach(c=>{ const h=igHomeValue(c); if(h!=null){ v+=h; vk++; } });
+  let v=0, vk=0; cs.forEach(c=>{ const h=igHomeValue(c); if(h!=null){ v = fxPlus(v, h); vk++; } });
   const first=cs.map(c=>graphDecisionOf(c).date).filter(Boolean).map(d=>String(d).slice(0,10)).sort()[0]||null;
   const money=(typeof canViewValues!=='function')||canViewValues();
   const d=new Date(s.a), mw=G.tl.stripStep===12?String(d.getFullYear()):dateFmtOf((typeof langLocale==='function')?langLocale():undefined,{ month:'long', year:'numeric' }).format(d);
@@ -6644,7 +6645,7 @@ function igWhatIfData(party){
   const own=(state.contracts||[]).filter(c=>c.counterparty===party&&book.has(c.id)).map(c=>c.id), more=new Set(own);
   buildGraphEdges(state.contracts||[]).filter(e=>e.kind!=='party').forEach(e=>{ if(own.includes(e.from)&&book.has(e.to)) more.add(e.to); if(own.includes(e.to)&&book.has(e.from)) more.add(e.from); });
   const ids=[...more], cs=ids.map(getContract).filter(Boolean), money=(typeof canViewValues!=='function')||canViewValues();
-  let v=0; const by={}; cs.forEach(c=>{ const h=igHomeValue(c); if(h!=null){ v+=h; const g=groupLabelOf(c,intel.groupBy||'folder'); by[g]=(by[g]||0)+h; } });
+  let v=0; const by={}; cs.forEach(c=>{ const h=igHomeValue(c); if(h!=null){ v = fxPlus(v, h); const g=groupLabelOf(c,intel.groupBy||'folder'); by[g]=fxPlus(by[g] || 0, h); } });
   const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
   const vw=money&&v>0?((typeof fmtMoneyShort==='function')?fmtMoneyShort(v):String(Math.round(v))):'';
   const stake=[i18tn('int_n_contracts',ids.length,{ n:ids.length }), vw?i18t('int_whatif_at_stake',{ v:vw }):''].filter(Boolean).join(' · ');
@@ -7104,7 +7105,7 @@ function igFigsDrawn(){
   const G=IG, n=new Set(), m=new Set(); if(!G||!G.nodes) return { n, m };
   const kids=G.nodes.filter(x=>x.kind==='contract'), fmt=v=>(typeof fmtMoneyShort==='function')?String(fmtMoneyShort(v)):'';
   const money=v=>{ const s=fmt(v).replace(/[^\d.,KMB]/gi,'').toUpperCase(); if(s) m.add(s); };
-  const val=list=>{ let t=0; list.forEach(x=>{ const h=igHomeValue(x.c); if(h!=null) t+=h; }); return t; };
+  const val=list=>{ let t=0; list.forEach(x=>{ const h=igHomeValue(x.c); if(h!=null) t = fxPlus(t, h); }); return t; };
   igCountsDrawn(igBookTotal()).forEach(k=>n.add(Number(k))); n.add(kids.length); money(val(kids));
   (G.hubs||[]).forEach(h=>{ if(!h.kids) return; n.add(h.kids.length); money(val(h.kids)); if(h.attn){ n.add(h.attn.n); n.add(h.attn.t); } });
   (G.floors||[]).forEach(f=>{ if(f.n!=null){ n.add(f.n); money(f.v||0); } if(f.over) n.add(f.over); });
@@ -7163,7 +7164,7 @@ function igTourSteps(){
 function igTourStepsOf(cap){
   const G=IG; if(!G||!G.nodes) return [];
   const v=igbCam().view, kids=G.nodes.filter(n=>n.kind==='contract'), steps=[], nC=n=>i18tn('int_n_contracts',n,{ n });
-  const val=list=>{ let t=0; list.forEach(n=>{ const h=igHomeValue(n.c); if(h!=null) t+=h; }); return t; };
+  const val=list=>{ let t=0; list.forEach(n=>{ const h=igHomeValue(n.c); if(h!=null) t = fxPlus(t, h); }); return t; };
   if(!kids.length) return [];
   if(v===0||v===1){
     const hubs=(G.hubs||[]).filter(h=>h.kind==='hub'&&h.kids&&h.kids.length);
@@ -7285,7 +7286,7 @@ function igDayData(){
     out.push({ k:'duties', n:due.length+late.length, tone:late.length?'ruby':due.length?'amber':'', ids:late.concat(due).map(c=>c.id), go:'onmap', fit:{ lens:'obligations' },
       sub:late.length?i18tn('int_brief_due_late',late.length,{ n:late.length }):'' }); }
   { const end=book.filter(c=>{ const g=graphDecisionOf(c); return g.date&&g.days!=null&&g.days>=0&&g.days<=IG_BRIEF_ENDING_DAYS; });
-    let v=0; end.forEach(c=>{ const h=igHomeValue(c); if(h!=null) v+=h; });
+    let v=0; end.forEach(c=>{ const h=igHomeValue(c); if(h!=null) v = fxPlus(v, h); });
     out.push({ k:'renew', n:end.length, tone:end.length?'amber':'', ids:end.map(c=>c.id), go:'onmap', fit:{ view:4, time:'decision', lens:null },
       sub:end.length?i18t('int_day_in',{ d:IG_BRIEF_ENDING_DAYS, v:igTourMoney(v).replace(/^, /,' · ') }):'' }); }
   { const y=new Date(); y.setDate(y.getDate()-1); const Y=`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`;
@@ -8931,9 +8932,9 @@ const _expRead = c => (typeof window.copilotRead==='function') ? !!copilotRead(c
 function _expMoney(list){
   let sum=0, left=0;
   for(const c of list){
-    if(typeof fxHome!=='function'){ sum += Number((c&&c.value)||0); continue; }
+    if(typeof fxHome!=='function'){ sum = fxPlus(sum, Number((c&&c.value)||0)); continue; }
     const h=(typeof fxCounted==='function')?fxCounted(c):fxHome(c);
-    if(h && h.missing) left++; else sum += (h && h.v) || 0;
+    if(h && h.missing) left++; else sum = fxPlus(sum, (h && h.v) || 0);
   }
   return { sum, left };
 }
@@ -11140,7 +11141,7 @@ function openPartyModal(name){
   layoutGraph(nodes, edges, W, H);
   state.mapPos=savedPos;
 
-  const val=own.filter(x=>x.status!=='Declined'&&!x.archived).reduce((s,x)=>s+(window.fxHomeValue?fxHomeValue(x):Number(x.value||0)),0);
+  const val=own.filter(x=>x.status!=='Declined'&&!x.archived).reduce((s, x) => fxPlus(s, (window.fxHomeValue?fxHomeValue(x):Number(x.value||0))),0);
   modal.innerHTML=`
   <div class="view-enter bg-white rounded-2xl border border-brand-100 shadow-2xl shadow-brand-900/25 overflow-hidden">
     <div class="flex items-center gap-3 px-5 py-4 border-b border-brand-100/60">

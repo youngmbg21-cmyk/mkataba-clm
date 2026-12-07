@@ -26,7 +26,7 @@ function adviceCard(r){
     : left===0 ? 'due today' : `${left}d left`;
   const etaCol = done ? 'var(--color-neutral-500)' : left!=null&&left<0 ? 'var(--st-ruby-dot)' : left!=null&&left<=1 ? 'var(--st-amber-fg)' : 'var(--color-neutral-600)';
   const q=r.quote||{};
-  const fee=q.rate?`${fmtMoneyShort(q.rate*q.hoursMin)}–${fmtMoneyShort(q.rate*q.hoursMax)}`:'—';
+  const fee=q.rate?`${fmtMoneyShort(moneyTimes(q.rate,q.hoursMin))}–${fmtMoneyShort(moneyTimes(q.rate,q.hoursMax))}`:'—';
   const ini=(r.assignee||'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   return `
     <div data-adv-card="${r.id}" ${drag?'draggable="true"':''} class="q-card" style="background:var(--color-surface);border:1px solid var(--color-divider);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:11px var(--s-3);cursor:${drag?'grab':'pointer'};display:flex;flex-direction:column;gap:5px">
@@ -217,7 +217,7 @@ function openAdviceModal(id){
         ${r.contractName?row('Contract', esc(r.contractName)):''}
         ${row('Urgency', r.urgency==='priority'?'Priority (+25% rate, half turnaround)':'Standard')}
         ${row('Rate', q.rate?fmtMoney(q.rate)+' / hr':'—')}
-        ${row('Estimate', q.rate?`${q.hoursMin}–${q.hoursMax} hrs ≈ ${fmtMoneyShort(q.rate*q.hoursMin)}–${fmtMoneyShort(q.rate*q.hoursMax)}`:'—')}
+        ${row('Estimate', q.rate?`${q.hoursMin}–${q.hoursMax} hrs ≈ ${fmtMoneyShort(moneyTimes(q.rate,q.hoursMin))}–${fmtMoneyShort(moneyTimes(q.rate,q.hoursMax))}`:'—')}
         ${row('Feedback due', fmtDay(r.eta))}
         ${r.description&&r.description!=='Seeded as sample data'?`<p class="lgp-quote" style="white-space:pre-wrap;color:var(--color-text)">${esc(r.description)}</p>`:''}
       </div>

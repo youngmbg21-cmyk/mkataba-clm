@@ -1012,7 +1012,7 @@ function reviewValueMet(c, cfg){
   if (h.missing) return true;
   /* the line as reviewThresholdOf reads it, written out here (Rule 4): 0 is 0; blank, missing or not a number 0, never NaN */
   const tv = cfg ? cfg.value : undefined, n = (tv == null || (typeof tv === 'string' && !tv.trim())) ? 0 : Number(tv);
-  return h.v >= (Number.isFinite(n) && n >= 0 ? n : 0);
+  return fxCmp(h.v, Number.isFinite(n) && n >= 0 ? n : 0) >= 0;   // in whole minor units (Rule 5)
 }
 function reviewGateApplies(c, u){
   const cfg = reviewGateCfg();

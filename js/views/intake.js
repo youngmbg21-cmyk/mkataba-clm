@@ -1842,7 +1842,7 @@ function ikAdvicePanelOpts(r){
   const a=r.raw||{};
   const st=(window.adviceStage?adviceStage(r.status):null)||{ label:r.status };
   const q=a.quote||{};
-  const fee=q.rate&&typeof fmtMoneyShort==='function'?`${fmtMoneyShort(q.rate*q.hoursMin)}–${fmtMoneyShort(q.rate*q.hoursMax)}`:'';
+  const fee=q.rate&&typeof fmtMoneyShort==='function'?`${fmtMoneyShort(moneyTimes(q.rate,q.hoursMin))}–${fmtMoneyShort(moneyTimes(q.rate,q.hoursMax))}`:'';
   const left=(window.adviceDaysLeft&&r.eta)?adviceDaysLeft(r.eta):null;
   const done=IK_ADV_DONE.includes(r.status);
   const tone=done?'green':left!=null&&left<0?'ruby':left!=null&&left<=1?'amber':'steel';

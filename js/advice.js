@@ -57,13 +57,15 @@ function adviceRateFor(sid){
   return { rate:num(o.rate,d.rate), hoursMin:num(o.hoursMin,d.hoursMin),
     hoursMax:num(o.hoursMax,d.hoursMax), days:num(o.days,d.days) };
 }
-const adviceUrgencyRate = (rate,u) => u==='priority' ? Math.round(rate*1.25) : rate;
+/* the fee in whole minor units (Rule 5): the priority rate the exact 1.25× rounded to a whole unit as before, the
+   range the exact rate × hours — the server's own sums (POST /api/advice) */
+const adviceUrgencyRate = (rate,u) => u==='priority' ? Math.round(moneyTimes(rate,1.25)) : rate;
 const adviceUrgencyDays = (days,u) => u==='priority' ? Math.max(1, Math.ceil(days/2)) : days;
 function adviceQuote(sid, urgency){
   const r=adviceRateFor(sid);
   const rate=adviceUrgencyRate(r.rate, urgency);
   return { rate, hoursMin:r.hoursMin, hoursMax:r.hoursMax,
-    feeMin:rate*r.hoursMin, feeMax:rate*r.hoursMax,
+    feeMin:moneyTimes(rate,r.hoursMin), feeMax:moneyTimes(rate,r.hoursMax),
     days:adviceUrgencyDays(r.days, urgency) };
 }
 
