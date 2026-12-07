@@ -2403,6 +2403,15 @@ const STRINGS = {
     srv_copilot_provider: 'Jambo provider error (',
     srv_ocr_failed: 'Reading the page failed: ',
     srv_monthly_failed: 'The monthly report could not be sent: ',
+    /* Rule 9, security round 2: a failure's fixed words and its reference (srvMsgRef) */
+    srv_fail_ref: 'Reference {ref}.',
+    srv_fail_say: 'Something went wrong on our side.',
+    srv_ai_fail_say: 'Jambo could not answer just now. Please try again in a moment.',
+    srv_ai_provider_tail: '{status}): Jambo could not answer just now. Please try again in a moment.',
+    srv_server_fail: 'Something went wrong on the server. Please try again in a moment.',
+    /* Rule 11: a chase preview with nobody to write to says so with its code */
+    srv_chase_no_address: 'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.',
+    srv_chase_contact_gone: 'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.',
     ch_copy_img: 'Copy as image',
     /* ---- THE SERIES NAMES INSIDE A CHART ----
        Every button around these charts is translated and the legend inside
@@ -33010,6 +33019,13 @@ const STRINGS = {
     srv_copilot_provider: 'Fel från Jambo-leverantören (',
     srv_ocr_failed: 'Läsningen av sidan misslyckades: ',
     srv_monthly_failed: 'Månadsrapporten kunde inte skickas: ',
+    srv_fail_ref: 'Referens {ref}.',
+    srv_fail_say: 'Något gick fel hos oss.',
+    srv_ai_fail_say: 'Jambo kunde inte svara just nu. Försök igen om en stund.',
+    srv_ai_provider_tail: '{status}): Jambo kunde inte svara just nu. Försök igen om en stund.',
+    srv_server_fail: 'Något gick fel på servern. Försök igen om en stund.',
+    srv_chase_no_address: 'Det finns ingen e-postadress till motparten, så det finns inget brev att visa. Lägg till en under Nyckelvillkor.',
+    srv_chase_contact_gone: 'Den personen är inte längre en av deras kontakter på det här avtalet, eller saknar e-postadress. Välj dem igen på skärmen Skicka.',
     ch_copy_img: 'Kopiera som bild',
     ch_s_contracts: 'Avtal',
     ch_s_contracts_expiring: 'Avtal som löper ut',
@@ -60861,6 +60877,12 @@ const SRV_MSG = {
   'Only an admin deletes a Company document.': 'srv_nb_company_delete',
   'Only an admin restores a Company document.': 'srv_nb_company_restore',
   'Only an admin moves a document onto or off the Company shelf.': 'srv_nb_company_move',
+  /* Rule 9 (security round 2): the fixed words a failure says; its reference is read off by srvMsgRef */
+  'Something went wrong on our side.': 'srv_fail_say',
+  'Jambo could not answer just now. Please try again in a moment.': 'srv_ai_fail_say',
+  'Something went wrong on the server. Please try again in a moment.': 'srv_server_fail',
+  'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.': 'srv_chase_no_address',
+  'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.': 'srv_chase_contact_gone',
 };
 /* Sentences that carry a detail after them. The PREFIX is translated and the
    detail — a provider's own words, a file name — is kept verbatim, because it
@@ -60911,14 +60933,32 @@ const SRV_MSG_PATTERN = [
   [/^Answer the open points first\. Then you can sign\.$/, 'srv_po_open_points', []],
   /* a company standard's form still owed, asked on the server of both signatures (Deep Check round 26, fresh eyes) */
   [/^Fill in every required box on the form before anyone signs: ([\s\S]+)\.$/, 'srv_form_owed', ['list']],
+  /* the provider's status after "Jambo provider error (" — the fixed words after it (Rule 9, security round 2) */
+  [/^(\d{1,3})\): Jambo could not answer just now\. Please try again in a moment\.$/, 'srv_ai_provider_tail', ['status']],
 ];
+/* A FAILURE'S REFERENCE RIDES THE END OF ITS SENTENCE (Rule 9, security round 2): "… Reference ERR-ACDEFGHJ." The
+   sentence is read like any other, the reference is kept as it came and said in the reader's words. A sentence the
+   server ended with a full stop of its own is also looked up without it, so "The contract record could not be read."
+   finds its key. null = no reference here. */
+const SRV_MSG_REF = /^([\s\S]+?) Reference (ERR-[A-Z]{8})\.$/;
+function srvMsgRef(raw) {
+  const m = SRV_MSG_REF.exec(raw);
+  if (!m) return null;
+  let head = srvMsg(m[1]);
+  if (head === m[1] && m[1].endsWith('.')) {
+    const bare = srvMsg(m[1].slice(0, -1));
+    if (bare !== m[1].slice(0, -1)) head = /[.!?]$/.test(bare) ? bare : bare + '.';
+  }
+  return head + ' ' + t('srv_fail_ref', { ref: m[2] });
+}
 function srvMsg(msg) {
   const raw = String(msg == null ? '' : msg);
   if (!raw) return raw;
+  const rf = srvMsgRef(raw); if (rf != null) return rf;
   const key = SRV_MSG[raw];
   if (key) return t(key);
   for (const [pre, k] of SRV_MSG_PREFIX) {
-    if (raw.startsWith(pre)) return t(k) + raw.slice(pre.length);
+    if (raw.startsWith(pre)) return t(k) + srvMsg(raw.slice(pre.length));
   }
   for (const [re, k, names] of SRV_MSG_PATTERN) {
     const m = re.exec(raw);

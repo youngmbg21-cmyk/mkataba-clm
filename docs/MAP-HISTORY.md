@@ -42442,3 +42442,25 @@ The security audit of 7 Dec 2026 (the "HaTi Security & Build Checklist" doc) fou
 - ONE FILING: `mailroom_messages (message_id TEXT PRIMARY KEY, at, ids)`, written only once something was filed (an email turned away whole may come again); the handler never waits between the look and the write. `res.json` in the route adds `messageId`/`repeatChecked`/`note` to every answer, so the answer line the f323 checks pin is unchanged.
 - audit-tests/ joined `npm test`, so GitHub runs the proofs.
 - DEEP CHECK (fresh reviewer, same day): proved and fixed — filing not all-or-nothing (now one `txn`); the sheet's held copy kept the typed key after Save (`_stHold.snap.mailroom` reset); the saver dropped until reload (PUT answers `mailroom`, `stMailroomTake`); a set-up blob could plant a fingerprint (`mailroomSeal` believes only the stored one); Message-ID only in six spellings (now any case, and `headers`). Said to the owner, not fixed in code: the key that leaked before this change still opens the door until an admin presses New key and saves; the stored fingerprint is as good as the key for SIGNED posts; a post with no Message-ID, or by the plain key, can be replayed.
+
+## SECURITY ROUND 2 — Rules 9 and 11, error details private and honest codes (7 Dec 2026)
+The owner: "Fix all of them, deep check to ensure all work is truly done." The checklist's Rule 9: when something fails,
+full details go to internal logs and the person sees a short, safe message with a reference number. Rule 11: a failure
+answers 4xx or 5xx, never 200 with an error tucked inside.
+INVENTORY (the command: every line of server/server.js that reads `e.message`/`err.message` or concatenates a provider's
+`resp.error`, minus console-only lines): 67 error-message reads outside the log plus 40 "Jambo provider error (…): " +
+provider text replies. After: 0 (the only reads left are the log writer itself and `isBusyErr`, which decides a retry).
+WHAT CHANGED: one log writer, `srvFailLog(where, detail)` → a reference `ERR-` + eight letters (no digits, so it can never
+read as a status: the browser reads "401" as a rejected key); `aiThrewReply`/`aiProviderReply` for AI routes (the provider's
+HTTP status stays in the sentence — a number, not their words — and `kind: 'provider'` stays, f1177); `srvFailSaid` for
+sweeps, admin notes, lane skips, signer notices, Jambo's tool results; `srvFailReply` for a route's own 5xx sentence; the
+error handler logs a 500 under a reference and never repeats a library's 4xx words. The prefixes the browser translates
+("Jambo request failed: ", "Jambo provider error (", "OCR request failed: ", "The monthly report could not be sent: ")
+stay; the fixed tail is translated too (`srvMsg` reads the tail through itself; `srvMsgRef` keeps the reference).
+LEFT AS IT IS, WITH WHY: the mail provider's own refusal ("domain not verified") still reaches admins' email health —
+f205 pins it as SENT MEANS SENT, an owner ruling; ~30 HaTi-worded 5xx sentences ("Jambo returned no structured result")
+carry no hidden detail and no reference.
+RULE 11: GET /api/contracts/:id/chase-preview with no address → 409 (was 200 ok:false); its two readers (the Send
+screen's reminder, Jambo's chase card) already showed nothing on a refusal. BLOCKED, NEEDS THE OWNER: POST
+/api/contracts/:id/chase and the handover's chase still answer 200 ok:false for "no address" — f255 ("NOWHERE TO WRITE
+IS A FACT, NOT A FAILURE") and f388 7h pin the 200. The uptime alert (the rule's second half) is a host setting, not code.

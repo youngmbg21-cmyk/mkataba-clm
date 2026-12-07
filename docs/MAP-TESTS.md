@@ -1579,3 +1579,11 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE LEGAL AND LAUNCH AUDITS' FIXES — the Mailroom key and one filing per email (7 Dec 2026)
 - audit-tests/security-audit.test.js, "Rules 12 / 13 / 14 — the one inbound webhook", "Rule 12 / E11 — the Mailroom secret key never leaves the server" and "a key saved in plain by an older HaTi" (red at the parent 15 of 43): no key or fingerprint in any member's or admin's start-up data nor the workspace download; only a fingerprint in the database; a stale save keeps it; a body cannot plant a fingerprint; short key 400; Turn off 404; plain key still filed; a good signature filed; wrong / tampered / old / missing time stamp / empty signature 401 and logged (`mailroom_log`); the same Message-ID (plain or signed, with or without <>) one record; `mailroom_messages.message_id` PRIMARY KEY; no Message-ID filed with `repeatChecked:false`. Also f323 (2), f859, f909, f393, f1329, f1331, f652, f1325; browser mailroom-bell-verify.
+
+## SECURITY ROUND 2 — Rules 9 and 11, error details private and honest codes (7 Dec 2026)
+- audit-tests/rule9-11-errors.test.js — 9.1 provider refusal: fixed words + reference, provider words only in the log;
+  9.2 the streamed chat and Jambo's log row; 9.3/9.3b one reference per failure, never a digit; 9.4 a dropped table:
+  500 + reference, the table's name only in the log; 9.5 hidden = missing 404; 9.6/9.7 a refused connection (chat, OCR);
+  9.8 the inventory read off the source; 9.9 Swedish whole, reference kept; 11.1/11.2 chase preview 409; 11.3 400 · 401 ·
+  403 · 404; 11.4 the 200-ok:false list only shrinks (two wait for the owner).
+- Neighbours run with it: f904, f148, f1177, f133, f134, f132, f234, f1332, f802, f1105, f255, f388, f1301, f1316, f205.
