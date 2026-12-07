@@ -286,6 +286,12 @@ Claude may *suggest* parking something it finds, but only adds it when the owner
 - **What:** the project's rules file is about 107 KB, over the agreed 97 KB limit. Trim it (moving long stories to the map history), with the owner's yes for each cut.
 - **Where it came from:** the fresh-eyes check of 3 Dec 2026, left for the owner's ruling; the owner said "park them" on 3 Dec 2026.
 
+### P-62 · Switch on the Mailroom (documents emailed into HaTi)
+- **Added:** 7 Dec 2026 · **Status:** Waiting
+- **What:** set up the Mailroom so a contract emailed to the company lands in HaTi's Import list: pick an email service with "inbound email" (for example Postmark or Mailgun), point it at HaTi's address (Settings › The Mailroom, "Send documents to"), and give it a brand-new key (press New key there). The owner: "Add activation of this feature to the parking lot."
+- **Where it came from:** the security fix round of 7 Dec 2026 (pull request #1222) and the owner's questions about the Mailroom key and its address.
+- **Notes:** press New key when switching it on, so the key in use never leaked (before the fix the old key reached every signed-in member). Open from the independent check (Partial): a post sent with the plain key can be sent again later; an email with no Message-ID can be filed twice; the signing secret is kept in the database. Do it before the first customer.
+
 ## Done
 
 ### P-54 · The Send screen's side panel, the Stripe way — Done
