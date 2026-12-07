@@ -952,6 +952,57 @@ function txn(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) 
    public, unauthenticated write paths (a counterparty responding), where a
    dropped write is a lost signature and there is no user to retry by hand. */
 const isBusyErr = e => /SQLITE_BUSY|database is locked|is locked/i.test(String(e && (e.code || e.message) || ''));
+/* ---- RULE 9: A FAILURE'S DETAIL STAYS IN THE SERVER LOG (security round 2, 7 Dec 2026) ----
+   A person never reads an error's own words — the AI provider's reply, a database message, a stack, an address and
+   port. They read a FIXED sentence and a short reference; the full detail is written to the server log under that same
+   reference, so whoever reads the log finds the one failure a person names. ONE writer of the log line (srvFailLog),
+   ONE fixed sentence for HaTi (SRV_FAIL_SAY) and one for Jambo (AI_FAIL_SAY); every route, stream, stored note and
+   tool result that used to carry `e.message` or a provider's text goes through these. The provider's HTTP status
+   stays in the sentence ("Jambo provider error (401): …"): it is a number, not their words, and it tells an admin a
+   rejected key from a busy provider. audit-tests/rule9-11-errors.test.js holds every place to it. */
+/* LETTERS ONLY, AND NONE THAT READS AS ANOTHER: a reference read aloud over the phone is not mistaken (no I/1, O/0,
+   S/5, B/8, Z/2), and it can never look like a status — the browser reads "401" or "429" in a failure's words to name
+   a rejected key or a busy provider (aiFailWhy, triageWhy), and a hex reference could have carried either. */
+const SRV_FAIL_REF_ABC = 'ACDEFGHJKLMNPQRTUVWXY';
+function srvFailRef() { let s = ''; for (let i = 0; i < 8; i++) s += SRV_FAIL_REF_ABC[crypto.randomInt(SRV_FAIL_REF_ABC.length)]; return 'ERR-' + s; }
+function srvFailLog(where, detail) {
+  const ref = srvFailRef();
+  let d;
+  if (detail instanceof Error) d = detail.stack || detail.message || String(detail);
+  else if (typeof detail === 'string') d = detail;
+  else { try { d = JSON.stringify(detail); } catch (_) { d = String(detail); } }
+  console.error(`[hati] ${where || 'a request'} failed — reference ${ref}: ${d}`);
+  return ref;
+}
+const SRV_FAIL_SAY = 'Something went wrong on our side.';
+const AI_FAIL_SAY = 'Jambo could not answer just now. Please try again in a moment.';
+/* `head` keeps the sentence's own opening ("Jambo request failed: ", "OCR request failed: ") so the browser's
+   lookup (js/i18n.js SRV_MSG_PREFIX) still translates it; the rest is fixed. */
+function srvFailSaid(where, detail, head = '') {
+  const ref = srvFailLog(where, detail);
+  return { ref, say: `${head}${SRV_FAIL_SAY} Reference ${ref}.` };
+}
+function aiFailSaid(where, detail, { status, head } = {}) {
+  const ref = srvFailLog(where, detail);
+  const h = head || (status != null ? `Jambo provider error (${Number(status) || 0}): ` : 'Jambo request failed: ');
+  return { ref, say: `${h}${AI_FAIL_SAY} Reference ${ref}.` };
+}
+const srvWhere = req => (req && req.method ? `${req.method} ${req.path}` : 'a request');
+/* A route's own fixed sentence for a 5xx, with the reference after it and the detail in the log. */
+function srvFailReply(req, res, status, say, detail) {
+  const ref = srvFailLog(srvWhere(req), detail);
+  return res.status(status).json({ error: `${say}${/[.!?]$/.test(say) ? '' : '.'} Reference ${ref}.`, ref });
+}
+/* An AI call that THREW (the connection dropped, a bug in our own code) — a 502 with the fixed words. */
+function aiThrewReply(req, res, e, head) {
+  const f = aiFailSaid(srvWhere(req), e, { head });
+  return res.status(502).json({ error: f.say, ref: f.ref });
+}
+/* The provider ANSWERED with a refusal — still said as the provider's (kind: 'provider', f1177), never in its words. */
+function aiProviderReply(req, res, resp, extra) {
+  const f = aiFailSaid(srvWhere(req), resp && resp.error, { status: resp && resp.status });
+  return res.status(502).json({ error: f.say, kind: 'provider', ref: f.ref, ...(extra || {}) });
+}
 function withWriteRetry(fn, tries = 4) {
   for (let i = 0; ; i++) {
     try { return fn(); }
@@ -4834,7 +4885,7 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
       else { provider = 'resend-http-' + r.status; detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
     } catch (e) {
       provider = 'resend-error';
-      detail = `Could not reach Resend: ${String(e && e.message || e).slice(0, 200)}`;
+      detail = `Could not reach Resend. Reference ${srvFailLog('sending mail through Resend', e)}.`;
     }
     // The sending identity is half of most refusals, and it is not otherwise
     // visible anywhere in the product.
@@ -6293,7 +6344,7 @@ app.post('/api/ai/search', auth, passwordCurrent, rlAiLight, aiFeature('search')
   const prompt = `${AI_GOVERNANCE_RULE}\n\nAnswer the question about this contract portfolio using ONLY the provided contracts. Cite each contract that supports the answer with a short verbatim quote.${AI_QUOTE_RULE} Question: "${question}"\n\nCONTRACTS (JSON):\n${JSON.stringify(body)}\n\nReturn via answer_portfolio.`;
   try {
     const out = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'answer_portfolio' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'search', who: aiWho(req) });
-    if (!out.ok) return res.status(502).json({ error: 'Jambo provider error (' + out.status + '): ' + String(out.error).slice(0, 300), kind: 'provider' });
+    if (!out.ok) return aiProviderReply(req, res, out);
     const data = out.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -6302,7 +6353,7 @@ app.post('/api/ai/search', auth, passwordCurrent, rlAiLight, aiFeature('search')
     const matches = (Array.isArray(block.input?.matches) ? block.input.matches : []).filter(m => m && readOf.has(String(m.id)))
       .map(m => ({ ...m, evidence: aiQuoteKeeper(readOf.get(String(m.id)))(m.evidence) }));
     res.json({ answer: block.input?.answer || '', matches, ...aiNotice(req, out) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 app.get('/api/contracts/:id', auth, (req, res) => {
@@ -10118,8 +10169,7 @@ app.get('/api/brain', auth, async (req, res) => {
     try { stack = { ...brainStackRead(lines), keys: { mail: !!mailKey(), ai: !!aiKey() } }; } catch (e) { console.error('[brain] reading the stack failed:', e && e.message); }
     res.json({ parts: map.parts, edges: map.edges, published: map.published, flowGaps: map.flowGaps, builds, stack });
   } catch (e) {
-    console.error('[brain] reading the code failed:', e && e.message);
-    res.status(500).json({ error: 'HaTi could not read its own code just now.' });
+    srvFailReply(req, res, 500, 'HaTi could not read its own code just now.', e);
   }
 });
 
@@ -10753,7 +10803,7 @@ ${onBoard ? '' : `- CHANGE ONLY WHAT THE REQUEST ASKS. Everything under "The map
        command carries mixed and vague wording; the Board keeps its tier */
     const resp = await anthropicMessages(key, onBoard ? 'fast' : 'deep', { max_tokens: 2000, tools: [tool], tool_choice: { type: 'tool', name: 'render_graph' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'graph', who: aiWho(req) });
     /* the kind rides with the error so the browser's stand-in names the cause, as the chat route's does (aiFailWhy) */
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const data = resp.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -10784,7 +10834,7 @@ ${onBoard ? '' : `- CHANGE ONLY WHAT THE REQUEST ASKS. Everything under "The map
       /* the map's answer keeps the chat's rule: a plain question answered in words is no trip to a page to look at */
       goto: (() => { const f = { goto: aiGotoOf(out.goto, copilotCtx(req)), answer: typeof out.answer === 'string' ? out.answer : '' }; copilotQuestionStays(query, f); return f.goto || null; })(),
       ...aiNotice(req, resp) }, onBoard && !graphMapAsked(query)));
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 };
 app.post('/api/ai/graph', auth, passwordCurrent, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, scopeAiPortfolio, graphAskHandler);
 /* ON THE BOARD THE MAP'S FIELDS DO NOT LEAVE THE SERVER (the one-build work
@@ -10902,7 +10952,7 @@ const boardAnalystHandler = async (req, res) => {
   if (must) messages[messages.length - 1].content.push({ type: 'text', text: 'That was the last step: call finish now.' });
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: story ? 3000 : 1800, tools, tool_choice: must ? { type: 'tool', name: 'finish' } : { type: 'any' }, messages }, { feature: 'graph', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     let name = block.name, input = boardAnalystClean(name, block.input);
@@ -10910,7 +10960,7 @@ const boardAnalystHandler = async (req, res) => {
        turned into a finish with nothing claimed, never run */
     if (!input || (must && name !== 'finish')) { name = 'finish'; input = { summary: '', cards: [], next: [] }; }
     res.json({ step: { name, input }, steps: steps.length, max: maxSteps, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 };
 app.post('/api/board/analyst', auth, passwordCurrent, rlAiLight, aiFeature('graph'), aiBudgetGuard, capAiInput, boardAnalystHandler);
 
@@ -10974,7 +11024,7 @@ app.post('/api/ai/ocr', auth, editor, rlAiOcr, aiFeature('ocr'), aiBudgetGuard, 
       max_tokens: 8000, tools: [tool], tool_choice: { type: 'tool', name: 'transcribe_page' },
       messages: [{ role: 'user', content: [...blocks, { type: 'text', text: OCR_PROMPT }] }],
     }, { feature: 'ocr', countRequest: !!first, allowance: req.aiAllowance, who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no transcription' });
     const out = block.input || {};
@@ -11003,7 +11053,7 @@ app.post('/api/ai/ocr', auth, editor, rlAiOcr, aiFeature('ocr'), aiBudgetGuard, 
       cost: resp.spend ? resp.spend.cost : 0,
       ...aiNotice(req, resp),
     });
-  } catch (e) { res.status(502).json({ error: 'OCR request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e, 'OCR request failed: '); }
 });
 
 /* ---------- Copilot template advisor (two-stage) ----------
@@ -11055,7 +11105,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
   const prompt = `${AI_GOVERNANCE_RULE}\n\nYou advise which existing contract to use as the TEMPLATE for a new one.\n\nToday's date: ${today}\n\nUser request: "${query}"\n\nCandidate contracts, each with full clause text (JSON):\n${JSON.stringify(body)}\n\nJudge fit on: clause structure and completeness for the requested deal type, quality of terms, whether it was executed (Signed is battle-tested), and how close the counterparty/commercial shape is to the request. Rank the top 3 via the recommend_template tool with a one-line reason each.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'recommend_template' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'template', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const data = resp.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -11064,7 +11114,7 @@ app.post('/api/ai/template', auth, editor, rlAiLight, aiFeature('template'), aiB
     const ranked = (Array.isArray(out.ranked) ? out.ranked : []).filter(x => x && ids.has(x.id)).slice(0, 3);
     if (!ranked.length) return res.status(502).json({ error: 'Jambo returned no usable ranking' });
     res.json({ ranked, answer: typeof out.answer === 'string' ? out.answer : '', ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot: draft from a sentence (W-1) ----------------------------
@@ -11188,7 +11238,7 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
   const prompt = `You help somebody start a contract in their own contract system.\n\nToday's date: ${today}\n\nWhat they typed:\n"""\n${said}\n"""\n\nThe templates this workspace has, each with the questions it asks (JSON):\n${JSON.stringify(cands)}\n\nDo two things with the draft_from_sentence tool.\n\nFIRST, pick the ONE template that fits what they described, by the kind of agreement it is. Return its id exactly as written above.\n\nWHICH SHELF TO TAKE IT OFF, when more than one fits. Each template says where it came from in \`from\`:\n- "company standard" is paper this company has approved and published. PREFER IT — but ONLY over templates for the SAME kind of agreement. If a company standard covers the kind of agreement they described, pick that one even where a saved or HaTi template looks like a closer match on wording — approved paper is the point of having it. A company standard for a DIFFERENT kind of agreement (a pallet rental when they asked for a raw material supply) never wins over a template that is the kind they asked for, whatever shelf that one is on.\n- "saved template" is paper somebody in this workspace saved. Take one only when no company standard covers what they asked for.\n- "HaTi template" is the paper this product ships. Take one only when neither of the others covers it.\n- A template with no \`from\` is ranked last.\nTHEY CAN OVERRIDE THIS BY SAYING SO. If their sentence asks for a particular shelf — "use the HaTi template", "one of our saved ones", "not the company standard" — that wins over the order above, and \`why\` says you did as they asked. Only an explicit ask counts; do not read a preference into the kind of agreement they named.\nWhen you take something other than a company standard while one exists, \`why\` says in its one sentence why the standard did not cover it. If none of them is a reasonable fit, return an empty templateId — do not stretch to the nearest one. Then, and only then, NAME the nearest in \`closest\` and use \`why\` to say in one sentence what it does not cover. Naming it is not picking it: it is how the person is told why they got nothing, and nothing in this system will draft from it.\n\nSECOND, answer that template's own questions from their sentence, by key. Rules that matter more than filling boxes:\n- ONLY what they actually said, or what plainly follows from it. "Two-year agreement starting 1 March 2027" gives you both dates; "a two-year agreement" gives you neither, because you do not know when it starts.\n- LEAVE A QUESTION OUT rather than guess. An empty box a person fills in is right; a plausible wrong figure they do not notice is the one thing you must not produce.\n- Never invent a counterparty, a value, a date or a term that is not in what they typed.\n- Answer only the CHOSEN template's keys. Ignore every other template's fields.\n- ${AI_PERIOD_RULE}\n\n${AI_GOVERNANCE_RULE}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'draft_from_sentence' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = ((resp.data || {}).content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -11247,7 +11297,7 @@ app.post('/api/ai/draft', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
       if (at >= 0 && !usedFor && notApplied.length < DRAFT_NOT_APPLIED_MAX) { const t = said.slice(at, at + q.length);
         if (!notApplied.some(x => x.toLowerCase() === t.toLowerCase())) notApplied.push(t); } });
     res.json({ templateId: chosen.id, why: typeof out.why === 'string' ? String(out.why).slice(0, 400) : '', fields, notApplied, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- THE FACTS, READ FROM THEIR WORDS (owner, 3 Dec 2026; the flow as the owner re-drew it the same day) ----------
@@ -11270,7 +11320,7 @@ app.post('/api/ai/scratch', auth, passwordCurrent, paperMaker, rlAiLight, aiFeat
   const said = sxStr(b.sentence, SCRATCH_SENTENCE_MAX);
   const call = async (tool, prompt, tier, maxTokens) => {
     const resp = await anthropicMessages(key, tier, { max_tokens: maxTokens, tools: [tool], tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content: prompt }] }, { feature: 'scratch', who: aiWho(req) });
-    if (!resp.ok) return { err: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), resp };
+    if (!resp.ok) { const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status }); return { err: f.say, ref: f.ref, resp }; }
     const block = ((resp.data || {}).content || []).find(x => x.type === 'tool_use');
     const cut = (resp.data || {}).stop_reason === 'max_tokens';
     return { out: block ? (block.input || {}) : null, cut, resp };
@@ -11296,7 +11346,7 @@ app.post('/api/ai/scratch', auth, passwordCurrent, paperMaker, rlAiLight, aiFeat
         } } };
       const prompt = `${AI_GOVERNANCE_RULE}\n\nSomebody is starting a new contract from nothing. What they typed:\n"""\n${said}\n"""\n\nRead the facts of the deal with the read_deal_facts tool. ONLY what they said or what plainly follows; leave a fact out rather than guess. Every quote is copied character for character from what they typed.\n- ${AI_PERIOD_RULE}`;
       const r = await call(tool, prompt, 'fast', 1200);
-      if (r.err) return res.status(502).json({ error: r.err, kind: 'provider' });
+      if (r.err) return res.status(502).json({ error: r.err, kind: 'provider', ref: r.ref });
       if (!r.out) return res.status(502).json({ error: 'Jambo returned no structured result' });
       const o = r.out, facts = {};
       for (const k of ['title', 'counterparty', 'sites', 'start', 'end', 'season', 'payment', 'service', 'insurance', 'liability']) {
@@ -11318,7 +11368,7 @@ app.post('/api/ai/scratch', auth, passwordCurrent, paperMaker, rlAiLight, aiFeat
       }
       return res.json({ facts, ...aiNotice(req, r.resp) });
     }
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 const SX_NUMS_RE = /\d{1,3}(?:(?:,|\.|\s| | )\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)/g;
 
@@ -11407,7 +11457,7 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
     + RULES + '\n' + AI_PERIOD_RULE;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1500, tools: [tool], tool_choice: { type: 'tool', name: 'fill_blanks' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'fill', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = ((resp.data || {}).content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -11436,7 +11486,7 @@ app.post('/api/ai/fill', auth, editor, rlAiLight, aiFeature('fill'), aiBudgetGua
         const at = q && said ? said.toLowerCase().indexOf(q.toLowerCase()) : -1;
         return { key: f.key, value: String(f.value).trim().slice(0, 300), quote: at >= 0 ? said.slice(at, at + q.length) : '' }; });
     res.json({ fields, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot metadata extraction (E1 "file it for me") ----------
@@ -11613,9 +11663,9 @@ app.post('/api/ai/extract', auth, editor, rlAiLight, aiFeature('extract'), aiBud
   try {
     const r = await aiExtractCall(key, { text, thorough, part, parts }, { allowance: req.aiAllowance, who: aiWho(req) });
     if (!r.ok && r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
-    if (!r.ok) return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
+    if (!r.ok) return aiProviderReply(req, res, r.resp);
     res.json({ metadata: r.metadata, sourceSpans: r.sourceSpans, source: 'ai', tier: r.tier, ...aiNotice(req, r.resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot's SMALL QUESTIONS about a copied document (one door, 24 Sep 2026) ----------
@@ -11670,7 +11720,7 @@ async function aiLabelCandidates(req, res, key) {
     + `\n\nReturn via the label_candidates tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 2400, tools: [tool], tool_choice: { type: 'tool', name: 'label_candidates' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'blanks', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -11685,7 +11735,7 @@ async function aiLabelCandidates(req, res, key) {
         variants: (Array.isArray(x.variants) ? x.variants : []).filter(v => typeof v === 'string' && v.trim().length >= 3).map(v => v.trim().slice(0, 80)).slice(0, 4) }));
     res.json({ items, category: TPL_CATEGORIES.includes(out.category) ? out.category : null,
       answered: items.length, asked: cands.length, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 }
 
 /* ---------- Copilot: suggest the blanks in a customer's template ----------
@@ -11734,7 +11784,7 @@ TEMPLATE:
 ${String(text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 3000, tools: [tool], tool_choice: { type: 'tool', name: 'propose_blanks' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'blanks', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -11747,7 +11797,7 @@ ${String(text)}`;
        quietly, so a list cut short read as "no blanks to propose" unless it is told */
     res.json({ fields, note: typeof out.note === 'string' ? out.note : '',
       dropped: (Array.isArray(out.fields) ? out.fields.length : 0) - fields.length, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- FROM SCRATCH: ONE SECTION OF A NEW PAPER (the new look, round 6; the owner's pick, 1 Nov 2026) ----------
@@ -11785,7 +11835,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
       + `Never ask for a name, an address or a figure (those stay blanks). If nothing needs asking, return an empty list.\n\nReturn via the ask_first tool.`;
     try {
       const resp = await anthropicMessages(key, 'fast', { max_tokens: 900, tools: [askTool], tool_choice: { type: 'tool', name: 'ask_first' }, messages: [{ role: 'user', content: askPrompt }] }, { feature: 'draft', who: aiWho(req) });
-      if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+      if (!resp.ok) return aiProviderReply(req, res, resp);
       const block = (resp.data.content || []).find(x => x.type === 'tool_use');
       const qs = (Array.isArray(block && block.input && block.input.questions) ? block.input.questions : []).slice(0, SECTION_ASK_MAX)
         .map(q => { const options = (Array.isArray(q && q.options) ? q.options : []).map(o => clean(o).slice(0, 80)).filter(Boolean).slice(0, 4);
@@ -11793,7 +11843,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
           return { question: clean(q && q.question).slice(0, 200), options, usual: u }; })
         .filter(q => q.question && q.options.length >= 2);
       return res.json({ questions: qs, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-    } catch (e) { return res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+    } catch (e) { return aiThrewReply(req, res, e); }
   }
   const heading = clean(b.heading).slice(0, 120);
   if (!said || !heading) return res.status(400).json({ error: 'A sentence and a heading are required' });
@@ -11831,7 +11881,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
     + `\nReturn via the write_section tool.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'write_section' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const text = String(out.text || '').trim().slice(0, SECTION_TEXT_MAX);
@@ -11844,7 +11894,7 @@ app.post('/api/ai/section', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
          claimed as the section's source */
       ...(nbw.docs.length && nbw.docs[0].text ? { notebook: { id: nbw.docs[0].id, name: nbw.docs[0].name, ...(nbw.docs[0].cut ? { cut: true } : {}) } } : {}),
       ...(nbs && !(nbw.docs.length && nbw.docs[0].text) ? { nbUnseen: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Jambo writes a standard (the Ladder, owner, 17 Nov 2026) ----------
@@ -11884,7 +11934,7 @@ app.post('/api/ai/standard', auth, editor, rlAiLight, aiFeature('draft'), aiBudg
     + `\nRules:\n- Contract wording only in "ask" and the fallbacks: third person, no heading, no number, no commentary.\n- A figure (days, months, an amount) comes from what you were given above; where nothing gives it, use a common market position and say so in "said".\n- Fallbacks go from best for us to least good, each a real step down. A "Must have" standard usually has none; a "Never accept" standard puts the forbidden words in "never".\n- Keep each part short.\n\nReturn via the write_standard tool.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 1400, tools: [tool], tool_choice: { type: 'tool', name: 'write_standard' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const ask = String(out.ask || '').trim().slice(0, STD_AI_FIELD_MAX);
@@ -11892,7 +11942,7 @@ app.post('/api/ai/standard', auth, editor, rlAiLight, aiFeature('draft'), aiBudg
     const fallbacks = (Array.isArray(out.fallbacks) ? out.fallbacks : []).map(x => String(x || '').trim().slice(0, 600)).filter(Boolean).slice(0, 3);
     res.json({ ask, fallbacks, never: String(out.never || '').trim().slice(0, 600), why: String(out.why || '').trim().slice(0, 600),
       said: String(out.said || '').trim().slice(0, 300), quotes: quotes.length, ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- JAMBO ON A NOTES CONVERSATION (live notes B, owner 25 Nov 2026) ----------
@@ -11955,12 +12005,12 @@ app.post('/api/ai/notes', auth, editor, rlAiLight, aiFeature('draft'), aiBudgetG
     + '\n\nReturn via the notes_answer tool.';
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 600, tools: [tool], tool_choice: { type: 'tool', name: 'notes_answer' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const text = String(((block && block.input) || {}).text || '').trim().slice(0, 1500);
     if (!text) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo wrote nothing. Try again.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ mode, text, read: msgs.length, ...(cut ? { cut: true } : {}), ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Jambo drafts an EMAIL REQUEST to the other side (owner, 28 Nov 2026: "go with your recommendations") ----------
@@ -12006,14 +12056,14 @@ app.post('/api/ai/request', auth, editor, rlAiLight, aiFeature('draft'), aiBudge
     + '\n\nReturn via the request_email tool.';
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 900, tools: [tool], tool_choice: { type: 'tool', name: 'request_email' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const subject = clean(out.subject).slice(0, 200), body = String(out.body || '').trim().slice(0, REQ_BODY_MAX);
     if (!body) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo wrote nothing. Try again.', kind: resp.truncated ? 'cut' : 'empty' });
     const used = (Array.isArray(out.used) ? out.used : []).map(n => Number(n) - 1).filter(n => Number.isInteger(n) && n >= 0 && n < items.length);
     res.json({ subject, body, used: [...new Set(used)], to: contact, ...(all.length > items.length ? { more: all.length - items.length } : {}), ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- AMEND MANY: THE PLAN FROM ONE SENTENCE (owner, 28 Nov 2026: "go with your recommendations") ----------
@@ -12043,13 +12093,13 @@ app.post('/api/ai/amend-plan', auth, editor, rlAiLight, aiFeature('draft'), aiBu
   const prompt = `${AI_GOVERNANCE_RULE}\n\nThe person wants the same amendment made to many signed agreements. Their words: "${said}"\n\nSay how to find the agreements it is for (one yes-or-no question about each contract's own wording), and draft the one wording for all of them. Invent no figure, date or name the person did not give.\n\nReturn via the amend_plan tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'amend_plan' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const o = (block && block.input) || {};
     const question = clean(o.question).slice(0, 280), wording = String(o.wording || '').trim().slice(0, 4000);
     if (question.length < 3 || !wording) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo could not make a plan from that. Say it another way.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ question, needs: o.needs === 'yes' ? 'yes' : 'no', heading: clean(o.heading).slice(0, 80), wording, found: clean(o.found).slice(0, 120), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 async function amendReword(req, res, rw){
@@ -12066,14 +12116,14 @@ async function amendReword(req, res, rw){
   const prompt = `${AI_GOVERNANCE_RULE}\n\nThe same clause${heading ? ` ("${heading}")` : ''} will be added to many signed agreements${said ? `, found from the person's words "${said}"` : ''}. Its wording now:\n"""\n${was}\n"""\n\nThe person asks: "${ask}"\n\nRewrite the wording as they ask and keep everything they did not ask to change. Invent no figure, date or name the person did not give. If the ask is about which agreements get the clause rather than its words, set changesWhich and return the wording unchanged.\n\nReturn via the amend_reword tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1200, tools: [tool], tool_choice: { type: 'tool', name: 'amend_reword' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'draft', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const o = (block && block.input) || {};
     if (o.changesWhich === true) return res.json({ scope: true, ...aiNotice(req, resp) });
     const wording = String(o.wording || '').trim().slice(0, 4000);
     if (!wording) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo could not change the wording. Say it another way.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ wording, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 }
 
 /* ---------- CHECK A CONTRACT AGAINST A NOTEBOOK DOCUMENT (owner, 28 Nov 2026: "go with your recommendations") ----------
@@ -12116,7 +12166,7 @@ app.post('/api/ai/check', auth, editor, rlAiDeep, aiFeature('check'), aiBudgetGu
     + `\nThe contract "${String(seen.name || '').slice(0, 200)}"${ccut ? ' (only its start is shown)' : ''}:\n"""\n${ctext}\n"""\n\nReturn via the check_against tool.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 4000, tools: [tool], tool_choice: { type: 'tool', name: 'check_against' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'check', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const out = (block && block.input) || {};
     const flat = t => String(t || '').replace(/\s+/g, ' ').trim();
@@ -12133,7 +12183,7 @@ app.post('/api/ai/check', auth, editor, rlAiDeep, aiFeature('check'), aiBudgetGu
     if (!rows.length) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before answering. Try again.' : 'Jambo found nothing to check. Try again.', kind: resp.truncated ? 'cut' : 'empty' });
     res.json({ kind: flat(out.kind).slice(0, 80), rows, doc: { id: d.id, name: d.name }, ...(ccut ? { contractCut: true } : {}), ...(d.cut ? { docCut: true } : {}),
       ...(resp.truncated ? { truncated: true } : {}), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot: the section list for a template being written ----------
@@ -12253,7 +12303,7 @@ app.post('/api/ai/outline', auth, editor, rlAiLight, aiFeature('outline'), aiBud
     + `\nReturn via the propose_sections tool.`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 1600, tools: [tool], tool_choice: { type: 'tool', name: 'propose_sections' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'outline', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const out = block.input || {};
@@ -12278,7 +12328,7 @@ app.post('/api/ai/outline', auth, editor, rlAiLight, aiFeature('outline'), aiBud
     if (nb.docs.length || nb.unseen) extra.notebook = { docs: nb.docs.map(d => ({ id: d.id, name: d.name, used: sections.filter(x => x.nb && x.nb.id === d.id).length, ...(d.cut ? { cut: true } : {}) })),
       ...(nb.unseen ? { unseen: nb.unseen } : {}) };
     res.json({ sections, note: typeof out.note === 'string' ? out.note : '', ...extra, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 /* a section's Notebook source, kept only where the document was linked AND read, and only labels it really prints */
 function nbFromOf(nb, f) {
@@ -12382,7 +12432,7 @@ Quote the clause each came from. For each, say its kind (dated, on an event, or 
        replaced. Output is billed as used, so headroom that is not needed
        costs nothing; an answer cut off costs the whole answer. */
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 8000, tools: [tool], tool_choice: { type: 'tool', name: 'list_obligations' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'obligations', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const data = resp.data;
     const block = (data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
@@ -12391,7 +12441,7 @@ Quote the clause each came from. For each, say its kind (dated, on an event, or 
        screen prints the first as a fact about the contract. */
     if (!list.length && resp.truncated) return res.status(502).json({ error: 'Jambo ran out of room before it could list the obligations. Try again.' });
     res.json({ obligations: list, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- DRAFTING AN AMENDMENT FROM A SENTENCE (7 Oct 2026, O-12) ----------
@@ -12434,7 +12484,7 @@ app.post('/api/ai/windows', auth, editor, rlAiDeep, aiFeature('windows'), aiBudg
   const prompt = `List the dated periods this contract sets: prices fixed, an exit fee or early-termination fee, a lock-in or minimum term, probation, no-hire or non-solicit, confidentiality that continues after the end, and any similar window with a start and an end.${day(start) ? ` The contract starts on ${day(start)}.` : ''}${day(end) ? ` It ends on ${day(end)}.` : ''} Give real calendar dates; leave a window out rather than guess its dates. Quote the words that set each one. Return via list_windows.\n\nDOCUMENT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 4000, tools: [tool], tool_choice: { type: 'tool', name: 'list_windows' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'windows', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const hay = amendNorm(text);
@@ -12448,7 +12498,7 @@ app.post('/api/ai/windows', auth, editor, rlAiDeep, aiFeature('windows'), aiBudg
     }).filter(Boolean);
     if (!windows.length && resp.truncated) return res.status(502).json({ error: 'Jambo ran out of room before it could list the windows. Try again.' });
     res.json({ windows, dropped, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---- HOME'S BREAKDOWN: THE WHOLE CONTRACT IN REGIONS (owner picked the SAP
@@ -12635,7 +12685,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
   const prompt = `Read this whole contract from ${mine} and cut it into at most ten sections — groups of clauses that do one job (price, payment, term and exit, service levels, data, liability, law and general…). Every clause and schedule must sit in exactly one section; list each one's clause numbers. Say whether each section NEEDS the reader, is WORTH A LOOK, or is FINE. Then, as ONE company view (the legal risk and the money together, never split by department), list the points that matter most, worst first: where this wording leaves us exposed or hands the other side an edge, and anything a careful company would expect that is MISSING. Where a NUMBERED CLAUSE IS IN THE CONTRACT BUT LEFT EMPTY, give its number in clause and set blank — it is not a missing point. For each point give only its title, one line on what is at stake, its section and the key words verbatim — keep it short; the detail is asked for separately. Do not invent facts or numbers the text does not state.\n\n${side === 'theirs' ? '' : readRoleSays(role)}${plan.length ? `\n\nTHE READER ASKED this read to look for the following, numbered. For EACH one the contract speaks to, add a point that answers it and set plan to its number (it may also be one of the points above); where the contract says nothing about it, add a missing point with that plan number. Never answer one from outside the text.\n${plan.map((t, i) => (i + 1) + '. ' + t).join('\n')}\n\n${AI_GOVERNANCE_RULE}` : ''} Return via break_down.\n\n${stakesWriteRule(req)}${priceFact}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'break_down' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const hay = amendNorm(text);
@@ -12687,7 +12737,7 @@ app.post('/api/ai/breakdown', auth, editor, rlAiDeep, aiFeature('breakdown'), ai
     /* THE READ LANDED: its contract's stored version is stamped read (the read gate) */
     if (readOf) srvReadStamp(readOf, 'read', req.user.name, null, readSigAt);
     res.json({ head: str(block.input.head, 60), sub: str(block.input.sub, 240), regions, links, points, dropped, truncated: !!resp.truncated, lang: readLangOf(req), plan, role, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---- PLAN THE READ (the Dossier L+S, step 2; owner 23 Nov 2026: "adding a plan should be a pop up where you add a summary of
@@ -12735,12 +12785,12 @@ app.post('/api/ai/readplan', auth, editor, rlAiLight, aiFeature('breakdown'), ai
   const prompt = `${AI_GOVERNANCE_RULE}\n\nA person is about to have a contract${kind ? ' (' + kind + ')' : ''} read for them. In their own words they want this from the read:\n<their_words>${ask}</their_words>\n\nBreak what they said into at most ${READ_PLAN_MAX} separate things to look for in the contract, each one short and plain, in the order they matter to them. Keep only what they asked for; add nothing of your own and no legal advice. Return via plan_read.\n\n${stakesWriteRule(req)}`;
   try {
     const resp = await anthropicMessages(key, 'fast', { max_tokens: 800, tools: [tool], tool_choice: { type: 'tool', name: 'plan_read' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     const items = readPlanClean(block && block.input && block.input.items);
     if (!items.length) return res.status(502).json({ error: resp.truncated ? 'Jambo ran out of room before the plan was finished. Try again.' : 'Jambo could not make a plan from those words this time.' });
     res.json({ items, truncated: !!resp.truncated, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ONE POINT'S DEEP DIVE (owner, 13 Oct 2026, "Two steps"): asked on the
@@ -12777,7 +12827,7 @@ app.post('/api/ai/breakdown/point', auth, editor, rlAiDeep, aiFeature('breakdown
   const prompt = `Read this contract from ${mine} and give the deep dive on ONE point, as one company view (the legal risk and the money together). Say what could happen, what this contract says, what a careful company would normally get, the money at stake (only from figures the wording states), where the other side will push back, our edge, what we could trade, and the wording we would ask for. Keep each part short. Do not invent facts or numbers the text does not state. Return via dive_point.\n\n${stakesWriteRule(req)}\n\n${about}\n\nCONTRACT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 2000, tools: [tool], tool_choice: { type: 'tool', name: 'dive_point' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'breakdown', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block || !block.input) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const d = block.input;
@@ -12788,7 +12838,7 @@ app.post('/api/ai/breakdown/point', auth, editor, rlAiDeep, aiFeature('breakdown
       edge: (Array.isArray(d.edge) ? d.edge : []).map(e => str(e, 400)).filter(Boolean).slice(0, 3),
       trade: (Array.isArray(d.trade) ? d.trade : []).filter(t => t && t.give && t.get).slice(0, 3).map(t => ({ give: str(t.give, 240), get: str(t.get, 240) })),
       ask: str(d.ask, 2000), truncated: !!resp.truncated, lang: readLangOf(req), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 app.post('/api/ai/amend', auth, editor, rlAiDeep, aiFeature('amend'), aiBudgetGuard, capAiInput, async (req, res) => {
@@ -12848,7 +12898,7 @@ Current record facts: end date ${String(f.expiry || 'unknown')}, value ${Number(
 Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(req, text)}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'draft_amendment' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'amend', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const inp = block.input || {};
@@ -12874,7 +12924,7 @@ Return via draft_amendment.\n\n${AI_GOVERNANCE_RULE}\n\nAGREEMENT:\n${aiDocText(
       /* WHAT NO CLAUSE COVERS IS SAID, NEVER INVENTED (the owner's "Tell Jambo the change", 23 Nov 2026) */
       notFound: (Array.isArray(inp.notFound) ? inp.notFound : []).slice(0, 6).map(m => ({ what: String((m && m.what) || '').replace(/\s+/g, ' ').trim().slice(0, 160) })).filter(m => m.what),
       ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- the Contract Brief (WO-2, WORKORDER-gap-map.md) ----------
@@ -13018,7 +13068,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
        reason — see f280, which pins this one to the two maxItems above rather
        than to the number, so the two cannot drift. */
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 6000, tools: [tool], tool_choice: { type: 'tool', name: 'contract_brief' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'brief', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(b => b.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     /* ---- A CUT-SHORT BRIEF IS KEPT, MARKED — REVERSED IN PLACE 10 Sep 2026 ----
@@ -13049,7 +13099,7 @@ app.post('/api/ai/brief', auth, briefAsker, rlAiDeep, aiFeature('brief'), aiBudg
     db.prepare('INSERT INTO briefs (contract_id,json,created_at) VALUES (?,?,?) ON CONFLICT(contract_id) DO UPDATE SET json=excluded.json, created_at=excluded.created_at')
       .run(String(id), JSON.stringify(brief), now());
     res.json({ brief: briefSeenBy(brief, req.user), ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ===================== ASK A COLUMN (owner picked "In Jambo's panel",
@@ -13443,7 +13493,7 @@ app.post('/api/ai/column-turn', auth, editor, rlAiDeep, aiFeature('column'), aiB
   /* the company's rules gone through, never around — this door acts on the person's own words (Deep Check R23-5) */
   const prompt = `${AI_GOVERNANCE_RULE}\n\nA contract manager typed a question about many contracts at once. Their tool asks EACH contract one question and counts the answers. Turn their words into that one yes-or-no question about a single contract, and the few words a yes means, via column_turn. Write in ${lang}. Keep their meaning; never widen or narrow it. If counting yeses would not answer them (they ask for a total, a sum, a ranking or something no single contract's wording says), leave both empty.\n\nTYPED: ${typed}`;
   const resp = await anthropicMessages(key, 'fast', { max_tokens: 300, tools: [COLUMN_TURN_TOOL], tool_choice: { type: 'tool', name: 'column_turn' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'column', who: aiWho(req) });
-  if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error || resp.status).slice(0, 200), kind: 'provider', calls: 1 });
+  if (!resp.ok) return aiProviderReply(req, res, resp, { calls: 1 });
   const block = (resp.data.content || []).find(x => x.type === 'tool_use');
   const d = (block && block.input) || {};
   /* a question cut short is not a question (Deep Check R23-4): never counted, and the cut said */
@@ -13467,7 +13517,7 @@ async function colReadContract(t, key, who, J) {
     : 'QUESTIONS (answer every one, by its number):\n' + t.asks.map((a, i) => `${i + 1}. ${a.question}${a.rule ? `\n   OUR RULE: ${a.rule}` : ''}`).join('\n');
   const prompt = `You are reading ONE contract for a contract manager at ${ours} (OUR SIDE), under ${J.adjective} law, to fill cells of a table. Each question is asked of every contract in their list. Answer ${one ? 'it' : 'each one'} for this DOCUMENT only, via column_answers${one ? ' (q is 1)' : ''}. Say only what the wording says: never invent, never guess, never propose new wording. If the document does not answer a question, set found to false and leave its answer empty. Where a question gives OUR RULE, say whether the answer keeps it ("in") or breaks it ("out"); where it gives none, leave the verdict empty.\n\n${COLUMN_READ_RULE}\n\n${qs}\n\nDOCUMENT:\n${t.sent}`;
   const resp = out.resp = await anthropicMessages(key, 'deep', { max_tokens: 500 + 400 * t.asks.length, tools: [COLUMN_TOOL], tool_choice: { type: 'tool', name: 'column_answers' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'column', who: who });  /* forwards the who its caller asked aiWho for (f203) */
-  if (!resp.ok) { for (const a of t.asks) failed.push({ askId: a.id, why: 'provider', error: String(resp.error || resp.status).slice(0, 200) }); return out; }
+  if (!resp.ok) { const f = aiFailSaid('a column read', resp.error, { status: resp.status }); for (const a of t.asks) failed.push({ askId: a.id, why: 'provider', error: f.say, ref: f.ref }); return out; }
   const block = (resp.data.content || []).find(x => x.type === 'tool_use');
   const list = block && block.input && Array.isArray(block.input.answers) ? block.input.answers : null;
   if (!list) { for (const a of t.asks) failed.push({ askId: a.id, why: 'empty' }); return out; }
@@ -13582,12 +13632,12 @@ app.post('/api/ai/column', auth, editor, rlAiDeep, aiFeature('column'), aiBudget
   try {
     const queue = todo.slice();
     await Promise.all(Array.from({ length: Math.min(COLUMN_AT_ONCE, queue.length) }, async () => {
-      while (queue.length && !clientGone) { const t = queue.shift(); try { await readOne(t); } catch (e) { for (const a of t.asks) failed.push({ id: t.id, askId: a.id, why: 'provider', error: String(e.message || e).slice(0, 200) }); }
+      while (queue.length && !clientGone) { const t = queue.shift(); try { await readOne(t); } catch (e) { const f = aiFailSaid(srvWhere(req), e); for (const a of t.asks) failed.push({ id: t.id, askId: a.id, why: 'provider', error: f.say, ref: f.ref }); }
         const m = answersOf(t.id); if (Object.keys(m).length) send('answer', { id: t.id, byAsk: m, calls: t.called ? 1 : 0 }); }
     }));
   } catch (e) {
-    if (stream) { send('error', { message: 'Jambo request failed: ' + e.message }); return res.end(); }
-    return res.status(502).json({ error: 'Jambo request failed: ' + e.message });
+    if (stream) { const f = aiFailSaid(srvWhere(req), e); send('error', { message: f.say, ref: f.ref }); return res.end(); }
+    return aiThrewReply(req, res, e);
   }
   const first = asks[0];
   /* EVERY ACT LEAVES A RECORD THE SERVER WRITES (flow rule 8; The thread, 28 Oct 2026): the press, by
@@ -13905,7 +13955,7 @@ app.post('/api/ai/party-brief', auth, editor, rlAiDeep, aiFeature('partybrief'),
   const prompt = `Write a two-minute brief on the counterparty ${F.name} for a colleague walking into a meeting with them, via party_brief. Use ONLY the FACTS below (counted from our own records); never invent, never guess, never give legal advice, and copy every figure exactly as the FACTS give it. Plain, everyday sentences.\n\nFACTS:\n${facts}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 700, tools: [tool], tool_choice: { type: 'tool', name: 'party_brief' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'partybrief', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error || resp.status).slice(0, 200), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     const text = String((block && block.input && block.input.brief) || '').trim().slice(0, 2000);
     if (!text) return res.status(502).json({ error: 'Jambo gave no brief' });
@@ -13915,7 +13965,7 @@ app.post('/api/ai/party-brief', auth, editor, rlAiDeep, aiFeature('partybrief'),
     db.prepare('INSERT INTO party_briefs (key,input_hash,json,created_at) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET input_hash=excluded.input_hash, json=excluded.json, created_at=excluded.created_at')
       .run(bkey, hash, JSON.stringify(brief), brief.at);
     res.json({ brief, calls: 1, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* A PERSON'S TICK: who checked this answer, and when. Anyone who may ask may
@@ -14400,7 +14450,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
   const run = readRunName(req.body && req.body.run);
   const jobKey = readJobKey(id, lang);
   const send = out => {
-    if (out.error) return res.status(out.status || 502).json({ error: out.error });
+    if (out.error) return res.status(out.status || 502).json({ error: out.error, ...(out.ref ? { ref: out.ref } : {}) });
     return res.json({ readings: out.readings, ...aiNotice(req, out.flags) });
   };
   for (let other = _readJobs.get(jobKey); other && other.running; other = _readJobs.get(jobKey)) {
@@ -14468,7 +14518,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
        asked again. */
     const askPage = async pg => {
       const resp = await anthropicMessages(key, 'deep', { max_tokens: 8000, tools: [tool], tool_choice: { type: 'tool', name: 'clause_readings' }, messages: [{ role: 'user', content: promptFor(pg.body) }] }, { feature: 'readings', who: aiWho(req) });
-      if (!resp.ok) return { err: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300) };
+      if (!resp.ok) { const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status }); return { err: f.say, ref: f.ref }; }
       const block = (resp.data.content || []).find(b => b.type === 'tool_use' && b.name === 'clause_readings');
       if (!block) return { err: 'Jambo returned no structured result' };
       return { resp, block };
@@ -14786,7 +14836,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
      reads is kept as it lands. Kept in the map a minute after it ends, so a
      poll that lands just after the end still gets its answer. */
   job.promise = readAll()
-    .catch(e => ({ status: 502, error: 'Jambo request failed: ' + e.message }))
+    .catch(e => { const f = aiFailSaid(srvWhere(req), e); return { status: 502, error: f.say, ref: f.ref }; })
     .finally(() => {
       job.running = false;
       const t = setTimeout(() => {
@@ -14935,9 +14985,9 @@ function webhookPost(url, body, headers) {
         res.on('end', () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: 'HTTP ' + res.statusCode }));
         res.on('error', () => finish({ ok: false, status: 'HTTP ' + res.statusCode }));
       });
-    } catch (e) { return finish({ ok: false, status: String((e && e.message) || e).slice(0, 120) }); }
+    } catch (e) { return finish({ ok: false, status: 'not delivered (reference ' + srvFailLog('a webhook delivery', e) + ')' }); }
     req.setTimeout(WEBHOOK_TIMEOUT_MS, () => { req.destroy(new Error('timed out')); });
-    req.on('error', e => finish({ ok: false, status: String((e && e.message) || e).slice(0, 120) }));
+    req.on('error', e => finish({ ok: false, status: 'not delivered (reference ' + srvFailLog('a webhook delivery', e) + ')' }));
     req.end(body);
   });
 }
@@ -15740,7 +15790,7 @@ function runIntakeLanes(opts = {}) {
         .run(c.id, laneName, '', at, at, own ? own.id : null, own ? own.id : null, own ? own.name : null, r.id);
       out.cleared.push(r.id);
       try { notifyLaneDrafted(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(r.id), c, laneName, opts.req); } catch (_) {}
-    } catch (e) { out.skipped.push({ id: r.id, why: String((e && e.message) || e).slice(0, 200) }); break; }
+    } catch (e) { out.skipped.push({ id: r.id, why: srvFailSaid('a request lane', e).say }); break; }
   }
   return out;
 }
@@ -16379,9 +16429,9 @@ app.post('/api/ai/renewal', auth, editor, rlAiDeep, aiFeature('renewal'), aiBudg
     const r = await aiRenewalAdvice(key, { id: String(id), signals, doc: aiDocText(req, contractFullBodyFor(full, money)),
       by: (req.user && req.user.name) || '', money }, { who: aiWho(req) });
     if (!r.ok && r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
-    if (!r.ok) return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
+    if (!r.ok) return aiProviderReply(req, res, r.resp);
     res.json({ advice: adviceSeenBy(r.advice, req.user), ...aiNotice(req, r.resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ---------- Copilot playbook review (E4) ----------
@@ -16469,13 +16519,13 @@ app.post('/api/ai/playbook', auth, editor, rlAiDeep, aiFeature('playbook'), aiBu
     const r = await aiPlaybookVerdicts(key, { text, playbook, kind, role }, { feature: 'playbook', who: aiWho(req) });
     if (!r.ok) {
       if (r.noResult) return res.status(502).json({ error: 'Jambo returned no structured result' });
-      return res.status(502).json({ error: 'Jambo provider error (' + r.resp.status + '): ' + String(r.resp.error).slice(0, 300), kind: 'provider' });
+      return aiProviderReply(req, res, r.resp);
     }
     /* `truncated` is the FACT beside the notice's sentence: the browser saves
        no check that was cut short (fix 3), so it has to be told, not left to
        read a notice. */
     res.json({ verdicts: r.verdicts, role, truncated: !!(r.resp && r.resp.truncated), ...aiNotice(req, r.resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ============================================================
@@ -17677,7 +17727,7 @@ async function runCopilotTool(ctx, name, input, aux) {
     if (name === 'get_insights_panel') return copilotInsightsPanel(aux && aux.clientCtx, a.panel);
     if (name === 'get_dependents') return copilotDependents(aux && aux.clientCtx, a.id);
     if (name === 'get_counterparty') return copilotCounterparty(aux && aux.clientCtx, a.name);
-  } catch (e) { return { error: 'tool failed: ' + e.message }; }
+  } catch (e) { return { error: 'tool failed: ' + srvFailSaid('the Jambo tool ' + name, e).say }; }
   return { error: 'unknown tool' };
 }
 
@@ -18559,9 +18609,9 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
       steps = step + 1;
       const resp = await copilotStepCall(async room => await anthropicMessages(key, (compared || judge) ? 'deep' : 'fast', { max_tokens: room, system, tools: copilotToolsFor(context, typeof question === 'string' ? question : ''), messages: working, ...copilotLastStep(step) }, { feature: 'chat', who: aiWho(req) }), compared || judge);
       if (!resp.ok) {
-        const err = 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300);
-        logCopilotTurn(req, { question, answer: err, toolsUsed, model: resp.model || usedModel, steps });
-        return res.status(502).json({ error: err, kind: 'provider' });
+        const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status });
+        logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: resp.model || usedModel, steps });
+        return res.status(502).json({ error: f.say, kind: 'provider', ref: f.ref });
       }
       usedModel = resp.model || usedModel;
       turnCost += Number((resp.spend && resp.spend.cost) || 0) + Number(resp.cutCost || 0);
@@ -18635,8 +18685,9 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
       quoteDrops: final.quoteDrops || 0, model: usedModel, steps });
     res.json({ ...(req._jamboReadPrivate ? { privateRead: true } : {}), answer: final.answer, citations: final.citations, compare: final.compare, wholeBook: !!final.wholeBook, cards, ruleDoor: final.ruleDoor || null, goto: final.goto || null, ...(final.doors ? { doors: final.doors } : {}), ...(final.next ? { next: final.next } : {}), ...(final.offered ? { offered: true } : {}), ...(final.lesson ? { lesson: final.lesson } : {}), ...(final.note && context && context.page && context.page.sending ? { note: final.note } : {}), ...(final.board && copilotDrawsBoard(context) ? { board: final.board, boardTotal: final.boardTotal } : {}), ...(() => { const pg = pageActionsClean(final.pageAsked, pageControlsClean(context && context.controls)); return pg ? { page: pg } : {}; })(), ...(final.choices && final.choices.length ? { choices: final.choices } : {}), ...(final.teach ? { teach: true } : {}), ...(final.retry ? { retry: true } : {}), ...(final.unfinished ? { unfinished: true } : {}), ...(truncated ? { truncated: true } : {}), ...(final.empty || final.answer === COPILOT_EMPTY_ANSWER ? { empty: true } : {}), ...(wentDeep ? { deep: copilotDeepOf(req, turnCost) } : {}), ...notice });
   } catch (e) {
-    logCopilotTurn(req, { question, answer: 'Jambo request failed: ' + e.message, toolsUsed, model: usedModel, steps });
-    res.status(502).json({ error: 'Jambo request failed: ' + e.message });
+    const f = aiFailSaid(srvWhere(req), e);
+    logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: usedModel, steps });
+    res.status(502).json({ error: f.say, ref: f.ref });
   }
 });
 
@@ -18942,9 +18993,9 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
         { feature: 'chat', who: aiWho(req) },
         { signal: ac.signal }), compared || judge);
       if (!resp.ok) {
-        const err = 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300);
-        logCopilotTurn(req, { question, answer: err, toolsUsed, model: resp.model || usedModel, steps });
-        send('error', { message: err });
+        const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status });
+        logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: resp.model || usedModel, steps });
+        send('error', { message: f.say, ref: f.ref });
         return res.end();
       }
       usedModel = resp.model || usedModel;
@@ -19024,8 +19075,9 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
       try { res.end(); } catch (_) {}
       return;
     }
-    logCopilotTurn(req, { question, answer: 'Jambo request failed: ' + e.message, toolsUsed, model: usedModel, steps });
-    send('error', { message: 'Jambo request failed: ' + e.message });
+    const f = aiFailSaid(srvWhere(req), e);
+    logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: usedModel, steps });
+    send('error', { message: f.say, ref: f.ref });
     res.end();
   }
 });
@@ -19667,7 +19719,7 @@ app.post('/api/party-records/lookup', auth, editor, rlAiDeep, aiFeature('lookup'
     for (let i = 0; i < 3; i++) {
       out = await anthropicMessages(k, 'deep', { max_tokens: 2000, system, messages, tools: [plSearchTool(model)] },
         { feature: 'lookup', model, who: aiWho(req) });
-      if (!out.ok) return res.status(502).json({ error: 'Jambo provider error (' + out.status + '): ' + String(out.error).slice(0, 300), kind: 'provider' });
+      if (!out.ok) return aiProviderReply(req, res, out);
       content = content.concat(out.data.content || []);
       if (out.data.stop_reason !== 'pause_turn') break;
       messages.push({ role: 'assistant', content: out.data.content });
@@ -19682,7 +19734,7 @@ app.post('/api/party-records/lookup', auth, editor, rlAiDeep, aiFeature('lookup'
     db.prepare('INSERT INTO party_record_log (at, by_id, by_name, pkey, name, what) VALUES (?,?,?,?,?,?)')
       .run(at, String(req.user.id || ''), by, key, name, `Jambo looked them up on the web: ${read.facts.length} facts with sources, ${searches} searches`);
     res.json({ lookup: plShape(db.prepare('SELECT * FROM party_lookups WHERE pkey=?').get(key)), kept: false, ...aiNotice(req, out) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 
 /* ============================================================
@@ -20916,7 +20968,7 @@ ${footerHtml}
 app.post('/api/contracts/:id/distribute', auth, editor, async (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c; try { c = JSON.parse(row.json); } catch (_) { return res.status(500).json({ error: 'Contract record unreadable' }); }
+  let c; try { c = JSON.parse(row.json); } catch (e) { return srvFailReply(req, res, 500, 'Contract record unreadable', e); }
   if (c.status !== 'Signed') return res.status(400).json({ error: 'Contract is not executed yet' });
   /* WHO GETS IT, ON WHICH SIDE, AND THE ADDRESS THEIR LINK POINTS AT ARE THE RECORD'S AND THIS SERVER'S (Deep Check R8-3,
      R8-11): the request named all three — a link host of anybody's choosing with their live token in it, an address on
@@ -22012,7 +22064,12 @@ app.get('/api/contracts/:id/chase-preview', auth, (req, res) => {
   if (o.status === 'done') return res.status(409).json({ error: 'That obligation is already complete.', reason: 'done' });
   const who = srvChaseTo(c, q.contactId);
   const to = who ? who.to : '';
-  if (!/.+@.+\..+/.test(to)) return res.json({ ok: false, reason: q.contactId ? 'contact' : 'no-address', to: null });
+  /* NOBODY TO WRITE TO IS A REFUSAL, SAID WITH ITS CODE (Rule 11, security round 2): it answered 200 with ok:false,
+     so a monitor read a failure as a success. A 409 with the reason and a sentence; the two pages that read this
+     (the Send screen's reminder, Jambo's chase card) show the letter only when one comes back, as before. */
+  if (!/.+@.+\..+/.test(to)) return res.status(409).json({ ok: false, reason: q.contactId ? 'contact' : 'no-address', to: null,
+    error: q.contactId ? 'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.'
+      : 'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.' });
   /* the letter shown is the letter the chase sends: firmer only after a first that left (R9-15) */
   const firm = !!o.chaseMailedAt;
   const m = srvChaseMail(req, c, o, to, { firm });
@@ -22454,15 +22511,15 @@ async function runSignApprovalReminders() {
      admin "run it now", their own count beside the named yes's. */
   const named = await runNamedYesReminders();
   let ruleSteps = null;
-  try { ruleSteps = await runRuleStepReminders(); } catch (e) { ruleSteps = { error: (e && e.message) || String(e) }; }
+  try { ruleSteps = await runRuleStepReminders(); } catch (e) { ruleSteps = { error: srvFailSaid('runRuleStepReminders', e).say }; }
   let looks = null;
-  try { looks = await runLookReminders(); } catch (e) { looks = { error: (e && e.message) || String(e) }; }
+  try { looks = await runLookReminders(); } catch (e) { looks = { error: srvFailSaid('runLookReminders', e).say }; }
   /* ASK AN ADMIN rides here too (16 Oct 2026): an ask nobody has answered */
   let asks = null;
-  try { asks = await runSettingsAskReminders(); } catch (e) { asks = { error: (e && e.message) || String(e) }; }
+  try { asks = await runSettingsAskReminders(); } catch (e) { asks = { error: srvFailSaid('runSettingsAskReminders', e).say }; }
   /* …and a question put on a finding on the map (Explorer stage 4) */
   let findings = null;
-  try { findings = await runFindingAskReminders(); } catch (e) { findings = { error: (e && e.message) || String(e) }; }
+  try { findings = await runFindingAskReminders(); } catch (e) { findings = { error: srvFailSaid('runFindingAskReminders', e).say }; }
   return { ...named, sent: (named.sent || 0) + ((ruleSteps && ruleSteps.sent) || 0) + ((looks && looks.sent) || 0) + ((asks && asks.sent) || 0) + ((findings && findings.sent) || 0), ruleSteps, looks, asks, findings };
 }
 async function runNamedYesReminders() {
@@ -22578,7 +22635,7 @@ async function ruleStepTell(req, c, step, kind, extra) {
       if (sent && sent.sent) n++;
     }
     return { n, first, to: to.length };
-  } catch (e) { return { n: 0, error: String((e && e.message) || e).slice(0, 200) }; }
+  } catch (e) { return { n: 0, error: srvFailSaid('a rule step notice', e).say }; }
 }
 /* The last step cleared: the owner hears it (the signer's own turn notice is
    notifyInternalSignerTurn's, sent beside this). Nobody hears it twice — the
@@ -25051,7 +25108,7 @@ async function notifyInternalSignerTurn(req, contractId, opts = {}) {
       signer: row.name || null, email: to.email, addressFrom: to.from };
   } catch (e) {
     /* Whatever triggered this — a signature, a saved route — is already stored. */
-    return { ok: false, reason: 'error', detail: String((e && e.message) || e).slice(0, 200) };
+    return { ok: false, reason: 'error', detail: srvFailSaid('a signer notice', e).say };
   }
 }
 
@@ -26502,8 +26559,8 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      link expired, was it withdrawn) were already answered above, which is why
      this sits here rather than at the top of the route. */
   if (shareIsViewOnly(s)){
-    let vp = null; try { vp = viewerPayload(JSON.parse(s.payload), s); } catch (_) {}
-    if (!vp) return res.status(500).json({ error: 'This link’s copy could not be read' });
+    let vp = null, vpErr = null; try { vp = viewerPayload(JSON.parse(s.payload), s); } catch (e) { vpErr = e; }
+    if (!vp) return srvFailReply(req, res, 500, 'This link’s copy could not be read', vpErr || 'the link payload read as empty');
     return res.json({ payload: vp, viewOnly: true, purpose: 'view',
       executed: contractExecution(s.contract_id),
       share: { recipientName: s.recipient_name || '', expiresAt: s.expires_at || null } });
@@ -26515,8 +26572,8 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      an adviser's copy as an allow-list; this is the wall behind it, and it
      also narrows every adviser link stored before that. */
   if (shareIsAdvice(s)){
-    let ap = null; try { ap = advicePayload(JSON.parse(s.payload)); } catch (_) {}
-    if (!ap) return res.status(500).json({ error: 'This link’s copy could not be read' });
+    let ap = null, apErr = null; try { ap = advicePayload(JSON.parse(s.payload)); } catch (e) { apErr = e; }
+    if (!ap) return srvFailReply(req, res, 500, 'This link’s copy could not be read', apErr || 'the link payload read as empty');
     return res.json({ payload: ap, purpose: 'advise', durable: !!s.durable, lastResponse: null,
       messages: s.contract_id ? contractMessages(s.contract_id, { adviserToken: s.token }) : [],
       share: { recipientName: s.recipient_name || '', expiresAt: s.expires_at || null } });
@@ -26527,8 +26584,8 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      assembling the full one. No executed state either — a history link is
      about what was argued, not about whether the paper is signed. */
   if (shareIsHistory(s)){
-    let hp = null; try { hp = historyPayload(JSON.parse(s.payload), s); } catch (_) {}
-    if (!hp) return res.status(500).json({ error: 'This link’s copy could not be read' });
+    let hp = null, hpErr = null; try { hp = historyPayload(JSON.parse(s.payload), s); } catch (e) { hpErr = e; }
+    if (!hp) return srvFailReply(req, res, 500, 'This link’s copy could not be read', hpErr || 'the link payload read as empty');
     return res.json({ payload: hp, historyOnly: true, purpose: 'history',
       share: { recipientName: s.recipient_name || '', expiresAt: s.expires_at || null } });
   }
@@ -29945,13 +30002,13 @@ async function runReminders() {
 app.post('/api/reminders/run', auth, admin, async (req, res) => {
   const out = await runReminders();
   let signApproval = null;
-  try { signApproval = await runSignApprovalReminders(); } catch (e) { signApproval = { error: (e && e.message) || String(e) }; }
+  try { signApproval = await runSignApprovalReminders(); } catch (e) { signApproval = { error: srvFailSaid('runSignApprovalReminders', e).say }; }
   let handover = null;
-  try { handover = await runHandoverReminders(); } catch (e) { handover = { error: (e && e.message) || String(e) }; }
+  try { handover = await runHandoverReminders(); } catch (e) { handover = { error: srvFailSaid('runHandoverReminders', e).say }; }
   /* OUR PROMISES left this sweep for their own agent (27 Sep 2026); an admin's
      "run the reminders" still runs them, logged on the agent as a Run now. */
   let ours = null;
-  try { ours = await runAgent('ours', 'now', req.user, () => runOurPromises()); } catch (e) { ours = { error: (e && e.message) || String(e) }; }
+  try { ours = await runAgent('ours', 'now', req.user, () => runOurPromises()); } catch (e) { ours = { error: srvFailSaid('runOurPromises', e).say }; }
   res.json({ ...(out || {}), signApproval, handover, ours });
 });
 /* ---------- THE DAILY BRIEF (WO-3, WORKORDER-gap-map.md) ----------
@@ -30069,7 +30126,7 @@ async function pushSendOne(sub, msg) {
     db.prepare('UPDATE push_subs SET last_ok=?, last_err=NULL WHERE endpoint=?').run(now(), sub.endpoint);
     return { ok: true };
   } catch (e) {
-    try { db.prepare('UPDATE push_subs SET last_err=? WHERE endpoint=?').run(`${now()} ${String((e && e.message) || e).slice(0, 120)}`, sub.endpoint); } catch (_) {}
+    try { db.prepare('UPDATE push_subs SET last_err=? WHERE endpoint=?').run(`${now()} reference ${srvFailLog('a phone alert', e)}`, sub.endpoint); } catch (_) {}
     return { ok: false, why: 'error' };
   }
 }
@@ -31189,9 +31246,9 @@ async function runImportQueue() {
     let r = null;
     /* aiDocText is the ONE ceiling for one contract, and it says so in the
        text where it cuts (A CAP IS A FACT). */
-    try { r = await aiExtractCall(key, { text: aiDocText(null, q.text) }, { allowance: useAllowance, who }); } catch (e) { r = null; }
+    try { r = await aiExtractCall(key, { text: aiDocText(null, q.text) }, { allowance: useAllowance, who }); } catch (e) { r = { ok: false, resp: { error: e } }; }
     if (useAllowance) try { drawAllowance(0, 1); } catch (_) {}
-    if (!r || !r.ok) { out.failed++; finish('failed', r && r.resp ? String(r.resp.error || r.resp.status || '').slice(0, 200) : 'no answer'); continue; }
+    if (!r || !r.ok) { out.failed++; finish('failed', aiFailSaid('an import read', r && r.resp ? r.resp.error : 'no answer', { status: r && r.resp ? r.resp.status : undefined }).say); continue; }
     let seed = null; try { seed = q.seed ? JSON.parse(q.seed) : null; } catch (_) { seed = null; }
     const meta = r.metadata || {};
     if (r.sourceSpans) meta.sourceSpans = r.sourceSpans;
@@ -31570,7 +31627,7 @@ async function runAgent(k, trigger, who, fn, { subject = '' } = {}) {
     db.prepare('UPDATE agent_runs SET finished_at=?, result=?, cost=? WHERE id=?').run(now(), JSON.stringify(out), cost, id);
     return { ...out, runId: id, cost };
   } catch (e) {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the agent run', e).say;
     const cost = Math.round(run.cost * 1e6) / 1e6;
     console.warn(`[agent:${k}] run failed:`, msg);
     db.prepare('UPDATE agent_runs SET finished_at=?, error=?, cost=? WHERE id=?').run(now(), msg.slice(0, 500), cost, id);
@@ -32395,7 +32452,7 @@ function recordReminderRun(ok, errMsg) {
 function reminderSweep() {
   /* async since Deep Check R19-1 (it waits for each email's answer): the same catch and note, on its promise */
   Promise.resolve().then(runReminders).then(() => recordReminderRun(true)).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the reminder sweep', e).say;
     console.warn('[reminders] sweep failed, no reminders went out this cycle:', msg);
     recordReminderRun(false, msg);
     try {
@@ -32410,7 +32467,7 @@ function reminderSweep() {
      (it sends mail), started and left to finish; its dedupe rows make a
      second run the same day a no-op. */
   Promise.resolve().then(runSignApprovalReminders).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the sign-approval reminder sweep', e).say;
     console.warn('[sign-approval] reminder sweep failed:', msg);
     try {
       db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
@@ -32423,7 +32480,7 @@ function reminderSweep() {
      their OWN catch and note — the M-6 lesson once more. Async, started and
      left to finish; its dedupe rows make a second run the same day silent. */
   Promise.resolve().then(() => runHandoverReminders()).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the handover reminder sweep', e).say;
     console.warn('[handover] reminder sweep failed:', msg);
     try {
       db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
@@ -32438,7 +32495,7 @@ function reminderSweep() {
      silent month. */
   /* async since Deep Check R19-3 (it waits for each brief's answer): the same catch and note, on its promise */
   Promise.resolve().then(runDailyBriefs).catch(e => {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the daily-brief sweep', e).say;
     console.warn('[daily-brief] sweep failed, no briefs went out this cycle:', msg);
     try {
       db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
@@ -32665,7 +32722,7 @@ async function monthlyReportSweep() {
     if (!monthlyReportSettings().enabled) return;
     await runMonthlyReport(mrPrevMonth());   /* awaited now: it reports what really went */
   } catch (e) {
-    const msg = (e && e.message) || String(e);
+    const msg = srvFailSaid('the monthly report sweep', e).say;
     console.warn('[monthly-report] sweep failed, the report did not go out this cycle:', msg);
     recordMonthlyReportRun({ lastError: msg, lastErrorAt: now() });
     try {
@@ -32708,7 +32765,7 @@ app.put('/api/reports/monthly/settings', auth, admin, (req, res) => {
 app.post('/api/reports/monthly/run', auth, admin, async (req, res) => {
   const month = /^\d{4}-\d{2}$/.test(String((req.body || {}).month || '')) ? req.body.month : mrPrevMonth();
   try { res.json(await runMonthlyReport(month, { force: true })); }
-  catch (e) { res.status(502).json({ error: 'The monthly report could not be sent: ' + ((e && e.message) || e) }); }
+  catch (e) { const f = srvFailSaid(srvWhere(req), e, 'The monthly report could not be sent: '); res.status(502).json({ error: f.say, ref: f.ref }); }
 });
 
 app.post('/api/shares/:token/applied', auth, editor, (req, res) => {
@@ -33452,7 +33509,7 @@ function runWatches(opts) {
 app.post('/api/watches/run', auth, admin, async (req, res) => {
   const out = runWatches();
   /* the alerts on a question read the new contracts too (Alert me when); their own counts ride beside */
-  let questions = null; try { questions = await runQuestionAlerts(); } catch (e) { questions = { error: String((e && e.message) || e).slice(0, 200) }; }
+  let questions = null; try { questions = await runQuestionAlerts(); } catch (e) { questions = { error: srvFailSaid('runQuestionAlerts', e).say }; }
   res.json({ ...out, questions });
 });
 setInterval(() => {
@@ -33549,7 +33606,7 @@ You were given settings, rules and people ONLY. A question that is not about the
 The person asks: ${q}`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 900, tools: [tool, elsewhere], tool_choice: { type: 'any' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'settings', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no answer' });
     if (block.name === 'elsewhere') return res.json({ kind: 'elsewhere', say: '', points: [], doors: [], read: [], ...aiNotice(req, resp) });
@@ -33565,7 +33622,7 @@ The person asks: ${q}`;
       : (Array.isArray(a.doors) ? a.doors : []).map(d => d && SETTINGS_WHY_PANELS.includes(d.panel) ? { ask: d.panel } : null).filter(Boolean).slice(0, 1);
     res.json({ title: myText(a.title, 60), say, points: (Array.isArray(a.points) ? a.points : []).map(x => myText(x, 200)).filter(Boolean).slice(0, 4),
       doors, read, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 /* THE CALENDAR'S JAMBO FOLLOWS THE ASK (owner, 18 Oct 2026: "why is it when
    i ask jambo questions regarding the calendar it schedules appointments not
@@ -33653,7 +33710,7 @@ DO WHAT THEY ASK, NOTHING ELSE:
 - Dates after ${until}: you cannot see them. Say so.`;
   try {
     const resp = await anthropicMessages(key, 'deep', { max_tokens: 2000, tools: useTools, tool_choice: { type: 'any' }, messages: [{ role: 'user', content: prompt }] }, { feature: 'plan', who: aiWho(req) });
-    if (!resp.ok) return res.status(502).json({ error: 'Jambo provider error (' + resp.status + '): ' + String(resp.error).slice(0, 300), kind: 'provider' });
+    if (!resp.ok) return aiProviderReply(req, res, resp);
     const block = (resp.data.content || []).find(x => x.type === 'tool_use');
     if (!block) return res.status(502).json({ error: 'Jambo returned no structured result' });
     const inp = block.input || {};
@@ -33667,7 +33724,7 @@ DO WHAT THEY ASK, NOTHING ELSE:
     const out = planBlocksCheck(inp.blocks, { from, to: until, hs, he, events, user: req.user });
     if (!out.blocks.length && resp.truncated) return res.status(502).json({ error: 'Jambo ran out of room before he could plan. Try again.' });
     res.json({ kind: 'plan', say: myText(inp.say, 400), blocks: out.blocks, dropped: out.dropped, left: out.left, ...aiNotice(req, resp) });
-  } catch (e) { res.status(502).json({ error: 'Jambo request failed: ' + e.message }); }
+  } catch (e) { aiThrewReply(req, res, e); }
 });
 /* THE ONE CHECK of a proposed block (also run by tests). A block the person
    ASKED for at a named day and time (`asked`) keeps that time even outside
@@ -34955,7 +35012,7 @@ const TPL_SIG_PARA = /<p><strong>Signed for ([^<]{1,160})<\/strong><br>Name: <sp
 app.post('/api/contracts/:id/save-as-template', auth, paperMaker, passwordCurrent, (req, res) => {
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
-  let c; try { c = JSON.parse(row.json); } catch (_) { return res.status(500).json({ error: 'The contract record could not be read' }); }
+  let c; try { c = JSON.parse(row.json); } catch (e) { return srvFailReply(req, res, 500, 'The contract record could not be read', e); }
 
   const fields = [];
   const taken = new Map();   /* key → { key, label, value, places } */
@@ -35287,7 +35344,7 @@ app.post('/api/shares/:token/template-values', rlShare, (req, res) => {
   if (refuseIfAdvice(s, res)) return;
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
   if (refuseIfCodeOwed(s, req, res, { answer: true })) return;   /* R10-4 */
-  let payload; try { payload = JSON.parse(s.payload); } catch (_) { return res.status(500).json({ error: 'This link’s copy could not be read' }); }
+  let payload; try { payload = JSON.parse(s.payload); } catch (e) { return srvFailReply(req, res, 500, 'This link’s copy could not be read', e); }
   const c = payload && payload.contract;
   const form = c && c.templateForm;
   if (!form) return res.status(409).json({ error: 'This contract has no form to fill' });
@@ -35778,8 +35835,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
       messages: [{ role: 'user', content: userContent }],
     }, { feature: 'template_convert', model: TPL_CONVERT_MODEL, who: aiWho(req) });
     if (!out.ok) {
-      errorNote = `The converter could not reach the model (HTTP ${out.status}) — the original file is stored with this template; convert the document again to retry`;
-      console.error('[template-convert] model call failed: HTTP', out.status);
+      errorNote = `The converter could not reach the model (HTTP ${out.status}, reference ${srvFailLog('the template converter', out.error)}) — the original file is stored with this template; convert the document again to retry`;
     } else {
       const block = (out.data.content || []).find(x => x.type === 'tool_use');
       const cleaned = tplConvertClean(block && block.input);
@@ -35805,8 +35861,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
       }
     }
   } catch (e) {
-    errorNote = 'The conversion failed: ' + e.message + ' — the original file is stored with this template; convert the document again to retry';
-    console.error('[template-convert] threw:', e);
+    errorNote = 'The conversion failed (reference ' + srvFailLog('the template converter', e) + ') — the original file is stored with this template; convert the document again to retry';
   }
 
   const tid = 'tpl_' + rid(8);
@@ -36314,14 +36369,15 @@ const logPathOf = req => String((req && req.path) || '').split('/')
   .map(s => (s.length >= 16 && /^[A-Za-z0-9_.~%-]+$/.test(s)) ? ':token' : s).join('/').slice(0, 200);
 app.use((err, req, res, next) => {
   const status = Number(err && (err.status || err.statusCode)) || 500;
-  /* E13: the route's path only — never the query string (a search's words, a filter) and never a link's token */
-  if (status >= 500) console.error(`[server] ${req.method} ${logPathOf(req)}:`, (err && err.stack) || err);
+  /* E13: the route's path only, never the query string or a link's token. RULE 9 (security round 2): a server failure is logged whole under a reference and the reader gets the sentence
+     and that reference; a refusal of the request itself (4xx) gets a fixed sentence too — never the library's words */
+  const ref = status >= 500 ? srvFailLog(`${req.method} ${logPathOf(req)}`, err || 'unknown error') : null;
   if (res.headersSent) return next(err);
   const say = status === 413 ? 'That is too large to send in one go.'
     : (err && err.type === 'entity.parse.failed') ? 'The request could not be read — please try again.'
-    : status >= 500 ? 'Something went wrong on the server. Please try again in a moment.'
-    : ((err && err.expose && err.message) ? String(err.message) : 'The request could not be completed.');
-  res.status(status).json({ error: say });
+    : status >= 500 ? `Something went wrong on the server. Please try again in a moment. Reference ${ref}.`
+    : 'The request could not be completed.';
+  res.status(status).json({ error: say, ...(ref ? { ref } : {}) });
 });
 /* AND A PROMISE NOBODY WAITED ON IS LOGGED, NOT FATAL. The wrapper above covers
    every route; this is the last line for anything else (a timer's sweep, a

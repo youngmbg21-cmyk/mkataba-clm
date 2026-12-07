@@ -1605,3 +1605,10 @@ audit-tests/rule7-backup-restore.test.js (red at the parent 10 of 12; the two gr
 
 ## SECURITY ROUND 2 — E7 (7 Dec 2026)
 - audit-tests/E7-person-erasure.test.js: who must not (editor, stream member, Viewer, signed out, oneself, bad input, a member by the email path); an outside contact gone from every table and every contract key; a signed agreement keeps signatures, route, wording and hash; legal hold byte-identical; a member removed, signed out, private rows gone, Jambo's log kept under the placeholder; a namesake member untouched; an unknown address changes nothing.
+## SECURITY ROUND 2 — Rules 9 and 11, error details private and honest codes (7 Dec 2026)
+- audit-tests/rule9-11-errors.test.js — 9.1 provider refusal: fixed words + reference, provider words only in the log;
+  9.2 the streamed chat and Jambo's log row; 9.3/9.3b one reference per failure, never a digit; 9.4 a dropped table:
+  500 + reference, the table's name only in the log; 9.5 hidden = missing 404; 9.6/9.7 a refused connection (chat, OCR);
+  9.8 the inventory read off the source; 9.9 Swedish whole, reference kept; 11.1/11.2 chase preview 409; 11.3 400 · 401 ·
+  403 · 404; 11.4 the 200-ok:false list only shrinks (two wait for the owner).
+- Neighbours run with it: f904, f148, f1177, f133, f134, f132, f234, f1332, f802, f1105, f255, f388, f1301, f1316, f205.

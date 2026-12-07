@@ -42492,3 +42492,24 @@ AI READING CONTRACTS (prompt injection). The checklist found the defence was an 
 
 ## SECURITY ROUND 2 — E7 (7 Dec 2026)
 KEEPING AND DELETING: person-level erasure that keeps the history. Inventory: erase-on-request routes before 0, after 1 (`grep -c "api/people/erase\|srvErasePerson" server/server.js` 0 → 3). ONE route POST /api/people/erase (admins; never oneself; a member by `userId` — removed through the same `srvMemberRemove` as DELETE /api/users/:id, so `srvViewerHandOn` hands their work on — or a former member / outside contact by `email` + `kind`; a member's email by the email path is refused 409). `srvErasePerson` walks every contract's JSON and every other table's text columns (discovered from the schema, `eraseTables`; file bytes skipped), replacing name, email and phone; linked name columns (by_id → by_name) follow; the member's private rows (my_items, watches, push subscriptions) go; the search index is rebuilt. KEPT ON PURPOSE: the wording of any contract (never edited), a signed record's EXECUTED_IMMUTABLE fields + signerPlan (counted as `kept.signed`), a partly signed one's signatures, signerPlan and frozen wording, the change chain's author (the hash), any contract on legal hold and its rows (`kept.held`). A name shared with a current member is not swept (`nameShared`). Placeholders are English (a record keeps English). Trail: account_acts kind `erased`. Browser: `#tm-erase` after Remove on a member's sheet (`settingsErasePerson`), grey "Erase someone's data" on the People head (`settingsEraseOther`); Handbook 7.1. Possible meeting point: an add-only history table refusing UPDATE would refuse this sweep of account_acts/audit lines. Tests: audit-tests/E7-person-erasure.test.js RED 0/7 (route 404), GREEN 7/7.
+## SECURITY ROUND 2 — Rules 9 and 11, error details private and honest codes (7 Dec 2026)
+The owner: "Fix all of them, deep check to ensure all work is truly done." The checklist's Rule 9: when something fails,
+full details go to internal logs and the person sees a short, safe message with a reference number. Rule 11: a failure
+answers 4xx or 5xx, never 200 with an error tucked inside.
+INVENTORY (the command: every line of server/server.js that reads `e.message`/`err.message` or concatenates a provider's
+`resp.error`, minus console-only lines): 67 error-message reads outside the log plus 40 "Jambo provider error (…): " +
+provider text replies. After: 0 (the only reads left are the log writer itself and `isBusyErr`, which decides a retry).
+WHAT CHANGED: one log writer, `srvFailLog(where, detail)` → a reference `ERR-` + eight letters (no digits, so it can never
+read as a status: the browser reads "401" as a rejected key); `aiThrewReply`/`aiProviderReply` for AI routes (the provider's
+HTTP status stays in the sentence — a number, not their words — and `kind: 'provider'` stays, f1177); `srvFailSaid` for
+sweeps, admin notes, lane skips, signer notices, Jambo's tool results; `srvFailReply` for a route's own 5xx sentence; the
+error handler logs a 500 under a reference and never repeats a library's 4xx words. The prefixes the browser translates
+("Jambo request failed: ", "Jambo provider error (", "OCR request failed: ", "The monthly report could not be sent: ")
+stay; the fixed tail is translated too (`srvMsg` reads the tail through itself; `srvMsgRef` keeps the reference).
+LEFT AS IT IS, WITH WHY: the mail provider's own refusal ("domain not verified") still reaches admins' email health —
+f205 pins it as SENT MEANS SENT, an owner ruling; ~30 HaTi-worded 5xx sentences ("Jambo returned no structured result")
+carry no hidden detail and no reference.
+RULE 11: GET /api/contracts/:id/chase-preview with no address → 409 (was 200 ok:false); its two readers (the Send
+screen's reminder, Jambo's chase card) already showed nothing on a refusal. BLOCKED, NEEDS THE OWNER: POST
+/api/contracts/:id/chase and the handover's chase still answer 200 ok:false for "no address" — f255 ("NOWHERE TO WRITE
+IS A FACT, NOT A FAILURE") and f388 7h pin the 200. The uptime alert (the rule's second half) is a host setting, not code.
