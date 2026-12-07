@@ -328,6 +328,122 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_copilot_log_org_at ON copilot_log (org_id, at);
 `);
 
+/* ---- NEVER CHANGE A RECORD IN PLACE WITHOUT A TRACE (security round 2, Rule 8, 7 Dec 2026) ----
+   The trail a person reads (c.audit) lives inside the contract's own row, so whoever can write that row can rewrite
+   it. THE EVIDENCE lives here instead: contract_history, one row per change to a contract, written BY THE DATABASE
+   ITSELF (triggers on the contracts table) — so every writer is covered, the thirty-odd routes, the overnight run, a
+   writer added tomorrow, and even a hand-made change straight into the database file. Each row says WHO
+   (history_actor, below — null = outside the app), WHEN, WHAT KIND (create · update · delete) and, for every field
+   that moved, its BEFORE and AFTER; a list that only grew (the trail, the notes) says how long it was and exactly
+   what was added. Two more triggers REFUSE every UPDATE and DELETE of contract_history, for any connection, the
+   app's own included: the table only ever grows. Deleting a draft still works — its rows stay, the last one the
+   delete holding the record as it was.
+   NOT A CHANGE OF THE RECORD, so not written down: presence (`here`) and clause locks (`locks`) — both are written
+   every few seconds while people work, never bump the version, and are not part of what was agreed (the
+   presence and lock routes say so themselves); and a write that changes nothing. */
+const HISTORY_NOT_RECORD = ['here', 'locks'];
+const HISTORY_COLUMNS = ['name', 'counterparty', 'folder', 'status', 'value', 'expiry', 'parent_id', 'contract_no'];
+/* the before → after of every top-level field of two stored records, in SQL alone (no app function), so a write from
+   ANY connection is recorded the same way */
+const historyDiffSql = (o, n) => {
+  const val = (v, t) => `CASE WHEN ${t} IN ('array','object') THEN json(${v}) WHEN ${t} = 'true' THEN json('true') WHEN ${t} = 'false' THEN json('false') ELSE ${v} END`;
+  return `CASE WHEN json_valid(${o}) AND json_valid(${n}) THEN (
+    SELECT json_group_object(k, CASE
+      WHEN bt = 'array' AND nt = 'array' AND json_array_length(b) > 0 AND json_array_length(a) > json_array_length(b)
+        AND substr(a, 1, length(b)) = substr(b, 1, length(b) - 1) || ','
+      THEN json_object('before', json_object('length', json_array_length(b)),
+                       'after', json_object('length', json_array_length(a), 'appended', json('[' || substr(a, length(b) + 1))))
+      WHEN nt IS NULL THEN json_object('before', ${val('b', 'bt')}, 'after', NULL, 'removed', json('true'))
+      ELSE json_object('before', ${val('b', 'bt')}, 'after', ${val('a', 'nt')}) END)
+    FROM (SELECT n.key k, o.value b, o.type bt, n.value a, n.type nt FROM json_each(${n}) n LEFT JOIN json_each(${o}) o ON o.key = n.key
+          UNION ALL SELECT o.key, o.value, o.type, NULL, NULL FROM json_each(${o}) o
+            WHERE NOT EXISTS (SELECT 1 FROM json_each(${n}) n2 WHERE n2.key = o.key))
+    WHERE (b IS NOT a OR bt IS NOT nt) AND k NOT IN (${HISTORY_NOT_RECORD.map(k => `'${k}'`).join(',')}))
+  ELSE json_object('json', json_object('before', ${o}, 'after', ${n})) END`;
+};
+const historyColsSql = () => `(SELECT json_group_object(c, json_object('before', b, 'after', a)) FROM (${
+  HISTORY_COLUMNS.map(c => `SELECT '${c}' c, old.${c} b, new.${c} a WHERE old.${c} IS NOT new.${c}`).join(' UNION ALL ')}))`;
+const HISTORY_ACTOR_SQL = '(SELECT actor FROM history_actor WHERE id = 1)';
+const HISTORY_AT_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+db.exec(`
+  CREATE TABLE IF NOT EXISTS contract_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id TEXT NOT NULL, at TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('create','update','delete')),
+    actor TEXT,                       -- JSON {kind, id, name, via}; NULL = written from outside the app
+    version_before INTEGER, version_after INTEGER,
+    changes TEXT NOT NULL,            -- JSON {field: {before, after}}; create/delete: {record: {before, after}}
+    columns TEXT);                    -- JSON {column: {before, after}} for the row's own columns that moved
+  CREATE INDEX IF NOT EXISTS idx_contract_history_cid ON contract_history (contract_id, id);
+  -- who is writing right now: set by the app around each contract write, cleared after it (histWrite)
+  CREATE TABLE IF NOT EXISTS history_actor (id INTEGER PRIMARY KEY CHECK (id = 1), actor TEXT);
+`);
+txn0(() => {
+  for (const t of ['contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete',
+    'contract_history_no_update', 'contract_history_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  db.exec(`CREATE TRIGGER contract_history_no_update BEFORE UPDATE ON contract_history
+    BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never changed'); END`);
+  db.exec(`CREATE TRIGGER contract_history_no_delete BEFORE DELETE ON contract_history
+    BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never deleted'); END`);
+  db.exec(`CREATE TRIGGER contract_history_on_insert AFTER INSERT ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
+    VALUES (new.id, ${HISTORY_AT_SQL}, 'create', ${HISTORY_ACTOR_SQL}, NULL, new.version,
+      json_object('record', json_object('before', NULL, 'after', CASE WHEN json_valid(new.json) THEN json(new.json) ELSE new.json END)));
+  END`);
+  db.exec(`CREATE TRIGGER contract_history_on_update AFTER UPDATE ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes, columns)
+    SELECT new.id, ${HISTORY_AT_SQL}, 'update', ${HISTORY_ACTOR_SQL}, old.version, new.version, COALESCE(d.changes, '{}'), d.cols
+    FROM (SELECT CASE WHEN old.json IS NOT new.json THEN ${historyDiffSql('old.json', 'new.json')} END AS changes, ${historyColsSql()} AS cols) d
+    WHERE (d.changes IS NOT NULL AND d.changes <> '{}') OR (d.cols IS NOT NULL AND d.cols <> '{}');
+  END`);
+  db.exec(`CREATE TRIGGER contract_history_on_delete AFTER DELETE ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
+    VALUES (old.id, ${HISTORY_AT_SQL}, 'delete', ${HISTORY_ACTOR_SQL}, old.version, NULL,
+      json_object('record', json_object('before', CASE WHEN json_valid(old.json) THEN json(old.json) ELSE old.json END, 'after', NULL)));
+  END`);
+});
+function txn0(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
+/* WHO IS WRITING: the request being answered (histCtx, set for every request once its body is read), read at the
+   moment of the write — the signed-in person, else a link's party, else the route alone; no request = HaTi itself
+   (the overnight run, a timer), naming the agent when one is running. */
+const { AsyncLocalStorage: HistAls } = require('node:async_hooks');
+const histCtx = new HistAls();
+const histShort = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 12);
+function histActorNow() {
+  const st = histCtx.getStore(); const req = st && st.req;
+  const agent = (typeof agentRunCtx !== 'undefined' && agentRunCtx.getStore()) || null;
+  const agentName = agent && (agent.agent || agent.key || agent.name) ? String(agent.agent || agent.key || agent.name) : undefined;
+  if (!req) return { kind: 'system', ...(agentName ? { agent: agentName } : {}) };
+  const via = req.method + ' ' + (req.route && req.route.path ? (req.baseUrl || '') + req.route.path : req.path);
+  const u = req.user;
+  if (u && u.id) return { kind: 'user', id: String(u.id), name: u.name || u.email || String(u.id), via, ...(agentName ? { agent: agentName } : {}) };
+  const token = req.params && req.params.token;
+  if (token) {
+    let name = null;
+    try { const s = db.prepare('SELECT recipient_name FROM shares WHERE token=?').get(String(token)); name = (s && s.recipient_name) || null; } catch (_) {}
+    return { kind: 'link', link: histShort(token), name, via };
+  }
+  return { kind: 'request', via };
+}
+const _histActorSet = db.prepare('INSERT INTO history_actor (id, actor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET actor = excluded.actor');
+const _histActorClear = db.prepare('UPDATE history_actor SET actor = NULL WHERE id = 1');
+/* EVERY CONTRACT WRITE NAMES ITS WRITER: a statement that inserts, updates or deletes contract rows sets the actor
+   just before it runs and clears it just after, so a write from outside the app (another connection) finds no one
+   and is recorded as such — never pinned on the last person who used HaTi. */
+const HISTORY_WRITE_RE = /^\s*(?:INSERT|REPLACE|UPDATE|DELETE)\b[\s\S]*?\bcontracts\b(?!_)/i;
+const _dbPrepare = db.prepare.bind(db);
+function histWrite(fn) {
+  _histActorSet.run(JSON.stringify(histActorNow()));
+  try { return fn(); } finally { try { _histActorClear.run(); } catch (_) {} }
+}
+db.prepare = function prepareWithHistory(sql) {
+  const st = _dbPrepare(sql);
+  if (!HISTORY_WRITE_RE.test(String(sql))) return st;
+  return new Proxy(st, { get(t, p) {
+    if (p === 'run') return (...a) => histWrite(() => t.run(...a));
+    const v = t[p]; return typeof v === 'function' ? v.bind(t) : v;
+  } });
+};
+
 const now = () => new Date().toISOString();
 /* ---- A DATE FIELD IS NOT ALWAYS A DATE, on this side of the wire too ----
 
@@ -3526,6 +3642,11 @@ app.use((req, res, next) => {
    single file could be filed or named in `skipped`. Every other route keeps the 15 MB ceiling. */
 const appJson = express.json({ limit: '15mb' });
 app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/mailroom') ? next() : appJson(req, res, next));
+/* WHO IS WRITING (Rule 8): every request is answered inside its own context, entered once its body is read (a body
+   read later loses it), so a contract write anywhere below knows whose it is (histActorNow). The Mailroom reads its own
+   body, and enters it again after (histEnter on its route). */
+const histEnter = (req, res, next) => histCtx.run({ req }, next);
+app.use(histEnter);
 /* C-1: use req.ip, which Express derives from the TRUSTED hop count above — the
    client cannot forge it. We no longer read the left-most X-Forwarded-For value
    by hand (that WAS the spoofable path). Behind zero trusted hops (local/direct)
@@ -15386,7 +15507,7 @@ function mailroomMessageIdOf(b) {
   return id || null;
 }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
-app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), (req, res) => {
+app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), histEnter, (req, res) => {
   if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)

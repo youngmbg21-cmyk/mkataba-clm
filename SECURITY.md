@@ -48,6 +48,7 @@ This is an honest description of where the MVP stands today, for pilot customers
 - Uploaded files live in a `files` table referenced by id, kept out of the contract record so bytes never re-sync on an edit.
 - Static mode stores everything in the browser's localStorage (single-device; for demos).
 - Admins can export a full JSON **backup** at any time.
+- **Every change to a contract is written down where nobody can change it** (security round 2, Rule 8). The trail a person reads lives in the contract's own row; the evidence lives in its own table, `contract_history`, written by the **database itself** (triggers on `contracts`) for every create, update and delete — whatever route, timer or tool made it, even a hand edit of the database file. Each row holds who (the signed-in person, a link's party, HaTi itself, or *nobody known* for a write from outside the app), when, what kind, and each changed field's **before and after** (a list that only grew: its old length and exactly what was added). Two more triggers make the database **refuse every UPDATE and DELETE** of that table, from any connection, the app's own included. Deleting a draft still works and leaves its history. Not written down: presence and clause locks (not part of the record, written every few seconds) and a write that changes nothing. Limit: SQLite has no separate accounts, so someone with the database file and a shell could drop the triggers; that is a change of the database's own schema, not a quiet edit of a row.
 
 ## Web & API hardening
 
