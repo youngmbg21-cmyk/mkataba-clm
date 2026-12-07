@@ -160,6 +160,124 @@ const db = new DatabaseSync(path.join(DATA_DIR, 'hati.db'));
    this braces. */
 try { db.exec('PRAGMA busy_timeout = 5000'); } catch (_) {}
 try { db.exec('PRAGMA journal_mode = WAL'); } catch (_) {}
+/* WHAT IS DELETED OR REPLACED IS WIPED, NOT LEFT IN A FREE PAGE (security round 2, E11 + E2, 7 Dec 2026): a secret
+   sealed on start, or a file deleted, would otherwise stay readable in the database file's unused space. */
+try { db.exec('PRAGMA secure_delete = ON'); } catch (_) {}
+
+/* ---------- SECRETS AND FILES ARE SEALED AT REST (security round 2, E11 "Secrets" + E2 "Encryption", 7 Dec 2026) ----
+   ONE master key, from the host's secret store: HATI_SECRET_KEY (at least 32 characters; on Render a secret
+   variable, sync:false). Every stored secret — the AI key, the mail key, webhook signing secrets, two-step (TOTP)
+   secrets, pending or on — and every stored file's bytes (files, intake_files) is sealed with AES-256-GCM: a fresh
+   12-byte nonce each time, the 16-byte tag checked on opening, and the ROW IT BELONGS TO bound in as associated data
+   ("users.totp_secret:<id>"), so a sealed value moved onto another row does not open there. A value is opened only
+   where it is used (signing a delivery, checking a code, calling the provider, serving a file) and never sent to a
+   browser in either form. A value that does not open — changed, moved, sealed under a key this server does not
+   hold, or planted unsealed after start — is REFUSED (treated as absent, said once in the log), never used.
+   MISSING VARIABLE (the decision, written down in SECURITY.md): the server does NOT fall back to plain text. It makes
+   a random key once in a key file OUTSIDE the database (HATI_SECRET_KEY_FILE, else <HATI_DATA>/hati-secret.key,
+   mode 0600) and says loudly on every start that the key belongs in the host's secret store. The database file
+   alone (a copy, a backup, a leaked export of it) then holds no readable secret. When HATI_SECRET_KEY is set later,
+   that file's key is read as an OLDER key and everything is moved to the host's key on that start.
+   CHANGING THE KEY: start with the new HATI_SECRET_KEY and the old one in HATI_SECRET_KEY_PREVIOUS; every sealed
+   value is opened with the old and sealed again with the new on that start. A key shorter than 32 characters
+   stops the server with a sentence saying so — never a silently weak key. */
+const SECRET_MIN_CHARS = 32;
+const SECRET_PREFIX = 'enc:v1:';
+const SECRET_FILE_MAGIC = Buffer.from('HSE1', 'latin1');
+const secretKeyFrom = raw => Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(raw), 'utf8'),
+  Buffer.from('hati-secret-store', 'utf8'), Buffer.from('aes-256-gcm v1', 'utf8'), 32));
+const SECRET_KEYS = (() => {
+  const stop = name => { console.error(`[secrets] ${name} must be at least ${SECRET_MIN_CHARS} characters long — HaTi will not seal its secrets with a weak key. Set a long random value (for example: openssl rand -hex 32).`); process.exit(1); };
+  const env = String(process.env.HATI_SECRET_KEY || '').trim();
+  const prev = String(process.env.HATI_SECRET_KEY_PREVIOUS || '').trim();
+  if (env && env.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY');
+  if (prev && prev.length < SECRET_MIN_CHARS) stop('HATI_SECRET_KEY_PREVIOUS');
+  const file = process.env.HATI_SECRET_KEY_FILE || path.join(DATA_DIR, 'hati-secret.key');
+  const readFile = () => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (_) { return ''; } };
+  let fileRaw = readFile();
+  if (!env && !fileRaw) {
+    try { fs.writeFileSync(file, crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' }); } catch (_) { /* made by a second start at the same moment: read below */ }
+    fileRaw = readFile();
+    if (!fileRaw) { console.error('[secrets] HATI_SECRET_KEY is not set and the key file ' + file + ' could not be made — HaTi will not keep secrets in plain text, so it stops here.'); process.exit(1); }
+  }
+  if (fileRaw && fileRaw.length < SECRET_MIN_CHARS) stop('The key in ' + file);
+  if (fileRaw) { try { if (fs.statSync(file).mode & 0o077) fs.chmodSync(file, 0o600); } catch (_) { /* a read-only mount: said below */ } }
+  if (!env) console.warn('[secrets] HATI_SECRET_KEY is not set: secrets and files are sealed with the key file ' + file
+    + ' (outside the database, readable by this server only). Move that key into the host\'s secret store as HATI_SECRET_KEY;'
+    + ' on the next start everything is moved over and the file may be deleted.');
+  else if (fileRaw) console.warn('[secrets] HATI_SECRET_KEY is set; the old key file ' + file + ' is read only to move what it sealed. Delete it once this start has finished.');
+  const older = [prev, env ? fileRaw : ''].filter(Boolean).map(secretKeyFrom);
+  return { current: secretKeyFrom(env || fileRaw), older, source: env ? 'env' : 'file' };
+})();
+/* iv(12) | tag(16) | ciphertext, under the current key, bound to `ctx` */
+function secretSealBytes(buf, ctx) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', SECRET_KEYS.current, iv);
+  c.setAAD(Buffer.from(String(ctx), 'utf8'));
+  const ct = Buffer.concat([c.update(buf), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), ct]);
+}
+/* → { buf, old } (old: opened only by an older key, so it is sealed again on start), or null when it does not open */
+function secretOpenBytes(packed, ctx) {
+  if (!Buffer.isBuffer(packed) || packed.length < 28) return null;
+  const iv = packed.subarray(0, 12), tag = packed.subarray(12, 28), ct = packed.subarray(28);
+  const keys = [SECRET_KEYS.current, ...SECRET_KEYS.older];
+  for (let i = 0; i < keys.length; i++) {
+    try {
+      const d = crypto.createDecipheriv('aes-256-gcm', keys[i], iv);
+      d.setAAD(Buffer.from(String(ctx), 'utf8')); d.setAuthTag(tag);
+      return { buf: Buffer.concat([d.update(ct), d.final()]), old: i > 0 };
+    } catch (_) { /* not this key: the next, else refused */ }
+  }
+  return null;
+}
+/* said once per place a sitting, never with the value */
+const _secretSaid = new Set();
+function secretRefused(ctx, why) {
+  const k = ctx + '|' + why;
+  if (_secretSaid.has(k)) return;
+  _secretSaid.add(k);
+  console.error(`[secrets] refused ${ctx}: ${why} — it is treated as absent and never used.`);
+}
+const secretIsSealed = v => typeof v === 'string' && v.startsWith(SECRET_PREFIX);
+/* a text secret: '' stays '' (nothing to keep) */
+const secretSeal = (plain, ctx) => {
+  const s = plain == null ? '' : String(plain);
+  return s ? SECRET_PREFIX + secretSealBytes(Buffer.from(s, 'utf8'), ctx).toString('base64') : '';
+};
+/* → the plain text; '' where nothing is stored; null where something is stored that does not open (refused) */
+function secretOpen(stored, ctx) {
+  if (stored == null || stored === '') return '';
+  if (!secretIsSealed(stored)) { secretRefused(ctx, 'stored unsealed'); return null; }
+  const r = secretOpenBytes(Buffer.from(stored.slice(SECRET_PREFIX.length), 'base64'), ctx);
+  if (!r) { secretRefused(ctx, 'it does not open with this server\'s key (changed, moved or sealed under another key)'); return null; }
+  return r.buf.toString('utf8');
+}
+/* a stored file: HSE1 | iv | tag | ciphertext, as a BLOB */
+const fileSealBytes = (buf, ctx) => Buffer.concat([SECRET_FILE_MAGIC, secretSealBytes(buf, ctx)]);
+const fileIsSealed = v => Buffer.isBuffer(v) || v instanceof Uint8Array
+  ? Buffer.from(v.buffer, v.byteOffset, v.byteLength).subarray(0, 4).equals(SECRET_FILE_MAGIC) : false;
+/* → { buf, old } or null (refused, said) */
+function fileOpenBytes(stored, ctx) {
+  if (!fileIsSealed(stored)) { secretRefused(ctx, 'stored unsealed'); return null; }
+  const b = Buffer.from(stored.buffer, stored.byteOffset, stored.byteLength);
+  const r = secretOpenBytes(b.subarray(4), ctx);
+  if (!r) secretRefused(ctx, 'it does not open with this server\'s key (changed, moved or sealed under another key)');
+  return r;
+}
+/* the files table keeps a data: URL; sealed, it is the URL's bytes */
+const FILE_CTX = id => 'files.data:' + id;
+const INTAKE_FILE_CTX = id => 'intake_files.data:' + id;
+const fileDataSeal = (id, dataUrl) => fileSealBytes(Buffer.from(String(dataUrl), 'utf8'), FILE_CTX(id));
+const fileDataOpen = row => { if (!row) return null; const r = fileOpenBytes(row.data, FILE_CTX(row.id)); return r ? r.buf.toString('utf8') : null; };
+/* THE ONE WRITER of a stored file */
+const fileInsert = (id, name, mime, dataUrl, at) => db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
+  .run(id, name, mime, fileDataSeal(id, dataUrl), at);
+/* the settings rows that are secrets (getSetting/setSetting seal and open them) */
+const SECRET_SETTINGS = new Set(['aiKey', 'mailKey']);
+const TOTP_SECRET_CTX = id => 'users.totp_secret:' + id;
+const TOTP_PENDING_CTX = id => 'users.totp_pending:' + id;
+const WEBHOOK_SECRET_CTX = id => 'webhooks.secret:' + id;
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, json TEXT NOT NULL);
@@ -497,7 +615,11 @@ const rid = (n=24) => crypto.randomBytes(n).toString('hex');
 const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 64).toString('hex');
 const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-const getSetting = k => { const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k); return r ? JSON.parse(r.json) : null; };
+/* A SECRET SETTING (aiKey, mailKey) IS STORED SEALED and handed to its reader opened; one that does not open reads
+   as '' — no key — and is never used (E11, security round 2). */
+const getSetting = k => { const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k); if (!r) return null;
+  const v = JSON.parse(r.json);
+  return SECRET_SETTINGS.has(k) && typeof v === 'string' && v ? (secretOpen(v, 'settings:' + k) || '') : v; };
 /* The private-stream list, parsed once per write (privateStreamsAll): every
    access check and every money figure asks it, and the settings blob it lives
    in carries the company's templates — re-reading that per contract would put
@@ -521,6 +643,7 @@ function mailroomSeal(v) {
   return { ...v, mailroom: keyHash && keyHash === had ? { ...rest, keyHash } : rest };
 }
 const setSetting = (k, v) => { if (k === 'appSettings') { _psMemo = null; v = mailroomSeal(v); }
+  if (SECRET_SETTINGS.has(k) && typeof v === 'string') v = secretSeal(v.trim(), 'settings:' + k);
   return db.prepare('INSERT INTO settings (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v)); };
 /* a key an older HaTi saved in plain is sealed the first time this server starts */
 { const st0 = getSetting('appSettings');
@@ -1016,6 +1139,66 @@ db.exec(`CREATE TABLE IF NOT EXISTS intake_files (
   data BLOB, created_at TEXT)`);
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_files_req ON intake_files(request_id)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_track ON intake_requests(track_token)');
+/* THE START-UP PASS THAT SEALS WHAT AN OLDER HaTi KEPT IN PLAIN (E11 + E2, security round 2), and moves what an older
+   key sealed onto the current one. Every place a secret or a file is stored, one row at a time, each in its own
+   write; a value that is sealed but does not open stays as it is (refused where it is read, said here), never
+   overwritten. Then the write-ahead log is folded in and emptied, so no plain copy waits there. */
+function secretsSealAtRest() {
+  const n = { sealed: 0, moved: 0, refused: 0 };
+  /* a text value → its sealed form, or null to leave it */
+  const textNext = (v, ctx) => {
+    if (v == null || v === '') return null;
+    if (!secretIsSealed(v)) { n.sealed++; return secretSeal(v, ctx); }
+    if (!SECRET_KEYS.older.length) return null;
+    const r = secretOpenBytes(Buffer.from(v.slice(SECRET_PREFIX.length), 'base64'), ctx);
+    if (!r) { n.refused++; secretRefused(ctx, 'it does not open with this server\'s key'); return null; }
+    if (!r.old) return null;
+    n.moved++; return secretSeal(r.buf.toString('utf8'), ctx);
+  };
+  for (const k of SECRET_SETTINGS) {
+    const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k);
+    let v = null; try { v = r ? JSON.parse(r.json) : null; } catch (_) { v = null; }
+    if (typeof v !== 'string') continue;
+    const next = textNext(v.trim() === v ? v : v.trim(), 'settings:' + k);
+    if (next != null) db.prepare('UPDATE settings SET json=? WHERE key=?').run(JSON.stringify(next), k);
+  }
+  for (const u of db.prepare('SELECT id, totp_secret, totp_pending FROM users WHERE totp_secret IS NOT NULL OR totp_pending IS NOT NULL').all()) {
+    const a = textNext(u.totp_secret, TOTP_SECRET_CTX(u.id)), b = textNext(u.totp_pending, TOTP_PENDING_CTX(u.id));
+    if (a != null) db.prepare('UPDATE users SET totp_secret=? WHERE id=?').run(a, u.id);
+    if (b != null) db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(b, u.id);
+  }
+  for (const w of db.prepare('SELECT id, secret FROM webhooks').all()) {
+    const a = textNext(w.secret, WEBHOOK_SECRET_CTX(w.id));
+    if (a != null) db.prepare('UPDATE webhooks SET secret=? WHERE id=?').run(a, w.id);
+  }
+  /* files: plain ones by their kind (a text data: URL, an attachment without the mark); sealed ones are opened at
+     start only when an older key exists — otherwise each is checked where it is served */
+  const fileWork = (table, ctxOf, toBytes) => {
+    const ids = SECRET_KEYS.older.length
+      ? db.prepare(`SELECT id FROM ${table} WHERE data IS NOT NULL`).all()
+      : db.prepare(`SELECT id FROM ${table} WHERE data IS NOT NULL AND (typeof(data) <> 'blob' OR substr(data,1,4) <> X'48534531')`).all();
+    for (const { id } of ids) {
+      const row = db.prepare(`SELECT data FROM ${table} WHERE id=?`).get(id);
+      if (!row || row.data == null) continue;
+      if (!fileIsSealed(row.data)) {
+        db.prepare(`UPDATE ${table} SET data=? WHERE id=?`).run(fileSealBytes(toBytes(row.data), ctxOf(id)), id); n.sealed++; continue;
+      }
+      const r = secretOpenBytes(Buffer.from(row.data.buffer, row.data.byteOffset, row.data.byteLength).subarray(4), ctxOf(id));
+      if (!r) { n.refused++; secretRefused(ctxOf(id), 'it does not open with this server\'s key'); continue; }
+      if (r.old) { db.prepare(`UPDATE ${table} SET data=? WHERE id=?`).run(fileSealBytes(r.buf, ctxOf(id)), id); n.moved++; }
+    }
+  };
+  const asBytes = v => typeof v === 'string' ? Buffer.from(v, 'utf8') : Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+  fileWork('files', FILE_CTX, asBytes);
+  fileWork('intake_files', INTAKE_FILE_CTX, asBytes);
+  if (n.sealed || n.moved) {
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { /* a reader holds the log: it is folded at its next checkpoint */ }
+    console.log(`[secrets] sealed ${n.sealed} value(s) kept in plain by an older HaTi, moved ${n.moved} to the current key.`);
+  }
+  if (n.refused) console.error(`[secrets] ${n.refused} stored value(s) do not open with this server's key and are not used.`);
+  return n;
+}
+secretsSealAtRest();
 addColumnIfMissing('users', 'org_id', `TEXT NOT NULL DEFAULT '${WORKSPACE_ID}'`);
 // Contract sharing (email/WhatsApp delivery + traffic-light tracking): each
 // share is bound to a recipient and channel, expires, can be revoked, and
@@ -3280,9 +3463,14 @@ function srvSignedCopyReading(prev, sc) {
 }
 /* The agreed Word file, kept in the files table so it can be sent again and
    downloaded from their link. */
+/* THE ONE READER of a stored file (E2): the row with its bytes opened from their sealed form; a file that does not
+   open (changed, moved, planted unsealed) reads as no file, and is never served. */
 function hoFileRow(fileId) {
   if (!fileId) return null;
-  return db.prepare('SELECT id, name, mime, data FROM files WHERE id=?').get(String(fileId)) || null;
+  const row = db.prepare('SELECT id, name, mime, data FROM files WHERE id=?').get(String(fileId));
+  if (!row) return null;
+  const data = fileDataOpen(row);
+  return data == null ? null : { ...row, data };
 }
 const HO_DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 async function hoMailFile(req, c, ho, to, note) {
@@ -5339,6 +5527,8 @@ const totpCode = (secret, step) => {
   const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
   return String(n % 1e6).padStart(6, '0');
 };
+/* the person's two-step secret, opened from its sealed form only to check a code (E11); null where it does not open */
+const totpSecretOf = u => (u && u.totp_secret ? secretOpen(u.totp_secret, TOTP_SECRET_CTX(u.id)) : '') || null;
 // ±1 step: a code typed at second 29 must not die in flight
 const totpOk = (secret, code) => {
   const c = String(code || '').replace(/\D/g, '');
@@ -5397,7 +5587,7 @@ app.post('/api/login/totp', rlAuth, (req, res) => {
   if (!t) return res.status(401).json({ error: 'Sign in again — the code window has closed' });
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(t.uid);
   if (!u || !u.totp_secret) { totpTicketDrop(ticket); return res.status(401).json({ error: 'Sign in again' }); }
-  const ok = totpOk(u.totp_secret, code) || totpSpendRecovery(u, code);
+  const ok = totpOk(totpSecretOf(u), code) || totpSpendRecovery(u, code);
   if (!ok) { rlNoteAuthFailure(req); return res.status(401).json({ error: 'That code is not right' }); }
   totpTicketDrop(ticket);   // single-use, spent on success
   createSession(res, req, u.id);
@@ -5411,18 +5601,18 @@ app.post('/api/login/totp', rlAuth, (req, res) => {
 app.post('/api/me/totp/start', auth, (req, res) => {
   if (req.user.totp_secret) return res.status(409).json({ error: 'Two-step sign-in is already on' });
   const secret = b32encode(crypto.randomBytes(20));
-  db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(secret, req.user.id);
+  db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(secretSeal(secret, TOTP_PENDING_CTX(req.user.id)), req.user.id);
   const label = encodeURIComponent('HaTi:' + (req.user.email || req.user.name || ''));
   res.json({ secret, otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=HaTi` });
 });
 app.post('/api/me/totp/verify', auth, (req, res) => {
-  const pending = req.user.totp_pending;
+  const pending = req.user.totp_pending ? secretOpen(req.user.totp_pending, TOTP_PENDING_CTX(req.user.id)) : '';
   if (!pending) return res.status(400).json({ error: 'Start again — there is nothing to confirm' });
   if (!totpOk(pending, (req.body || {}).code))
     return res.status(400).json({ error: 'That code is not right — check the app and try again' });
   const recovery = Array.from({ length: 10 }, () => b32encode(crypto.randomBytes(5)));
   db.prepare('UPDATE users SET totp_secret=?, totp_pending=NULL, totp_recovery=? WHERE id=?')
-    .run(pending, JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
+    .run(secretSeal(pending, TOTP_SECRET_CTX(req.user.id)), JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
   res.json({ ok: true, recovery });
 });
 app.post('/api/me/totp/disable', auth, (req, res) => {
@@ -5431,7 +5621,7 @@ app.post('/api/me/totp/disable', auth, (req, res) => {
   if (srvTwoStepOwed({ ...req.user, totp_secret: null }))
     return res.status(403).json({ error: req.user.role === 'admin' ? 'Every admin uses two-step sign-in, so it stays on.' : 'Your company asks everyone to use two-step sign-in, so it stays on.', twoStepRequired: true });
   const code = (req.body || {}).code;
-  const ok = totpOk(req.user.totp_secret, code) || totpSpendRecovery(req.user, code);
+  const ok = totpOk(totpSecretOf(req.user), code) || totpSpendRecovery(req.user, code);
   if (!ok) return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to turn this off' });
   db.prepare('UPDATE users SET totp_secret=NULL, totp_pending=NULL, totp_recovery=NULL WHERE id=?').run(req.user.id);
   res.json({ ok: true });
@@ -5451,7 +5641,7 @@ app.get('/api/me/totp', auth, (req, res) => {
 app.post('/api/me/totp/recovery', auth, (req, res) => {
   if (!req.user.totp_secret) return res.status(400).json({ error: 'Two-step sign-in is not on' });
   const code = (req.body || {}).code;
-  const ok = totpOk(req.user.totp_secret, code) || totpSpendRecovery(req.user, code);
+  const ok = totpOk(totpSecretOf(req.user), code) || totpSpendRecovery(req.user, code);
   if (!ok) return res.status(403).json({ error: 'A current code — or an unused recovery code — is needed to make new ones' });
   const recovery = Array.from({ length: 10 }, () => b32encode(crypto.randomBytes(5)));
   db.prepare('UPDATE users SET totp_recovery=? WHERE id=?').run(JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
@@ -14754,10 +14944,13 @@ async function webhookFire(kind, factsFn) {
     else db.prepare(`UPDATE webhooks SET last_at=?, last_ok=0, last_status=?, fails=fails+1,
       active=CASE WHEN fails+1 >= ${WEBHOOK_FAIL_OFF} THEN 0 ELSE active END WHERE id=?`).run(now(), status, id);
   };
-  for (const r of rows) {
+  for (const row of rows) {
+    if (!webhookTargetOk(row.url)) { bump(row.id, false, 'address refused'); continue; }
+    /* the signing secret is sealed at rest (E11) and opened here, for this delivery only; one that does not open
+       (changed, moved, planted unsealed) signs nothing */
+    const r = { ...row, secret: secretOpen(row.secret, WEBHOOK_SECRET_CTX(row.id)) || '' };
     // an empty key would sign with nothing and any observer could forge it
-    if (!r.secret) { bump(r.id, false, 'no signing secret'); continue; }
-    if (!webhookTargetOk(r.url)) { bump(r.id, false, 'address refused'); continue; }
+    if (!r.secret) { bump(r.id, false, row.secret ? 'signing secret could not be opened' : 'no signing secret'); continue; }
     const at = now(), delivery = 'dl_' + rid(8);
     const body = JSON.stringify({ kind, at, delivery, workspace: (getSetting('org') || {}).name || '', data: facts });
     /* Signed as timestamp.body, the shape GitHub and Stripe use: a receiver
@@ -14796,7 +14989,7 @@ app.post('/api/webhooks', auth, admin, rlHookAdd, (req, res) => {
   if (!events.length) return res.status(400).json({ error: 'Name at least one event to send' });
   const id = 'wh_' + rid(6), secret = rid(24);
   db.prepare('INSERT INTO webhooks (id,url,secret,events,active,created_by,created_at) VALUES (?,?,?,?,1,?,?)')
-    .run(id, String(b.url), secret, JSON.stringify(events), req.user.name || '', now());
+    .run(id, String(b.url), secretSeal(secret, WEBHOOK_SECRET_CTX(id)), JSON.stringify(events), req.user.name || '', now());
   // the secret is shown ONCE, here, and never returned by any other route
   res.json({ ok: true, secret, webhook: webhookPublic(db.prepare('SELECT * FROM webhooks WHERE id=?').get(id)) });
 });
@@ -14927,9 +15120,11 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a 
     VALUES (?,?,?,?,?,'open',?,?,?,?,?)`)
     .run(id, title, need, clean(b.counterparty).slice(0, 200), folder, req.user.id, req.user.name || '', now(), track,
       Object.keys(answers).length ? JSON.stringify(answers) : null);
-  for (const f of attached.files)
+  for (const f of attached.files) {
+    const fid = 'IKF-' + rid(8);   /* the bytes sealed at rest, bound to this row (E2) */
     db.prepare('INSERT INTO intake_files (id,request_id,name,mime,size,data,created_at) VALUES (?,?,?,?,?,?,?)')
-      .run('IKF-' + rid(8), id, f.name, f.mime, f.buf.length, f.buf, now());
+      .run(fid, id, f.name, f.mime, f.buf.length, fileSealBytes(f.buf, INTAKE_FILE_CTX(fid)), now());
+  }
   if (attached.files.length && _storedBytes != null) _storedBytes += attached.files.reduce((n, f) => n + f.buf.length, 0);
   /* The TITLE is arbitrary text any signed-in person — a Viewer included —
      can type, so carrying it would be a small data-egress primitive handed to
@@ -15013,10 +15208,12 @@ app.get('/api/intake/:id/files/:fid', auth, (req, res) => {
   if (!mayRead) return res.status(404).json({ error: 'Request not found' });
   const f = db.prepare('SELECT * FROM intake_files WHERE id=? AND request_id=?').get(req.params.fid, r.id);
   if (!f) return res.status(404).json({ error: 'File not found' });
+  const opened = f.data == null ? { buf: Buffer.alloc(0) } : fileOpenBytes(f.data, INTAKE_FILE_CTX(f.id));
+  if (!opened) return res.status(500).json({ error: 'HaTi could not open this stored file — it was changed outside HaTi, or the server\'s secret key is not the one it was kept with.' });
   res.setHeader('Content-Type', f.mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'attachment; filename="' + String(f.name || 'file').replace(/[^\w.\- ]/g, '_') + '"');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.end(f.data);
+  res.end(opened.buf);
 });
 app.patch('/api/intake/:id', auth, passwordCurrent, (req, res) => {
   const r = db.prepare('SELECT * FROM intake_requests WHERE id=?').get(req.params.id);
@@ -15757,8 +15954,7 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
     const id = srvNextContractNo();
     const at = now();
     const fileId = 'f_' + rid(10);
-    db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-      .run(fileId, name || 'document', type || '', dataUrl, at);
+    fileInsert(fileId, name || 'document', type || '', dataUrl, at);
     if (_storedBytes != null) _storedBytes += dataUrl.length;
     /* ---- AND NO CLAIM ABOUT MONEY EITHER (Young's go, 23 Sep 2026) ----
        This carried valueType 'none', which is not "nobody has said" but "no
@@ -18851,9 +19047,11 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
     { name: 'users.json', data: Buffer.from(JSON.stringify(users, null, 2)) },
   ];
   // uploaded file bytes (the files table stores a data: URL in `data`)
-  const fileRows = db.prepare('SELECT id, name, data FROM files').all();
-  for (const fr of fileRows) {
-    if (cnFiles.has(fr.id)) continue;
+  const fileRows = db.prepare('SELECT id FROM files').all();
+  for (const { id: fid } of fileRows) {
+    if (cnFiles.has(fid)) continue;
+    const fr = hoFileRow(fid);   /* opened one at a time from its sealed form (E2); one that does not open stays out */
+    if (!fr) continue;
     const m = String(fr.data || '').match(/^data:([^;]*);base64,(.*)$/);
     if (m) files.push({ name: 'files/' + fr.id + '__' + String(fr.name || 'file').replace(/[^\w.\-]/g, '_'), data: Buffer.from(m[2], 'base64') });
   }
@@ -21452,8 +21650,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
       return res.status(400).json({ error: 'A valid email address is needed to email it from HaTi.' });
     const fname = (clean(f.filename) || `${ref}-agreed.docx`).slice(0, 120);
     const fileId = 'f_' + rid(10);
-    db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-      .run(fileId, fname, HO_DOCX_MIME, `data:${HO_DOCX_MIME};base64,${b64}`, at);
+    fileInsert(fileId, fname, HO_DOCX_MIME, `data:${HO_DOCX_MIME};base64,${b64}`, at);
     /* OUR SIGNATORY, off the signing order — the row the lead chose, else the
        first of ours. May be absent: the lead was told what skipping costs. */
     const ours = (Array.isArray(c.signerPlan) ? c.signerPlan : []).filter(s => s && s.party === 'internal');
@@ -23788,8 +23985,7 @@ app.post('/api/files', auth, editor, (req, res) => {
     return res.status(413).json({ error: `Document storage is full (${mb(storedBytes())} MB of ${mb(STORAGE_MAX_BYTES)} MB used). Ask an admin to clear out uploads nothing uses any more, or to raise the limit, before uploading more.`, storageFull: true });
   }
   const id = 'f_' + rid(10);
-  db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-    .run(id, name || '', mime || '', dataUrl, now());
+  fileInsert(id, name || '', mime || '', dataUrl, now());
   if (_storedBytes != null) _storedBytes += dataUrl.length;
   res.json({ ok: true, id });
 });
@@ -23879,14 +24075,17 @@ app.get('/api/files/orphans', auth, admin, (req, res) => {
   res.json({ orphans: rows, bytes: rows.reduce((a, f) => a + (f.bytes || 0), 0) });
 });
 app.get('/api/files/:id', auth, (req, res) => {
-  const f = db.prepare('SELECT name,mime,data FROM files WHERE id=?').get(req.params.id);
-  if (!f || !fileInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'File not found' });
+  const f0 = db.prepare('SELECT id FROM files WHERE id=?').get(req.params.id);
+  if (!f0 || !fileInScope(folderScopeFor(req.user), req.params.id)) return res.status(404).json({ error: 'File not found' });
   /* A CONVERTED TEMPLATE'S ORIGINAL IS WALLED LIKE ITS TEMPLATE (Deep Check R21-1): no contract names it, so the
      contract wall above lets it by; a reader who may not see any template keeping it is answered as for no file. */
   const tplHolders = filesTemplatesHold().filter(t => String(t.source_file_id) === String(req.params.id));
   if (tplHolders.length && !tplHolders.some(t => tplVisibleTo(tplGet(t.id), req.user))
       && !db.prepare('SELECT 1 FROM contracts WHERE json LIKE ?').get('%' + req.params.id + '%'))
     return res.status(404).json({ error: 'File not found' });
+  /* opened from its sealed form here, after every wall (E2); a file that does not open is refused, never served */
+  const f = hoFileRow(req.params.id);
+  if (!f) return res.status(500).json({ error: 'HaTi could not open this stored file — it was changed outside HaTi, or the server\'s secret key is not the one it was kept with.' });
   res.json({ name: f.name, mime: f.mime, dataUrl: f.data });
 });
 app.delete('/api/files/orphans', auth, admin, (req, res) => {
@@ -35273,8 +35472,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
   }
   // store the original before anything can fail; the template names it (source_file_id), so it is kept while it stands
   const fileId = 'f_' + rid(10);
-  db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
-    .run(fileId, fileName, isPdf ? 'application/pdf'
+  fileInsert(fileId, fileName, isPdf ? 'application/pdf'
       : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dataUrl, now());
   if (_storedBytes != null) _storedBytes += dataUrl.length;
 

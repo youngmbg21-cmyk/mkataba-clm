@@ -30,6 +30,22 @@
 #   node scripts/restore-backup.js /var/data/backups/hati-<time>.db /var/data
 # (or a downloaded hati-<time>.db.gz), then resume. See SECURITY.md › Backups.
 #
+# THE SECRET KEY (security round 2, 7 Dec 2026): HATI_SECRET_KEY seals every
+# stored secret (the AI key, the mail key, webhook signing secrets, two-step
+# sign-in secrets) and every stored file with AES-256-GCM. It lives ONLY in
+# Render's secret store (sync:false below — Render asks for it when the
+# Blueprint is created; make it with `openssl rand -hex 32`). Never commit it,
+# never put it on the disk. Lose it and the stored secrets and files cannot be
+# opened again — keep a copy in your password manager. To change it, set the
+# new value and put the old one in HATI_SECRET_KEY_PREVIOUS for one start.
+# Without it the server makes a key file on the disk and warns on every start.
+#
+# DISK ENCRYPTION: whether Render encrypts this persistent disk at rest is a
+# fact about the host that HaTi cannot check from its code — confirm it on
+# Render's security page or with Render support (SECURITY.md, "Encryption at
+# rest"). HaTi's own sealing above holds either way: the database file, a copy
+# of it, or a backup of the disk carries no readable secret or uploaded file.
+#
 # NODE_ENV=production tells the server it is running live (Young said yes,
 # 27 Sep 2026). Express then keeps its own development behaviour out of
 # answers, and the build's `npm install` skips the three packages only the
@@ -59,6 +75,8 @@ services:
         value: HaTi <no-reply@hatiway.co.ke>
       - key: RESEND_API_KEY
         sync: false   # set this in the Render dashboard; never committed to git
+      - key: HATI_SECRET_KEY
+        sync: false   # the master key that seals stored secrets and files — set in the Render dashboard only, never in git
       - key: APP_URL
         sync: false   # set to this service's public https URL — scheduled email links depend on it
       - key: HATI_BACKUP_S3_ENDPOINT
