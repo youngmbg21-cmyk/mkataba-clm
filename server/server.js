@@ -784,6 +784,23 @@ addColumnIfMissing('sessions', 'expires_at', 'TEXT');
 addColumnIfMissing('sessions', 'last_seen', 'TEXT');
 addColumnIfMissing('sessions', 'ip', 'TEXT');
 addColumnIfMissing('sessions', 'ua', 'TEXT');
+/* A SESSION TOKEN IS KEPT ONLY AS ITS SHA-256 (security round 2, E1, 7 Dec 2026): the browser holds the token, the
+   sessions table holds srvTokenKey(token), so a copy of the database signs nobody in — and the stored value, offered as
+   a cookie, is hashed again and matches nothing. A row an older server wrote in plain is rewritten on start (the same
+   cookie keeps working); deleted bytes are overwritten (secure_delete) and the log emptied once rows were rewritten, so
+   the plain token is gone from the file, not only from the table. */
+function srvTokenKey(token) { return 'sha256:' + crypto.createHash('sha256').update(String(token)).digest('hex'); }
+try { db.exec('PRAGMA secure_delete = ON'); } catch (_) { /* older SQLite: the rows are still rewritten */ }
+function srvHashPlainTokens(table) {
+  const plain = db.prepare(`SELECT rowid AS rid, token FROM ${table} WHERE token IS NOT NULL AND token NOT LIKE 'sha256:%'`).all();
+  if (!plain.length) return 0;
+  const put = db.prepare(`UPDATE ${table} SET token=? WHERE rowid=?`);
+  db.exec('BEGIN');
+  try { for (const r of plain) put.run(srvTokenKey(r.token), r.rid); db.exec('COMMIT'); }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+  return plain.length;
+}
+if (srvHashPlainTokens('sessions')) { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { /* the next checkpoint empties it */ } }
 // E8-T5 multi-tenancy groundwork: a workspace/org id on the scoped tables.
 // Single-tenant today (one org in settings) so every row shares WORKSPACE_ID;
 // the column is here so future per-tenant scoping is an additive change.
@@ -4545,22 +4562,38 @@ function srvOnceGiveBack(rkey) { try { db.prepare('DELETE FROM reminders WHERE r
 
 /* ---------- session handling (httpOnly cookie) ---------- */
 const COOKIE = 'hati_session';
-function readSession(req) {
-  const raw = req.headers.cookie || '';
+/* ONE READING OF THE COOKIE, for every door that asks who is signed in (auth, the code-name front door, /api/status, the
+   live stream): the cookie is hashed (srvTokenKey) and only that is looked up; a session past its 30 days
+   (SESSION_TTL_MS) or unused for SESSION_IDLE_MS is DEAD — removed, and read as nobody (security round 2, E1).
+   `token` on the answer is the STORED key, so every later "WHERE token=?" (sign out, the sessions list, a password
+   change ending the others) reads the same column. */
+function sessionDead(s) {
+  if (!s) return true;
+  const t = Date.now();
+  if (s.expires_at && Date.parse(s.expires_at) < t) return true;
+  const seen = Date.parse(s.last_seen || s.created_at || '');
+  return !Number.isFinite(seen) || t - seen > SESSION_IDLE_MS;
+}
+function readSessionAt(req) {
+  const raw = (req && req.headers && req.headers.cookie) || '';
   const m = raw.split(/;\s*/).find(c => c.startsWith(COOKIE + '='));
   if (!m) return null;
-  const token = m.slice(COOKIE.length + 1);
+  const plain = m.slice(COOKIE.length + 1);
+  if (!plain) return null;
+  const token = srvTokenKey(plain);
   const s = db.prepare('SELECT * FROM sessions WHERE token=?').get(token);
   if (!s) return null;
+  if (sessionDead(s)) { db.prepare('DELETE FROM sessions WHERE token=?').run(token); return { dead: true }; }
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(s.user_id);
   return u ? { token, user: u, session: s } : null;
 }
-// E8-T3: create a session with expiry + device info (used on login/setup).
+function readSession(req) { const s = readSessionAt(req); return s && !s.dead ? s : null; }
+// E8-T3: create a session with expiry + device info (used on login/setup). The browser gets the token; the table its hash.
 function createSession(res, req, userId) {
   const token = rid();
   const exp = new Date(Date.now() + SESSION_TTL_MS).toISOString();
   db.prepare('INSERT INTO sessions (token,user_id,created_at,expires_at,last_seen,ip,ua) VALUES (?,?,?,?,?,?,?)')
-    .run(token, userId, now(), exp, now(), clientIp(req), String((req && req.get && req.get('user-agent')) || '').slice(0, 300));
+    .run(srvTokenKey(token), userId, now(), exp, now(), clientIp(req), String((req && req.get && req.get('user-agent')) || '').slice(0, 300));
   setCookie(res, token);
   return token;
 }
@@ -4577,15 +4610,17 @@ const clean = v => String(v == null ? '' : v).trim();
 const cleanEmail = v => clean(v).toLowerCase();
 const validEmail = v => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(String(v || ''));
 
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 days
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // 30 days at most, however busy
+/* IDLE TIMEOUT (security round 2, E1, 7 Dec 2026): 12 hours with no request ends the session. Long enough that a day's
+   work with a long lunch or meeting never signs anyone out mid-task; short enough that a laptop left signed in
+   overnight, or a cookie copied from an unattended machine, is dead by morning. Every request through `auth` moves
+   last_seen, so only true idleness counts. */
+const SESSION_IDLE_MS = 12 * 60 * 60 * 1000;
 const auth = (req, res, next) => {
-  const s = readSession(req);
+  const s = readSessionAt(req);
+  // E8-T3 + E1: an expired or idle session was removed by the reader; the browser's cookie goes too
+  if (s && s.dead) { clearCookie(res); return res.status(401).json({ error: 'Session expired — please sign in again' }); }
   if (!s) return res.status(401).json({ error: 'Not signed in' });
-  // E8-T3: enforce absolute session expiry
-  if (s.session && s.session.expires_at && Date.parse(s.session.expires_at) < Date.now()) {
-    db.prepare('DELETE FROM sessions WHERE token=?').run(s.token); clearCookie(res);
-    return res.status(401).json({ error: 'Session expired — please sign in again' });
-  }
   db.prepare('UPDATE sessions SET last_seen=? WHERE token=?').run(now(), s.token);
   req.user = s.user; req.token = s.token; next();
 };
@@ -5154,18 +5189,20 @@ app.post('/api/me/totp/recovery', auth, (req, res) => {
   db.prepare('UPDATE users SET totp_recovery=? WHERE id=?').run(JSON.stringify(recovery.map(cd => sha(cd))), req.user.id);
   res.json({ ok: true, recovery });
 });
-// E8-T3: active sessions list + revoke (the signed-in user's own sessions).
+// E8-T3: active sessions list + revoke (the signed-in user's own sessions). A session is named by the first 8 of its
+// stored HASH (E1) — never a piece of the token the browser holds.
+const sessionShortId = key => String(key || '').replace(/^sha256:/, '').slice(0, 8);
 app.get('/api/sessions', auth, (req, res) => {
   const rows = db.prepare('SELECT token,created_at,last_seen,expires_at,ip,ua FROM sessions WHERE user_id=? ORDER BY last_seen DESC').all(req.user.id);
   res.json({ sessions: rows.map(r => ({
-    id: r.token.slice(0, 8), current: r.token === req.token,
+    id: sessionShortId(r.token), current: r.token === req.token,
     createdAt: r.created_at, lastSeen: r.last_seen, expiresAt: r.expires_at,
     ip: r.ip || null, ua: r.ua || null })) });
 });
 app.delete('/api/sessions/:id', auth, (req, res) => {
   // match by the short id prefix shown to the user, scoped to their own sessions
   const rows = db.prepare('SELECT token FROM sessions WHERE user_id=?').all(req.user.id);
-  const hit = rows.find(r => r.token.slice(0, 8) === req.params.id);
+  const hit = rows.find(r => sessionShortId(r.token) === req.params.id);
   if (!hit) return res.status(404).json({ error: 'Session not found' });
   db.prepare('DELETE FROM sessions WHERE token=?').run(hit.token);
   res.json({ ok: true, wasCurrent: hit.token === req.token });
@@ -26493,8 +26530,9 @@ function liveOpen(req, res, conn) {
 function liveSend(conn, event, data) { try { conn.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch (_) {} }
 function liveUserMay(conn, cid) {
   if (!conn || conn.kind !== 'user' || !conn.user) return false;
-  const s = db.prepare('SELECT expires_at FROM sessions WHERE token=?').get(conn.token);
-  if (!s || (s.expires_at && Date.parse(s.expires_at) < Date.now())) return false;
+  /* the stream asks the one session rule (E1): expired or idle, it hears nothing more */
+  const s = db.prepare('SELECT expires_at, last_seen, created_at FROM sessions WHERE token=?').get(conn.token);
+  if (!s || sessionDead(s)) return false;
   /* WHO THEY ARE NOW, not as the stream opened (Deep Check round 15, fresh eyes FE15-4): a role or access changed
      while the tab stayed open is asked at every ping, as every request asks it */
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(conn.user.id);
