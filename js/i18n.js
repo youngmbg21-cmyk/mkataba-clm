@@ -2409,6 +2409,11 @@ const STRINGS = {
     srv_ai_fail_say: 'Jambo could not answer just now. Please try again in a moment.',
     srv_ai_provider_tail: '{status}): Jambo could not answer just now. Please try again in a moment.',
     srv_server_fail: 'Something went wrong on the server. Please try again in a moment.',
+    /* Rule 6, security round 2: a request whose shape the route does not take (bodyShapeProblem) */
+    srv_shape_not_object: 'HaTi could not read this request: it should be a set of named fields.',
+    srv_shape_unknown: 'HaTi does not take “{field}” here, so nothing was saved.',
+    srv_shape_kind: '“{field}” is not the right kind of value here, so nothing was saved.',
+    srv_shape_long: '“{field}” is longer than HaTi takes here, so nothing was saved.',
     /* Rule 11: a chase preview with nobody to write to says so with its code */
     srv_chase_no_address: 'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.',
     srv_chase_contact_gone: 'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.',
@@ -33058,6 +33063,10 @@ const STRINGS = {
     srv_ai_fail_say: 'Jambo kunde inte svara just nu. Försök igen om en stund.',
     srv_ai_provider_tail: '{status}): Jambo kunde inte svara just nu. Försök igen om en stund.',
     srv_server_fail: 'Något gick fel på servern. Försök igen om en stund.',
+    srv_shape_not_object: 'HaTi kunde inte läsa den här begäran: den ska vara en uppsättning namngivna fält.',
+    srv_shape_unknown: 'HaTi tar inte emot ”{field}” här, så inget sparades.',
+    srv_shape_kind: '”{field}” är inte rätt sorts värde här, så inget sparades.',
+    srv_shape_long: '”{field}” är längre än HaTi tar emot här, så inget sparades.',
     srv_chase_no_address: 'Det finns ingen e-postadress till motparten, så det finns inget brev att visa. Lägg till en under Nyckelvillkor.',
     srv_chase_contact_gone: 'Den personen är inte längre en av deras kontakter på det här avtalet, eller saknar e-postadress. Välj dem igen på skärmen Skicka.',
     ch_copy_img: 'Kopiera som bild',
@@ -61003,6 +61012,11 @@ const SRV_MSG_PATTERN = [
   [/^Fill in every required box on the form before anyone signs: ([\s\S]+)\.$/, 'srv_form_owed', ['list']],
   /* the provider's status after "Jambo provider error (" — the fixed words after it (Rule 9, security round 2) */
   [/^(\d{1,3})\): Jambo could not answer just now\. Please try again in a moment\.$/, 'srv_ai_provider_tail', ['status']],
+  /* a request whose shape the route does not take (Rule 6, security round 2: bodyShapeProblem on the server) */
+  [/^HaTi could not read this request: it should be a set of named fields\.$/, 'srv_shape_not_object', []],
+  [/^HaTi does not take “(.+)” here, so nothing was saved\.$/, 'srv_shape_unknown', ['field']],
+  [/^“(.+)” is not the right kind of value here, so nothing was saved\.$/, 'srv_shape_kind', ['field']],
+  [/^“(.+)” is longer than HaTi takes here, so nothing was saved\.$/, 'srv_shape_long', ['field']],
 ];
 /* A FAILURE'S REFERENCE RIDES THE END OF ITS SENTENCE (Rule 9, security round 2): "… Reference ERR-ACDEFGHJ." The
    sentence is read like any other, the reference is kept as it came and said in the reader's words. A sentence the
