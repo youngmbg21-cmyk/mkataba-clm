@@ -4123,6 +4123,9 @@ function bodyShapeProblem(shape, body, opts = {}) {
       continue;
     }
     if (v === null || v === undefined) continue;
+    /* RULE 4 MEETS RULE 6: an empty number box is "not said", as null is — never a wrong kind; the route reads it as
+       missing (0 stays 0, blank takes the default). Any other text where a number belongs is still refused. */
+    if (v === '' && typeof spec === 'string' && spec.split('|').includes('num')) continue;
     if (typeof spec === 'object') {
       if (!shapeKindOk(spec.$kind || 'obj', v)) return { say: shapeSay.kind(name), field: name, why: 'kind', expected: spec.$kind || 'obj' };
       const inner = bodyShapeProblem(spec, v, { at: name }); if (inner) return inner;
@@ -19135,8 +19138,9 @@ app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), ai
       const resp = await copilotStepCall(async room => await anthropicMessages(key, (compared || judge) ? 'deep' : 'fast', { max_tokens: room, system, tools: copilotToolsFor(context, typeof question === 'string' ? question : ''), messages: working, ...copilotLastStep(step) }, { feature: 'chat', who: aiWho(req) }), compared || judge);
       if (!resp.ok) {
         const f = aiFailSaid(srvWhere(req), resp.error, { status: resp.status });
-        logCopilotTurn(req, { question, answer: f.say, toolsUsed, model: resp.model || usedModel, steps });
-        return res.status(502).json({ error: f.say, kind: 'provider', ref: f.ref });
+        const err = f.say;   // the fixed sentence and its reference (Rule 9), never the provider's words
+        logCopilotTurn(req, { question, answer: err, toolsUsed, model: resp.model || usedModel, steps });
+        return res.status(502).json({ error: err, kind: 'provider', ref: f.ref });
       }
       usedModel = resp.model || usedModel;
       turnCost += Number((resp.spend && resp.spend.cost) || 0) + Number(resp.cutCost || 0);
