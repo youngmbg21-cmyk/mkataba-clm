@@ -1003,7 +1003,7 @@ function reviewValueMet(c, cfg){
   if (!cv || cv.valueType === 'none') return false;
   const h = (typeof fxHome === 'function') ? fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} }) : { v: Number(cv.value) || 0, missing: false };
   if (h.missing) return true;
-  return h.v >= Number((cfg && cfg.value) || 0);
+  return fxCmp(h.v, (cfg && cfg.value) || 0) >= 0;   // in whole minor units (Rule 5)
 }
 function reviewGateApplies(c, u){
   const cfg = reviewGateCfg();

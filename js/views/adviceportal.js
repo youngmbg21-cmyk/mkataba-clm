@@ -232,7 +232,7 @@ function renderAdviceTracking(r){
         <h2 style="font-family:var(--font-heading);font-weight:var(--w-strong);font-size:var(--t-card);color:var(--color-text);margin:0 0 var(--s-2)">${i18t('apo_fee_estimate')}</h2>
         ${row('Hourly rate', q.rate?fmtMoney(q.rate)+' / hr':'—')}
         ${row('Typical effort', q.rate?`${q.hoursMin}–${q.hoursMax} hrs`:'—')}
-        ${row('Estimate range', q.rate?`${fmtMoneyShort(q.rate*q.hoursMin)}–${fmtMoneyShort(q.rate*q.hoursMax)}`:'—')}
+        ${row('Estimate range', q.rate?`${fmtMoneyShort(moneyTimes(q.rate,q.hoursMin))}–${fmtMoneyShort(moneyTimes(q.rate,q.hoursMax))}`:'—')}
         ${row('Urgency', r.urgency==='priority'?'Priority':'Standard')}
         ${r.contractName?row('Contract', pesc(r.contractName)):''}
         <p style="font-size:var(--t-label);color:var(--color-neutral-500);margin:10px 0 0;line-height:1.55">The final fee is confirmed with you at Scoping before billable work starts — you will never be invoiced beyond what is agreed there.</p>

@@ -47,17 +47,17 @@ function computeReports(){
   // value by folder
   const byFolder={};
   const _v=c=>(window.fxHomeValue?fxHomeValue(c):Number(c.value||0));   // W2-1: one currency
-  active.forEach(c=>{ const k=FOLDERS[c.folder]?.name||'Other'; byFolder[k]=(byFolder[k]||0)+_v(c); });
+  active.forEach(c=>{ const k=FOLDERS[c.folder]?.name||'Other'; byFolder[k]=fxPlus(byFolder[k] || 0, _v(c)); });
   // value by counterparty (top 8)
   const byParty={};
-  active.forEach(c=>{ if(c.counterparty) byParty[c.counterparty]=(byParty[c.counterparty]||0)+_v(c); });
+  active.forEach(c=>{ if(c.counterparty) byParty[c.counterparty]=fxPlus(byParty[c.counterparty] || 0, _v(c)); });
   const topParty=Object.entries(byParty).sort((a,b)=>b[1]-a[1]).slice(0,8);
   // renewal pipeline value next 12 months (by month)
   const pipeline={};
-  agreementsIn(active).forEach(c=>{ const exp=effectiveExpiry(c); if(!exp) return; const d=daysUntil(exp); if(d>=0&&d<=365){ const k=exp.slice(0,7); pipeline[k]=(pipeline[k]||0)+_v(c); } });
+  agreementsIn(active).forEach(c=>{ const exp=effectiveExpiry(c); if(!exp) return; const d=daysUntil(exp); if(d>=0&&d<=365){ const k=exp.slice(0,7); pipeline[k]=fxPlus(pipeline[k] || 0, _v(c)); } });
   // extra portfolio aggregates so report cards aren't forced to track value
-  const totalValue=active.reduce((s,c)=>s+_v(c),0);
-  const pipeTotal=Object.values(pipeline).reduce((a,b)=>a+b,0);
+  const totalValue=active.reduce((s, c) => fxPlus(s, _v(c)),0);
+  const pipeTotal=Object.values(pipeline).reduce((a, b) => fxPlus(a, b),0);
   const pipeMonthsN=Object.keys(pipeline).length;
   /* live and ending within 90 days, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) */
   const expiring90=(typeof bookCountHere==='function')?bookCountHere(cs).ending:agreementsIn(cs).filter(c=>{ const exp=effectiveExpiry(c); return exp&&c.status!=='Declined'&&!c.archived&&daysUntil(exp)>=0&&daysUntil(exp)<=90; }).length;

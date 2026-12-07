@@ -289,4 +289,16 @@ module.exports = [
     },
     rules: BUG_RULES,
   },
+
+  /* NO `var` (security round 2, Rule 5 / E14, 7 Dec 2026: "a code rule bans any and var"). `let` and `const` only, in
+     the server and the app. ONE FILE IS LEFT AS IT IS, AND SAID: js/components.js declares a handful of shared
+     page globals with `var X = (typeof X !== 'undefined' && X) || …` on purpose, so the file can be loaded a second
+     time into the same page without throwing; turning those into `let` changes what a second load does, which is
+     the owner's call (reported, not done). The type check bans `any` in the files it checks (tsconfig.json, the
+     audit test rule5-e14). */
+  {
+    files: ['server/**/*.js', 'js/**/*.js'],
+    ignores: ['js/components.js'],
+    rules: { 'no-var': 'error' },
+  },
 ];

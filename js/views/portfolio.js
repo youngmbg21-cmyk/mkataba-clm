@@ -65,7 +65,7 @@ const pfWeight = c => {
   if(typeof isMonetary==='function' && !isMonetary(c)) return 0;
   return (window.fxHomeValue?fxHomeValue(c):Number(c.value||0));
 };
-const pfSum = cs => cs.reduce((a,c)=>a+pfWeight(c),0);
+const pfSum = cs => cs.reduce((a, c) => fxPlus(a, pfWeight(c)),0);
 const pfMoney = n => pfMoneyOk()
   ? (typeof fmtMoneyShort==='function' ? fmtMoneyShort(n) : String(n))
   : String(n);
@@ -249,7 +249,7 @@ function pfCatData(){
   const rs=pfRows('cat');
   const per=new Map();
   rs.forEach(c=>{ const k=pfCategoryOf(c);
-    const e=per.get(k)||{k, v:0, n:0}; e.v+=pfWeight(c); e.n++; per.set(k,e); });
+    const e=per.get(k)||{k, v:0, n:0}; e.v = fxPlus(e.v, pfWeight(c)); e.n++; per.set(k,e); });
   const rows=[...per.values()].sort((a,b)=>b.v-a.v);
   return { rows, total:rows.reduce((a,r)=>a+r.v,0), max:rows.length?rows[0].v:0, money:pfMoneyOk() };
 }
@@ -297,7 +297,7 @@ function pfStageData(){
   const rs=pfRows('stage');
   const per=new Map();
   rs.forEach(c=>{ const k=c.status||'';
-    const e=per.get(k)||{k, v:0, n:0}; e.v+=pfWeight(c); e.n++; per.set(k,e); });
+    const e=per.get(k)||{k, v:0, n:0}; e.v = fxPlus(e.v, pfWeight(c)); e.n++; per.set(k,e); });
   const rank=k=>{ const i=PF_STAGE_ORDER.indexOf(k); return i<0?PF_STAGE_ORDER.length:i; };
   const rows=[...per.values()].sort((a,b)=>rank(a.k)-rank(b.k) || b.v-a.v)
     .map(r=>Object.assign(r,{ label:pfStageLabel(r.k), tone:pfStageTone(r.k) }));
@@ -1000,7 +1000,7 @@ function pfWorkloadRunway(){
 
 /* ------------------------------------------------------- MONEY HELD BACK --- */
 const pfRetVal = c => { const p=Number((c.metadata||{}).retentionPct)||0;
-  return p>0 ? pfWeight(c)*p/100 : 0; };
+  return p>0 ? moneyTimes(moneyTimes(pfWeight(c), p), 0.01) : 0; };   /* the exact percentage, to the cent (Rule 5) */
 const pfRetDue = c => { const d=Number((c.metadata||{}).retentionReleaseDays);
   const end=_wsEnd(c); if(!end) return null;
   return Number.isFinite(d)&&d>0 ? pfAddDays(end,d) : end; };
@@ -1089,7 +1089,7 @@ function pfPromisesLiveData(){
     method:'the promise runs for the recorded number of warranty months after the end date; a contract counts here only once its end date has passed and while the promise has not',
     scope:pfScopeOf(),
     window:t0!=null?{ fromMonth:t0, fromLabel:pfMonthLabel(t0), toMonth:t1, toLabel:pfMonthLabel(t1) }:null,
-    totals:{ contracts:live.length, value:live.reduce((a,c)=>a+pfWeight(c),0) },
+    totals:{ contracts:live.length, value:live.reduce((a, c) => fxPlus(a, pfWeight(c)),0) },
     contracts:live.map(c=>pfWho(c,{ endDate:_wsEnd(c), promiseEnds:pfWarrantyEnd(c),
       warrantyMonths:Number((c.metadata||{}).warrantyMonths)||0,
       daysLeft:pfDaysTo(pfWarrantyEnd(c)), contractValue:pfWeight(c),

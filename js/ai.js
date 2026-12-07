@@ -2066,7 +2066,7 @@ function aiPortfolioSnapshot(){
   const money=n=>(typeof fmtMoney==='function'?fmtMoney(n):`${jxCurrency()} `+Number(n||0).toLocaleString(jxLocale()));
   const byStatus=['Draft','Under Review','Signed','Declined']
     .map(st=>`${st}: ${cs.filter(c=>c.status===st).length}`).join(' · ');
-  const total=live.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+  const total=live.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
   const exp=c=>(typeof effectiveExpiry==='function'?effectiveExpiry(c):c.expiry)||null;
   const dU=iso=>(typeof daysUntil==='function'?daysUntil(iso):null);
   /* ending = live and ending soon, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) */
@@ -2078,11 +2078,11 @@ function aiPortfolioSnapshot(){
        stream totals could not add up to the headline and the model reported
        exactly that to the owner. What had no rate is said per stream. */
     .map(f=>{ const in_=live.filter(c=>c.folder===f.id); if(!in_.length) return null;
-      const v=in_.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+      const v=in_.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
       const miss=(typeof fxMissingLine==='function')?fxMissingLine(in_):'';
       return `${f.name}: ${in_.length} (${money(v)}${miss?'; not converted: '+miss:''})`; })
     .filter(Boolean).join(' · ');
-  const parties=[...live.reduce((m,c)=>{ const k=(c.counterparty||'').trim(); if(k) m.set(k,(m.get(k)||0)+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0))); return m; },new Map())]
+  const parties=[...live.reduce((m,c)=>{ const k=(c.counterparty||'').trim(); if(k) m.set(k,fxPlus(m.get(k) || 0, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0)))); return m; },new Map())]
     .sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>`${k} ${money(v)}`).join(' · ');
   /* THROUGH obState, WHICH IS WHAT COMPLETION MEANS HERE. This read `!o.done`,
      and nothing in the product has ever written an obligation with a `done`
@@ -3105,7 +3105,7 @@ function _localToolRun(name,a){
       let minLeftOut=0;
       if(Number(a.minValue)>0) l=l.filter(c=>{ if(typeof fxIsPay==='function'&&fxIsPay(c)) return false;
         const h=(typeof fxHome==='function')?fxHome(c):{ v:Number(c.value||0), missing:false };
-        if(h.missing){ minLeftOut++; return false; } return h.v>=Number(a.minValue); });
+        if(h.missing){ minLeftOut++; return false; } return fxCmp(h.v, a.minValue)>=0; });
       /* live and ending soon, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) — the server's twin, copilotList */
       if(Number(a.expiringWithinDays)>0) l=l.filter(c=>(typeof bookEndingWithin==='function'&&typeof bookBrowserOpts==='function')?bookEndingWithin(c,Number(a.expiringWithinDays),bookBrowserOpts()):(()=>{ const d=c.expiry?_daysTo(c.expiry):null; return c.expiry&&c.status!=='Declined'&&!c.archived&&d!=null&&d>=0&&d<=Number(a.expiringWithinDays); })());
       /* The cap is a fact the model must be handed, not a silent trim: forty
@@ -3119,7 +3119,7 @@ function _localToolRun(name,a){
       /* The total is converted HERE over the whole filtered set, and what had
          no rate is counted — the model never adds anything itself. */
       out.homeCurrency=jxCurrency();
-      out.valueTotalInHomeCurrency=l.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+      out.valueTotalInHomeCurrency=l.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
       out.valueLeftOut=(typeof fxMissing==='function')?fxMissing(l):{};
       return out;
     }
@@ -3360,7 +3360,7 @@ function aiPortfolioFigures(){
   const money=(typeof canViewValues!=='function')||canViewValues();
   if(money){
     out.homeCurrency=jxCurrency();
-    out.valueTotalInHomeCurrency=live.reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+    out.valueTotalInHomeCurrency=live.reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
     out.valueLeftOut=(typeof fxMissing==='function')?fxMissing(live):{};
   }
   return out;

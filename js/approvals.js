@@ -57,7 +57,7 @@ function ruleMatches(rule, c){
       const cv=approvalValueView(c);
       const h=(typeof fxHome==='function')?fxHome(cv):{v:Number(cv.value||0),missing:false};
       if(h.missing) return true;
-      const v=h.v; return cond.op==='>='? v>=Number(cond.value) : v<=Number(cond.value); }
+      const k=fxCmp(h.v, cond.value); return cond.op==='>='? k>=0 : k<=0; }   /* in whole minor units (Rule 5) */
     case 'folder': return c.folder===cond.value;
     /* THE TYPE THE RECORD HOLDS (the owner's list, 27 Sep 2026): cKind reads
        "External Document" on every upload, so a rule set up by type never
@@ -2745,7 +2745,7 @@ function signCapBlocker(c, u){
   if(h.missing) return { key:'signcap',
     label:i18t('sc_block_norate',{code:h.code}), short:i18t('sc_block_norate_short',{code:h.code}) };
   const v=h.v;
-  if(!(v>cap.limit)) return null;
+  if(!(fxCmp(v, cap.limit)>0)) return null;   /* in whole minor units (Rule 5): equal to the limit is not over it */
   return { key:'signcap',
     label:i18t(h.converted?'sc_block_fx':'sc_block',
       {amount:money(v),cap:money(cap.limit),code:h.code,raw:`${h.code} ${Number(cv.value||0).toLocaleString()}`}),

@@ -91,6 +91,9 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run lint
+      # THE TYPE CHECK (security round 2, E14, 7 Dec 2026): tsc --noEmit, strict, over the files tsconfig.json names
+      # (the money code first). A type error fails the check like a lint error does.
+      - run: npm run typecheck
 
   node:
     name: node suite (jsdom)

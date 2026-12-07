@@ -52,7 +52,7 @@ function renderFolder(){
   if(!f){ setView('dashboard'); return; }
   state.folderShown=FOLDER_PAGE; state.folderSel={};   // fresh selection on entry
   const cs=folderFiltered();
-  const val=cs.filter(c=>c.status!=='Declined').reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0);
+  const val=cs.filter(c=>c.status!=='Declined').reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0);
   const sortOpts=visibleSorts(FOLDER_SORTS).map(s=>`<option value="${s.k}" ${(state.folderSort||'updated')===s.k?'selected':''}>${s.label}</option>`).join('');
 
   /* A select left on `appearance:auto` is drawn by the platform, and the
@@ -3307,7 +3307,7 @@ function regListTitle(cs){
   const n=(Array.isArray(cs)?cs.length:0).toLocaleString(jxLocale());
   return `${esc(name)} <span class="reg-tt-n">(${n})</span>`;
 }
-function regAggregate(cs){ return cs.filter(c=>c.status!=='Declined'&&!c.archived&&isMonetary(c)).reduce((s,c)=>s+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0); }
+function regAggregate(cs){ return cs.filter(c=>c.status!=='Declined'&&!c.archived&&isMonetary(c)).reduce((s, c) => fxPlus(s, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0); }
 /* ---- THE COUNTERPARTY'S INITIALS (Young, 7 Oct 2026, off the HaTi Platform
    mockup) ---- a small soft square beside the name, so a scanned column has a
    shape per company. THE COLOUR IS THE NAME'S, NOT THE ROW'S: a hash of the
@@ -3975,7 +3975,7 @@ function regFolderRead(cs, o){
      fxCounted — except the stream's OWN tile (every contract in one stream), which shows its own total to the people
      it names (they hold its contracts; nobody else has them to add) */
   const fig = regFolderFig(cs);
-  const val = cs.reduce((s, c) => { const h = fig(c); return s + (h.missing ? 0 : (Number(h.v) || 0)); }, 0);
+  const val = cs.reduce((s, c) => { const h = fig(c); return fxPlus(s, (h.missing ? 0 : (Number(h.v) || 0))); }, 0);
   const signed = B.live + B.ended, review = B.review;
   const needs = {};
   cs.forEach(c => { let n = []; try { n = (typeof needsYouOf === 'function') ? needsYouOf(c) : []; } catch (_){ n = []; } n.forEach(x => { needs[x.kind] = (needs[x.kind] || 0) + (x.n || 1); }); });

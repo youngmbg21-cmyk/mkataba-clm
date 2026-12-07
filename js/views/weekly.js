@@ -66,7 +66,7 @@ function wkRecordSnapshot(){
   const live=cs.filter(c=>c.status!=='Declined'&&!c.archived);
   const find=c=>(c.scan&&typeof openFindings==='function')?openFindings(c).length:0;
   const snap={ week:wkKey(), at:new Date().toISOString(),
-    contracts:live.length, value:live.reduce((a,c)=>a+(window.fxHomeValue?fxHomeValue(c):Number(c.value||0)),0),
+    contracts:live.length, value:live.reduce((a, c) => fxPlus(a, (window.fxHomeValue?fxHomeValue(c):Number(c.value||0))),0),
     findings:live.reduce((a,c)=>a+find(c),0),
     uncategorised:live.filter(c=>!((c.metadata||{}).category)).length,
     /* live and ending within 30 days, the book's one reading (owner, 2 Dec 2026; js/bookcount.js) */
@@ -127,7 +127,7 @@ function weeklyData(){
 
   /* SLOT 4 — movement, against the last DIFFERENT week. */
   const prev=wkPrevSnapshot();
-  const now={ contracts:live.length, value:live.reduce((a,c)=>a+val(c),0),
+  const now={ contracts:live.length, value:live.reduce((a, c) => fxPlus(a, val(c)),0),
     findings:live.reduce((a,c)=>a+finds(c).length,0),
     uncategorised:live.filter(c=>!((c.metadata||{}).category)).length };
   const better=[];
@@ -242,7 +242,7 @@ function buildWeeklyHtml(d){
   if(d.tier==='tower'||d.tier==='full'){
     const byCat=new Map();
     d.live.forEach(c=>{ const k=(c.metadata||{}).category||'';
-      const e=byCat.get(k)||{v:0,n:0}; e.v+=d.val(c); e.n++; byCat.set(k,e); });
+      const e=byCat.get(k)||{v:0,n:0}; e.v = fxPlus(e.v, d.val(c)); e.n++; byCat.set(k,e); });
     const keys=[...byCat.keys()].sort((a,b)=>byCat.get(b).v-byCat.get(a).v);
     const uncapped=d.live.filter(c=>(c.metadata||{}).liabilityCapped==='uncapped');
     const openPrice=d.live.filter(c=>(c.metadata||{}).priceReview==='open');
