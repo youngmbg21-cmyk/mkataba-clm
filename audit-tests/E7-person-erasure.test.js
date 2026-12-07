@@ -39,6 +39,14 @@ describe('E7 — a person erased on request, the history kept', () => {
           const walk = (x, p) => { if (typeof x === 'string') { if (has(x) && !allow(t, col, p, row.id)) hits.push(`contracts[${row.id}].${p}`); return; }
             if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) walk(y, p ? p + '.' + k : k); };
           walk(JSON.parse(s), '');
+        } else if (t === 'contract_history' && (col === 'changes' || col === 'columns')) {
+          /* a history row's before/after is a COPY of the record: it may keep exactly what the record keeps (the
+             agreement's wording, the signatures), judged by the same rule on the same path; anything else is a hit */
+          const pathOf = p => p.replace(/^record\.(before|after)\./, '').replace(/\.(before|after)(?=\.|$)/, '').replace(/^\.|\.appended\.\d+/g, '');
+          const walk = (x, p) => { if (typeof x === 'string') { if (has(x) && !allow('contracts', 'json', pathOf(p), row.contract_id)) hits.push(`contract_history[${row.id}].${p}`); return; }
+            if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) walk(y, p ? p + '.' + k : k); };
+          let j; try { j = JSON.parse(s); } catch (_) { j = undefined; }
+          if (j === undefined) { if (!allow(t, col, '', row.id)) hits.push(`${t}.${col}`); } else walk(j, '');
         } else if (!allow(t, col, '', row.id)) hits.push(`${t}.${col}`);
       }
     }
@@ -226,5 +234,31 @@ describe('E7 — a person erased on request, the history kept', () => {
     assert.equal(r.json.found, false);
     assert.deepEqual([r.json.rows, r.json.contracts.length], [0, 0]);
     assert.equal(db(d => d.prepare('SELECT SUM(version) v FROM contracts').get().v), before);
+  });
+
+  /* E7 MEETS RULE 8: the history table only grows — the erasure is the one hand allowed to rewrite a row's personal
+     details, only while it holds the permit, and every rewrite is written down by the database itself */
+  test('the history after an erasure: rewrites logged, no permit left behind, a hand edit still refused', async () => {
+    db(d => {
+      assert.equal(d.prepare('SELECT COUNT(*) n FROM history_permit').get().n, 0, 'the permit does not outlive the erasure');
+      const logged = d.prepare('SELECT history_id, contract_id, reason, actor FROM history_redactions').all();
+      assert.ok(logged.length > 0, 'each rewritten history row is written down');
+      assert.ok(logged.every(x => x.reason === 'erase'), 'each says why');
+      assert.ok(logged.every(x => x.actor && JSON.parse(x.actor).kind), 'and who did it');
+      const id = d.prepare('SELECT id FROM contract_history ORDER BY id DESC LIMIT 1').get().id;
+      assert.throws(() => d.prepare("UPDATE contract_history SET changes='{}' WHERE id=?").run(id), /add-only/, 'no permit: refused');
+      assert.throws(() => d.prepare('DELETE FROM contract_history WHERE id=?').run(id), /add-only/, 'a delete: refused');
+      assert.throws(() => d.prepare('DELETE FROM history_redactions').run(), /add-only/, 'the redaction log cannot be emptied');
+      assert.throws(() => d.prepare("UPDATE history_redactions SET reason='x'").run(), /add-only/, 'nor rewritten');
+      /* a different angle: even WITH a permit planted, a row's time, kind, contract and versions never move */
+      d.exec('BEGIN');
+      try {
+        d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run();
+        assert.throws(() => d.prepare("UPDATE contract_history SET at='2000-01-01T00:00:00Z' WHERE id=?").run(id), /add-only/, 'the time never moves');
+        assert.throws(() => d.prepare("UPDATE contract_history SET kind='create' WHERE id=?").run(id), /add-only/, 'nor the kind');
+        assert.throws(() => d.prepare("UPDATE contract_history SET contract_id='MK-ZZ' WHERE id=?").run(id), /add-only/, 'nor the contract');
+        assert.throws(() => d.prepare('UPDATE contract_history SET version_after=version_after+1 WHERE id=?').run(id), /add-only/, 'nor the version');
+      } finally { d.exec('ROLLBACK'); }
+    });
   });
 });

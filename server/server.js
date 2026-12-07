@@ -502,12 +502,35 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_contract_history_cid ON contract_history (contract_id, id);
   -- who is writing right now: set by the app around each contract write, cleared after it (histWrite)
   CREATE TABLE IF NOT EXISTS history_actor (id INTEGER PRIMARY KEY CHECK (id = 1), actor TEXT);
+  -- the erasure's permit to rewrite a history row's personal details (set and cleared inside its own transaction)
+  CREATE TABLE IF NOT EXISTS history_permit (id INTEGER PRIMARY KEY CHECK (id = 1), reason TEXT NOT NULL);
+  -- every rewrite of a history row, written by the database: which row, when, by whom, why (add-only)
+  CREATE TABLE IF NOT EXISTS history_redactions (id INTEGER PRIMARY KEY AUTOINCREMENT, history_id INTEGER NOT NULL,
+    contract_id TEXT, at TEXT NOT NULL, actor TEXT, reason TEXT);
+  DELETE FROM history_permit;
 `);
 txn0(() => {
   for (const t of ['contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete',
-    'contract_history_no_update', 'contract_history_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+    'contract_history_no_update', 'contract_history_no_delete', 'contract_history_redacted',
+    'history_redactions_no_update', 'history_redactions_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  /* THE ONE EXCEPTION, A LAWFUL ERASURE (E7 meets Rule 8): a person erased on request must leave no copy of their
+     name, address or phone in the before/after of a history row either. Only while the erasure itself holds the
+     permit (history_permit, set and cleared inside its one transaction by srvErasePerson) may a row's changes,
+     columns or actor be rewritten; its id, contract, time, kind and versions never; every rewrite is itself written
+     down in history_redactions, which only grows. No permit = refused, as before. */
   db.exec(`CREATE TRIGGER contract_history_no_update BEFORE UPDATE ON contract_history
+    WHEN NOT EXISTS (SELECT 1 FROM history_permit WHERE id = 1 AND reason = 'erase')
+      OR new.id IS NOT old.id OR new.contract_id IS NOT old.contract_id OR new.at IS NOT old.at OR new.kind IS NOT old.kind
+      OR new.version_before IS NOT old.version_before OR new.version_after IS NOT old.version_after
     BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never changed'); END`);
+  db.exec(`CREATE TRIGGER contract_history_redacted AFTER UPDATE ON contract_history BEGIN
+    INSERT INTO history_redactions (history_id, contract_id, at, actor, reason)
+    VALUES (old.id, old.contract_id, ${HISTORY_AT_SQL}, ${HISTORY_ACTOR_SQL}, (SELECT reason FROM history_permit WHERE id = 1));
+  END`);
+  db.exec(`CREATE TRIGGER history_redactions_no_update BEFORE UPDATE ON history_redactions
+    BEGIN SELECT RAISE(ABORT, 'history_redactions is add-only'); END`);
+  db.exec(`CREATE TRIGGER history_redactions_no_delete BEFORE DELETE ON history_redactions
+    BEGIN SELECT RAISE(ABORT, 'history_redactions is add-only'); END`);
   db.exec(`CREATE TRIGGER contract_history_no_delete BEFORE DELETE ON contract_history
     BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never deleted'); END`);
   db.exec(`CREATE TRIGGER contract_history_on_insert AFTER INSERT ON contracts BEGIN
@@ -24004,7 +24027,7 @@ const ERASE_ID_KEYS = ['id', 'userId', 'authorId', 'byId', 'memberId', 'uid'];
 const ERASE_ID_NAMED = ['name', 'author', 'by', 'byName', 'userName', 'authorName', 'email'];
 /* tables this sweep never reads: contracts are walked one by one below; the search index is rebuilt whole after;
    users is the members' own table (a member erased is removed first; a namesake is someone else) */
-const ERASE_SKIP_TABLES = new Set(['contracts', 'users', 'hs_docs', 'hs_dirty', 'sqlite_sequence']);
+const ERASE_SKIP_TABLES = new Set(['contracts', 'users', 'hs_docs', 'hs_dirty', 'sqlite_sequence', 'history_permit', 'history_redactions', 'history_actor']);
 /* columns that hold the paper itself or file bytes */
 const ERASE_SKIP_COLUMNS = new Set(['files.data', 'intake_files.data', 'share_payload_history.doc_text']);
 const eraseRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -24119,7 +24142,11 @@ function srvErasePerson(who, by) {
     const n = db.prepare(`DELETE FROM ${tb} WHERE user_id=?`).run(who.memberId).changes;
     if (n) { out.rows += n; out.tables[tb] = (out.tables[tb] || 0) + n; }
   }
-  /* 2. EVERY OTHER TABLE, every text column: a row that names them is scrubbed; JSON is walked like a record */
+  /* 2. EVERY OTHER TABLE, every text column: a row that names them is scrubbed; JSON is walked like a record.
+     contract_history among them, under the erasure's permit (its rows' before/after hold the same details); the
+     permit is taken here and given back below, inside the route's one transaction, so it never outlives the erasure */
+  db.prepare("INSERT OR REPLACE INTO history_permit (id, reason) VALUES (1, 'erase')").run();
+  _histActorSet.run(JSON.stringify(histActorNow()));   /* who rewrote: the admin whose request this is */
   /* the name column beside an id column: by_id → by_name, user_id → user_name, created_by → created_by_name */
   const nameColOf = ic => /_id$/i.test(ic) ? ic.replace(/_id$/i, '_name') : ic + '_name';
   for (const t of eraseTables()) {
@@ -24156,6 +24183,8 @@ function srvErasePerson(who, by) {
       out.rows++; out.tables[t.name] = (out.tables[t.name] || 0) + 1;
     }
   }
+  db.prepare('DELETE FROM history_permit').run();
+  _histActorClear.run();
   /* 4. THE ONE SEARCH IS A READING: emptied and read again whole at its next use, so no old passage keeps them */
   if (hsOk) { hsDrop('1=1'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); }
   return out;
