@@ -473,6 +473,8 @@ function stWireDrawerOnce(){
     if(vw){ if(typeof setView==='function') setView(vw.getAttribute('data-st-view')); return; }
     const rs=t.closest('[data-st-resend]');
     if(rs){ stResendInvite(rs.getAttribute('data-st-resend'), rs); return; }
+    /* the People page's door for someone no longer here (E7): one sheet, one route */
+    if(t.closest('[data-st-erase-other]')){ settingsEraseOther(); return; }
     if(t.closest('[data-st-needs-all]')){ _stNeedsAll=!_stNeedsAll;
       const host=document.getElementById('st-att'); if(host){ const d=document.createElement('div'); d.innerHTML=stNeedsHtml(); if(d.firstElementChild) host.replaceWith(d.firstElementChild); }
       return; }
@@ -2386,7 +2388,7 @@ function stLsTeamTableHtml(){
 function stLsTeamHtml(){
   const rows=stLsTeamRows();
   return stLsHeadHtml({ page:'team', title:stLsPeopleTitle(), sub:stLsPeopleSub(), tabs:stLsPeopleTabsHtml(),
-      acts:`<button type="button" id="st-add-person" class="ui-btn ui-btn-primary" data-st-panel="person:new">${typeof icon==='function'?icon('plus','w-3.5 h-3.5'):''}${esc(i18t('st_ls_add_person'))}</button>`,
+      acts:(API_MODE()&&isAdmin()?`<button type="button" id="st-erase-other" class="ui-btn" data-st-erase-other>${esc(i18t('st_erase_else'))}</button>`:'')+`<button type="button" id="st-add-person" class="ui-btn ui-btn-primary" data-st-panel="person:new">${typeof icon==='function'?icon('plus','w-3.5 h-3.5'):''}${esc(i18t('st_ls_add_person'))}</button>`,
       ask:{ id:'st-people-q', ph:i18t('lh_filter_ph'), value:stLsQ('team') }, chips:stLsTeamChips(rows), chip:stLsChip('team') })
     +`<div class="st-ls-body" data-st-pg="team" id="st-ls-list">${stLsTeamTableHtml()}</div>`;
 }
@@ -5848,7 +5850,7 @@ function settingsPersonDrawer(idOrNew){
   /* RESET PASSWORD · REMOVE, UNDER THE NAME (owner's pick, 25 Nov 2026: "Top, under their name"): an admin's two acts on
      a colleague's account, always in sight; Remove moved up from the sheet's foot. Not on yourself, not on a new person;
      Reset needs the server (a temporary password, settingsResetPassword). */
-  const acctActs=(!isNew && isAdmin() && !isMe)?`<div class="st-acct-acts">${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-reset-pw">${icon('lock','w-3.5 h-3.5')} ${esc(i18t('st_pw_reset'))}</button>`:''}${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-handover">${icon('users','w-3.5 h-3.5')} ${esc(i18t('wh_btn'))}</button>`:''}<button type="button" id="tm-remove" style="${ST_BTN_DANGER}">${icon('ban','w-3.5 h-3.5')} ${i18t('act_remove')}</button></div>`:'';
+  const acctActs=(!isNew && isAdmin() && !isMe)?`<div class="st-acct-acts">${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-reset-pw">${icon('lock','w-3.5 h-3.5')} ${esc(i18t('st_pw_reset'))}</button>`:''}${API_MODE()?`<button type="button" class="ui-btn ui-btn-sm" id="tm-handover">${icon('users','w-3.5 h-3.5')} ${esc(i18t('wh_btn'))}</button>`:''}<button type="button" id="tm-remove" style="${ST_BTN_DANGER}">${icon('ban','w-3.5 h-3.5')} ${i18t('act_remove')}</button>${API_MODE()?`<button type="button" id="tm-erase" style="${ST_BTN_DANGER}">${icon('trash','w-3.5 h-3.5')} ${esc(i18t('st_erase_btn'))}</button>`:''}</div>`:'';
   const body=`
     ${acctActs}
     ${isNew?'':stPersonSumHtml(u)}
@@ -6039,6 +6041,7 @@ function settingsPersonDrawer(idOrNew){
       stBzWire(u,isNew);
       if(bzDraft&&bzDraft.pass){ const pw=document.getElementById('tm-pass'); if(pw) pw.value=bzDraft.pass; }
       document.getElementById('tm-remove')?.addEventListener('click',()=>settingsRemoveMember(u));
+      document.getElementById('tm-erase')?.addEventListener('click',()=>stHoldLeaveThen(()=>settingsErasePerson(u)));
       document.getElementById('tm-handover')?.addEventListener('click',()=>stHoldLeaveThen(()=>settingsHandoverOpen(u)));
       document.getElementById('tm-reset-pw')?.addEventListener('click',()=>settingsResetPassword(u));
       /* W2-5a: the rescue. It COSTS this person their second step, so it asks
@@ -6389,6 +6392,55 @@ function settingsResetPassword(u){
     try{ renderTeam(); }catch(_){}
   };
   open('',pwSuggest());
+}
+/* ---- ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026) ----
+   Two ways in, one route (POST /api/people/erase, admins only; the server reads everything again itself):
+   · the member's sheet, beside Reset password, Hand over and Remove: their account ends as Remove ends it (the handover
+     is asked first, as Remove asks it), then their name, email and phone are replaced everywhere HaTi keeps them;
+   · the People page's grey "Erase someone's data", for someone no longer here — a former member or an outside
+     contact — named by email (a member's address is refused there: their sheet is the door, so the account ends first).
+   What the server kept for the law (a signed agreement's signature, a contract on legal hold) is said after, never silent. */
+function stEraseSaid(r){
+  if(!r||!r.found) return i18t('st_erase_none');
+  const k=r.kept||{};
+  return [i18t('st_erase_done',{ n:(r.contracts||[]).length, m:r.rows||0 }),
+    (k.signed||[]).length?i18t('st_erase_kept_signed',{ n:k.signed.length }):'',
+    (k.held||[]).length?i18t('st_erase_kept_held',{ n:k.held.length }):''].filter(Boolean).join(' ');
+}
+async function settingsErasePerson(u){
+  const t=(getUsers()||[]).find(x=>x.id===u.id); if(!t) return;
+  /* the handover first, as Remove asks it: their work goes to a colleague before the account ends */
+  if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ settingsHandoverOpen(t,{ then:()=>settingsErasePerson(Object.assign({},t,{_handed:true})) }); return; }
+  if(!await confirmDialog({ title:i18t('st_perase_q',{who:t.name||t.email}), message:i18t('st_perase_msg'), confirmLabel:i18t('st_perase_go'), danger:true })) return;
+  let r=null;
+  try{ r=await api('people/erase','POST',{ userId:t.id }); }
+  catch(e){ stDrawerRefuse((e&&e.message)||i18t('st_erase_failed')); return; }
+  REMOTE.users=(REMOTE.users||[]).filter(x=>x.id!==t.id);
+  const said=whHandedOnSay(r); if(said) toast(said,'warn');
+  toast(stEraseSaid(r),'ok'); stDrawerClose(); renderTeam();
+}
+function settingsEraseOther(){
+  const sheet=(err,v)=>({ title:i18t('st_erase_else_t'), sub:i18t('st_erase_else_s'),
+    rows:[{ k:i18t('st_erase_email'), id:'st-er-email', type:'email', value:v.email, max:200, ph:i18t('st_erase_email_ph'), need:true },
+      { k:i18t('st_erase_kind'), id:'st-er-kind', type:'select', value:v.kind, opts:[{ v:'contact', t:i18t('st_erase_contact') },{ v:'former', t:i18t('st_erase_former') }] },
+      { k:i18t('st_erase_name'), id:'st-er-name', value:v.name, max:120, ph:i18t('st_erase_name_ph') },
+      { k:i18t('st_erase_phone'), id:'st-er-phone', value:v.phone, max:40, ph:i18t('st_erase_phone_ph') }],
+    err, primary:{ label:i18t('st_perase_go') }, focus:'#st-er-email' });
+  const open=(err,v)=>{
+    const form=lgpOpen(sheet(err,v)); if(!form) return;
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const val=id=>String((form.querySelector(id)||{}).value||'').trim();
+      const w={ email:val('#st-er-email'), kind:val('#st-er-kind')||'contact', name:val('#st-er-name'), phone:val('#st-er-phone') };
+      if(!w.email){ open(i18t('st_erase_need_email'),w); return; }
+      let r=null;
+      try{ r=await api('people/erase','POST',{ email:w.email, kind:w.kind, ...(w.name?{ name:w.name }:{}), ...(w.phone?{ phone:w.phone }:{}) }); }
+      catch(err2){ open((err2&&err2.message)||i18t('st_erase_failed'),w); return; }
+      if(typeof closeModal==='function') closeModal();
+      toast(stEraseSaid(r),r&&r.found?'ok':'warn');
+    });
+  };
+  open('',{ email:'', kind:'contact', name:'', phone:'' });
 }
 /* ---- HAND OVER THEIR WORK (owner, 1 Dec 2026: "Build the Legora + Stripe way" — the drawing "Two gaps, drawn", gap 2)
    The person's sheet's third act, beside Reset password and Remove (admins, a colleague, never oneself, the server only).
@@ -11532,7 +11584,7 @@ async function loadSessions(){
    the else branch and nobody catches it — the lesson rlPaperFootHtml taught
    this codebase for a year. openMyAccount and openSettingsAt are the two doors
    the shell calls; SET_PANELS and the readers beside it are what the tests read. */
-Object.assign(window,{settingsHandoverOpen,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
+Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
   renderPlaybookView,openPlaybookEditor,stdPositionOpen,pbRemoveType,pbResetPlaybook,stdRemoveClause,stdDraftSetOpen,
   renderApprovalRules,openApprovalRuleEditor,renderReviewGatePanel,renderDeskRulePanel,condLabel,loadSessions,
   stRulesRows,stPaintRules,stPaintSignFolders,

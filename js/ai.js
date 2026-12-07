@@ -3524,6 +3524,14 @@ async function aiLocalClaude(messages, context){
   const ids=[]; final.citations.forEach(c=>{ if(!ids.includes(c.id)) ids.push(c.id); });
   if(final.compare) final.compare.columns.forEach(col=>{ if(col&&col.id&&!ids.includes(col.id)) ids.push(col.id); });
   final.cards=ids.map(id=>{ const c=aiContractByRef(id); return c?{id:c.id}:null; }).filter(Boolean);
+  /* a compare column is a contract id echoed back, re-checked like a card (the server's normalizeDeliver, E9): one this
+     book does not hold is dropped with its cells, so no cell stands under another contract's name */
+  if(final.compare){
+    const keep=final.compare.columns.map(col=>!!(col&&col.id&&aiContractByRef(col.id)));
+    final.compare={ ...final.compare, columns:final.compare.columns.filter((col,i)=>keep[i]),
+      rows:final.compare.rows.filter(r=>r&&Array.isArray(r.cells)).map(r=>({ ...r, cells:r.cells.filter((x,i)=>keep[i]) })) };
+    if(!final.compare.columns.length) final.compare=null;
+  }
   return final;
 }
 
