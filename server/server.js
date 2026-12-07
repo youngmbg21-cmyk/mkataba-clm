@@ -2509,8 +2509,11 @@ const rvActorHeld = (c, u) => rvOpenList(c).filter(r => rvIsReviewer(r, u) && !r
 function rvGateCfg(){
   const s = (getSetting('appSettings') || {}).reviewGate;
   const g = (s && typeof s === 'object') ? s : {};
+  /* THE VALUE LINE (Security round 2, Rule 4): a number that is not negative is the line, 0 included; blank, missing or
+     not a number is the default 0 (every valued deal reviewed — the safe direction), never NaN. Twin: reviewThresholdOf. */
+  const tv = g.value, n = (tv == null || (typeof tv === 'string' && !tv.trim())) ? 0 : Number(tv);
   return { on: !!g.on, when: ['always', 'deviation', 'value'].includes(g.when) ? g.when : 'deviation',
-    value: Number(g.value || 0) };
+    value: Number.isFinite(n) && n >= 0 ? n : 0 };
 }
 /* Is THIS person's wording checked before it travels. NULL is checked, which
    is what keeps a workspace with the gate already on behaving exactly as it
@@ -2524,7 +2527,9 @@ function srvReviewValueMet(c, g) {
   if (!cv || cv.valueType === 'none') return false;
   const h = fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} });
   if (h.missing) return true;
-  return h.v >= Number((g && g.value) || 0);
+  /* the line as rvGateCfg reads it (Rule 4): 0 is 0; blank, missing or not a number the default 0, never NaN */
+  const tv = g ? g.value : undefined, n = (tv == null || (typeof tv === 'string' && !tv.trim())) ? 0 : Number(tv);
+  return h.v >= (Number.isFinite(n) && n >= 0 ? n : 0);
 }
 /* WHAT THE VALUE DECIDES, FOR A SCREEN THAT CANNOT SEE THE VALUE (Deep Check R4-8/R4-9): a reader without money rights
    holds the record with its figures taken out, so their browser cannot measure a value rule, the review's value line
@@ -3251,9 +3256,15 @@ function srvRuleMatches(rule, c) {
   const cond = (rule && rule.cond) || {};
   switch (cond.type) {
     /* the unknown case ENGAGES the rule, as in the browser: an approval rule
-       is a safety net, so a currency with no rate on file means a human looks */
+       is a safety net, so a currency with no rate on file — or a threshold that was never written — means a human looks */
     case 'value': { const h = fxHome(srvApprovalValueView(c)); if (h.missing) return true;
-      return cond.op === '>=' ? h.v >= Number(cond.value) : h.v <= Number(cond.value); }
+      /* THE THRESHOLD (Security round 2, Rule 4 — zero is not missing): 0 is a threshold of 0; a blank (''/null), one
+         never given or not a number is UNKNOWN and engages. It read Number(x): a blank was 0 (a "≤" rule let every deal
+         through) and a missing one NaN (a "≥" rule never asked). Twin: ruleMatches / ruleThresholdOf. */
+      const tv = cond.value;
+      if (tv == null || (typeof tv === 'string' && !tv.trim()) || !Number.isFinite(Number(tv))) return true;
+      const lim = Number(tv);
+      return cond.op === '>=' ? h.v >= lim : h.v <= lim; }
     case 'folder': return c.folder === cond.value;
     /* the browser's twin: the type the record holds (copilotContractType), so
        an upload is matched by what it is, not as "External Document" */
@@ -16397,7 +16408,8 @@ function renewalSignalsOf(id, full, kids0, parsed) {
   const money = fxHome({ value: full.value, metadata: meta });
   return {
     name: full.name || String(id), counterparty: full.counterparty || '', status: full.status || '',
-    expiry, noticePeriodDays: notice, decideBy, daysToDecision: daysTo(decideBy),
+    /* an absence is stated (null), never 0 days (Rule 4): noticeOf answers 0 where the paper states no notice */
+    expiry, noticePeriodDays: notice > 0 ? notice : null, decideBy, daysToDecision: daysTo(decideBy),
     daysToExpiry: daysTo(expiry), renewalType: meta.renewalType || 'unknown',
     // money in ONE currency (W2-1), and said to be so, with the original beside it
     valueInWorkspaceCurrency: money.missing ? null : money.v,
@@ -23069,7 +23081,9 @@ app.post('/api/contracts/:id/review-request', auth, editor, async (req, res) => 
      flag changes the WORDS and nothing else. `days` is the browser's own count
      of how long they have had it, printed only when it is a real number. */
   const reminder = b.reminder === true;
-  const days = Number.isFinite(Number(b.days)) ? Math.max(0, Math.round(Number(b.days))) : null;
+  /* 0 is a count; blank, null and a count never given say nothing (Rule 4: Number(null) and Number('') are 0) */
+  const days = (b.days == null || (typeof b.days === 'string' && !b.days.trim()) || !Number.isFinite(Number(b.days))) ? null
+    : Math.max(0, Math.round(Number(b.days)));
   const held = reminder && days != null
     ? (days === 1 ? ' It has been with you for a day.' : ` It has been with you for ${days} days.`)
     : '';
@@ -32259,7 +32273,7 @@ app.post('/api/agents/:k/run', auth, admin, async (req, res) => {
 });
 /* JAMBO'S PIECES — the house's replay (GET /api/agents/pieces?days=30). */
 app.get('/api/agents/pieces', auth, (req, res) => {
-  const days = Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, Math.floor(Number(req.query.days) || 30)));
+  const days = Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, Math.floor(srvDaysParam(req.query.days, 30))));
   const from = new Date(Date.now() - days * 86400000).toISOString();
   const rows = db.prepare('SELECT * FROM agent_pieces WHERE prepared_at>=? OR decided_at>=? ORDER BY prepared_at DESC LIMIT ?').all(from, from, AGENT_PIECES_MAX + 1);
   const cut = rows.length > AGENT_PIECES_MAX;
@@ -32344,8 +32358,15 @@ app.post('/api/agents/prepared', auth, editor, (req, res) => {
    ledger (agent, contract, ref) is skipped, and nothing at or after an agent's
    first live piece is rebuilt. Undo removes every rebuilt piece. */
 const AGENT_REBUILD_DAYS = 60;
+/* A DAY COUNT FROM A REQUEST, READ ONCE (Security round 2, Rule 4 — zero is not missing): blank, null or never given
+   is the caller's default; a number is itself, 0 included (the caller clamps); anything else is the default. */
+function srvDaysParam(v, d) {
+  if (v == null || (typeof v === 'string' && !v.trim())) return d;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : d;
+}
 function agentRebuild(days, write) {
-  const from = new Date(Date.now() - Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, days || AGENT_REBUILD_DAYS)) * 86400000).toISOString();
+  const from = new Date(Date.now() - Math.max(1, Math.min(AGENT_PIECES_DAYS_MAX, srvDaysParam(days, AGENT_REBUILD_DAYS))) * 86400000).toISOString();
   const firstLive = {};
   for (const r of db.prepare('SELECT agent, MIN(prepared_at) AS t FROM agent_pieces WHERE rebuilt=0 GROUP BY agent').all()) firstLive[r.agent] = r.t;
   const out = {}, all = [];
@@ -32434,7 +32455,7 @@ function agentRebuild(days, write) {
 app.post('/api/agents/rebuild', auth, admin, (req, res) => {
   const b = req.body || {};
   if (b.undo) { const r = db.prepare('DELETE FROM agent_pieces WHERE rebuilt=1').run(); return res.json({ ok: true, removed: r.changes }); }
-  res.json({ ok: true, ...agentRebuild(Number(b.days) || AGENT_REBUILD_DAYS, !b.dry) });
+  res.json({ ok: true, ...agentRebuild(srvDaysParam(b.days, AGENT_REBUILD_DAYS), !b.dry) });
 });
 /* THE COMPANY'S POINT VALUES — an admin's, per agent, validated whole.
    Body {agent, mins, used, changed, thrown, cap} sets one agent; {agent,
@@ -33196,7 +33217,10 @@ function watchClean(b, user) {
   if (!WATCH_KINDS.includes(kind)) return { error: 'A watch is one of: ' + WATCH_KINDS.join(', ') + '.' };
   const cid = watchContractOk(user, o.contractId);
   if (cid === null) return { error: 'Not found', status: 404 };
-  const days = (v, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= WATCH_DAYS_MAX ? n : d; };
+  /* 0 days is a window of 0 (the day itself); blank, null or never given is the default (Rule 4: Number('') and
+     Number(null) are 0, so a blank obligation window was 0 and a 0-day renewal window became 60) */
+  const days = (v, d) => { if (v == null || (typeof v === 'string' && !v.trim())) return d;
+    const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= WATCH_DAYS_MAX ? n : d; };
   if (kind === 'reply') {
     if (!cid) return { error: 'Say which contract to watch for their reply.' };
     return { kind, cid, params: {} };
@@ -33217,7 +33241,7 @@ function watchClean(b, user) {
     const top = db.prepare('SELECT MAX(seq) AS m FROM contracts').get();
     return { kind, cid: '', params: { askId: ask.id, ...wh.when, upto: Number((top && top.m) || 0), found: [], unread: [], dropped: 0 } };
   }
-  if (kind === 'renewal') return { kind, cid, params: { days: days(p.days, 60) || 60 } };
+  if (kind === 'renewal') return { kind, cid, params: { days: days(p.days, 60) } };
   if (kind === 'obligation') return { kind, cid, params: { days: days(p.days, 7) } };
   const on = myDay(p.on);
   if (!on) return { error: 'A reminder needs a day (yyyy-mm-dd).' };
@@ -33526,7 +33550,7 @@ function runWatches(opts) {
       }
     } else if (w.kind === 'renewal' || w.kind === 'obligation') {
       const B = readBook();
-      const n = Number(p.days) || 0;
+      const n = srvDaysParam(p.days, w.kind === 'renewal' ? 60 : 7);   /* the window as watchClean stored it; an old row without one, the default */
       for (const r of B.cs) {
         if (hit) break;
         if (w.contract_id ? r.id !== w.contract_id : !inScope(scope, r.folder)) continue;

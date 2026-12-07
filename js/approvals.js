@@ -45,6 +45,15 @@ function approvalValueView(c){
 function _apHiddenValueRule(rule, c){
   const st=c._ruleState; return (st && Array.isArray(st.rules)) ? st.rules.includes(String(rule.id)) : true;
 }
+/* AN APPROVAL RULE'S THRESHOLD, READ ONCE (Security round 2, Rule 4 — zero is not missing): 0 is a threshold of 0;
+   blank (''/null), never given or not a number is UNKNOWN (null) — and an unknown threshold ENGAGES the rule, as an
+   unknown currency does. Twin: srvRuleThresholdOf (server). The rule editor asks it before it saves. */
+function ruleThresholdOf(cond){
+  const v=cond?cond.value:undefined;
+  if(v==null||(typeof v==='string'&&!v.trim())) return null;
+  const n=Number(v);
+  return Number.isFinite(n)?n:null;
+}
 function ruleMatches(rule, c){
   const cond=rule.cond||{};
   switch(cond.type){
@@ -57,7 +66,11 @@ function ruleMatches(rule, c){
       const cv=approvalValueView(c);
       const h=(typeof fxHome==='function')?fxHome(cv):{v:Number(cv.value||0),missing:false};
       if(h.missing) return true;
-      const v=h.v; return cond.op==='>='? v>=Number(cond.value) : v<=Number(cond.value); }
+      /* the threshold as ruleThresholdOf reads it, written out here (Rule 4): blank, missing or not a number ENGAGES */
+      const tv=cond.value;
+      if(tv==null||(typeof tv==='string'&&!tv.trim())||!Number.isFinite(Number(tv))) return true;
+      const lim=Number(tv);
+      const v=h.v; return cond.op==='>='? v>=lim : v<=lim; }
     case 'folder': return c.folder===cond.value;
     /* THE TYPE THE RECORD HOLDS (the owner's list, 27 Sep 2026): cKind reads
        "External Document" on every upload, so a rule set up by type never
@@ -2627,7 +2640,7 @@ function wireApprovalPanel(c){
    "have they seen it" — it reads shares.first_opened_at, which is stamped once
    on the first real open and never re-counted. */
 
-Object.assign(window,{approvalPrivateNobody,AP_YES_NOTE_MAX,approvalYesNote,AP_UNDO_MS,approvalUndoable,approvalUndo,approvalRulesCleared,approvalDecidableNow,approvalRefuseWhy,approvalDecideAsk,signStepOf,signSteps,signStepIndex,signStepDone,signStepOpen,signRowOpen,signStepNow,signOpenRows,overseerCfg,OVERSEER_STEP_ID,approvalStamp,approvalDrift,resubmitApproval,approvalRules,saveApprovalRules,contractForeignLaw,contractHasDeviation,approvalValueView,ruleMatches,approverLabelOf,approverForOf,userCanApprove,buildApprovalChain,approvalState,approveContract,rejectApprovalStep,signerPlan,signingRouteOpen,signingRouteMissing,signingLocked,signingRestart,openSigningLockedNotice,nextSigner,allSigned,internalAllSigned,signersRemaining,signerLinkState,signerNotices,signerNoticeState,distributionRecipients,executionParties,bothPartiesSigned,openSignerPlanEditor,saveSignerPlan,signerRouteWindow,signerPlanWhy,signerPlanRefusal,signerIsCompany,signerHasEmail,approvalPanelHtml,approvalChainHtml,APPROVAL_CLEAR_SAYS,approvalClearRows,approvalClearHtml,signerRouteHtml,wireApprovalPanel,
+Object.assign(window,{approvalPrivateNobody,AP_YES_NOTE_MAX,approvalYesNote,AP_UNDO_MS,approvalUndoable,approvalUndo,approvalRulesCleared,approvalDecidableNow,approvalRefuseWhy,approvalDecideAsk,signStepOf,signSteps,signStepIndex,signStepDone,signStepOpen,signRowOpen,signStepNow,signOpenRows,overseerCfg,OVERSEER_STEP_ID,approvalStamp,approvalDrift,resubmitApproval,approvalRules,saveApprovalRules,contractForeignLaw,contractHasDeviation,approvalValueView,ruleThresholdOf,ruleMatches,approverLabelOf,approverForOf,userCanApprove,buildApprovalChain,approvalState,approveContract,rejectApprovalStep,signerPlan,signingRouteOpen,signingRouteMissing,signingLocked,signingRestart,openSigningLockedNotice,nextSigner,allSigned,internalAllSigned,signersRemaining,signerLinkState,signerNotices,signerNoticeState,distributionRecipients,executionParties,bothPartiesSigned,openSignerPlanEditor,saveSignerPlan,signerRouteWindow,signerPlanWhy,signerPlanRefusal,signerIsCompany,signerHasEmail,approvalPanelHtml,approvalChainHtml,APPROVAL_CLEAR_SAYS,approvalClearRows,approvalClearHtml,signerRouteHtml,wireApprovalPanel,
   signApprovalLegacyOn,signApprovalNeeds,signApprovalStateOf,saStepName,saMoney,saDriftWords,SA_CHAIN_STATUS,saChainStep,
   signApprovalDecidable,signApprovalWaitsOn,SA_PAPER_KEYS,signApprovalPaperHolds,signApprovalRequestable,signApprovalRound,
   saFmtDay,saWhen,saShowsLine,signApprovalNotify,saNoticeOf,saDeliveryWords,signApprovalRequest,signApprovalDecide,

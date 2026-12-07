@@ -42519,3 +42519,27 @@ IS A FACT, NOT A FAILURE") and f388 7h pin the 200. The uptime alert (the rule's
 - BUILT: `API_OPEN` (26 entries, each with `why`; `onlyIf` for pulse) and `apiDenyByDefault`, mounted on /api FIRST (before `cnFrontDoor`): any /api request not matching an open route needs a live, unexpired session or gets 401 — every method on every path Express serves (`apiServedPath` asks Express's own table, so a route added any way counts), HEAD and OPTIONS too. An address nothing serves keeps its plain JSON 404 signed out, because f1397 #9 pins it: making that 401 too waits for the owner (it would mean changing that test). `API_ROUTE_BOOK` (filled by the verb wrapper with each route's handlers before wrapping) and `apiRouteBookCheck()` (after the last route, before the 404 page): the server REFUSES TO START if an /api route is neither open nor has `auth` in its chain, or the open list names a route that does not exist. `app.locals.hatiApiOpen` lets the test read the list (never sent).
 - PROVED, NOT CHANGED (E3): a Viewer gets 403 on every editor/admin/template-manager route; an Editor 403 on every admin route; a member outside a stream gets, on all 36 contract routes, exactly the reply a missing contract gets (four routes read the request's shape first and answer the same 400 for any id; well-formed they answer 404), and no GET reply names the hidden stream; no planted secret (AI key, mail key, Mailroom key and fingerprint, webhook secret, push private key, password hashes and salts, two-step secrets and recovery hashes, session tokens, reset-token hashes) is in any GET reply of any role, the workspace ZIP unpacked. Explored by hand: a Viewer's 2xx on auth-only writes are all their own (two-step setup, presence, prefs, push unsubscribe, sign-meta).
 - LEFT, FOR THE OWNER: GET /api/advice/rates still names the workspace to anyone (test/f6-advice-queue pins it), while /api/status hides it before sign-in ("Hide it", 2 Dec 2026) — the two rulings disagree. E3's "row-level security": SQLite has none; one database file per company stands, walls stay in code (`folderScopeFor`) and are now walked on every route.
+
+## SECURITY ROUND 2 — Rule 4: zero is not missing (7 Dec 2026)
+The checklist's Rule 4: 0, a blank and a value never given are three different answers; numbers are never checked
+with `if (!x)`; defaults use `??` or an explicit check. Inventory (exact): `grep -nE '(value|notice|Notice|signCap|sign_cap|Days|days)[A-Za-z_.)\]]*\)? *\|\| *0\b'`
+over server/server.js (19) and js/ (63), plus `if (!x)` on those names (3, all safe: a string box, a filter chip,
+an unset fact). Fixed where 0, blank and missing gave different or wrong answers:
+- Approval value rules: `srvRuleMatches`/`ruleMatches` read `Number(cond.value)` — blank '' was 0 (a "≤" rule let a
+  78,000,000 deal through, a "≥" rule asked on every deal), missing was NaN (never asked). Now blank, null, missing or
+  not a number ENGAGES (the code's own "unknown engages" rule); 0 is 0. Written out inside both matchers (tests slice
+  them alone); `ruleThresholdOf` (js/approvals.js, published) is the editor's reading; the editor refuses a blank
+  amount (`set_rule_amount_owed`), `condLabel` shows "…" for it.
+- Review gate value line: `rvGateCfg`, `srvReviewValueMet`, `reviewGateCfg`, `saveReviewGateCfg`, `reviewValueMet` —
+  blank/missing/word = default 0, never NaN (`reviewThresholdOf`, published).
+- Playbook number limits: a blank box was stored as 0; now null while typing and refused on save (`set_t_range_owed`).
+- Watches (`watchClean`): renewal `days(p.days,60) || 60` made 0 into 60; obligation blank/null into 0. Now 0 is 0,
+  blank/missing the default; the sweep reads a stored window with `srvDaysParam`.
+- Review reminder mail (POST …/review-request): `Number(null)`/`Number('')` were 0 → "with you for 0 days".
+- Renewal adviser signals (`renewalSignalsOf`): `noticePeriodDays: notice > 0 ? notice : null`.
+- `srvDaysParam(v, d)`: agent pieces `?days`, POST /api/agents/rebuild `days`.
+Already right, proved: the signing cap (`signCapOfRow`/`signCapOf`, PATCH /api/users/:id): 0 a limit, ''/null undecided.
+Left for the owner (a data-model ruling): `c.value` 0 and `metadata.noticePeriodDays` 0 are the record's "not given"
+— every creator writes value:0, the metadata reader is told "0 if none is stated" — so `srvValueOwed` and the notice
+readers cannot tell a real 0 apart. The way to say "no money" is valueType 'none'. The remaining `Number(x) || 0`
+hits are arithmetic (sums, fxHome input, display, sort): 0, blank and missing all add nothing there.

@@ -1614,3 +1614,11 @@ audit-tests/rule7-backup-restore.test.js (red at the parent 10 of 12; the two gr
 - Neighbours run with it: f904, f148, f1177, f133, f134, f132, f234, f1332, f802, f1105, f255, f388, f1301, f1316, f205.
 ## SECURITY ROUND 2 — Rule 2 and E3 (7 Dec 2026)
 - audit-tests/rule2-e3-walls.test.js (red at the parent 8 of 16): reads the REAL route table (server loaded with Express watched) and the server's open list; the open list ≤ 26 (`OPEN_MAX`, only shrinks), each entry a real route with a reason; every /api route has `auth` or is open; every closed route 401 with no cookie, a forged cookie, an expired session; every method on a served path 401 signed out (an unserved one keeps f1397 #9's JSON 404); odd spellings refused; open routes still work; an unguarded route planted at run time 401, planted before start-up stops the server naming it; Viewer 403 on every editor/admin/template-manager route; Editor 403 on every admin route; outside a stream: every contract route answers as for a missing contract and changes nothing, no GET names the stream; no planted secret in any GET reply of Viewer, Editor or Admin, nor in the open routes' replies.
+
+## SECURITY ROUND 2 — Rule 4: zero is not missing (7 Dec 2026)
+- audit-tests/rule4-zero-blank-missing.test.js: 4.1 signing cap both hosts; 4.2 approval threshold 0/''/null/missing/word
+  both hosts; 4.3 review line both hosts; 4.11 `srvDaysParam`; 4.4 value owed (0 = not given, valueType none);
+  4.5 PATCH signCap 0/''/absent/word; 4.6 `_ruleState.rules` on a real server; 4.7 `_ruleState.review`; 4.8 watch
+  windows; 4.9 the reminder mail; 4.10 the renewal adviser's notice. Red at the parent: 7 of 11.
+- Neighbours run with it: f1192, f1289 (approval rule masked reader, review gate value ×2, renewal post), f154–f161,
+  f185, f186, f195, f196, f219, f275, f860, f891, f1188, f1335, f1341, f193, f467, f691, f725–f727, f904, f48.

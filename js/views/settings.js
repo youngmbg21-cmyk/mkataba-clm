@@ -11077,7 +11077,7 @@ function openPlaybookEditor(key, opts={}){
     pl.querySelectorAll('[data-pb-rmpos]').forEach(el=>el.addEventListener('click',()=>{ e.positions.splice(+el.dataset.pbRmpos,1); paint(); }));
     rl.querySelectorAll('[data-pb-rlabel]').forEach(el=>el.addEventListener('input',()=>{ e.ranges[+el.dataset.pbRlabel].label=el.value; }));
     rl.querySelectorAll('[data-pb-rop]').forEach(el=>el.addEventListener('change',()=>{ e.ranges[+el.dataset.pbRop].op=el.value; }));
-    rl.querySelectorAll('[data-pb-rval]').forEach(el=>el.addEventListener('input',()=>{ e.ranges[+el.dataset.pbRval].value=Number(el.value)||0; }));
+    rl.querySelectorAll('[data-pb-rval]').forEach(el=>el.addEventListener('input',()=>{ const v=String(el.value).trim(); e.ranges[+el.dataset.pbRval].value=v===''?null:Number(v); }));
     rl.querySelectorAll('[data-pb-resc]').forEach(el=>el.addEventListener('change',()=>{ e.ranges[+el.dataset.pbResc].escalate=el.checked; }));
     rl.querySelectorAll('[data-pb-rmrng]').forEach(el=>el.addEventListener('click',()=>{ e.ranges.splice(+el.dataset.pbRmrng,1); paint(); }));
   };
@@ -11104,6 +11104,9 @@ function openPlaybookEditor(key, opts={}){
     if(!e.label){ toast(i18t('set_t_give_name'),'err'); pbGo(1); return; }
     e.positions=e.positions.filter(p=>p.category&&p.category.trim());
     e.ranges=e.ranges.filter(r=>r.label&&r.label.trim());
+    /* A NUMERIC LIMIT IS A NUMBER, 0 ALLOWED (Rule 4): a blank box was saved as a limit of 0 */
+    const rNo=e.ranges.findIndex(r=>r.value==null||r.value===''||!Number.isFinite(Number(r.value)));
+    if(rNo>=0){ toast(i18t('set_t_range_owed',{ label:e.ranges[rNo].label.trim() }),'err'); pbGo(3); return; }
     // help the review engine enforce the common numeric limits
     e.ranges.forEach(r=>{ if(/pay/i.test(r.label)) r.key='paymentDays'; else if(/liab/i.test(r.label)) r.key='liabilityMonths'; else if(!r.key) r.key=r.label.toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,24)||'limit'; });
     if(!isBase) e.extends='_default';
@@ -11133,7 +11136,7 @@ function openClauseEditor(idx){
 const AR_CONDS=()=>[['value',i18t('set_cond_value',{cur:jxCurrency()})],['folder',i18t('set_cond_folder')],['kind',i18t('set_cond_kind')],['foreignLaw',i18t('set_cond_foreign')],['deviation',i18t('set_cond_deviation')]];
 function condLabel(cond){
   switch(cond.type){
-    case 'value': return i18t('set_cond_value_is',{op:({ '>=':'≥', '<=':'≤' })[cond.op||'>=']||cond.op,amount:fmtMoneyShort(cond.value)});
+    case 'value': return i18t('set_cond_value_is',{op:({ '>=':'≥', '<=':'≤' })[cond.op||'>=']||cond.op,amount:cond.value==null||cond.value===''?'…':fmtMoneyShort(cond.value)});
     case 'folder': return i18t('set_cond_folder_is',{name:(FOLDERS[cond.value]||{}).name||cond.value});
     case 'kind': return i18t('set_cond_kind_is',{value:cond.value});
     case 'foreignLaw': return i18t('set_cond_foreign');
@@ -11248,7 +11251,8 @@ function openApprovalRuleEditor(idx){
   const arSays=()=>{
     const host=document.getElementById('ar-says'); if(!host) return;
     const t=document.getElementById('ar-cond').value, cv=document.getElementById('ar-cv');
-    const cond={ type:t, op:'>=', value: t==='value' ? Number((cv&&cv.value)||0) : (cv&&cv.value) };
+    /* a blank amount is blank, not 0 (Rule 4): ruleThresholdOf says null and the line waits for a number */
+    const cond={ type:t, op:'>=', value: t==='value' ? ruleThresholdOf({ value: cv&&cv.value }) : (cv&&cv.value) };
     const apSel=document.getElementById('ar-approver');
     const who=(apSel && apSel.selectedOptions[0]) ? apSel.selectedOptions[0].textContent.trim() : '';
     host.innerHTML=`${icon('info','w-4 h-4')}<span>${esc(i18t('ar_reads_k'))} <b>${esc(i18t('ar_reads_s',{ who, n:Math.max(1,Number(document.getElementById('ar-order').value||1)), cond:condLabel(cond) }))}</b></span>`;
@@ -11269,7 +11273,9 @@ function openApprovalRuleEditor(idx){
   document.getElementById('ar-cancel').addEventListener('click',closeModal);
   document.getElementById('ar-save').addEventListener('click',()=>{
     const t=document.getElementById('ar-cond').value; const cv=document.getElementById('ar-cv');
-    const cond={type:t}; if(t==='value'){ cond.op='>='; cond.value=Number(cv.value||0); } else if(t==='folder'||t==='kind'){ cond.value=cv.value.trim?cv.value.trim():cv.value; }
+    const cond={type:t}; if(t==='value'){ cond.op='>='; cond.value=ruleThresholdOf({ value: cv.value }); } else if(t==='folder'||t==='kind'){ cond.value=cv.value.trim?cv.value.trim():cv.value; }
+    /* AN AMOUNT IS OWED, 0 ALLOWED (Rule 4): a blank box was saved as 0 — a rule on every deal nobody wrote */
+    if(t==='value' && cond.value==null){ toast(i18t('set_rule_amount_owed'),'err'); if(typeof fieldFocus==='function') fieldFocus(cv); return; }
     const apRaw=document.getElementById('ar-approver').value;
     /* The refusal, rather than a silent widening. */
     if(apRaw==='orphan'){ toast(i18t('set_pick_approver'),'err'); return; }

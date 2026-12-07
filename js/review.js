@@ -938,6 +938,13 @@ function reviewReturn(c, o = {}){
    deviated from, or only above a value — and the default is OFF, because a gate
    nobody asked for that appears after an update is a product that broke. */
 const REVIEW_GATE_DEFAULT = { on: false, when: 'deviation', value: 0 };
+/* THE REVIEW GATE'S VALUE LINE, READ ONCE (Security round 2, Rule 4): a number that is not negative is the line, 0
+   included; blank, missing or not a number is the default 0, never NaN. Twin: srvReviewThresholdOf (server). */
+function reviewThresholdOf(v){
+  if (v == null || (typeof v === 'string' && !v.trim())) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
 function reviewGateCfg(){
   const st = _rvState();
   const s = (st && st.settings) || {};
@@ -946,7 +953,7 @@ function reviewGateCfg(){
   /* Whether somebody joining the workspace arrives CHECKED. Default true, and
      the default is what makes the per-person flag safe to ship: see
      reviewChecked below. */
-  return { on: !!g.on, when, value: Number(g.value || 0), newChecked: g.newChecked !== false };
+  return { on: !!g.on, when, value: reviewThresholdOf(g.value), newChecked: g.newChecked !== false };
 }
 function saveReviewGateCfg(g){
   const st = _rvState();
@@ -954,7 +961,7 @@ function saveReviewGateCfg(g){
   st.settings = st.settings || {};
   st.settings.reviewGate = { on: !!g.on,
     when: ['always', 'deviation', 'value'].includes(g.when) ? g.when : 'deviation',
-    value: Number(g.value || 0),
+    value: reviewThresholdOf(g.value),
     newChecked: g.newChecked === undefined ? reviewGateCfg().newChecked : !!g.newChecked };
   if (window.saveSettings) window.saveSettings();
   return st.settings.reviewGate;
@@ -1003,7 +1010,9 @@ function reviewValueMet(c, cfg){
   if (!cv || cv.valueType === 'none') return false;
   const h = (typeof fxHome === 'function') ? fxHome({ value: Number(cv.value) || 0, metadata: cv.metadata || {} }) : { v: Number(cv.value) || 0, missing: false };
   if (h.missing) return true;
-  return h.v >= Number((cfg && cfg.value) || 0);
+  /* the line as reviewThresholdOf reads it, written out here (Rule 4): 0 is 0; blank, missing or not a number 0, never NaN */
+  const tv = cfg ? cfg.value : undefined, n = (tv == null || (typeof tv === 'string' && !tv.trim())) ? 0 : Number(tv);
+  return h.v >= (Number.isFinite(n) && n >= 0 ? n : 0);
 }
 function reviewGateApplies(c, u){
   const cfg = reviewGateCfg();
@@ -2261,7 +2270,7 @@ Object.assign(window, {
   reviewAsk, reviewCancel, reviewMark, reviewReturn,
   reviewNoteDelivery, reviewDeliveryState, reviewDaysWaiting, reviewRemind,
   reviewCardCancelHtml, reviewCancelCost, reviewWantsAttention,
-  reviewGateCfg, saveReviewGateCfg, reviewGateApplies, reviewGate, reviewGateMessage, reviewGateAskAction,
+  reviewThresholdOf, reviewGateCfg, saveReviewGateCfg, reviewGateApplies, reviewGate, reviewGateMessage, reviewGateAskAction,
   reviewChecked, reviewStandingReviewerFor, reviewUncheckedPeople,
   reviewState, reviewProgress, reviewInboxFor, reviewWhen,
   reviewSeatShowsReview, reviewChipHtml, reviewVerbsHtml, reviewBannerHtml,
