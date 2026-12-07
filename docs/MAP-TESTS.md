@@ -1612,3 +1612,12 @@ audit-tests/rule7-backup-restore.test.js (red at the parent 10 of 12; the two gr
   9.8 the inventory read off the source; 9.9 Swedish whole, reference kept; 11.1/11.2 chase preview 409; 11.3 400 · 401 ·
   403 · 404; 11.4 the 200-ok:false list only shrinks (two wait for the owner).
 - Neighbours run with it: f904, f148, f1177, f133, f134, f132, f234, f1332, f802, f1105, f255, f388, f1301, f1316, f205.
+## SECURITY ROUND 2 — Rules 14 and 15 (7 Dec 2026)
+- audit-tests/rule14-15-queue-load.test.js — 14.1 ten ~2.3 MB files answered < 1 s, then all filed; 14.2 saved sealed in the
+  queue, the job says what it filed; 14.3 ATTACK part-way failure: nothing half-filed, retried, failed list, Try again files
+  once, Viewer/editor/signed-out walled; 14.4 Try again on a missing id 404; 14.5 a non-JSON body 400 + kept as failed;
+  14.6 a failing webhook tried, then failed (fails = 1); 14.7 ATTACK restart: queued and half-run mail filed once;
+  15.1 LOAD six big emails + three exports, sign-in ≤ 750 ms every probe (probed from a child process); 15.2 export whole;
+  15.3 ATTACK export and job list admins' only.
+- Neighbours run with it: audit-tests/*.test.js (security-audit, independent-check-r12-r13 unedited), f323, f393, f221,
+  f859, f1329, f1331, f1325, f194, f695, f704, f1287, f1289, f909, regression, f561, f564, f400, f659, f937, f964, f965, f148.

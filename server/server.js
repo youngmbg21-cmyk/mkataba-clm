@@ -122,26 +122,9 @@ const fs = require('fs');
 const zlib = require('zlib');
 const { DatabaseSync } = require('node:sqlite');
 
-// E8-T4: minimal ZIP writer (deflate) using only built-ins — no new deps.
-const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
-function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
-function makeZip(files) { // files: [{name, data:Buffer}]
-  const chunks = [], central = []; let offset = 0;
-  const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16LE(n >>> 0); return b; };
-  const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
-  for (const f of files) {
-    const name = Buffer.from(f.name, 'utf8');
-    const comp = zlib.deflateRawSync(f.data);
-    const crc = crc32(f.data);
-    const local = Buffer.concat([u32(0x04034b50), u16(20), u16(0), u16(8), u16(0), u16(0), u32(crc), u32(comp.length), u32(f.data.length), u16(name.length), u16(0), name, comp]);
-    chunks.push(local);
-    central.push(Buffer.concat([u32(0x02014b50), u16(20), u16(20), u16(0), u16(8), u16(0), u16(0), u32(crc), u32(comp.length), u32(f.data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), name]));
-    offset += local.length;
-  }
-  const cd = Buffer.concat(central);
-  const end = Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cd.length), u32(offset), u16(0)]);
-  return Buffer.concat([...chunks, cd, end]);
-}
+// E8-T4: minimal ZIP writer (deflate) using only built-ins — no new deps. It lives in server/heavy.js now (Rule 15,
+// security round 2): the export builds its ZIP on the worker thread there, off the request line.
+const HEAVYWORK = require('./heavy.js');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.HATI_DATA || path.join(__dirname, 'data');
@@ -209,28 +192,14 @@ const SECRET_KEYS = (() => {
   const older = [prev, env ? fileRaw : ''].filter(Boolean).map(secretKeyFrom);
   return { current: secretKeyFrom(env || fileRaw), older, source: env ? 'env' : 'file' };
 })();
-/* iv(12) | tag(16) | ciphertext, under the current key, bound to `ctx` */
-function secretSealBytes(buf, ctx) {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv('aes-256-gcm', SECRET_KEYS.current, iv);
-  c.setAAD(Buffer.from(String(ctx), 'utf8'));
-  const ct = Buffer.concat([c.update(buf), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), ct]);
-}
+/* iv(12) | tag(16) | ciphertext, under the current key, bound to `ctx` — ONE format, written once in server/heavy.js,
+   because the heavy-work thread seals the Mailroom's documents too (Rule 15) */
+const secretSealBytes = (buf, ctx) => HEAVYWORK.sealWith(SECRET_KEYS.current, buf, ctx);
 /* → { buf, old } (old: opened only by an older key, so it is sealed again on start), or null when it does not open */
-function secretOpenBytes(packed, ctx) {
-  if (!Buffer.isBuffer(packed) || packed.length < 28) return null;
-  const iv = packed.subarray(0, 12), tag = packed.subarray(12, 28), ct = packed.subarray(28);
-  const keys = [SECRET_KEYS.current, ...SECRET_KEYS.older];
-  for (let i = 0; i < keys.length; i++) {
-    try {
-      const d = crypto.createDecipheriv('aes-256-gcm', keys[i], iv);
-      d.setAAD(Buffer.from(String(ctx), 'utf8')); d.setAuthTag(tag);
-      return { buf: Buffer.concat([d.update(ct), d.final()]), old: i > 0 };
-    } catch (_) { /* not this key: the next, else refused */ }
-  }
-  return null;
-}
+const secretOpenBytes = (packed, ctx) => HEAVYWORK.openWith([SECRET_KEYS.current, ...SECRET_KEYS.older], packed, ctx);
+/* the heavy-work thread is given the same keys, so what it seals opens here and what is sealed here opens there */
+HEAVYWORK.heavySetup({ keys: [SECRET_KEYS.current, ...SECRET_KEYS.older], fileMagic: SECRET_FILE_MAGIC.toString('latin1'),
+  dbPath: path.join(DATA_DIR, 'hati.db') });
 /* said once per place a sitting, never with the value */
 const _secretSaid = new Set();
 function secretRefused(ctx, why) {
@@ -270,7 +239,8 @@ const FILE_CTX = id => 'files.data:' + id;
 const INTAKE_FILE_CTX = id => 'intake_files.data:' + id;
 const fileDataSeal = (id, dataUrl) => fileSealBytes(Buffer.from(String(dataUrl), 'utf8'), FILE_CTX(id));
 const fileDataOpen = row => { if (!row) return null; const r = fileOpenBytes(row.data, FILE_CTX(row.id)); return r ? r.buf.toString('utf8') : null; };
-/* THE ONE WRITER of a stored file */
+/* THE ONE WRITER of a stored file on the request line. The Mailroom's documents are sealed the same way (FILE_CTX, the
+   one format in server/heavy.js) and written on the heavy-work thread (mailroomWrite, Rule 15). */
 const fileInsert = (id, name, mime, dataUrl, at) => db.prepare('INSERT INTO files (id,name,mime,data,created_at) VALUES (?,?,?,?,?)')
   .run(id, name, mime, fileDataSeal(id, dataUrl), at);
 /* the settings rows that are secrets (getSetting/setSetting seal and open them) */
@@ -320,6 +290,18 @@ db.exec(`
   -- EVERY REFUSED MAILROOM POST IS WRITTEN DOWN (Rule 12): when, why (wrong key, bad signature, old time stamp…)
   -- and the caller's address. Never the key or the body. Kept 90 days.
   CREATE TABLE IF NOT EXISTS mailroom_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, why TEXT NOT NULL, ip TEXT);
+  -- THE STORED JOB QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026): work that arrives (an email at the Mailroom)
+  -- or leaves (a webhook delivery) is SAVED here first and done from here, so a failure part-way or a restart loses
+  -- nothing. queued → running → done, or back to queued with a later next_at (a retry), or failed once its tries are
+  -- spent (the admin's list, GET /api/jobs). about: plain words for the list. error: a fixed sentence and a reference,
+  -- never a library's words. What a job carries (an email, kept sealed as files are) is in job_payloads, beside the row,
+  -- so a job's row changes without rewriting thirty megabytes; dropped once the job is done.
+  CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0, max_tries INTEGER NOT NULL DEFAULT 1, next_at TEXT NOT NULL,
+    about TEXT, lane TEXT, result TEXT, error TEXT, retried_by TEXT, retried_at TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS jobs_wait ON jobs (status, next_at);
+  CREATE TABLE IF NOT EXISTS job_payloads (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
   -- WHO A DUTY'S REMINDER WENT TO, AND WHEN (owner, 21 Nov 2026: "Build the records"): the Obligations side panel's
   -- timeline says "Amina reminded by email · 10 Nov". One row per reminder actually sent; read only through
   -- GET /api/contracts/:id/ob-reminders (folder-scoped). A name, never an address.
@@ -550,7 +532,11 @@ txn0(() => {
       json_object('record', json_object('before', CASE WHEN json_valid(old.json) THEN json(old.json) ELSE old.json END, 'after', NULL)));
   END`);
 });
-function txn0(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
+/* BEGIN IMMEDIATE (security round 2, Rule 15): the heavy-work thread (server/heavy.js) writes to this database through
+   its own connection, so a transaction that read first and wrote after could find the file changed under it and fail
+   at once (SQLite's BUSY_SNAPSHOT, which no busy wait helps). Taking the write lock at the start makes it wait its
+   turn instead, as one connection always did. */
+function txn0(fn) { db.exec('BEGIN IMMEDIATE'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
 /* WHO IS WRITING: the request being answered (histCtx, set for every request once its body is read), read at the
    moment of the write — the signed-in person, else a link's party, else the route alone; no request = HaTi itself
    (the overnight run, a timer), naming the agent when one is running. */
@@ -945,7 +931,8 @@ function backfillFts() {
     txn(() => { for (const r of db.prepare('SELECT json FROM contracts').all()) { try { syncFts(JSON.parse(r.json)); } catch (_) {} } });
   } catch (_) {}
 }
-function txn(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
+/* BEGIN IMMEDIATE: see txn0 — two connections write to this database now */
+function txn(fn) { db.exec('BEGIN IMMEDIATE'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
 /* H-2: retry a write a few times if SQLite reports the file busy/locked. The
    busy_timeout PRAGMA already handles most contention inside a single statement;
    this covers the case where a whole operation needs re-running. Used on the
@@ -14886,6 +14873,7 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
 const WEBHOOK_EVENTS = ['contract.signed', 'round.received', 'obligation.due', 'intake.requested'];
 const WEBHOOK_TIMEOUT_MS = 4000;
 const WEBHOOK_FAIL_OFF = 20;      // stop trying an endpoint that never answers
+const WEBHOOK_TRIES = 4;          // one delivery: tried this many times from the queue before it is listed as failed (Rule 14)
 const WEBHOOK_MAX = 20;           // a ceiling on how much pending work one event can start
 /* A literal IP that must never be reached from this server. Checked against
    the RESOLVED address, not the hostname, which is what makes it a real
@@ -15012,36 +15000,60 @@ async function webhookFire(kind, factsFn) {
   if (!rows.length) return;
   let facts; try { facts = factsFn(); } catch (_) { return; }
   if (!facts) return;
-  const bump = (id, ok, status) => {
+  /* EACH DELIVERY IS A STORED JOB (security round 2, Rule 14, 7 Dec 2026): saved first, then sent from the queue and
+     tried again when the address does not answer (WEBHOOK_TRIES, with growing waits) — it was one try, and a moment's
+     outage lost the event for good. Its own lane per address, so one dead endpoint never holds another's events. The
+     same delivery id rides every try, so a receiver can drop a repeat. */
+  for (const row of rows) {
+    let host = ''; try { host = new URL(row.url).host; } catch (_) { host = ''; }
+    jobAdd('webhook', { payload: Buffer.from(JSON.stringify({ hookId: row.id, kind, facts, delivery: 'dl_' + rid(8) }), 'utf8'),
+      about: `Event ${kind} to ${host || 'an address'}`, tries: WEBHOOK_TRIES, lane: 'webhook:' + row.id });
+  }
+  jobsPump();
+}
+/* ONE TRY OF ONE DELIVERY, run from the queue. A refusal no retry can change (the address refused, no secret) fails at
+   once; a delivery that did not land throws, and the queue tries again until its tries are spent. */
+async function webhookDeliver(job) {
+  const pl = db.prepare('SELECT payload FROM job_payloads WHERE id=?').get(job.id);
+  let p = {}; try { p = JSON.parse(Buffer.from(pl.payload).toString('utf8')) || {}; } catch (_) { throw jobRefusal('The delivery could not be read.'); }
+  const row = db.prepare('SELECT * FROM webhooks WHERE id=?').get(String(p.hookId || ''));
+  if (!row) return { gone: true };       // the address was removed since: nothing to send
+  if (!row.active) return { off: true }; // switched off since
+  const final = job.tries >= job.max_tries;
+  const bump = (id, ok, status, last) => {
     /* ATOMIC, and the cutoff applies on EVERY failing path — computing
        fails+1 in JS from a row read at the top lets concurrent fires clobber
        each other, and the refused-address branch used to skip the cutoff
-       entirely, so a permanently unreachable endpoint was retried for ever. */
+       entirely, so a permanently unreachable endpoint was retried for ever.
+       A try that will be tried again is said (last_status) but counts once,
+       when the delivery is given up — one lost event, one count. */
     if (ok) db.prepare('UPDATE webhooks SET last_at=?, last_ok=1, last_status=?, fails=0 WHERE id=?').run(now(), status, id);
+    else if (!last) db.prepare('UPDATE webhooks SET last_at=?, last_ok=0, last_status=? WHERE id=?').run(now(), status, id);
     else db.prepare(`UPDATE webhooks SET last_at=?, last_ok=0, last_status=?, fails=fails+1,
       active=CASE WHEN fails+1 >= ${WEBHOOK_FAIL_OFF} THEN 0 ELSE active END WHERE id=?`).run(now(), status, id);
   };
-  for (const row of rows) {
-    if (!webhookTargetOk(row.url)) { bump(row.id, false, 'address refused'); continue; }
-    /* the signing secret is sealed at rest (E11) and opened here, for this delivery only; one that does not open
-       (changed, moved, planted unsealed) signs nothing */
-    const r = { ...row, secret: secretOpen(row.secret, WEBHOOK_SECRET_CTX(row.id)) || '' };
-    // an empty key would sign with nothing and any observer could forge it
-    if (!r.secret) { bump(r.id, false, row.secret ? 'signing secret could not be opened' : 'no signing secret'); continue; }
-    const at = now(), delivery = 'dl_' + rid(8);
-    const body = JSON.stringify({ kind, at, delivery, workspace: (getSetting('org') || {}).name || '', data: facts });
-    /* Signed as timestamp.body, the shape GitHub and Stripe use: a receiver
-       can check freshness from the HEADER without parsing untrusted JSON
-       first, and a captured delivery cannot be replayed outside the window.
-       The delivery id lets a receiver drop a duplicate. */
-    const sig = crypto.createHmac('sha256', r.secret).update(at + '.' + body).digest('hex');
-    const out = await webhookPost(r.url, body, {
-      'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
-      'X-HaTi-Event': kind, 'X-HaTi-Timestamp': at, 'X-HaTi-Delivery': delivery,
-      'X-HaTi-Signature': 'sha256=' + sig,
-    });
-    bump(r.id, out.ok, out.status);
-  }
+  if (!webhookTargetOk(row.url)) { bump(row.id, false, 'address refused', true); throw jobRefusal('The address was refused.'); }
+  /* the signing secret is sealed at rest (E11) and opened here, for this delivery only; one that does not open
+     (changed, moved, planted unsealed) signs nothing */
+  const r = { ...row, secret: secretOpen(row.secret, WEBHOOK_SECRET_CTX(row.id)) || '' };
+  // an empty key would sign with nothing and any observer could forge it
+  if (!r.secret) { bump(r.id, false, row.secret ? 'signing secret could not be opened' : 'no signing secret', true); throw jobRefusal('There is no signing secret to sign it with.'); }
+  const kind = String(p.kind || ''), at = now(), delivery = String(p.delivery || ('dl_' + rid(8)));
+  const body = JSON.stringify({ kind, at, delivery, workspace: (getSetting('org') || {}).name || '', data: p.facts });
+  /* Signed as timestamp.body, the shape GitHub and Stripe use: a receiver
+     can check freshness from the HEADER without parsing untrusted JSON
+     first, and a captured delivery cannot be replayed outside the window.
+     The delivery id lets a receiver drop a duplicate. Signed afresh on each
+     try, so a retry is inside the receiver's window too. */
+  const sig = crypto.createHmac('sha256', r.secret).update(at + '.' + body).digest('hex');
+  const out = await webhookPost(r.url, body, {
+    'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
+    'X-HaTi-Event': kind, 'X-HaTi-Timestamp': at, 'X-HaTi-Delivery': delivery,
+    'X-HaTi-Signature': 'sha256=' + sig,
+  });
+  bump(r.id, out.ok, out.status, final);
+  if (!out.ok) { const e = new Error('webhook delivery not accepted: ' + out.status); e.say = 'The address did not accept it.'; throw e; }
+  return { status: out.status };
 }
 /* Fire-and-forget by design: a customer's dead endpoint must never slow, fail
    or roll back the act that triggered it. */
@@ -15817,6 +15829,175 @@ function srvIntakeCloseOn(prev, c, req) {
   return rows.length;
 }
 
+/* ═══ THE STORED JOB QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026) ═══════════════════════════════════════
+   Work that ARRIVES (an email at the Mailroom) or LEAVES (a webhook delivery) is saved in the jobs table first and
+   done from there, one job at a time per lane, so:
+     · the sender is answered at once — the email is safe on disk before anything heavy starts;
+     · a failure part-way is tried again later (JOB_RETRY_MS, then four times longer each time), never lost;
+     · a job whose tries are spent stops, and waits on the admin's list (GET /api/jobs) with a plain sentence and a
+       reference — never the library's words (Rule 9) — and Try again (POST /api/jobs/:id/retry);
+     · a server that stops with work waiting, or half-done, picks it up when it starts again (jobsBoot).
+   A job's own work keeps its writes all-or-nothing, so running it again never files twice. The heavy part of a job
+   runs on the heavy-work thread (server/heavy.js), off the request line (Rule 15). One server owns its queue: a job
+   found "running" at start was being run by this server when it stopped. */
+const JOB_RETRY_MS = (() => { const n = Number(process.env.HATI_JOB_RETRY_MS); return Number.isFinite(n) && n >= 50 ? Math.round(n) : 2000; })();
+const JOB_RETRY_CAP_MS = 30 * 60 * 1000;
+const JOB_KEEP_DAYS = 30;          // a finished job's row (never its payload, dropped when done) is kept this long
+const JOB_TICK_MS = 1000;
+const JOB_LIST_MAX = 200;
+const JOB_STATES = ['queued', 'running', 'done', 'failed'];
+const JOB_FAIL_SAY = 'It could not be finished, and HaTi has stopped trying.';
+/* how long before try n+1 (n tries so far) */
+const jobBackoff = n => Math.min(JOB_RETRY_CAP_MS, JOB_RETRY_MS * Math.pow(4, Math.max(0, n - 1)));
+/* the kinds of work, each with what it runs and (for the trail, Rule 8) the door it came in by */
+const JOB_KINDS = {
+  mailroom: { run: job => mailroomJobRun(job), via: { method: 'POST', path: '/api/mailroom', params: {} } },
+  webhook: { run: job => webhookDeliver(job), via: null },
+  export: { run: null, via: null },   // run while its admin waits (jobRunNow); recorded here so a failure is listed
+};
+/* a refusal that no retry can change (an email that is not JSON, an address refused): failed at once, said plainly */
+function jobRefusal(say) { const e = new Error(say); e.permanent = true; e.say = say; return e; }
+const jobRow = id => db.prepare('SELECT * FROM jobs WHERE id=?').get(String(id || ''));
+const jobPublic = r => ({ id: r.id, kind: r.kind, status: r.status, tries: r.tries, maxTries: r.max_tries, about: r.about || '',
+  error: r.error || '', at: r.created_at, updatedAt: r.updated_at, ...(r.status === 'queued' ? { nextAt: r.next_at } : {}),
+  ...(r.retried_at ? { retriedBy: r.retried_by || '', retriedAt: r.retried_at } : {}) });
+/* THE ONE WRITER of a new job */
+function jobAdd(kind, { id, payload = null, about = '', tries = 1, status = 'queued', lane = '' } = {}) {
+  const jid = id || ('jb_' + rid(8));
+  const at = now();
+  txn(() => {
+    db.prepare('INSERT INTO jobs (id, kind, status, tries, max_tries, next_at, about, lane, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(jid, kind, status, status === 'running' ? 1 : 0, Math.max(1, tries | 0), at, String(about || '').slice(0, 300), String(lane || kind), at, at);
+    if (payload) db.prepare('INSERT INTO job_payloads (id, payload) VALUES (?,?)').run(jid, payload);
+  });
+  return jid;
+}
+const jobAbout = (id, about) => db.prepare('UPDATE jobs SET about=? WHERE id=?').run(String(about || '').slice(0, 300), id);
+/* someone waiting for a job's end (the Mailroom's reply, an export's download) is told once it is done or failed */
+const _jobWaiters = new Map();
+function jobSettled(row) {
+  const ws = _jobWaiters.get(row.id); if (!ws) return;
+  _jobWaiters.delete(row.id); ws.forEach(f => f(row));
+}
+/* → the finished row, or null when `ms` passed first (the job carries on; nothing is cancelled) */
+function jobWait(id, ms) {
+  return new Promise(resolve => {
+    const r = jobRow(id);
+    if (r && (r.status === 'done' || r.status === 'failed')) { resolve(r); return; }
+    let timer = null;
+    const f = row => { if (timer) clearTimeout(timer); resolve(row); };
+    _jobWaiters.set(id, (_jobWaiters.get(id) || []).concat([f]));
+    if (ms != null) timer = setTimeout(() => {
+      const left = (_jobWaiters.get(id) || []).filter(x => x !== f);
+      if (left.length) _jobWaiters.set(id, left); else _jobWaiters.delete(id);
+      resolve(null);
+    }, ms);
+  });
+}
+/* one try of one job: claimed (so it runs once), run in its door's context, then done — or back in the queue with a
+   later time, or failed once its tries are spent */
+async function jobRunOne(id) {
+  const claim = db.prepare("UPDATE jobs SET status='running', tries=tries+1, updated_at=? WHERE id=? AND status='queued'").run(now(), id);
+  if (!claim.changes) return;
+  const job = jobRow(id);
+  const def = JOB_KINDS[job.kind];
+  try {
+    const result = await histCtx.run({ req: def.via }, () => def.run(job));
+    db.prepare("UPDATE jobs SET status='done', result=?, error=NULL, updated_at=? WHERE id=?")
+      .run(JSON.stringify(result == null ? null : result), now(), id);
+    /* what it carried goes once it is done — overwritten on disk, so on the heavy-work thread */
+    HEAVYWORK.heavyRun('jobDrop', { id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
+  } catch (e) {
+    const ref = srvFailLog(`a queued ${job.kind} job (${id}, try ${job.tries} of ${job.max_tries})`, e);
+    const last = !!(e && e.permanent) || job.tries >= job.max_tries;
+    const say = `${(e && e.say) || (last ? JOB_FAIL_SAY : 'It will be tried again.')} Reference ${ref}.`;
+    if (last) db.prepare("UPDATE jobs SET status='failed', error=?, updated_at=? WHERE id=?").run(say, now(), id);
+    else db.prepare("UPDATE jobs SET status='queued', error=?, next_at=?, updated_at=? WHERE id=?")
+      .run(say, new Date(Date.now() + jobBackoff(job.tries)).toISOString(), now(), id);
+  }
+  const row = jobRow(id);
+  if (row && (row.status === 'done' || row.status === 'failed')) jobSettled(row);
+}
+/* every lane with work due runs its oldest job; a lane runs one job at a time (the Mailroom's, so two copies of one
+   email are filed one after the other and the second finds the first; each webhook address its own) */
+const _jobLanes = new Set();
+function jobsPump() {
+  let rows = [];
+  try {
+    rows = db.prepare("SELECT id, kind, lane FROM jobs WHERE status='queued' AND next_at <= ? ORDER BY created_at, rowid LIMIT 500").all(now());
+  } catch (e) { srvFailLog('the job queue', e); return; }
+  for (const r of rows) {
+    const lane = r.lane || r.kind;
+    if (_jobLanes.has(lane) || !JOB_KINDS[r.kind] || !JOB_KINDS[r.kind].run) continue;
+    _jobLanes.add(lane);
+    jobRunOne(r.id).catch(e => srvFailLog('the job queue', e))
+      .finally(() => { _jobLanes.delete(lane); setImmediate(jobsPump); });
+  }
+}
+/* work a person waits for (the workspace export): recorded as a job while it runs, so a failure is on the list too;
+   tried again once if the heavy-work thread itself fell over */
+async function jobRunNow(kind, about, fn, tries = 2) {
+  const id = jobAdd(kind, { about, tries, status: 'running' });
+  for (let n = 1; ; n++) {
+    try {
+      const out = await fn();
+      db.prepare("UPDATE jobs SET status='done', tries=?, error=NULL, updated_at=? WHERE id=?").run(n, now(), id);
+      return out;
+    } catch (e) {
+      const ref = srvFailLog(`a ${kind} job (${id}, try ${n} of ${tries})`, e);
+      if (n >= tries) {
+        db.prepare("UPDATE jobs SET status='failed', tries=?, error=?, updated_at=? WHERE id=?").run(n, `${JOB_FAIL_SAY} Reference ${ref}.`, now(), id);
+        e.jobRef = ref; throw e;
+      }
+    }
+  }
+}
+/* AT START: a job this server was running when it stopped runs again (its writes are all-or-nothing, so nothing is
+   filed twice); an export nobody is waiting for any more is ended, said; finished rows past their time go */
+function jobsBoot() {
+  /* the heavy-work thread is made now, not by the first email: that email's reply would otherwise wait for it */
+  HEAVYWORK.heavyRun('ready', {}).catch(e => srvFailLog('starting the heavy-work thread', e));
+  try {
+    db.prepare("UPDATE jobs SET status='failed', error=?, updated_at=? WHERE kind='export' AND status IN ('queued','running')")
+      .run('The server restarted while this export was being made. Press Download again.', now());
+    const back = db.prepare("UPDATE jobs SET status='queued', next_at=?, updated_at=? WHERE status='running'").run(now(), now());
+    if (back.changes) console.warn(`[jobs] ${back.changes} job(s) the server was running when it stopped are queued again`);
+    /* what waited for a later try is tried now: a restart is the moment something that stopped it may have changed */
+    db.prepare("UPDATE jobs SET next_at=? WHERE status='queued' AND next_at > ?").run(now(), now());
+    db.prepare("DELETE FROM jobs WHERE status='done' AND updated_at < ? AND id NOT IN (SELECT id FROM job_payloads)").run(new Date(Date.now() - JOB_KEEP_DAYS * 864e5).toISOString());
+    /* a job finished just before the stop may still carry its payload: it goes now */
+    for (const r of db.prepare("SELECT p.id FROM job_payloads p JOIN jobs j ON j.id=p.id WHERE j.status='done'").all())
+      HEAVYWORK.heavyRun('jobDrop', { id: r.id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
+  } catch (e) { srvFailLog('the job queue at start', e); }
+  jobsPump();
+}
+setImmediate(jobsBoot);
+setInterval(jobsPump, JOB_TICK_MS).unref();
+/* THE LIST (admins): what failed, what waits — newest first, a cut said (`more`), never silent */
+app.get('/api/jobs', auth, admin, (req, res) => {
+  const want = JOB_STATES.includes(String(req.query.status || '')) ? String(req.query.status) : null;
+  const cols = 'id, kind, status, tries, max_tries, next_at, about, error, retried_by, retried_at, created_at, updated_at';
+  const rows = want
+    ? db.prepare(`SELECT ${cols} FROM jobs WHERE status=? ORDER BY updated_at DESC LIMIT ?`).all(want, JOB_LIST_MAX + 1)
+    : db.prepare(`SELECT ${cols} FROM jobs ORDER BY updated_at DESC LIMIT ?`).all(JOB_LIST_MAX + 1);
+  const counts = {};
+  for (const s of JOB_STATES) counts[s] = 0;
+  for (const r of db.prepare('SELECT status, COUNT(*) n FROM jobs GROUP BY status').all()) counts[r.status] = r.n;
+  res.json({ jobs: rows.slice(0, JOB_LIST_MAX).map(jobPublic), more: rows.length > JOB_LIST_MAX, counts });
+});
+/* TRY AGAIN (admins): a failed job back in the queue with its tries afresh; the work itself refuses to file twice */
+app.post('/api/jobs/:id/retry', auth, admin, (req, res) => {
+  const r = jobRow(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  if (r.status !== 'failed') return res.status(409).json({ error: 'That job is not on the failed list.', job: jobPublic(r) });
+  if (!JOB_KINDS[r.kind] || !JOB_KINDS[r.kind].run) return res.status(409).json({ error: 'This one is started again by doing it again (an export: press Download).', job: jobPublic(r) });
+  /* who pressed it, and when, stays on the row (the act's record) */
+  db.prepare("UPDATE jobs SET status='queued', tries=0, next_at=?, updated_at=?, retried_by=?, retried_at=? WHERE id=?")
+    .run(now(), now(), String(req.user.name || req.user.email || req.user.id), now(), r.id);
+  jobsPump();
+  res.json({ ok: true, job: jobPublic(jobRow(r.id)) });
+});
+
 /* ═══ THE MAILROOM (S1, 16 Sep 2026) ══════════════════════════════════════
    *"Forwarded contracts land in the queue HaTi already has."*
 
@@ -15858,17 +16039,9 @@ const MAILROOM_TYPES = {
 /* ---- A FILE IS JUDGED BY ITS BYTES, NOT BY THE LABEL THE MAIL GAVE IT (Deep Check R22-5) ----
    The mail's content type was the whole test: an old .doc (refused at every other door, because nothing reads it) was
    filed as a contract nobody can read, bytes that only CLAIMED to be a PDF were filed, and a real PDF the provider
-   labelled "application/octet-stream" was turned away. The bytes say what the file is; the label is not asked. */
-const MAILROOM_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-function mailroomKindOf(bytes) {
-  if (!bytes || !bytes.length) return { why: 'empty' };
-  const head = bytes.subarray(0, 1024).toString('latin1');
-  if (head.includes('%PDF-')) return { type: 'application/pdf' };
-  if (bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0)
-    return { why: 'an old Word file (.doc), which HaTi cannot read — save it as .docx or PDF and send it again' };
-  if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes.includes('word/document')) return { type: MAILROOM_DOCX };
-  return { why: 'not a document HaTi reads' };
-}
+   labelled "application/octet-stream" was turned away. The bytes say what the file is; the label is not asked.
+   The reading (mailroomKindOf) lives in server/heavy.js, where the heavy-work thread asks it of each attachment as it
+   decodes it (Rule 15); this file decides from its answer. */
 /* HaTi keeps only the key's fingerprint (mailroomSeal), so the key a post carries is fingerprinted and the two
    fingerprints compared in constant time */
 const mailroomKeyHash = () => { const h = String(((getSetting('appSettings') || {}).mailroom || {}).keyHash || '');
@@ -15977,62 +16150,104 @@ function mailroomMessageIdOf(b) {
   return id || null;
 }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
-app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), histEnter, (req, res) => {
-  if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
-  const signedWay = req.get('x-hati-signature') != null;
-  const refused = signedWay ? mailroomSignatureWhy(req)
-    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
-  if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
-  const b = req.body || {};
+/* ---- CHECK IT, SAVE IT, ANSWER, THEN FILE IT FROM THE QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026) ----
+   The route used to decode, seal, hash and file up to ten 12 MB attachments INSIDE the request: the sender waited
+   while HaTi worked (a sender that gives up resends — duplicates), a failure part-way answered 500 and kept nothing,
+   and the decoding held the request line for everyone else. Now the post is checked (key or signature, as before),
+   SAVED as it came — sealed, in the jobs table — and the filing runs from the queue: the heavy part on the heavy-work
+   thread (mailroomRead in server/heavy.js), the writes here, all or nothing. The reply waits for the filing at most
+   MAILROOM_REPLY_MS: a small email is answered with what was filed, exactly as before; a big one is answered 202 with
+   the job it was saved as, and is filed moments later. An email whose filing fails is tried again
+   (MAILROOM_TRIES), then waits on the admin's failed list — never lost. The body is read as bytes (the signature is
+   over the exact bytes; the JSON is read on the worker) and only a JSON post is read at all, as before. */
+const MAILROOM_REPLY_MS = 750;   // from the moment the email has arrived: saving it counts, so the sender is answered within a second
+const MAILROOM_TRIES = 5;
+const MAILROOM_JOB_CTX = id => 'jobs.payload:' + id;
+const mailroomBody = [express.raw({ type: 'application/json', limit: '32mb' }),
+  (req, _res, next) => { req.rawBody = Buffer.isBuffer(req.body) ? req.body : undefined; req.body = {}; next(); }];
+/* SAVED: the email as it came, sealed as a stored file is (E2) and written to the jobs table — both on the heavy-work
+   thread, so thirty megabytes reaching the disk never holds the request line — before anything is read from it */
+async function mailroomSave(raw) {
+  const id = 'jb_' + rid(8);
+  /* the bytes are HANDED to the thread, not copied, when they are a whole buffer of their own (nothing reads them here
+     after this) */
+  const own = raw.byteOffset === 0 && raw.buffer.byteLength === raw.length && raw.length > 4096;
+  await HEAVYWORK.heavyRun('jobSave', { id, kind: 'mailroom', raw, ctx: MAILROOM_JOB_CTX(id), tries: MAILROOM_TRIES,
+    about: 'An email, not read yet', at: now() }, own ? [raw.buffer] : []);
+  return id;
+}
+/* ONE TRY OF ONE SAVED EMAIL: read on the heavy-work thread, then filed — everything or nothing */
+async function mailroomJobRun(job) {
+  const read = await HEAVYWORK.heavyRun('mailroomRead', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id),
+    max: MAILROOM_MAX_FILES, maxBytes: MAILROOM_MAX_BYTES, fileCtx: FILE_CTX('') });
+  if (read.bad === 'unopened') throw jobRefusal('The saved email does not open with this server\'s key.');
+  if (read.bad) throw jobRefusal('The email could not be read: its body is not a JSON object.');
+  const b = read.meta || {};
   const from = clean(b.from).slice(0, 200);
   const subject = clean(b.subject).slice(0, 300);
-  const files = Array.isArray(b.attachments) ? b.attachments : [];
+  jobAbout(job.id, `An email from ${from || 'an unnamed sender'}` + (subject ? ` — "${subject}"` : ''));
   const messageId = mailroomMessageIdOf(b);
-  const once = messageId ? { messageId, repeatChecked: true }
-    : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
-  /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none) */
-  const answer = res.json.bind(res);
-  res.json = body => answer({ ...body, ...once, ...(body && body.note ? { note: body.note } : {}) });
-  /* the handler runs start to end without waiting, so this look and the write below cannot interleave with a twin */
+  return { ...(await mailroomFile(job.id, b, read.files || [], from, subject, messageId)), messageId };
+}
+const mailroomSeen = messageId => {
   const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
-  if (seen) {
-    let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { ids = []; }
-    return res.json({ ok: true, filed: 0, duplicate: true, ids, skipped: [], note: 'This email was already received; nothing was filed again.' });
-  }
-  if (!files.length) return res.json({ ok: true, filed: 0, skipped: [{ why: 'no attachment' }] });
-  const filed = [], skipped = [];
+  if (!seen) return null;
+  let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { ids = []; }
+  return { ids, skipped: [], duplicate: true, note: 'This email was already received; nothing was filed again.' };
+};
+async function mailroomFile(jobId, b, got, from, subject, messageId) {
+  const files = Array.isArray(b.attachments) ? b.attachments : [];
+  const forget = () => HEAVYWORK.heavyRun('mailroomForget', { jobId }).catch(e => srvFailLog('the Mailroom', e));
+  /* ONE EMAIL, ONE FILING (Rule 13): the Mailroom's lane files one email at a time, and the look is made again inside
+     the transaction that files, so two copies of one email can never both file */
+  const seen = mailroomSeen(messageId);
+  if (seen) { forget(); return seen; }
+  if (!files.length) { forget(); return { ids: [], skipped: [{ why: 'no attachment' }] }; }
+  const filed = [], skipped = [], keep = [];
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
   const owner = mailroomOwnerFor(from, folder);
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
   for (const f of files.slice(MAILROOM_MAX_FILES))
     skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
-  /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
-     so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
-  txn(() => {
-  for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
+  /* WHICH DOCUMENTS ARE FILED, decided before anything is written: each judged by its bytes, its size and the room left */
+  let room = STORAGE_MAX_BYTES > 0 ? STORAGE_MAX_BYTES - storedBytes() : Infinity;
+  for (let i = 0; i < Math.min(files.length, MAILROOM_MAX_FILES); i++) {
+    const f = files[i];
     const name = clean(f && f.filename).slice(0, 200);
-    let bytes = null;
-    try { bytes = Buffer.from(String((f && f.content) || ''), 'base64'); } catch (_) { bytes = null; }
-    if (!bytes || !bytes.length) { skipped.push({ name, why: 'empty' }); continue; }
-    if (bytes.length > MAILROOM_MAX_BYTES) { skipped.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
-    const kind = mailroomKindOf(bytes);
+    const one = got[i] || {};
+    if (one.empty) { skipped.push({ name, why: 'empty' }); continue; }
+    if (one.over) { skipped.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
+    const kind = one.kind || {};
     if (!kind.type || !MAILROOM_TYPES[kind.type]) { skipped.push({ name, why: kind.why || 'not a document HaTi reads' }); continue; }
-    const type = kind.type;
-    const dataUrl = `data:${type || 'application/octet-stream'};base64,${bytes.toString('base64')}`;
     /* THE STORAGE CEILING HOLDS FOR MAIL TOO: POST /api/files refuses past it,
        and a document that arrives by email is stored in the same table. Said,
        never silent — it rides `skipped` with every other refusal. */
-    if (STORAGE_MAX_BYTES > 0 && storedBytes() + dataUrl.length > STORAGE_MAX_BYTES) {
+    if (one.dataUrlLength > room) {
       skipped.push({ name, why: 'document storage is full' }); continue; }
+    room -= one.dataUrlLength;
+    keep.push({ i, fileId: one.fileId, name: name || 'document', type: kind.type, one, fname: name });
+  }
+  if (!keep.length) { forget(); return { ids: [], skipped }; }
+  /* the documents' bytes (sealed on the heavy-work thread under each file's own id) are written there too, in one
+     transaction; the drafts that hold them are written here, in another. A failure in the second takes the first back,
+     so a failure part-way files nothing — and a retry cannot file twice (the Message-ID is written with the drafts). */
+  await HEAVYWORK.heavyRun('mailroomWrite', { jobId, keep: keep.map(k => ({ i: k.i, fileId: k.fileId, name: k.name })) });
+  /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
+     so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
+  let twin = null;
+  try {
+  txn(() => {
+  twin = mailroomSeen(messageId);
+  if (twin) return;
+  for (const k of keep) {
+    const { name, one, fileId } = k;
+    const type = k.type;
     /* THE SAME COUNTER EVERY OTHER SERVER-MINTED REFERENCE USES, so a
        mailroom document takes its place in the book's own numbering and
        nothing can collide with it. */
     /* never a number a record already has (Deep Check R21-3): the one counter's own reader */
     const id = srvNextContractNo();
     const at = now();
-    const fileId = 'f_' + rid(10);
-    fileInsert(fileId, name || 'document', type || '', dataUrl, at);
-    if (_storedBytes != null) _storedBytes += dataUrl.length;
     /* ---- AND NO CLAIM ABOUT MONEY EITHER (Young's go, 23 Sep 2026) ----
        This carried valueType 'none', which is not "nobody has said" but "no
        money passes under this paper" — a claim about a document nobody has
@@ -16040,7 +16255,7 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
        the Sign button for good. Absent is the honest shape, and isMonetary
        already reads an upload's silence as money. */
     const c = {
-      id, name: mailroomName(name, subject), counterparty: '', value: 0,
+      id, name: mailroomName(k.fname, subject), counterparty: '', value: 0,
       ...(owner ? { owner: { id: owner.id, name: owner.name } } : {}),
       status: 'Draft', template: null, source: 'upload', folder, lastAction: at.slice(0, 10),
       expiry: null, hash: null, signedAt: null, signatory: null, compliance: {},
@@ -16054,8 +16269,8 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
          storage ceiling), and `fileHash` is taken the way the browser takes
          it — over the data URL — so a seal made later binds the same value
          either way. */
-      upload: { fileName: name || 'document', mime: type || '', size: bytes.length,
-        fileHash: crypto.createHash('sha256').update(dataUrl, 'utf8').digest('hex'),
+      upload: { fileName: name, mime: type || '', size: one.size,
+        fileHash: one.fileHash,
         fileId, uploadedAt: at, uploadedBy: 'Mailroom', extractedText: '', textChars: 0, textSource: '' },
       /* THE QUEUE'S OWN SHAPE, so the migration page needs to learn nothing
          new: it is a document that needs review and has not been read. */
@@ -16065,7 +16280,7 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
         mailroom: { from, subject, at } },
       audit: [{ at, user: 'Mailroom', action: 'Received',
         detail: `Arrived by email from ${from || 'an unnamed sender'}`
-          + (subject ? ` — "${subject}"` : '') + `, as "${name || 'document'}" (${Math.round(bytes.length / 1024)} KB). Nothing has been read yet.`
+          + (subject ? ` — "${subject}"` : '') + `, as "${name}" (${Math.round(one.size / 1024)} KB). Nothing has been read yet.`
           + (owner ? ` Given to ${owner.name || 'a colleague'} — ${MAILROOM_OWNER_WHY[owner.how] || 'the Mailroom\'s person'}.` : '') }],
     };
     upsertContract(c, 1);
@@ -16076,6 +16291,44 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
      again; one partly filed is remembered, and its reply names what was skipped */
   if (messageId && filed.length) db.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run(messageId, now(), JSON.stringify(filed));
   });
+  } catch (e) {
+    /* rolled back: the documents written for it are taken back, and nothing was counted */
+    await HEAVYWORK.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('taking back a failed filing\'s documents', x));
+    throw e;
+  }
+  if (twin) { await HEAVYWORK.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('the Mailroom', x)); return twin; }
+  if (_storedBytes != null) _storedBytes += keep.reduce((n, k) => n + k.one.dataUrlLength, 0);
+  return { ids: filed, skipped };
+}
+app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, async (req, res) => {
+  if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
+  const arrived = Date.now();
+  const signedWay = req.get('x-hati-signature') != null;
+  const refused = signedWay ? mailroomSignatureWhy(req)
+    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+  if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
+  /* a post with no JSON body is an email with nothing in it, as it always read */
+  const raw = Buffer.isBuffer(req.rawBody) && req.rawBody.length ? req.rawBody : Buffer.from('{}');
+  const jobId = await mailroomSave(raw);
+  jobsPump();
+  const row = await jobWait(jobId, Math.max(0, MAILROOM_REPLY_MS - (Date.now() - arrived)));
+  if (!row || row.status !== 'done') {
+    const notJson = row && row.status === 'failed' && /not a JSON object/.test(String(row.error || ''));
+    if (notJson) return res.status(400).json({ error: 'The email could not be read: its body is not a JSON object.', job: jobId });
+    /* KEPT, NOT LOST: still being filed, or waiting to be tried again (on the admin's list if it never can be) */
+    return res.status(202).json({ ok: true, queued: true, job: jobId, filed: 0, ids: [], skipped: [],
+      note: 'Saved. HaTi is filing it now; a repeat of this email is still recognised.' });
+  }
+  let r = {}; try { r = JSON.parse(row.result) || {}; } catch (_) { r = {}; }
+  const messageId = r.messageId || null;
+  const once = messageId ? { messageId, repeatChecked: true }
+    : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
+  /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none),
+     and the job it was saved as */
+  const answer = res.json.bind(res);
+  res.json = body => answer({ ...body, ...once, job: jobId, ...(body && body.note ? { note: body.note } : {}) });
+  if (r.duplicate) return res.json({ ok: true, filed: 0, duplicate: true, ids: r.ids || [], skipped: [], note: r.note });
+  const filed = Array.isArray(r.ids) ? r.ids : [], skipped = Array.isArray(r.skipped) ? r.skipped : [];
   res.json({ ok: true, filed: filed.length, ids: filed, skipped });
 });
 
@@ -19089,7 +19342,11 @@ app.post('/api/ai/chat/stream', auth, passwordCurrent, rlAiLight, aiFeature('cha
 // E8-T4: full workspace export as a zip (contracts incl. versions/audit,
 // uploaded files, settings, users without password hashes). Restore is
 // documented in DEPLOYMENT.md.
-app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
+/* OFF THE REQUEST LINE (security round 2, Rule 15, 7 Dec 2026): the stored files are read, opened and zipped — the
+   checksum and deflate over every byte that held a sign-in three seconds behind it — on the heavy-work thread
+   (server/heavy.js, zipWorkspace); this route decides only WHAT goes. Recorded as a job while it runs, so an export
+   that fails is on the admin's list (GET /api/jobs) with its reference. The answer is the same file. */
+app.get('/api/export/workspace.zip', auth, admin, async (req, res) => {
   const org = getSetting('org');
   // Admin-only, and an admin is always unrestricted — so the scope filter is a
   // no-op here today. It is applied anyway so that the day this route's
@@ -19130,16 +19387,16 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
     { name: 'contracts.json', data: Buffer.from(JSON.stringify(contracts, null, 2)) },
     { name: 'users.json', data: Buffer.from(JSON.stringify(users, null, 2)) },
   ];
-  // uploaded file bytes (the files table stores a data: URL in `data`)
-  const fileRows = db.prepare('SELECT id FROM files').all();
-  for (const { id: fid } of fileRows) {
-    if (cnFiles.has(fid)) continue;
-    const fr = hoFileRow(fid);   /* opened one at a time from its sealed form (E2); one that does not open stays out */
-    if (!fr) continue;
-    const m = String(fr.data || '').match(/^data:([^;]*);base64,(.*)$/);
-    if (m) files.push({ name: 'files/' + fr.id + '__' + String(fr.name || 'file').replace(/[^\w.\-]/g, '_'), data: Buffer.from(m[2], 'base64') });
+  // uploaded file bytes (the files table stores a data: URL in `data`): every file but those kept out above, each read
+  // and opened from its sealed form (E2) on the heavy-work thread — one that does not open stays out
+  const fileIds = db.prepare('SELECT id FROM files').all().map(r => r.id).filter(fid => !cnFiles.has(fid));
+  let zip;
+  try {
+    zip = await jobRunNow('export', `Workspace export for ${req.user.name || req.user.email || 'an admin'}`,
+      async () => HEAVYWORK.toBuf(await HEAVYWORK.heavyRun('zipWorkspace', { head: files, fileIds, fileCtx: FILE_CTX('') })));
+  } catch (e) {
+    return res.status(500).json({ error: `${SRV_FAIL_SAY} Reference ${e.jobRef || srvFailLog('the workspace export', e)}.` });
   }
-  const zip = makeZip(files);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="hati-workspace-${new Date().toISOString().slice(0, 10)}.zip"`);
   res.send(zip);
