@@ -5528,8 +5528,9 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
     const id = db.prepare('INSERT INTO backups (at, file, bytes, sha256, reason, by_id) VALUES (?,?,?,?,?,?)').run(at, file, bytes, digest, reason, by).lastInsertRowid;
     row = db.prepare('SELECT * FROM backups WHERE id=?').get(id);
   } catch (e) {
-    console.error('[backup] the backup FAILED: ' + e.message);
-    const id = db.prepare('INSERT INTO backups (at, file, reason, by_id, error) VALUES (?,?,?,?,?)').run(at, file, reason, by, String(e.message || e).slice(0, 500)).lastInsertRowid;
+    /* RULE 9: the detail goes to the server log under a reference; the admins' backup list keeps the sentence and it */
+    const said = `The backup could not be made. Reference ${srvFailLog('the backup', e)}.`;
+    const id = db.prepare('INSERT INTO backups (at, file, reason, by_id, error) VALUES (?,?,?,?,?)').run(at, file, reason, by, said).lastInsertRowid;
     return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(id));
   }
   backupPrune();
@@ -5540,11 +5541,14 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
       const gz = await new Promise((ok, no) => zlib.gzip(fs.readFileSync(path.join(BACKUP_DIR, file)), (e, b) => e ? no(e) : ok(b)));
       const put = s3SignedPut(store, key, gz);
       const r = await fetch(put.url, { method: 'PUT', headers: put.headers, body: gz, signal: AbortSignal.timeout(10 * 60 * 1000) });
-      if (!r.ok) throw new Error('the store answered ' + r.status + ' ' + String(await r.text().catch(() => '')).slice(0, 200));
+      if (!r.ok) { const err = new Error('the store answered ' + r.status + ' ' + String(await r.text().catch(() => '')).slice(0, 200)); err.status = r.status; throw err; }
       db.prepare("UPDATE backups SET offsite='sent', offsite_key=? WHERE id=?").run(key, row.id);
     } catch (e) {
-      console.error('[backup] the copy off the server FAILED: ' + e.message);
-      db.prepare("UPDATE backups SET offsite='failed', offsite_key=?, offsite_error=? WHERE id=?").run(key, String(e.message || e).slice(0, 500), row.id);
+      /* RULE 9: the store's own words stay in the server log under a reference; the list says the sentence, the
+         store's status number (it tells a refused key from a full store, as the AI routes keep theirs) and the reference */
+      const ref = srvFailLog('the copy off the server', e);
+      const said = `The copy off the server failed${e && e.status ? ` (the store answered ${e.status})` : ''}. Reference ${ref}.`;
+      db.prepare("UPDATE backups SET offsite='failed', offsite_key=?, offsite_error=? WHERE id=?").run(key, said, row.id);
     }
   }
   return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(row.id));
