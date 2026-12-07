@@ -3653,12 +3653,17 @@ app.use(histEnter);
    req.ip is the socket address, which is also correct. */
 const clientIp = req => (req.ip || null);
 
-// E8-T1: in-memory sliding-window rate limiter (no deps). Keyed by ip+bucket by
+// E8-T1: sliding-window rate limiter (no deps). Keyed by ip+bucket by
 // default; pass opts.keyFn to key by something else (e.g. the signed-in user),
 // and pass a function for `max` to make the cap settings-driven at runtime.
-// NOTE: in-memory + single-instance — this map (and the daily counter below)
-// would need a shared store (Redis/DB) if HaTi is ever run on multiple nodes.
-const rlHits = new Map();
+/* IN THE DATABASE, NOT IN MEMORY (security round 2, Rule 7, 7 Dec 2026): the hits used to live in a Map, so a deploy
+   or a crash handed a password-guesser ten fresh guesses. Each counted hit is a row (bucket key, time); the window is
+   counted off the rows and the sweep below deletes what has aged out of every window. */
+db.exec(`CREATE TABLE IF NOT EXISTS rate_hits (key TEXT NOT NULL, at INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_rate_hits ON rate_hits (key, at);`);
+const _rlAdd = db.prepare('INSERT INTO rate_hits (key, at) VALUES (?, ?)');
+const _rlCount = db.prepare('SELECT COUNT(*) n FROM rate_hits WHERE key = ? AND at > ?');
+const rlHitsIn = (key, windowMs, nowMs) => _rlCount.get(String(key), nowMs - windowMs).n;
 /* ---------- WHO IS LOOKING, RIGHT NOW — REMOVED ----------
    There was a presenceMap here: contract_id → { name, at }, the last
    counterparty read of a live share link, written by GET /api/shares/:token
@@ -3693,9 +3698,7 @@ const rlNoteWindow = (key, windowMs) => {
 };
 function rlRecord(key, windowMs) {
   rlNoteWindow(key, windowMs);
-  const nowMs = Date.now();
-  const arr = (rlHits.get(key) || []).filter(t => nowMs - t < windowMs);
-  arr.push(nowMs); rlHits.set(key, arr);
+  _rlAdd.run(String(key), Date.now());
 }
 function rateLimit(bucket, max, windowMs, opts = {}) {
   const limitOf = typeof max === 'function' ? max : () => max;
@@ -3711,22 +3714,27 @@ function rateLimit(bucket, max, windowMs, opts = {}) {
        untouched; only the ones an admin can set can be turned off this way. */
     const lim = limitOf(req);
     if (!(lim > 0)) return next();
-    const arr = (rlHits.get(key) || []).filter(t => nowMs - t < windowMs);
-    if (arr.length >= lim) {
+    if (rlHitsIn(key, windowMs, nowMs) >= lim) {
       const retry = Math.ceil(windowMs / 1000);
       res.setHeader('Retry-After', retry);
       return res.status(429).json({ error: message, kind: 'rateLimit', retryAfter: retry });
     }
     /* countFailuresOnly: the middleware still REFUSES on a full bucket, but the
        route records the attempt itself, and only when it failed. */
-    if (!opts.countFailuresOnly) { arr.push(nowMs); rlHits.set(key, arr); }
+    if (!opts.countFailuresOnly) _rlAdd.run(String(key), nowMs);
     next();
   };
 }
-// periodic cleanup so the map cannot grow unbounded
-setInterval(() => { const nowMs = Date.now(); for (const [k, arr] of rlHits) {
-  const win = Math.max(3600000, rlWindows.get(String(k).split(':')[0]) || 0);
-  const keep = arr.filter(t => nowMs - t < win); if (keep.length) rlHits.set(k, keep); else rlHits.delete(k); } }, 600000).unref?.();
+// periodic cleanup so the table cannot grow unbounded: each bucket keeps at least an hour, or its own longer window
+function rlSweep() {
+  const nowMs = Date.now();
+  try {
+    const longest = Math.max(3600000, ...rlWindows.values());
+    for (const [b, w] of rlWindows) db.prepare('DELETE FROM rate_hits WHERE key >= ? AND key < ? AND at <= ?').run(b + ':', b + ';', nowMs - Math.max(3600000, w));
+    db.prepare('DELETE FROM rate_hits WHERE at <= ?').run(nowMs - longest);
+  } catch (e) { console.error('[rate] sweep failed: ' + e.message); }
+}
+setInterval(rlSweep, 600000).unref?.();
 /* A SIGN-IN LIMITER COUNTS WRONG GUESSES, NOT PEOPLE ARRIVING AT WORK
    (audit finding, 2026-08-14 — reproduced before it was touched: with a fresh
    workspace and ten members each typing their CORRECT password once, the tenth
@@ -5130,6 +5138,130 @@ app.post('/api/setup', rlSetup, (req, res) => {
   res.json({ ok: true, me: publicUser(u) });
 });
 
+/* ---- A DAILY BACKUP, OFF THE SERVER, AND A RESTORE THAT IS TESTED (security round 2, Rule 7, 7 Dec 2026) ----
+   "Daily automatic backup off the server plus a tested restore." The admin's whole-workspace export stays; this is
+   the copy nobody has to remember to make.
+   - ON ITS OWN SCHEDULE: HATI_BACKUP_FIRST_MS after the start (default five minutes) and every hour after, HaTi asks
+     whether its newest backup is older than HATI_BACKUP_HOURS (default 24); if so it makes one (runDailyBackup). A
+     server that restarts often still backs up once a day, never once a start.
+   - THE COPY: SQLite's own `VACUUM INTO` — one consistent snapshot of the whole database (contracts, files, people,
+     settings, the history), taken while HaTi runs — into HATI_BACKUP_DIR (default <HATI_DATA>/backups), named by its
+     time, written to a .part file and renamed only when whole. The newest HATI_BACKUP_KEEP (default 14) are kept.
+   - OFF THE SERVER: when the host names an S3-compatible store (HATI_BACKUP_S3_ENDPOINT, _BUCKET, _ACCESS_KEY_ID,
+     _SECRET_ACCESS_KEY; _REGION default us-east-1, _PREFIX default "hati/") the backup is gzipped and PUT there,
+     signed with AWS Signature V4 (AWS S3, Cloudflare R2, Backblaze B2, MinIO all take it). A copy that did not
+     arrive is SAID: the backups list carries "failed" and the store's answer, and the server log says it too.
+   - WHAT HAPPENED IS KEPT in the `backups` table and listed for admins (GET /api/backups); POST /api/backups makes
+     one now. scripts/restore-backup.js puts a backup (local file or the off-server .gz) back; the restore drill in
+     audit-tests/rule7-backup-restore.test.js runs it on every test run. */
+const BACKUP_DIR = process.env.HATI_BACKUP_DIR || path.join(DATA_DIR, 'backups');
+const envNum = (k, dflt, ok) => { const raw = process.env[k]; const n = Number(raw); return raw != null && raw !== '' && Number.isFinite(n) && ok(n) ? n : dflt; };
+const backupEveryHours = () => envNum('HATI_BACKUP_HOURS', 24, n => n > 0);
+const backupKeep = () => Math.floor(envNum('HATI_BACKUP_KEEP', 14, n => n >= 1));
+const BACKUP_FIRST_MS = envNum('HATI_BACKUP_FIRST_MS', 5 * 60 * 1000, n => n >= 0);
+const BACKUP_CHECK_MS = 60 * 60 * 1000;
+function backupStore() {
+  const e = process.env;
+  if (!e.HATI_BACKUP_S3_ENDPOINT || !e.HATI_BACKUP_S3_BUCKET || !e.HATI_BACKUP_S3_ACCESS_KEY_ID || !e.HATI_BACKUP_S3_SECRET_ACCESS_KEY) return null;
+  return { endpoint: String(e.HATI_BACKUP_S3_ENDPOINT).replace(/\/+$/, ''), bucket: String(e.HATI_BACKUP_S3_BUCKET),
+    region: e.HATI_BACKUP_S3_REGION || 'us-east-1', keyId: e.HATI_BACKUP_S3_ACCESS_KEY_ID, secret: e.HATI_BACKUP_S3_SECRET_ACCESS_KEY,
+    prefix: e.HATI_BACKUP_S3_PREFIX == null ? 'hati/' : String(e.HATI_BACKUP_S3_PREFIX) };
+}
+db.exec(`CREATE TABLE IF NOT EXISTS backups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, file TEXT NOT NULL, bytes INTEGER, sha256 TEXT,
+  reason TEXT NOT NULL, by_id TEXT, error TEXT, offsite TEXT, offsite_key TEXT, offsite_error TEXT, pruned_at TEXT)`);
+/* AWS Signature V4 for one PUT, path-style (endpoint/bucket/key): checked in the test against AWS's own examples */
+const s3Enc = s => encodeURIComponent(s).replace(/[!'()*]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+function s3SignedPut(store, key, body, when = new Date()) {
+  const url = new URL(store.endpoint + '/' + s3Enc(store.bucket) + '/' + key.split('/').map(s3Enc).join('/'));
+  const amzDate = when.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const day = amzDate.slice(0, 8);
+  const payloadHash = crypto.createHash('sha256').update(body).digest('hex');
+  const headers = { host: url.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
+  const signed = Object.keys(headers).sort();
+  const canon = ['PUT', url.pathname, '', signed.map(h => h + ':' + headers[h] + '\n').join(''), signed.join(';'), payloadHash].join('\n');
+  const scope = `${day}/${store.region}/s3/aws4_request`;
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, crypto.createHash('sha256').update(canon).digest('hex')].join('\n');
+  const hm = (k, s) => crypto.createHmac('sha256', k).update(s).digest();
+  const sig = crypto.createHmac('sha256', hm(hm(hm(hm('AWS4' + store.secret, day), store.region), 's3'), 'aws4_request')).update(toSign).digest('hex');
+  return { url: url.href, headers: { 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate, 'content-type': 'application/gzip',
+    authorization: `AWS4-HMAC-SHA256 Credential=${store.keyId}/${scope}, SignedHeaders=${signed.join(';')}, Signature=${sig}` } };
+}
+const backupFilesOnDisk = () => { try { return fs.readdirSync(BACKUP_DIR).filter(f => /^hati-[0-9TZ-]+(?:-\d+)?\.db$/.test(f)).sort(); } catch (_) { return []; } };
+function backupPrune() {
+  const files = backupFilesOnDisk();
+  const drop = files.slice(0, Math.max(0, files.length - backupKeep()));
+  for (const f of drop) {
+    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); db.prepare('UPDATE backups SET pruned_at=? WHERE file=? AND pruned_at IS NULL').run(now(), f); }
+    catch (e) { console.error('[backup] could not remove an old backup ' + f + ': ' + e.message); }
+  }
+}
+const backupView = r => r && ({ id: r.id, at: r.at, file: r.file, bytes: r.bytes, sha256: r.sha256, reason: r.reason,
+  error: r.error || null, offsite: r.offsite || null, offsiteError: r.offsite_error || null, kept: !r.pruned_at,
+  present: !r.pruned_at && !!r.file && fs.existsSync(path.join(BACKUP_DIR, r.file)) });
+/* ONE BACKUP: the snapshot first (synchronous, whole or not at all), then its copy off the server */
+async function backupNow({ reason = 'schedule', by = null } = {}) {
+  const at = now();
+  const base = 'hati-' + at.replace(/[:.]/g, '-');
+  let file = base + '.db';
+  for (let i = 2; fs.existsSync(path.join(BACKUP_DIR, file)); i++) file = base + '-' + i + '.db';
+  let row;
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const full = path.join(BACKUP_DIR, file), part = full + '.part';
+    try { fs.unlinkSync(part); } catch (_) {}
+    db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
+    fs.renameSync(part, full);
+    const bytes = fs.statSync(full).size;
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    const id = db.prepare('INSERT INTO backups (at, file, bytes, sha256, reason, by_id) VALUES (?,?,?,?,?,?)').run(at, file, bytes, digest, reason, by).lastInsertRowid;
+    row = db.prepare('SELECT * FROM backups WHERE id=?').get(id);
+  } catch (e) {
+    console.error('[backup] the backup FAILED: ' + e.message);
+    const id = db.prepare('INSERT INTO backups (at, file, reason, by_id, error) VALUES (?,?,?,?,?)').run(at, file, reason, by, String(e.message || e).slice(0, 500)).lastInsertRowid;
+    return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(id));
+  }
+  backupPrune();
+  const store = backupStore();
+  if (store) {
+    const key = store.prefix + file + '.gz';
+    try {
+      const gz = await new Promise((ok, no) => zlib.gzip(fs.readFileSync(path.join(BACKUP_DIR, file)), (e, b) => e ? no(e) : ok(b)));
+      const put = s3SignedPut(store, key, gz);
+      const r = await fetch(put.url, { method: 'PUT', headers: put.headers, body: gz, signal: AbortSignal.timeout(10 * 60 * 1000) });
+      if (!r.ok) throw new Error('the store answered ' + r.status + ' ' + String(await r.text().catch(() => '')).slice(0, 200));
+      db.prepare("UPDATE backups SET offsite='sent', offsite_key=? WHERE id=?").run(key, row.id);
+    } catch (e) {
+      console.error('[backup] the copy off the server FAILED: ' + e.message);
+      db.prepare("UPDATE backups SET offsite='failed', offsite_key=?, offsite_error=? WHERE id=?").run(key, String(e.message || e).slice(0, 500), row.id);
+    }
+  }
+  return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(row.id));
+}
+function backupDue() {
+  const last = db.prepare('SELECT at FROM backups WHERE error IS NULL ORDER BY id DESC LIMIT 1').get();
+  /* a minute's grace, so an hourly check never slips a whole hour past the day */
+  return !last || Date.now() - Date.parse(last.at) >= backupEveryHours() * 3600000 - 60000;
+}
+let _backupRunning = false;
+async function runDailyBackup() {
+  if (_backupRunning || !backupDue()) return null;
+  _backupRunning = true;
+  try { return await backupNow({ reason: 'schedule' }); }
+  catch (e) { console.error('[backup] ' + e.message); return null; }
+  finally { _backupRunning = false; }
+}
+setTimeout(() => { runDailyBackup(); setInterval(runDailyBackup, BACKUP_CHECK_MS).unref?.(); }, BACKUP_FIRST_MS).unref?.();
+app.get('/api/backups', auth, admin, (req, res) => {
+  const store = backupStore();
+  res.json({ backups: db.prepare('SELECT * FROM backups ORDER BY id DESC LIMIT 60').all().map(backupView),
+    everyHours: backupEveryHours(), keep: backupKeep(), offsite: store ? store.bucket : null });
+});
+app.post('/api/backups', auth, admin, async (req, res) => {
+  const b = await backupNow({ reason: 'press', by: String(req.user.id) });
+  res.status(b.error ? 500 : 200).json({ backup: b });
+});
+
 /* ---------- TWO-STEP SIGN-IN (WO-6, WORKORDER-gap-map.md) ----------
    Standard authenticator-app TOTP — RFC 6238, HMAC-SHA1, 30-second steps,
    six digits — on node's own crypto, no dependency. Per member, OFF until
@@ -5176,15 +5308,21 @@ function totpSpendRecovery(u, code) {
     .run(JSON.stringify(hashes.filter(hh => hh !== hit)), u.id);
   return true;
 }
-/* In-memory, single-instance, like the rate buckets: a restart costs a
-   retyped password, which is the right price for not persisting half-done
-   sign-ins anywhere. */
-const totpTickets = new Map();
-const totpTicketMint = uid => { const t = rid(18); totpTickets.set(t, { uid, exp: Date.now() + 5 * 60 * 1000 }); return t; };
+/* IN THE DATABASE, NOT IN MEMORY (security round 2, Rule 7, 7 Dec 2026): a ticket minted just before a deploy or a
+   restart still works for its five minutes, and is still spent once. Kept only as its SHA-256 fingerprint, like a
+   session's reset token — the ticket itself is never stored; spent and lapsed ones are deleted. */
+db.exec('CREATE TABLE IF NOT EXISTS totp_tickets (hash TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL)');
+const totpTicketDrop = t => db.prepare('DELETE FROM totp_tickets WHERE hash=?').run(sha(String(t || '')));
+const totpTicketMint = uid => {
+  const t = rid(18);
+  db.prepare('DELETE FROM totp_tickets WHERE exp < ?').run(Date.now());
+  db.prepare('INSERT INTO totp_tickets (hash, uid, exp) VALUES (?,?,?)').run(sha(t), String(uid), Date.now() + 5 * 60 * 1000);
+  return t;
+};
 const totpTicketRead = t => {
-  const row = totpTickets.get(String(t || ''));
+  const row = db.prepare('SELECT uid, exp FROM totp_tickets WHERE hash=?').get(sha(String(t || '')));
   if (!row) return null;
-  if (row.exp < Date.now()) { totpTickets.delete(String(t)); return null; }
+  if (row.exp < Date.now()) { totpTicketDrop(t); return null; }
   return row;
 };
 app.post('/api/login', rlAuth, (req, res) => {
@@ -5209,10 +5347,10 @@ app.post('/api/login/totp', rlAuth, (req, res) => {
   const t = totpTicketRead(ticket);
   if (!t) return res.status(401).json({ error: 'Sign in again — the code window has closed' });
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(t.uid);
-  if (!u || !u.totp_secret) { totpTickets.delete(String(ticket)); return res.status(401).json({ error: 'Sign in again' }); }
+  if (!u || !u.totp_secret) { totpTicketDrop(ticket); return res.status(401).json({ error: 'Sign in again' }); }
   const ok = totpOk(u.totp_secret, code) || totpSpendRecovery(u, code);
   if (!ok) { rlNoteAuthFailure(req); return res.status(401).json({ error: 'That code is not right' }); }
-  totpTickets.delete(String(ticket));   // single-use, spent on success
+  totpTicketDrop(ticket);   // single-use, spent on success
   createSession(res, req, u.id);
   res.json({ ok: true, me: publicUser(u) });
 });
