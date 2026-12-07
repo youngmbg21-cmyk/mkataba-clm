@@ -17878,9 +17878,14 @@ function normalizeDeliver(input, cx) {
   }
   let compare = null;
   if (inp.compare && Array.isArray(inp.compare.columns) && Array.isArray(inp.compare.rows) && inp.compare.columns.length) {
+    /* A COMPARE COLUMN IS A CONTRACT ID ECHOED BACK, RE-CHECKED LIKE A CITATION (E9, security round 2, 7 Dec 2026): a
+       contract's planted words could make the model name a contract outside the asker's walls as a column; that column
+       is dropped, and each row keeps only the cells of the columns that stand, so a cell never moves under another
+       contract's name. */
+    const keep = inp.compare.columns.map(c => !!(c && c.id && idInScope(cx.scope, String(c.id))));
     compare = {
-      columns: inp.compare.columns.filter(c => c && c.id).map(c => ({ id: String(c.id), label: String(c.label || c.id) })),
-      rows: inp.compare.rows.filter(r => r && r.label && Array.isArray(r.cells)).map(r => ({ label: String(r.label), cells: r.cells.map(x => String(x == null ? '' : x)) })),
+      columns: inp.compare.columns.filter((c, i) => keep[i]).map(c => ({ id: String(c.id), label: String(c.label || c.id) })),
+      rows: inp.compare.rows.filter(r => r && r.label && Array.isArray(r.cells)).map(r => ({ label: String(r.label), cells: r.cells.filter((x, i) => keep[i]).map(x => String(x == null ? '' : x)) })),
       verdict: typeof inp.compare.verdict === 'string' ? inp.compare.verdict : '',
     };
     if (!compare.columns.length) compare = null;
