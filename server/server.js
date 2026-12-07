@@ -336,6 +336,122 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_rate_hits_at ON rate_hits (at);
 `);
 
+/* ---- NEVER CHANGE A RECORD IN PLACE WITHOUT A TRACE (security round 2, Rule 8, 7 Dec 2026) ----
+   The trail a person reads (c.audit) lives inside the contract's own row, so whoever can write that row can rewrite
+   it. THE EVIDENCE lives here instead: contract_history, one row per change to a contract, written BY THE DATABASE
+   ITSELF (triggers on the contracts table) — so every writer is covered, the thirty-odd routes, the overnight run, a
+   writer added tomorrow, and even a hand-made change straight into the database file. Each row says WHO
+   (history_actor, below — null = outside the app), WHEN, WHAT KIND (create · update · delete) and, for every field
+   that moved, its BEFORE and AFTER; a list that only grew (the trail, the notes) says how long it was and exactly
+   what was added. Two more triggers REFUSE every UPDATE and DELETE of contract_history, for any connection, the
+   app's own included: the table only ever grows. Deleting a draft still works — its rows stay, the last one the
+   delete holding the record as it was.
+   NOT A CHANGE OF THE RECORD, so not written down: presence (`here`) and clause locks (`locks`) — both are written
+   every few seconds while people work, never bump the version, and are not part of what was agreed (the
+   presence and lock routes say so themselves); and a write that changes nothing. */
+const HISTORY_NOT_RECORD = ['here', 'locks'];
+const HISTORY_COLUMNS = ['name', 'counterparty', 'folder', 'status', 'value', 'expiry', 'parent_id', 'contract_no'];
+/* the before → after of every top-level field of two stored records, in SQL alone (no app function), so a write from
+   ANY connection is recorded the same way */
+const historyDiffSql = (o, n) => {
+  const val = (v, t) => `CASE WHEN ${t} IN ('array','object') THEN json(${v}) WHEN ${t} = 'true' THEN json('true') WHEN ${t} = 'false' THEN json('false') ELSE ${v} END`;
+  return `CASE WHEN json_valid(${o}) AND json_valid(${n}) THEN (
+    SELECT json_group_object(k, CASE
+      WHEN bt = 'array' AND nt = 'array' AND json_array_length(b) > 0 AND json_array_length(a) > json_array_length(b)
+        AND substr(a, 1, length(b)) = substr(b, 1, length(b) - 1) || ','
+      THEN json_object('before', json_object('length', json_array_length(b)),
+                       'after', json_object('length', json_array_length(a), 'appended', json('[' || substr(a, length(b) + 1))))
+      WHEN nt IS NULL THEN json_object('before', ${val('b', 'bt')}, 'after', NULL, 'removed', json('true'))
+      ELSE json_object('before', ${val('b', 'bt')}, 'after', ${val('a', 'nt')}) END)
+    FROM (SELECT n.key k, o.value b, o.type bt, n.value a, n.type nt FROM json_each(${n}) n LEFT JOIN json_each(${o}) o ON o.key = n.key
+          UNION ALL SELECT o.key, o.value, o.type, NULL, NULL FROM json_each(${o}) o
+            WHERE NOT EXISTS (SELECT 1 FROM json_each(${n}) n2 WHERE n2.key = o.key))
+    WHERE (b IS NOT a OR bt IS NOT nt) AND k NOT IN (${HISTORY_NOT_RECORD.map(k => `'${k}'`).join(',')}))
+  ELSE json_object('json', json_object('before', ${o}, 'after', ${n})) END`;
+};
+const historyColsSql = () => `(SELECT json_group_object(c, json_object('before', b, 'after', a)) FROM (${
+  HISTORY_COLUMNS.map(c => `SELECT '${c}' c, old.${c} b, new.${c} a WHERE old.${c} IS NOT new.${c}`).join(' UNION ALL ')}))`;
+const HISTORY_ACTOR_SQL = '(SELECT actor FROM history_actor WHERE id = 1)';
+const HISTORY_AT_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+db.exec(`
+  CREATE TABLE IF NOT EXISTS contract_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id TEXT NOT NULL, at TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('create','update','delete')),
+    actor TEXT,                       -- JSON {kind, id, name, via}; NULL = written from outside the app
+    version_before INTEGER, version_after INTEGER,
+    changes TEXT NOT NULL,            -- JSON {field: {before, after}}; create/delete: {record: {before, after}}
+    columns TEXT);                    -- JSON {column: {before, after}} for the row's own columns that moved
+  CREATE INDEX IF NOT EXISTS idx_contract_history_cid ON contract_history (contract_id, id);
+  -- who is writing right now: set by the app around each contract write, cleared after it (histWrite)
+  CREATE TABLE IF NOT EXISTS history_actor (id INTEGER PRIMARY KEY CHECK (id = 1), actor TEXT);
+`);
+txn0(() => {
+  for (const t of ['contract_history_on_insert', 'contract_history_on_update', 'contract_history_on_delete',
+    'contract_history_no_update', 'contract_history_no_delete']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
+  db.exec(`CREATE TRIGGER contract_history_no_update BEFORE UPDATE ON contract_history
+    BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never changed'); END`);
+  db.exec(`CREATE TRIGGER contract_history_no_delete BEFORE DELETE ON contract_history
+    BEGIN SELECT RAISE(ABORT, 'contract_history is add-only: a history row is never deleted'); END`);
+  db.exec(`CREATE TRIGGER contract_history_on_insert AFTER INSERT ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
+    VALUES (new.id, ${HISTORY_AT_SQL}, 'create', ${HISTORY_ACTOR_SQL}, NULL, new.version,
+      json_object('record', json_object('before', NULL, 'after', CASE WHEN json_valid(new.json) THEN json(new.json) ELSE new.json END)));
+  END`);
+  db.exec(`CREATE TRIGGER contract_history_on_update AFTER UPDATE ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes, columns)
+    SELECT new.id, ${HISTORY_AT_SQL}, 'update', ${HISTORY_ACTOR_SQL}, old.version, new.version, COALESCE(d.changes, '{}'), d.cols
+    FROM (SELECT CASE WHEN old.json IS NOT new.json THEN ${historyDiffSql('old.json', 'new.json')} END AS changes, ${historyColsSql()} AS cols) d
+    WHERE (d.changes IS NOT NULL AND d.changes <> '{}') OR (d.cols IS NOT NULL AND d.cols <> '{}');
+  END`);
+  db.exec(`CREATE TRIGGER contract_history_on_delete AFTER DELETE ON contracts BEGIN
+    INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
+    VALUES (old.id, ${HISTORY_AT_SQL}, 'delete', ${HISTORY_ACTOR_SQL}, old.version, NULL,
+      json_object('record', json_object('before', CASE WHEN json_valid(old.json) THEN json(old.json) ELSE old.json END, 'after', NULL)));
+  END`);
+});
+function txn0(fn) { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; } }
+/* WHO IS WRITING: the request being answered (histCtx, set for every request once its body is read), read at the
+   moment of the write — the signed-in person, else a link's party, else the route alone; no request = HaTi itself
+   (the overnight run, a timer), naming the agent when one is running. */
+const { AsyncLocalStorage: HistAls } = require('node:async_hooks');
+const histCtx = new HistAls();
+const histShort = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 12);
+function histActorNow() {
+  const st = histCtx.getStore(); const req = st && st.req;
+  const agent = (typeof agentRunCtx !== 'undefined' && agentRunCtx.getStore()) || null;
+  const agentName = agent && (agent.agent || agent.key || agent.name) ? String(agent.agent || agent.key || agent.name) : undefined;
+  if (!req) return { kind: 'system', ...(agentName ? { agent: agentName } : {}) };
+  const via = req.method + ' ' + (req.route && req.route.path ? (req.baseUrl || '') + req.route.path : req.path);
+  const u = req.user;
+  if (u && u.id) return { kind: 'user', id: String(u.id), name: u.name || u.email || String(u.id), via, ...(agentName ? { agent: agentName } : {}) };
+  const token = req.params && req.params.token;
+  if (token) {
+    let name = null;
+    try { const s = db.prepare('SELECT recipient_name FROM shares WHERE token=?').get(String(token)); name = (s && s.recipient_name) || null; } catch (_) {}
+    return { kind: 'link', link: histShort(token), name, via };
+  }
+  return { kind: 'request', via };
+}
+const _histActorSet = db.prepare('INSERT INTO history_actor (id, actor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET actor = excluded.actor');
+const _histActorClear = db.prepare('UPDATE history_actor SET actor = NULL WHERE id = 1');
+/* EVERY CONTRACT WRITE NAMES ITS WRITER: a statement that inserts, updates or deletes contract rows sets the actor
+   just before it runs and clears it just after, so a write from outside the app (another connection) finds no one
+   and is recorded as such — never pinned on the last person who used HaTi. */
+const HISTORY_WRITE_RE = /^\s*(?:INSERT|REPLACE|UPDATE|DELETE)\b[\s\S]*?\bcontracts\b(?!_)/i;
+const _dbPrepare = db.prepare.bind(db);
+function histWrite(fn) {
+  _histActorSet.run(JSON.stringify(histActorNow()));
+  try { return fn(); } finally { try { _histActorClear.run(); } catch (_) {} }
+}
+db.prepare = function prepareWithHistory(sql) {
+  const st = _dbPrepare(sql);
+  if (!HISTORY_WRITE_RE.test(String(sql))) return st;
+  return new Proxy(st, { get(t, p) {
+    if (p === 'run') return (...a) => histWrite(() => t.run(...a));
+    const v = t[p]; return typeof v === 'function' ? v.bind(t) : v;
+  } });
+};
+
 const now = () => new Date().toISOString();
 /* ---- A DATE FIELD IS NOT ALWAYS A DATE, on this side of the wire too ----
 
@@ -3556,6 +3672,11 @@ app.use((req, res, next) => {
    single file could be filed or named in `skipped`. Every other route keeps the 15 MB ceiling. */
 const appJson = express.json({ limit: '15mb' });
 app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/mailroom') ? next() : appJson(req, res, next));
+/* WHO IS WRITING (Rule 8): every request is answered inside its own context, entered once its body is read (a body
+   read later loses it), so a contract write anywhere below knows whose it is (histActorNow). The Mailroom reads its own
+   body, and enters it again after (histEnter on its route). */
+const histEnter = (req, res, next) => histCtx.run({ req }, next);
+app.use(histEnter);
 /* C-1: use req.ip, which Express derives from the TRUSTED hop count above — the
    client cannot forge it. We no longer read the left-most X-Forwarded-For value
    by hand (that WAS the spoofable path). Behind zero trusted hops (local/direct)
@@ -5066,6 +5187,130 @@ app.post('/api/setup', rlSetup, (req, res) => {
   res.json({ ok: true, me: publicUser(u) });
 });
 
+/* ---- A DAILY BACKUP, OFF THE SERVER, AND A RESTORE THAT IS TESTED (security round 2, Rule 7, 7 Dec 2026) ----
+   "Daily automatic backup off the server plus a tested restore." The admin's whole-workspace export stays; this is
+   the copy nobody has to remember to make.
+   - ON ITS OWN SCHEDULE: HATI_BACKUP_FIRST_MS after the start (default five minutes) and every hour after, HaTi asks
+     whether its newest backup is older than HATI_BACKUP_HOURS (default 24); if so it makes one (runDailyBackup). A
+     server that restarts often still backs up once a day, never once a start.
+   - THE COPY: SQLite's own `VACUUM INTO` — one consistent snapshot of the whole database (contracts, files, people,
+     settings, the history), taken while HaTi runs — into HATI_BACKUP_DIR (default <HATI_DATA>/backups), named by its
+     time, written to a .part file and renamed only when whole. The newest HATI_BACKUP_KEEP (default 14) are kept.
+   - OFF THE SERVER: when the host names an S3-compatible store (HATI_BACKUP_S3_ENDPOINT, _BUCKET, _ACCESS_KEY_ID,
+     _SECRET_ACCESS_KEY; _REGION default us-east-1, _PREFIX default "hati/") the backup is gzipped and PUT there,
+     signed with AWS Signature V4 (AWS S3, Cloudflare R2, Backblaze B2, MinIO all take it). A copy that did not
+     arrive is SAID: the backups list carries "failed" and the store's answer, and the server log says it too.
+   - WHAT HAPPENED IS KEPT in the `backups` table and listed for admins (GET /api/backups); POST /api/backups makes
+     one now. scripts/restore-backup.js puts a backup (local file or the off-server .gz) back; the restore drill in
+     audit-tests/rule7-backup-restore.test.js runs it on every test run. */
+const BACKUP_DIR = process.env.HATI_BACKUP_DIR || path.join(DATA_DIR, 'backups');
+const envNum = (k, dflt, ok) => { const raw = process.env[k]; const n = Number(raw); return raw != null && raw !== '' && Number.isFinite(n) && ok(n) ? n : dflt; };
+const backupEveryHours = () => envNum('HATI_BACKUP_HOURS', 24, n => n > 0);
+const backupKeep = () => Math.floor(envNum('HATI_BACKUP_KEEP', 14, n => n >= 1));
+const BACKUP_FIRST_MS = envNum('HATI_BACKUP_FIRST_MS', 5 * 60 * 1000, n => n >= 0);
+const BACKUP_CHECK_MS = 60 * 60 * 1000;
+function backupStore() {
+  const e = process.env;
+  if (!e.HATI_BACKUP_S3_ENDPOINT || !e.HATI_BACKUP_S3_BUCKET || !e.HATI_BACKUP_S3_ACCESS_KEY_ID || !e.HATI_BACKUP_S3_SECRET_ACCESS_KEY) return null;
+  return { endpoint: String(e.HATI_BACKUP_S3_ENDPOINT).replace(/\/+$/, ''), bucket: String(e.HATI_BACKUP_S3_BUCKET),
+    region: e.HATI_BACKUP_S3_REGION || 'us-east-1', keyId: e.HATI_BACKUP_S3_ACCESS_KEY_ID, secret: e.HATI_BACKUP_S3_SECRET_ACCESS_KEY,
+    prefix: e.HATI_BACKUP_S3_PREFIX == null ? 'hati/' : String(e.HATI_BACKUP_S3_PREFIX) };
+}
+db.exec(`CREATE TABLE IF NOT EXISTS backups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, file TEXT NOT NULL, bytes INTEGER, sha256 TEXT,
+  reason TEXT NOT NULL, by_id TEXT, error TEXT, offsite TEXT, offsite_key TEXT, offsite_error TEXT, pruned_at TEXT)`);
+/* AWS Signature V4 for one PUT, path-style (endpoint/bucket/key): checked in the test against AWS's own examples */
+const s3Enc = s => encodeURIComponent(s).replace(/[!'()*]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+function s3SignedPut(store, key, body, when = new Date()) {
+  const url = new URL(store.endpoint + '/' + s3Enc(store.bucket) + '/' + key.split('/').map(s3Enc).join('/'));
+  const amzDate = when.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const day = amzDate.slice(0, 8);
+  const payloadHash = crypto.createHash('sha256').update(body).digest('hex');
+  const headers = { host: url.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
+  const signed = Object.keys(headers).sort();
+  const canon = ['PUT', url.pathname, '', signed.map(h => h + ':' + headers[h] + '\n').join(''), signed.join(';'), payloadHash].join('\n');
+  const scope = `${day}/${store.region}/s3/aws4_request`;
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, crypto.createHash('sha256').update(canon).digest('hex')].join('\n');
+  const hm = (k, s) => crypto.createHmac('sha256', k).update(s).digest();
+  const sig = crypto.createHmac('sha256', hm(hm(hm(hm('AWS4' + store.secret, day), store.region), 's3'), 'aws4_request')).update(toSign).digest('hex');
+  return { url: url.href, headers: { 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate, 'content-type': 'application/gzip',
+    authorization: `AWS4-HMAC-SHA256 Credential=${store.keyId}/${scope}, SignedHeaders=${signed.join(';')}, Signature=${sig}` } };
+}
+const backupFilesOnDisk = () => { try { return fs.readdirSync(BACKUP_DIR).filter(f => /^hati-[0-9TZ-]+(?:-\d+)?\.db$/.test(f)).sort(); } catch (_) { return []; } };
+function backupPrune() {
+  const files = backupFilesOnDisk();
+  const drop = files.slice(0, Math.max(0, files.length - backupKeep()));
+  for (const f of drop) {
+    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); db.prepare('UPDATE backups SET pruned_at=? WHERE file=? AND pruned_at IS NULL').run(now(), f); }
+    catch (e) { console.error('[backup] could not remove an old backup ' + f + ': ' + e.message); }
+  }
+}
+const backupView = r => r && ({ id: r.id, at: r.at, file: r.file, bytes: r.bytes, sha256: r.sha256, reason: r.reason,
+  error: r.error || null, offsite: r.offsite || null, offsiteError: r.offsite_error || null, kept: !r.pruned_at,
+  present: !r.pruned_at && !!r.file && fs.existsSync(path.join(BACKUP_DIR, r.file)) });
+/* ONE BACKUP: the snapshot first (synchronous, whole or not at all), then its copy off the server */
+async function backupNow({ reason = 'schedule', by = null } = {}) {
+  const at = now();
+  const base = 'hati-' + at.replace(/[:.]/g, '-');
+  let file = base + '.db';
+  for (let i = 2; fs.existsSync(path.join(BACKUP_DIR, file)); i++) file = base + '-' + i + '.db';
+  let row;
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const full = path.join(BACKUP_DIR, file), part = full + '.part';
+    try { fs.unlinkSync(part); } catch (_) {}
+    db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
+    fs.renameSync(part, full);
+    const bytes = fs.statSync(full).size;
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    const id = db.prepare('INSERT INTO backups (at, file, bytes, sha256, reason, by_id) VALUES (?,?,?,?,?,?)').run(at, file, bytes, digest, reason, by).lastInsertRowid;
+    row = db.prepare('SELECT * FROM backups WHERE id=?').get(id);
+  } catch (e) {
+    console.error('[backup] the backup FAILED: ' + e.message);
+    const id = db.prepare('INSERT INTO backups (at, file, reason, by_id, error) VALUES (?,?,?,?,?)').run(at, file, reason, by, String(e.message || e).slice(0, 500)).lastInsertRowid;
+    return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(id));
+  }
+  backupPrune();
+  const store = backupStore();
+  if (store) {
+    const key = store.prefix + file + '.gz';
+    try {
+      const gz = await new Promise((ok, no) => zlib.gzip(fs.readFileSync(path.join(BACKUP_DIR, file)), (e, b) => e ? no(e) : ok(b)));
+      const put = s3SignedPut(store, key, gz);
+      const r = await fetch(put.url, { method: 'PUT', headers: put.headers, body: gz, signal: AbortSignal.timeout(10 * 60 * 1000) });
+      if (!r.ok) throw new Error('the store answered ' + r.status + ' ' + String(await r.text().catch(() => '')).slice(0, 200));
+      db.prepare("UPDATE backups SET offsite='sent', offsite_key=? WHERE id=?").run(key, row.id);
+    } catch (e) {
+      console.error('[backup] the copy off the server FAILED: ' + e.message);
+      db.prepare("UPDATE backups SET offsite='failed', offsite_key=?, offsite_error=? WHERE id=?").run(key, String(e.message || e).slice(0, 500), row.id);
+    }
+  }
+  return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(row.id));
+}
+function backupDue() {
+  const last = db.prepare('SELECT at FROM backups WHERE error IS NULL ORDER BY id DESC LIMIT 1').get();
+  /* a minute's grace, so an hourly check never slips a whole hour past the day */
+  return !last || Date.now() - Date.parse(last.at) >= backupEveryHours() * 3600000 - 60000;
+}
+let _backupRunning = false;
+async function runDailyBackup() {
+  if (_backupRunning || !backupDue()) return null;
+  _backupRunning = true;
+  try { return await backupNow({ reason: 'schedule' }); }
+  catch (e) { console.error('[backup] ' + e.message); return null; }
+  finally { _backupRunning = false; }
+}
+setTimeout(() => { runDailyBackup(); setInterval(runDailyBackup, BACKUP_CHECK_MS).unref?.(); }, BACKUP_FIRST_MS).unref?.();
+app.get('/api/backups', auth, admin, (req, res) => {
+  const store = backupStore();
+  res.json({ backups: db.prepare('SELECT * FROM backups ORDER BY id DESC LIMIT 60').all().map(backupView),
+    everyHours: backupEveryHours(), keep: backupKeep(), offsite: store ? store.bucket : null });
+});
+app.post('/api/backups', auth, admin, async (req, res) => {
+  const b = await backupNow({ reason: 'press', by: String(req.user.id) });
+  res.status(b.error ? 500 : 200).json({ backup: b });
+});
+
 /* ---------- TWO-STEP SIGN-IN (WO-6, WORKORDER-gap-map.md) ----------
    Standard authenticator-app TOTP — RFC 6238, HMAC-SHA1, 30-second steps,
    six digits — on node's own crypto, no dependency. Per member, OFF until
@@ -5112,15 +5357,21 @@ function totpSpendRecovery(u, code) {
     .run(JSON.stringify(hashes.filter(hh => hh !== hit)), u.id);
   return true;
 }
-/* In-memory, single-instance, like the rate buckets: a restart costs a
-   retyped password, which is the right price for not persisting half-done
-   sign-ins anywhere. */
-const totpTickets = new Map();
-const totpTicketMint = uid => { const t = rid(18); totpTickets.set(t, { uid, exp: Date.now() + 5 * 60 * 1000 }); return t; };
+/* IN THE DATABASE, NOT IN MEMORY (security round 2, Rule 7, 7 Dec 2026): a ticket minted just before a deploy or a
+   restart still works for its five minutes, and is still spent once. Kept only as its SHA-256 fingerprint, like a
+   session's reset token — the ticket itself is never stored; spent and lapsed ones are deleted. */
+db.exec('CREATE TABLE IF NOT EXISTS totp_tickets (hash TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL)');
+const totpTicketDrop = t => db.prepare('DELETE FROM totp_tickets WHERE hash=?').run(sha(String(t || '')));
+const totpTicketMint = uid => {
+  const t = rid(18);
+  db.prepare('DELETE FROM totp_tickets WHERE exp < ?').run(Date.now());
+  db.prepare('INSERT INTO totp_tickets (hash, uid, exp) VALUES (?,?,?)').run(sha(t), String(uid), Date.now() + 5 * 60 * 1000);
+  return t;
+};
 const totpTicketRead = t => {
-  const row = totpTickets.get(String(t || ''));
+  const row = db.prepare('SELECT uid, exp FROM totp_tickets WHERE hash=?').get(sha(String(t || '')));
   if (!row) return null;
-  if (row.exp < Date.now()) { totpTickets.delete(String(t)); return null; }
+  if (row.exp < Date.now()) { totpTicketDrop(t); return null; }
   return row;
 };
 app.post('/api/login', rlAuth, (req, res) => {
@@ -5145,10 +5396,10 @@ app.post('/api/login/totp', rlAuth, (req, res) => {
   const t = totpTicketRead(ticket);
   if (!t) return res.status(401).json({ error: 'Sign in again — the code window has closed' });
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(t.uid);
-  if (!u || !u.totp_secret) { totpTickets.delete(String(ticket)); return res.status(401).json({ error: 'Sign in again' }); }
+  if (!u || !u.totp_secret) { totpTicketDrop(ticket); return res.status(401).json({ error: 'Sign in again' }); }
   const ok = totpOk(u.totp_secret, code) || totpSpendRecovery(u, code);
   if (!ok) { rlNoteAuthFailure(req); return res.status(401).json({ error: 'That code is not right' }); }
-  totpTickets.delete(String(ticket));   // single-use, spent on success
+  totpTicketDrop(ticket);   // single-use, spent on success
   createSession(res, req, u.id);
   res.json({ ok: true, me: publicUser(u) });
 });
@@ -15452,7 +15703,7 @@ function mailroomMessageIdOf(b) {
   return id || null;
 }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
-app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), (req, res) => {
+app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), histEnter, (req, res) => {
   if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)

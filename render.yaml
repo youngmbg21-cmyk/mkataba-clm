@@ -20,6 +20,16 @@
 # `disk` below provides that permanent storage and HATI_DATA points the app at
 # it — together they keep data across deploys and restarts.
 #
+# BACKUPS (security round 2, Rule 7, 7 Dec 2026): HaTi backs its whole database up
+# by itself once a day into $HATI_DATA/backups (the newest 14 kept). That folder is
+# on the SAME disk, so set the five HATI_BACKUP_S3_* values below (any S3-compatible
+# store: AWS S3, Cloudflare R2, Backblaze B2) and every backup is also copied OFF
+# the server, gzipped. Without them only the local copy is made, and the admins'
+# backup list (GET /api/backups) says offsite: null. To put a backup back: suspend the
+# service, open its Shell, run
+#   node scripts/restore-backup.js /var/data/backups/hati-<time>.db /var/data
+# (or a downloaded hati-<time>.db.gz), then resume. See SECURITY.md › Backups.
+#
 # NODE_ENV=production tells the server it is running live (Young said yes,
 # 27 Sep 2026). Express then keeps its own development behaviour out of
 # answers, and the build's `npm install` skips the three packages only the
@@ -51,3 +61,13 @@ services:
         sync: false   # set this in the Render dashboard; never committed to git
       - key: APP_URL
         sync: false   # set to this service's public https URL — scheduled email links depend on it
+      - key: HATI_BACKUP_S3_ENDPOINT
+        sync: false   # e.g. https://s3.eu-north-1.amazonaws.com or https://<account>.r2.cloudflarestorage.com
+      - key: HATI_BACKUP_S3_BUCKET
+        sync: false   # the bucket the daily backup is copied into
+      - key: HATI_BACKUP_S3_REGION
+        sync: false   # the store's region (R2: auto); default us-east-1
+      - key: HATI_BACKUP_S3_ACCESS_KEY_ID
+        sync: false   # a key that may only PUT into that bucket; set in the dashboard, never committed
+      - key: HATI_BACKUP_S3_SECRET_ACCESS_KEY
+        sync: false   # its secret; set in the dashboard, never committed
