@@ -95,9 +95,10 @@ The demo data is organised into six value-stream folders, each with genuine cont
 | `HATI_DATA` | Directory for the SQLite database and stored files (default `server/data`). |
 | `PORT` | HTTP port (default 3000). |
 | `HTTPS` / `TRUST_PROXY` | Set either to `true` when running behind TLS/a proxy. Enables secure cookies + HSTS **and** an http→https redirect (honouring `x-forwarded-proto`). Leave unset for local http development. |
-| `AI_RATE_LIGHT` | Per-user cap on *light* AI requests (search, graph, template, extract) per 15 min. Default `40`. Overridden by the `aiRateLight` setting. |
-| `AI_RATE_DEEP` | Per-user cap on *deep* AI requests (playbook, obligations) per 15 min. Default `15`. Overridden by the `aiRateDeep` setting. |
-| `AI_RATE_OCR` | Per-user cap on OCR **page** requests per 15 min. Default `400`. Overridden by the `aiRateOcr` setting. |
+| `AI_RATE_LIGHT` | Per-user cap on *light* AI requests (search, graph, template, extract) per 15 min. Default `0` = off (owner, 11 Nov 2026). Overridden by the `aiRateLight` setting. |
+| `AI_RATE_DEEP` | Per-user cap on *deep* AI requests (playbook, obligations) per 15 min. Default `0` = off. Overridden by the `aiRateDeep` setting. |
+| `AI_RATE_OCR` | Per-user cap on OCR **page** requests per 15 min. Default `0` = off. Overridden by the `aiRateOcr` setting. |
+| `AI_LOG_DAYS` | Days Jambo's log (`copilot_log`) keeps each question and answer before the clean-up removes it. Default `90`, at least `1`. Overridden by the `aiLogDays` setting. |
 | `AI_DAILY_SPEND_LIMIT` | Whole-workspace daily **money** ceiling in USD — the primary AI cost control. Default `10`; `0` disables. Overridden by the `aiDailySpendLimit` setting. |
 | `AI_DAILY_LIMIT` | Whole-workspace daily AI-**request** ceiling, kept as a blunt secondary guard. Default `5000`; `0` disables. Overridden by the `aiDailyLimit` setting. |
 | `AI_ESTIMATE_CONFIRM_AT` | Pre-flight estimates above this USD amount need an explicit confirmation. Default `1`. Overridden by `aiEstimateConfirmAt`. |
@@ -146,8 +147,9 @@ template advisor, Copilot) so an admin can see what is genuinely expensive.
 |---|---|---|
 | `aiDailySpendLimit` | Per-**workspace** daily **money** ceiling in USD — the real control. `0` disables it. | `10.00` |
 | `aiRates` | Per-model prices in USD per **million** tokens, admin-editable, seeded with current Anthropic pricing (verified 2026-07-25). Cache tokens are priced at 1.25× (writes) and 0.1× (reads) of the input rate. | see table |
-| `aiRateLight` / `aiRateDeep` | Per-**user** sliding-window limits (per 15 min). Unchanged — they are doing their job. | `40` / `15` |
-| `aiRateOcr` | Per-**user** OCR page requests per 15 min. | `400` |
+| `aiRateLight` / `aiRateDeep` | Per-**user** sliding-window limits (per 15 min), counted in the database so they survive a restart. `0` turns one off. | `0` / `0` (off) |
+| `aiRateOcr` | Per-**user** OCR page requests per 15 min. `0` turns it off. | `0` (off) |
+| `aiLogDays` | Days Jambo's log keeps each question and answer, then removed (at least 1). | `90` |
 | `aiDailyLimit` | Per-**workspace** daily request ceiling, now only a blunt secondary guard; `0` disables it. | `5000` |
 | `aiEstimateConfirmAt` | Pre-flight estimates above this USD amount require explicit confirmation. | `1.00` |
 | `ocrMaxPages` | Max pages OCR'd per document. | `30` |
