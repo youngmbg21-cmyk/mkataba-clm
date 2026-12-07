@@ -326,6 +326,14 @@ db.exec(`
     model TEXT NOT NULL, steps INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_copilot_log_org_at ON copilot_log (org_id, at);
+  -- SECURITY ROUND 2, Rule 16 (7 Dec 2026): every rate limiter's hits live here, not in the server's memory, so a
+  -- limit survives a restart and two servers on one database share one count. One row per counted attempt; the key
+  -- is "<bucket>:<who>" (a person's id or an address, never a name); win is that bucket's window, for the sweep.
+  CREATE TABLE IF NOT EXISTS rate_hits (
+    key TEXT NOT NULL, at INTEGER NOT NULL, win INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_rate_hits_key_at ON rate_hits (key, at);
+  CREATE INDEX IF NOT EXISTS idx_rate_hits_at ON rate_hits (at);
 `);
 
 const now = () => new Date().toISOString();
@@ -3532,12 +3540,11 @@ app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/mailroo
    req.ip is the socket address, which is also correct. */
 const clientIp = req => (req.ip || null);
 
-// E8-T1: in-memory sliding-window rate limiter (no deps). Keyed by ip+bucket by
+// E8-T1: sliding-window rate limiter (no deps). Keyed by ip+bucket by
 // default; pass opts.keyFn to key by something else (e.g. the signed-in user),
 // and pass a function for `max` to make the cap settings-driven at runtime.
-// NOTE: in-memory + single-instance — this map (and the daily counter below)
-// would need a shared store (Redis/DB) if HaTi is ever run on multiple nodes.
-const rlHits = new Map();
+// THE COUNTS ARE IN THE DATABASE (security round 2, Rule 16, 7 Dec 2026): table rate_hits, so a restart does not
+// hand out a fresh allowance and servers on one database share one count.
 /* ---------- WHO IS LOOKING, RIGHT NOW — REMOVED ----------
    There was a presenceMap here: contract_id → { name, at }, the last
    counterparty read of a live share link, written by GET /api/shares/:token
@@ -3570,11 +3577,17 @@ const rlNoteWindow = (key, windowMs) => {
   const b = String(key).split(':')[0];
   if (!(rlWindows.get(b) >= windowMs)) rlWindows.set(b, windowMs);
 };
+/* THE COUNT LIVES IN THE DATABASE (security round 2, Rule 16, 7 Dec 2026). It used to be a Map in this process's
+   memory: a restart (every deploy) handed every guesser and every heavy Jambo user a fresh allowance, and two servers
+   on one database each kept their own count. One row per counted attempt in rate_hits, read back as a sliding window;
+   the sweep below deletes what no window still needs. */
+const rlCountStmt = db.prepare('SELECT COUNT(*) AS n FROM rate_hits WHERE key = ? AND at > ?');
+const rlAddStmt = db.prepare('INSERT INTO rate_hits (key, at, win) VALUES (?, ?, ?)');
+const rlCount = (key, windowMs, nowMs) => Number(rlCountStmt.get(key, nowMs - windowMs).n) || 0;
+const rlAdd = (key, nowMs) => rlAddStmt.run(key, nowMs, rlWindows.get(String(key).split(':')[0]) || 0);
 function rlRecord(key, windowMs) {
   rlNoteWindow(key, windowMs);
-  const nowMs = Date.now();
-  const arr = (rlHits.get(key) || []).filter(t => nowMs - t < windowMs);
-  arr.push(nowMs); rlHits.set(key, arr);
+  rlAdd(key, Date.now());
 }
 function rateLimit(bucket, max, windowMs, opts = {}) {
   const limitOf = typeof max === 'function' ? max : () => max;
@@ -3590,22 +3603,25 @@ function rateLimit(bucket, max, windowMs, opts = {}) {
        untouched; only the ones an admin can set can be turned off this way. */
     const lim = limitOf(req);
     if (!(lim > 0)) return next();
-    const arr = (rlHits.get(key) || []).filter(t => nowMs - t < windowMs);
-    if (arr.length >= lim) {
+    if (rlCount(key, windowMs, nowMs) >= lim) {
       const retry = Math.ceil(windowMs / 1000);
       res.setHeader('Retry-After', retry);
       return res.status(429).json({ error: message, kind: 'rateLimit', retryAfter: retry });
     }
     /* countFailuresOnly: the middleware still REFUSES on a full bucket, but the
        route records the attempt itself, and only when it failed. */
-    if (!opts.countFailuresOnly) { arr.push(nowMs); rlHits.set(key, arr); }
+    if (!opts.countFailuresOnly) rlAdd(key, nowMs);
     next();
   };
 }
-// periodic cleanup so the map cannot grow unbounded
-setInterval(() => { const nowMs = Date.now(); for (const [k, arr] of rlHits) {
-  const win = Math.max(3600000, rlWindows.get(String(k).split(':')[0]) || 0);
-  const keep = arr.filter(t => nowMs - t < win); if (keep.length) rlHits.set(k, keep); else rlHits.delete(k); } }, 600000).unref?.();
+/* periodic clean-up so the table cannot grow unbounded: a row goes once its own bucket's window has passed (never
+   sooner than an hour, as the old sweep kept) — the day-long share-send bucket keeps its day */
+const rlSweep = () => {
+  try { db.prepare('DELETE FROM rate_hits WHERE at < ? - MAX(win, 3600000)').run(Date.now()); }
+  catch (e) { console.warn('[rate-limit] sweep failed: ' + (e && e.message)); }
+};
+rlSweep();
+setInterval(rlSweep, 600000).unref?.();
 /* A SIGN-IN LIMITER COUNTS WRONG GUESSES, NOT PEOPLE ARRIVING AT WORK
    (audit finding, 2026-08-14 — reproduced before it was touched: with a fresh
    workspace and ten members each typing their CORRECT password once, the tenth
@@ -4906,11 +4922,12 @@ if (MAPPER_TOKEN) {
     const presented = String(req.headers.authorization || '');
     const bearer = presented.startsWith('Bearer ') ? presented.slice(7).trim() : '';
     if (!safeEq(bearer, MAPPER_TOKEN)) {
-      console.warn(`[pulse] rejected call from ${clientIp(req) || 'unknown'} — bad or missing token.`);
+      /* E13: the host's log carries no address (personal data); the refusal is said, and rlPulse counts it */
+      console.warn('[pulse] rejected a call — bad or missing token.');
       return res.status(401).json({ error: 'Unauthorized' });
     }
     const usage = aiUsageToday();
-    console.log(`[pulse] served to ${clientIp(req) || 'unknown'} at ${now()}.`);
+    console.log(`[pulse] served at ${now()}.`);
     res.json({
       caps: {
         aiRateLight: intSetting('aiRateLight', 'AI_RATE_LIGHT', 0),
@@ -9628,6 +9645,7 @@ app.get('/api/ai/config', auth, (req, res) => {
       rateDeep: intSetting('aiRateDeep', 'AI_RATE_DEEP', 0),
       rateOcr: intSetting('aiRateOcr', 'AI_RATE_OCR', 0),
       windowMinutes: Math.round(AI_WINDOW_MS / 60000),
+      logDays: copilotLogDays(),           // E13: days Jambo's log keeps a question and its answer
       dailySpendLimit: aiDailySpendLimit(),   // 0 = disabled — the PRIMARY control
       dailyLimit: aiDailyLimit(),             // 0 = disabled — blunt secondary guard
       estimateConfirmAt: numSetting('aiEstimateConfirmAt', 'AI_ESTIMATE_CONFIRM_AT', 1),
@@ -9728,7 +9746,8 @@ app.put('/api/ai/allowance', auth, admin, (req, res) => {
   if (a.budget <= 0 && a.docs <= 0)
     return res.status(400).json({ error: 'An onboarding allowance needs a money budget, a document count, or both.' });
   setAllowance(a);
-  console.warn(`[ai] onboarding allowance ${open ? 'opened' : 'updated'}: ${money(a.budget)} / ${a.docs || '∞'} docs by ${a.openedBy}`);
+  /* E13: no person's name in the host's log — who opened it is on the allowance record itself */
+  console.warn(`[ai] onboarding allowance ${open ? 'opened' : 'updated'}: ${money(a.budget)} / ${a.docs || '∞'} docs`);
   res.json({ ok: true, allowance: allowanceView() });
 });
 
@@ -9743,7 +9762,7 @@ app.post('/api/ai/allowance/document', auth, editor, (req, res) => {
 app.put('/api/ai/config', auth, admin, (req, res) => {
   const { key, model, modelFast, modelDeep, clear,
     rateLight, rateDeep, rateOcr, dailyLimit, maxChars, docChars, maxContracts,
-    dailySpendLimit, estimateConfirmAt, ocrMaxPages, thoroughExtract, renewalPrep, renewalPrepMax, navigate, rates } = req.body || {};
+    dailySpendLimit, estimateConfirmAt, ocrMaxPages, thoroughExtract, renewalPrep, renewalPrepMax, navigate, rates, logDays } = req.body || {};
   if (clear) { setSetting('aiKey', ''); return res.json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY }); }
   /* A key is one word starting "sk-ant-" (27 Sep 2026): a browser-filled
      login password must never be stored as the Copilot key. */
@@ -9798,6 +9817,7 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
   if (renewalPrep !== undefined) setSetting('aiRenewalPrep', !!renewalPrep);
   if (navigate !== undefined) setSetting('aiNavigate', !!navigate);
   setNum('aiRenewalPrepMax', renewalPrepMax, 1);
+  setNum('aiLogDays', logDays, 1);   // E13: how long Jambo's log keeps a question and its answer, at least a day
   // Rate table: {model: {in, out}} in USD per million tokens. Sending {} resets
   // it to the built-in defaults so an admin can always get back to a known state.
   if (rates !== undefined) {
@@ -9813,6 +9833,8 @@ app.put('/api/ai/config', auth, admin, (req, res) => {
       if (!badNum.length) setSetting('aiRates', clean);
     }
   }
+  /* a shorter retention, once stored, takes effect now, not at the next twelve-hour sweep */
+  if (logDays !== undefined && logDays !== null && logDays !== '' && !badNum.includes('aiLogDays')) runCopilotLogRetention();
   if (badNum.length) return res.status(400).json({ error: `Invalid value for ${badNum[0]} — must be a non-negative number within range.` });
   res.json({ ok: true, configured: !!aiKey(), models: { fast: aiModelForTier('fast'), deep: aiModelForTier('deep') },
     limits: { dailySpendLimit: aiDailySpendLimit(), dailyLimit: aiDailyLimit() }, rates: aiRates() });
@@ -14238,8 +14260,9 @@ app.post('/api/ai/readings', auth, editor, rlAiDeep, aiFeature('readings'), aiBu
        missing one, and cached it would be served for the life of the wording.
        Below that line a dropped entry is still counted and said. */
     const partial = entriesN > 0 && unmatched * 4 > entriesN;
+    /* E13: the keys and counts only — the echoed and wanted headings are the contract's own words, never the host's log */
     if (unmatched) console.warn(`[readings] ${id}: ${unmatched} of ${entriesN} entries refused${partial ? ' — PARTIAL, not cached' : ''}: ` +
-      failed.slice(0, 8).map(f => `${f.key} echoed "${f.echo}" wanted "${f.want}"`).join(' | '));
+      failed.slice(0, 8).map(f => f.key || '?').join(' | '));
     /* A PAGE THAT NEVER ANSWERED IS NOT A WHOLE EDITION EITHER, so it is not
        cached: the next press asks for the pages that are missing rather than
        serving a document with a hole in it for the life of the wording. */
@@ -15359,7 +15382,8 @@ function mailroomSignatureWhy(req) {
 /* every refusal is said in the server's log and kept in mailroom_log (never the key, never the body) */
 function mailroomRefused(req, why) {
   const ip = String(req.ip || '').slice(0, 64);
-  console.warn('[mailroom] refused: ' + why + (ip ? ' (from ' + ip + ')' : ''));
+  /* E13: the address is kept in mailroom_log (admins, 90 days), never in the host's log */
+  console.warn('[mailroom] refused: ' + why);
   try {
     db.prepare('INSERT INTO mailroom_log (at, why, ip) VALUES (?,?,?)').run(now(), why, ip);
     db.prepare('DELETE FROM mailroom_log WHERE at < ?').run(new Date(Date.now() - 90 * 864e5).toISOString());
@@ -17923,6 +17947,22 @@ function logCopilotTurn(req, row) {
       Number(row.quoteDrops) || 0, String(row.model || ''), Number(row.steps) || 0, req && req._jamboReadPrivate ? 1 : 0);
   } catch (e) { console.warn('[copilot-log] failed to record a chat turn: ' + e.message); }
 }
+/* JAMBO'S LOG IS KEPT FOR A SET TIME, THEN REMOVED (security round 2, E13, 7 Dec 2026). copilot_log holds every
+   question a person asked Jambo and every answer, and was kept for ever. It is now kept for aiLogDays days — 90 by
+   default: three months covers a quarter's look back at "what did Jambo tell us before we signed?" without keeping a
+   person's every question indefinitely. An admin sets it in Settings › Jambo's limits (at least 1 day; AI_LOG_DAYS on
+   the host). The clean-up runs when the server starts, every twelve hours, and at once when an admin shortens it. */
+const COPILOT_LOG_DAYS_DEFAULT = 90;
+const COPILOT_LOG_SWEEP_MS = 12 * 60 * 60 * 1000;
+const copilotLogDays = () => Math.max(1, intSetting('aiLogDays', 'AI_LOG_DAYS', COPILOT_LOG_DAYS_DEFAULT) || COPILOT_LOG_DAYS_DEFAULT);
+function runCopilotLogRetention() {
+  try {
+    const cutoff = new Date(Date.now() - copilotLogDays() * 864e5).toISOString();
+    return Number(db.prepare('DELETE FROM copilot_log WHERE at < ?').run(cutoff).changes) || 0;
+  } catch (e) { console.warn('[copilot-log] the retention clean-up failed: ' + (e && e.message)); return 0; }
+}
+runCopilotLogRetention();
+setInterval(runCopilotLogRetention, COPILOT_LOG_SWEEP_MS).unref?.();
 
 app.post('/api/ai/chat', auth, passwordCurrent, rlAiLight, aiFeature('chat'), aiBudgetGuard, capAiInput, async (req, res) => {
   const key = aiKey();
@@ -18097,7 +18137,7 @@ app.get('/api/ai/log', auth, admin, (req, res) => {
     && !arr(r.cited_ids).some(id => db.prepare('SELECT 1 FROM contracts WHERE id=?').get(String(id)) && !idInScope(scope, String(id))));
   /* a turn that read the asker's private words shows its words only to that person (owner, 30 Nov 2026) */
   const shut = r => !!r.private_read && String(r.user_id) !== String(req.user.id);
-  res.json({ hidden: all.length - rows.length, withheld: rows.filter(shut).length, entries: rows.map(r => ({
+  res.json({ hidden: all.length - rows.length, withheld: rows.filter(shut).length, retentionDays: copilotLogDays(), entries: rows.map(r => ({
     id: r.id, at: r.at, userId: r.user_id, userEmail: r.user_email,
     question: shut(r) ? null : r.question, answer: shut(r) ? null : r.answer,
     ...(r.private_read ? { privateRead: true } : {}),
@@ -34967,13 +35007,14 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     }, { feature: 'template_convert', model: TPL_CONVERT_MODEL, who: aiWho(req) });
     if (!out.ok) {
       errorNote = `The converter could not reach the model (HTTP ${out.status}) — the original file is stored with this template; convert the document again to retry`;
-      console.error('[template-convert] model call failed:', out.status, String(out.error).slice(0, 500));
+      console.error('[template-convert] model call failed: HTTP', out.status);
     } else {
       const block = (out.data.content || []).find(x => x.type === 'tool_use');
       const cleaned = tplConvertClean(block && block.input);
       if (!cleaned.blocks || !cleaned.blocks.length) {
         errorNote = 'The model returned nothing usable — the original file is stored with this template; convert the document again to retry';
-        console.error('[template-convert] unusable response:', JSON.stringify(out.data.content || []).slice(0, 2000));
+        /* E13: what the model wrote is the document's own wording — the host's log says only that it was unusable */
+        console.error('[template-convert] unusable response: no usable template blocks in the reply');
       } else {
         converted = cleaned;
         if (out.truncated) converted._cut = true;
@@ -35495,9 +35536,14 @@ app.use((req, res) => {
    api() could only say "Request failed (413)". Registered LAST, after every
    route and static tree, which is what makes it the error handler. The detail
    goes to the server log; the reader gets a sentence. */
+/* E13 (security round 2, 7 Dec 2026): what the host's log may say about a request — its path with any long
+   token-like segment (a share link's token, a reset token) masked, and no query string */
+const logPathOf = req => String((req && req.path) || '').split('/')
+  .map(s => (s.length >= 16 && /^[A-Za-z0-9_.~%-]+$/.test(s)) ? ':token' : s).join('/').slice(0, 200);
 app.use((err, req, res, next) => {
   const status = Number(err && (err.status || err.statusCode)) || 500;
-  if (status >= 500) console.error(`[server] ${req.method} ${req.originalUrl}:`, (err && err.stack) || err);
+  /* E13: the route's path only — never the query string (a search's words, a filter) and never a link's token */
+  if (status >= 500) console.error(`[server] ${req.method} ${logPathOf(req)}:`, (err && err.stack) || err);
   if (res.headersSent) return next(err);
   const say = status === 413 ? 'That is too large to send in one go.'
     : (err && err.type === 'entity.parse.failed') ? 'The request could not be read — please try again.'

@@ -9819,6 +9819,8 @@ function stEngineBodyHtml(){
         ${stLimitField('ai-docchars',i18t('set_lim_doc'),i18t('set_lim_doc_sub'),1000)}
         ${stLimitField('ai-maxcontracts',i18t('set_lim_contracts'),i18t('set_lim_contracts_sub'),1)}
         ${stLimitField('ai-renewal-max',i18t('set_lim_renewal_max'),i18t('set_lim_renewal_max_sub'),1)}
+        ${''/* E13 (security round 2, 7 Dec 2026): how long Jambo's log keeps each question and answer */}
+        ${stLimitField('ai-log-days',i18t('set_lim_log_days'),i18t('set_lim_log_days_sub'),1)}
       </div>
       <label style="display:flex;align-items:flex-start;gap:var(--s-2);margin-top:9px;font-size:var(--t-label);color:var(--color-neutral-700);line-height:1.45;cursor:pointer">
         <input id="ai-thorough" type="checkbox" style="margin-top:2px;width:14px;height:14px;accent-color:var(--color-accent);flex:none"/>
@@ -9990,7 +9992,7 @@ function stWireEngine(){
       fillN('ai-daily-spend',lim.dailySpendLimit); fillN('ai-estimate-confirm',lim.estimateConfirmAt);
       fillN('ai-maxchars',lim.maxChars); fillN('ai-docchars',lim.docChars); fillN('ai-maxcontracts',lim.maxContracts);
       const th=document.getElementById('ai-thorough'); if(th&&document.activeElement!==th) th.checked=!!lim.thoroughExtract;
-      fillN('ai-renewal-max',lim.renewalPrepMax);
+      fillN('ai-renewal-max',lim.renewalPrepMax); fillN('ai-log-days',lim.logDays);
       const rp=document.getElementById('ai-renewal-prep');
       if(rp&&document.activeElement!==rp) rp.checked=lim.renewalPrep!==false;
       const nv=document.getElementById('ai-navigate');
@@ -10035,7 +10037,7 @@ function stWireEngine(){
     const whole={ rateLight:num('ai-rate-light'), rateDeep:num('ai-rate-deep'), rateOcr:num('ai-rate-ocr'),
       dailyLimit:num('ai-daily'), maxChars:num('ai-maxchars'), docChars:num('ai-docchars'),
       maxContracts:num('ai-maxcontracts'), ocrMaxPages:num('ai-ocr-pages'),
-      renewalPrepMax:num('ai-renewal-max') };
+      renewalPrepMax:num('ai-renewal-max'), logDays:num('ai-log-days') };
     for(const [k,v] of Object.entries(whole)) if(v!==undefined&&(!Number.isFinite(v)||v<0||Math.floor(v)!==v)){ stDrawerRefuse(i18t('set_t_whole_number',{k})); return; }
     const cash={ dailySpendLimit:num('ai-daily-spend'), estimateConfirmAt:num('ai-estimate-confirm') };
     for(const [k,v] of Object.entries(cash)) if(v!==undefined&&(!Number.isFinite(v)||v<0)){ stDrawerRefuse(i18t('set_t_non_negative',{k})); return; }
