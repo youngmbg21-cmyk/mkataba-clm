@@ -141,7 +141,9 @@ describe('Rule 2 — every /api route refuses by default unless it asks sign-in 
       await c.json('/api/login', { method: 'POST', body: { email: 'everything@example.co.ke', password: 'their-own-pass-9' } });
       const token = c.cookie.split('=')[1];
       const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
-      try { d.prepare('UPDATE sessions SET expires_at=? WHERE token=?').run(new Date(Date.now() - 60000).toISOString(), token); } finally { d.close(); }
+      /* the sessions table keeps the token's hash (E1), never the token: the row is found by it, and the move must land */
+      const key = 'sha256:' + crypto.createHash('sha256').update(token).digest('hex');
+      try { assert.equal(d.prepare('UPDATE sessions SET expires_at=? WHERE token=?').run(new Date(Date.now() - 60000).toISOString(), key).changes, 1, 'the session was found and moved into the past'); } finally { d.close(); }
       expiredCookie = c.cookie;
     });
     after(async () => { await h.stop(); });

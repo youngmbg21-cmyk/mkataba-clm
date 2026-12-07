@@ -5245,11 +5245,11 @@ function apiServedPath(fullPath) {
 function apiDenyByDefault(req, res, next) {
   const full = (req.baseUrl || '') + (req.path || '');
   if (apiOpenFor(req.method, full)) return next();
-  const s = readSession(req);
+  /* the ONE session reader (E1): past 30 days or idle 12 hours is dead, said the way auth says it */
+  const s = readSessionAt(req);
+  if (s && s.dead) { clearCookie(res); return res.status(401).json({ error: 'Session expired — please sign in again' }); }
   if (!s && !apiServedPath(full)) return next();
   if (!s) return res.status(401).json({ error: 'Not signed in' });
-  if (s.session && s.session.expires_at && Date.parse(s.session.expires_at) < Date.now())
-    return res.status(401).json({ error: 'Session expired — please sign in again' });
   next();
 }
 app.use('/api', apiDenyByDefault);
