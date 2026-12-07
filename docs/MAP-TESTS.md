@@ -1582,3 +1582,6 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## SECURITY ROUND 2 — E9 (7 Dec 2026)
 - audit-tests/E9-planted-instructions.test.js: planted words in a contract change no record, share, user or mail; walled contracts never reach the model or the answer (citations, cards, compare columns, rule door, doors); streamed chat alike; no value for a no-values reader; the request draft never sends; the round agent only recommends; no /api/ai/* route writes, no acting tool.
+
+## SECURITY ROUND 2 — E7 (7 Dec 2026)
+- audit-tests/E7-person-erasure.test.js: who must not (editor, stream member, Viewer, signed out, oneself, bad input, a member by the email path); an outside contact gone from every table and every contract key; a signed agreement keeps signatures, route, wording and hash; legal hold byte-identical; a member removed, signed out, private rows gone, Jambo's log kept under the placeholder; a namesake member untouched; an unknown address changes nothing.

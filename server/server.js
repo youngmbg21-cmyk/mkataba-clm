@@ -23422,14 +23422,260 @@ app.delete('/api/users/:id', auth, admin, (req, res) => {
      (approver/backup/reviewer links, rules to the admins, stand-in rules ended, requests back to the queue, held
      contracts counted), in one transaction with the removal; the admin is told what moved (handedOn) */
   let handedOn = null;
-  txn(() => {
-    handedOn = srvViewerHandOn(target, req.user, { removed: true });
-    db.prepare('DELETE FROM users WHERE id=?').run(req.params.id);
-    db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id);
-    srvRetireResetLinks(req.params.id);
-    ikCheckLinksRetire('user', req.params.id);
-  });
+  txn(() => { handedOn = srvMemberRemove(target, req.user); });
   res.json({ ok: true, ...srvHandedOnBody(handedOn) });
+});
+/* ONE REMOVAL, TWO DOORS: Remove (above) and Erase on request (below) end a member's account the same way — what they
+   held handed on (srvViewerHandOn), the row, their sessions and reset links gone. Called inside the caller's txn. */
+function srvMemberRemove(target, by) {
+  const handedOn = srvViewerHandOn(target, by, { removed: true });
+  db.prepare('DELETE FROM users WHERE id=?').run(String(target.id));
+  db.prepare('DELETE FROM sessions WHERE user_id=?').run(String(target.id));
+  srvRetireResetLinks(target.id);
+  ikCheckLinksRetire('user', target.id);
+  return handedOn;
+}
+
+/* ============================================================================
+   ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026; the checklist's "Add person-level
+   erasure that keeps the history"). Retention per stream and legal hold already existed; nothing could take ONE
+   PERSON's details out when they asked. An admin now can — for a member (from their sheet: the account ends as Remove
+   ends it, then their details go) or for anyone no longer here, a former member or an outside contact, named by email.
+
+   WHAT GOES: the person's name, email and phone, replaced by a neutral placeholder wherever HaTi stores them — every
+   table (copilot_log, the outbox, notes and their authors, links, the trail tables…) and every contract record
+   (participants, contacts, the address book, notes, presence, the trail's lines). A member's own private rows (their
+   notes, alerts, phone devices, sessions) are deleted. The history stays readable: a line that named them now names
+   "A former member" (or "An outside contact"), with the same act, time and words around it.
+   WHAT STAYS, AND WHY: the legal content of an agreement is not personal data to take out of it —
+   · the WORDING of any contract (body, uploads, fill-ins, the paper's form values) is the agreement and is never edited
+     here; nor is a copy of it as sent (share_payload_history.doc_text) nor a stored file;
+   · a SIGNED or part-signed contract keeps its signatures, its signing route and every field frozen at signature
+     (EXECUTED_IMMUTABLE) exactly as signed — a signature record is evidence of who signed and is NEVER silently altered;
+   · the negotiation's change chain keeps each change's author, because each change's fingerprint is computed over it
+     (negoHashInput) and editing it would break the chain's proof;
+   · a contract on LEGAL HOLD is not touched at all until the hold is released.
+   Each of those is said in the answer (kept.signed, kept.held) and on the contract's own trail, so nothing is silent.
+   THE ERASURE ITSELF IS RECORDED: a line on each contract it touched or kept, and one trail row (account_acts 'erased')
+   naming only the placeholder and the counts — never the details it took out.
+   ============================================================================ */
+const ERASE_NAME = { member: 'A former member', contact: 'An outside contact' };
+const ERASE_KINDS = ['former', 'contact'];
+/* keys that hold an agreement's wording or its signing evidence, at any depth of any stored JSON */
+const ERASE_KEEP_ANYWHERE = new Set(['body', 'redlineText', 'bodyHtml', 'html', 'upload', 'extractedText', 'fills', 'templateForm', 'fields',
+  'execution', 'signedCopy', 'signatures', 'hash', 'sealVersion', 'signSpots']);
+/* the fields a negotiation change's fingerprint is computed over (negoHashInput): kept on any object that carries a chain */
+const ERASE_CHAIN_FIELDS = new Set(['author', 'oldText', 'newText', 'bodyHtml', 'ops', 'headingText', 'clauseId', 'createdAt', 'changeType', 'prevChangeHash', 'hash']);
+/* where one object names a person by address beside their name and phone */
+const ERASE_PAIRS = [['email', 'name'], ['counterpartyEmail', 'counterpartyName'], ['recipientEmail', 'recipientName'], ['recipient_email', 'recipient_name'], ['to', 'toName']];
+const ERASE_PHONE_KEYS = ['phone', 'mobile', 'tel', 'counterpartyPhone', 'recipientPhone', 'recipient_phone'];
+/* where one object names a person by their member id beside their name or address */
+const ERASE_ID_KEYS = ['id', 'userId', 'authorId', 'byId', 'memberId', 'uid'];
+const ERASE_ID_NAMED = ['name', 'author', 'by', 'byName', 'userName', 'authorName', 'email'];
+/* tables this sweep never reads: contracts are walked one by one below; the search index is rebuilt whole after;
+   users is the members' own table (a member erased is removed first; a namesake is someone else) */
+const ERASE_SKIP_TABLES = new Set(['contracts', 'users', 'hs_docs', 'hs_dirty', 'sqlite_sequence']);
+/* columns that hold the paper itself or file bytes */
+const ERASE_SKIP_COLUMNS = new Set(['files.data', 'intake_files.data', 'share_payload_history.doc_text']);
+const eraseRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const eraseFold = s => String(s == null ? '' : s).trim().toLowerCase();
+const eraseDigits = s => String(s == null ? '' : s).replace(/\D/g, '');
+/* The one scrubber: which values are this person, and what takes their place. */
+function eraseScrubber(who) {
+  const emails = who.emails.map(eraseFold).filter(Boolean);
+  const names = who.names.filter(n => eraseFold(n).length >= 3);
+  const phones = who.phones.filter(p => eraseDigits(p).length >= 6);
+  const nameRes = names.map(n => new RegExp('(?<![\\p{L}\\p{N}])' + eraseRe(n.trim()).replace(/\s+/g, '\\s+') + '(?![\\p{L}\\p{N}])', 'giu'));
+  const emailRes = emails.map(e => new RegExp(eraseRe(e), 'gi'));
+  const phoneRes = phones.map(p => new RegExp(eraseRe(p.trim()), 'g'));
+  const isEmail = v => emails.includes(eraseFold(v));
+  const isPhone = v => { const d = eraseDigits(v); return d.length >= 6 && phones.some(p => eraseDigits(p) === d) && /^[\s\d()+\-./]+$/.test(String(v)); };
+  const isName = v => names.some(n => eraseFold(n) === eraseFold(v));
+  const text = s => {
+    let t = String(s);
+    for (const re of emailRes) t = t.replace(re, who.ph.email);
+    for (const re of phoneRes) t = t.replace(re, '');
+    for (const re of nameRes) t = t.replace(re, who.ph.name);
+    return t;
+  };
+  const value = v => (isEmail(v) ? who.ph.email : isPhone(v) ? '' : isName(v) ? who.ph.name : text(v));
+  /* a quick test before a row or a record is walked at all */
+  const needles = emails.concat(names.map(eraseFold)).concat(phones);
+  const touches = s => { const t = String(s || '').toLowerCase(); return needles.some(n => n && t.includes(String(n).toLowerCase())); };
+  return { isEmail, value, touches, needles };
+}
+/* Walk one stored JSON value, scrubbing every string outside the kept keys; returns the number of strings changed.
+   `rootKeep` is a record's own frozen keys (a signed contract's EXECUTED_IMMUTABLE), read at its top level only. */
+function eraseWalk(x, S, who, rootKeep) {
+  let n = 0;
+  const one = (o, k) => { const v = o[k]; if (typeof v !== 'string' || !v) return; const w = S.value(v); if (w !== v) { o[k] = w; n++; } };
+  const go = (node, isRoot) => {
+    if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) { if (typeof node[i] === 'string') one(node, i); else if (node[i] && typeof node[i] === 'object') go(node[i], false); } return; }
+    if (!node || typeof node !== 'object') return;
+    const kept = k => (isRoot && rootKeep && rootKeep.has(k)) || ERASE_KEEP_ANYWHERE.has(k) || (chained && ERASE_CHAIN_FIELDS.has(k));
+    const chained = Object.prototype.hasOwnProperty.call(node, 'prevChangeHash') || Object.prototype.hasOwnProperty.call(node, 'hashV');
+    /* the person's own object: named by address, or by their member id — its name and phone go with the address */
+    const theirs = ERASE_PAIRS.some(([ek]) => typeof node[ek] === 'string' && S.isEmail(node[ek]))
+      || (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId));
+    if (theirs) {
+      for (const [, nk] of ERASE_PAIRS) if (!kept(nk) && typeof node[nk] === 'string' && node[nk] && node[nk] !== who.ph.name) { node[nk] = who.ph.name; n++; }
+      if (who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId))
+        for (const nk of ERASE_ID_NAMED) if (!kept(nk) && typeof node[nk] === 'string' && node[nk]) { const w = nk === 'email' ? who.ph.email : who.ph.name; if (node[nk] !== w) { node[nk] = w; n++; } }
+      for (const pk of ERASE_PHONE_KEYS) if (!kept(pk) && typeof node[pk] === 'string' && node[pk]) { node[pk] = ''; n++; }
+    }
+    for (const k of Object.keys(node)) {
+      if (kept(k)) continue;
+      if (typeof node[k] === 'string') one(node, k); else if (node[k] && typeof node[k] === 'object') go(node[k], false);
+    }
+  };
+  go(x, true);
+  return n;
+}
+/* the person's details as HaTi holds them: the names and phones stored beside their address (or their member id) */
+function eraseDiscover(who) {
+  const names = new Set(who.names), phones = new Set(who.phones);
+  const look = node => {
+    if (Array.isArray(node)) { node.forEach(look); return; }
+    if (!node || typeof node !== 'object') return;
+    const byMail = ERASE_PAIRS.filter(([ek]) => typeof node[ek] === 'string' && who.emails.includes(eraseFold(node[ek])));
+    for (const [, nk] of byMail) if (typeof node[nk] === 'string' && node[nk].trim()) names.add(node[nk].trim());
+    const byId = who.memberId && ERASE_ID_KEYS.some(k => node[k] != null && String(node[k]) === who.memberId);
+    if (byMail.length || byId) for (const pk of ERASE_PHONE_KEYS) if (typeof node[pk] === 'string' && node[pk].trim()) phones.add(node[pk].trim());
+    Object.values(node).forEach(v => { if (v && typeof v === 'object') look(v); });
+  };
+  for (const e of who.emails) {
+    const like = '%' + e.replace(/[\\%_]/g, '\\$&') + '%';
+    for (const r of db.prepare("SELECT json FROM contracts WHERE LOWER(json) LIKE ? ESCAPE '\\'").all(like)) { try { look(JSON.parse(r.json)); } catch (_) { /* a row that is not JSON names nobody */ } }
+    for (const r of db.prepare("SELECT recipient_name FROM shares WHERE LOWER(recipient_email)=?").all(e)) if (r.recipient_name) names.add(String(r.recipient_name).trim());
+  }
+  return { names: [...names].filter(Boolean), phones: [...phones].filter(Boolean) };
+}
+/* every plain table the sweep reads, with its text columns: virtual tables and their shadow tables left out */
+function eraseTables() {
+  const all = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='table'").all();
+  const virt = all.filter(t => /^CREATE VIRTUAL TABLE/i.test(String(t.sql || ''))).map(t => t.name);
+  return all.filter(t => !virt.includes(t.name) && !virt.some(v => t.name.startsWith(v + '_')) && !ERASE_SKIP_TABLES.has(t.name))
+    .map(t => ({ name: t.name, cols: db.prepare(`PRAGMA table_info("${t.name}")`).all() }))
+    .map(t => ({ name: t.name, cols: t.cols.filter(c => !/BLOB|INT|REAL|NUM/i.test(String(c.type || '')) && !ERASE_SKIP_COLUMNS.has(t.name + '.' + c.name)).map(c => c.name), all: t.cols.map(c => c.name) }))
+    .filter(t => t.cols.length);
+}
+function srvErasePerson(who, by) {
+  const S = eraseScrubber(who);
+  const out = { rows: 0, contracts: [], tables: {}, kept: { signed: [], held: [] } };
+  const heldIds = new Set();
+  /* 1. EVERY CONTRACT RECORD, one by one, under the agreement's own protections */
+  for (const r of db.prepare('SELECT id, json, version, seq FROM contracts').all()) {
+    if (!S.touches(r.json)) continue;
+    let c = null; try { c = JSON.parse(r.json); } catch (_) { continue; }
+    const ref = contractRef(c) || r.id;
+    if (kpHeld(c)) { out.kept.held.push(ref); heldIds.add(r.id); continue; }
+    const rootKeep = isExecutedRow(c) ? new Set([...EXECUTED_IMMUTABLE, 'signerPlan']) : anySignatureRow(c) ? new Set(['signatures', 'signerPlan', ...SIGNED_WORDING_FROZEN]) : null;
+    const n = eraseWalk(c, S, who, rootKeep);
+    /* what is still theirs on this record after the walk is what the record keeps for the law: said, never silent */
+    const left = S.touches(JSON.stringify(c));
+    if (!n && !left) continue;
+    const signed = left && (isExecutedRow(c) || anySignatureRow(c));
+    if (signed) out.kept.signed.push(ref);
+    c.audit = (Array.isArray(c.audit) ? c.audit : []).concat([{ at: now(), user: String(by.name || by.email || 'Admin'), userId: String(by.id || ''),
+      action: 'Personal details erased', detail: `${who.ph.name}'s name, email and phone were erased on request.`
+        + (signed ? ' Their signature and what was signed are kept exactly as signed: they are the legal record of this agreement.'
+          : left ? ' The agreement\'s own wording and its negotiation record are kept as written.' : '') }]);
+    c._seq = r.seq;
+    upsertContract(c, (r.version || 0) + 1);
+    out.contracts.push(ref);
+  }
+  /* 2a. A MEMBER'S OWN PRIVATE ROWS go whole: their notes and events, alerts, phone devices */
+  if (who.memberId) for (const tb of ['my_items', 'watches', 'push_subs']) {
+    const n = db.prepare(`DELETE FROM ${tb} WHERE user_id=?`).run(who.memberId).changes;
+    if (n) { out.rows += n; out.tables[tb] = (out.tables[tb] || 0) + n; }
+  }
+  /* 2. EVERY OTHER TABLE, every text column: a row that names them is scrubbed; JSON is walked like a record */
+  /* the name column beside an id column: by_id → by_name, user_id → user_name, created_by → created_by_name */
+  const nameColOf = ic => /_id$/i.test(ic) ? ic.replace(/_id$/i, '_name') : ic + '_name';
+  for (const t of eraseTables()) {
+    const where = t.cols.map(c => `LOWER("${c}") LIKE ? ESCAPE '\\'`).join(' OR ');
+    const idCols = who.memberId ? t.all.filter(c => /(^|_)id$|^created_by$/i.test(c)) : [];
+    const seen = new Map();
+    for (const nd of S.needles) {
+      const like = '%' + String(nd).toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
+      for (const row of db.prepare(`SELECT rowid AS _r, * FROM "${t.name}" WHERE ${where}`).all(...t.cols.map(() => like))) seen.set(row._r, row);
+    }
+    if (idCols.length) for (const row of db.prepare(`SELECT rowid AS _r, * FROM "${t.name}" WHERE ${idCols.map(c => `"${c}" = ?`).join(' OR ')}`)
+      .all(...idCols.map(() => who.memberId))) seen.set(row._r, row);
+    /* a contract on legal hold keeps its rows in every table, as it keeps its record */
+    if (heldIds.size && t.all.includes('contract_id')) for (const [k, row] of seen) if (heldIds.has(String(row.contract_id))) seen.delete(k);
+    for (const row of seen.values()) {
+      /* the row's own linked columns: every name column of a row that holds their address, the name beside their id */
+      const linked = new Set();
+      if (t.cols.some(c => typeof row[c] === 'string' && S.isEmail(row[c]))) t.cols.filter(c => /(^|_)name$/i.test(c)).forEach(c => linked.add(c));
+      for (const ic of idCols) if (String(row[ic]) === who.memberId) linked.add(nameColOf(ic));
+      const set = {};
+      for (const c of t.cols) {
+        const v = row[c]; if (typeof v !== 'string' || !v) continue;
+        let w = v;
+        if (/^\s*[[{]/.test(v)) {
+          let j; try { j = JSON.parse(v); } catch (_) { j = undefined; }
+          w = j === undefined ? S.value(v) : (eraseWalk(j, S, who, null) ? JSON.stringify(j) : v);
+        } else w = S.value(v);
+        if (linked.has(c) && w === v) w = who.ph.name;
+        if (w !== v) set[c] = w;
+      }
+      const cols = Object.keys(set);
+      if (!cols.length) continue;
+      db.prepare(`UPDATE "${t.name}" SET ${cols.map(c => `"${c}"=?`).join(', ')} WHERE rowid=?`).run(...cols.map(c => set[c]), row._r);
+      out.rows++; out.tables[t.name] = (out.tables[t.name] || 0) + 1;
+    }
+  }
+  /* 4. THE ONE SEARCH IS A READING: emptied and read again whole at its next use, so no old passage keeps them */
+  if (hsOk) { hsDrop('1=1'); db.prepare("DELETE FROM settings WHERE key='hsBuilt'").run(); }
+  return out;
+}
+ACCT_KINDS.erased = 'Personal details erased on request';
+app.post('/api/people/erase', auth, admin, (req, res) => {
+  const b = req.body || {};
+  /* a user id that is there but is not a name of one (0, null, a list…) is a malformed ask, never "no member named" */
+  if (b.userId !== undefined && !(typeof b.userId === 'string' && b.userId.trim())) return res.status(400).json({ error: 'That is not a member\'s id.' });
+  const userId = typeof b.userId === 'string' ? b.userId.trim() : '';
+  if (userId && b.email !== undefined) return res.status(400).json({ error: 'Name the member or give an email, not both.' });
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase().slice(0, 200) : '';
+  let target = null, kind = 'contact';
+  if (userId) {
+    if (userId === req.user.id) return res.status(400).json({ error: 'You cannot erase your own details. Ask another admin.' });
+    target = db.prepare('SELECT * FROM users WHERE id=?').get(userId);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    kind = 'member';
+  } else {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Give the email address of the person to erase.' });
+    if (!ERASE_KINDS.includes(b.kind)) return res.status(400).json({ error: 'Say whether they were a member here before, or an outside contact.' });
+    const member = db.prepare('SELECT id FROM users WHERE LOWER(email)=?').get(email);
+    if (member) return res.status(409).json({ error: 'This address belongs to a member. Erase them from their own sheet in Settings › People, so their account ends first.', memberId: member.id });
+    kind = b.kind === 'former' ? 'member' : 'contact';
+  }
+  const ref = rid(4);
+  const ph = { name: ERASE_NAME[kind], email: `erased-${ref}@erased.invalid` };
+  const given = typeof b.name === 'string' ? b.name.trim().slice(0, 120) : '';
+  const phone = typeof b.phone === 'string' ? b.phone.trim().slice(0, 40) : '';
+  const who = { memberId: target ? String(target.id) : '', emails: [target ? eraseFold(target.email) : email], names: [], phones: phone ? [phone] : [], ph };
+  if (target && target.name) who.names.push(String(target.name).trim());
+  if (given) who.names.push(given);
+  let handedOn = null, out = null, nameShared = [];
+  txn(() => {
+    if (target) handedOn = srvMemberRemove(target, req.user);
+    const found = eraseDiscover(who);
+    /* a name another member still wears is that member's too: it is taken out only where it stands beside the
+       person's own address or member id, never on its own */
+    const members = new Set(db.prepare('SELECT name FROM users').all().map(r => eraseFold(r.name)));
+    nameShared = found.names.filter(n => members.has(eraseFold(n)));
+    who.names = found.names.filter(n => !members.has(eraseFold(n)));
+    who.phones = found.phones;
+    out = srvErasePerson(who, req.user);
+    acctRecord(req.user, { id: who.memberId, name: ph.name }, 'erased',
+      `${out.rows} entries and ${out.contracts.length} contracts cleared` + (out.kept.signed.length ? `; ${out.kept.signed.length} signed kept as signed` : '')
+        + (out.kept.held.length ? `; ${out.kept.held.length} on legal hold left until released` : ''));
+  });
+  res.json({ ok: true, found: !!(target || out.rows || out.contracts.length || out.kept.signed.length || out.kept.held.length), placeholder: ph,
+    removed: !!target, contracts: out.contracts, rows: out.rows, tables: out.tables, kept: out.kept, nameShared: nameShared.length > 0,
+    ...(target ? srvHandedOnBody(handedOn) : {}) });
 });
 
 /* ---------- uploaded-file storage (keeps big files out of the synced blob) ----------
