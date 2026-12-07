@@ -7168,6 +7168,8 @@ const stOn=()=>i18t('st_b_on'), stOff=()=>i18t('st_b_off');
 const stApiOnly=()=>typeof API_MODE==='function' && API_MODE();
 const stLastBackup=()=>{ try{ return lsGet('hati.v1.lastBackup'); }catch(e){ return null; } };
 
+/* the Mailroom is on when the server says so (`on`, mailroomPublic); `key` only in a browser-only workspace */
+function stMailroomIsOn(m){ return !!(m && (m.on || m.key)); }
 /* THE MAILROOM'S BACKUP PERSON (owner, 22 Oct 2026: "Documents email should
    always have a person assigned to them directly"). A document belongs to the
    colleague who sent it; this names who has it when the sender is not on
@@ -7826,11 +7828,15 @@ const SET_PANELS={
      pointed at /api/mailroom and sends this key in a header. Rotating it is one
      press, and the old key stops working the moment it is saved.
 
-     THE KEY IS SHOWN, DELIBERATELY. It has to be pasted into another system's
-     settings, and a secret nobody can read is a secret nobody can install. It
-     is admin-only, like every other row on this tab.
+     THE KEY IS SHOWN ONCE, WHEN IT IS MADE (security fix round, 7 Dec 2026;
+     reverses "the key is shown, deliberately", which sent it to every signed-in
+     member, Viewers included). It has to be pasted into another system, so New
+     key puts it in the box to copy; on Save the server keeps only a scrambled
+     fingerprint and never sends it again. The service may also SIGN each post
+     with a time stamp instead of sending the key (see mailroomSignatureWhy).
 
-     TURNING IT OFF IS EMPTYING IT, and the route answers 404 rather than 401 —
+     TURNING IT OFF IS ITS OWN BUTTON (an empty box now keeps the key), and the
+     route answers 404 rather than 401 —
      a workspace that has not set this up should not tell a caller that the
      feature exists. */
   mailroom:{
@@ -7839,7 +7845,8 @@ const SET_PANELS={
     sub:()=>i18t('set_mailroom_sub'),
     state(){
       const m=(state.settings&&state.settings.mailroom)||{};
-      return { dot:m.key?'ok':'off', text: m.key?i18t('set_mailroom_on'):i18t('set_mailroom_off') };
+      const on=stMailroomIsOn(m);
+      return { dot:on?'ok':'off', text: on?i18t('set_mailroom_on'):i18t('set_mailroom_off') };
     },
     body(){
       const m=(state.settings&&state.settings.mailroom)||{};
@@ -7848,7 +7855,7 @@ const SET_PANELS={
       return `<label style="display:block;margin-bottom:var(--s-3)"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_url'))}</span>
         <input id="st-mr-url" type="text" readonly value="${esc(url)}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)"/></label>
       <label style="display:block;margin-bottom:var(--s-3)"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_key'))}</span>
-        <input id="st-mr-key" type="text" value="${esc(m.key||'')}" placeholder="${esc(i18t('set_mailroom_key_ph'))}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)"/></label>
+        <input id="st-mr-key" type="text" value="" autocomplete="off" placeholder="${esc(i18t(stMailroomIsOn(m)?'set_mailroom_key_kept':'set_mailroom_key_ph'))}" style="${window.RV_FLD||ST_INPUT}width:100%;font-family:var(--font-mono)"/></label>
       <label style="display:block;margin-bottom:var(--s-3)"><span style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600)">${esc(i18t('set_mailroom_folder'))}</span>
         <select id="st-mr-folder" style="${window.RV_FLD||ST_INPUT}width:100%"><option value="">${esc(i18t('set_lane_any_stream'))}</option>${
           streams.map(f=>`<option value="${esc(f.id)}"${m.folder===f.id?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>
@@ -7857,6 +7864,7 @@ const SET_PANELS={
       <div style="display:flex;gap:var(--s-2)">
         <button id="st-mr-new" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_rotate'))}</button>
         <button id="st-mr-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
+        ${stMailroomIsOn(m)?`<button id="st-mr-off" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_turn_off'))}</button>`:''}
       </div>
       <p class="st-note" style="margin-top:var(--s-3)">${i18t('set_mailroom_note')}</p>`;
     },
@@ -7878,22 +7886,41 @@ const SET_PANELS={
         const m=(state.settings&&state.settings.mailroom)||{};
         box.outerHTML=stMailroomOwnerSel({ ...m, folder:String(e.target.value||''), ownerId:box.value });
       });
+      /* THE KEY IS NEVER HELD BY A BROWSER (Rule 12, security fix round, 7 Dec 2026; owner's pick "Settings, admins
+         only"). The server keeps only a scrambled fingerprint and sends nobody the key, so the box starts empty: a
+         key typed or made with New key is sent ONCE on Save, then dropped here too. An empty box keeps the key that
+         is already working; only Turn off switches the Mailroom off ({ off:true }). */
+      const mrSend=async(next, sayKey)=>{
+        state.settings=state.settings||{};
+        const was=state.settings.mailroom||{};
+        state.settings.mailroom=next;
+        let ok=false;
+        try{ ok=(await stSaveSettingsNow())!==false; }
+        catch(e){ ok=false; stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
+        if(!ok){ state.settings.mailroom=was; return; }
+        if(next.off){ state.settings.mailroom={}; toast(i18t('set_mailroom_stopped'),'ok'); }
+        else{
+          const { key, ...kept }=next;
+          state.settings.mailroom={ ...kept, on:true, ...(was.savedById && !key ? { savedById:was.savedById } : {}) };
+          toast(i18t(sayKey?'set_mailroom_saved_once':'set_mailroom_saved'),'ok');
+        }
+        stRepaintRow('mailroom');
+      };
       document.getElementById('st-mr-save')?.addEventListener('click',async()=>{
         const key=String(document.getElementById('st-mr-key')?.value||'').trim();
         const folder=String(document.getElementById('st-mr-folder')?.value||'');
         const ownerId=String(document.getElementById('st-mr-owner')?.value||'');
         /* A SHORT KEY IS REFUSED RATHER THAN SAVED. Stored, it would look like
-           the feature was on while being guessable — the worst of both. */
+           the feature was on while being guessable — the worst of both. The server refuses it too. */
         if(key && key.length<24){ stDrawerRefuse(i18t('set_mailroom_short')); return; }
+        const m=(state.settings&&state.settings.mailroom)||{};
+        if(!key && !stMailroomIsOn(m)){ stDrawerRefuse(i18t('set_mailroom_need_key')); return; }
         stDrawerClearRefusal();
-        try{
-          state.settings=state.settings||{};
-          const was=state.settings.mailroom||{};
-          state.settings.mailroom = key ? { key, folder, ...(ownerId ? { ownerId } : {}), ...(was.savedById ? { savedById:was.savedById } : {}) } : {};
-          await stSaveSettingsNow();
-          toast(key?i18t('set_mailroom_saved'):i18t('set_mailroom_stopped'),'ok');
-          stRepaintRow('mailroom');
-        }catch(e){ stDrawerRefuse((e&&e.message)||i18t('co_settings_save_failed')); }
+        await mrSend({ ...(key ? { key } : {}), folder, ...(ownerId ? { ownerId } : {}) }, !!key);
+      });
+      document.getElementById('st-mr-off')?.addEventListener('click',async()=>{
+        stDrawerClearRefusal();
+        await mrSend({ off:true }, false);
       });
     },
   },
