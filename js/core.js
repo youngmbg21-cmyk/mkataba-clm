@@ -1798,8 +1798,11 @@ async function saveSettings(){
       const r=await api('settings','PUT',rest);
       /* THE SERVER STAMPS WHO SAVED EACH LANE (4 Oct 2026, srvLanesStamp) and
          answers with the lanes as it stored them, so the lanes panel names the
-         right default without a reload. Nothing else in the answer is taken. */
+         right default without a reload. Nothing else in the answer is taken but the Mailroom's
+         keyless record, below. */
       if(r && Array.isArray(r.intakeLanes) && state.settings) state.settings.intakeLanes=r.intakeLanes;
+      /* and the Mailroom as stored (its saver; never its key) — the Mailroom panel takes it on its own Save */
+      if(r && r.mailroom && typeof window!=='undefined' && typeof window.stMailroomTake==='function') window.stMailroomTake(r.mailroom);
     }catch(e){ toast(i18t('co_settings_save_failed')+e.message,'err'); return false; }
   }
   else persist();

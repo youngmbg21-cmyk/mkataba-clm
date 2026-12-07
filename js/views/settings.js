@@ -7170,6 +7170,9 @@ const stLastBackup=()=>{ try{ return lsGet('hati.v1.lastBackup'); }catch(e){ ret
 
 /* the Mailroom is on when the server says so (`on`, mailroomPublic); `key` only in a browser-only workspace */
 function stMailroomIsOn(m){ return !!(m && (m.on || m.key)); }
+/* the Mailroom the server last answered a settings save with (saveSettings → stMailroomTake), read once by its panel */
+let _stMailroomTold=null;
+function stMailroomTake(m){ _stMailroomTold=(m && typeof m==='object') ? m : null; }
 /* THE MAILROOM'S BACKUP PERSON (owner, 22 Oct 2026: "Documents email should
    always have a person assigned to them directly"). A document belongs to the
    colleague who sent it; this names who has it when the sender is not on
@@ -7866,7 +7869,7 @@ const SET_PANELS={
         <button id="st-mr-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
         ${stMailroomIsOn(m)?`<button id="st-mr-off" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_turn_off'))}</button>`:''}
       </div>
-      <p class="st-note" style="margin-top:var(--s-3)">${i18t('set_mailroom_note')}</p>`;
+      <p class="st-note" style="margin-top:var(--s-3)">${i18t('set_mailroom_note')} ${esc(i18t('set_mailroom_sign_how'))}</p>`;
     },
     wire(){
       document.getElementById('st-mr-new')?.addEventListener('click',()=>{
@@ -7900,10 +7903,15 @@ const SET_PANELS={
         if(!ok){ state.settings.mailroom=was; return; }
         if(next.off){ state.settings.mailroom={}; toast(i18t('set_mailroom_stopped'),'ok'); }
         else{
+          /* the server answers with the Mailroom as stored (who saved it included), never the key */
+          const told=_stMailroomTold; _stMailroomTold=null;
           const { key, ...kept }=next;
-          state.settings.mailroom={ ...kept, on:true, ...(was.savedById && !key ? { savedById:was.savedById } : {}) };
+          state.settings.mailroom=(told && told.on) ? told : { ...kept, on:true, ...(was.savedById && !key ? { savedById:was.savedById } : {}) };
           toast(i18t(sayKey?'set_mailroom_saved_once':'set_mailroom_saved'),'ok');
         }
+        /* the sheet's held copy was taken while the key was still in it: it gets the same keyless record, so Cancel
+           or leaving never puts the key (or { off:true }) back to ride a later save */
+        if(_stHold && _stHold.snap) _stHold.snap.mailroom=_stHoldClone(state.settings.mailroom);
         stRepaintRow('mailroom');
       };
       document.getElementById('st-mr-save')?.addEventListener('click',async()=>{
@@ -11539,7 +11547,7 @@ Object.assign(window,{settingsHandoverOpen,whRun,whFirstAsk,whHandedOnSay,whMake
    (PAGE_HEAD_PAINT reads it off window), a form in its row, the stream beside
    the list, Jambo's words for the page in front, your own copy and name and
    email, and the readings the checks ask */
-Object.assign(window,{stJbCardHtml,stnOn,stnPaint,stnPanelPaint,stnPanelHtml,stnAgentsSaid,sddRows,sddGo,sddCardHtml,sddNeedList,sddPanelNeeds,sddPickSet,stLessonsLoad,stLessonsPaint,stLessonTeach,stLessonFine,stLessonForget,stLessonPlaces,stJbBoxAsk,stLandHasLinks,stJbTurnHtml,stJbLog,stJbPush,stJbConvo,stJbTalkRepaint,stTalkKey,stTalkShows,stJbTalkPaint,stJbTurnAdd,stTalkBack,stTalkReopen,stJbLandHtml,stJbMenuDoorHtml,stMenuCount,stJbSayLine,stPaintHead,stRowFormOpen,stRowFormClose,stNameForm,stEmailForm,stMyCopyDownload,stAskGeneral,stDevicesSaid,
+Object.assign(window,{stMailroomTake,stJbCardHtml,stnOn,stnPaint,stnPanelPaint,stnPanelHtml,stnAgentsSaid,sddRows,sddGo,sddCardHtml,sddNeedList,sddPanelNeeds,sddPickSet,stLessonsLoad,stLessonsPaint,stLessonTeach,stLessonFine,stLessonForget,stLessonPlaces,stJbBoxAsk,stLandHasLinks,stJbTurnHtml,stJbLog,stJbPush,stJbConvo,stJbTalkRepaint,stTalkKey,stTalkShows,stJbTalkPaint,stJbTurnAdd,stTalkBack,stTalkReopen,stJbLandHtml,stJbMenuDoorHtml,stMenuCount,stJbSayLine,stPaintHead,stRowFormOpen,stRowFormClose,stNameForm,stEmailForm,stMyCopyDownload,stAskGeneral,stDevicesSaid,
   stSwPickSet,stSwPanelHtml,stSwRows,stJbFeedHtml,stJbFeedRepaint,stJbCompanyWords,stJbDataWords,stJbStreamsWords,stJbNeedPhrase,stSideFoldSet,
   stTrailLeftOut,stHouseFacts,stTrailPastHtml,stYouCardRepaint,stGovLadderHtml,stSheetCardHtml});
 

@@ -244,6 +244,13 @@ describe('Rules 12 / 13 / 14 — the one inbound webhook (the Mailroom)', () => 
       assert.throws(() => d.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run('same-id@supplier.example', 'x', '[]'), /UNIQUE|constraint/i);
     } finally { d.close(); }
   });
+  test('Rule 13: the Message-ID is found however the email service names it (any case, or in a headers list)', async () => {
+    const a = await post(KEY, { ...mail(null, 'Header list'), headers: [{ name: 'Message-ID', value: '<hdr-list@supplier.example>' }] });
+    const b = await post(KEY, { ...mail(null, 'Header list'), MESSAGEID: 'hdr-list@supplier.example' });
+    const c = await post(KEY, { ...mail(null, 'Header list'), headers: { 'message-id': '<hdr-list@supplier.example>' } });
+    assert.equal(a.json.filed, 1); assert.equal(b.json.filed, 0); assert.equal(c.json.filed, 0);
+    assert.equal(await filedBySubject('Header list'), 1);
+  });
   test('Rule 13 (owner: "Accept it, say so"): an email with NO Message-ID is filed, and the reply says it could not check for a repeat', async () => {
     const r = await post(KEY, mail(null, 'No id here'));
     assert.equal(r.json.filed, 1); assert.equal(r.json.repeatChecked, false); assert.match(r.json.note || '', /Message-ID/);
@@ -335,6 +342,32 @@ describe('Rule 12 / E11 — the Mailroom secret key never leaves the server, and
     await W.admin.json('/api/settings', { method: 'PUT', body: { mailroom: { off: true } } });
     const r = await h.client('m4').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': KEY }, body: { from: 'a@b.example', subject: 'x', attachments: [] } });
     assert.equal(r.status, 404);
+  });
+});
+
+describe('Rule 12 — nobody can plant a fingerprint, and a save answers without the key', () => {
+  test('a first set-up whose settings carry a fingerprint of its own does not switch the Mailroom on', async () => {
+    const h = await H.startHati();
+    try {
+      const KEY = 'planted-key-for-the-mailroom-000000';
+      const fp = 'sha256:' + crypto.createHash('sha256').update(KEY, 'utf8').digest('hex');
+      await h.client('a').json('/api/setup', { method: 'POST', body: { org: 'Planted Ltd', name: 'Pat', email: 'pat@example.co.ke',
+        password: 'adminpassword1', data: { uid: 1, contracts: [], settings: { mailroom: { keyHash: fp } } } } });
+      const r = await h.client('m').raw('/api/mailroom', { method: 'POST', headers: { 'x-hati-mailroom-key': KEY }, body: { from: 'a@b.example', subject: 'x', attachments: [] } });
+      assert.equal(r.status, 404, 'a planted fingerprint opened the Mailroom');
+    } finally { await h.stop(); }
+  });
+  test('a settings save answers with the Mailroom as stored (who saved it) and never the key or its fingerprint', async () => {
+    const h = await H.startHati();
+    try {
+      const W = await H.seedWorkspace(h, { approvalRules: [] });
+      const KEY = 'answer-key-for-the-mailroom-0000000';
+      const fp = crypto.createHash('sha256').update(KEY, 'utf8').digest('hex');
+      const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { mailroom: { key: KEY, folder: '' } } });
+      assert.equal(r.status, 200);
+      assert.equal(r.text.includes(KEY), false); assert.equal(r.text.includes(fp), false);
+      assert.equal(r.json.mailroom.on, true); assert.ok(r.json.mailroom.savedById);
+    } finally { await h.stop(); }
   });
 });
 

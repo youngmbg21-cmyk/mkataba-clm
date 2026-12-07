@@ -385,12 +385,16 @@ let _psMemo = null;
    admin's own box when it is made, and is never stored nor sent again. The fingerprint is also the secret a signed
    Mailroom post is checked with (mailroomSignatureWhy), so it never leaves the server either (mailroomPublic). */
 const mailroomFp = k => 'sha256:' + crypto.createHash('sha256').update(String(k), 'utf8').digest('hex');
+/* A fingerprint is believed only when it is the one already stored (or made here from a typed key): a blob from a
+   restore, a seed or a first set-up cannot plant one of its own (Deep Check of the fix round). */
 function mailroomSeal(v) {
   const m = v && typeof v === 'object' ? v.mailroom : null;
-  if (!m || typeof m !== 'object' || Array.isArray(m) || !('key' in m)) return v;
-  const { key, ...rest } = m;
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return v;
+  const { key, keyHash, ...rest } = m;
   const k = String(key == null ? '' : key).trim();
-  return { ...v, mailroom: k ? { ...rest, keyHash: mailroomFp(k) } : rest };
+  if (k) return { ...v, mailroom: { ...rest, keyHash: mailroomFp(k) } };
+  const had = String((((getSetting('appSettings') || {}).mailroom) || {}).keyHash || '');
+  return { ...v, mailroom: keyHash && keyHash === had ? { ...rest, keyHash } : rest };
 }
 const setSetting = (k, v) => { if (k === 'appSettings') { _psMemo = null; v = mailroomSeal(v); }
   return db.prepare('INSERT INTO settings (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v)); };
@@ -8534,7 +8538,9 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (((incoming.linkCode || {}).on) && !((stored.linkCode || {}).on) && !EMAIL_ON())
     return res.status(409).json({ error: 'Email is not set up, so a guest could never receive the code. Set up email first, then switch this on.', linkCodeNeedsEmail: true });
   setSetting('appSettings', incoming);
-  res.json({ ok: true, ...(Array.isArray(incoming.intakeLanes) ? { intakeLanes: incoming.intakeLanes } : {}) });
+  res.json({ ok: true, ...(Array.isArray(incoming.intakeLanes) ? { intakeLanes: incoming.intakeLanes } : {}),
+    /* the Mailroom as stored, minus its key and fingerprint, so the panel names the right saver without a reload */
+    ...(incoming.mailroom ? { mailroom: mailroomPublic(incoming.mailroom) } : {}) });
 });
 /* ---- THE LADDER: A CHANGE TO A STANDARD WAITS FOR A SECOND YES (owner, 17 Nov 2026) ----
    Admins and Legal propose; ANY ADMIN BUT THE ONE WHO PROPOSED says yes or no; the yes is applied HERE, through
@@ -8657,8 +8663,8 @@ function srvMailroomStamp(next, prev, user) {
 /* THE MAILROOM IN A SETTINGS SAVE (Rule 12, 7 Dec 2026). No browser holds the key any more (mailroomPublic), so:
    · a save that carries no `mailroom`, or one without a new `key`, KEEPS the stored fingerprint — an admin saving any
      other setting never switches the Mailroom off;
-   · a new `key` (24 characters or more, else refused) is fingerprinted by setSetting; a fingerprint sent in a body is
-     never believed;
+   · a new `key` (24 characters or more, else refused) is fingerprinted here; a fingerprint sent in a body is never
+     believed (and mailroomSeal drops any fingerprint that is not the stored one);
    · only `{ off: true }` switches it off.
    Who it names and who saved it stay the server's word (srvMailroomStamp). Answers a refusal sentence, or null. */
 function srvMailroomPut(incoming, stored, user) {
@@ -8672,7 +8678,10 @@ function srvMailroomPut(incoming, stored, user) {
   if (!keyHash) { incoming.mailroom = {}; return null; }
   const pick = m => ({ keyHash: m.keyHash, folder: String(m.folder || ''),
     ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}) });
-  incoming.mailroom = srvMailroomStamp(pick({ ...inc, keyHash }), sto && sto.keyHash ? pick(sto) : null, user);
+  const one = srvMailroomStamp(pick({ ...inc, keyHash }), sto && sto.keyHash ? pick(sto) : null, user);
+  /* a typed key travels to setSetting as the key, where mailroomSeal makes the same fingerprint and drops it */
+  if (typed) { delete one.keyHash; one.key = typed; }
+  incoming.mailroom = one;
   return null;
 }
 /* W2-1: the one place the exchange rates change — read-modify-write of just
@@ -15358,9 +15367,21 @@ function mailroomRefused(req, why) {
 }
 /* ONE EMAIL, ONE FILING (Rule 13): the email's Message-ID, as the sending service names it (messageId, message_id,
    Message-Id …), without its angle brackets. None = an absence, said in the reply (owner: "Accept it, say so"). */
+const MAILROOM_MSGID_NAME = /^message[-_]?id$/i;
 function mailroomMessageIdOf(b) {
-  const raw = ['messageId', 'message_id', 'messageID', 'Message-Id', 'Message-ID', 'message-id']
-    .map(k => b && b[k]).find(v => typeof v === 'string' && v.trim());
+  const pick = o => {
+    if (!o || typeof o !== 'object') return '';
+    if (Array.isArray(o)) {   // [{ name, value }] or [[name, value]] — the shapes inbound-mail services send headers in
+      for (const x of o) {
+        const k = Array.isArray(x) ? x[0] : x && (x.name || x.key), v = Array.isArray(x) ? x[1] : x && x.value;
+        if (typeof k === 'string' && MAILROOM_MSGID_NAME.test(k.trim()) && typeof v === 'string' && v.trim()) return v;
+      }
+      return '';
+    }
+    const k = Object.keys(o).find(x => MAILROOM_MSGID_NAME.test(x) && typeof o[x] === 'string' && o[x].trim());
+    return k ? o[k] : '';
+  };
+  const raw = pick(b) || pick(b && b.headers);
   const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().slice(0, 998);
   return id || null;
 }
@@ -15394,6 +15415,9 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
   for (const f of files.slice(MAILROOM_MAX_FILES))
     skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
+  /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
+     so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
+  txn(() => {
   for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
     const name = clean(f && f.filename).slice(0, 200);
     let bytes = null;
@@ -15458,8 +15482,10 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
     syncFts(c);
     filed.push(id);
   }
-  /* remembered only once something was filed: an email turned away whole (storage full, nothing readable) may come again */
+  /* remembered only once something was filed: an email turned away whole (storage full, nothing readable) may come
+     again; one partly filed is remembered, and its reply names what was skipped */
   if (messageId && filed.length) db.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run(messageId, now(), JSON.stringify(filed));
+  });
   res.json({ ok: true, filed: filed.length, ids: filed, skipped });
 });
 
