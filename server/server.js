@@ -195,6 +195,13 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS resets (
     id TEXT PRIMARY KEY, user_id TEXT, token_hash TEXT, expires INTEGER, used INTEGER DEFAULT 0);
   CREATE TABLE IF NOT EXISTS reminders (rkey TEXT PRIMARY KEY, created_at TEXT);
+  -- THE MAILROOM FILES EACH EMAIL ONCE (Rule 13, security fix round, 7 Dec 2026): one row per email that filed
+  -- something, keyed by its Message-ID under a "must be unique" rule, with the drafts it made. A repeat delivery
+  -- (the sending service retrying, a forward loop) answers with those drafts and files nothing new.
+  CREATE TABLE IF NOT EXISTS mailroom_messages (message_id TEXT PRIMARY KEY, at TEXT NOT NULL, ids TEXT NOT NULL);
+  -- EVERY REFUSED MAILROOM POST IS WRITTEN DOWN (Rule 12): when, why (wrong key, bad signature, old time stamp…)
+  -- and the caller's address. Never the key or the body. Kept 90 days.
+  CREATE TABLE IF NOT EXISTS mailroom_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, why TEXT NOT NULL, ip TEXT);
   -- WHO A DUTY'S REMINDER WENT TO, AND WHEN (owner, 21 Nov 2026: "Build the records"): the Obligations side panel's
   -- timeline says "Amina reminded by email · 10 Nov". One row per reminder actually sent; read only through
   -- GET /api/contracts/:id/ob-reminders (folder-scoped). A name, never an address.
@@ -372,8 +379,35 @@ const getSetting = k => { const r = db.prepare('SELECT json FROM settings WHERE 
    in carries the company's templates — re-reading that per contract would put
    a whole-blob parse inside every total. Cleared on any write of the blob. */
 let _psMemo = null;
-const setSetting = (k, v) => { if (k === 'appSettings') _psMemo = null;
+/* THE MAILROOM KEY IS NEVER KEPT IN PLAIN (Rule 12, security fix round, 7 Dec 2026; owner's pick "Settings, admins
+   only"): every write of the settings blob — a save, a restore, a seed, the start-up pass below — turns a typed
+   `mailroom.key` into its SHA-256 fingerprint `mailroom.keyHash` and drops the key. The key is shown once, in the
+   admin's own box when it is made, and is never stored nor sent again. The fingerprint is also the secret a signed
+   Mailroom post is checked with (mailroomSignatureWhy), so it never leaves the server either (mailroomPublic). */
+const mailroomFp = k => 'sha256:' + crypto.createHash('sha256').update(String(k), 'utf8').digest('hex');
+/* A fingerprint is believed only when it is the one already stored (or made here from a typed key): a blob from a
+   restore, a seed or a first set-up cannot plant one of its own (Deep Check of the fix round). */
+function mailroomSeal(v) {
+  const m = v && typeof v === 'object' ? v.mailroom : null;
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return v;
+  const { key, keyHash, ...rest } = m;
+  const k = String(key == null ? '' : key).trim();
+  if (k) return { ...v, mailroom: { ...rest, keyHash: mailroomFp(k) } };
+  const had = String((((getSetting('appSettings') || {}).mailroom) || {}).keyHash || '');
+  return { ...v, mailroom: keyHash && keyHash === had ? { ...rest, keyHash } : rest };
+}
+const setSetting = (k, v) => { if (k === 'appSettings') { _psMemo = null; v = mailroomSeal(v); }
   return db.prepare('INSERT INTO settings (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v)); };
+/* a key an older HaTi saved in plain is sealed the first time this server starts */
+{ const st0 = getSetting('appSettings');
+  if (st0 && st0.mailroom && typeof st0.mailroom === 'object' && 'key' in st0.mailroom) setSetting('appSettings', st0); }
+/* What any browser is told about the Mailroom: whether it is on, its stream and person — never the key nor its
+   fingerprint, admins included (they see a new key once, in the box they made it in). */
+const mailroomPublic = m => {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return m;
+  const { key, keyHash, ...rest } = m;
+  return { ...rest, on: !!(keyHash || key) };
+};
 const getStore = k => { const r = db.prepare('SELECT json FROM store WHERE key=?').get(k); return r ? JSON.parse(r.json) : null; };
 const setStore = (k, v) => db.prepare('INSERT INTO store (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v));
 const userPrefs = u => { try { return JSON.parse(u.prefs || '{}') || {}; } catch (_) { return {}; } };
@@ -5195,6 +5229,10 @@ app.get('/api/bootstrap', auth, (req, res) => {
   /* a template filed in a private stream reaches only its named people, admins included (Deep Check round 2) */
   if (Array.isArray(settings.customTemplates) && settings.customTemplates.some(t => !tplRecOpenTo(t, req.user)))
     settings = { ...settings, customTemplates: tplListFor(settings.customTemplates, req.user) };
+  /* THE MAILROOM KEY REACHED EVERY SIGNED-IN MEMBER, VIEWERS INCLUDED (security audit, 7 Dec 2026, Rule 12): with it
+     anyone could file documents into the company. Nobody is sent the key or its fingerprint now; a non-admin is told
+     only whether it is on (they have no Mailroom row to fill). */
+  if (settings.mailroom) settings = { ...settings, mailroom: req.user.role === 'admin' ? mailroomPublic(settings.mailroom) : { on: !!(mailroomPublic(settings.mailroom) || {}).on } };
   res.json({
     org: getSetting('org'),
     /* the departures approved once for a whole template (sgTplApproval reads it on both hosts) */
@@ -8482,8 +8520,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   /* THE MAILROOM'S BACKUP PERSON, THE SAME WAY (owner, 22 Oct 2026: "Documents
      email should always have a person assigned to them directly"): who it
      names and who saved it are the server's word, by the lanes' own stamp. */
-  if (incoming.mailroom && typeof incoming.mailroom === 'object' && !Array.isArray(incoming.mailroom) && incoming.mailroom.key)
-    incoming.mailroom = srvMailroomStamp(incoming.mailroom, stored.mailroom, req.user);
+  { const no = srvMailroomPut(incoming, stored, req.user); if (no) return res.status(400).json({ error: no }); }
   /* ---- A CODE NOBODY CAN MAIL LOCKS THE GUEST OUT (8 Oct 2026) ----
      Switching the link code ON while email is not set up is refused — as a
      DIFFERENCE against the stored rule, so a rule already on (or a save that
@@ -8501,7 +8538,9 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (((incoming.linkCode || {}).on) && !((stored.linkCode || {}).on) && !EMAIL_ON())
     return res.status(409).json({ error: 'Email is not set up, so a guest could never receive the code. Set up email first, then switch this on.', linkCodeNeedsEmail: true });
   setSetting('appSettings', incoming);
-  res.json({ ok: true, ...(Array.isArray(incoming.intakeLanes) ? { intakeLanes: incoming.intakeLanes } : {}) });
+  res.json({ ok: true, ...(Array.isArray(incoming.intakeLanes) ? { intakeLanes: incoming.intakeLanes } : {}),
+    /* the Mailroom as stored, minus its key and fingerprint, so the panel names the right saver without a reload */
+    ...(incoming.mailroom ? { mailroom: mailroomPublic(incoming.mailroom) } : {}) });
 });
 /* ---- THE LADDER: A CHANGE TO A STANDARD WAITS FOR A SECOND YES (owner, 17 Nov 2026) ----
    Admins and Legal propose; ANY ADMIN BUT THE ONE WHO PROPOSED says yes or no; the yes is applied HERE, through
@@ -8620,6 +8659,30 @@ function srvMailroomStamp(next, prev, user) {
   const one = srvLanesStamp([{ ...next, id: 'mailroom' }], prev && typeof prev === 'object' ? [{ ...prev, id: 'mailroom' }] : [], user)[0];
   delete one.id;
   return one;
+}
+/* THE MAILROOM IN A SETTINGS SAVE (Rule 12, 7 Dec 2026). No browser holds the key any more (mailroomPublic), so:
+   · a save that carries no `mailroom`, or one without a new `key`, KEEPS the stored fingerprint — an admin saving any
+     other setting never switches the Mailroom off;
+   · a new `key` (24 characters or more, else refused) is fingerprinted here; a fingerprint sent in a body is never
+     believed (and mailroomSeal drops any fingerprint that is not the stored one);
+   · only `{ off: true }` switches it off.
+   Who it names and who saved it stay the server's word (srvMailroomStamp). Answers a refusal sentence, or null. */
+function srvMailroomPut(incoming, stored, user) {
+  const obj = m => (m && typeof m === 'object' && !Array.isArray(m)) ? m : null;
+  const sto = obj(stored.mailroom), inc = obj(incoming.mailroom);
+  if (!inc) { if (sto) incoming.mailroom = sto; else delete incoming.mailroom; return null; }
+  if (inc.off === true) { incoming.mailroom = {}; return null; }
+  const typed = typeof inc.key === 'string' ? inc.key.trim() : '';
+  if (typed && typed.length < 24) return 'The Mailroom key must be at least 24 characters long.';
+  const keyHash = typed ? mailroomFp(typed) : String((sto && sto.keyHash) || '');
+  if (!keyHash) { incoming.mailroom = {}; return null; }
+  const pick = m => ({ keyHash: m.keyHash, folder: String(m.folder || ''),
+    ...(m.ownerId != null && m.ownerId !== '' ? { ownerId: m.ownerId } : {}), ...(m.savedById ? { savedById: m.savedById } : {}) });
+  const one = srvMailroomStamp(pick({ ...inc, keyHash }), sto && sto.keyHash ? pick(sto) : null, user);
+  /* a typed key travels to setSetting as the key, where mailroomSeal makes the same fingerprint and drops it */
+  if (typed) { delete one.keyHash; one.key = typed; }
+  incoming.mailroom = one;
+  return null;
 }
 /* W2-1: the one place the exchange rates change — read-modify-write of just
    that key. A rate is a CLAIM WITH A DATE: {code: {rate, at}}, rate being how
@@ -15216,14 +15279,17 @@ function mailroomKindOf(bytes) {
   if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes.includes('word/document')) return { type: MAILROOM_DOCX };
   return { why: 'not a document HaTi reads' };
 }
-const mailroomKey = () => String(((getSetting('appSettings') || {}).mailroom || {}).key || '');
-const mailroomOn = () => !!mailroomKey();
+/* HaTi keeps only the key's fingerprint (mailroomSeal), so the key a post carries is fingerprinted and the two
+   fingerprints compared in constant time */
+const mailroomKeyHash = () => { const h = String(((getSetting('appSettings') || {}).mailroom || {}).keyHash || '');
+  return /^sha256:[0-9a-f]{64}$/.test(h) ? h : ''; };
+const mailroomOn = () => !!mailroomKeyHash();
 /* CONSTANT TIME, because a length-sensitive compare on a shared secret leaks
    it a byte at a time to anybody who can measure a response. */
 function mailroomKeyOk(given) {
-  const want = mailroomKey();
-  if (!want) return false;
-  const a = Buffer.from(String(given || ''), 'utf8');
+  const want = mailroomKeyHash();
+  if (!want || !given) return false;
+  const a = Buffer.from(mailroomFp(given), 'utf8');
   const b = Buffer.from(want, 'utf8');
   if (a.length !== b.length) { try { crypto.timingSafeEqual(b, b); } catch (_) {} return false; }
   try { return crypto.timingSafeEqual(a, b); } catch (_) { return false; }
@@ -15269,14 +15335,79 @@ function mailroomOwnerFor(from, folder) {
   if (sender && sender.role !== 'viewer' && may(sender)) return { id: sender.id, name: String(sender.name || ''), how: 'sender' };
   return intakeLaneOwner((getSetting('appSettings') || {}).mailroom || {}, users, may);
 }
+/* ---- A SIGNED, TIME-STAMPED POST (Rule 12, security fix round, 7 Dec 2026; owner: "Key + signature both OK") ----
+   The shape of HaTi's own outgoing webhooks: X-HaTi-Timestamp (Unix seconds, or an ISO time) and X-HaTi-Signature
+   "sha256=<hex>", the HMAC-SHA256 of "<timestamp>.<the exact body bytes>". Its secret is the key's fingerprint —
+   the hex SHA-256 of the key — the only form HaTi keeps, so the sender works it out once from the key it was given.
+   A post more than five minutes old (or ahead) is refused, so a captured one cannot be sent again later. A post that
+   carries a signature header is judged by it alone; one without it still needs the key header. Answers why it is
+   refused, or null. */
+const MAILROOM_SIG_WINDOW_S = 300;
+function mailroomSignatureWhy(req) {
+  const want = mailroomKeyHash(); if (!want) return 'the Mailroom is off';
+  const at = String(req.get('x-hati-timestamp') || '').trim();
+  if (!at) return 'signed without a time stamp';
+  const secs = /^\d{9,11}$/.test(at) ? Number(at) : Math.floor(Date.parse(at) / 1000);
+  if (!Number.isFinite(secs)) return 'unreadable time stamp';
+  if (Math.abs(Date.now() / 1000 - secs) > MAILROOM_SIG_WINDOW_S) return 'time stamp too old (or in the future)';
+  const m = String(req.get('x-hati-signature') || '').trim().match(/^sha256=([0-9a-f]{64})$/i);
+  if (!m) return 'malformed signature';
+  if (!Buffer.isBuffer(req.rawBody)) return 'no body to check';
+  const expect = crypto.createHmac('sha256', want.slice(7)).update(at + '.').update(req.rawBody).digest();
+  return crypto.timingSafeEqual(expect, Buffer.from(m[1], 'hex')) ? null : 'wrong signature';
+}
+/* every refusal is said in the server's log and kept in mailroom_log (never the key, never the body) */
+function mailroomRefused(req, why) {
+  const ip = String(req.ip || '').slice(0, 64);
+  console.warn('[mailroom] refused: ' + why + (ip ? ' (from ' + ip + ')' : ''));
+  try {
+    db.prepare('INSERT INTO mailroom_log (at, why, ip) VALUES (?,?,?)').run(now(), why, ip);
+    db.prepare('DELETE FROM mailroom_log WHERE at < ?').run(new Date(Date.now() - 90 * 864e5).toISOString());
+  } catch (e) { console.warn('[mailroom] could not log a refusal: ' + e.message); }
+}
+/* ONE EMAIL, ONE FILING (Rule 13): the email's Message-ID, as the sending service names it (messageId, message_id,
+   Message-Id …), without its angle brackets. None = an absence, said in the reply (owner: "Accept it, say so"). */
+const MAILROOM_MSGID_NAME = /^message[-_]?id$/i;
+function mailroomMessageIdOf(b) {
+  const pick = o => {
+    if (!o || typeof o !== 'object') return '';
+    if (Array.isArray(o)) {   // [{ name, value }] or [[name, value]] — the shapes inbound-mail services send headers in
+      for (const x of o) {
+        const k = Array.isArray(x) ? x[0] : x && (x.name || x.key), v = Array.isArray(x) ? x[1] : x && x.value;
+        if (typeof k === 'string' && MAILROOM_MSGID_NAME.test(k.trim()) && typeof v === 'string' && v.trim()) return v;
+      }
+      return '';
+    }
+    const k = Object.keys(o).find(x => MAILROOM_MSGID_NAME.test(x) && typeof o[x] === 'string' && o[x].trim());
+    return k ? o[k] : '';
+  };
+  const raw = pick(b) || pick(b && b.headers);
+  const id = String(raw || '').trim().replace(/^<+|>+$/g, '').trim().slice(0, 998);
+  return id || null;
+}
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
-app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb' }), (req, res) => {
+app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), (req, res) => {
   if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
-  if (!mailroomKeyOk(req.get('x-hati-mailroom-key'))) return res.status(401).json({ error: 'Not authorised' });
+  const signedWay = req.get('x-hati-signature') != null;
+  const refused = signedWay ? mailroomSignatureWhy(req)
+    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+  if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
   const b = req.body || {};
   const from = clean(b.from).slice(0, 200);
   const subject = clean(b.subject).slice(0, 300);
   const files = Array.isArray(b.attachments) ? b.attachments : [];
+  const messageId = mailroomMessageIdOf(b);
+  const once = messageId ? { messageId, repeatChecked: true }
+    : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
+  /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none) */
+  const answer = res.json.bind(res);
+  res.json = body => answer({ ...body, ...once, ...(body && body.note ? { note: body.note } : {}) });
+  /* the handler runs start to end without waiting, so this look and the write below cannot interleave with a twin */
+  const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
+  if (seen) {
+    let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { ids = []; }
+    return res.json({ ok: true, filed: 0, duplicate: true, ids, skipped: [], note: 'This email was already received; nothing was filed again.' });
+  }
   if (!files.length) return res.json({ ok: true, filed: 0, skipped: [{ why: 'no attachment' }] });
   const filed = [], skipped = [];
   const folder = clean(((getSetting('appSettings') || {}).mailroom || {}).folder) || '';
@@ -15284,6 +15415,9 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb' }), (req, res
   /* A CAP IS A FACT, NEVER A SILENT TRIM (Deep Check R22-6): every attachment past the tenth is named in `skipped` */
   for (const f of files.slice(MAILROOM_MAX_FILES))
     skipped.push({ name: clean(f && f.filename).slice(0, 200), why: `more than ${MAILROOM_MAX_FILES} attachments in one email — send the rest in another` });
+  /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
+     so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
+  txn(() => {
   for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
     const name = clean(f && f.filename).slice(0, 200);
     let bytes = null;
@@ -15348,6 +15482,10 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb' }), (req, res
     syncFts(c);
     filed.push(id);
   }
+  /* remembered only once something was filed: an email turned away whole (storage full, nothing readable) may come
+     again; one partly filed is remembered, and its reply names what was skipped */
+  if (messageId && filed.length) db.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run(messageId, now(), JSON.stringify(filed));
+  });
   res.json({ ok: true, filed: filed.length, ids: filed, skipped });
 });
 
@@ -18371,7 +18509,9 @@ app.get('/api/export/workspace.zip', auth, admin, (req, res) => {
   const users = db.prepare('SELECT id,name,email,role,created_at FROM users').all();  // no salt/hash
   const settings0 = getSetting('appSettings') || {};
   /* a template filed in a private stream that does not name this admin stays out, as its contracts do (Deep Check round 2) */
-  const settings = Array.isArray(settings0.customTemplates) ? { ...settings0, customTemplates: tplListFor(settings0.customTemplates, req.user) } : settings0;
+  const settings1 = Array.isArray(settings0.customTemplates) ? { ...settings0, customTemplates: tplListFor(settings0.customTemplates, req.user) } : settings0;
+  /* the download carries no Mailroom key nor its fingerprint (Rule 12): a restored workspace makes a new key */
+  const settings = settings1.mailroom ? { ...settings1, mailroom: mailroomPublic(settings1.mailroom) } : settings1;
   const files = [
     { name: 'workspace.json', data: Buffer.from(JSON.stringify({ kind: 'hati-workspace-export', v: 1, exportedAt: now(), org, settings, userCount: users.length, contractCount: contracts.length }, null, 2)) },
     { name: 'contracts.json', data: Buffer.from(JSON.stringify(contracts, null, 2)) },
