@@ -3397,28 +3397,33 @@ app.use((req, res, next) => {
   next();
 });
 
-// E9-FIX5: Content-Security-Policy. Deliberately permissive-but-useful: the app
-// loads Tailwind (Play CDN, which needs 'unsafe-eval') and Google Fonts, and
-// uses inline styles + inline event handlers ('unsafe-inline'). We still lock
-// down framing, plugins and base-uri, and name the Anthropic API origin for
-// connect-src. Loosen an individual directive rather than dropping the header.
-// OCR needs two more CDN origins: pdf.js (cdnjs) rasterizes scanned PDF pages in
-// the browser, and Tesseract.js (jsDelivr) is the no-key fallback recogniser.
-// Both run in web workers built from blob: URLs, hence worker-src. These are two
-// named origins, not a wildcard — the narrowest change that makes client-side
-// rasterization possible without introducing a build step.
+// E9-FIX5: Content-Security-Policy. We lock down framing, plugins and base-uri,
+// and name the Anthropic API origin for connect-src. The app still uses inline
+// styles + inline event handlers ('unsafe-inline'). Loosen an individual
+// directive rather than dropping the header.
+// NO OUTSIDE HOST FOR CODE, STYLE OR FONTS, AND NO EVAL (security round 2, E10,
+// 7 Dec 2026). Every library the page runs is served by HaTi itself from
+// vendor/ (Chart.js, MiniSearch, pdf.js, Tesseract.js and its engine and
+// English data; fonts from fonts/; the Tailwind sheet is generated into
+// index.html). So script-src names no CDN, and 'unsafe-eval' is gone: pdf.js is
+// told not to compile with eval (js/ocr.js, isEvalSupported:false), and nothing
+// else in HaTi or vendor/ needs it. What stays is 'wasm-unsafe-eval', which lets
+// the browser compile WebAssembly and nothing else (no eval, no new Function):
+// the offline recogniser, Tesseract, is a wasm engine and cannot start without
+// it. blob: in script-src/worker-src: Tesseract's worker starts from a blob: URL
+// that imports our own copy, and pdf.js's worker is ours as well.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
   "worker-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob:",
   // uploaded documents preview in an iframe. They are framed from a blob: URL
   // built in the browser from bytes we already hold — never a remote origin,
   // and narrower than allowing data: frames.
   "frame-src 'self' blob:",
-  "connect-src 'self' blob: data: https://api.anthropic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com",
+  "connect-src 'self' blob: data: https://api.anthropic.com",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",

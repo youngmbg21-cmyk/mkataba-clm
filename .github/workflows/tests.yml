@@ -89,7 +89,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npm run lint
 
   node:
@@ -100,9 +100,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # npm install, not npm ci: the lockfile is deliberately untracked
-      # (see .gitignore), so there is nothing for ci to hold the build to.
-      - run: npm install
+      # npm ci, not npm install (security round 2, E10, 7 Dec 2026): the
+      # lockfile is committed, and ci installs exactly the versions and hashes
+      # it names, or stops if package.json and the lockfile disagree. Every
+      # job here installs the same way.
+      - run: npm ci
       # The suite's output is kept in a file so that a failure can be NAMED at
       # the end of the log. Twelve thousand tests print thousands of lines, and
       # "fail 1" at the bottom tells nobody which one: for a week in October
@@ -133,7 +135,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       # playwright-core ships no browser of its own; the harnesses resolve
       # the registry copy this installs (see EXEC in test/chromium/*.js —
       # the dev sandbox's fixed path wins only where it exists).

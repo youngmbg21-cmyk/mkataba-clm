@@ -1579,3 +1579,12 @@ f264 (4), f302 (3), f303 (5), f304 (NO NOTE AT SAVE), f439 (their save asks noth
 
 ## THE LEGAL AND LAUNCH AUDITS' FIXES — the Mailroom key and one filing per email (7 Dec 2026)
 - audit-tests/security-audit.test.js, "Rules 12 / 13 / 14 — the one inbound webhook", "Rule 12 / E11 — the Mailroom secret key never leaves the server" and "a key saved in plain by an older HaTi" (red at the parent 15 of 43): no key or fingerprint in any member's or admin's start-up data nor the workspace download; only a fingerprint in the database; a stale save keeps it; a body cannot plant a fingerprint; short key 400; Turn off 404; plain key still filed; a good signature filed; wrong / tampered / old / missing time stamp / empty signature 401 and logged (`mailroom_log`); the same Message-ID (plain or signed, with or without <>) one record; `mailroom_messages.message_id` PRIMARY KEY; no Message-ID filed with `repeatChecked:false`. Also f323 (2), f859, f909, f393, f1329, f1331, f652, f1325; browser mailroom-bell-verify.
+
+## SECURITY ROUND 2 — E10 FAKE OR UNSAFE CODE PACKAGES (7 Dec 2026)
+- audit-tests/e10-packages.test.js: E10-1a lockfile tracked, not ignored · E10-1b lockfile = package.json, every
+  package registry + sha512 · E10-2a every CI install is `npm ci` · GAP render.yaml still `npm install` (held, f659 3c)
+  · E10-3a dependabot.yml npm + github-actions at root, weekly · E10-4a served CSP: no 'unsafe-eval', no outside origin
+  for default/script/worker/style/font, no CDN anywhere · E10-4b the same on /api/status, a vendor file, a 404, /deal,
+  /index.html · E10-4c served HTML loads nothing from another host · E10-4d no js/ module names a CDN in code · E10-4e
+  every OCR library URL is our origin under /vendor, served 200 as JavaScript, real size; pdf.js eval off · E10-4f
+  Tesseract's createWorker gets our own workerPath/corePath/langPath.

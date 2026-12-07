@@ -24748,3 +24748,14 @@ Tests: f1417, f1417b, f1417c, f1417d, f1418, f1361b (new); re-pointed f44, f340,
 - Fixed (7 Dec 2026, security fix round, Rule 13): the same email delivered twice was filed twice. Its Message-ID (angle brackets dropped) is kept in `mailroom_messages` under a PRIMARY KEY; a repeat files nothing and answers with the first drafts (`duplicate: true`). An email without a Message-ID is still filed and the reply says the repeat could not be checked (owner: "Accept it, say so").
 - Fixed (7 Dec 2026, security fix round): audit-tests/ was run by nothing — `npm test` (and so GitHub's check) now runs audit-tests/*.test.js beside test/*.test.js.
 - Fixed (7 Dec 2026, Deep Check of the fix round, fresh reviewer): a Mailroom email's drafts and its Message-ID are now written in one transaction (`txn`), so a failure part-way leaves neither; the Message-ID is found in any case and in a `headers` list or object (`MAILROOM_MSGID_NAME`); a fingerprint carried by a set-up, restore or seed blob is dropped unless it is the stored one (`mailroomSeal`); the settings save answers with the keyless Mailroom record and the panel takes it (`stMailroomTake`), so the saver is named without a reload; the sheet's held copy gets the keyless record after Save, so Cancel never puts the key back to ride a later save; the "shown once" toast no longer overstates ("HaTi does not keep this key itself"), and the Mailroom's note says how to sign (`set_mailroom_sign_how`, both books).
+
+- Fixed (7 Dec 2026, security round 2, E10 "Fake or unsafe code packages"): the lockfile was ignored by git and every
+  build ran `npm install`, so a build could pull any version a package's range allowed, with nothing to check it
+  against; the page's security header trusted three CDNs for code and kept `'unsafe-eval'`. Now package-lock.json is
+  committed (every package from the npm registry with a sha512 hash), all three GitHub jobs install with `npm ci`, a
+  committed .github/dependabot.yml watches npm and the GitHub actions weekly, and the scanning path's libraries
+  (pdf.js, Tesseract.js, its wasm engine and English data) are served from vendor/ instead of cdnjs/jsDelivr
+  (js/ocr.js `OCR_VENDOR`, `ocrLibUrls`; pdf.js told `isEvalSupported:false`). The CSP names no outside host for code,
+  style or fonts and has no `'unsafe-eval'`; only `'wasm-unsafe-eval'` stays, for Tesseract's WebAssembly engine.
+  HELD for the owner: render.yaml still builds with `npm install`, because test/f659 (3c) pins that line as a fact
+  the Brain states. Proof: audit-tests/e10-packages.test.js (red on the parent, green now).

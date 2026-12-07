@@ -42442,3 +42442,22 @@ The security audit of 7 Dec 2026 (the "HaTi Security & Build Checklist" doc) fou
 - ONE FILING: `mailroom_messages (message_id TEXT PRIMARY KEY, at, ids)`, written only once something was filed (an email turned away whole may come again); the handler never waits between the look and the write. `res.json` in the route adds `messageId`/`repeatChecked`/`note` to every answer, so the answer line the f323 checks pin is unchanged.
 - audit-tests/ joined `npm test`, so GitHub runs the proofs.
 - DEEP CHECK (fresh reviewer, same day): proved and fixed — filing not all-or-nothing (now one `txn`); the sheet's held copy kept the typed key after Save (`_stHold.snap.mailroom` reset); the saver dropped until reload (PUT answers `mailroom`, `stMailroomTake`); a set-up blob could plant a fingerprint (`mailroomSeal` believes only the stored one); Message-ID only in six spellings (now any case, and `headers`). Said to the owner, not fixed in code: the key that leaked before this change still opens the door until an admin presses New key and saves; the stored fingerprint is as good as the key for SIGNED posts; a post with no Message-ID, or by the plain key, can be replayed.
+
+## SECURITY ROUND 2 — E10 FAKE OR UNSAFE CODE PACKAGES (7 Dec 2026)
+The checklist's fix: "Commit the lockfile, use npm ci, turn on dependency alerts, self-host Tailwind." Found: the
+lockfile was in .gitignore, CI and Render ran `npm install`, nothing watched for bad packages, and the CSP allowed
+cdn.tailwindcss.com, cdnjs, jsDelivr, Google Fonts and tessdata.projectnaptha.com with `'unsafe-eval'`. Tailwind and
+the fonts were already self-hosted (the generated blob in index.html, fonts/); the CSP lines were left over. The one
+live CDN use was js/ocr.js (pdf.js from cdnjs, Tesseract and — by Tesseract's own defaults — its worker, engine and
+English data from jsDelivr). Built: package-lock.json tracked (lockfileVersion 3, 337 packages, all sha512 from the
+npm registry; `npm ci` proven in a clean folder, and `npm ci --omit=dev` for the live shape; `npm audit --omit=dev`
+0); `npm ci` in all three CI jobs; .github/dependabot.yml (npm + github-actions, weekly); vendor/pdfjs-4.6.82,
+vendor/tesseract-5.1.1, vendor/tesseract-core-5.1.1 (the two LSTM builds only), vendor/tessdata-eng-4.0.0_best_int,
+about 12 MB, provenance in vendor/README.md; ocr.js names every URL in `OCR_VENDOR`/`ocrLibUrls()`, absolute against
+document.baseURI (a dynamic import resolves against its module, Tesseract's worker runs from a blob:), and passes
+workerPath/corePath/langPath so Tesseract never falls back to jsDelivr; `window.HATI_OCR_*` still overrides. The CSP
+drops every CDN and `'unsafe-eval'`; pdf.js gets `isEvalSupported:false` (its PostScript-function compiler is the only
+`new Function` that would run); `'wasm-unsafe-eval'` kept because Tesseract's engine is WebAssembly and cannot compile
+without it (it allows no eval or new Function). connect-src keeps api.anthropic.com (an API, not a package host).
+HELD: render.yaml's `buildCommand: npm install` — test/f659 (3c) pins it with the Brain's "npm install · npm start"
+wording; changing it needs the owner. A "GAP:" test in e10-packages says so and must be flipped then.

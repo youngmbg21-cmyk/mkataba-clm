@@ -110,3 +110,33 @@ its exam.
   `window.MARK_ART`; `markHtml()` in js/marks.js is the only reader.
 - **A new or changed picture is a new file number** (`marks-fluent-flat-2.js`): this folder is cached hard and
   never edited in place. Raise `MARK_ART_SRC` in js/marks.js, the `<script>` in index.html and the test harnesses.
+
+## The scanning path's libraries — pdf.js, Tesseract.js, its engine and English data (7 Dec 2026)
+
+Security round 2, E10: these four used to be fetched from cdnjs and jsDelivr when a scanned document arrived,
+so the page's Content-Security-Policy had to trust those hosts for code (and keep `'unsafe-eval'`). They are
+served from here now, and the CSP names no outside host for code, style or fonts. **Who loads them:**
+`js/ocr.js` only (`OCR_VENDOR`, `ocrLibUrls()`), lazily, the first time a document needs OCR. Each folder is
+named by its version; an upgrade is a NEW FOLDER, never an edit in place (cached hard like the rest).
+
+- **`pdfjs-4.6.82/`** — `pdf.min.mjs` and `pdf.worker.min.mjs` from the `pdfjs-dist@4.6.82` npm package
+  (`build/`), byte-identical; `LICENSE` (Apache-2.0, Mozilla). Loaded with `isEvalSupported:false`, so it never
+  compiles code with `new Function`.
+- **`tesseract-5.1.1/`** — `tesseract.min.js` and `worker.min.js` from `tesseract.js@5.1.1` (`dist/`), with the
+  trailing `sourceMappingURL` line removed (the maps are not shipped); `LICENSE.md` (Apache-2.0) and the two
+  `.LICENSE.txt` notices that travel with the bundles.
+- **`tesseract-core-5.1.1/`** — `tesseract-core-simd-lstm.wasm.js` and `tesseract-core-lstm.wasm.js` from
+  `tesseract.js-core@5.1.1`, byte-identical; `LICENSE` (Apache-2.0). Only the two LSTM builds: HaTi starts the
+  recogniser in its default LSTM-only mode, and Tesseract picks SIMD or not by the browser. The engine is
+  WebAssembly, which is why the CSP keeps `'wasm-unsafe-eval'` (compile WebAssembly, nothing else).
+- **`tessdata-eng-4.0.0_best_int/eng.traineddata.gz`** — from `@tesseract.js-data/eng@1.0.0`
+  (`4.0.0_best_int/`), byte-identical: the English data Tesseract fetched from jsDelivr by default. MIT (the
+  package); the data itself is Google's Tesseract tessdata, Apache-2.0.
+
+### To upgrade them
+
+    npm pack pdfjs-dist@<v> tesseract.js@<v> tesseract.js-core@<v> @tesseract.js-data/eng --pack-destination /tmp
+
+copy the same files into new version-named folders (remove the `sourceMappingURL` line from Tesseract's two
+bundles), change `OCR_VENDOR` in `js/ocr.js`, and run `node --test audit-tests/e10-packages.test.js` (every
+URL served, as JavaScript) and `node test/chromium/scan-verify.js` on GitHub.
