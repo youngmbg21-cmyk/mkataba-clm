@@ -46,6 +46,18 @@ This is an honest description of where the MVP stands today, for pilot customers
 - Server mode stores each contract as its **own row** in a local **SQLite** database, with its **own version**. A save touches one contract (never the whole portfolio), and each contract has independent **optimistic locking** so a teammate's change to a different contract can't be clobbered.
 - Lists are **paginated and searched server-side**; portfolio aggregates (KPIs, folder counts) are computed in SQL; full contract bodies load on open. This keeps the client fast whether the workspace holds 30 contracts or thousands.
 - Uploaded files live in a `files` table referenced by id, kept out of the contract record so bytes never re-sync on an edit.
+
+### Encryption at rest — secrets and stored files (security round 2, 7 Dec 2026)
+
+- **One master key, from the host's secret store:** `HATI_SECRET_KEY` (at least 32 characters, e.g. `openssl rand -hex 32`; on Render a secret variable with `sync: false`). It is never in the code, the repository, the database or any answer to a browser.
+- **What it seals:** the AI provider key and the mail provider key saved from Settings, every webhook signing secret, every two-step (TOTP) secret — pending or confirmed — and the bytes of every stored file (the `files` table and a request's attachments in `intake_files`). AES-256-GCM, a fresh nonce for every write, the authentication tag checked on every read, and the row a value belongs to bound in as associated data, so a sealed value copied onto another row does not open there.
+- **Opened only where used:** signing a webhook delivery, checking a two-step code, calling the AI or mail provider, serving a file to someone allowed to read it. Neither the plain value nor its sealed form is sent to any browser (Settings shows only "set", its source and, for the mail key, its last four characters).
+- **A value that does not open is refused, never used:** changed in the database, moved from another row, sealed under a key this server does not hold, or written in plain after start — it reads as "not set" (a file as "could not be opened") and the server log says which, without the value.
+- **Older plain values are sealed on start.** A database written by an earlier HaTi is sealed in place on the first start of this one; deleted and replaced content is wiped (`secure_delete`) and the write-ahead log is emptied, so no plain copy is left in the file.
+- **When `HATI_SECRET_KEY` is missing — the decision:** HaTi never falls back to keeping secrets in plain text. It makes a random key once in a key file **outside the database** (`HATI_SECRET_KEY_FILE`, default `<HATI_DATA>/hati-secret.key`, permissions `0600`) and warns on every start that the key belongs in the host's secret store. The database file on its own (a copy, a backup, a leaked export) then holds no readable secret. Chosen over "refuse to store secrets" because an existing install would otherwise be locked out of two-step sign-in and lose its keys on upgrade. Once `HATI_SECRET_KEY` is set, the next start moves everything from the file's key to it; the file can then be deleted.
+- **Changing the key:** start with the new `HATI_SECRET_KEY` and the old value in `HATI_SECRET_KEY_PREVIOUS`; everything is moved to the new key on that start, then remove the old one. A key shorter than 32 characters stops the server with a sentence saying so.
+- **Losing the key loses the secrets and files it sealed.** Keep a copy in the company's password manager.
+- **Not covered:** contract records, notes and the rest of the database are not sealed field by field — they rely on the host's disk encryption. Whether the host (Render) encrypts its persistent disks at rest has to be confirmed with the host; it cannot be read from the code. The Mailroom key's fingerprint (the secret a signed Mailroom post is checked with) is still kept unsealed — see Known limitations.
 - Static mode stores everything in the browser's localStorage (single-device; for demos).
 - Admins can export a full JSON **backup** at any time.
 
@@ -83,6 +95,8 @@ This is an honest description of where the MVP stands today, for pilot customers
 - **Value visibility does not redact contract wording** — see "Value visibility" above. Use folder access for information a member must not learn at all.
 - The **"Approvals waiting" narrowing on Home is applied in the browser.** The contract list it is built from is server-scoped, so it cannot show a contract the reader has no access to; but the further narrowing to "waiting on you or raised by you" is a client-side filter, because the approval rule engine evaluates conditions that depend on client-held scan and playbook state. Rationale in `BUGLOG.md`.
 - **Static (no-server) mode has no access controls at all** — it is one browser and one person, with everything in localStorage. Sharing in static mode puts the whole document inside the link, which never expires and cannot be revoked; the share dialog says so. It is for demonstrations, not for a real counterparty.
+- **The Mailroom key's fingerprint is stored unsealed** (`mailroom.keyHash` in the settings row). It is the secret a signed Mailroom post is checked with, so someone holding a copy of the database file could sign a post. Sealing it changes behaviour that two existing security checks pin (the stored value is compared as a plain fingerprint), so it waits for the owner's ruling.
+- Session and share-link tokens are stored as they are issued, not hashed.
 - No third-party security audit has been performed.
 
 ## Configuration
@@ -92,6 +106,9 @@ This is an honest description of where the MVP stands today, for pilot customers
 | `RESEND_API_KEY` | Enables real email delivery (invites, reset, OTP, reminders). Unset → outbox mode. |
 | `EMAIL_FROM` | From-address for outgoing email (default `HaTi <onboarding@resend.dev>`). |
 | `HATI_DATA` | Directory for the SQLite database and files (default `server/data`). |
+| `HATI_SECRET_KEY` | **Secret.** Master key (≥32 characters) that seals stored secrets and files. Set it in the host's secret store only. Unset → a key file outside the database is made and a warning is logged. |
+| `HATI_SECRET_KEY_PREVIOUS` | The old key, for the one start after changing `HATI_SECRET_KEY`; everything is moved to the new key. |
+| `HATI_SECRET_KEY_FILE` | Where the fallback key file lives when `HATI_SECRET_KEY` is unset (default `<HATI_DATA>/hati-secret.key`). |
 | `PORT` | HTTP port (default 3000). |
 | `HTTPS` / `TRUST_PROXY` | `true` behind TLS/a proxy → secure cookies, HSTS, and http→https redirect. |
 | `AI_RATE_LIGHT` / `AI_RATE_DEEP` | Per-user AI request caps per 15 min (light / deep tiers). Defaults `40` / `15`. |
