@@ -1622,3 +1622,5 @@ audit-tests/rule7-backup-restore.test.js (red at the parent 10 of 12; the two gr
   windows; 4.9 the reminder mail; 4.10 the renewal adviser's notice. Red at the parent: 7 of 11.
 - Neighbours run with it: f1192, f1289 (approval rule masked reader, review gate value ×2, renewal post), f154–f161,
   f185, f186, f195, f196, f219, f275, f860, f891, f1188, f1335, f1341, f193, f467, f691, f725–f727, f904, f48.
+## SECURITY ROUND 2 — Rule 6 (7 Dec 2026)
+- audit-tests/rule6-input-shapes.test.js (red at the parent 12 of 13): 6.1 the real route table read off the source — every write route has a shape, none dead, only three open each saying why; 6.1b the held list only shrinks; ATTACKS on all 230 routes, each on a fresh server: 6.2 unknown field (open books: a key that is no name), 6.3 wrong kind, never 500, 6.3b an `own` field still 400, 6.4 huge text/list, 6.5 a list body; 6.6a role:admin in prefs not stored, 6.6b a guest's "verified"/"ip" refused, 6.6c __proto__/constructor at any depth; 6.7 contract save's top level and inner kinds checked, a normal save 200; 6.8 missing fields keep the route's own words; 6.9 Swedish.

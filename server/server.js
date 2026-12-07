@@ -3750,6 +3750,411 @@ function moneyFreeContractText(c, moneyKeys) {
     .filter(Boolean).join('  ');
 }
 
+/* ---------- EVERY WRITE ROUTE CHECKS THE SHAPE OF WHAT IT RECEIVES (security round 2, Rule 6, 7 Dec 2026) ----------
+   Every POST, PUT, PATCH and DELETE route names the fields it takes and the kind of value each one is, here, in ONE
+   table (BODY_SHAPES), and ONE checker (bodyShapeProblem) reads each request against it at the start of the route's
+   work: once the sign-in, role and rate checks have answered, before anything reads the body (bodyShapeAt). A field the route does not take, a value of the wrong kind, a text
+   longer than the route can use or a list longer than it can read is refused with 400 and a plain sentence — never
+   stored quietly, never left to crash the route with a 500. A route registered without a shape stops the server at
+   start-up, so a new route cannot skip it.
+
+   The kinds: str (text up to SHAPE_STR_MAX characters) · text (a document's words, bounded only by the request's own
+   15 MB) · num (a finite number) · bool (true or false) · arr (a list, at most SHAPE_ARR_MAX items) · obj (a set of
+   named fields) · json (any value: only where the field is itself open data, said beside it) · own (the route already
+   checks this field's kind itself and refuses a wrong one with 400 in its OWN words, which tests pin — the field is
+   named here so nothing unknown passes; audit-tests/rule6 6.3b proves each such field still answers 400). "a|b" takes either.
+   Every field may be left out or sent as null; whether a field is REQUIRED stays the route's own check, which says
+   which one is missing in its own sentence. Anywhere in a body, at any depth, a key named __proto__, constructor or
+   prototype is refused, and nothing may nest deeper than SHAPE_DEPTH_MAX.
+
+   OPEN RECORDS ($open, with the reason beside it): a few routes take a whole record whose fields grow with the
+   product — a contract on its save, the settings book, an inbound email in the sending service's own envelope. Their
+   top level is still checked: every field HaTi reads is typed here, and every other key must be a plain name
+   (SHAPE_OPEN_KEY), at most SHAPE_OPEN_KEYS of them. The server's own difference guards on those routes stand.
+
+   The share-link ticket `t` (shareTicketOf) is taken on every route under /api/shares/:token, the one place the
+   guest's proof may ride in a body. */
+const SHAPE_STR_MAX = 20000, SHAPE_ARR_MAX = 10000, SHAPE_DEPTH_MAX = 40, SHAPE_OPEN_KEYS = 400;
+const SHAPE_OPEN_KEY = /^[A-Za-z_$][\w$-]{0,79}$/;
+const SHAPE_POISON = new Set(['__proto__', 'constructor', 'prototype']);
+/* the three refusals, one sentence each (js/i18n.js reads them back in the reader's language: srv_shape_*) */
+const shapeSay = {
+  notObject: () => 'HaTi could not read this request: it should be a set of named fields.',
+  unknown: k => `HaTi does not take “${k}” here, so nothing was saved.`,
+  kind: k => `“${k}” is not the right kind of value here, so nothing was saved.`,
+  long: k => `“${k}” is longer than HaTi takes here, so nothing was saved.`,
+};
+const SHAPE_KINDS = {
+  str: v => typeof v === 'string',
+  text: v => typeof v === 'string',
+  num: v => typeof v === 'number' && Number.isFinite(v),
+  bool: v => typeof v === 'boolean',
+  arr: v => Array.isArray(v),
+  obj: v => !!v && typeof v === 'object' && !Array.isArray(v),
+  json: () => true,
+  own: () => true,
+};
+/* HELD, WAITING FOR THE OWNER ($held on a route): a field an EXISTING test sends that the route never reads (or a kind
+   it tolerates without using it) — most are attack tests proving the field is IGNORED. Refusing it would turn those
+   tests red, and a test may not be edited to fit (security round 2 brief), so each is taken, untyped, until the owner
+   rules: refuse it (and re-point the test) or keep it. Every one is listed in the Rule 6 report and in MAP-HISTORY;
+   audit-tests/rule6-input-shapes.test.js 6.1 pins the list so it can only shrink. */
+const BODY_SHAPES = {
+  /* ---- sign-in, the first admin, two-step ---- */
+  'POST /api/setup': { org: 'str', name: 'str', email: 'str', title: 'str', password: 'str', data: 'obj' },
+  'POST /api/login': { email: 'str', password: 'str' },
+  'POST /api/login/totp': { ticket: 'str', code: 'str|num' },
+  'POST /api/logout': {},
+  'POST /api/me/totp/start': {},
+  'POST /api/me/totp/verify': { code: 'str|num' },
+  'POST /api/me/totp/disable': { code: 'str|num' },
+  'POST /api/me/totp/recovery': { code: 'str|num' },
+  'DELETE /api/sessions/:id': {},
+  'POST /api/password/reset-request': { email: 'str' },
+  'POST /api/password/change': { current: 'str', password: 'str' },
+  'POST /api/password/reset': { token: 'str', password: 'str' },
+  'POST /api/me/email': { $held: { id: 'json' }, current: 'str', email: 'str' },
+  'POST /api/backups': {},
+  /* ---- a contract ---- */
+  'PUT /api/contracts/:id': {
+    contract: { $kind: 'obj', $open: 'a contract is saved whole; its fields grow with the product, and the route guards the protected ones as a difference against the stored record',
+      id: 'str', name: 'str', status: 'str', counterparty: 'str', folder: 'str', currency: 'str', value: 'num|str',
+      changes: 'arr', obligations: 'arr', signatures: 'arr', audit: 'arr', parties: 'arr',
+      negotiation: 'obj', fields: 'obj' },
+    baseVersion: 'num', uid: 'num', rlUid: 'num' },
+  'DELETE /api/contracts/:id': {},
+  'PUT /api/contracts/:id/code-name': { code: 'str', ids: 'arr' },
+  'POST /api/contracts/:id/lock': { clauseId: 'str', release: 'bool', handTo: 'str', ask: 'bool' },
+  'POST /api/contracts/:id/here': { spot: 'str', askOnly: 'bool', leave: 'bool', spotName: 'str', want: 'arr|str', allow: 'arr|str', deny: 'arr|str', card: 'str', face: 'str', askAt: 'num' },
+  'POST /api/contracts/:id/arrival': {},
+  'POST /api/contracts/:id/points/:key/review': { undo: 'bool', title: 'str' },
+  'POST /api/contracts/:id/duties': { key: 'str', answer: 'str' },
+  'POST /api/contracts/:id/rule-remind': {},
+  'POST /api/contracts/:id/read-skip': { reason: 'str' },
+  /* HaTi's own page still sends who it would mail and where from; the route reads neither (Deep Check R8: it mails the
+     record's own people, from APP_URL) */
+  'POST /api/contracts/:id/distribute': { recipients: 'arr', appUrl: 'str' },
+  /* email · to · address are named so the route can refuse them in its own sentence: an address is never read from a body */
+  'POST /api/contracts/:id/notify-signer': { email: 'json', to: 'json', address: 'json', signerId: 'str', force: 'bool' },
+  'POST /api/contracts/:id/handover': { act: 'str', signatoryId: 'str', how: 'obj', file: 'obj', channel: 'str', to: 'obj', version: 'num', agreedHash: 'str',
+    agreedWords: 'num', note: 'str', also: 'arr', email: 'json', address: 'json', result: 'obj', fileName: 'str', sha256: 'str', fileId: 'str',
+    differs: 'obj', signedBy: 'arr', signedOn: 'str', same: 'bool', lines: 'arr', both: 'bool', why: 'str' },
+  'POST /api/contracts/:id/chase': { $held: { firm: 'json' }, email: 'json', to: 'json', address: 'json', obligationId: 'str', contactId: 'str', note: 'str' },
+  'POST /api/contracts/:id/mention': { $held: { replyTo: 'json' }, email: 'json', to: 'json', address: 'json', emails: 'json', people: 'arr', note: 'str', changeId: 'str', noteId: 'str' },
+  'POST /api/contracts/:id/escalate': { email: 'json', to: 'json', address: 'json', memberId: 'str', category: 'str', note: 'str' },
+  'POST /api/contracts/:id/pass': { email: 'json', to: 'json', address: 'json', emails: 'json', memberId: 'str', note: 'str', review: 'bool', what: 'str', fromJambo: 'bool', door: 'str' },
+  'POST /api/contracts/:id/sign-approval-notify': { $held: { id: 'json' }, email: 'json', to: 'json', address: 'json', kind: 'str', reqId: 'str' },
+  'POST /api/contracts/:id/memo': { email: 'json', to: 'json', address: 'json', toId: 'str', lines: 'arr', note: 'str', html: 'text' },
+  'POST /api/contracts/:id/review-request': { reviewerId: 'str', reviewerEmail: 'str', note: 'str', due: 'str', reminder: 'bool', days: 'num', reviewId: 'str' },
+  'POST /api/contracts/:id/messages': { viaWordComment: 'bool', author: 'str', partyId: 'str', topic: 'str', topicLabel: 'str', body: 'text', meta: 'obj' },
+  'PATCH /api/contracts/:id/messages/:mid': { done: 'bool' },
+  'POST /api/contracts/:id/notes/react': { emoji: 'str', channelId: 'str|num', key: 'str' },
+  'POST /api/contracts/:id/save-as-template': { name: 'str' },
+  'POST /api/templates/departure-approvals': { contractId: 'str', index: 'num', reason: 'str', undo: 'bool' },
+  'POST /api/sign-meta': {},
+  'POST /api/live/beat': { c: 'str', room: 'str', k: 'str', typing: 'bool', sid: 'str' },
+  /* ---- the company's settings ---- */
+  'PUT /api/settings': { $open: 'the settings book is saved whole by the browser; the route keeps every guarded part (access maps, private streams, standards, looks) from the stored copy whatever is sent',
+    folderAccess: 'obj', twoStepAll: 'bool', privateStreams: 'obj', customTemplates: 'arr', signFolders: 'obj', fxRates: 'obj', boardWords: 'json',
+    boardVerified: 'json', agentPoints: 'json', agentPointsLog: 'json', intakeLanes: 'arr', intakeTargets: 'obj', clauseLibrary: 'arr', playbook: 'obj',
+    standardChanges: 'json', lookChanges: 'json', linkCode: 'obj', mailroom: 'obj' },
+  'PUT /api/org/jurisdiction': { jurisdiction: 'str' },
+  'PUT /api/org/workshape': { shapes: 'arr', word: 'str' },
+  'PUT /api/me/lang': { lang: 'str' },
+  'POST /api/standards/changes': { baseLibrary: 'arr', basePlaybook: 'obj', draft: 'obj', why: 'str', clauseId: 'str' },
+  'POST /api/standards/changes/:id/decide': { yes: 'bool', why: 'str' },
+  'POST /api/standards/changes/:id/withdraw': {},
+  'PUT /api/settings/fx-rates': { code: 'str', rate: 'num|str' },
+  'PUT /api/settings/board-words': { lang: 'str', say: 'str', means: 'json', remove: 'bool' },
+  'PUT /api/settings/board-verified': { id: 'str', title: 'str', phrases: 'arr', recipe: 'obj', which: 'obj', remove: 'bool' },
+  'PUT /api/settings/folder-access': { userId: 'str', folders: 'arr' },
+  'PUT /api/settings/sign-folders': { userId: 'str', folders: 'arr' },
+  'PUT /api/settings/filing': { valueStreams: 'arr', templateCategories: 'arr' },
+  'PUT /api/settings/templates': { customTemplates: 'arr' },
+  'PUT /api/private-streams/:fid': { on: 'bool', ids: 'arr' },
+  'POST /api/private-streams/:fid/seen': {},
+  'POST /api/demo/clear': {},
+  'PUT /api/business-roles': { roles: 'arr' },
+  'PUT /api/business-roles/holder': { userId: 'str', roleId: 'str' },
+  'POST /api/clashes/seen': { $held: { keys: 'json' } },
+  'POST /api/access-review/mark': { verdict: 'str', userId: 'str' },
+  'POST /api/access-review/done': {},
+  'POST /api/access-check': { concerns: 'num', inPlace: 'num' },
+  'PUT /api/keeping/:fid': { years: 'num|str', then: 'str' },
+  'POST /api/keeping/:fid/run': { ids: 'arr', act: 'str' },
+  'PUT /api/mail/config': { key: 'str', from: 'str', clear: 'bool' },
+  'POST /api/webhooks': { url: 'str', events: 'arr' },
+  'DELETE /api/webhooks/:id': {},
+  'PUT /api/org/branding': { companyName: 'str', registrationNumber: 'str', address: 'str', designId: 'str', structureId: 'str', logoPosition: 'str',
+    accentColor: 'str', accentSource: 'str', logoUrl: 'text', logoBlackUrl: 'text', defaultFooterText: 'str', streamLooks: 'obj', pageMarks: 'obj', palette: 'obj|arr' },
+  'PUT /api/org/profile-values': { values: 'obj' },
+  'POST /api/look/changes': { designId: 'str', structureId: 'str', logoPosition: 'str', accentColor: 'str', accentSource: 'str', logoUrl: 'text',
+    logoBlackUrl: 'text', defaultFooterText: 'str', streamLooks: 'obj', pageMarks: 'obj', palette: 'obj|arr', companyName: 'str', registrationNumber: 'str',
+    address: 'str', note: 'str' },
+  'POST /api/look/changes/:id/decide': { yes: 'bool', why: 'str' },
+  'POST /api/look/changes/:id/withdraw': {},
+  'POST /api/look/changes/:id/revert': { note: 'str' },
+  /* ---- people ---- */
+  'POST /api/users': { name: 'str', email: 'str', role: 'str', password: 'str', title: 'str' },
+  'PATCH /api/users/:id': { role: 'str', canViewValues: 'bool', title: 'str', signCap: 'num|str', reviewChecked: 'bool', reviewerId: 'str', overseerId: 'str',
+    overseerOn: 'str', overseerBackupId: 'str', overseerWhen: 'str', clearTwoStep: 'bool', newPaper: 'bool', reFile: 'bool', holdContracts: 'bool',
+    decideStandards: 'bool', takeCopy: 'bool', name: 'str' },
+  'DELETE /api/users/:id': {},
+  'POST /api/users/:id/invite': { $held: { to: 'json' } },
+  'POST /api/users/:id/handover': { items: 'arr', to: 'str' },
+  'POST /api/users/:id/reset-password': { password: 'str' },
+  'POST /api/people/erase': { userId: 'str', email: 'str', kind: 'str', name: 'str', phone: 'str' },
+  'PUT /api/me/away': { from: 'str', to: 'str', deputyId: 'str' },
+  'DELETE /api/me/away': {},
+  'PUT /api/me/prefs': { notifyShareOpens: 'bool', dailyBrief: 'bool', notifyIntake: 'bool', briefEvery: 'own', agentPoints: 'own', jamboChips: 'own',
+    newLook: 'own', opensOn: 'own', agentLevels: 'own', agentAway: 'own', teach: 'own', teachDone: 'own', agentsLook: 'own', igViews: 'own',
+    walkTargets: 'own', weekWalk: 'own' },
+  'POST /api/settings-asks': { $held: { to: 'json' }, what: 'str', why: 'str', panel: 'str' },
+  'PATCH /api/settings-asks/:id': { seen: 'bool', status: 'str', note: 'str' },
+  'PUT /api/party-records': { name: 'str', city: 'str', orgNo: 'str' },
+  'POST /api/party-records/lookup': { name: 'str', again: 'bool', lang: 'str' },
+  'POST /api/push/subscribe': { endpoint: 'str', keys: 'obj', expirationTime: 'num' },
+  'POST /api/push/unsubscribe': { endpoint: 'str' },
+  /* ---- Jambo ---- */
+  'PUT /api/ai/allowance': { open: 'bool', budget: 'num|str', docs: 'num|str', close: 'bool', reset: 'bool' },
+  'POST /api/ai/allowance/document': { count: 'num' },
+  'PUT /api/ai/config': { key: 'str', model: 'str', modelFast: 'str', modelDeep: 'str', clear: 'bool', rateLight: 'num|str', rateDeep: 'num|str', rateOcr: 'num|str',
+    dailyLimit: 'num|str', maxChars: 'num|str', docChars: 'num|str', maxContracts: 'num|str', dailySpendLimit: 'num|str', estimateConfirmAt: 'num|str',
+    ocrMaxPages: 'num|str', thoroughExtract: 'bool', renewalPrep: 'bool', renewalPrepMax: 'num|str', navigate: 'bool', rates: 'obj', logDays: 'num|str' },
+  'POST /api/ai/search': { question: 'str', candidates: 'arr' },
+  'POST /api/ai/graph': { query: 'text', contracts: 'arr', history: 'arr', activeIds: 'arr', screen: 'obj', total: 'num' },
+  'POST /api/board/analyst': { question: 'str', guide: 'text', board: 'text', story: 'text', chart: 'text', steps: 'arr', lang: 'str' },
+  'POST /api/ai/ocr': { page: 'text', pages: 'arr', first: 'bool', allowance: 'bool' },
+  'POST /api/ai/template': { templates: 'arr', query: 'str', candidates: 'arr' },
+  'POST /api/ai/draft': { sentence: 'str', candidates: 'arr' },
+  'POST /api/ai/scratch': { do: 'str', sentence: 'str' },
+  'POST /api/ai/fill': { id: 'str', text: 'text', blanks: 'arr', said: 'str' },
+  'POST /api/ai/extract': { text: 'text', thorough: 'bool', part: 'num', parts: 'num', allowance: 'bool' },
+  'POST /api/ai/blanks': { text: 'text', candidates: 'arr', title: 'str', company: 'str' },
+  'POST /api/ai/section': { sentence: 'str', ask: 'bool', sections: 'arr', heading: 'str', intent: 'str', notebook: 'obj', standards: 'arr' },
+  'POST /api/ai/standard': { name: 'str', category: 'str', firm: 'str', current: 'obj', steer: 'str', quotes: 'arr' },
+  'POST /api/ai/notes': { contractId: 'str', room: 'str', mode: 'str', root: 'str' },
+  'POST /api/ai/request': { contractId: 'str', said: 'str', items: 'arr', shorter: 'obj' },
+  'POST /api/ai/amend-plan': { reword: 'obj', said: 'str' },
+  'POST /api/ai/check': { contractId: 'str', docId: 'str' },
+  'POST /api/ai/outline': { sentence: 'str', kind: 'str', required: 'arr', title: 'bool', notebook: 'obj|arr' },
+  'POST /api/ai/obligations': { text: 'text', ours: 'str', theirs: 'str' },
+  'POST /api/ai/windows': { text: 'text', start: 'str', end: 'str' },
+  'POST /api/ai/breakdown': { $held: { point: 'json' }, delta: 'bool', plan: 'arr', role: 'str', text: 'text', side: 'str', contractId: 'str' },
+  'POST /api/ai/readplan': { ask: 'str', kind: 'str' },
+  'POST /api/ai/breakdown/point': { text: 'text', side: 'str', point: 'obj' },
+  'POST /api/ai/amend': { mode: 'str', text: 'text', ask: 'str', facts: 'obj', ref: 'str' },
+  'POST /api/ai/brief': { id: 'str', text: 'text', force: 'bool' },
+  'POST /api/ai/readings': { only: 'arr', run: 'str', id: 'str', clauses: 'arr', force: 'bool' },
+  'POST /api/ai/renewal': { id: 'str', force: 'bool' },
+  'POST /api/ai/playbook': { role: 'str', text: 'text', playbook: 'arr|obj', kind: 'str' },
+  'POST /api/ai/chat': { $held: { q: 'json' }, messages: 'arr', context: 'obj', contractId: 'str' },
+  'POST /api/ai/chat/stream': { messages: 'arr', context: 'obj' },
+  'POST /api/ai/party-brief': { name: 'str', force: 'bool' },
+  'POST /api/ai/settings-why': { q: 'str' },
+  'POST /api/ai/plan': { from: 'str', to: 'str', today: 'str', until: 'str', ask: 'str', dayStart: 'num', dayEnd: 'num', events: 'arr', dates: 'arr' },
+  'POST /api/ai/column-turn': { question: 'str' },
+  'POST /api/ai/column': { ids: 'arr', pack: 'str', texts: 'obj', force: 'bool', stream: 'bool', run: 'obj', question: 'str', questions: 'arr', name: 'str' },
+  'POST /api/jambo/unplaced': { text: 'str', page: 'str', next: 'str', ref: 'str' },
+  'DELETE /api/jambo/unplaced/:id': {},
+  'PUT /api/jambo/lessons': { phrase: 'str', remove: 'bool', place: 'str' },
+  /* ---- Discover's columns ---- */
+  'POST /api/columns/packs': { id: 'str', name: 'str', questions: 'arr' },
+  'PUT /api/columns/packs/:id': { id: 'str', name: 'str', questions: 'arr' },
+  'DELETE /api/columns/packs/:id': {},
+  'POST /api/columns/:askId/keep': { kept: 'bool' },
+  'POST /api/columns/:askId/name': { name: 'str' },
+  'DELETE /api/columns/:askId': {},
+  'POST /api/columns/answers': { askIds: 'arr', askId: 'str', texts: 'obj', ids: 'arr' },
+  'POST /api/columns/reads/:id/stop': {},
+  'DELETE /api/columns/reads/:id': {},
+  'PUT /api/columns/:askId': { rule: 'str', fact: 'bool', name: 'str' },
+  'POST /api/columns/:askId/check': { contractId: 'str', checked: 'bool' },
+  /* ---- requests ---- */
+  'POST /api/intake': { title: 'str', need: 'str', folder: 'str', files: 'arr', answers: 'obj|arr', counterparty: 'str' },
+  'PATCH /api/intake/:id': { $held: { email: 'json', to: 'json' }, status: 'str', contractId: 'str', assignee: 'str', promisedAt: 'str', lane: 'str', note: 'str' },
+  'POST /api/intake/:id/check': { note: 'str' },
+  'POST /api/intake/:id/ask': { question: 'str' },
+  'POST /api/intake/:id/ask/answer': { answer: 'str' },
+  'POST /api/intake/:id/check/answer': { ok: 'bool', note: 'str' },
+  'POST /r/:token': { a: 'str', note: 'str' },
+  /* an inbound email arrives in the sending service's own envelope (each service names its fields its own way) */
+  'POST /api/mailroom': { $open: 'an inbound email arrives in the sending service\'s own envelope; HaTi reads only the fields typed here and stores none of the rest',
+    from: 'str', subject: 'str', attachments: 'arr', headers: 'obj|arr' },
+  /* ---- the map, the board, findings, gifts ---- */
+  'POST /api/board/feedback': { $held: { by_name: 'json', by_id: 'json' }, kind: 'str', q: 'str', after: 'str', recipe: 'json', said: 'str', changed: 'json' },
+  'PATCH /api/board/feedback/:id': { state: 'str' },
+  'POST /api/board/accuracy/run': {},
+  'PUT /api/board/reading': { on: 'bool', at: 'num', max: 'num', limit: 'num' },
+  'POST /api/board/reading/run': {},
+  'POST /api/findings': { title: 'str', recipe: 'obj', parts: 'arr', contracts: 'arr', note: 'str', said: 'str', view: 'num', anchor: 'str' },
+  'DELETE /api/findings/:id': {},
+  'POST /api/findings/:id/notes': { text: 'str' },
+  'POST /api/findings/:id/send': { to: 'str', ask: 'str' },
+  'PATCH /api/findings/sends/:id': { seen: 'bool' },
+  'POST /api/home/gifts': { $held: { value: 'json' }, email: 'json', address: 'json', to: 'str', kind: 'str', lens: 'str', spec: 'str', split: 'bool', note: 'str', pid: 'str' },
+  'POST /api/home/gifts/:id/seen': {},
+  'POST /api/home/gifts/:id/dismiss': {},
+  'DELETE /api/home/gifts/:id': {},
+  'PUT /api/home/kept': { views: 'arr' },
+  'PUT /api/home/moved': { items: 'arr' },
+  'POST /api/calendar/share': { toId: 'str', ids: 'arr', lines: 'arr', note: 'str' },
+  /* ---- import ---- */
+  'POST /api/batches': { id: 'str', rows: 'arr' },
+  'PATCH /api/batches/:id': { rows: 'arr', status: 'str' },
+  'DELETE /api/batches/:id': {},
+  'POST /api/import/read': { items: 'arr' },
+  'POST /api/files': { name: 'str', mime: 'str', dataUrl: 'text' },
+  'DELETE /api/files/orphans': {},
+  /* ---- the overnight runs, pressed by hand ---- */
+  'POST /api/reminders/run': {},
+  'POST /api/daily-brief/run': {},
+  'POST /api/renewal-prep/run': {},
+  'POST /api/playbook-prep/run': {},
+  'POST /api/watches/run': {},
+  'POST /api/reports/monthly/run': { month: 'str' },
+  'PUT /api/reports/monthly/settings': { enabled: 'bool', recipients: 'arr|str' },   // "admins", "all" or a list of addresses
+  /* ---- Jambo's agents ---- */
+  'POST /api/agents/:k/sendback': { note: 'str', contractId: 'str', key: 'str', drawn: 'str' },
+  'POST /api/agents/:k/run': {},
+  'POST /api/agents/outcome': { agent: 'str', outcome: 'str', contractId: 'str', ref: 'str' },
+  'POST /api/agents/prepared': { pieces: 'arr' },
+  'POST /api/agents/rebuild': { undo: 'bool', days: 'num', dry: 'bool' },
+  'PUT /api/settings/agent-points': { saveAll: 'json', agent: 'str', reset: 'bool', cap: 'num', mins: 'num', used: 'num', thrown: 'num', changed: 'num' },
+  'PUT /api/agents/:k/settings': { $held: { levelBy: 'json' }, on: 'bool', level: 'str', at: 'num|str', max: 'num|str', soonDays: 'num|str', secondAfter: 'num|str', limit: 'num|str' },
+  /* ---- my notes, the notebook, watches ---- */
+  'POST /api/me/items': { kind: 'str', item: 'obj' },
+  'PUT /api/me/items/:id': { item: 'obj' },
+  'DELETE /api/me/items/:id': {},
+  'POST /api/notebook': { shelf: 'str', name: 'str', kind: 'str', inForce: 'str', text: 'text', fileName: 'str', cut: 'bool' },
+  'PUT /api/notebook/:id': { name: 'str', kind: 'str', inForce: 'str', text: 'text', fileName: 'str', cut: 'bool' },
+  'POST /api/notebook/:id/checked': {},
+  'POST /api/notebook/:id/unchecked': { was: 'obj' },
+  'DELETE /api/notebook/:id': {},
+  'POST /api/notebook/:id/restore': {},
+  'POST /api/notebook/:id/shelf': { shelf: 'str' },
+  'POST /api/me/watches': { kind: 'str', contractId: 'str', params: 'obj' },
+  'PATCH /api/me/watches/:id': { paused: 'bool', seen: 'bool', when: 'obj', stopped: 'bool', seenHit: 'str' },
+  'DELETE /api/me/watches/:id': {},
+  /* ---- advice ---- */
+  'POST /api/advice/requests': { service: 'str', name: 'str', email: 'str', description: 'str', urgency: 'str', company: 'str', contractName: 'str' },
+  'PUT /api/advice/requests/:id': { status: 'str', assignee: 'str', note: 'str' },
+  /* ---- templates ---- */
+  'POST /api/templates': { $held: { blocks: 'json' }, name: 'str', category: 'str', origin: 'str', folder: 'str', sourceType: 'str', description: 'str' },
+  'PATCH /api/templates/:id': { name: 'str', description: 'str', category: 'str', folder: 'str', status: 'str' },
+  'PUT /api/templates/:id/skipped': { category: 'str', undo: 'bool' },
+  'DELETE /api/templates/:id': {},
+  'PUT /api/templates/:id/versions/:vid': { blocks: 'arr', fields: 'arr' },
+  'POST /api/templates/:id/versions/:vid/publish': { changeNote: 'str', design: 'obj', designId: 'str', logoPosition: 'str', accentColor: 'str', structureId: 'str' },
+  'POST /api/templates/:id/versions': {},
+  'POST /api/templates/:id/contracts': { oneOff: 'bool', folder: 'str', name: 'str', counterparty: 'str', party: 'str', counterpartyEmail: 'str', value: 'num|str',
+    expiry: 'str', effDate: 'str', side: 'str', currency: 'str', fromRequestBy: 'str', termYears: 'str|num', payDays: 'str|num', noticeDays: 'str|num', deliveryTerm: 'str' },
+  'PUT /api/templates/:id/look': {},
+  'POST /api/templates/upload': { $held: { pageCount: 'json', sourceType: 'json' }, dataUrl: 'text', fileName: 'str', name: 'str', folder: 'str', category: 'str' },
+  /* ---- links to the other side ---- */
+  'POST /api/shares': { $held: { text: 'json', recipient: 'str', replyTo: 'json', reply_to: 'json' }, contractId: 'str', partyId: 'str', signerId: 'str', payload: 'obj', recipient: 'obj', channel: 'str', message: 'str', expiryDays: 'num', durable: 'bool|num',
+    purpose: 'str', subject: 'str', file: 'obj', drawnLetter: 'bool' },
+  'POST /api/shares/:token/applied': { responseId: 'num|str' },
+  'PUT /api/shares/:token/payload': { payload: 'obj', silent: 'bool', notify: 'bool|str', letter: 'obj', drawnLetter: 'bool', turn: 'obj' },
+  'POST /api/shares/:token/revoke': {},
+  'POST /api/shares/:token/extend': { days: 'num' },
+  'POST /api/shares/:token/resend': {},
+  'POST /api/shares/:token/ask-new': {},
+  'POST /api/shares/:token/derive-view': { name: 'str' },
+  'POST /api/shares/:token/messages': { $held: { partyId: 'json' }, author: 'str', room: 'str', topic: 'str', topicLabel: 'str', body: 'text', meta: 'obj' },
+  'PATCH /api/shares/:token/messages/:mid': { author: 'str', done: 'bool' },
+  'POST /api/shares/:token/messages/:mid/react': { emoji: 'str' },
+  'POST /api/shares/:token/duties': { key: 'str', answer: 'str' },
+  'POST /api/shares/:token/live/beat': { k: 'str', author: 'str', typing: 'bool' },
+  'POST /api/shares/:token/read': { ids: 'arr' },
+  'POST /api/shares/:token/otp': { $held: { email: 'json' }, for: 'str' },
+  'POST /api/shares/:token/verify-otp': { code: 'str|num' },
+  /* their answer, as their page writes it (js/views/portal.js); what the SERVER stamps on it (who verified, from where,
+     which signer, when) is not taken from the body */
+  'POST /api/shares/:token/respond': { $held: { signature: 'json', signerId: 'json', token: 'json' }, v: 'num', kind: 'str', id: 'str', docHash: 'str', action: 'str', name: 'str', title: 'str', email: 'str', comment: 'str',
+    verify: 'str', at: 'str', negoDecisions: 'arr|obj', negoWithdrawn: 'arr', negoProposed: 'arr', proposedValue: 'num|str', proposedText: 'text', baseText: 'text',
+    templateValues: 'obj', clauseNotes: 'arr', signatureForm: 'str', signatureImage: 'text', signatureImageHash: 'str', signatureTypedName: 'str', signatureFont: 'str' },
+  'POST /api/shares/:token/template-values': { values: 'obj' },
+};
+/* one value against its kind ("a|b"), or a nested shape ({ $kind, ... }) */
+function shapeKindOk(spec, v) {
+  const kinds = String(spec).split('|');
+  return kinds.some(k => SHAPE_KINDS[k] && SHAPE_KINDS[k](v));
+}
+function shapeLongOf(spec, v) {
+  const kinds = String(spec).split('|');
+  if (typeof v === 'string' && !kinds.includes('text') && !kinds.includes('json') && v.length > SHAPE_STR_MAX) return true;
+  if (Array.isArray(v) && v.length > SHAPE_ARR_MAX) return true;
+  return false;
+}
+/* no key that reaches an object's machinery, and no nesting past the ceiling, anywhere in the body */
+function shapeDeepProblem(v, path, depth) {
+  if (depth > SHAPE_DEPTH_MAX) return { say: shapeSay.kind(path), field: path, why: 'too-deep' };
+  if (!v || typeof v !== 'object') return null;
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) { const p = shapeDeepProblem(v[i], path, depth + 1); if (p) return p; }
+    return null;
+  }
+  for (const k of Object.keys(v)) {
+    if (SHAPE_POISON.has(k)) return { say: shapeSay.unknown(k), field: k, why: 'unknown' };
+    const p = shapeDeepProblem(v[k], path, depth + 1); if (p) return p;
+  }
+  return null;
+}
+/* ONE checker: the body against its shape. null = it fits; else { say, field, why } */
+function bodyShapeProblem(shape, body, opts = {}) {
+  if (body === undefined || body === null) return null;
+  if (typeof body !== 'object' || Array.isArray(body)) return { say: shapeSay.notObject(), field: '', why: 'not-object' };
+  const open = !!shape.$open, keys = Object.keys(body);
+  if (open && keys.length > SHAPE_OPEN_KEYS) return { say: shapeSay.long(opts.at || 'this request'), field: opts.at || '', why: 'too-many' };
+  for (const k of keys) {
+    const name = opts.at ? opts.at + '.' + k : k;
+    if (SHAPE_POISON.has(k)) return { say: shapeSay.unknown(k), field: name, why: 'unknown' };
+    const own = (o, x) => !!o && Object.prototype.hasOwnProperty.call(o, x);
+    const declared = own(shape, k) && k[0] !== '$' ? shape[k] : null;
+    const held = own(shape.$held, k) ? shape.$held[k] : null;
+    const spec = declared && held && typeof declared === 'string' ? declared + '|' + held
+      : (declared || held || (opts.ticket && k === 't' ? 'str' : null));
+    const v = body[k];
+    if (spec == null) {
+      if (!open || !SHAPE_OPEN_KEY.test(k)) return { say: shapeSay.unknown(k), field: name, why: 'unknown' };
+      const deep = shapeDeepProblem(v, name, 1); if (deep) return deep;
+      continue;
+    }
+    if (v === null || v === undefined) continue;
+    if (typeof spec === 'object') {
+      if (!shapeKindOk(spec.$kind || 'obj', v)) return { say: shapeSay.kind(name), field: name, why: 'kind', expected: spec.$kind || 'obj' };
+      const inner = bodyShapeProblem(spec, v, { at: name }); if (inner) return inner;
+      continue;
+    }
+    if (!shapeKindOk(spec, v)) return { say: shapeSay.kind(name), field: name, why: 'kind', expected: spec };
+    if (shapeLongOf(spec, v)) return { say: shapeSay.long(name), field: name, why: 'long' };
+    const deep = shapeDeepProblem(v, name, 1); if (deep) return deep;
+  }
+  return null;
+}
+/* the gate one route wears: its shape is looked up once, when the route is registered */
+const BODY_SHAPES_USED = new Set();
+/* where in a route's chain the check stands: before the first part that reads the body — the route's own handler, or
+   a middleware that trims or masks what the body carries (capAiInput, scopeAiPortfolio) — and so after every check
+   of WHO is asking (auth, editor, admin, a rate count …), which answer 401 / 403 / 429 first, as they always did */
+const SHAPE_BODY_READERS = new Set(['capAiInput', 'scopeAiPortfolio']);
+function bodyShapeAt(handlers) {
+  const i = handlers.findIndex(h => typeof h === 'function' && SHAPE_BODY_READERS.has(h.name));
+  return i >= 0 ? i : Math.max(0, handlers.length - 1);
+}
+function bodyShapeGate(verb, route) {
+  const key = verb.toUpperCase() + ' ' + route;
+  const shape = BODY_SHAPES[key];
+  if (!shape) throw new Error(`Rule 6: the write route ${key} has no shape in BODY_SHAPES — name the fields it takes before it can be served.`);
+  BODY_SHAPES_USED.add(key);
+  const ticket = route.startsWith('/api/shares/:token');
+  return function bodyShapeCheck(req, res, next) {
+    const p = bodyShapeProblem(shape, req.body, { ticket });
+    if (!p) return next();
+    return res.status(400).json({ error: p.say, field: p.field || undefined, kind: 'shape' });
+  };
+}
 const app = express();
 /* ---- A ROUTE THAT FAILS ANSWERS; IT NEVER TAKES THE SERVER DOWN (26 Sep 2026,
    the overnight clean-up) ----
@@ -3771,6 +4176,12 @@ for (const verb of ['get', 'post', 'put', 'patch', 'delete', 'all']) {
   app[verb] = function (route, ...handlers) {
     if (verb === 'get' && arguments.length === 1) return orig(route);
     API_ROUTE_BOOK.push({ method: verb.toUpperCase(), route, handlers });
+    /* Rule 6: a write route's shape is checked once who may call it is settled (sign-in, role, rate), and before the
+       first part of the route that reads the body (bodyShapeAt) */
+    if (verb !== 'get') {
+      const at = bodyShapeAt(handlers);
+      handlers = [...handlers.slice(0, at), bodyShapeGate(verb, route), ...handlers.slice(at)];
+    }
     return orig(route, ...handlers.map(h => (typeof h === 'function' && h.length < 4)
       ? function (req, res, next) {
           const out = h(req, res, next);
@@ -36460,6 +36871,12 @@ function apiRouteBookCheck() {
     + (dead.length ? 'the open list names routes that do not exist: ' + dead.join(', ') + '.' : ''));
 }
 apiRouteBookCheck();
+/* and the shape book's own start-up check (Rule 6): a shape naming no route is refused, so the table cannot carry a
+   dead entry that would quietly fit a route added later under that name */
+(function bodyShapeBookCheck() {
+  const dead = Object.keys(BODY_SHAPES).filter(k => !BODY_SHAPES_USED.has(k));
+  if (dead.length) throw new Error('HaTi will not start: BODY_SHAPES names write routes that do not exist: ' + dead.join(', ') + '.');
+})();
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
   res.status(404).set('Cache-Control', 'no-store').type('html').send(
