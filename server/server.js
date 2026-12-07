@@ -5948,6 +5948,8 @@ app.get('/api/bootstrap', auth, (req, res) => {
        codes, the strength of a signature, and now questions between the
        parties. Saying it here lets the app say it on day one instead. */
     emailConfigured: EMAIL_ON(),
+    /* E12: WHETHER A VIRUS SCANNER LOOKS AT THE FILES THAT COME IN — said, never pretended (fileScanHealth) */
+    fileScan: fileScanHealth(),
     /* CONFIGURED IS NOT DELIVERING, and every screen that reported on email
        read only the first. THE FACT travels to everybody — an Editor about to
        press Send on a share needs it exactly as much as an admin does — but the
@@ -7297,7 +7299,7 @@ const srvSigKey = x => `${(x && x.name) || ''}|${(x && x.email) || ''}|${(x && x
 const srvMailOf = x => String((x && x.email) || '').trim().toLowerCase();
 
 // Save ONE contract with its own optimistic-lock version.
-app.put('/api/contracts/:id', auth, editor, (req, res) => {
+app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (req, res) => {
   const { contract, baseVersion } = req.body || {};
   if (!contract || contract.id !== req.params.id) return res.status(400).json({ error: 'Contract id mismatch' });
   const scope = folderScopeFor(req.user);
@@ -11075,6 +11077,10 @@ app.post('/api/ai/ocr', auth, editor, rlAiOcr, aiFeature('ocr'), aiBudgetGuard, 
     if (!m) return res.status(400).json({ error: 'Each page must be a base64 PNG/JPEG data URL.' });
     const data = m[3].replace(/\s+/g, '');
     if (data.length > 8 * 1024 * 1024) return res.status(413).json({ error: 'A page image is too large — lower the render quality.' });
+    /* E12: the page's BYTES are the image it says (never a program or a page labelled image/png), scanned like every file */
+    const pg = await fileGate(Buffer.from(data, 'base64'), { mime: m[1], allow: FILE_KINDS_IMAGE, max: 6 * 1024 * 1024, label: 'A page image' });
+    if (!pg.ok) return res.status(pg.status).json({ error: pg.error, fileRefused: true });
+    res.setHeader('X-HaTi-File-Scan', pg.scan.state);
     blocks.push({ type: 'image', source: { type: 'base64', media_type: m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase(), data } });
   }
   const tool = {
@@ -15235,7 +15241,7 @@ function intakeAnswersOf(r) {
   let a = null; try { a = r && r.answers ? JSON.parse(r.answers) : null; } catch (_) { a = null; }
   return intakeAnswersClean(a);
 }
-app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a trigger path, so rationed
+app.post('/api/intake', auth, passwordCurrent, rlIntake, async (req, res) => {   // a trigger path, so rationed
   const b = req.body || {};
   const title = clean(b.title).slice(0, 200);
   const need = clean(b.need).slice(0, 4000);
@@ -15248,6 +15254,15 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a 
     return res.status(403).json({ error: 'You do not have access to that value stream' });
   const attached = intakeFilesRead(b.files);
   if (attached.error) return res.status(400).json({ error: attached.error });
+  /* E12: every attachment through the one gate (its bytes, not its name; scanned) before anything is written; after
+     this nothing waits, so the request and its files are written in one step */
+  let scan = null;
+  for (const f of attached.files) {
+    const g = await fileGate(f.buf, { name: f.name, mime: f.mime, allow: FILE_KINDS_INTAKE, max: IK_FILE_MAX_MB * 1024 * 1024 });
+    if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
+    scan = g.scan;
+  }
+  if (scan) res.setHeader('X-HaTi-File-Scan', scan.state);
   /* THE ONE STORAGE CEILING HOLDS FOR A REQUEST'S FILES (Deep Check R22-4): the same words POST /api/files says */
   { const add = attached.files.reduce((n, f) => n + f.buf.length, 0);
     if (add && STORAGE_MAX_BYTES > 0 && storedBytes() + add > STORAGE_MAX_BYTES) {
@@ -15283,7 +15298,7 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, (req, res) => {   // a 
   let told = null;
   if (!laned) { try { told = notifyIntakeRaised(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id), req); } catch (_) { told = null; } }
   res.json({ ok: true, request: intakeRow(db.prepare('SELECT * FROM intake_requests WHERE id=?').get(id)),
-    ...(told ? { told: told.n } : {}) });
+    ...(told ? { told: told.n } : {}), ...(scan ? { scan } : {}) });
 });
 app.get('/api/intake', auth, (req, res) => {
   const mine = String(req.query.mine || '') === '1';
@@ -16044,7 +16059,7 @@ function mailroomMessageIdOf(b) {
   return id || null;
 }
 const rlMailroom = rateLimit('mailroom', 120, 60 * 60 * 1000);
-app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), histEnter, (req, res) => {
+app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req, _res, buf) => { req.rawBody = buf; } }), histEnter, async (req, res) => {
   if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
   const signedWay = req.get('x-hati-signature') != null;
   const refused = signedWay ? mailroomSignatureWhy(req)
@@ -16058,9 +16073,28 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
   const once = messageId ? { messageId, repeatChecked: true }
     : { repeatChecked: false, note: 'This email carried no Message-ID, so HaTi could not check whether it was already filed.' };
   /* every answer from here on says whether a repeat could be checked (its Message-ID, or the note that it had none) */
+  /* E12: EVERY ATTACHMENT THROUGH THE ONE GATE FIRST — read by its bytes (mailroomKindOf keeps its own words for an old
+     .doc), checked for programs, scripts and macros, and scanned — BEFORE the repeat check below, so that everything from
+     the repeat check to the write still runs without waiting. A scanner that cannot answer turns the whole email away
+     (503) so the mail service tries it again; nothing is filed unscanned while a scanner is set up. */
+  const gated = [];
+  let scan = null;
+  for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
+    const name = clean(f && f.filename).slice(0, 200);
+    let bytes = null;
+    try { bytes = Buffer.from(String((f && f.content) || ''), 'base64'); } catch (_) { bytes = null; }
+    if (!bytes || !bytes.length) { gated.push({ name, why: 'empty' }); continue; }
+    if (bytes.length > MAILROOM_MAX_BYTES) { gated.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
+    const kind = mailroomKindOf(bytes);
+    const g = await fileGate(bytes, { name, mime: kind.type || (f && f.contentType) || '', allow: FILE_KINDS_PAPER, max: MAILROOM_MAX_BYTES });
+    if (!g.ok && g.scanFailed) return res.status(503).json({ ok: false, filed: 0, error: g.error, scanFailed: true, ...once });
+    if (!g.ok) { gated.push({ name, why: g.refusedKind === 'ole' && kind.why ? kind.why : g.error }); continue; }
+    scan = g.scan;
+    gated.push({ name, bytes, kind });
+  }
   const answer = res.json.bind(res);
-  res.json = body => answer({ ...body, ...once, ...(body && body.note ? { note: body.note } : {}) });
-  /* the handler runs start to end without waiting, so this look and the write below cannot interleave with a twin */
+  res.json = body => answer({ ...body, ...once, ...(body && body.note ? { note: body.note } : {}), ...(scan ? { scan } : {}) });
+  /* from here the handler runs start to end without waiting, so this look and the write below cannot interleave with a twin */
   const seen = messageId ? db.prepare('SELECT ids FROM mailroom_messages WHERE message_id=?').get(messageId) : null;
   if (seen) {
     let ids = []; try { ids = JSON.parse(seen.ids) || []; } catch (_) { ids = []; }
@@ -16076,13 +16110,9 @@ app.post('/api/mailroom', rlMailroom, express.json({ limit: '32mb', verify: (req
   /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
      so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
   txn(() => {
-  for (const f of files.slice(0, MAILROOM_MAX_FILES)) {
-    const name = clean(f && f.filename).slice(0, 200);
-    let bytes = null;
-    try { bytes = Buffer.from(String((f && f.content) || ''), 'base64'); } catch (_) { bytes = null; }
-    if (!bytes || !bytes.length) { skipped.push({ name, why: 'empty' }); continue; }
-    if (bytes.length > MAILROOM_MAX_BYTES) { skipped.push({ name, why: 'over ' + Math.round(MAILROOM_MAX_BYTES / 1048576) + ' MB' }); continue; }
-    const kind = mailroomKindOf(bytes);
+  for (const gf of gated) {
+    const { name, bytes, kind } = gf;
+    if (!bytes) { skipped.push({ name, why: gf.why }); continue; }
     if (!kind.type || !MAILROOM_TYPES[kind.type]) { skipped.push({ name, why: kind.why || 'not a document HaTi reads' }); continue; }
     const type = kind.type;
     const dataUrl = `data:${type || 'application/octet-stream'};base64,${bytes.toString('base64')}`;
@@ -21682,6 +21712,19 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   const b = req.body || {};
   const act = String(b.act || '');
   if (!HO_ACTS.includes(act)) return res.status(400).json({ error: 'Which act on the handover?' });
+  /* E12: THE AGREED WORD FILE THROUGH THE ONE GATE, before anything is read, so the scan's wait sits in front of the
+     whole act (a file that is no Word document at all is refused below, in that check's own words) */
+  let hoScan = null;
+  if (act === 'hand' && b.file && typeof b.file.content === 'string' && b.file.content) {
+    let hb = null; try { hb = Buffer.from(b.file.content.replace(/\s+/g, ''), 'base64'); } catch (_) { hb = null; }
+    let isWord = false; try { isWord = !!(hb && tplZipEntry(hb, 'word/document.xml')); } catch (_) { isWord = false; }
+    if (isWord) {
+      const g = await fileGate(hb, { name: clean(b.file.filename).slice(0, 120), mime: HO_DOCX_MIME, allow: FILE_KINDS_WORD, max: FILE_MAX_BYTES });
+      if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
+      hoScan = g.scan;
+      res.setHeader('X-HaTi-File-Scan', g.scan.state);
+    }
+  }
   const row = db.prepare('SELECT json, folder FROM contracts WHERE id=?').get(req.params.id);
   if (!row || !inScope(folderScopeFor(req.user), row.folder)) return res.status(404).json({ error: 'Contract not found' });
   /* HANDING THE PAPER OUT TO BE SIGNED ELSEWHERE IS A SEND (brief 2 Dec 2026, "Send for signature"): asked like a link */
@@ -21700,7 +21743,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     res.json({ ok: true, handover: c.handover || null, handoverHistory: c.handoverHistory || null,
       signApprovals: c.signApprovals || null, approvalChain: c.approvalChain || null,
       ...(Array.isArray(c.asks) ? { asks: canViewValues(req.user) ? c.asks : asksMasked(c.asks) } : {}),
-      audit: lines, ...(extra || {}) });
+      audit: lines, ...(hoScan ? { scan: hoScan } : {}), ...(extra || {}) });
   };
   const ref = contractRef(c);
 
@@ -24365,6 +24408,327 @@ app.post('/api/people/erase', auth, admin, (req, res) => {
     ...(target ? srvHandedOnBody(handedOn) : {}) });
 });
 
+/* ---------- E12: ONE BYTE CHECK AND ONE VIRUS-SCAN HOOK AT EVERY DOOR A FILE COMES IN (security round 2, 7 Dec 2026) ----------
+   THE FAULT: each door judged a file its own way — the Mailroom read the bytes, the template converter its magic number,
+   the handover its Word part, and the upload store (POST /api/files), a request's attachments, a record's inline bytes,
+   a link's copy, a signature image, a logo and a scanned page took whatever label the sender gave. A Windows program
+   named contract.pdf, a Word file carrying macros, an HTML page or SVG carrying script were stored and served back to
+   colleagues and the other side. And nothing was ever scanned for viruses.
+   THE ONE CHECK (fileBytesCheck): the bytes say what the file is (fileSniff — first bytes, a zip's own part names, a
+   text's own markup), never the name or the type it was sent as; a size cap per door; a program, a script, a web page,
+   a scripted SVG or PDF, and anything carrying macros (a VBA project, ActiveX, a macro-enabled type) is refused; a label
+   that says something else than the bytes ("named .pdf, but it is a program") is refused; and each door takes only the
+   kinds it reads (FILE_KINDS_*).
+   THE ONE SCAN (fileScanBytes): a ClamAV daemon (CLAMAV_HOST + CLAMAV_PORT, or CLAMAV_SOCKET; clamd's INSTREAM) or an
+   HTTP scanner (FILE_SCAN_URL: POSTed the bytes, answers JSON { clean: true } or { clean: false, threat }), chosen by
+   the environment. A scanner set up but not answering REFUSES the file (503) — never waved through. With NO scanner set
+   up the file is taken and every answer SAYS so (`scan: { state: 'off', said }`, header X-HaTi-File-Scan), the admin's
+   bootstrap says so (`fileScan`), and the server says so once at start — never pretended.
+   THE ONE GATE (fileGate = check, then scan) runs at every door; a door whose bytes ride inside a record (a contract's
+   upload, a link's copy, a signature image, a logo) runs it as middleware (inlineFilesGate / logoGate) before the
+   handler, so the handler stays one synchronous run. audit-tests/e12-file-intake.test.js holds the inventory. */
+const FILE_KIND_WORDS = { pdf: 'a PDF', docx: 'a Word file (.docx)', xlsx: 'an Excel file (.xlsx)', ooxml: 'a Word or Excel file',
+  ole: 'an old Office file (.doc or .xls)', png: 'a PNG image', jpeg: 'a JPEG image', webp: 'a WebP image', gif: 'a GIF image',
+  svg: 'an SVG image', text: 'a text file', html: 'a web page (HTML)', exe: 'a program (an executable)', script: 'a script',
+  macro: 'a file carrying macros', zip: 'a zip archive', pptx: 'a PowerPoint file', unknown: 'a kind of file HaTi does not read' };
+const FILE_KINDS_DOCS = ['pdf', 'docx', 'text', 'png', 'jpeg'];                       // uploads, imports, signed copies (PD_DROP_ACCEPT)
+const FILE_KINDS_INTAKE = ['pdf', 'docx', 'xlsx', 'ole', 'text', 'png', 'jpeg'];      // a request's attachments (its accept list)
+const FILE_KINDS_PAPER = ['pdf', 'docx'];                                              // the Mailroom, the template converter
+const FILE_KINDS_WORD = ['docx'];                                                      // the agreed Word file handed over
+const FILE_KINDS_IMAGE = ['png', 'jpeg', 'webp'];                                      // a signature, a scanned page
+const FILE_KINDS_LOGO = ['png', 'jpeg', 'webp', 'svg'];                                // a company logo
+const FILE_MAX_BYTES = 10 * 1024 * 1024;   // the browser's own server-mode ceiling (UPLOAD_MAX_API in js/core.js)
+/* what a NAME claims */
+const FILE_EXT_KIND = { pdf: 'pdf', docx: 'docx', dotx: 'docx', xlsx: 'xlsx', xltx: 'xlsx', doc: 'ole', dot: 'ole', xls: 'ole',
+  txt: 'text', text: 'text', md: 'text', markdown: 'text', csv: 'text', png: 'png', jpg: 'jpeg', jpeg: 'jpeg', jpe: 'jpeg',
+  webp: 'webp', gif: 'gif', svg: 'svg', svgz: 'svg', html: 'html', htm: 'html', xhtml: 'html', mht: 'html', mhtml: 'html', hta: 'html',
+  exe: 'exe', dll: 'exe', com: 'exe', scr: 'exe', msi: 'exe', msp: 'exe', cpl: 'exe', sys: 'exe', elf: 'exe', bin: 'exe', app: 'exe',
+  dmg: 'exe', apk: 'exe', jar: 'exe', lnk: 'exe', iso: 'exe',
+  js: 'script', mjs: 'script', jse: 'script', vbs: 'script', vbe: 'script', wsf: 'script', wsh: 'script', ps1: 'script', psm1: 'script',
+  bat: 'script', cmd: 'script', sh: 'script', bash: 'script', py: 'script', pl: 'script', rb: 'script', php: 'script',
+  docm: 'macro', dotm: 'macro', xlsm: 'macro', xltm: 'macro', xlam: 'macro', pptm: 'macro', potm: 'macro', ppsm: 'macro' };
+/* what a TYPE claims (an empty or octet-stream type claims nothing) */
+function fileMimeKind(mime) {
+  const m = String(mime || '').toLowerCase().split(';')[0].trim();
+  if (!m || m === 'application/octet-stream' || m === 'binary/octet-stream') return null;
+  if (m === 'application/pdf') return 'pdf';
+  if (/macroenabled/.test(m)) return 'macro';
+  if (m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || /wordprocessingml\.template$/.test(m)) return 'docx';
+  if (m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || /spreadsheetml\.template$/.test(m)) return 'xlsx';
+  if (m === 'application/msword' || m === 'application/vnd.ms-excel') return 'ole';
+  if (m === 'text/html' || m === 'application/xhtml+xml') return 'html';
+  if (/^(application|text)\/(x-)?(javascript|ecmascript|vbscript|x-sh|x-python|x-php|x-perl|x-ruby)$/.test(m)
+    || m === 'application/x-sh' || m === 'application/x-bat' || m === 'application/x-msdos-program') return 'script';
+  if (m === 'application/x-msdownload' || m === 'application/x-dosexec' || m === 'application/x-executable'
+    || m === 'application/vnd.microsoft.portable-executable' || m === 'application/x-mach-binary' || m === 'application/java-archive') return 'exe';
+  if (m === 'image/svg+xml') return 'svg';
+  if (m === 'image/png') return 'png';
+  if (m === 'image/jpeg' || m === 'image/jpg' || m === 'image/pjpeg') return 'jpeg';
+  if (m === 'image/webp') return 'webp';
+  if (m === 'image/gif') return 'gif';
+  if (/^text\//.test(m)) return 'text';
+  return null;   // a type HaTi has no word for claims nothing; the bytes still decide
+}
+const fileExtKind = name => { const m = /\.([a-z0-9]{1,10})$/i.exec(String(name || '').trim()); return m ? (FILE_EXT_KIND[m[1].toLowerCase()] || null) : null; };
+/* A zip's part names, read off both its local headers and its central directory (no inflating) */
+function fileZipNames(bytes) {
+  const names = new Set();
+  const take = (at, lenAt, nameAt) => {
+    if (at + nameAt > bytes.length) return;
+    const n = bytes.readUInt16LE(at + lenAt);
+    if (n > 0 && at + nameAt + n <= bytes.length) names.add(bytes.slice(at + nameAt, at + nameAt + n).toString('utf8'));
+  };
+  const LOCAL = Buffer.from([0x50, 0x4B, 0x03, 0x04]), CENTRAL = Buffer.from([0x50, 0x4B, 0x01, 0x02]);
+  for (let i = bytes.indexOf(LOCAL); i >= 0 && names.size < 5000; i = bytes.indexOf(LOCAL, i + 4)) take(i, 26, 30);
+  for (let i = bytes.indexOf(CENTRAL); i >= 0 && names.size < 5000; i = bytes.indexOf(CENTRAL, i + 4)) take(i, 28, 46);
+  return [...names];
+}
+/* one part of a zip, inflated with a ceiling (a zip bomb stops at 1 MB) */
+function fileZipPart(bytes, wanted) {
+  try {
+    const eocd = bytes.lastIndexOf(Buffer.from([0x50, 0x4B, 0x05, 0x06]));
+    if (eocd < 0 || eocd + 20 > bytes.length) return null;
+    const count = bytes.readUInt16LE(eocd + 10);
+    let off = bytes.readUInt32LE(eocd + 16);
+    for (let i = 0; i < count && off + 46 <= bytes.length; i++) {
+      if (bytes.readUInt32LE(off) !== 0x02014b50) return null;
+      const method = bytes.readUInt16LE(off + 10), csize = bytes.readUInt32LE(off + 20);
+      const nl = bytes.readUInt16LE(off + 28), xl = bytes.readUInt16LE(off + 30), cl = bytes.readUInt16LE(off + 32);
+      const local = bytes.readUInt32LE(off + 42);
+      if (bytes.slice(off + 46, off + 46 + nl).toString('utf8') === wanted) {
+        const start = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+        const raw = bytes.slice(start, start + csize);
+        return method === 0 ? raw : zlib.inflateRawSync(raw, { maxOutputLength: 1024 * 1024 });
+      }
+      off += 46 + nl + xl + cl;
+    }
+  } catch (_) { return null; }
+  return null;
+}
+const FILE_ACTIVE_SVG = /<script[\s>/]|\son[a-z]+\s*=|javascript:|<foreignObject[\s>/]|<iframe[\s>/]|<embed[\s>/]|<object[\s>/]|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)[;,]))|<!ENTITY/i;
+const FILE_HTML = /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]|<iframe[\s>]|<object[\s>]|<embed[\s>]|<meta\s[^>]*http-equiv|<form[\s>]|<img\s[^>]*\son[a-z]+\s*=|javascript:\s*[a-z(]/i;
+/* WHAT THE BYTES ARE: { kind, why? } — `why` names what made a file dangerous */
+function fileSniff(bytes) {
+  if (!bytes || !bytes.length) return { kind: 'unknown', why: 'empty' };
+  const b = bytes, at = (i, ...v) => v.every((x, k) => b[i + k] === x);
+  if (at(0, 0x4D, 0x5A)) return { kind: 'exe', why: 'a Windows program' };
+  if (at(0, 0x7F, 0x45, 0x4C, 0x46)) return { kind: 'exe', why: 'a Linux program' };
+  if (at(0, 0xFE, 0xED, 0xFA, 0xCE) || at(0, 0xFE, 0xED, 0xFA, 0xCF) || at(0, 0xCE, 0xFA, 0xED, 0xFE) || at(0, 0xCF, 0xFA, 0xED, 0xFE)
+    || at(0, 0xCA, 0xFE, 0xBA, 0xBE)) return { kind: 'exe', why: 'a Mac or Java program' };
+  if (at(0, 0x23, 0x21)) return { kind: 'script', why: 'a script ("#!")' };
+  const head = b.subarray(0, 1024).toString('latin1');
+  if (head.includes('%PDF-')) {
+    const all = b.toString('latin1');
+    if (/\/(JavaScript|JS|Launch|RichMedia)\b/.test(all)) return { kind: 'pdf', active: true, why: 'a PDF that runs script or opens programs' };
+    return { kind: 'pdf' };
+  }
+  if (at(0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) return { kind: 'png' };
+  if (at(0, 0xFF, 0xD8, 0xFF)) return { kind: 'jpeg' };
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return { kind: 'webp' };
+  if (at(0, 0x47, 0x49, 0x46, 0x38)) return { kind: 'gif' };
+  if (at(0, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)) {
+    const u16 = s => Buffer.from(s, 'utf16le');
+    if (b.includes(u16('_VBA_PROJECT')) || b.includes(Buffer.concat([u16('Macros'), Buffer.from([0, 0])])))
+      return { kind: 'macro', why: 'an Office file carrying macros (a VBA project)' };
+    return { kind: 'ole' };
+  }
+  if (at(0, 0x50, 0x4B, 0x03, 0x04) || at(0, 0x50, 0x4B, 0x05, 0x06)) {
+    const names = fileZipNames(b);
+    const bad = names.find(n => /(^|\/)vbaProject\.bin$|(^|\/)vbaData\.xml$|(^|\/)activeX\//i.test(n));
+    if (bad) return { kind: 'macro', why: 'a file carrying macros or ActiveX code' };
+    const ct = fileZipPart(b, '[Content_Types].xml');
+    if (ct && /macroEnabled/i.test(ct.toString('utf8'))) return { kind: 'macro', why: 'a macro-enabled Office file' };
+    const prog = names.find(n => { const k = fileExtKind(n); return k === 'exe' || k === 'script' || k === 'macro' || k === 'html'; });
+    if (prog) return { kind: 'exe', why: 'an archive carrying a program or script' };
+    if (names.some(n => n.startsWith('word/'))) return { kind: 'docx' };
+    if (names.some(n => n.startsWith('xl/'))) return { kind: 'xlsx' };
+    if (names.some(n => n.startsWith('ppt/'))) return { kind: 'pptx' };
+    /* a zip whose parts cannot be read at all (a stub) carries nothing to open: it is typed by what it claims */
+    return { kind: names.length ? 'zip' : 'ooxml' };
+  }
+  /* text: no NUL, few control characters; then what the text IS */
+  const sample = b.subarray(0, Math.min(b.length, 256 * 1024));
+  let ctl = 0;
+  for (const c of sample) { if (c === 0) return { kind: 'unknown' }; if (c < 9 || (c > 13 && c < 32 && c !== 27)) ctl++; }
+  if (ctl > sample.length / 100) return { kind: 'unknown' };
+  const t = b.toString('utf8').replace(/^﻿/, '');
+  const lead = t.slice(0, 2048).replace(/<!--[\s\S]*?-->/g, '').trimStart();
+  if (/^(<\?xml[^>]*>\s*)?(<!DOCTYPE\s+svg[^>]*>\s*)?<svg[\s>]/i.test(lead)) return FILE_ACTIVE_SVG.test(t) ? { kind: 'svg', active: true, why: 'an SVG image carrying script' } : { kind: 'svg' };
+  if (/^<\?php/i.test(lead)) return { kind: 'script', why: 'a PHP script' };
+  if (FILE_HTML.test(t)) return { kind: 'html', why: 'a web page (HTML) that a browser would run' };
+  return { kind: 'text' };
+}
+const fileKindSay = k => FILE_KIND_WORDS[k] || FILE_KIND_WORDS.unknown;
+const fileMb = n => n >= 1024 * 1024 ? Math.round(n / 1048576 * 10) / 10 + ' MB' : Math.round(n / 1024) + ' KB';
+/* a claim the bytes answer: a .docx or .xlsx claim is met by a zip whose parts could not be read (fileSniff 'ooxml') */
+const fileClaimMet = (claim, kind) => claim === kind || (kind === 'ooxml' && (claim === 'docx' || claim === 'xlsx'));
+/* THE ONE BYTE CHECK. opts: { name, mime, allow: [kinds], max: bytes, label, unreadOk }. Answers { ok, kind } or
+   { ok: false, status, error }. `unreadOk` (the logo door only — see MAP-HISTORY, E12): bytes the check cannot type
+   (no known header, plain text) pass untyped, while every DANGEROUS kind is still refused; owner's ruling pending. */
+function fileBytesCheck(bytes, opts = {}) {
+  const label = opts.label || 'The file';
+  const nm = String(opts.name || '').trim();
+  const who = nm ? `“${nm.slice(0, 120)}”` : label;
+  if (!bytes || !bytes.length) return { ok: false, status: 400, error: `${who} is empty (0 bytes). Attach the file again.` };
+  if (opts.max && bytes.length > opts.max)
+    return { ok: false, status: 413, error: `${who} is ${fileMb(bytes.length)} — the limit here is ${fileMb(opts.max)}.` };
+  const s = fileSniff(bytes);
+  const claims = [fileExtKind(nm), fileMimeKind(opts.mime)].filter(Boolean);
+  const claimBad = claims.find(c => c === 'exe' || c === 'script' || c === 'macro' || c === 'html');
+  if (s.kind === 'exe' || s.kind === 'script' || s.kind === 'macro' || s.kind === 'html' || s.active)
+    return { ok: false, status: 400, refusedKind: s.kind, error: `${who} was not taken: it is ${s.why || fileKindSay(s.kind)}. HaTi never stores programs, scripts or files carrying macros.` };
+  if (claimBad)
+    return { ok: false, status: 400, refusedKind: claimBad, error: `${who} was not taken: it is named or typed as ${fileKindSay(claimBad)}. HaTi never stores programs, scripts or files carrying macros.` };
+  const allow = Array.isArray(opts.allow) ? opts.allow : FILE_KINDS_DOCS;
+  if (opts.unreadOk && (s.kind === 'unknown' || s.kind === 'text')) return { ok: true, kind: 'unread' };
+  if (s.kind === 'svg' && !allow.includes('svg'))
+    return { ok: false, status: 400, refusedKind: 'svg', error: `${who} was not taken: it is an SVG image, which can carry script. Send it as PNG or JPEG.` };
+  const lie = claims.find(c => !fileClaimMet(c, s.kind));
+  if (lie) return { ok: false, status: 400, refusedKind: s.kind, error: `${who} was not taken: it is named or typed as ${fileKindSay(lie)}, but its bytes are ${fileKindSay(s.kind)}.` };
+  const kind = s.kind === 'ooxml' ? (claims.find(c => c === 'docx' || c === 'xlsx') || 'ooxml') : s.kind;
+  if (!allow.includes(kind))
+    return { ok: false, status: 400, refusedKind: kind, error: `${who} was not taken: it is ${fileKindSay(kind)}. Here HaTi takes ${allow.map(fileKindSay).join(', ')}.` };
+  return { ok: true, kind };
+}
+/* ---- THE SCANNER, CHOSEN BY THE ENVIRONMENT ---- */
+function fileScanConfig() {
+  const host = String(process.env.CLAMAV_HOST || '').trim(), sock = String(process.env.CLAMAV_SOCKET || '').trim();
+  const url = String(process.env.FILE_SCAN_URL || '').trim();
+  const timeoutMs = Math.max(1000, Number(process.env.FILE_SCAN_TIMEOUT_MS) || 30000);
+  if (host || sock) return { by: 'clamav', host, port: Number(process.env.CLAMAV_PORT) || 3310, socket: sock, timeoutMs };
+  if (url) return { by: 'http', url, timeoutMs };
+  return { by: null };
+}
+const FILE_SCAN_OFF_SAID = 'No virus scanner is set up on this server (CLAMAV_HOST or FILE_SCAN_URL), so this file was checked for its type but not scanned for viruses.';
+function fileScanHealth() {
+  const c = fileScanConfig();
+  return c.by ? { configured: true, by: c.by, said: c.by === 'clamav' ? 'Every file that comes in is scanned by the ClamAV virus scanner.' : 'Every file that comes in is scanned by the virus scanner at FILE_SCAN_URL.' }
+    : { configured: false, by: null, said: 'No virus scanner is set up on this server: files are checked for their type, never scanned for viruses. Set CLAMAV_HOST (a ClamAV daemon) or FILE_SCAN_URL (an HTTP scanner) to turn scanning on.' };
+}
+/* clamd's INSTREAM: "zINSTREAM\0", then <4-byte big-endian length><bytes> chunks, ended by a zero length */
+function fileClamdScan(bytes, c) {
+  return new Promise(resolve => {
+    const net = require('net');
+    let out = Buffer.alloc(0), done = false;
+    const s = c.socket ? net.createConnection(c.socket) : net.createConnection({ host: c.host, port: c.port });
+    const finish = r => { if (done) return; done = true; try { s.destroy(); } catch (_) { /* gone already */ } resolve(r); };
+    const read = () => {
+      const t = out.toString('utf8').split('\0')[0].trim();
+      if (/:\s*OK$/.test(t)) return finish({ state: 'clean' });
+      const f = /:\s*(.+?)\s+FOUND$/.exec(t);
+      if (f) return finish({ state: 'infected', threat: f[1].slice(0, 120) });
+      return finish({ state: 'error', why: 'the virus scanner answered something HaTi could not read' });
+    };
+    s.setTimeout(c.timeoutMs, () => finish({ state: 'error', why: 'the virus scanner did not answer in time' }));
+    s.on('error', () => finish({ state: 'error', why: 'the virus scanner could not be reached' }));
+    s.on('data', d => { out = Buffer.concat([out, d]); if (out.includes(0)) read(); });
+    s.on('end', () => read());
+    s.on('connect', () => {
+      s.write('zINSTREAM\0');
+      for (let i = 0; i < bytes.length; i += 64 * 1024) {
+        const part = bytes.subarray(i, i + 64 * 1024), len = Buffer.alloc(4);
+        len.writeUInt32BE(part.length, 0); s.write(len); s.write(part);
+      }
+      s.write(Buffer.alloc(4));
+    });
+  });
+}
+async function fileHttpScan(bytes, c) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), c.timeoutMs);
+  try {
+    const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes, signal: ac.signal });
+    let j = null; try { j = await r.json(); } catch (_) { j = null; }
+    if (!r.ok || !j || typeof j.clean !== 'boolean') return { state: 'error', why: 'the virus scanner answered something HaTi could not read' };
+    return j.clean ? { state: 'clean' } : { state: 'infected', threat: String(j.threat || 'a virus').slice(0, 120) };
+  } catch (_) { return { state: 'error', why: ac.signal.aborted ? 'the virus scanner did not answer in time' : 'the virus scanner could not be reached' };
+  } finally { clearTimeout(t); }
+}
+/* bytes already scanned clean (by their fingerprint) are not sent again for an hour: a link's copy is re-sent with
+   every round. Only CLEAN is remembered, and only for FILE_SCAN_KEEP_MS (so a scanner's newer signatures get their
+   look); a finding or an error never is. */
+const _fileScanClean = new Map();
+const FILE_SCAN_KEEP_MS = 60 * 60 * 1000;
+async function fileScanBytes(bytes) {
+  const c = fileScanConfig();
+  if (!c.by) return { state: 'off', by: null };
+  const fp = crypto.createHash('sha256').update(bytes).digest('hex') + ':' + c.by;
+  const kept = _fileScanClean.get(fp);
+  if (kept && Date.now() - kept < FILE_SCAN_KEEP_MS) return { state: 'clean', by: c.by };
+  const r = c.by === 'clamav' ? await fileClamdScan(bytes, c) : await fileHttpScan(bytes, c);
+  if (r.state === 'clean') { _fileScanClean.set(fp, Date.now()); if (_fileScanClean.size > 2000) _fileScanClean.delete(_fileScanClean.keys().next().value); }
+  return { ...r, by: c.by };
+}
+const fileScanSaid = sc => sc.state === 'off' ? { state: 'off', by: null, said: FILE_SCAN_OFF_SAID }
+  : { state: sc.state, by: sc.by, said: sc.state === 'clean' ? 'Scanned for viruses: nothing found.' : '' };
+/* THE ONE GATE: the byte check, then the scan. { ok, kind, scan } or { ok: false, status, error } */
+async function fileGate(bytes, opts = {}) {
+  const ck = fileBytesCheck(bytes, opts);
+  if (!ck.ok) return ck;
+  const sc = await fileScanBytes(bytes);
+  const nm = String(opts.name || '').trim(), who = nm ? `“${nm.slice(0, 120)}”` : (opts.label || 'The file');
+  if (sc.state === 'infected') return { ok: false, status: 422, infected: true, error: `${who} was not taken: the virus scanner found ${sc.threat || 'a virus'} in it.` };
+  if (sc.state === 'error') return { ok: false, status: 503, scanFailed: true, error: `${who} was not taken: ${sc.why}, so it could not be checked for viruses. Try again in a minute; if it keeps happening, tell an admin.` };
+  return { ok: true, kind: ck.kind, scan: fileScanSaid(sc) };
+}
+/* a base64 data URL read whole: { mime, bytes } or null */
+function fileDataUrlBytes(v) {
+  const m = /^data:([^;,]*)((?:;[^;,=]+=[^;,]*)*);base64,([A-Za-z0-9+/=\s]*)$/s.exec(String(v || ''));
+  if (!m) return null;
+  try { return { mime: m[1], bytes: Buffer.from(m[3].replace(/\s+/g, ''), 'base64') }; } catch (_) { return null; }
+}
+const FILE_IMAGE_KEYS = new Set(['image', 'signatureImage']);
+const FILE_LOGO_KEYS = new Set(['logoUrl', 'logoBlackUrl']);
+/* every base64 data URL a body carries, with the name and type sitting beside it (bounded walk) */
+function fileInlineOf(obj, out = [], depth = 0, key = '') {
+  if (!obj || depth > 12 || out.length > 200) return out;
+  if (Array.isArray(obj)) { for (const x of obj.slice(0, 2000)) fileInlineOf(x, out, depth + 1, key); return out; }
+  if (typeof obj !== 'object') return out;
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'string') {
+      if (v.length > 16 && /^data:[^,]{0,200};base64,/i.test(v.slice(0, 220)))
+        /* a file's own name and type sit beside its bytes; an image (a signature) or a logo has none of its own —
+           a respondent's name beside a signature is no file name */
+        out.push({ key: k, value: v, ...(FILE_IMAGE_KEYS.has(k) || FILE_LOGO_KEYS.has(k) ? { name: '', mime: '' }
+          : { name: obj.fileName || obj.name || obj.filename || '', mime: obj.mime || '' }) });
+    } else if (v && typeof v === 'object') fileInlineOf(v, out, depth + 1, k);
+  }
+  return out;
+}
+const fileInlineRule = key => FILE_IMAGE_KEYS.has(key) ? { allow: FILE_KINDS_IMAGE, max: 600000, label: 'The signature image' }
+  /* a logo's size is said by its own route in its own words (srvBrandingSave: 500 KB); the gate's cap here is the
+     transport's, so that refusal comes first */
+  : FILE_LOGO_KEYS.has(key) ? { allow: FILE_KINDS_LOGO, max: 700000, label: 'The logo', unreadOk: true }
+  : { allow: FILE_KINDS_DOCS, max: FILE_MAX_BYTES, label: 'The file' };
+/* THE GATE AS MIDDLEWARE, for doors whose bytes ride inside a record: only bytes the stored record does not already
+   hold are checked (`prevOf` reads it), so an old record is never refused for what it already had. */
+function inlineFilesGate(prevOf) {
+  return async (req, res, next) => {
+    try {
+      let had = new Set();
+      try { const prev = prevOf ? prevOf(req) : null; if (prev) had = new Set(fileInlineOf(prev).map(x => x.value)); } catch (_) { had = new Set(); }
+      const fresh = fileInlineOf(req.body || {}).filter(x => !had.has(x.value));
+      let scan = null;
+      for (const x of fresh) {
+        const d = fileDataUrlBytes(x.value);
+        const rule = fileInlineRule(x.key);
+        if (!d) return res.status(400).json({ error: 'A file in this save could not be read. Choose it again.', fileRefused: true });
+        const g = await fileGate(d.bytes, { ...rule, name: x.name, mime: x.mime || d.mime });
+        if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true, ...(g.infected ? { infected: true } : {}), ...(g.scanFailed ? { scanFailed: true } : {}) });
+        scan = g.scan;
+      }
+      if (scan) res.setHeader('X-HaTi-File-Scan', scan.state);
+      next();
+    } catch (e) { next(e); }
+  };
+}
+function filePrevContract(req) { const r = db.prepare('SELECT json FROM contracts WHERE id=?').get(String(req.params.id || '')); return r ? JSON.parse(r.json) : null; }
+function filePrevShare(req) {
+  const s = db.prepare('SELECT payload FROM shares WHERE token=?').get(String(req.params.token || ''));
+  return s && s.payload ? JSON.parse(s.payload) : null;
+}
+function filePrevShareContract(req) { const id = req.body && req.body.payload && req.body.payload.contract && req.body.payload.contract.id;
+  const r = id ? db.prepare('SELECT json FROM contracts WHERE id=?').get(String(id)) : null; return r ? JSON.parse(r.json) : null; }
+function filePrevBranding() { const r = db.prepare('SELECT logo_url, logo_black_url FROM org_branding WHERE org_id=?').get(WORKSPACE_ID); return r ? { logoUrl: r.logo_url, logoBlackUrl: r.logo_black_url } : null; }
 /* ---------- uploaded-file storage (keeps big files out of the synced blob) ----------
    H-8: files are stored as base64 text in SQLite (≈33% larger than the bytes)
    and there was no ceiling — a steady stream of large uploads grows the one
@@ -24385,9 +24749,16 @@ function storedBytes() {
   }
   return _storedBytes;
 }
-app.post('/api/files', auth, editor, (req, res) => {
+app.post('/api/files', auth, editor, async (req, res) => {
   const { name, mime, dataUrl } = req.body || {};
   if (!dataUrl || typeof dataUrl !== 'string') return res.status(400).json({ error: 'dataUrl required' });
+  /* E12: the one gate — the bytes are read (the name and type are only a claim) and scanned before anything is kept */
+  const d = fileDataUrlBytes(dataUrl);
+  if (!d) return res.status(400).json({ error: 'The file could not be read: send it as a base64 data URL.' });
+  const g = await fileGate(d.bytes, { name, mime: mime || d.mime, allow: FILE_KINDS_DOCS, max: FILE_MAX_BYTES });
+  if (!g.ok) return res.status(g.status).json({ error: g.error, fileRefused: true });
+  res.setHeader('X-HaTi-File-Scan', g.scan.state);
+  /* from here on nothing waits, so the ceiling read and the write below are one step */
   if (STORAGE_MAX_BYTES > 0 && storedBytes() + dataUrl.length > STORAGE_MAX_BYTES) {
     const mb = n => (n / (1024 * 1024)).toFixed(0);
     return res.status(413).json({ error: `Document storage is full (${mb(storedBytes())} MB of ${mb(STORAGE_MAX_BYTES)} MB used). Ask an admin to clear out uploads nothing uses any more, or to raise the limit, before uploading more.`, storageFull: true });
@@ -24395,7 +24766,7 @@ app.post('/api/files', auth, editor, (req, res) => {
   const id = 'f_' + rid(10);
   fileInsert(id, name || '', mime || '', dataUrl, now());
   if (_storedBytes != null) _storedBytes += dataUrl.length;
-  res.json({ ok: true, id });
+  res.json({ ok: true, id, scan: g.scan });
 });
 /* A file's bytes ARE the contract, for an uploaded document — so this route is
    scoped like the contract that references it. A file id is unguessable
@@ -25547,7 +25918,7 @@ function srvShareEnvelope(payload, stored) {
   out.contract = c;
   return out;
 }
-app.post('/api/shares', auth, editor, rlShareSend, async (req, res) => {
+app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShareContract), async (req, res) => {
   const { payload, recipient, channel, message, expiryDays, durable, purpose, subject } = req.body || {};
   if (!payload || payload.kind !== 'hati-share') return res.status(400).json({ error: 'Invalid share payload' });
   const shareId = (payload.contract && payload.contract.id) || null;
@@ -27832,7 +28203,7 @@ function srvTurnMovedLine(changes, notes) {
   const part = (n, one, many) => (n ? `${n} ${n === 1 ? one : many}` : '');
   return [part(changes, 'change', 'changes'), part(notes, 'note', 'notes')].filter(Boolean).join(' and ');
 }
-app.put('/api/shares/:token/payload', auth, editor, async (req, res) => {
+app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShare), async (req, res) => {
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s || (s.contract_id && !idInScope(folderScopeFor(req.user), s.contract_id)))
     return res.status(404).json({ error: 'Share not found' });
@@ -28386,10 +28757,12 @@ app.get('/api/shares/:token/handover-file', rlShare, (req, res) => {
    the pad's own three words. The screens escape it as well: two walls. */
 const SIG_IMAGE_MAX = 600000;
 const SIG_IMAGE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+/* E12: and its BYTES are that image (fileBytesCheck) — a program or a script labelled image/png is no signature */
 const sigImageOk = v => v == null || v === ''
-  || (typeof v === 'string' && v.length <= SIG_IMAGE_MAX && SIG_IMAGE_RE.test(v));
+  || (typeof v === 'string' && v.length <= SIG_IMAGE_MAX && SIG_IMAGE_RE.test(v)
+    && (d => !!d && fileBytesCheck(d.bytes, { mime: d.mime, allow: FILE_KINDS_IMAGE, max: SIG_IMAGE_MAX }).ok)(fileDataUrlBytes(v)));
 const SIG_FORMS = ['draw', 'type', 'upload'];
-app.post('/api/shares/:token/respond', rlShare, (req, res) => {   // public: counterparty responds
+app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res) => {   // public: counterparty responds
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s) return res.status(404).json({ error: 'Share link not found or expired' });
   if (refuseIfViewOnly(s, res)) return;
@@ -35865,6 +36238,11 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     if (!structure) return res.status(400).json({ error: 'The file has a zip wrapper but no Word document inside (word/document.xml is missing)' });
     if (!structure.length) return res.status(400).json({ error: 'No readable text found in the document' });
   }
+  /* E12: the one gate — macros, script in a PDF, a name that says another kind, and the virus scan — before the file
+     is kept or the model is asked anything */
+  const gate = await fileGate(bytes, { name: clean(b.fileName).slice(0, 200), mime: m[1], allow: FILE_KINDS_PAPER, max: TPL_UPLOAD_MAX });
+  if (!gate.ok) return res.status(gate.status).json({ error: gate.error, fileRefused: true });
+  res.setHeader('X-HaTi-File-Scan', gate.scan.state);
   const key = aiKey();
   if (!key) return res.status(409).json({ error: 'The converter needs Jambo engine — an admin adds the Anthropic API key under Team & Settings', needsKey: true });
 
@@ -35975,7 +36353,7 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     converted: !!converted, errorNote, notice, ...(converted && converted._cut ? { truncated: true } : {}),
     fieldsDetected: converted ? converted.fields.length : 0,
     blocksDetected: converted ? converted.blocks.length : 0,
-    sourceType, pageCount: isPdf ? pdf.pageCount : null,
+    sourceType, pageCount: isPdf ? pdf.pageCount : null, scan: gate.scan,
     scanned: TPL_IS_SCANNED(sourceType),
   });
 });
@@ -36097,7 +36475,7 @@ function lkPropose(body, user, opts = {}){
   return { status: 200, body: { ok: true, change: ch, lookChanges: list } };
 }
 app.get('/api/look/changes', auth, (req, res) => res.json({ lookChanges: lkChangesOf(getSetting('appSettings') || {}) }));
-app.post('/api/look/changes', auth, passwordCurrent, (req, res) => { const r = lkPropose(req.body || {}, req.user); res.status(r.status).json(r.body); });
+app.post('/api/look/changes', auth, passwordCurrent, inlineFilesGate(filePrevBranding), (req, res) => { const r = lkPropose(req.body || {}, req.user); res.status(r.status).json(r.body); });
 app.post('/api/look/changes/:id/decide', auth, passwordCurrent, (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin may decide a change to how our contracts look.' });
   const all = lkChangesOf(getSetting('appSettings') || {});
@@ -36242,6 +36620,14 @@ function srvBrandingSave(b0, user, opts = {}) {
     : (b.logoBlackUrl == null ? null : String(b.logoBlackUrl));
   if (logoBlack && !/^data:image\/(png|jpe?g|webp|svg\+xml);base64,/.test(logoBlack)) return res.status(400).json({ error: 'The black logo must be a PNG, JPEG, WebP or SVG image' });
   if (logoBlack && logoBlack.length > 700000) return res.status(400).json({ error: 'Keep the black logo under 500 KB' });
+  /* E12: the logo's BYTES are an image (a script-carrying SVG, a program or a page is refused, whatever its label) —
+     the same check every door runs; a save, a decided proposal and a revert all pass here */
+  for (const [k, v, was] of [['The logo', logo, stored.logo_url], ['The black logo', logoBlack, stored.logo_black_url]]) {
+    if (!v || v === was) continue;   // only a logo this save brings; the stored one was checked when it came
+    const d = fileDataUrlBytes(v);
+    const ck = d ? fileBytesCheck(d.bytes, { mime: d.mime, allow: FILE_KINDS_LOGO, max: 500 * 1024, label: k, unreadOk: true }) : { ok: false, error: 'The logo could not be read. Choose the image again.' };
+    if (!ck.ok) return res.status(400).json({ error: ck.error, fileRefused: true });
+  }
   /* the named colours: at most four, each a name, a hex and a use; a bad one is a 400 */
   let palette = srvPaletteOf(stored);
   if (sent('palette')) {
@@ -36303,7 +36689,7 @@ function srvBrandingSave(b0, user, opts = {}) {
       logoBlack, palette ? JSON.stringify(palette) : null, req.user.name, now(), now());
   return out;
 }
-app.put('/api/org/branding', auth, templateManager, passwordCurrent, (req, res) => {
+app.put('/api/org/branding', auth, templateManager, passwordCurrent, inlineFilesGate(filePrevBranding), (req, res) => {
   /* ROUND 6 (owner, 24 Nov 2026): A LOOK CHANGE WAITS FOR A SECOND ADMIN. Asked as a DIFFERENCE against the stored row
      after every check has run (a dry save): moving any look column while another admin exists is refused with the way
      forward (send it for approval); with ONE admin the save applies at once and is recorded in the look's history.
@@ -36483,4 +36869,6 @@ process.on('unhandledRejection', e => {
 const server = app.listen(PORT, () => {
   console.log(`HaTi CLM server running → http://localhost:${server.address().port}`);
   appUrlWarn();
+  /* E12: the scanner fact, said once at start (and in every file door's answer) */
+  console.log(`[files] ${fileScanHealth().said}`);
 });
