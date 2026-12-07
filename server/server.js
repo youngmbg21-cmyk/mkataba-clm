@@ -3751,10 +3751,15 @@ const app = express();
    handler at the foot of this file answers in a sentence. A synchronous throw
    was already caught by Express; that path is unchanged. `app.get(name)` with a
    single argument is Express's settings reader and is passed straight through. */
+/* THE ROUTE BOOK (security round 2, Rule 2, 7 Dec 2026): every route as it is registered, with the handlers it was
+   given BEFORE they are wrapped below, so the start-up check (apiRouteBookCheck, at the foot) can ask of every /api
+   route whether the sign-in guard is in its chain or the route is on the open list. */
+const API_ROUTE_BOOK = [];
 for (const verb of ['get', 'post', 'put', 'patch', 'delete', 'all']) {
   const orig = app[verb].bind(app);
   app[verb] = function (route, ...handlers) {
     if (verb === 'get' && arguments.length === 1) return orig(route);
+    API_ROUTE_BOOK.push({ method: verb.toUpperCase(), route, handlers });
     return orig(route, ...handlers.map(h => (typeof h === 'function' && h.length < 4)
       ? function (req, res, next) {
           const out = h(req, res, next);
@@ -5188,6 +5193,68 @@ function cnFrontDoor(req, res, next) {
   req.cnOut = out;
   next();
 }
+/* ---- DENY BY DEFAULT (security round 2, Rule 2, 7 Dec 2026) ----
+   Every /api route used to be guarded only by remembering to write `auth` on it. Now the server refuses first: a
+   request to any /api address that is not on this short OPEN LIST needs a live session, or it is answered 401 before
+   any route, any front door or any file is reached — a route somebody adds tomorrow without `auth` included. (An
+   address nothing serves still gets the plain JSON 404, as f1397 #9 pins; see apiServedPath.) Each open route says WHY it is open; the list ONLY SHRINKS (owner: never make it
+   longer to pass a test; audit-tests/rule2-e3-walls.test.js pins its length). At start-up apiRouteBookCheck (foot of
+   this file) refuses to start the server if any /api route is neither on this list nor has `auth` in its chain, or if
+   the list names a route that does not exist. `onlyIf` names the setting a route exists under (off = not open). */
+const SHARE_LINK_WHY = 'the other side of a deal has no account here; the link\'s own token (and its code, where the company asks one) is the proof, checked by the route';
+const API_OPEN = Object.freeze([
+  { method: 'GET', path: '/api/status', why: 'the sign-in screen asks whether this server is set up and whether you are signed in; it names no workspace before sign-in' },
+  { method: 'POST', path: '/api/setup', why: 'the first admin of a new server is made here, once; refused (409) as soon as a workspace exists' },
+  { method: 'POST', path: '/api/login', why: 'signing in (rate limited by wrong guesses)' },
+  { method: 'POST', path: '/api/login/totp', why: 'the second step of signing in, asked right after the password' },
+  { method: 'POST', path: '/api/password/reset-request', why: 'a person who forgot their password asks for a reset link (same answer whether or not the address exists)' },
+  { method: 'POST', path: '/api/password/reset', why: 'the reset link from that email sets a new password; its one-time token is the proof' },
+  { method: 'POST', path: '/api/mailroom', why: 'email-to-HaTi: the mail service posts with the Mailroom key or a signed, time-stamped body; refused 401 without' },
+  { method: 'GET', path: '/api/pulse', why: 'the Mapper\'s read-only counts, behind its own bearer token; exists only when MAPPER_TOKEN is set', onlyIf: 'MAPPER_TOKEN' },
+  { method: 'GET', path: '/api/advice/rates', why: 'the public advice intake page shows the published rate card and feedback dates' },
+  { method: 'POST', path: '/api/advice/requests', why: 'a customer without an account submits an advice request from the public intake page (rate limited)' },
+  { method: 'GET', path: '/api/advice/track/:token', why: 'the customer follows their request by the tracking token they were given' },
+  ...[['GET', '/api/shares/:token'], ['POST', '/api/shares/:token/ask-new'], ['POST', '/api/shares/:token/messages'],
+    ['POST', '/api/shares/:token/duties'], ['GET', '/api/shares/:token/live'], ['POST', '/api/shares/:token/live/beat'],
+    ['POST', '/api/shares/:token/read'], ['POST', '/api/shares/:token/messages/:mid/react'], ['PATCH', '/api/shares/:token/messages/:mid'],
+    ['POST', '/api/shares/:token/derive-view'], ['POST', '/api/shares/:token/otp'], ['POST', '/api/shares/:token/verify-otp'],
+    ['GET', '/api/shares/:token/handover-file'], ['POST', '/api/shares/:token/respond'], ['POST', '/api/shares/:token/template-values']]
+    .map(([method, path]) => ({ method, path, why: SHARE_LINK_WHY })),
+].map(o => Object.freeze(o)));
+const apiOpenLive = o => !o.onlyIf || !!String(process.env[o.onlyIf] || '').trim();
+/* does this request's path match an open route? Literal parts compared as Express compares them (case aside), a
+   ":name" part matching one non-empty part; one trailing slash allowed, as Express allows it */
+function apiOpenFor(method, fullPath) {
+  const m = method === 'HEAD' ? 'GET' : method;
+  const parts = String(fullPath || '').replace(/\/$/, '').split('/');
+  return API_OPEN.find(o => {
+    if (o.method !== m || !apiOpenLive(o)) return false;
+    const want = o.path.split('/');
+    return want.length === parts.length && want.every((w, i) => w.startsWith(':') ? parts[i] !== '' : w.toLowerCase() === parts[i].toLowerCase());
+  }) || null;
+}
+/* does Express serve anything at this path — any route (any method), or a mounted router? Asked of Express's own
+   table, so a route registered any way at all counts. An address nothing serves goes on to the JSON 404 (f1397 #9
+   pins that answer for a signed-out caller; it carries nothing but "Not found"). A path that cannot be read counts
+   as served, and is refused. */
+function apiServedPath(fullPath) {
+  const stack = (app._router && app._router.stack) || [];
+  try { return stack.some(l => (l.route || l.name === 'router') && l.match(fullPath)); }
+  catch (_) { return true; }
+}
+function apiDenyByDefault(req, res, next) {
+  const full = (req.baseUrl || '') + (req.path || '');
+  if (apiOpenFor(req.method, full)) return next();
+  const s = readSession(req);
+  if (!s && !apiServedPath(full)) return next();
+  if (!s) return res.status(401).json({ error: 'Not signed in' });
+  if (s.session && s.session.expires_at && Date.parse(s.session.expires_at) < Date.now())
+    return res.status(401).json({ error: 'Session expired — please sign in again' });
+  next();
+}
+app.use('/api', apiDenyByDefault);
+/* the list is readable by the process (the route-table test reads it), never sent over the network */
+app.locals.hatiApiOpen = API_OPEN;
 app.use('/api', cnFrontDoor);
 /* A CLASH IS SEEN WHEN IT IS MADE (owner's answer 12; the gaps' third pass):
    every write that succeeds asks the clash book to look again — soon for a
@@ -36348,6 +36415,27 @@ app.use('/handbook', express.static(path.join(__dirname, '..', 'handbook'), { ma
    "Cannot GET /signup") ----
    Registered after every route and file tree: an address nobody serves. A program asking /api gets JSON; a person
    gets a calm page with one way home. Nothing about the workspace is on it (it is shown before sign-in). */
+/* ---- THE START-UP CHECK OF DENY BY DEFAULT (security round 2, Rule 2, 7 Dec 2026) ----
+   Every route is registered by now. An /api route that is neither on the open list nor carries `auth` in its chain is
+   a door somebody forgot to guard: the run-time wall above already answers it 401 signed out, and here the server
+   refuses to start, naming it, so the mistake is seen the first time it is run. An open-list entry naming no route is
+   refused too, so the list cannot carry dead entries that would open an address later. */
+function apiRouteBookCheck() {
+  const loose = [], named = new Set();
+  for (const r of API_ROUTE_BOOK) {
+    const p = typeof r.route === 'string' ? r.route : null;
+    if (p == null) { if (/api/i.test(String(r.route))) loose.push(`${r.method} ${String(r.route)} (not a plain path, so it cannot be checked)`); continue; }
+    if (!/^\/api(\/|$)/i.test(p)) continue;
+    const open = API_OPEN.find(o => o.method === r.method && o.path === p);
+    if (open) { named.add(open); continue; }
+    if (!r.handlers.includes(auth)) loose.push(`${r.method} ${p}`);
+  }
+  const dead = API_OPEN.filter(o => apiOpenLive(o) && !named.has(o)).map(o => `${o.method} ${o.path}`);
+  if (loose.length || dead.length) throw new Error('HaTi will not start: '
+    + (loose.length ? 'these /api routes neither ask for sign-in (auth) nor are on the open list (API_OPEN): ' + loose.join(', ') + '. ' : '')
+    + (dead.length ? 'the open list names routes that do not exist: ' + dead.join(', ') + '.' : ''));
+}
+apiRouteBookCheck();
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
   res.status(404).set('Cache-Control', 'no-store').type('html').send(
