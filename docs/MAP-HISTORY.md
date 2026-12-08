@@ -42606,3 +42606,23 @@ The owner, with a picture of the Calendar's head (the spark and "Ask about your 
 The owner: "Fix the Rule 2 (permissions) findings in HaTi" — P1 an Editor could change the company's name, registration number and address that fill new contracts (PUT /api/org/profile-values); P2 an Editor without "new paper" could add, rewrite or delete templates (PUT /api/settings/templates, and DELETE /api/templates/:id); P3 an Editor could empty the filing categories, a link's answer was marked applied before the reader's stream was checked, asking a question with the same words renamed the company's column; P4 the AI key's last four characters to everyone, tracking and advice links stored in plain and never running out. Asked during the work: "Delete needs permission" (adding, rewriting and deleting all need the grant; rename, re-file and draft stay open) and "Their paper stays open" (the other side's paper, kept as `theirs:true`, needs no grant; anything of ours does).
 A fresh reviewer then found: the editor's rename-only save always wrote a new version (so the server read a rewrite and refused a rename) — `tplEditReworded` now asks whether the words or blanks changed; the "their paper" paste door did not mark its paper as theirs (now `{ theirs:true }` from both its callers); grey buttons with the reason for delete, revert and blanks; an admin's identity value on the profile page was silently ignored when Company & market held one (now 409); the sealed copies of share, tracking and advice links sat outside the start-up move to a new HATI_SECRET_KEY (share links before this change too) — `linkSealsMove`; a filing save that left a list out emptied it, for an admin too; an id-less old template blocked every save; a damaged advice record took the team's list down. Left as the owner's: the whole-list spreadsheet export without "take a copy", and money inside a contract's own wording shown without money rights. Not checked yet: what Jambo can reach across every route.
 What breaks for links already sent: nothing for open requests; a tracking or advice link whose request was finished more than 90 days before this deploy stops opening at once (it says "not found"); the request itself is unchanged and the team still sees it.
+
+## PER-PERSON GRANTS — the owner's two Rule 2 rulings (8 Dec 2026)
+The two findings the Rule 2 work left "Blocked – needs owner", decided by the owner the same day.
+1. THE WHOLE-LIST SPREADSHEET. Owner: "Make the whole-list download ask for the 'take a copy' permission, the same as every
+   other way of taking a copy. Fix it on the server, not only on the screen. People without 'take a copy' should see the
+   download button greyed out, with the reason, never a button that looks live and then fails. Find every place this
+   download can be started (pages, menus, phone, Jambo, the server) and apply the same rule everywhere." Scope picked:
+   "Every contract spreadsheet" — the whole list (command bar, the list's "act on these" Export), a stream's picked rows,
+   the Explorer's list, Discover's results (Excel and Copy), Reports' CSV, a chart's CSV, and (found on the way) Import's
+   review sheet, and the Board chart's Copy table (found by the fresh reviewer). The server's file asks `mayTakeCopyRow`; the rest are built in the browser from rows the reader already
+   holds, so the server cannot build them: each asks POST /api/export/check first (`copyTakeAsk`) and downloads only on
+   its yes. A clipboard copy asks on the page only (`copyTakeMay`): the clipboard forgets the press while the server
+   answers. Honest limit: a sheet built on the page is made of what is already on the screen; the server's check stops
+   the download, not a hand copying the screen. Not touched: the one-contract PDF/Word copy, a chart's picture, the
+   blank Import and bulk-fill templates, the admin's who-holds-what sheet (admins always hold the grant). The phone has
+   no contract spreadsheet; its backup button was already grey. Jambo's "act on these" Export is the list's own door.
+   The doc's letters were the other way round (its Option A was "ask the grant"); built what the owner described.
+2. MONEY IN A CONTRACT'S OWN WORDS. Owner: "Leave it as it is. People without 'see money' can still read the full
+   contract, amounts included, because hiding words would change what the contract says. Keep hiding money everywhere
+   else (lists, panels, figures, totals) as today." Nothing changed; pinned per role so neither half moves unnoticed.

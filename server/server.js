@@ -4052,6 +4052,7 @@ const BODY_SHAPES = {
   'POST /api/password/change': { current: 'str', password: 'str' },
   'POST /api/password/reset': { token: 'str', password: 'str' },
   'POST /api/me/email': { $held: { id: 'json' }, current: 'str', email: 'str' },
+  'POST /api/export/check': { kind: 'str' },
   'POST /api/backups': {},
   /* ---- a contract ---- */
   'PUT /api/contracts/:id': {
@@ -21445,7 +21446,11 @@ function trailPdf(lines, ask, o) {
    can_view_values the Value column is emitted EMPTY rather than dropped, so a
    spreadsheet built against the export keeps its column positions. */
 const CSV_CELL = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+/* EVERY CONTRACT SPREADSHEET ASKS "TAKE A COPY" (owner's ruling, 8 Dec 2026): the whole-list file is a copy of the
+   company's data like the one-file copy (GET /api/me/copy), so it asks the same grant, with the same words. */
+const COPY_REFUSED = 'Your admin decides who may download a copy of their data. Ask an admin to allow it.';
 app.get('/api/export/contracts.csv', auth, (req, res) => {
+  if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: COPY_REFUSED, takeCopy: false });
   const scope = folderScopeFor(req.user);
   const money = canViewValues(req.user);
   const where = [], args = {};
@@ -21485,6 +21490,17 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="hati-register-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(lines.join('\n'));
+});
+/* THE ONE DOOR EVERY SPREADSHEET THE PAGE BUILDS WALKS THROUGH (owner's ruling, 8 Dec 2026): the list, a picked set,
+   the Explorer's list, Discover's results, Reports, a chart's numbers and Import's review sheet are built in the browser from rows the reader
+   was already given, so the server cannot build them — it answers whether this person may take the copy, the browser
+   downloads only on its yes (copyTakeAsk). A kind it does not know is refused, never guessed. */
+const COPY_KINDS = new Set(['list', 'picked', 'explorer', 'discover', 'reports', 'chart', 'import']);
+app.post('/api/export/check', auth, (req, res) => {
+  if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: COPY_REFUSED, takeCopy: false });
+  const kind = String((req.body && req.body.kind) || '');
+  if (!COPY_KINDS.has(kind)) return res.status(400).json({ error: 'Unknown kind of download.' });
+  res.json({ ok: true, kind });
 });
 
 // Server-stamped signing metadata (IP + authoritative time) for the evidence record.

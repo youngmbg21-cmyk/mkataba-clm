@@ -24832,3 +24832,10 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
 - Fixed (second review): the refusal for a stale list blamed the person for rewriting — both refusals now also say the list may be out of date (reload and try again).
 - Fixed (second review): "New version" and "Edit in builder" on a template's page looked live for an Editor without "new paper" and always ended in a refusal — grey with the reason, and New version asks the grant first.
 - Fixed (second review): advice requests the server could not read went missing from the team's list without a word — a warning now says how many.
+
+## 8 Dec 2026 — the owner's two Rule 2 rulings
+- Fixed: the whole-list contract spreadsheet (GET /api/export/contracts.csv) did not ask the "take a copy" grant that the one-file copy asks; it does now, on the server, with the same words. Every spreadsheet the page builds (the list, a picked set, the Explorer's list, Discover's results, Reports, a chart's numbers, Import's review sheet) asks the server first (POST /api/export/check) and is grey with the reason for whoever lacks it. Owner's ruling, Option B as described. Tests: audit-tests/rule2-owner-rulings.test.js.
+- Fixed (on the way): Import's review sheet was a contract spreadsheet outside the list the owner named; it asks the same grant, and its Jambo chip is not offered without it.
+- Kept by the owner's ruling (Option A): money written inside a contract's own text stays readable for people without "see money"; hidden everywhere else as before. Pinned per role.
+- Fixed (fresh reviewer): the Board chart's "Copy table" put a chart's numbers on the clipboard without asking "take a copy"; it asks now and is grey with the reason.
+- Fixed (fresh reviewer): test/f1289-deep-check-fe-r4-csv-value-currency.test.js would have passed on the refusal's own words once the file asked the grant; the grant is given first and the file itself asserted.

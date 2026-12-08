@@ -99,7 +99,7 @@ function renderFolder(){
       <div id="fold-selbar" class="flex hidden items-center justify-between" style="gap:var(--s-3);border:1px solid var(--color-accent-800);background:var(--color-accent-800);color:#fff;border-radius:var(--radius);padding:var(--s-2) var(--s-3)">
         <span id="fold-sel-count" style="font-size:var(--t-meta);font-weight:var(--w-strong)">${i18t('reg_n_selected',{n:0})}</span>
         <div style="display:flex;align-items:center;gap:var(--s-2)">
-          <button id="fold-export" type="button" style="display:inline-flex;align-items:center;gap:var(--btn-gap);border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:var(--radius);min-height:var(--ctl-h);padding:0 var(--pad-ctl-x);font:inherit;font-family:var(--font-heading);font-size:var(--t-body);font-weight:var(--w-label);cursor:pointer">${icon('download','w-3.5 h-3.5')} Export CSV</button>
+          <button id="fold-export" type="button"${copyTakeDead()} style="display:inline-flex;align-items:center;gap:var(--btn-gap);border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:var(--radius);min-height:var(--ctl-h);padding:0 var(--pad-ctl-x);font:inherit;font-family:var(--font-heading);font-size:var(--t-body);font-weight:var(--w-label);${copyTakeMay()?'cursor:pointer':'cursor:default;opacity:.5'}">${icon('download','w-3.5 h-3.5')} Export CSV</button>
           <button id="fold-clear" type="button" style="display:inline-flex;align-items:center;border:0;background:none;color:rgba(255,255,255,.72);border-radius:var(--radius);min-height:var(--ctl-h);padding:0 var(--pad-ctl-x);font:inherit;font-family:var(--font-heading);font-size:var(--t-body);font-weight:var(--w-label);cursor:pointer">${i18t('reg_clear')}</button>
         </div>
       </div>
@@ -144,7 +144,7 @@ function renderFolder(){
   document.getElementById('fold-selall').addEventListener('change',e=>{ const on=e.target.checked; const cs=folderFiltered();
     cs.slice(0,Math.min(cs.length,state.folderShown||FOLDER_PAGE)).forEach(c=>{ state.folderSel=state.folderSel||{}; if(on) state.folderSel[c.id]=true; else delete state.folderSel[c.id]; });
     renderFolderListOnly(); });
-  document.getElementById('fold-export').addEventListener('click',folderExportSelectedCsv);
+  document.getElementById('fold-export').addEventListener('click',()=>{ folderExportSelectedCsv().catch(err => globalThis.hatiQuiet?.('views/register:folderExportSelectedCsv', err)); });
   document.getElementById('fold-clear').addEventListener('click',()=>{ state.folderSel={}; renderFolderListOnly(); });
   wireFolderRows();
   renderFolderSelBar();
@@ -320,10 +320,12 @@ function wireFolderRows(){
     renderFolderSelBar(); }));
   document.getElementById('folder-more')?.addEventListener('click',()=>{ state.folderShown=(state.folderShown||FOLDER_PAGE)+FOLDER_PAGE; renderFolderListOnly(); });
 }
-function folderExportSelectedCsv(){
+async function folderExportSelectedCsv(){
   const sel=state.folderSel||{}; const ids=Object.keys(sel).filter(k=>sel[k]);
   const rows=folderContracts(state.folderId).filter(c=>ids.includes(c.id));
   if(!rows.length){ toast(i18t('reg_nothing_selected'),'err'); return; }
+  /* every contract spreadsheet asks "take a copy" (owner's ruling, 8 Dec 2026): the reason here, the server's yes */
+  if(!(await copyTakeAsk('picked'))) return;
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
   const head=['ID','Name','Counterparty','Type','Value stream',...csvMoneyHead(),'Status','Last action','Expiry'];
   const body=rows.map(c=>[(window.contractRef?contractRef(c):c.id),c.name,c.counterparty||'',cKind(c),FOLDERS[c.folder]?.name||'',...csvMoneyCells(c),statusLabel(c.status),c.lastAction||'',csvEndCell(c)].map(esc).join(','));
@@ -3867,9 +3869,10 @@ function wireRegRows(){
    and stage/stream pills resolve to, not just the page on screen. The old body
    read a tick-box selection; with the reference's seven columns there is no
    tick box, so that version could only ever have said "Nothing selected". */
-function regExportCsv(){
+async function regExportCsv(){
   const rows=regFiltered();
   if(!rows.length){ toast(i18t('reg_nothing_to_export'),'err'); return; }
+  if(!(await copyTakeAsk('list'))) return;   /* "take a copy", asked of the server (owner's ruling, 8 Dec 2026) */
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
   const head=['ID','Name','Counterparty','Type','Category','Folder',...csvMoneyHead(),'Status','Last action','Expiry'];
   const body=rows.map(c=>[(window.contractRef?contractRef(c):c.id),c.name,c.counterparty||'',cKind(c),(c.metadata&&c.metadata.category)||'',FOLDERS[c.folder]?.name||'',...csvMoneyCells(c),statusLabel(c.status),c.lastAction||'',csvEndCell(c)].map(esc).join(','));

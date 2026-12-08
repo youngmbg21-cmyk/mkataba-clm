@@ -259,7 +259,7 @@ function rdTableHtml(r){
   const risk = S.rows.filter(x => rdTableIn(x, 'risk', false)).length;
   const sub = [r.q ? `“${r.q}”` : _rdT('rd_chip_pack', { n: r.askIds.length }), _rdTn('rd_tt_read', S.rows.length), r.by, r.when ? rdWhen(r.when) : ''].filter(Boolean).join(' · ');
   const tabs = typeof insViewTabsHtml === 'function' ? insViewTabsHtml({ views: S.tabs.map(([k, key]) => ({ k, label: _rdT(key), n: S.boxed.filter(x => rdTableIn(x, k, S.yn)).length, keep: k === 'all' })), cur: t.tab, attr: 'data-rdt-tab', label: _rdT('rd_filter') }) : '';
-  const head = _rdScOn() ? rdScHeadHtml(r, S, sub) : `<div class="rdt-head"><button type="button" class="ac-link rdt-back" data-rdt-back>${_rdE(_rdT('rd_tt_back'))}</button><span class="rdt-dot" aria-hidden="true">·</span><b class="rdt-nm">${_rdE(r.name)}</b><span class="rdt-sub" title="${_rdE(sub)}">${_rdE(sub)}</span><span class="rdt-sp"></span><button type="button" class="ac-link" data-rdt-copy>${_rdE(_rdT('ac_chip_copy'))}</button><button type="button" class="ac-link" data-rdt-again>${_rdE(_rdT('ac_again'))}</button></div>
+  const head = _rdScOn() ? rdScHeadHtml(r, S, sub) : `<div class="rdt-head"><button type="button" class="ac-link rdt-back" data-rdt-back>${_rdE(_rdT('rd_tt_back'))}</button><span class="rdt-dot" aria-hidden="true">·</span><b class="rdt-nm">${_rdE(r.name)}</b><span class="rdt-sub" title="${_rdE(sub)}">${_rdE(sub)}</span><span class="rdt-sp"></span><button type="button" class="ac-link" data-rdt-copy${(typeof copyTakeDead === 'function') ? copyTakeDead() : ''}>${_rdE(_rdT('ac_chip_copy'))}</button><button type="button" class="ac-link" data-rdt-again>${_rdE(_rdT('ac_again'))}</button></div>
     <div class="rdt-bar">${tabs}<label class="lh-ask rdt-ask"><input type="search" id="rdt-q" autocomplete="off" spellcheck="false" placeholder="${_rdE(_rdTn('rd_tt_search', S.rows.length))}" value="${_rdE(t.q)}" aria-label="${_rdE(_rdTn('rd_tt_search', S.rows.length))}"></label></div>`;
   const body = !S.rows.length ? `<p class="rdt-empty">${_rdE(_rdT(t.loaded ? 'rd_tt_none_read' : 'rd_tt_loading'))}</p>`
     : !S.list.length ? `<p class="rdt-empty">${_rdE(_rdT('rd_none_here'))}</p>`
@@ -1966,7 +1966,7 @@ if (typeof document !== 'undefined' && !document._dsnWired){ document._dsnWired 
       /* an answer pressed lands on its own place on the paper; the row elsewhere shows them all from the top */
       const q = t.closest('[data-dsn-q]'), f = q ? q.getAttribute('data-dsn-q') : null;
       if (_dsn.cid !== id || (_dsn.focusAsk || null) !== f){ _dsn.cid = id; _dsn.focusAsk = f; renderReads(); } return; }
-    if (t.closest('[data-dsn-xlsx]')){ stop(e); dsnExportShut(); const r = dsnRun(_dsn.run), S = r && dsnResultsShown(r); if (S && typeof askColXlsx === 'function') askColXlsx(r.askIds, S.list.map(x => x.id), r.packId ? dsnRunName(r) : (dsnRunQuestion(r) || dsnRunName(r))); return; }
+    if (t.closest('[data-dsn-xlsx]')){ stop(e); dsnExportShut(); const r = dsnRun(_dsn.run), S = r && dsnResultsShown(r); if (S && typeof askColXlsx === 'function') askColXlsx(r.askIds, S.list.map(x => x.id), r.packId ? dsnRunName(r) : (dsnRunQuestion(r) || dsnRunName(r))).catch(err => globalThis.hatiQuiet?.('views/reads:askColXlsx', err)); return; }
     if (t.closest('[data-dsn-copy]')){ stop(e); dsnExportShut(); const r = dsnRun(_dsn.run), S = r && dsnResultsShown(r); if (S && typeof askColCopyMany === 'function') Promise.resolve(askColCopyMany(r.askIds, S.list.map(x => x.id))).catch(err => globalThis.hatiQuiet?.('views/reads:load (7)', err)); return; }
     /* Delete question asks first (askColDelete's own confirm) and cannot be undone; the list of reads is read again after */
     if ((el = t.closest('[data-dsn-del]'))){ stop(e); const r = dsnRun(el.getAttribute('data-dsn-del'));
@@ -2118,7 +2118,7 @@ function readsWire(){
       const tr = rdFind(_rd.table.key);
       if ((el = t.closest('[data-rdt-back]'))){ readsTableBack(); return; }
       if ((el = t.closest('[data-rdt-tab]'))){ _rd.table.tab = el.getAttribute('data-rdt-tab'); rdKeep(); rdTablePaint(); return; }
-      if ((el = t.closest('[data-rdt-xlsx]')) && tr){ dsnExportShut(); if (typeof askColXlsx === 'function') askColXlsx(tr.askIds, rdTableRows(tr).map(x => x.id), tr.name || ''); return; }
+      if ((el = t.closest('[data-rdt-xlsx]')) && tr){ dsnExportShut(); if (typeof askColXlsx === 'function') askColXlsx(tr.askIds, rdTableRows(tr).map(x => x.id), tr.name || '').catch(err => globalThis.hatiQuiet?.('views/reads:askColXlsx (table)', err)); return; }
       if ((el = t.closest('[data-rdt-copy]')) && tr){ dsnExportShut(); if (typeof askColCopyMany === 'function') Promise.resolve(askColCopyMany(tr.askIds, rdTableRows(tr).map(x => x.id))).catch(err => globalThis.hatiQuiet?.('views/reads:readsWire (1)', err)); return; }
       if ((el = t.closest('[data-rdt-again]')) && tr){ readsAgain(tr.key); return; }
       if ((el = t.closest('[data-rdt-go]')) && _rd.table.cid){ if (typeof AC !== 'undefined') AC.chosen = { askId: el.getAttribute('data-rdt-go'), cid: _rd.table.cid }; if (typeof askColGo === 'function') askColGo(); return; }
@@ -2292,7 +2292,11 @@ function dsnAnsShut(){
 /* EXPORT ▾ — one button, its small menu (HaTi's own .apn-rule-menu): `kind` 'dsn' on the results, 'rdt' on the older table */
 function dsnExportHtml(kind){
   const k = kind === 'rdt' ? 'rdt' : 'dsn', open = _dsn.xmenu === k;
-  const item = (attr, t, s) => `<button type="button" role="menuitem" ${attr}><b>${_rdE(_rdT(t))}</b><span>${_rdE(_rdT(s))}</span></button>`;
+  /* both rows are a copy of the results, so both ask "take a copy" (owner's ruling, 8 Dec 2026): without it each is grey
+     and its small line is the reason, never a live-looking row */
+  const may = typeof copyTakeMay !== 'function' || copyTakeMay();
+  const item = (attr, t, s) => may ? `<button type="button" role="menuitem" ${attr}><b>${_rdE(_rdT(t))}</b><span>${_rdE(_rdT(s))}</span></button>`
+    : `<button type="button" role="menuitem" ${attr}${copyTakeDead()} style="opacity:.5;cursor:default"><b>${_rdE(_rdT(t))}</b><span>${_rdE(copyTakeWhy())}</span></button>`;
   return `<span class="apn-rule-w dsn-xw"><button type="button" class="${k === 'rdt' ? 'ui-btn ui-btn-sm' : 'rfp-pill'} dsn-xbtn" data-dsn-xopen="${k}" aria-haspopup="menu" aria-expanded="${open}">${_rdE(_rdT('dsn_export'))}<i class="dsn-xv" aria-hidden="true"></i></button>`
     + `<span class="apn-rule-menu dsn-xmenu" role="menu"${open ? '' : ' hidden'}>${item(`data-${k}-copy`, 'ac_chip_copy', 'dsn_x_copy_s')}${item(`data-${k}-xlsx`, 'dsn_xlsx', 'dsn_x_xlsx_s')}</span></span>`;
 }

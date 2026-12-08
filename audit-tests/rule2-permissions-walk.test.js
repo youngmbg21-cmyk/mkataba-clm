@@ -14,7 +14,9 @@
       /api/pulse — each reaches its one contract or request, and only until it is withdrawn or runs out.
    GAP tests prove a weakness that is still there (they pass while it is); each is in the checklist's Fix plan.
    FIXED (was GAP …) tests are the same checks turned round once the fix landed (Rule 2 fixes, 8 Dec 2026; every role
-   for each is in audit-tests/rule2-fixes.test.js). The two GAPs left are the owner's to decide. */
+   for each is in audit-tests/rule2-fixes.test.js). The two GAPs left were the owner's to decide, and are decided (8 Dec
+   2026, audit-tests/rule2-owner-rulings.test.js): the whole-list spreadsheet asks "take a copy" (FIXED); money written
+   in a contract's own words stays readable (KEPT). */
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -251,7 +253,9 @@ describe('Rule 2 deep check — what replies carry', () => {
     assert.deepEqual(wrong, []);
   });
 
-  test('GAP (Low, owner\'s ruling): a member without "see money" still reads the figure in the contract\'s own wording', async () => {
+  /* KEPT, BY THE OWNER'S RULING (8 Dec 2026: "Leave it as it is … hiding words would change what the contract says").
+     Every role: audit-tests/rule2-owner-rulings.test.js, R2 */
+  test('KEPT (owner\'s ruling, 8 Dec 2026): a member without "see money" still reads the figure in the contract\'s own wording', async () => {
     const one = await W.novalues.raw('/api/contracts/MK-A1');
     assert.match(JSON.stringify(one.json || {}), /KES 48,000,000/, 'the wording carries the figure (the record field does not)');
   });
@@ -382,9 +386,11 @@ describe('Rule 2 deep check — sub-actions inside routes an Editor may use', ()
     assert.ok(!JSON.stringify(seen).includes('tpl_evil'), 'another Editor drafts from it');
   });
 
-  test('GAP (Low-Medium, owner\'s call): the whole-list spreadsheet does not ask the "take a copy" grant that the one-file copy asks', async () => {
+  /* FIXED (was GAP, Low-Medium; the owner's ruling, 8 Dec 2026: "Make the whole-list download ask for the 'take a copy'
+     permission"). Every role, and every spreadsheet the page builds: audit-tests/rule2-owner-rulings.test.js */
+  test('FIXED (was GAP, Low-Medium): the whole-list spreadsheet asks the "take a copy" grant that the one-file copy asks', async () => {
     assert.equal((await W.unrestricted.raw('/api/me/copy')).status, 403, 'the one-file copy asks the grant');
-    assert.equal((await W.unrestricted.raw('/api/export/contracts.csv')).status, 200, 'the spreadsheet of every contract they see does not');
+    assert.equal((await W.unrestricted.raw('/api/export/contracts.csv')).status, 403, 'the spreadsheet of every contract they see asks it too');
   });
 
   /* FIXED (was GAP, Low; Rule 2 fix P3): run, not read — the stored list is asked after the save */
