@@ -10654,7 +10654,7 @@ app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req,
   const was = new Map((Array.isArray(s.customTemplates) ? s.customTemplates : []).filter(t => t && t.id != null && t.id !== '').map(t => [String(t.id), t]));
   const flips = [];
   for (let i = 0; i < kept.length; i++) {
-    const t = kept[i]; if (!t || t.id == null || t.id === '' || t.theirs === true) continue;
+    const t = kept[i]; if (!t || t.id == null || t.id === '') continue;
     const old = was.get(String(t.id)); const on = t.archived === true, wasOn = !!(old && old.archived === true);
     const n = { ...t };
     if (on && !wasOn) { n.archived = true; n.archivedAt = now(); n.archivedBy = (req.user && req.user.name) || ''; flips.push(['archived', n]); }

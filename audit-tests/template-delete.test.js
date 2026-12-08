@@ -361,6 +361,8 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     assert.notEqual(kept.archivedAt, '2026-12-08T10:00:00.000Z', 'the day is the server\'s');
     assert.notEqual(kept.archivedBy, 'Amina Otieno', 'the name is the caller\'s, not the body\'s');
     assert.ok(kept.archivedBy && kept.archivedAt);
+    // the other side's paper is stamped and trailed alike (it can be archived from the same buttons)
+    assert.ok(read('server/server.js').includes("const t = kept[i]; if (!t || t.id == null || t.id === '') continue;"), 'no template skipped by the stamp');
     assert.equal(kept.body, TPL.body, 'its wording kept');
     assert.equal(kept.versions.length, 1, 'its versions kept');
     // a new contract from it is refused on the server
