@@ -474,7 +474,7 @@ function stWireDrawerOnce(){
     const rs=t.closest('[data-st-resend]');
     if(rs){ Promise.resolve(stResendInvite(rs.getAttribute('data-st-resend'), rs)).catch(err => globalThis.hatiQuiet?.('views/settings:stWireDrawerOnce (5)', err)); return; }
     /* the People page's door for someone no longer here (E7): one sheet, one route */
-    if(t.closest('[data-st-erase-other]')){ settingsEraseOther(); return; }
+    if(t.closest('[data-st-erase-other]')){ settingsEraseOther().catch(err=>globalThis.hatiQuiet?.('views/settings:eraseOther', err)); return; }
     if(t.closest('[data-st-needs-all]')){ _stNeedsAll=!_stNeedsAll;
       const host=document.getElementById('st-att'); if(host){ const d=document.createElement('div'); d.innerHTML=stNeedsHtml(); if(d.firstElementChild) host.replaceWith(d.firstElementChild); }
       return; }
@@ -6393,13 +6393,19 @@ function settingsResetPassword(u){
   };
   open('',pwSuggest());
 }
-/* ---- ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026) ----
-   Two ways in, one route (POST /api/people/erase, admins only; the server reads everything again itself):
+/* ---- ERASE A PERSON ON REQUEST, KEEPING THE HISTORY (E7, security round 2, 7 Dec 2026; Rule 8 deep audit, 8 Dec 2026) ----
+   Two ways in, one server walk (admins only; the server reads everything again itself):
    · the member's sheet, beside Reset password, Hand over and Remove: their account ends as Remove ends it (the handover
      is asked first, as Remove asks it), then their name, email and phone are replaced everywhere HaTi keeps them;
    · the People page's grey "Erase someone's data", for someone no longer here — a former member or an outside
      contact — named by email (a member's address is refused there: their sheet is the door, so the account ends first).
+   Rule 8 D3–D7: the person is named by member or address only (never a typed name or phone: those are read off what HaTi
+   stores beside them); a reason is chosen; the server's PREVIEW (POST /api/people/erase/preview) is shown — how many
+   details in how many records, which kinds, what is kept — and only that exact preview is confirmed
+   (POST /api/people/erase {previewId, confirm}). An erase of someone who acted in the history waits for a DIFFERENT
+   admin, who finds it behind the same "Erase someone's data" door and confirms the preview made again for them.
    What the server kept for the law (a signed agreement's signature, a contract on legal hold) is said after, never silent. */
+const ST_ERASE_REASONS=['request','consent','retention','legal','other'];
 function stEraseSaid(r){
   if(!r||!r.found) return i18t('st_erase_none');
   const k=r.kept||{};
@@ -6407,40 +6413,94 @@ function stEraseSaid(r){
     (k.signed||[]).length?i18t('st_erase_kept_signed',{ n:k.signed.length }):'',
     (k.held||[]).length?i18t('st_erase_kept_held',{ n:k.held.length }):''].filter(Boolean).join(' ');
 }
+/* the preview said in words: what changes, which kinds, what is kept, and who still has to confirm */
+function stErasePreviewSaid(p){
+  const t=p.totals||{}, k=p.kept||{};
+  const cats=(p.categories||[]).map(c=>i18t('st_erase_cat_'+c)).join(', ');
+  return [t.fields?i18t('st_erase_pv_changes',{ f:t.fields, r:t.records, cats:cats||'—' }):i18t('st_erase_pv_nothing'),
+    i18t('st_erase_pv_never'),
+    p.partyNamesKept?i18t('st_erase_pv_party'):'',
+    (k.signed||[]).length?i18t('st_erase_kept_signed',{ n:k.signed.length }):'',
+    (k.held||[]).length?i18t('st_erase_kept_held',{ n:k.held.length }):'',
+    p.needsSecondAdmin?i18t('st_erase_pv_second'):''].filter(Boolean).join(' ');
+}
+/* confirm the preview: a waiting erase is said as waiting, a changed preview as changed */
+async function stEraseConfirm(p,title){
+  if(!await confirmDialog({ title, message:stErasePreviewSaid(p), confirmLabel:i18t('st_perase_go'), danger:true })) return null;
+  return api('people/erase','POST',{ previewId:p.previewId, confirm:p.confirm });
+}
 async function settingsErasePerson(u){
   const t=(getUsers()||[]).find(x=>x.id===u.id); if(!t) return;
   /* the handover first, as Remove asks it: their work goes to a colleague before the account ends */
   if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ Promise.resolve(settingsHandoverOpen(t,{ then:()=>settingsErasePerson(Object.assign({},t,{_handed:true})) })).catch(err => globalThis.hatiQuiet?.('views/settings:settingsErasePerson', err)); return; }
-  if(!await confirmDialog({ title:i18t('st_perase_q',{who:t.name||t.email}), message:i18t('st_perase_msg'), confirmLabel:i18t('st_perase_go'), danger:true })) return;
-  let r=null;
-  try{ r=await api('people/erase','POST',{ userId:t.id }); }
-  catch(e){ stDrawerRefuse((e&&e.message)||i18t('st_erase_failed')); return; }
-  REMOTE.users=(REMOTE.users||[]).filter(x=>x.id!==t.id);
-  const said=whHandedOnSay(r); if(said) toast(said,'warn');
-  toast(stEraseSaid(r),'ok'); stDrawerClose(); renderTeam();
+  /* the reason first (one of the fixed few, the server refuses any other); then the server's preview, confirmed as shown */
+  const form=lgpOpen({ title:i18t('st_perase_q',{who:t.name||t.email}), sub:i18t('st_erase_reason_s'),
+    rows:[{ k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:'request', opts:ST_ERASE_REASONS.map(v=>({ v, t:i18t('st_erase_r_'+v) })) }],
+    primary:{ label:i18t('st_erase_pv_go') } });
+  if(!form) return;
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const reason=String((form.querySelector('#st-er-reason')||{}).value||'request');
+    let r=null;
+    try{
+      const p=await api('people/erase/preview','POST',{ userId:t.id, reason });
+      if(typeof closeModal==='function') closeModal();
+      r=await stEraseConfirm(p,i18t('st_perase_q',{who:t.name||t.email})); if(!r) return;
+    }
+    catch(err){ if(typeof closeModal==='function') closeModal(); stDrawerRefuse((err&&err.message)||i18t('st_erase_failed')); return; }
+    if(r.waiting){ toast(i18t('st_erase_waiting'),'warn'); stDrawerClose(); return; }
+    REMOTE.users=(REMOTE.users||[]).filter(x=>x.id!==t.id);
+    const said=whHandedOnSay(r); if(said) toast(said,'warn');
+    toast(stEraseSaid(r),'ok'); stDrawerClose(); renderTeam();
+  });
 }
-function settingsEraseOther(){
+/* an erase another admin ordered, waiting for a second admin (D7): its preview made again, that exact one confirmed */
+async function stEraseWaitingGo(w){
+  let p=null, r=null;
+  try{ p=await api('people/erase/requests/'+encodeURIComponent(w.id)+'/preview','POST',{}); }
+  catch(e){ toast((e&&e.message)||i18t('st_erase_failed'),'err'); return; }
+  if(!await confirmDialog({ title:i18t('st_erase_w_q',{ who:w.by||'' }), message:stErasePreviewSaid(p), confirmLabel:i18t('st_perase_go'), danger:true })) return;
+  try{ r=await api('people/erase/requests/'+encodeURIComponent(w.id)+'/confirm','POST',{ confirm:p.confirm }); }
+  catch(e){ toast((e&&e.message)||i18t('st_erase_failed'),'err'); return; }
+  try{ REMOTE.users=await api('users'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stEraseWaitingGo', _); }
+  toast(stEraseSaid(r),'ok'); try{ renderTeam(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stEraseWaitingGo (2)', _); }
+}
+async function settingsEraseOther(){
+  /* erases other admins ordered, waiting for a second admin, are listed first: the same door confirms them */
+  let waiting=[], former=[];
+  try{ waiting=((await api('people/erase/requests'))||{}).requests||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:settingsEraseOther', _); }
+  /* a former member is chosen from HaTi's own records (never a typed name): their address may be kept nowhere */
+  try{ former=((await api('people/erase/former'))||{}).former||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:settingsEraseOther (2)', _); }
+  const theirs=waiting.filter(w=>!w.mine);
   const sheet=(err,v)=>({ title:i18t('st_erase_else_t'), sub:i18t('st_erase_else_s'),
-    rows:[{ k:i18t('st_erase_email'), id:'st-er-email', type:'email', value:v.email, max:200, ph:i18t('st_erase_email_ph'), need:true },
+    rows:theirs.map(w=>({ k:i18t('st_erase_w_row'), type:'html', valueHtml:`<button type="button" class="ui-btn" data-st-er-w="${esc(w.id)}">${esc(i18t('st_erase_w_btn',{ who:w.by||'', why:w.reason||'' }))}</button>` })).concat([
+      ...(former.length?[{ k:i18t('st_erase_former_pick'), id:'st-er-former', type:'select', value:v.formerId, opts:[{ v:'', t:i18t('st_erase_former_none') }].concat(former.map(f=>({ v:f.id, t:f.name }))) }]:[]),
+      { k:i18t('st_erase_email'), id:'st-er-email', type:'email', value:v.email, max:200, ph:i18t('st_erase_email_ph'), need:!v.formerId },
       { k:i18t('st_erase_kind'), id:'st-er-kind', type:'select', value:v.kind, opts:[{ v:'contact', t:i18t('st_erase_contact') },{ v:'former', t:i18t('st_erase_former') }] },
-      { k:i18t('st_erase_name'), id:'st-er-name', value:v.name, max:120, ph:i18t('st_erase_name_ph') },
-      { k:i18t('st_erase_phone'), id:'st-er-phone', value:v.phone, max:40, ph:i18t('st_erase_phone_ph') }],
-    err, primary:{ label:i18t('st_perase_go') }, focus:'#st-er-email' });
+      { k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:v.reason, opts:ST_ERASE_REASONS.map(x=>({ v:x, t:i18t('st_erase_r_'+x) })) }]),
+    err, primary:{ label:i18t('st_erase_pv_go') }, focus:'#st-er-email' });
   const open=(err,v)=>{
     const form=lgpOpen(sheet(err,v)); if(!form) return;
+    form.querySelectorAll('[data-st-er-w]').forEach(b=>b.addEventListener('click',ev=>{
+      ev.preventDefault(); const w=theirs.find(x=>x.id===b.getAttribute('data-st-er-w')); if(!w) return;
+      if(typeof closeModal==='function') closeModal(); stEraseWaitingGo(w).catch(err=>globalThis.hatiQuiet?.('views/settings:eraseWaiting', err));
+    }));
     form.addEventListener('submit',async e=>{
       e.preventDefault();
       const val=id=>String((form.querySelector(id)||{}).value||'').trim();
-      const w={ email:val('#st-er-email'), kind:val('#st-er-kind')||'contact', name:val('#st-er-name'), phone:val('#st-er-phone') };
-      if(!w.email){ open(i18t('st_erase_need_email'),w); return; }
-      let r=null;
-      try{ r=await api('people/erase','POST',{ email:w.email, kind:w.kind, ...(w.name?{ name:w.name }:{}), ...(w.phone?{ phone:w.phone }:{}) }); }
+      const w={ email:val('#st-er-email'), kind:val('#st-er-kind')||'contact', reason:val('#st-er-reason')||'request', formerId:val('#st-er-former') };
+      if(!w.email&&!w.formerId){ open(i18t('st_erase_need_email'),w); return; }
+      let p=null, r=null;
+      try{ p=await api('people/erase/preview','POST',w.formerId?{ formerId:w.formerId, reason:w.reason }:{ email:w.email, kind:w.kind, reason:w.reason }); }
       catch(err2){ open((err2&&err2.message)||i18t('st_erase_failed'),w); return; }
       if(typeof closeModal==='function') closeModal();
+      try{ r=await stEraseConfirm(p,i18t('st_erase_else_t')); if(!r) return; }
+      catch(err3){ toast((err3&&err3.message)||i18t('st_erase_failed'),'err'); return; }
+      if(r.waiting){ toast(i18t('st_erase_waiting'),'warn'); return; }
       toast(stEraseSaid(r),r&&r.found?'ok':'warn');
     });
   };
-  open('',{ email:'', kind:'contact', name:'', phone:'' });
+  open('',{ email:'', kind:'contact', reason:'request', formerId:'' });
 }
 /* ---- HAND OVER THEIR WORK (owner, 1 Dec 2026: "Build the Legora + Stripe way" — the drawing "Two gaps, drawn", gap 2)
    The person's sheet's third act, beside Reset password and Remove (admins, a colleague, never oneself, the server only).
@@ -11618,7 +11678,7 @@ async function loadSessions(){
    the else branch and nobody catches it — the lesson rlPaperFootHtml taught
    this codebase for a year. openMyAccount and openSettingsAt are the two doors
    the shell calls; SET_PANELS and the readers beside it are what the tests read. */
-Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
+Object.assign(window,{settingsHandoverOpen,settingsErasePerson,settingsEraseOther,stEraseSaid,stErasePreviewSaid,stEraseConfirm,stEraseWaitingGo,ST_ERASE_REASONS,whRun,whFirstAsk,whHandedOnSay,whMakeViewer,WH_TABS,whTabOf,acRead,acRun,acFixGo,AC_LEVELS,stLsOn,stLsHeadHtml,stLsPanelPaint,stLsRepaint,ST_LS_PAGES,stNeedGo,stNeedDoorEl,stClashes,stArDue,stArLabel,stArCount,renderTeam,settingsPlace,settingsPlacePut,stAgentsPaint,ST_AGENT_KEYS,AG_MONEY_NOTE_KEYS,stRepaintPanel,renderMyAccountPage,briefCadenceOf,BRIEF_EVERY_VALUES,renderPrecedentPanel,precedentAdopt,stdOpenPreferred,renderStandardsDraft,stdOpenClauseId,stdSetOpenClause,stdStanceChipHtml,stdFallbackChipHtml,renderAllowancePanel,renderRateTable,renderClauseLibrary,openClauseEditor,
   renderPlaybookView,openPlaybookEditor,stdPositionOpen,pbRemoveType,pbResetPlaybook,stdRemoveClause,stdDraftSetOpen,
   renderApprovalRules,openApprovalRuleEditor,renderReviewGatePanel,renderDeskRulePanel,condLabel,loadSessions,
   stRulesRows,stPaintRules,stPaintSignFolders,

@@ -36,7 +36,12 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
   const db = fn => { const d = new sqlite.DatabaseSync(file()); try { d.exec('PRAGMA busy_timeout = 5000'); return fn(d); } finally { d.close(); } };
   const rec = id => db(d => { const r = d.prepare('SELECT json FROM contracts WHERE id=?').get(id); return r ? JSON.parse(r.json) : null; });
   const hist = id => db(d => d.prepare('SELECT * FROM contract_history WHERE contract_id=? ORDER BY id').all(id));
-  const erase = (client, body) => client.raw('/api/people/erase', { method: 'POST', body });
+  /* since the fix (8 Dec 2026) an erase is previewed first, with a reason, and that exact preview confirmed */
+  const erase = (client, body) => client.raw('/api/people/erase/preview', { method: 'POST', body: { reason: 'request', ...body } });
+  const eraseAll = async (client, body) => {
+    const p = await erase(client, body); if (p.status !== 200) return p;
+    return client.raw('/api/people/erase', { method: 'POST', body: { previewId: p.json.previewId, confirm: p.json.confirm } });
+  };
   const save = async (client, id, edit) => {
     const full = await client.json('/api/contracts/' + id); const v = full._v; delete full._v;
     edit(full);
@@ -126,39 +131,34 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
     assert.equal(db(d => d.prepare('SELECT at FROM history_redactions WHERE id=?').get(lid).at), '2000-01-01T00:00:00Z', 'the log line was rewritten');
   });
 
-  test('GAP (R8-D3, 2.2 broad match): an admin erases a COMPANY\'s name by typing it as the person\'s name; a signed contract\'s history loses its counterparty', async () => {
-    const before = hist('MK-N2').length;
+  test('FIXED (was GAP R8-D3, 2.2 broad match): a COMPANY\'s name typed as the person\'s name is refused; the draft and the signed contract\'s history keep their counterparty', async () => {
+    const h0 = hist('MK-N2').map(r => r.changes);
     const r = await erase(W.admin, { email: 'ghost-n@nowhere.example', kind: 'contact', name: 'Nyeri Millers' });
-    assert.equal(r.status, 200, r.text);
-    assert.equal(r.json.found, true, 'an address nobody holds, yet "found" — matched by the typed name alone');
-    /* the draft's counterparty — a fact of the deal, not a person — is replaced */
-    assert.equal(rec('MK-N1').counterparty, 'An outside contact', 'the draft now says it is with "An outside contact"');
-    /* the signed record keeps it (frozen) … */
+    assert.equal(r.status, 400, 'a typed name is free text, never a target: ' + r.text);
+    const o = await W.admin.raw('/api/people/erase', { method: 'POST', body: { email: 'ghost-n@nowhere.example', kind: 'contact', name: 'Nyeri Millers' } });
+    assert.equal(o.status, 400, 'nor through the old one-step door');
+    assert.equal(rec('MK-N1').counterparty, 'Nyeri Millers', 'the draft still says who it is with');
     assert.equal(rec('MK-N2').counterparty, 'Nyeri Millers');
-    /* … but its history rows no longer say who the agreement was with */
-    const created = JSON.parse(hist('MK-N2')[0].changes).record.after;
-    assert.equal(created.counterparty, 'An outside contact', 'the evidence of who it was signed with was rewritten');
-    assert.ok(hist('MK-N2').length >= before);
+    assert.deepEqual(hist('MK-N2').slice(0, h0.length).map(r => r.changes), h0, 'the signed contract\'s history is unchanged');
+    assert.equal(JSON.parse(hist('MK-N2')[0].changes).record.after.counterparty, 'Nyeri Millers');
   });
 
-  test('GAP (R8-D4, 2.2 substring): erasing jo@mail.example also mangles mojo@mail.example, another person', async () => {
-    const r = await erase(W.admin, { email: 'jo@mail.example', kind: 'contact' });
+  test('FIXED (was GAP R8-D4, 2.2 substring): erasing jo@mail.example leaves mojo@mail.example, another person, whole', async () => {
+    const r = await eraseAll(W.admin, { email: 'jo@mail.example', kind: 'contact' });
     assert.equal(r.status, 200, r.text);
-    const mojo = rec('MK-E1').participants.find(p => p.id === 'pt-mojo');
-    assert.notEqual(mojo.email, 'mojo@mail.example', 'the other person\'s address was changed');
-    assert.match(mojo.email, /^moerased-[0-9a-f]+@erased\.invalid$/);
+    const by = id => rec('MK-E1').participants.find(p => p.id === id);
+    assert.equal(by('pt-mojo').email, 'mojo@mail.example', 'the other person\'s address is whole');
+    assert.equal(by('pt-mojo').name, 'Mojo Wanjiru');
+    assert.equal(by('pt-jo').email, r.json.placeholder.email, 'Jo\'s own address went');
   });
 
-  test('GAP (R8-D5, 2.3 meaning): a "phone" that is a date wipes end dates and duty due dates, on a signed contract\'s duties and history too', async () => {
+  test('FIXED (was GAP R8-D5, 2.3 meaning): a "phone" that is a date is refused; end dates and duty due dates stand, on the signed contract and in its history', async () => {
     const r = await erase(W.admin, { email: 'ghost-p@nowhere.example', kind: 'contact', phone: '2031-03-15' });
-    assert.equal(r.status, 200, r.text);
-    assert.equal(rec('MK-P1').expiry, '', 'the draft lost its end date');
-    assert.equal(rec('MK-P1').obligations[0].due, '', 'and its duty its due date');
+    assert.equal(r.status, 400, 'a typed phone is free text, never a target: ' + r.text);
+    assert.equal(rec('MK-P1').expiry, '2031-03-15'); assert.equal(rec('MK-P1').obligations[0].due, '2031-03-15');
     const signed = rec('MK-P2');
-    assert.equal(signed.expiry, '2031-03-15', 'the signed record\'s end date is frozen, so it stays');
-    assert.equal(signed.obligations[0].due, '', 'but the signed contract\'s payment duty lost its due date');
-    const created = JSON.parse(hist('MK-P2')[0].changes).record.after;
-    assert.equal(created.expiry, '', 'and its history now says it was created with no end date');
+    assert.equal(signed.expiry, '2031-03-15'); assert.equal(signed.obligations[0].due, '2031-03-15', 'the payment duty keeps its due date');
+    assert.equal(JSON.parse(hist('MK-P2')[0].changes).record.after.expiry, '2031-03-15', 'the history still says it was made with its end date');
   });
 
   test('HOLDS (2.3 seal): the seal still verifies after these erasures; the seal formula here is the server\'s own', async () => {
@@ -169,34 +169,49 @@ describe('Rule 8 deep audit — history, the erase permit, signed contracts, the
     }
   });
 
-  test('GAP (R8-D6, 2.4): an erasure\'s record says who and when, never what was taken (good) — but no reason and no category', async () => {
-    const r = await erase(W.admin, { email: 'pia-d6@outside.example', kind: 'contact', name: 'Pia Desta' });
-    assert.equal(r.status, 200);
+  test('FIXED (was GAP R8-D6, 2.4): an erasure\'s record says who, when, the reason and the kinds — never what was taken — and cannot be changed', async () => {
+    await H.plantRecord(h, { ...H.fixtureContract('MK-D6', 'Desta Draft', 'D6 Co', H.FOLDER_A, 1, 'Under Review'),
+      participants: [{ id: 'pt-pd', name: 'Pia Desta', email: 'pia-d6@outside.example', phone: '+46 70 444 55 66', role: 'cpmain' }] });
+    const r = await eraseAll(W.admin, { email: 'pia-d6@outside.example', kind: 'contact', reason: 'legal' });
+    assert.equal(r.status, 200, r.text);
     db(d => {
+      const e = d.prepare('SELECT * FROM erase_records WHERE id=?').get(r.json.eraseId);
+      assert.equal(e.by_id, adminId); assert.ok(e.at);
+      assert.equal(e.reason, 'legal', 'the reason is kept');
+      assert.deepEqual(JSON.parse(e.categories), ['email', 'name', 'phone'], 'and the kinds of detail');
+      assert.ok(!/pia|desta|444/i.test(JSON.stringify(e)), 'the erased text is not kept');
+      assert.throws(() => d.prepare("UPDATE erase_records SET reason='other'").run(), /add-only/);
+      assert.throws(() => d.prepare('DELETE FROM erase_records').run(), /add-only/);
       const cols = d.prepare('PRAGMA table_info(history_redactions)').all().map(c => c.name);
-      assert.deepEqual(cols.sort(), ['actor', 'at', 'contract_id', 'history_id', 'id', 'reason'].sort(), 'no category or field column');
-      const reasons = new Set(d.prepare('SELECT reason FROM history_redactions').all().map(x => x.reason));
-      assert.deepEqual([...reasons], ['erase'], 'the only "why" is the word erase');
+      assert.ok(cols.includes('erase_id'), 'each history rewrite names its erase record');
       const act = d.prepare("SELECT * FROM account_acts WHERE kind='erased' ORDER BY id DESC").get();
-      assert.ok(act.by_name && act.at, 'who and when are on the company trail');
-      assert.ok(!/pia|desta/i.test(JSON.stringify(act)), 'the erased text is not kept');
-      assert.ok(!/reason|request|consent|ticket/i.test(Object.keys(act).join(',')), 'no reason column on the trail row');
+      assert.match(act.detail, /legal duty/, 'the company trail says why');
+      assert.ok(!/pia|desta/i.test(JSON.stringify(act)));
     });
   });
 
-  test('GAP (R8-D7, 2.6): an admin renames themself, then erases their OLD name — their own trail lines no longer name them', async () => {
+  test('FIXED (was GAP R8-D7, 2.6): an admin who renamed themself cannot erase their OLD name; an erase of someone who acted waits for a different admin', async () => {
+    const trail0 = JSON.stringify(rec('MK-A2').audit);
     const r0 = await W.admin.raw('/api/users/' + adminId, { method: 'PATCH', body: { name: 'Amina Renamed' } });
     assert.equal(r0.status, 200, r0.text);
     const r = await erase(W.admin, { email: 'ghost-a@nowhere.example', kind: 'contact', name: 'Amina Otieno' });
-    assert.equal(r.status, 200, r.text);
-    assert.equal(r.json.nameShared, false, 'the old name is no longer a member\'s, so nothing protects it');
-    const trail = rec('MK-A2').audit.map(a => a.user);
-    assert.ok(!trail.includes('Amina Otieno'), 'the visible trail no longer names her');
+    assert.equal(r.status, 400, 'a typed name is never a target');
+    assert.equal((await erase(W.admin, { userId: adminId })).status, 400, 'nor is the admin themself');
+    assert.equal(JSON.stringify(rec('MK-A2').audit), trail0, 'the visible trail is unchanged');
     const mine = db(d => d.prepare('SELECT actor FROM contract_history WHERE actor IS NOT NULL').all()).map(x => JSON.parse(x.actor)).filter(a => a.id === adminId);
-    assert.ok(mine.length > 0);
-    assert.ok(mine.every(a => a.name !== 'Amina Otieno'), 'the history table\'s actor names were rewritten too');
-    assert.ok(mine.every(a => a.id === adminId), 'only the person id still ties the acts to her (partial trace)');
+    assert.ok(mine.some(a => a.name === 'Amina Otieno'), 'the history table\'s actor names stand');
     await W.admin.raw('/api/users/' + adminId, { method: 'PATCH', body: { name: 'Amina Otieno' } });
+    /* the erase of a member who acted (the Editor, by their sheet) waits for a second admin: here there is none but Amina */
+    const ed = db(d => d.prepare("SELECT id FROM users WHERE name='Unrestricted Legal'").get().id);
+    const acted = await save(W.unrestricted, 'MK-N1', c => { c.lastAction = 'edited by the Editor'; });
+    assert.equal(acted.status, 200, acted.text);
+    const p = await erase(W.admin, { userId: ed });
+    assert.equal(p.status, 200, p.text);
+    if (p.json.needsSecondAdmin) {
+      const w = await W.admin.raw('/api/people/erase', { method: 'POST', body: { previewId: p.json.previewId, confirm: p.json.confirm } });
+      assert.equal(w.status, 202, 'it waits');
+      assert.ok(db(d => d.prepare('SELECT 1 FROM users WHERE id=?').get(ed)), 'nothing done while it waits');
+    } else assert.fail('an Editor who saved contracts acted in the history: ' + JSON.stringify(p.json));
   });
 
   /* ================= STEP 3 — THE HISTORY TABLE ================= */

@@ -134,3 +134,221 @@ describe('D10 — a signed contract is never deleted as a sample, nor by any oth
     assert.deepEqual(rec('MK-D10-IMP').metadata, was.metadata, 'its frozen details stand');
   });
 });
+
+/* D3 · D4 · D5 · D6 · D7 — THE ERASE: only a stored person, whole values, never the deal, previewed and confirmed exactly,
+   written down add-only with a reason, and a second admin for anyone who acted in the history. */
+describe('D3–D7 — the erase takes only the stored person, whole, previewed, recorded, and a second admin for an actor', () => {
+  let X, adminId;
+  const preview = (c, body) => c.raw('/api/people/erase/preview', { method: 'POST', body: { reason: 'request', ...body } });
+  const run = (c, p) => c.raw('/api/people/erase', { method: 'POST', body: { previewId: p.previewId, confirm: p.confirm } });
+  const histOf = id => X.db(d => d.prepare('SELECT * FROM contract_history WHERE contract_id=? ORDER BY id').all(id));
+  const snapshot = () => X.db(d => ({ c: d.prepare('SELECT id, json, version FROM contracts ORDER BY id').all(),
+    h: d.prepare('SELECT id, changes, actor FROM contract_history ORDER BY id').all(), u: d.prepare('SELECT id FROM users ORDER BY id').all(),
+    e: d.prepare('SELECT COUNT(*) n FROM erase_records').get().n, a: d.prepare('SELECT COUNT(*) n FROM account_acts').get().n }));
+  before(async () => {
+    X = await world();
+    adminId = (await X.W.admin.json('/api/bootstrap')).me.id;
+    const signed = (id, cp, extra) => ({ ...signedOf(id), counterparty: cp, execution: { at: '2026-11-01T10:00:00.000Z', firstParty: 'Highland Corporate Ltd', textHash: 'a'.repeat(64) }, ...extra });
+    /* a sole trader trading under her own name: the party's name is hers */
+    await H.plantRecord(X.h, { ...H.fixtureContract('MK-ST1', 'Catering', 'Wanjiku Mwangi', H.FOLDER_A, 400000, 'Under Review'),
+      participants: [{ id: 'pt-wm', name: 'Wanjiku Mwangi', email: 'wanjiku@trader.example', phone: '+254 712 345 678', role: 'cpmain' }],
+      comments: [{ id: 'cm-wm', user: 'Amina Otieno', text: 'Wanjiku Mwangi asked us to call +254 712 345 678.', at: '2026-11-02T10:00:00.000Z' }] });
+    await H.plantRecord(X.h, signed('MK-ST2', 'Wanjiku Mwangi', { participants: [{ id: 'pt-wm2', name: 'Wanjiku Mwangi', email: 'wanjiku@trader.example', role: 'cpsign' }] }));
+    /* Jo and Mojo: two people, one address inside the other */
+    await H.plantRecord(X.h, { ...H.fixtureContract('MK-JO', 'Mail Draft', 'Mail Co', H.FOLDER_A, 500000, 'Under Review'),
+      participants: [{ id: 'pt-jo', name: 'Jo Kamau', email: 'jo@mail.example', role: 'cpmain' },
+        { id: 'pt-mojo', name: 'Mojo Wanjiru', email: 'mojo@mail.example', role: 'cpsign' }, { id: 'pt-jk', name: 'Jo Kamaunde', email: 'jk@mail.example', role: 'cpsign' }],
+      comments: [{ id: 'cm-jo', user: 'Amina Otieno', text: 'Jo Kamau and Jo Kamaunde both wrote; copy jo@mail.example.org and mojo@mail.example.', at: '2026-11-02T10:00:00.000Z' }] });
+    /* a "phone" that is a date, beside a person's address; the deal's own dates and amounts beside it */
+    await H.plantRecord(X.h, { ...H.fixtureContract('MK-DT1', 'Dates Draft', 'Date Co', H.FOLDER_A, 254700000001, 'Under Review'), expiry: '2031-03-15',
+      participants: [{ id: 'pt-d', name: 'Dora Date', email: 'dora@date.example', phone: '2031-03-15', role: 'cpmain' }],
+      obligations: [{ id: 'ob-d', title: 'Deliver', due: '2031-03-15', whose: 'theirs', owner: 'dora@date.example', amount: 254700000001 }] });
+    await H.plantRecord(X.h, signed('MK-DT2', 'Date Co', { expiry: '2031-03-15', participants: [{ id: 'pt-d2', name: 'Dora Date', email: 'dora@date.example', phone: '20310315', role: 'cpsign' }],
+      obligations: [{ id: 'ob-d2', title: 'Pay', due: '2031-03-15', whose: 'ours' }] }));
+  });
+  after(async () => { await X.h.stop(); });
+
+  test('who must not: every new door refuses the signed-out, a removed admin\'s old session, a Viewer and an Editor; nothing changes', async () => {
+    const { W } = X;
+    const was = snapshot();
+    const doors = [['/api/people/erase/preview', { email: 'jo@mail.example', kind: 'contact', reason: 'request' }], ['/api/people/erase', { previewId: 'x', confirm: 'y' }],
+      ['/api/people/erase/requests/x/preview', {}], ['/api/people/erase/requests/x/confirm', { confirm: 'y' }]];
+    for (const [url, body] of doors) {
+      assert.equal((await W.anon.raw(url, { method: 'POST', body })).status, 401, 'signed out ' + url);
+      assert.equal((await W.gone.raw(url, { method: 'POST', body })).status, 401, 'removed admin ' + url);
+      assert.equal((await W.viewer.raw(url, { method: 'POST', body })).status, 403, 'Viewer ' + url);
+      assert.equal((await W.unrestricted.raw(url, { method: 'POST', body })).status, 403, 'Editor ' + url);
+    }
+    for (const c of [W.anon, W.gone]) assert.equal((await c.raw('/api/people/erase/requests')).status, 401);
+    for (const c of [W.viewer, W.unrestricted]) assert.equal((await c.raw('/api/people/erase/requests')).status, 403);
+    assert.deepEqual(snapshot(), was);
+  });
+
+  test('D3: a typed name or phone is refused (free text is never a target); a reason is asked; the old one-step erase is gone', async () => {
+    const { W } = X;
+    const was = snapshot();
+    assert.equal((await preview(W.admin, { email: 'ghost@nowhere.example', kind: 'contact', name: 'Mail Co' })).status, 400, 'a typed name');
+    assert.equal((await preview(W.admin, { email: 'ghost@nowhere.example', kind: 'contact', phone: '2031-03-15' })).status, 400, 'a typed phone');
+    assert.equal((await W.admin.raw('/api/people/erase', { method: 'POST', body: { email: 'jo@mail.example', kind: 'contact' } })).status, 400, 'no preview, no erase');
+    assert.equal((await W.admin.raw('/api/people/erase/preview', { method: 'POST', body: { email: 'jo@mail.example', kind: 'contact' } })).status, 400, 'no reason');
+    assert.equal((await preview(W.admin, { email: 'jo@mail.example', kind: 'contact', reason: 'because' })).status, 400, 'not one of the reasons');
+    assert.deepEqual(snapshot().c, was.c, 'no record moved');
+  });
+
+  test('D3: a sole trader\'s name is a party\'s — kept on every contract and in history; her email and phone still go, and the preview says so', async () => {
+    const { W, rec } = X;
+    const h0 = histOf('MK-ST2').map(r => r.changes);
+    const p = await preview(W.admin, { email: 'wanjiku@trader.example', kind: 'contact' });
+    assert.equal(p.status, 200, p.text);
+    assert.equal(p.json.partyNamesKept, 1); assert.match(p.json.partyNamesWhy, /parties never change/);
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 200, r.text);
+    const c = rec('MK-ST1');
+    assert.equal(c.counterparty, 'Wanjiku Mwangi', 'the party is the party');
+    assert.equal(c.participants[0].name, 'Wanjiku Mwangi', 'her name, being the party\'s, is kept');
+    assert.equal(c.participants[0].email, r.json.placeholder.email, 'her email goes');
+    assert.ok(!c.participants[0].phone, 'her phone goes');
+    assert.equal(c.comments[0].text, 'Wanjiku Mwangi asked us to call .', 'in words: the phone goes, the party\'s name stays');
+    assert.equal(rec('MK-ST2').counterparty, 'Wanjiku Mwangi');
+    for (const [i, row] of histOf('MK-ST2').entries()) if (h0[i]) {
+      const was = JSON.parse(h0[i]), now = JSON.parse(row.changes);
+      if (was.record && was.record.after) assert.equal(now.record.after.counterparty, was.record.after.counterparty, 'the history still says who it was with');
+    }
+  });
+
+  test('D4: whole values only — jo@ never touches mojo@ nor jo@….org; "Jo Kamau" never touches "Jo Kamaunde"', async () => {
+    const { W, rec } = X;
+    const p = await preview(W.admin, { email: 'jo@mail.example', kind: 'contact' });
+    assert.equal(p.status, 200, p.text);
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 200, r.text);
+    const c = rec('MK-JO');
+    const by = id => c.participants.find(x => x.id === id);
+    assert.deepEqual([by('pt-jo').name, by('pt-jo').email], ['An outside contact', r.json.placeholder.email]);
+    assert.deepEqual([by('pt-mojo').name, by('pt-mojo').email], ['Mojo Wanjiru', 'mojo@mail.example'], 'Mojo is someone else');
+    assert.deepEqual([by('pt-jk').name, by('pt-jk').email], ['Jo Kamaunde', 'jk@mail.example'], 'Jo Kamaunde is someone else');
+    assert.equal(c.comments[0].text, 'An outside contact and Jo Kamaunde both wrote; copy jo@mail.example.org and mojo@mail.example.', 'only the whole name; another address left whole');
+  });
+
+  test('D5: a stored "phone" that is a date is no phone: end dates, due dates and amounts never move, on a signed contract nor in its history', async () => {
+    const { W, rec } = X;
+    const h1 = histOf('MK-DT1').map(r => r.changes), h2 = histOf('MK-DT2').map(r => r.changes);
+    const p = await preview(W.admin, { email: 'dora@date.example', kind: 'contact' });
+    assert.equal(p.status, 200, p.text);
+    assert.ok(!p.json.categories.includes('phone'), 'no phone found: ' + JSON.stringify(p.json.categories));
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 200, r.text);
+    const a = rec('MK-DT1'), b = rec('MK-DT2');
+    assert.equal(a.expiry, '2031-03-15'); assert.equal(a.obligations[0].due, '2031-03-15'); assert.equal(a.obligations[0].amount, 254700000001);
+    assert.equal(a.value, 254700000001);
+    assert.equal(a.participants[0].phone, '2031-03-15', 'a date is not a phone, so not taken as one');
+    assert.equal(a.obligations[0].owner, r.json.placeholder.email, 'her address beside the duty goes; the duty\'s facts stay');
+    assert.equal(b.expiry, '2031-03-15'); assert.equal(b.obligations[0].due, '2031-03-15');
+    const facts = s => { const j = JSON.parse(s); const x = (j.record && j.record.after) || {}; return JSON.stringify([x.expiry, x.value, x.counterparty, (x.obligations || []).map(o => [o.due, o.amount])]); };
+    histOf('MK-DT1').forEach((row, i) => { if (h1[i]) assert.equal(facts(row.changes), facts(h1[i]), 'draft history facts unmoved'); });
+    histOf('MK-DT2').forEach((row, i) => { if (h2[i]) assert.equal(facts(row.changes), facts(h2[i]), 'signed history facts unmoved'); });
+  });
+
+  test('PREVIEW: writes nothing, lists every field it would change, and only that exact preview is confirmed; a changed one is refused', async () => {
+    const { W, h, rec } = X;
+    await H.plantRecord(h, { ...H.fixtureContract('MK-PV1', 'Preview Draft', 'Pv Co', H.FOLDER_A, 1, 'Under Review'),
+      participants: [{ id: 'pt-pv', name: 'Pavel Preview', email: 'pavel@pv.example', phone: '+46 70 555 12 34', role: 'cpmain' }] });
+    const was = snapshot();
+    const p = await preview(W.admin, { email: 'pavel@pv.example', kind: 'contact' });
+    assert.equal(p.status, 200, p.text);
+    const { e, a, ...rest } = snapshot(); const { e: e0, a: a0, ...rest0 } = was;
+    assert.deepEqual(rest, rest0, 'the preview wrote nothing'); assert.equal(e, e0); assert.equal(a, a0);
+    const row = p.json.changes.find(x => x.record === 'contract MK-PV1');
+    assert.ok(row, JSON.stringify(p.json.changes));
+    assert.deepEqual(row.fields.filter(f => f.startsWith('participants.0')).sort(), ['participants.0.email', 'participants.0.name', 'participants.0.phone']);
+    assert.equal(p.json.totals.fields, p.json.changes.reduce((n, x) => n + x.count, 0));
+    assert.deepEqual(p.json.categories, ['email', 'name', 'phone']);
+    assert.equal((await W.admin.raw('/api/people/erase', { method: 'POST', body: { previewId: p.json.previewId, confirm: 'f'.repeat(64) } })).status, 409, 'a wrong fingerprint');
+    assert.equal((await run(W.unrestricted, p.json)).status, 403, 'an Editor cannot run an admin\'s preview');
+    /* the preview goes stale: another record names him now */
+    await H.plantRecord(h, { ...H.fixtureContract('MK-PV2', 'Second', 'Pv Co', H.FOLDER_A, 1, 'Under Review'), counterpartyEmail: 'pavel@pv.example' });
+    const stale = await run(W.admin, p.json);
+    assert.equal(stale.status, 409); assert.equal(stale.json.previewChanged, true);
+    assert.equal(rec('MK-PV1').participants[0].name, 'Pavel Preview', 'a refused run changed nothing');
+    const p2 = await preview(W.admin, { email: 'pavel@pv.example', kind: 'contact' });
+    assert.ok(p2.json.changes.some(x => x.record === 'contract MK-PV2'));
+    assert.equal((await run(W.admin, p2.json)).status, 200);
+    assert.equal(rec('MK-PV2').counterpartyEmail.endsWith('@erased.invalid'), true);
+  });
+
+  test('D6: each erase leaves one add-only record — who, when, the reason, the kinds and counts — never the erased text', async () => {
+    const { W, h, db } = X;
+    await H.plantRecord(h, { ...H.fixtureContract('MK-RC1', 'Record Draft', 'Rc Co', H.FOLDER_A, 1, 'Under Review'),
+      participants: [{ id: 'pt-rc', name: 'Rhea Record', email: 'rhea@rc.example', phone: '+46 70 777 88 99', role: 'cpmain' }] });
+    const p = await preview(W.admin, { email: 'rhea@rc.example', kind: 'contact', reason: 'consent' });
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 200, r.text);
+    db(d => {
+      const e = d.prepare('SELECT * FROM erase_records WHERE id=?').get(r.json.eraseId);
+      assert.ok(e, 'the record');
+      assert.equal(e.by_id, adminId); assert.equal(e.by_name, 'Amina Otieno'); assert.ok(Date.parse(e.at));
+      assert.equal(e.reason, 'consent'); assert.deepEqual(JSON.parse(e.categories), ['email', 'name', 'phone']);
+      assert.ok(JSON.parse(e.counts).fields >= 3);
+      assert.ok(!/rhea|rc\.example|777/i.test(JSON.stringify(e)), 'never the erased text');
+      assert.throws(() => d.prepare("UPDATE erase_records SET reason='other' WHERE id=?").run(e.id), /add-only/);
+      assert.throws(() => d.prepare('DELETE FROM erase_records WHERE id=?').run(e.id), /add-only/);
+      const act = d.prepare("SELECT detail FROM account_acts WHERE kind='erased' ORDER BY id DESC").get();
+      assert.match(act.detail, new RegExp('Erase record ' + e.id)); assert.match(act.detail, /withdrew their consent/);
+      const c = JSON.parse(d.prepare("SELECT json FROM contracts WHERE id='MK-RC1'").get().json);
+      assert.ok(c.erasures.includes(e.id), 'the record lists the erase');
+      assert.equal(c.participants[0].erased, e.id, 'the rewritten entry carries the erase record\'s id');
+      assert.equal(c.audit[c.audit.length - 1].erased, e.id, 'and so does the trail line saying it');
+      const q = d.prepare('SELECT status, target FROM erase_requests WHERE id=?').get(e.id);
+      assert.deepEqual([q.status, q.target], ['done', null], 'the request forgets whom it named');
+    });
+  });
+
+  test('D7: an erase of someone who acted waits for a DIFFERENT admin (one admin: it waits); the orderer and the person cannot confirm; every rewritten line carries the record\'s id', async () => {
+    const { W, h, db, rec, member } = X;
+    /* Fred, a member who acts in the history, then leaves; erased later by his address as a former member */
+    const fred = await member('Fred Former', 'fred@example.co.ke', 'legal');
+    await H.plantRecord(h, { ...H.fixtureContract('MK-FR1', 'Fred Draft', 'Fr Co', H.FOLDER_A, 1, 'Under Review') });
+    const full = await fred.json('/api/contracts/MK-FR1'); const v = full._v; delete full._v;
+    const saved = await fred.raw('/api/contracts/MK-FR1', { method: 'PUT', body: { contract: { ...full, lastAction: 'Fred edited' }, baseVersion: v } });
+    assert.equal(saved.status, 200, saved.text);
+    const fid = db(d => d.prepare("SELECT id FROM users WHERE email='fred@example.co.ke'").get().id);
+    assert.equal((await W.admin.raw('/api/users/' + fid, { method: 'DELETE' })).status, 200);
+    /* his address is kept nowhere beside his old id, so he is chosen from the former members HaTi's records hold */
+    for (const c of [W.anon, W.gone]) assert.equal((await c.raw('/api/people/erase/former')).status, 401);
+    for (const c of [W.viewer, W.unrestricted]) assert.equal((await c.raw('/api/people/erase/former')).status, 403);
+    const former = (await W.admin.json('/api/people/erase/former')).former;
+    const f = former.find(x => x.name === 'Fred Former');
+    assert.ok(f && f.id === fid, JSON.stringify(former));
+    assert.ok(!former.some(x => x.name === 'Amina Otieno'), 'a current member is no former one');
+    assert.equal((await preview(W.admin, { formerId: 'u_nobody_ever' })).status, 404);
+    assert.equal((await preview(W.admin, { formerId: adminId })).status, 404, 'a current member is erased from their sheet');
+    const p = await preview(W.admin, { formerId: fid });
+    assert.equal(p.status, 200, p.text);
+    assert.equal(p.json.needsSecondAdmin, true); assert.equal(p.json.secondAdmins, 0, 'only one admin here');
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 202); assert.equal(r.json.waiting, true);
+    assert.equal((await W.admin.raw(`/api/people/erase/requests/${r.json.eraseId}/confirm`, { method: 'POST', body: { confirm: p.json.confirm } })).status, 403, 'the orderer cannot confirm');
+    assert.ok(histOf('MK-FR1').some(x => /Fred Former/.test(x.actor || '')), 'nothing erased while it waits');
+    assert.ok((await W.admin.json('/api/people/erase/requests')).requests.some(x => x.id === r.json.eraseId && x.mine));
+    /* the admin cannot erase themself either: another admin must order it */
+    assert.equal((await preview(W.admin, { userId: adminId })).status, 400);
+    /* a second admin arrives, sees the preview made again, and confirms that one */
+    const second = await member('Sara Second', 'sara@example.co.ke', 'admin');
+    const p2 = await second.json(`/api/people/erase/requests/${r.json.eraseId}/preview`, { method: 'POST', body: {} });
+    assert.equal(p2.unchanged, true); assert.equal(p2.orderedBy, 'Amina Otieno');
+    assert.equal((await second.raw(`/api/people/erase/requests/${r.json.eraseId}/confirm`, { method: 'POST', body: { confirm: 'f'.repeat(64) } })).status, 409, 'only the preview shown');
+    const done = await second.raw(`/api/people/erase/requests/${r.json.eraseId}/confirm`, { method: 'POST', body: { confirm: p2.confirm } });
+    assert.equal(done.status, 200, done.text);
+    const id = r.json.eraseId;
+    assert.equal(done.json.placeholder.email, `erased-${id}@erased.invalid`, 'the placeholder names the record');
+    const rows = histOf('MK-FR1').filter(x => x.actor && JSON.parse(x.actor).erased === id);
+    assert.ok(rows.length >= 1, 'the rewritten history line carries the record\'s id');
+    assert.ok(rows.every(x => !/Fred Former|fred@/.test(x.actor)), 'and no longer names him');
+    db(d => {
+      assert.ok(d.prepare('SELECT COUNT(*) n FROM history_redactions WHERE erase_id=?').get(id).n >= 1, 'each rewrite logged with the record\'s id');
+      const e = d.prepare('SELECT * FROM erase_records WHERE id=?').get(id);
+      assert.deepEqual([e.by_name, e.confirmed_by_name], ['Amina Otieno', 'Sara Second']);
+    });
+    assert.ok(!JSON.stringify(rec('MK-FR1')).includes('Fred Former'), 'the record names him nowhere');
+  });
+});

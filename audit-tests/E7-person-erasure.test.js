@@ -52,7 +52,17 @@ describe('E7 — a person erased on request, the history kept', () => {
     }
     return hits;
   });
-  const erase = (client, body) => client.raw('/api/people/erase', { method: 'POST', body });
+  /* Rule 8 deep audit (8 Dec 2026): an erase is PREVIEWED, with a reason, and that exact preview confirmed; one whose
+     person acted in the history waits for a different admin (W.admin2), who confirms the preview made again for them.
+     A refusal at the preview is the answer, as the one-step route's refusal was. */
+  const erase = async (client, body) => {
+    const p = await client.raw('/api/people/erase/preview', { method: 'POST', body: { reason: 'request', ...body } });
+    if (p.status !== 200) return p;
+    const r = await client.raw('/api/people/erase', { method: 'POST', body: { previewId: p.json.previewId, confirm: p.json.confirm } });
+    if (r.status !== 202) return r;
+    const p2 = await W.admin2.json(`/api/people/erase/requests/${r.json.eraseId}/preview`, { method: 'POST', body: {} });
+    return W.admin2.raw(`/api/people/erase/requests/${r.json.eraseId}/confirm`, { method: 'POST', body: { confirm: p2.confirm } });
+  };
 
   before(async () => {
     h = await H.startHati();
@@ -94,6 +104,11 @@ describe('E7 — a person erased on request, the history kept', () => {
     const chat = await W.fiona.raw('/api/ai/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'What is MK-A2 about?' }] } });
     assert.equal(chat.status, 200, 'Fiona asked Jambo once');
     await W.fiona.raw('/api/me/items', { method: 'POST', body: { kind: 'note', title: 'my own note', text: 'private' } });
+    /* a second admin, who confirms an erase of someone who acted in the history (Rule 8 D7) */
+    await W.admin.json('/api/users', { method: 'POST', body: { name: 'Second Admin', email: 'second.admin@example.co.ke', role: 'admin', password: 'temporary-pass-1' } });
+    W.admin2 = h.client('admin2');
+    await W.admin2.json('/api/login', { method: 'POST', body: { email: 'second.admin@example.co.ke', password: 'temporary-pass-1' } });
+    await W.admin2.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'second-own-pass-9' } });
     /* a Viewer, for the refusals */
     await W.admin.json('/api/users', { method: 'POST', body: { name: 'Vera Viewer', email: 'vera@example.co.ke', role: 'viewer', password: 'temporary-pass-1' } });
     W.viewer = h.client('vera');
@@ -166,7 +181,7 @@ describe('E7 — a person erased on request, the history kept', () => {
 
   test('a signer of a signed agreement: the signature and what was signed are kept exactly; the rest goes, and it is said', async () => {
     const was = rec('MK-A1');
-    const r = await erase(W.admin, { email: SVEN.email, kind: 'contact', phone: SVEN.phone });
+    const r = await erase(W.admin, { email: SVEN.email, kind: 'contact' });   /* his phone is read off his row (D3) */
     assert.equal(r.status, 200);
     assert.deepEqual(r.json.kept.signed, ['MK-A1'], 'the answer says the signed record kept his signature');
     const c = rec('MK-A1');
@@ -185,7 +200,7 @@ describe('E7 — a person erased on request, the history kept', () => {
 
   test('a contract on legal hold is not touched until the hold is released, and the answer says so', async () => {
     const v0 = ver('MK-H1'), j0 = JSON.stringify(rec('MK-H1'));
-    const r = await erase(W.admin, { email: HANNA.email, kind: 'contact', name: HANNA.name });
+    const r = await erase(W.admin, { email: HANNA.email, kind: 'contact' });   /* her name is read off her row (D3) */
     assert.equal(r.status, 200);
     assert.deepEqual(r.json.kept.held, ['MK-H1'], 'the held contract is named as kept');
     assert.equal(ver('MK-H1'), v0); assert.equal(JSON.stringify(rec('MK-H1')), j0, 'the held record is byte for byte the same');
