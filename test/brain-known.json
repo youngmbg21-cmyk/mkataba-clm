@@ -131,7 +131,6 @@
   "GET /api/contracts/:id/shares",
   "GET /api/contracts/:id/state",
   "GET /api/contracts/changed",
-  "GET /api/export/contracts.csv",
   "GET /api/export/workspace.zip",
   "GET /api/files/:id",
   "GET /api/files/orphans",

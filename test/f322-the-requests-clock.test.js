@@ -221,7 +221,11 @@ describe('f322 (5) the tracker is a page outside the app, and it is a wall', () 
   test('5a a token per request, minted once, from crypto', () => {
     assert.match(SRV, /const track = rid\(24\);/);
     assert.equal((SRV.match(/track_token/g) || []).length >= 4, true);
-    assert.ok(!/UPDATE intake_requests SET[^;]*track_token=/.test(SRV), 'no route hands out a second');
+    /* RE-POINTED 8 Dec 2026 (Rule 2 fix P4): the start-up move that keeps an older server's plain token as its SHA-256
+       writes track_token too — the SAME link's key, never a new link; every other write is still refused */
+    const writes = SRV.match(/UPDATE intake_requests SET[^;]*track_token=[^;]*;/g) || [];
+    assert.ok(writes.every(w => /SET track_token=\?, track_sealed=\? WHERE rowid=\?/.test(w)), 'no route hands out a second');
+    assert.match(SRV, /put\.run\(srvTokenKey\(r\.track_token\), secretSeal\(r\.track_token, TRACK_TOKEN_CTX\), r\.rid\)/, 'the move keeps the same link');
   });
   /* RE-POINTED 2 Dec 2026 (user testing; owner's pick "Sign in first"): the link is no page of its own — it opens the
      request in HaTi, behind sign-in, so a forwarded link shows nothing */
@@ -229,9 +233,11 @@ describe('f322 (5) the tracker is a page outside the app, and it is a wall', () 
     assert.ok(!/app\.(post|patch|put|delete)\(['"]\/track/.test(SRV));
     assert.ok(!/function trackPageHtml/.test(SRV), 'no page anybody holding the address can read');
   });
-  test('5c it reads the request\'s id and nothing else, and sends the reader into HaTi', () => {
-    const rt = SRV.slice(SRV.indexOf("app.get('/track/:token'"), SRV.indexOf("app.get('/track/:token'") + 1200);
-    assert.match(rt, /SELECT id FROM intake_requests WHERE track_token=\?/);
+  /* RE-POINTED 8 Dec 2026 (Rule 2 fix P4): it also reads the request's stage and dates, to say whether the link has run
+     out (90 days after the request is finished), and looks the token up by its SHA-256; it still sends only the id */
+  test('5c it reads the request\'s id (and whether its link has run out), and sends the reader into HaTi', () => {
+    const rt = SRV.slice(SRV.indexOf("app.get('/track/:token'"), SRV.indexOf("app.get('/track/:token'") + 1600);
+    assert.match(rt, /SELECT id, status, decided_at, updated_at, created_at FROM intake_requests WHERE track_token=\?'\)\.get\(srvTokenKey\(tok\)\)/);
     assert.match(rt, /res\.redirect\(302, '\/#request=' \+ encodeURIComponent\(r\.id\)\);/);
   });
   test('5d a bad token is the same answer as a missing one', () => {

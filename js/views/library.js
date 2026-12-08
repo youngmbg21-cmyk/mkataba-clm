@@ -16,13 +16,24 @@
 /* ============================================================ CUSTOM TEMPLATES */
 function customTemplates(){ return (state.settings&&state.settings.customTemplates)||[]; }
 function saveCustomTemplates(list){
-  state.settings=state.settings||{}; state.settings.customTemplates=list;
+  state.settings=state.settings||{};
+  const prev=state.settings.customTemplates;
+  state.settings.customTemplates=list;
   // Templates are managed by Admin AND Legal, but PUT /api/settings is
   // admin-only — a Legal user saving one used to get "Settings save failed"
   // and lose the change. Template writes go through their own endpoint.
+  /* A REFUSED SAVE PUTS THE LIST BACK (Rule 2 fix P2, reviewer's finding): the server may refuse (new paper, a stream
+     move, an out-of-date list); the page then holds the list as it was, so the refusal is not sent again with every
+     later save, and answers true only once the server took it */
   if(typeof API_MODE==='function' && API_MODE()){
     return api('settings/templates','PUT',{customTemplates:list})
-      .catch(e=>toast('Template save failed: '+e.message,'err'));
+      .then(()=>true)
+      .catch(e=>{
+        if(state.settings.customTemplates===list) state.settings.customTemplates=prev;
+        toast('Template save failed: '+e.message,'err');
+        if(state.view==='templates' && typeof renderTemplatesPage==='function') renderTemplatesPage();
+        return false;
+      });
   }
   return saveSettings();
 }
@@ -423,8 +434,14 @@ function saveContractAsTemplate(c){
 
    The paste box is a contenteditable, not a textarea — a textarea can only
    ever hold plain text, which is the exact loss this is meant to prevent. */
-function openCreateTemplateModal(mode){
+function openCreateTemplateModal(mode, how){
   if(!tplCanManage()){ toast(i18t('lb_viewers_no_add'),'err'); return; }
+  /* THE OTHER SIDE'S PAPER STAYS OPEN, OURS IS NEW PAPER (Rule 2 fix P2; owner, 8 Dec 2026: "Their paper stays open"):
+     opened as their paper, what is saved is marked theirs, as the server reads it; opened as ours, the grant is asked
+     first, before any work is done, as the server's list check asks it */
+  const theirs=!!(how&&how.theirs);
+  if(!theirs && typeof newPaperBlock==='function' && newPaperBlock()) return;
+  const mine=extra=>theirs?{ ...(extra||{}), theirs:true }:extra;
   const opts=folderOptionsHtml(null, false);
   let tab=(mode==='upload')?'upload':'paste';
   let pasted=null;          // { html, format, via, plain }
@@ -593,7 +610,7 @@ function openCreateTemplateModal(mode){
         const r=convertDetectedBlanks(html, found.filter(d=>html.includes(d.raw)));
         extra={ ...extra, fields:r.fields, body:r.body };
       }
-      const rec=saveTemplateRecord(name, folder, html, 'paste', extra);
+      const rec=saveTemplateRecord(name, folder, html, 'paste', mine(extra));
       closeModal();
       toast(`Template “${name}” saved — ${text.length.toLocaleString()} characters, formatting kept${extra.fields?`, ${extra.fields.length} blank${extra.fields.length===1?'':'s'} detected`:''}`);
       if(state.view==='templates') renderTemplatesPage();
@@ -646,7 +663,7 @@ function openCreateTemplateModal(mode){
         const r=convertDetectedBlanks(body, found);
         extra={ ...(extra||{}), fields:r.fields, body:r.body };
       }
-      const rec=saveTemplateRecord(name, folder, body, 'upload:'+file.name, extra);
+      const rec=saveTemplateRecord(name, folder, body, 'upload:'+file.name, mine(extra));
       closeModal();
       toast(`Template “${name}” saved — ${text.length.toLocaleString()} characters${isRichBody&&rich.summary&&rich.summary.label?`, structure recovered (${rich.summary.label})`:''}${extra&&extra.fields?`, ${extra.fields.length} blank${extra.fields.length===1?'':'s'} detected`:''}`);
       if(state.view==='templates') renderTemplatesPage();
@@ -664,6 +681,8 @@ const openUploadTemplateModal = () => openCreateTemplateModal('upload');
 /* Import one of the bundled HaTi sample PDFs as a custom template. */
 async function importHatiSample(i, btn){
   if(!tplCanManage()){ toast(i18t('lb_viewers_no_add'),'err'); return; }
+  /* HaTi's sample is filed as one of OUR templates: new paper (Rule 2 fix P2) */
+  if(typeof newPaperBlock==='function' && newPaperBlock()) return;
   const s=HATI_SAMPLES[i]; if(!s) return;
   if(btn){ btn.disabled=true; btn.textContent='Importing…'; }
   try{
@@ -723,6 +742,8 @@ function openBlanksEditor(tid){
   if(!tplCanManage()){ toast(i18t('lb_viewers_no_edit'),'err'); return; }
   const rec=customTemplates().find(x=>x.id===tid);
   if(!rec){ toast(i18t('lib_template_not_found'),'err'); return; }
+  /* a template's blanks are what it says: on OUR paper that is new paper, asked at the door, before any work (Rule 2 fix P2) */
+  if(rec.theirs!==true && typeof newPaperBlock==='function' && newPaperBlock()) return;
   // work on a copy — nothing is written until Save
   let body=templateBody(rec);
   let fields=(rec.fields||[]).map(f=>({ ...f }));
@@ -921,6 +942,7 @@ function openBlanksEditor(tid){
     if(bad){ status(`<span style="color:var(--st-ruby-fg)">${i18t('lib_every_blank_label')}</span>`); return; }
     const badSel=fields.find(f=>f.type==='select'&&!(f.opts||[]).length);
     if(badSel){ status(`<span style="color:var(--st-ruby-fg)">${i18t('lib_choice_no_choices',{label:_tplEsc(badSel.label)})}</span>`); return; }
+    if(rec.theirs!==true && typeof newPaperBlock==='function' && newPaperBlock()) return;   /* the blanks of our template are new paper (Rule 2 fix P2) */
     updateTemplateRecord(tid, { fields, body, chars:bodyText().length });
     closeModal(); toast(`${fields.length} blank${fields.length===1?'':'s'} saved on “${rec.name}”`);
     if(state.view==='templates') renderTemplatesPage();
@@ -981,6 +1003,12 @@ function saveTemplateVersion(tid, patch, note){
   return updateTemplateRecord(tid, next);
 }
 
+/* DID THE EDITOR CHANGE WHAT THE TEMPLATE SAYS? (Rule 2 fix P2): only a change to its words or blanks is new paper; a
+   save with them as they were is a rename or a re-file. `dirty` is set only by the words and the blanks. */
+function tplEditReworded(rec, body, fields, dirty){
+  if(!dirty) return false;
+  return !(body===templateBody(rec) && JSON.stringify(fields||[])===JSON.stringify((rec&&rec.fields)||[]));
+}
 /* ---------- the one screen ---------- */
 function openTemplateEditor(tid){
   if(!tplCanManage()){ toast(i18t('lb_viewers_no_edit'),'err'); return; }
@@ -1040,7 +1068,7 @@ function openTemplateEditor(tid){
     <p id="te-status" class="lgp-small" role="status"></p>
     </div>
     <div class="lgp-ft"><button type="button" class="ui-btn lgp-back" id="te-back" hidden>‹ ${E(i18t('lgp_back'))}</button>
-      <button type="button" id="te-delete" class="lgp-left is-danger">${i18t('lib_delete_template')}</button><span class="lgp-sp"></span>
+      <button type="button" id="te-delete" class="lgp-left is-danger"${(rec.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked())?` disabled aria-disabled="true" title="${E(newPaperBlockLine())}" style="opacity:.5;cursor:not-allowed"`:''}>${i18t('lib_delete_template')}</button><span class="lgp-sp"></span>
       <button type="button" id="te-next" class="ui-btn ui-btn-primary lgp-go">${E(i18t('lgp_next_step'))}</button>
       <button type="button" id="te-save" class="ui-btn ui-btn-primary lgp-go" style="white-space:nowrap" hidden>${icon('check2','w-3.5 h-3.5')} Save as v${vNext}</button>
       <button type="button" data-dlg-cancel id="te-cancel" class="ui-btn">${i18t('act_cancel')}</button>
@@ -1242,6 +1270,22 @@ function openTemplateEditor(tid){
     const badSel=fields.find(f=>f.type==='select'&&!(f.opts||[]).length);
     if(badSel){ teStep(3); st(`<span style="color:var(--st-ruby-fg)">${i18t('lib_choice_no_choices',{label:_tplEsc(badSel.label)})}</span>`); return; }
 
+    /* RENAMING AND RE-FILING ARE NOT NEW PAPER (Rule 2 fix P2): with the words and blanks as they were, only the name and
+       the stream are saved, with no new version, and no grant asked — the server's list check reads it the same way.
+       Changing what one of OUR templates says asks the grant; the other side's paper stays open. */
+    const reworded=tplEditReworded(rec, body, fields, dirty);
+    if(!reworded){
+      /* "saved" only once the server took it: a refusal keeps the editor open, with the server's reason */
+      const list=customTemplates().map(t=>t.id===tid?{ ...t, name:nm, folder:teShut?rec.folder:document.getElementById('te-folder').value }:t);
+      const okSaved=await saveCustomTemplates(list);
+      if(okSaved===false){ st(`<span style="color:var(--st-ruby-fg)">${_tplEsc(i18t('lib_save_refused'))}</span>`); return; }
+      dirty=false; closeModal();
+      toast(`“${nm}” saved`,'ok');
+      if(state.view==='templates') renderTemplatesPage();
+      updateSidebarCounts();
+      return;
+    }
+    if(rec.theirs!==true && typeof newPaperBlock==='function' && newPaperBlock()) return;   /* changing what our template says is new paper (Rule 2 fix P2) */
     const note=document.getElementById('te-note').value.trim();
     const next=saveTemplateVersion(tid, {
       name:nm, folder:teShut?rec.folder:document.getElementById('te-folder').value,
@@ -1281,7 +1325,7 @@ function openTemplateVersions(tid){
           </span>
           ${v.n===current.n?`<span class="badge" style="flex:none;background:var(--st-steel-bg);color:var(--st-steel-fg)">current</span>`
             :`<button data-tv-view="${v.n}" class="ui-btn ui-btn-sm" style="flex:none">${i18t('lib_view')}</button>
-              ${canManage?`<button data-tv-revert="${v.n}" class="ui-btn ui-btn-sm" style="flex:none">${i18t('lib_revert_to_this')}</button>`:''}`}
+              ${canManage?`<button data-tv-revert="${v.n}" class="ui-btn ui-btn-sm" style="flex:none"${(rec.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked())?` disabled aria-disabled="true" title="${_tplEsc(newPaperBlockLine())}"`:''}>${i18t('lib_revert_to_this')}</button>`:''}`}
         </div>`).join('')}
     </div>
     <div style="display:flex;justify-content:flex-end;gap:var(--s-2);margin-top:14px">
@@ -1297,6 +1341,8 @@ function openTemplateVersions(tid){
   }));
   document.querySelectorAll('[data-tv-revert]').forEach(b=>b.addEventListener('click',async()=>{
     const v=all.find(x=>String(x.n)===b.getAttribute('data-tv-revert')); if(!v) return;
+    /* reverting brings older words back: on OUR paper, new paper — asked before the question, never after (Rule 2 fix P2) */
+    if(rec.theirs!==true && typeof newPaperBlock==='function' && newPaperBlock()) return;
     const u=templateUsage(tid);
     /* out of a private stream only by an admin (owner, 30 Nov 2026; New-changes check G6-2): an older version filed in
        another stream brings its wording back, never its stream, for anyone else — the server refuses the move, and the
@@ -1319,6 +1365,9 @@ function openTemplateVersions(tid){
 async function deleteTemplateGuarded(tid){
   if(!tplCanManage()){ toast(i18t('lb_viewers_no_delete'),'err'); return; }
   const t=customTemplates().find(x=>x.id===tid); if(!t) return;
+  /* deleting one of OUR templates is new paper's act (Rule 2 fix P2; owner, 8 Dec 2026: "Delete needs permission");
+     the other side's paper stays open ("Their paper stays open") */
+  if(t.theirs!==true && typeof newPaperBlock==='function' && newPaperBlock()) return;
   const u=templateUsage(tid);
   const vn=templateVersionNo(t);
   const msg = u.count
@@ -1541,7 +1590,7 @@ function openTemplatePreview(tpl){
       ${templateFields(tpl).length?`<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">${templateFields(tpl).map(f=>`<span style="font-size:var(--t-label);border:1px solid var(--color-divider);background:var(--color-bg);border-radius:var(--radius);padding:2px 7px;color:var(--color-neutral-700)"><b style="font-family:var(--font-mono)">${_tplEsc(f.key)}</b> ${_tplEsc(f.label)}${f.maps?` <span style="color:var(--accent-ink-700)">→ ${_tplEsc(tplMapLabel(f.maps))}</span>`:''}</span>`).join('')}</div>`:''}
       <div class="scroll-thin doc-surface" style="border:1px solid var(--color-divider);border-radius:0;background:var(--color-bg);padding:14px var(--s-4);max-height:55vh;overflow-y:auto">${_tplPreviewHtml(tpl)}</div>
       <div style="display:flex;justify-content:flex-end;gap:var(--s-2);margin-top:14px">
-        ${canEdit()?`<button id="tp-blanks" class="ui-btn">${templateFields(tpl).length?'Edit blanks':'Add blanks'}</button>`:''}
+        ${canEdit()?`<button id="tp-blanks" class="ui-btn"${tpl.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked()?` disabled aria-disabled="true" title="${_tplEsc(newPaperBlockLine())}"`:''}>${templateFields(tpl).length?'Edit blanks':'Add blanks'}</button>`:''}
         ${canEdit()?`<button id="tp-use" class="ui-btn ui-btn-primary">${i18t('lib_use_template')}</button>`:''}
         <button id="tp-close" class="ui-btn">${i18t('act_close')}</button>
       </div>
@@ -2113,8 +2162,16 @@ function tplRowMoreMenu(ref){
      WIDTH IS PART OF IT: `DLG_W.s` (400) rather than the 490 measured, because
      a menu as wide as a paragraph reads as a paragraph. */
   const sym=n=>`<svg class="tpl-m-i" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  /* a row of new paper an Editor without the grant may not use is grey, its reason as the title (Rule 2 fix P2) */
+  const ourPaperShut=!!(cp && cp.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked());
   const item=(id,ic,label,sub,n,danger)=>`<button id="${id}" type="button" title="${_tplEsc(sub||'')}"${danger?' style="color:var(--st-ruby-fg)"':''} class="tpl-m-row">
     ${sym(ic)}<b>${label}</b>${n==null?'':`<i>${n}</i>`}</button>`;
+  /* a row the reader may not use: grey, pressing nothing, its title the reason (the row itself drawn as every row is) */
+  const deadRow=html=>{
+    const h=html.replace(/ title="[^"]*"/,` title="${_tplEsc(newPaperBlockLine())}"`).replace(' class="tpl-m-row"',' class="tpl-m-row" disabled aria-disabled="true"');
+    return h.includes(' style="') ? h.replace(' style="',' style="opacity:.5;cursor:not-allowed;') : h.replace(' class="tpl-m-row"',' style="opacity:.5;cursor:not-allowed" class="tpl-m-row"');
+  };
+  const maybeDead=html=>ourPaperShut?deadRow(html):html;
   /* ---- EVERY ROW'S ACT IS NAMED ONCE (19 Sep 2026) ----
      The listeners below used to be the only statement of what a row does, so
      the single-row shortcut further down would have needed a second copy of
@@ -2138,13 +2195,13 @@ function tplRowMoreMenu(ref){
   if(lib) push('tm-vers',item('tm-vers','clock',i18t('lib_m_versions'),i18t('lib_m_versions_sub')));
   if(cp) push('tm-vers-cp',item('tm-vers-cp','clock',i18t('lib_m_versions'),i18t('lib_m_versions_sub'),templateVersions(cp).length+1));
   if(cp) push('tm-edit',item('tm-edit','edit',i18t('lib_m_edit'),i18t('lib_m_edit_sub')));
-  if(cp) push('tm-blanks',item('tm-blanks','file',templateFields(cp).length?i18t('lib_m_blanks'):i18t('lib_m_blanks_add'),i18t('lib_m_blanks_sub'),templateFields(cp).length||null));
+  if(cp) push('tm-blanks',maybeDead(item('tm-blanks','file',templateFields(cp).length?i18t('lib_m_blanks'):i18t('lib_m_blanks_add'),i18t('lib_m_blanks_sub'),templateFields(cp).length||null)));
   if(lib) push('tm-meta',item('tm-meta','edit',i18t('lib_m_rename'),i18t('lib_m_rename_sub')));
   if(cp&&templateFields(cp).length) push('tm-bulk',item('tm-bulk','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(built) push('tm-bulk-b',item('tm-bulk-b','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(lib) push('tm-shelf',item('tm-shelf','import',i18t('lib_m_shelf'),i18t('lib_m_shelf_sub')));
   const sep=`<div class="tpl-m-sep"></div>`;
-  if(cp) push('tm-del',sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1));
+  if(cp) push('tm-del',maybeDead(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1)));
   const only=(rows.length===1)?ACT[ids[0]]:null;
   /* ════ A POP-UP WITH ONE ROW IN IT IS A BUTTON WEARING A COSTUME ════════
      (Young reported it 19 Sep 2026, off a built-in template's menu.) Every
@@ -5367,4 +5424,4 @@ function sdWire(d, mayEdit){
 Object.assign(window,{tplnTone,tplnShort,tplnSecHtml,TPLN_BLANKS_SHOWN,tplnKindOf,tplnKindName,tplnShelfBadge,tplnKindBadge,tplnShelfNow,tplnBlanksOf,tplnBarsHtml,tplnUsedMostHtml,tplCanDraftFrom,tplnBack,tplnPanelFive,tplnOursGo,tplPageRows,sdPlace,sdPlacePut,pbTabGo,paperSegHtml,sdSettledHtml,sdLearnApply,sdLearnProposal,sdLearnChartHtml,sdLearnNewText,sdPanelClauseId,tplPlace,tplPlacePut,pbInsMounted,pbPaintHead,sdData,sdHeads,sdFirm,sdLimitWords,sdLegalLine,sdClausePanelOpts,sdBookPanelOpts,sdDevPanelOpts,sdDevRows,sdDevFilters,SD_DEV_DEF,SD_DEV_CHIPS,SD_WHERE_MAX,sdPaintSection,sdGoTab,sdGoBook,sdGoClause,sdGoDev,sdCheckAgain,sdOpenDraftCompare,
   tplOvFit,HATI_SAMPLES,openBlanksEditor,_tplPreviewHtml,_tplSourceLabel,_richSelection,_richReplaceRange,
   templateVersionNo,templateVersions,templateUsage,templateUsageLabel,saveTemplateVersion,
-  PAPER_TABS,paperTabsHtml,paperTabsWire,openTemplateEditor,openTemplateVersions,deleteTemplateGuarded,tplMakeItOurs,tplBuiltinDraftBody,tplBuiltinKey,openBulkCreateModal,openTemplateFillModal,buildFromCustomTemplate,updateTemplateRecord,createFromCustomTemplate,customTemplates,importHatiSample,openTemplatePreview,openCreateTemplateModal,openUploadTemplateModal,renderPlaybookPage,renderTemplatesPage,tplOverviewData,tplOverviewHtml,tplHealthData,tplHealthHtml,TPL_HEALTH_ROWS,tplPageRefilter,tplRowContracts,tplBookHtml,tplBookShelvesHtml,tplPfHtml,tplPfGroups,tplPfChosen,tplPfPaperHtml,TPL_PF_SHELVES,_tplPf,TPL_PF_DAYS,tplPfShelfOpen,tplPfDocStamp,tplPfTally,tplPfStats,tplPfVersion,tplPfStream,tplPfBookKey,tplPfBlanksHtml,tplPfLabels,tplPfDocLoad,tplPfFacts,tplPfVerbs,tplDraftFrom,tplShortStream,TPL_PF_SIG_RE,tplPfSheetSections,tplPfMarkPlace,tplPfMarksPaint,tplPfReadOf,tplPfTimes,tplPfSaid,tplPfChips,tplPfJamboHtml,tplPfPageSay,tplPfPanelPaint,tplPfHeadFacts,tplPfAfterPaint,paperStandardsCount,paperTabCounts,tplBookRepaint,tplBookWire,tplBookGlanceHtml,TPL_BOOK_SECS,tplOvCardHtml,tplOvPanelsHtml,tplOvRateInk,bucketStreamName,tplPageTab,tplPageSetTab,tplGoList,tplGoBucket,tplOvRoll,TPL_PAGE_TABS,tplRowPile,tplRowWants,TPL_PILES,tplRowMoreMenu,tplPageRowHtml,tplPageFiltered,tplListIns,tplInsPaint,tplPanelOpts,tplPanelActs,tplReadOf,tplColDefs,saveContractAsTemplate,saveCustomTemplates,saveTemplateRecord});
+  PAPER_TABS,paperTabsHtml,paperTabsWire,tplEditReworded,openTemplateEditor,openTemplateVersions,deleteTemplateGuarded,tplMakeItOurs,tplBuiltinDraftBody,tplBuiltinKey,openBulkCreateModal,openTemplateFillModal,buildFromCustomTemplate,updateTemplateRecord,createFromCustomTemplate,customTemplates,importHatiSample,openTemplatePreview,openCreateTemplateModal,openUploadTemplateModal,renderPlaybookPage,renderTemplatesPage,tplOverviewData,tplOverviewHtml,tplHealthData,tplHealthHtml,TPL_HEALTH_ROWS,tplPageRefilter,tplRowContracts,tplBookHtml,tplBookShelvesHtml,tplPfHtml,tplPfGroups,tplPfChosen,tplPfPaperHtml,TPL_PF_SHELVES,_tplPf,TPL_PF_DAYS,tplPfShelfOpen,tplPfDocStamp,tplPfTally,tplPfStats,tplPfVersion,tplPfStream,tplPfBookKey,tplPfBlanksHtml,tplPfLabels,tplPfDocLoad,tplPfFacts,tplPfVerbs,tplDraftFrom,tplShortStream,TPL_PF_SIG_RE,tplPfSheetSections,tplPfMarkPlace,tplPfMarksPaint,tplPfReadOf,tplPfTimes,tplPfSaid,tplPfChips,tplPfJamboHtml,tplPfPageSay,tplPfPanelPaint,tplPfHeadFacts,tplPfAfterPaint,paperStandardsCount,paperTabCounts,tplBookRepaint,tplBookWire,tplBookGlanceHtml,TPL_BOOK_SECS,tplOvCardHtml,tplOvPanelsHtml,tplOvRateInk,bucketStreamName,tplPageTab,tplPageSetTab,tplGoList,tplGoBucket,tplOvRoll,TPL_PAGE_TABS,tplRowPile,tplRowWants,TPL_PILES,tplRowMoreMenu,tplPageRowHtml,tplPageFiltered,tplListIns,tplInsPaint,tplPanelOpts,tplPanelActs,tplReadOf,tplColDefs,saveContractAsTemplate,saveCustomTemplates,saveTemplateRecord});

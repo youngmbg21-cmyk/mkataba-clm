@@ -79,6 +79,9 @@ describe('F2 — a no-values user receives no monetary amounts', () => {
      every list already refuses ("a list column loses it without money rights, no gap left"), so the money columns
      (Value, Currency) are simply not there for them. */
   test('CSV export carries no money columns for a reader without money rights', async () => {
+    /* the whole-list file asks "take a copy" since the owner's ruling (8 Dec 2026, audit-tests/rule2-owner-rulings.test.js): the
+       grant is given first, so this still checks what it was written for — the stream walls and the money columns */
+    await W.admin.json('/api/users/' + W.users.novalues.id, { method: 'PATCH', body: { takeCopy: true } });
     const r = await W.novalues.raw('/api/export/contracts.csv');
     assert.equal(r.status, 200);
     assert.deepEqual(leaks(r.text), [], 'an amount appeared in the CSV');
@@ -200,6 +203,9 @@ describe('F2 — folder scope and value masking compose', () => {
     assert.equal(r.json.total, 2);
     assert.deepEqual(leaks(r.text), []);
     assert.ok(!r.text.includes('Naivas'));
+    /* the whole-list file asks "take a copy" since the owner's ruling (8 Dec 2026, audit-tests/rule2-owner-rulings.test.js): the
+       grant is given first, so this still checks what it was written for — the stream walls and the money columns */
+    await W.admin.json('/api/users/' + W.users.restricted.id, { method: 'PATCH', body: { takeCopy: true } });
     const csv = await W.restricted.raw('/api/export/contracts.csv');
     assert.equal(csv.text.trim().split('\n').length, 3);
     assert.deepEqual(leaks(csv.text), []);

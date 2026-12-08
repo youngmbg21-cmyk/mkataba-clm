@@ -2388,6 +2388,22 @@ const csvMoneyHead = () => canViewValues() ? ['Value', 'Currency'] : [];
 const csvMoneyCells = c => { if (!canViewValues()) return []; const v = (typeof effectiveValueView === 'function') ? (effectiveValueView(c) || c) : c; return [csvValueCell(v), csvValueCell(v) === '' ? '' : ((typeof contractCurrency === 'function') ? contractCurrency(v) : jxCurrency())]; };
 const csvEndCell = c => { let e = null; try { e = (typeof effectiveExpiry === 'function') ? effectiveExpiry(c) : null; } catch (_) { globalThis.hatiQuiet?.('core:csvEndCell', _); e = null; }
   return String(e || c.expiry || '').slice(0, 10); };
+/* EVERY CONTRACT SPREADSHEET ASKS "TAKE A COPY" (owner's ruling, 8 Dec 2026): the whole list, a picked set, the Explorer's
+   list, Discover's results, Reports and a chart's numbers are all a copy of the company's data, so each asks the one grant
+   the one-file copy asks (mayTakeCopy; server mayTakeCopyRow). copyTakeWhy is the reason a greyed button shows;
+   copyTakeDead its attributes; copyTakeAsk the door every download walks through — refused here with the reason, then
+   asked of the server (POST /api/export/check), which is the wall. A clipboard copy asks only here (copyTakeMay): the
+   browser forgets the press while it waits for the server, and the copy would then fail. */
+/* nobody signed in on a browser with no server keeps the old reading (as mayActOn): there is nobody to ask */
+const copyTakeMay = () => (!(typeof API_MODE === 'function' && API_MODE()) && !currentUser()) ? true : mayTakeCopy();
+const copyTakeWhy = () => copyTakeMay() ? '' : i18t('st_copy_ask_sub');
+const copyTakeDead = () => { const w = copyTakeWhy(); return w ? ` disabled aria-disabled="true" title="${String(w).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"` : ''; };
+async function copyTakeAsk(kind) {
+  if (!copyTakeMay()) { if (typeof toast === 'function') toast(i18t('st_copy_ask_sub'), 'warn'); return false; }
+  if (!(typeof API_MODE === 'function' && API_MODE())) return true;
+  try { await api('export/check', 'POST', { kind: String(kind || 'list') }); return true; }
+  catch (e) { if (typeof toast === 'function') toast((e && e.message) || i18t('st_copy_ask_sub'), 'warn'); return false; }
+}
 /* WHEN YOU'RE AWAY (piece 9) — the browser's reading of the server's
    awayCovers, from what the bootstrap carried for the person signed in
    (state.away: their own rule and whom they answer for). A stand-in answers
@@ -2419,7 +2435,7 @@ function awayByLabel(by, forWho){
   const n=String(by||'');
   return forWho&&forWho.name ? i18t('aw_by_for',{by:n,who:forWho.name}) : n;
 }
-Object.assign(window,{csvMoneyHead,csvMoneyCells,csvEndCell,orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,tplStreamMoveShut,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
+Object.assign(window,{copyTakeMay,copyTakeWhy,copyTakeDead,copyTakeAsk,csvMoneyHead,csvMoneyCells,csvEndCell,orgDirectory,directoryLookup,userFolderAccess,canAccessFolder,folderSeerCount,folderAccessAllows,privateStreamsMap,privateStreamIds,streamIsPrivate,tplStreamMoveShut,jamboOnPress,streamNames,canViewValues,csvValueCell,signerTitle,signatureCapacity,awayCovers,awayForOf,awayByLabel,codeNameStop});
 
 const newSalt = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const hashPassword = (pw,salt) => sha256(`${salt}::${pw}`);

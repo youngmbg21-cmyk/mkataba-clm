@@ -731,9 +731,11 @@ function xlBook(head, rows, sheetName){
     ['xl/worksheets/sheet1.xml', sheet],
   ]);
 }
-function askColXlsx(askIds, only, title){
+async function askColXlsx(askIds, only, title){
   const { head, rows } = askColTableOf(askIds, only);
   if (!rows.length){ if (typeof toast === 'function') toast(_acT('ac_xlsx_none'), 'warn'); return false; }
+  /* every contract spreadsheet asks "take a copy" (owner's ruling, 8 Dec 2026): the reason here, the server's yes */
+  if (typeof copyTakeAsk === 'function' && !(await copyTakeAsk('discover'))) return false;
   const day = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10);
   const base = String(title || 'Discover').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Discover';
   try {
@@ -760,6 +762,9 @@ function askColTableOf(askIds, only){
   return { head, rows };
 }
 async function askColCopyMany(askIds, only){
+  /* the same copy on the clipboard asks the same grant — here only: the clipboard forgets the press while the server
+     answers, so the server's wall is the spreadsheet door's (copyTakeAsk) */
+  if (typeof copyTakeMay === 'function' && !copyTakeMay()){ if (typeof toast === 'function') toast(copyTakeWhy(), 'warn'); return; }
   const { head, rows } = askColTableOf(askIds, only);
   const tsv = [head].concat(rows).map(r => r.map(x => String(x).replace(/[\t\n]+/g, ' ')).join('\t')).join('\n');
   const html = '<table>' + [head].concat(rows).map((r, i) => '<tr>' + r.map(x => `<${i ? 'td' : 'th'}>${_acE(x)}</${i ? 'td' : 'th'}>`).join('') + '</tr>').join('') + '</table>';

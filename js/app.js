@@ -442,7 +442,8 @@ const PAGE_ACTIONS = {
    ("Old contracts from … · started … by you · 24 files") and Choose files… */
 const PAGE_HEAD_PAINT = { intake:'ikPaintHead', advice:'adviceHeadPaint', playbook:'ldPaintHead', agents:'agPaintHead', approvals:'apPaintHead', obligations:'obwPaintHead', migration:'migPaintHead' };
 function pageActionHtml(kind){
-  if(kind==='export') return `<button data-page-export class="ui-btn" title="${i18t('ap_export_working_set')}">`+
+  /* "take a copy" (owner's ruling, 8 Dec 2026): without it, grey with the reason in place of the tip */
+  if(kind==='export') return `<button data-page-export class="ui-btn"${copyTakeMay()?` title="${i18t('ap_export_working_set')}"`:copyTakeDead()}>`+
     `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:5px;vertical-align:-2px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>${i18t('ap_export')}</button>`;
   /* ---- ONE ACT, ONE BUTTON (owner-asked 26 Aug 2026: "the new contract should
      look like the draft new agreement in the home page. Same feature same
@@ -2036,10 +2037,10 @@ function openNewMenu(anchor){
 window.openNewMenu=openNewMenu;
 
 /* ============================================================ EXPORT (command bar) */
-function exportWorkingSetCsv(){
-  const R=(window.regState?regState():null);
+async function exportWorkingSetCsv(){
   const rows=(window.regFiltered?regFiltered():state.contracts.slice());
   if(!rows.length){ toast(i18t('ap_nothing_to_export'),'err'); return; }
+  if(!(await copyTakeAsk('list'))) return;   /* "take a copy", asked of the server (owner's ruling, 8 Dec 2026) */
   const esc=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
   const head=['ID','Name','Counterparty','Stream',...csvMoneyHead(),'Status','Last action','Expiry'];
   const body=rows.map(c=>[(window.contractRef?contractRef(c):c.id),c.name,c.counterparty||'',FOLDERS[c.folder]?.name||'',...csvMoneyCells(c),statusLabel(c.status),c.lastAction||'',csvEndCell(c)].map(esc).join(','));
@@ -4925,7 +4926,7 @@ function wireShell(){
   const nm=document.getElementById('new-menu');
   document.addEventListener('click',e=>{
     const exp=e.target.closest?.('[data-page-export]');
-    if(exp){ exportWorkingSetCsv(); return; }
+    if(exp){ Promise.resolve(exportWorkingSetCsv()).catch(err => globalThis.hatiQuiet?.('app:exportWorkingSetCsv', err)); return; }
     const up=e.target.closest?.('[data-page-upload]');
     if(up){ if(typeof pdDropDoor==='function' && pdDropDoor()) return; if(window.openUploadModal) openUploadModal(); return; }
     const nb=e.target.closest?.('[data-page-new]');

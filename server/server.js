@@ -1374,6 +1374,28 @@ db.exec(`CREATE TABLE IF NOT EXISTS intake_files (
   data BLOB, created_at TEXT)`);
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_files_req ON intake_files(request_id)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_intake_track ON intake_requests(track_token)');
+/* A TRACKING LINK IS KEPT ONLY AS ITS SHA-256 (Rule 2 fix P4, 8 Dec 2026), like a share link (E8): track_token holds
+   srvTokenKey of the secret, so a copy of the database holds no working link; the asker's page is shown its link again
+   from track_sealed, the secret sealed with the server's key. A link an older server wrote in plain is moved on start —
+   the same link keeps working. A link runs out TRACK_LINK_DAYS after its request is finished (trackLinkLapsed). */
+addColumnIfMissing('intake_requests', 'track_sealed', 'TEXT');
+const TRACK_TOKEN_CTX = 'intake-track';
+const TRACK_LINK_DAYS = 90;
+/* a request or advice request finished `at` (an ISO time) has a tracking link that has run out once TRACK_LINK_DAYS pass;
+   an open one never runs out; a finished one with no time read is kept (nothing guessed) */
+function trackLinkLapsed(finished, at) {
+  if (!finished) return false;
+  const t = Date.parse(at || '');
+  return Number.isFinite(t) && Date.now() - t > TRACK_LINK_DAYS * 864e5;
+}
+{ const plain = db.prepare("SELECT rowid AS rid, track_token FROM intake_requests WHERE track_token IS NOT NULL AND track_token NOT LIKE 'sha256:%'").all();
+  if (plain.length) {
+    const put = db.prepare('UPDATE intake_requests SET track_token=?, track_sealed=? WHERE rowid=?');
+    db.exec('BEGIN');
+    try { for (const r of plain) put.run(srvTokenKey(r.track_token), secretSeal(r.track_token, TRACK_TOKEN_CTX), r.rid); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:track-keys', _); }
+  } }
 /* THE START-UP PASS THAT SEALS WHAT AN OLDER HaTi KEPT IN PLAIN (E11 + E2, security round 2), and moves what an older
    key sealed onto the current one. Every place a secret or a file is stored, one row at a time, each in its own
    write; a value that is sealed but does not open stays as it is (refused where it is read, said here), never
@@ -4030,6 +4052,7 @@ const BODY_SHAPES = {
   'POST /api/password/change': { current: 'str', password: 'str' },
   'POST /api/password/reset': { token: 'str', password: 'str' },
   'POST /api/me/email': { $held: { id: 'json' }, current: 'str', email: 'str' },
+  'POST /api/export/check': { kind: 'str' },
   'POST /api/backups': {},
   /* ---- a contract ---- */
   'PUT /api/contracts/:id': {
@@ -10516,7 +10539,9 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   const s = getSetting('appSettings') || {};
   /* A NEW NAME NEARLY ANOTHER'S IS REFUSED (fix brief, 2 Dec 2026, #18) — only a name this save brings or changes, so
      a list that already holds two (made before this rule) is never stuck: the admin tidies them in their own time */
-  let streams = filingRows(b.valueStreams, ['ic', 'color', 'desc']);
+  /* A LIST LEFT OUT OF THE SAVE IS KEPT AS IT IS (Rule 2 fix P3, reviewer's finding): a save that sends only the streams
+     never empties the categories, nor the other way round — for an admin too; an empty list sent on purpose still empties */
+  let streams = b.valueStreams == null ? (Array.isArray(s.valueStreams) ? s.valueStreams : []) : filingRows(b.valueStreams, ['ic', 'color', 'desc']);
   const before = new Map((Array.isArray(s.valueStreams) ? s.valueStreams : []).map(v => [String(v.id), String(v.name || '')]));
   /* A STREAM'S NAME IS AN ADMIN'S TO CHANGE (owner, 2 Dec 2026: "how do I change the name of a folder as an admin?"): an
      Editor may add a stream from the filing picker, never rename one; and a stream missing from an Editor's list (one
@@ -10527,6 +10552,17 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
     const sent = new Set(streams.map(v => v.id));
     streams = streams.concat((Array.isArray(s.valueStreams) ? s.valueStreams : []).filter(v => v && !sent.has(String(v.id))));
   }
+  /* A CATEGORY THE SAME WAY (Rule 2 fix P3, 8 Dec 2026): an Editor adds one from the template picker, never renames or
+     removes one — a category missing from their list (or an empty list) is kept, as a stream is; a rename is refused */
+  let cats = b.templateCategories == null ? (Array.isArray(s.templateCategories) ? s.templateCategories : []) : filingRows(b.templateCategories, []);
+  if (req.user.role !== 'admin') {
+    const catWas = Array.isArray(s.templateCategories) ? s.templateCategories : [];
+    const catBefore = new Map(catWas.map(c => [String(c.id), String(c.name || '')]));
+    if (cats.find(c => catBefore.has(c.id) && catBefore.get(c.id) !== c.name))
+      return res.status(403).json({ error: 'Only an admin may rename a template category.' });
+    const sent = new Set(cats.map(c => c.id));
+    cats = cats.concat(catWas.filter(c => c && !sent.has(String(c.id))));
+  }
   for (const v of streams) {
     if (before.get(v.id) === v.name) continue;
     const twin = streams.find(o => o !== v && srvFolderNear(o.name, v.name));
@@ -10534,7 +10570,7 @@ app.put('/api/settings/filing', auth, templateManager, passwordCurrent, (req, re
   }
   setSetting('appSettings', { ...s,
     valueStreams: streams,
-    templateCategories: filingRows(b.templateCategories, []) });
+    templateCategories: cats });
   res.json({ ok: true });
 });
 
@@ -10552,11 +10588,55 @@ function tplListKeepHidden(incoming, stored, u) {
   const hiddenIds = new Set(hidden.map(t => String(t.id || '')).filter(Boolean));
   return incoming.filter(t => tplRecOpenTo(t, u) && !(t && t.id && hiddenIds.has(String(t.id)))).concat(hidden);
 }
+/* WHAT A SAVE OF THE TEMPLATE LIST DOES TO THE PAPER (Rule 2 fix P2, 8 Dec 2026; owner: "Delete needs permission",
+   "Their paper stays open"): compared against the STORED list, by id — a template of OURS added, its words, blanks or
+   history changed, or one taken away is new paper, and asks the grant POST /api/templates asks (mayMakeNewPaperRow).
+   Only its name and its stream may change without it: renaming and re-filing stay any template manager's. The OTHER
+   SIDE'S paper (theirs: true, kept as it came) is not ours and stays open — but turning ours into theirs, or theirs into
+   ours, is a rewrite. A stored template with no id (an old record) is matched by its whole content. Returns what moved,
+   or null. */
+const TPL_LIST_FILING_KEYS = new Set(['name', 'folder']);
+function tplListPaperMove(kept, stored) {
+  const theirs = t => !!(t && t.theirs === true);
+  const olds = (Array.isArray(stored) ? stored : []).filter(Boolean);
+  const was = new Map(olds.filter(t => t.id != null && t.id !== '').map(t => [String(t.id), t]));
+  const loose = olds.filter(t => t.id == null || t.id === '').map(t => JSON.stringify(t));
+  const seen = new Set();
+  for (const t of (Array.isArray(kept) ? kept : [])) {
+    if (!t) continue;
+    const id = t.id != null ? String(t.id) : '';
+    if (!id) {
+      const i = loose.indexOf(JSON.stringify(t));
+      if (i >= 0) { loose.splice(i, 1); continue; }
+      if (theirs(t)) continue;
+      return 'add';
+    }
+    const old = was.get(id);
+    if (seen.has(id)) return 'add';
+    seen.add(id);
+    if (!old) { if (theirs(t)) continue; return 'add'; }
+    if (theirs(old) !== theirs(t)) return 'rewrite';
+    if (theirs(t)) continue;
+    for (const k of new Set([...Object.keys(old), ...Object.keys(t)])) {
+      if (TPL_LIST_FILING_KEYS.has(k)) continue;
+      if (JSON.stringify(old[k]) !== JSON.stringify(t[k])) return 'rewrite';
+    }
+  }
+  for (const [id, t] of was) if (!seen.has(id) && !theirs(t)) return 'remove';
+  for (const j of loose) if (!theirs(JSON.parse(j))) return 'remove';   /* j is our own JSON.stringify: it reads */
+  return null;
+}
 app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req, res) => {
   const list = req.body && req.body.customTemplates;
   if (!Array.isArray(list)) return res.status(400).json({ error: 'customTemplates must be an array' });
+  /* every entry is a template: an empty or odd entry was stored as it came and broke every reader's list (Rule 2 fix P2,
+     reviewer's finding) */
+  if (list.some(t => !t || typeof t !== 'object' || Array.isArray(t))) return res.status(400).json({ error: 'Every template in the list must be a template.' });
   const s = getSetting('appSettings') || {};
   const kept = tplListKeepHidden(list, s.customTemplates, req.user);
+  { const move = tplListPaperMove(kept, s.customTemplates);
+    if (move && !mayMakeNewPaperRow(req.user)) return res.status(403).json({ newPaper: move,
+      error: move === 'remove' ? 'Deleting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template. Ask an administrator, or send a request to the contracts team.' : 'Adding or rewriting one of our templates is new paper, or your list is out of date: reload the page and try again. You may rename, re-file and draft from any template, and keep the other side\'s paper, but not change what ours says. Ask an administrator, or send a request to the contracts team.' }); }
   const moves = tplListMoves(kept, s.customTemplates);
   { const no = moves.map(m => tplStreamMoveRefusal(m.from, m.to, req.user)).find(Boolean); if (no) return res.status(403).json(no); }
   let next = { ...s, customTemplates: kept };
@@ -10916,7 +10996,10 @@ app.get('/api/ai/config', auth, (req, res) => {
        falls back to the built-in interpreter in the other -- and the confirm
        that asks for that press has to name the real cost. */
     envKey: !!process.env.ANTHROPIC_API_KEY,
-    hint: k ? ('••••' + k.slice(-4)) : '',
+    /* THE KEY'S LAST FOUR ARE AN ADMIN'S (Rule 2 fix P4, 8 Dec 2026): they are how an admin tells which key is in, on the
+       admin-only Jambo settings; every other seat is told only that one is set (configured) — as the mail key's hint
+       already rides only the admin's routes (mailCfgOf) */
+    hint: k && req.user.role === 'admin' ? ('••••' + k.slice(-4)) : '',
     // resolved model per tier — never the key
     models: { fast: aiModelForTier('fast'), deep: aiModelForTier('deep') },
     tiers: {
@@ -14170,12 +14253,17 @@ function colNameOf(question) {
 }
 function colAskKeep(req, q, at, keep) {
   let ask = db.prepare('SELECT * FROM column_asks WHERE qkey=?').get(q.qkey);
-  if (ask) db.prepare('UPDATE column_asks SET name=?, last_used_at=? WHERE id=?').run(q.name, at, ask.id);
+  /* THE NEWEST NAME WINS ONLY FOR WHO MAY RENAME IT (Rule 2 fix P3, 8 Dec 2026): asking the same words renamed the team's
+     column for anyone; now the name moves only for the asker, the keeper or an admin (colMayUnkeep, the rename route's
+     own check) — anyone else's ask just uses it */
+  if (ask) db.prepare('UPDATE column_asks SET name=?, last_used_at=? WHERE id=?').run(colMayUnkeep(req, ask) ? q.name : ask.name, at, ask.id);
   else db.prepare('INSERT INTO column_asks (id,qkey,question,name,created_by,created_by_name,created_at,last_used_at) VALUES (?,?,?,?,?,?,?,?)')
     .run('ca_' + crypto.randomBytes(8).toString('hex'), q.qkey, q.question, q.name, String(req.user.id), req.user.name || req.user.email || '', at, at);
   ask = db.prepare('SELECT * FROM column_asks WHERE qkey=?').get(q.qkey);
   /* a PACK's question is the company's standard set, so it is kept by itself */
-  if (keep && !ask.kept) { db.prepare('UPDATE column_asks SET kept=1, kept_by=? WHERE id=?').run(String(req.user.id), ask.id); ask.kept = 1; }
+  /* … and its keeper stays whoever first asked it: keeping it by a pack gives the person who pressed no right to rename
+     or drop someone else's question (Rule 2 fix P3, reviewer's note) */
+  if (keep && !ask.kept) { db.prepare('UPDATE column_asks SET kept=1, kept_by=? WHERE id=?').run(String(ask.created_by || req.user.id), ask.id); ask.kept = 1; }
   return ask;
 }
 /* HOW A CELL IS READ (owner, 25 Oct 2026: "fix the eight misses" of the live
@@ -15889,7 +15977,7 @@ const intakeRow = r => ({ id: r.id, title: r.title, need: r.need, counterparty: 
   assignee: r.assignee_id ? { id: r.assignee_id, name: r.assignee_name || '' } : null,
   takenAt: r.assignee_id && r.taken_at ? r.taken_at : null,
   promisedAt: r.promised_at || null, lane: r.lane || null,
-  trackToken: r.track_token || null, answers: intakeAnswersOf(r), files: intakeFilesOf(r.id),
+  trackToken: r.track_sealed ? (secretOpen(r.track_sealed, TRACK_TOKEN_CTX) || null) : null, answers: intakeAnswersOf(r), files: intakeFilesOf(r.id),
   check: r.check_state ? { state: r.check_state, note: r.check_note || '', at: r.check_at || null,
     by: r.check_by_id ? { id: r.check_by_id, name: r.check_by_name || '' } : null,
     answer: r.check_answer || '', answeredAt: r.check_answered_at || null } : null,
@@ -15957,9 +16045,9 @@ app.post('/api/intake', auth, passwordCurrent, rlIntake, async (req, res) => {  
      from crypto — the same source every share link uses. */
   const track = rid(24);
   const answers = intakeAnswersClean(b.answers);
-  db.prepare(`INSERT INTO intake_requests (id,title,need,counterparty,folder,status,by_id,by_name,created_at,track_token,answers)
-    VALUES (?,?,?,?,?,'open',?,?,?,?,?)`)
-    .run(id, title, need, clean(b.counterparty).slice(0, 200), folder, req.user.id, req.user.name || '', now(), track,
+  db.prepare(`INSERT INTO intake_requests (id,title,need,counterparty,folder,status,by_id,by_name,created_at,track_token,track_sealed,answers)
+    VALUES (?,?,?,?,?,'open',?,?,?,?,?,?)`)
+    .run(id, title, need, clean(b.counterparty).slice(0, 200), folder, req.user.id, req.user.name || '', now(), srvTokenKey(track), secretSeal(track, TRACK_TOKEN_CTX),
       Object.keys(answers).length ? JSON.stringify(answers) : null);
   for (const f of attached.files) {
     const fid = 'IKF-' + rid(8);   /* the bytes sealed at rest, bound to this row (E2) */
@@ -17215,8 +17303,11 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, 
    out which tokens exist. */
 app.get('/track/:token', (req, res) => {
   const tok = String(req.params.token || '');
-  const r = /^[0-9a-f]{20,64}$/.test(tok)
-    ? db.prepare('SELECT id FROM intake_requests WHERE track_token=?').get(tok) : null;
+  /* looked up by its SHA-256 (the stored key, never the secret), and a link whose request was finished more than
+     TRACK_LINK_DAYS ago is the same answer as a bad one (Rule 2 fix P4) */
+  const r0 = /^[0-9a-f]{20,64}$/.test(tok)
+    ? db.prepare('SELECT id, status, decided_at, updated_at, created_at FROM intake_requests WHERE track_token=?').get(srvTokenKey(tok)) : null;
+  const r = r0 && !trackLinkLapsed(['done', 'declined', 'withdrawn'].includes(r0.status), r0.decided_at || r0.updated_at || r0.created_at) ? r0 : null;
   res.set('Cache-Control', 'no-store');
   if (!r) return res.status(404).type('html').send(
     `<!doctype html><body style="margin:0;background:#F5F5F7;font:15px 'Geist','IBM Plex Sans',Arial,sans-serif;color:#1D1D1F">
@@ -21355,7 +21446,11 @@ function trailPdf(lines, ask, o) {
    can_view_values the Value column is emitted EMPTY rather than dropped, so a
    spreadsheet built against the export keeps its column positions. */
 const CSV_CELL = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+/* EVERY CONTRACT SPREADSHEET ASKS "TAKE A COPY" (owner's ruling, 8 Dec 2026): the whole-list file is a copy of the
+   company's data like the one-file copy (GET /api/me/copy), so it asks the same grant, with the same words. */
+const COPY_REFUSED = 'Your admin decides who may download a copy of their data. Ask an admin to allow it.';
 app.get('/api/export/contracts.csv', auth, (req, res) => {
+  if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: COPY_REFUSED, takeCopy: false });
   const scope = folderScopeFor(req.user);
   const money = canViewValues(req.user);
   const where = [], args = {};
@@ -21395,6 +21490,17 @@ app.get('/api/export/contracts.csv', auth, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="hati-register-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(lines.join('\n'));
+});
+/* THE ONE DOOR EVERY SPREADSHEET THE PAGE BUILDS WALKS THROUGH (owner's ruling, 8 Dec 2026): the list, a picked set,
+   the Explorer's list, Discover's results, Reports, a chart's numbers and Import's review sheet are built in the browser from rows the reader
+   was already given, so the server cannot build them — it answers whether this person may take the copy, the browser
+   downloads only on its yes (copyTakeAsk). A kind it does not know is refused, never guessed. */
+const COPY_KINDS = new Set(['list', 'picked', 'explorer', 'discover', 'reports', 'chart', 'import']);
+app.post('/api/export/check', auth, passwordCurrent, (req, res) => {
+  if (!mayTakeCopyRow(req.user)) return res.status(403).json({ error: COPY_REFUSED, takeCopy: false });
+  const kind = String((req.body && req.body.kind) || '');
+  if (!COPY_KINDS.has(kind)) return res.status(400).json({ error: 'Unknown kind of download.' });
+  res.json({ ok: true, kind });
 });
 
 // Server-stamped signing metadata (IP + authoritative time) for the evidence record.
@@ -34382,14 +34488,19 @@ app.post('/api/reports/monthly/run', auth, admin, async (req, res) => {
 app.post('/api/shares/:token/applied', auth, editor, (req, res) => {
   // A durable link is never "used up", so marking it applied wholesale would
   // silence every future round. Only the one answer just applied is marked.
+  /* THE STREAM IS ASKED BEFORE ANYTHING IS WRITTEN (Rule 2 fix P3, 8 Dec 2026): it was asked only for the reply, after
+     the write, so an Editor outside the contract's stream could mark its answer applied. The same refusal revoke and
+     extend give: a link on a contract you cannot see is "not found". */
+  const s = db.prepare('SELECT contract_id FROM shares WHERE token=?').get(req.params.token);
+  if (!s || (s.contract_id && !idInScope(folderScopeFor(req.user), s.contract_id))) return res.status(404).json({ error: 'Share not found' });
   const responseId = Number((req.body || {}).responseId);
   if (responseId) db.prepare('UPDATE share_responses SET applied=1 WHERE id=? AND token=?').run(responseId, req.params.token);
   else db.prepare('UPDATE shares SET applied=1 WHERE token=?').run(req.params.token);
   /* An answer on a ONE-TIME link spends it: whether they can answer the next
      round is read again here, where the owner's browser learns the answer
      landed (srvReach). */
-  const cid = (db.prepare('SELECT contract_id FROM shares WHERE token=?').get(req.params.token) || {}).contract_id;
-  res.json({ ok: true, reach: (cid && idInScope(folderScopeFor(req.user), cid)) ? srvReachOf(cid) : null });
+  const cid = s.contract_id;
+  res.json({ ok: true, reach: cid ? srvReachOf(cid) : null });
 });
 
 /* ============================================================
@@ -35386,6 +35497,68 @@ db.exec(`
     created_at TEXT, updated_at TEXT, seq INTEGER);
   CREATE INDEX IF NOT EXISTS idx_advice_status ON advice_requests(status);
 `);
+/* AN ADVICE TRACKER IS KEPT ONLY AS ITS SHA-256 (Rule 2 fix P4, 8 Dec 2026), as a request's tracking link is: `token`
+   holds srvTokenKey of the secret and the record's JSON carries none; the team's Copy tracking link reads it back from
+   token_sealed. Moved on start without breaking a link already sent; it runs out TRACK_LINK_DAYS after the request is
+   Delivered or Closed. */
+addColumnIfMissing('advice_requests', 'token_sealed', 'TEXT');
+const ADVICE_TOKEN_CTX = 'advice-track';
+{ const plain = db.prepare("SELECT rowid AS rid, token, json FROM advice_requests WHERE token IS NOT NULL AND token NOT LIKE 'sha256:%'").all();
+  if (plain.length) {
+    const put = db.prepare('UPDATE advice_requests SET token=?, token_sealed=?, json=? WHERE rowid=?');
+    db.exec('BEGIN');
+    try {
+      for (const r of plain) {
+        let j = {}; try { j = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:advice-keys', _); j = null; }
+        if (j && typeof j === 'object') delete j.token;
+        /* a record that does not read still loses the plain secret: taken out of its text */
+        put.run(srvTokenKey(r.token), secretSeal(r.token, ADVICE_TOKEN_CTX),
+          j && typeof j === 'object' ? JSON.stringify(j) : String(r.json || '').split(String(r.token)).join(''), r.rid);
+      }
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:advice-keys (2)', _); }
+  } }
+/* A LINK'S SEALED COPY FOLLOWS A NEW SERVER KEY (Rule 2 fix P4, reviewer's finding; it was true of share links before
+   this fix too): when HATI_SECRET_KEY is changed and the old key kept as an older one, secretsSealAtRest moves every
+   sealed secret onto the new key — but the sealed copies of share, tracking and advice links sat outside it, so once the
+   old key was dropped Copy link could no longer show them. Moved here, one row at a time, after every column exists;
+   the hashed key the link is checked by never changes, so no link already sent breaks. */
+function linkSealsMove() {
+  if (!SECRET_KEYS.older.length) return 0;
+  let moved = 0;
+  for (const [table, col, ctx] of [['shares', 'token_sealed', SHARE_TOKEN_CTX], ['intake_requests', 'track_sealed', TRACK_TOKEN_CTX],
+    ['advice_requests', 'token_sealed', ADVICE_TOKEN_CTX]]) {
+    for (const r of db.prepare(`SELECT rowid AS rid, ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL`).all()) {
+      if (!secretIsSealed(r.v)) continue;
+      const o = secretOpenBytes(Buffer.from(r.v.slice(SECRET_PREFIX.length), 'base64'), ctx);
+      if (!o) { secretRefused(ctx, 'it does not open with this server\'s key'); continue; }
+      if (!o.old) continue;
+      db.prepare(`UPDATE ${table} SET ${col}=? WHERE rowid=?`).run(secretSeal(o.buf.toString('utf8'), ctx), r.rid); moved++;
+    }
+  }
+  if (moved) {
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:linkSealsMove', _); }
+    console.log(`[secrets] moved ${moved} link seal(s) to the current key.`);
+  }
+  return moved;
+}
+linkSealsMove();
+/* the team's copy of one record: its JSON, with the link's secret read back from its seal */
+function adviceOut(row) {
+  /* a record whose JSON does not read is null, never a thrown page: the list counts it (`unreadable`), a change refuses it */
+  let r = null; try { r = JSON.parse(row.json); } catch (_) { hatiQuiet('server:adviceOut', _); r = null; }
+  if (!r || typeof r !== 'object') return null;
+  delete r._seq;
+  r.token = row.token_sealed ? (secretOpen(row.token_sealed, ADVICE_TOKEN_CTX) || null) : null;
+  return r;
+}
+const ADVICE_DONE = ['Delivered', 'Closed'];
+/* when an advice request was finished: the stage move that finished it, else its last change */
+function adviceDoneAt(r, row) {
+  const h = (Array.isArray(r.history) ? r.history : []).filter(x => x && ADVICE_DONE.includes(x.to));
+  return (h.length ? h[h.length - 1].at : '') || row.updated_at || '';
+}
 
 // Default numbers for the published rate card. Mirrors ADVICE_DEFAULT_RATES in
 // js/advice.js (labels/blurbs are client-only) — keep both in sync. Admin
@@ -35425,11 +35598,14 @@ function nextAdviceSeq() {
 }
 function saveAdviceRequest(r) {
   const seq = r._seq || nextAdviceSeq();
-  const clean = { ...r }; delete clean._seq;
-  db.prepare(`INSERT INTO advice_requests (id,json,token,service,status,email,created_at,updated_at,seq)
-    VALUES (@id,@json,@token,@service,@status,@email,@created_at,@updated_at,@seq)
+  const clean = { ...r }; delete clean._seq; delete clean.token;
+  /* the link's secret is never written: its SHA-256 is the key, the seal the team's way back to it (written only with
+     the first save; ON CONFLICT leaves both) */
+  db.prepare(`INSERT INTO advice_requests (id,json,token,token_sealed,service,status,email,created_at,updated_at,seq)
+    VALUES (@id,@json,@token,@token_sealed,@service,@status,@email,@created_at,@updated_at,@seq)
     ON CONFLICT(id) DO UPDATE SET json=excluded.json, status=excluded.status, updated_at=excluded.updated_at`).run({
-    id: r.id, json: JSON.stringify(clean), token: r.token, service: r.service, status: r.status,
+    id: r.id, json: JSON.stringify(clean), token: r.token ? srvTokenKey(r.token) : null,
+    token_sealed: r.token ? secretSeal(r.token, ADVICE_TOKEN_CTX) : null, service: r.service, status: r.status,
     email: r.email || '', created_at: r.submittedAt, updated_at: now(), seq,
   });
 }
@@ -35509,9 +35685,10 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
 
 // Public: the transparent tracking page behind a customer's token.
 app.get('/api/advice/track/:token', (req, res) => {
-  const row = db.prepare('SELECT json FROM advice_requests WHERE token=?').get(req.params.token);
-  if (!row) return res.status(404).json({ error: 'Request not found' });
-  res.json({ request: advicePublicView(JSON.parse(row.json)) });
+  const row = db.prepare('SELECT json, updated_at FROM advice_requests WHERE token=?').get(srvTokenKey(String(req.params.token || '')));
+  const r = row && adviceOut(row);
+  if (!r || trackLinkLapsed(ADVICE_DONE.includes(r.status), adviceDoneAt(r, row))) return res.status(404).json({ error: 'Request not found' });
+  res.json({ request: advicePublicView({ ...r, token: req.params.token }) });
 });
 
 // Team: the full pipeline.
@@ -35522,16 +35699,19 @@ app.get('/api/advice/track/:token', (req, res) => {
 // just hidden in the UI. (Role-only, like templateManager — no password-change
 // gate on a read.)
 app.get('/api/advice/requests', auth, templateManager, (req, res) => {
-  const rows = db.prepare('SELECT json FROM advice_requests ORDER BY seq DESC LIMIT 500').all();
-  res.json({ requests: rows.map(r => JSON.parse(r.json)) });
+  const rows = db.prepare('SELECT json, token_sealed FROM advice_requests ORDER BY seq DESC LIMIT 500').all();
+  const all = rows.map(adviceOut), requests = all.filter(Boolean);
+  res.json({ requests, ...(all.length > requests.length ? { unreadable: all.length - requests.length } : {}) });
 });
 
 // Team: move stage / assign / add a note. Stage changes land on the request's
 // history so the customer's tracking timeline stays truthful.
 app.put('/api/advice/requests/:id', auth, editor, (req, res) => {
-  const row = db.prepare('SELECT json, seq FROM advice_requests WHERE id=?').get(req.params.id);
+  const row = db.prepare('SELECT json, seq, token_sealed FROM advice_requests WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Request not found' });
-  const r = JSON.parse(row.json); r._seq = row.seq;
+  const r = adviceOut(row);
+  if (!r) return res.status(409).json({ error: 'This request\'s record cannot be read, so it is not changed. Ask an administrator.' });
+  r._seq = row.seq;
   const b = req.body || {};
   if (b.status !== undefined && b.status !== r.status) {
     if (!ADVICE_STATUSES.includes(b.status)) return res.status(400).json({ error: 'Unknown stage' });
@@ -36067,6 +36247,8 @@ const tplParseOptions = raw => {
   try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { hatiQuiet('server:tplParseOptions', _); return []; }
 };
 const TPL_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
+/* the company's legal identity, as the template profile keys it: an admin's alone (srvBrandingSave, PUT /api/org/profile-values) */
+const ORG_IDENTITY_KEYS = ['company_name', 'registration_number', 'address'];
 const tplSlugKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^([0-9])/, 'f$1').slice(0, 64) || 'field';
 
 const tplGet = id => db.prepare('SELECT * FROM templates WHERE id=?').get(id);
@@ -36284,7 +36466,9 @@ app.put('/api/templates/:id/skipped', auth, paperMaker, passwordCurrent, (req, r
   res.json({ ok: true, skippedStandards: list });
 });
 
-app.delete('/api/templates/:id', auth, templateManager, passwordCurrent, (req, res) => {
+/* DELETING A TEMPLATE IS NEW PAPER'S ACT (Rule 2 fix P2; owner, 8 Dec 2026: "Delete needs permission"): paperMaker, as
+   making one is; archive (PATCH) stays any template manager's, because it is undone by restore */
+app.delete('/api/templates/:id', auth, paperMaker, passwordCurrent, (req, res) => {
   const t = tplGet(req.params.id);
   if (!t || !tplStreamOpenTo(t, req.user)) return res.status(404).json({ error: 'Template not found' });
   const used = tplUsage(t.id);
@@ -36764,8 +36948,10 @@ app.post('/api/contracts/:id/save-as-template', auth, paperMaker, passwordCurren
 function tplOrgValues() {
   const b = db.prepare('SELECT * FROM org_branding WHERE org_id=?').get(WORKSPACE_ID) || {};
   const base = { company_name: b.company_name, registration_number: b.registration_number, address: b.address };
+  /* THE BRANDING IDENTITY WINS (Rule 2 fix P1, 8 Dec 2026): a profile value fills an identity key only where the
+     admin's branding leaves it blank, so a value written before the fix (or by any other door) never names "us" */
   for (const r of db.prepare('SELECT field_key, value FROM org_profile_values WHERE org_id=?').all(WORKSPACE_ID))
-    base[r.field_key] = r.value;
+    if (!ORG_IDENTITY_KEYS.includes(r.field_key) || !String(base[r.field_key] || '').trim()) base[r.field_key] = r.value;
   /* "OUR COMPANY" IS NEVER BLANK WHILE THE WORKSPACE HAS A NAME (9 Oct 2026).
      With branding never filled in, {{org.company_name}} resolved to nothing
      and a template's "Our company" blank went to the other side as its own
@@ -37894,6 +38080,27 @@ app.put('/api/org/profile-values', auth, templateManager, passwordCurrent, (req,
   const values = (req.body || {}).values;
   if (!values || typeof values !== 'object' || Array.isArray(values)) return res.status(400).json({ error: 'values must be an object of field_key → value' });
   const entries = Object.entries(values).slice(0, 200);
+  /* THE COMPANY'S LEGAL IDENTITY IS AN ADMIN'S HERE TOO (Rule 2 fix P1, 8 Dec 2026): name, registration number and
+     address are what new contracts are filled with as "us", and srvBrandingSave keeps them an admin's; this route took
+     them from any Editor. Asked as a DIFFERENCE against what is stored (or the branding it stands for), keyed through
+     the same slug the write uses, so a whole-form save that carries them unchanged still goes through. */
+  const b = db.prepare('SELECT company_name, registration_number, address FROM org_branding WHERE org_id=?').get(WORKSPACE_ID) || {};
+  const was = k => (db.prepare('SELECT value FROM org_profile_values WHERE org_id=? AND field_key=?').get(WORKSPACE_ID, k) || {}).value;
+  const same = (a, c) => String(a == null ? '' : a).trim() === String(c == null ? '' : c).trim();
+  const moved = entries.map(([k, val]) => [tplSlugKey(k), val])
+    .filter(([k, val]) => ORG_IDENTITY_KEYS.includes(k) && !same(val, was(k)) && !(was(k) == null && same(val, b[k])));
+  if (req.user.role !== 'admin' && moved.length) return res.status(403).json({
+    error: 'The company\'s registered name, number and address are an admin\'s to change — they are what appears on '
+      + 'contracts as us. Ask an admin, on Settings → Platform settings → Company & market.',
+    adminOnly: [...new Set(moved.map(([k]) => k))] });
+  /* NEVER A SILENT SAVE (Rule 2 fix P1, reviewer's finding): where Company & market already holds the name, number or
+     address, that one fills contracts (tplOrgValues), so a different value here would be stored and never used —
+     said, with where it is changed, rather than answered "ok" */
+  const held = moved.filter(([k, val]) => String(b[k] || '').trim() && String(val == null ? '' : val).trim() && !same(val, b[k]));
+  if (held.length) return res.status(409).json({
+    error: 'The company\'s registered name, number and address are kept on Settings → Platform settings → Company & market, '
+      + 'and contracts are filled from there. Change them there.',
+    brandingHolds: [...new Set(held.map(([k]) => k))] });
   txn(() => {
     for (const [k, val] of entries) {
       const key = tplSlugKey(k);

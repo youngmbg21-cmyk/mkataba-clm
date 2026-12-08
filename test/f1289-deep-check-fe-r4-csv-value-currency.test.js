@@ -47,7 +47,12 @@ test('a salary is not listed as deal value in the Value column', async () => {
   assert.notEqual(cell, '3600000', 'the employment contract\'s pay sits in the "Value" column beside deal values, so a column total adds pay');
 });
 test('a reader without money rights gets no Value column at all (no money label over nothing)', async () => {
+  /* the whole-list file asks "take a copy" since the owner's ruling (8 Dec 2026): the grant is given first and the file
+     itself asserted, so a refusal's words can never pass for a heading row without "Value" */
+  await W.admin.json('/api/users/' + W.users.novalues.id, { method: 'PATCH', body: { takeCopy: true } });
   const r = await W.novalues.raw('/api/export/contracts.csv');
+  assert.equal(r.status, 200, 'the no-money reader with the grant gets the file');
   const head = r.text.split('\n')[0];
+  assert.match(head, /^"ID","Name"/, 'this is the spreadsheet\'s heading row');
   assert.doesNotMatch(head, /Value/, `heading row for a no-money reader: ${head}`);
 });
