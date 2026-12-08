@@ -306,6 +306,39 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
     } finally { await h.stop(); }
   });
 
+  test('GAP (Medium): with HATI_SECRET_KEY unset — even in production — the master key is kept as a file in the SAME folder as the database and its backups, so one copy of that disk opens every sealed secret', async () => {
+    const h = await H.startHati({ HATI_SECRET_KEY: '', NODE_ENV: 'production' });
+    try {
+      const W = await H.seedWorkspace(h, { approvalRules: [] });
+      const b = await W.admin.json('/api/backups', { method: 'POST', body: {} });
+      assert.ok(b.backup && b.backup.file, 'a backup was taken');
+      const names = fs.readdirSync(h.dataDir);
+      assert.ok(names.includes('hati-secret.key') && names.includes('hati.db') && names.includes('backups'),
+        'the key file no longer sits beside the database and its backups — flip to FIXED');
+      assert.match(h.log(), /HATI_SECRET_KEY is not set/, 'it is only warned about, the server runs');
+    } finally { await h.stop(); }
+  });
+
+  test('GAP (Low): answers that carry a live secret or a link\'s page are not marked "do not store" for the browser\'s cache', async () => {
+    const h = await H.startHati();
+    try {
+      const W = await H.seedWorkspace(h, { approvalRules: [] });
+      const tok = (await W.admin.json('/api/shares', { method: 'POST', body: {
+        payload: { kind: 'hati-share', purpose: 'view', org: 'Highland', contract: (await W.admin.json('/api/contracts/MK-A2')) },
+        recipient: { name: 'Reader', email: 'reader@example.co.ke' }, channel: 'link', purpose: 'view' } })).token;
+      const noStore = r => /no-store/.test(r.headers.get('cache-control') || '');
+      const seen = {};
+      seen['/api/shares/:token'] = noStore(await fetch(h.base + '/api/shares/' + tok));
+      seen['/deal/:token'] = noStore(await fetch(h.base + '/deal/' + tok));
+      seen['/api/outbox'] = noStore(await W.admin.raw('/api/outbox'));
+      seen['POST /api/me/totp/start'] = noStore(await W.unrestricted.raw('/api/me/totp/start', { method: 'POST', body: {} }));
+      /* the two pages that already do it, for contrast */
+      seen['/track/:token'] = noStore(await fetch(h.base + '/track/' + 'a'.repeat(40)));
+      assert.deepEqual(seen, { '/api/shares/:token': false, '/deal/:token': false, '/api/outbox': false, 'POST /api/me/totp/start': false, '/track/:token': true },
+        'a page now says no-store — flip that one to FIXED');
+    } finally { await h.stop(); }
+  });
+
   test('GAP (Low): tokens travel in web addresses (the path), where the host\'s request log and browser history keep them — 26 routes', () => {
     const routes = [...new Set([...SERVER_SRC.matchAll(/app\.(?:get|post|put|patch|delete)\(\s*'([^']*:(?:token)[^']*)'/g)].map(m => m[1]))];
     assert.ok(routes.length >= 20, 'routes with a token in their address are still there (' + routes.length + ') — when they move to a header, flip to FIXED');
