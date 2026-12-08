@@ -1697,6 +1697,12 @@ function srvShareKeysMove() {
       db.prepare('UPDATE shares SET token=?, token_sealed=? WHERE rowid=?').run(key, secretSeal(r.token, SHARE_TOKEN_CTX), r.rid);
       db.prepare('UPDATE shares SET parent_token=? WHERE parent_token=?').run(key, r.token);
       for (const t of named) db.prepare(`UPDATE ${t} SET token=? WHERE token=?`).run(key, r.token);
+      // the answers kept a copy of the link inside their own JSON ("token":"…"): it takes the key too
+      const asWas = '"token":"' + r.token + '"', asNow = '"token":"' + key + '"';
+      db.prepare('UPDATE shares SET response=replace(response, ?, ?) WHERE token=? AND response IS NOT NULL').run(asWas, asNow, key);
+      db.prepare('UPDATE share_responses SET response=replace(response, ?, ?) WHERE token=?').run(asWas, asNow, key);
+      // a pending email code was hashed together with the plain link: it cannot be carried over, the guest asks again
+      db.prepare('DELETE FROM share_otp WHERE token=? AND verified=0').run(key);
     }
     for (const c of db.prepare(`SELECT id, json FROM contracts WHERE json LIKE '%"linkAsks"%'`).all()) {
       let j; try { j = JSON.parse(c.json); } catch (_) { hatiQuiet('server:srvShareKeysMove', _); continue; }
@@ -27808,7 +27814,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      the wording, the changes, the thread — by the route that serves every
      other kind. The wall is here, where the payload is, not in the browser. */
   if (shareIsStatus(s)) return res.status(403).json({
-    error: 'This is a status link. It opens a read-only page at /deal/' + req.params.token + ' and carries no copy of the contract.' });
+    error: 'This is a status link. It opens a read-only page at /deal/' + shPlain(s) + ' and carries no copy of the contract.' });
   if (s.revoked_at) return res.status(410).json({ error: 'This share link was withdrawn by the sender. Ask them to reshare if you still need access.', gone: 'revoked', ...shareGoneWho(s) });
   if (shareExpired(s)) return res.status(410).json({ error: 'This share link has expired. Ask the sender to reshare the contract.', gone: 'expired', expiredAt: s.expires_at || null, ...shareGoneWho(s),
     linkAsked: shareLinkAsked(s) });

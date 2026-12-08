@@ -73,12 +73,16 @@ describe('E8 — share-link secrets are stored hashed', () => {
     const old = 'oldplainsecret1';
     sql(h.dataDir, 'UPDATE shares SET token=?, token_sealed=NULL WHERE token=?', old, H.shareKey(tok2));
     assert.equal(sql(h.dataDir, 'SELECT token FROM shares WHERE token=?', old).length, 1, 'planted a plain row (as an older server wrote)');
+    sql(h.dataDir, 'UPDATE shares SET response=? WHERE token=?', JSON.stringify({ token: old, id: 'MK-E8' }), old);
+    sql(h.dataDir, 'INSERT INTO share_responses (token, response, at) VALUES (?,?,?)', old, JSON.stringify({ token: old, id: 'MK-E8' }), new Date().toISOString());
+    sql(h.dataDir, 'INSERT OR REPLACE INTO share_otp (token, email, code_hash, verified) VALUES (?,?,?,0)', old, 'erik@nordkust.example', 'x');
     const h2 = await H.startHati({ HATI_DATA: h.dataDir });
     try {
       assert.equal(sql(h.dataDir, 'SELECT token FROM shares WHERE token=?', old).length, 0, 'no plain row is left');
       assert.equal(sql(h.dataDir, 'SELECT token FROM shares WHERE token=?', H.shareKey(old)).length, 1, 'it is stored as a key now');
       assert.equal((await fetch(h2.base + '/api/shares/' + old)).status, 200, 'and its link still opens');
-      assert.ok(!dbBytes(h.dataDir).includes(old), 'the plain secret is gone from the file');
+      assert.ok(!dbBytes(h.dataDir).includes(old), 'the plain secret is gone from the file — answers included');
+      assert.equal(sql(h.dataDir, 'SELECT token FROM share_otp WHERE token=?', old).length, 0, 'no code hashed with the old secret is left');
     } finally { h2.proc.kill('SIGKILL'); await h2.ai.stop(); await new Promise(r => h2.proc.on('exit', r)); }
   });
 });
