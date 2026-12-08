@@ -366,6 +366,13 @@ const BUG_RULES = {
   'no-import-assign': 'error',
   'no-new-native-nonconstructor': 'error',
   'require-yield': 'error',
+  /* STRICT COMPARISONS (security round 2, Rule 3, 7 Dec 2026). A loose `==` guesses a conversion, so different
+     values count as equal ("0" == 0, "" == 0, "1" == true): a status, a role, an id or an amount compared that way
+     can pass a check it should fail. `===` and `!==` only. The ONE loose form kept is `== null` / `!= null`, the
+     deliberate "null or undefined" check; `== undefined` is not that form and is refused like any other. A value
+     that arrives as text (a request body, a form box) is converted on purpose (`Number(x)`, `String(id)`) and then
+     compared strictly. The audit test audit-tests/rule3-strict-equality.test.js proves a new `==` fails the lint. */
+  'eqeqeq': ['error', 'always', { null: 'ignore' }],
   /* A WARNING, NOT AN ERROR, AND THE DIFFERENCE IS DELIBERATE. Everything above
      is a bug: it will misbehave when it runs, so it stops the build. A local
      that nobody reads is untidy — it does not misbehave, it just sits there.
@@ -382,7 +389,9 @@ const BUG_RULES = {
 
 module.exports = [
   /* vendor/ is third-party bytes, never edited and never swept by our own checks (vendor/README.md) */
-  { ignores: ['node_modules/**', 'coverage/**', 'prototype/**', 'test/chromium/shots/**', 'js/aimd.js', 'vendor/**'] },
+  /* js/aimd.js is app code (the model's markdown, escaped) and is read like the rest (security round 2, Rule 3): it
+     parses and passes every rule; it used to be left out as "binary-ish" because it holds a literal NUL marker. */
+  { ignores: ['node_modules/**', 'coverage/**', 'prototype/**', 'test/chromium/shots/**', 'vendor/**'] },
 
   /* The app: plain scripts in a browser, sharing one global namespace. */
   {
@@ -455,6 +464,12 @@ module.exports = [
       },
     },
     rules: BUG_RULES,
+  },
+
+  /* The security proofs and the restore script are code too: the same strict comparisons (Rule 3). */
+  {
+    files: ['audit-tests/**/*.js', 'scripts/**/*.js'],
+    rules: { 'eqeqeq': ['error', 'always', { null: 'ignore' }] },
   },
 
   /* NO `var` (security round 2, Rule 5 / E14, 7 Dec 2026: "a code rule bans any and var"). `let` and `const` only, in

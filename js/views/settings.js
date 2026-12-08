@@ -7222,6 +7222,32 @@ const stLastBackup=()=>{ try{ return lsGet('hati.v1.lastBackup'); }catch(e){ glo
 
 /* the Mailroom is on when the server says so (`on`, mailroomPublic); `key` only in a browser-only workspace */
 function stMailroomIsOn(m){ return !!(m && (m.on || m.key)); }
+/* EMAILS HaTi COULD NOT FILE (security round 2, Rule 14, 7 Dec 2026): an email is saved first and filed from a queue,
+   tried again on its own; one that still could not be filed waits here, with the server's plain sentence and
+   reference, and Try again (POST /api/jobs/:id/retry). Admins only, as this whole panel is; read from GET /api/jobs. */
+async function stMailroomJobsPaint(){
+  const box=document.getElementById('st-mr-jobs'); if(!box) return;
+  let l=null;
+  try{ l=await api('jobs?status=failed'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (1)', _); l=null; }
+  if(!box.isConnected) return;
+  if(!l){ box.innerHTML=''; return; }
+  const jobs=(l.jobs||[]).filter(j=>j.kind==='mailroom');
+  const waiting=Number((l.counts||{}).queued||0)+Number((l.counts||{}).running||0);
+  const head=`<div style="font-size:var(--t-label);font-weight:var(--w-strong);color:var(--color-neutral-600);margin-bottom:var(--s-2)">${esc(i18t('set_mailroom_jobs_head'))}</div>`;
+  const rows=jobs.map(j=>`<div class="st-mr-job" style="display:flex;gap:var(--s-3);align-items:flex-start;padding:var(--s-2) 0;border-top:1px solid var(--color-neutral-200)">
+      <div style="flex:1 1 auto;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.about||j.id)}</div>
+        <div class="st-note">${esc(j.error||'')} · ${esc(i18t('set_mailroom_jobs_tries',{n:j.tries}))}</div></div>
+      <button type="button" data-st-mr-retry="${esc(j.id)}" style="${ST_BTN_SM};flex:0 0 auto;white-space:nowrap">${esc(i18t('set_mailroom_jobs_retry'))}</button></div>`).join('');
+  box.innerHTML=head+(rows||`<p class="st-note">${esc(i18t('set_mailroom_jobs_none'))}</p>`)
+    +(waiting?`<p class="st-note">${esc(i18t('set_mailroom_jobs_wait',{n:waiting}))}</p>`:'')
+    +(l.more?`<p class="st-note">${esc(i18t('set_mailroom_jobs_more'))}</p>`:'');
+  box.querySelectorAll('[data-st-mr-retry]').forEach(b=>b.addEventListener('click',async()=>{
+    b.disabled=true;
+    try{ await api('jobs/'+encodeURIComponent(b.dataset.stMrRetry)+'/retry','POST',{}); toast(i18t('set_mailroom_jobs_retried'),'ok'); }
+    catch(e){ toast((e&&e.message)||i18t('co_settings_save_failed'),'err'); }
+    Promise.resolve(stMailroomJobsPaint()).catch(err => globalThis.hatiQuiet?.('views/settings:stMailroomJobsPaint (2)', err));
+  }));
+}
 /* the Mailroom the server last answered a settings save with (saveSettings → stMailroomTake), read once by its panel */
 let _stMailroomTold=null;
 function stMailroomTake(m){ _stMailroomTold=(m && typeof m==='object') ? m : null; }
@@ -7921,9 +7947,11 @@ const SET_PANELS={
         <button id="st-mr-save" style="${ST_BTN_SM}">${i18t('act_save')}</button>
         ${stMailroomIsOn(m)?`<button id="st-mr-off" style="${ST_BTN_SM}">${esc(i18t('set_mailroom_turn_off'))}</button>`:''}
       </div>
-      <p class="st-note" style="margin-top:var(--s-3)">${i18t('set_mailroom_note')} ${esc(i18t('set_mailroom_sign_how'))}</p>`;
+      <p class="st-note" style="margin-top:var(--s-3)">${i18t('set_mailroom_note')} ${esc(i18t('set_mailroom_sign_how'))}</p>
+      ${stMailroomIsOn(m)&&window.API_MODE&&window.API_MODE()?`<div id="st-mr-jobs" style="margin-top:var(--s-4)"></div>`:''}`;
     },
     wire(){
+      Promise.resolve(stMailroomJobsPaint()).catch(err => globalThis.hatiQuiet?.('views/settings:wire', err));
       document.getElementById('st-mr-new')?.addEventListener('click',()=>{
         /* CRYPTO, NEVER Math.random — this is the only thing standing between
            a stranger and this workspace's import queue. */

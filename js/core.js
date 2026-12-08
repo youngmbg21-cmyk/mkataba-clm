@@ -4251,7 +4251,7 @@ function openModal(html, opts={}){
      A first open, and a page-sized dialog, behave exactly as before. */
   const kept=replacing ? modalKeptOf(root) : null;
   const opener=stacked ? openerNow : ((replacing && _modalOpener) || document.activeElement);
-  if(_modalRelease){ try{ _modalRelease(); }catch(e){ globalThis.hatiQuiet?.('core:openModal', e);} _modalRelease=null; }
+  if(_modalRelease){ try{ _modalRelease(); }catch(e){ globalThis.hatiQuiet?.('core:openModal (1)', e);} _modalRelease=null; }
   /* WHAT A CLOSE MUST ALSO PUT AWAY (opts.onClose; the send screen's face of
      Jambo's panel, round 11's gaps): a dialog replaced by another is closed
      too, so its own put-away runs first */
@@ -4298,8 +4298,8 @@ function openModal(html, opts={}){
      before arming, because the share dialog replaces this root wholesale on
      its second paint and would otherwise leave the first panel's listeners
      behind. See dragDialog above for the rules it keeps. */
-  if(_modalDrag){ try{ _modalDrag(); }catch(e){} _modalDrag=null; }
-  if(_modalPin){ try{ _modalPin(); }catch(e){} _modalPin=null; }
+  if(_modalDrag){ try{ _modalDrag(); }catch(e){ globalThis.hatiQuiet?.('core:openModal (2)', e);} _modalDrag=null; }
+  if(_modalPin){ try{ _modalPin(); }catch(e){ globalThis.hatiQuiet?.('core:openModal (3)', e);} _modalPin=null; }
   if(panel && opts.page) dlgPageAdopt(root, panel, opts.page);
   if(panel){ _modalOpener = opener; _modalRelease = trapFocus(panel, { opener });
     _modalDrag = (typeof dragDialog==='function') ? dragDialog(panel) : null;

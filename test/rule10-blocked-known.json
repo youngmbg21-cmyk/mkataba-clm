@@ -1,1 +1,1711 @@
-{"blocked":[]}
+{
+ "why": "Rule 10 (security round 2, 7 Dec 2026): places that still swallow an error because an EXISTING test pins their exact words, or reads a fixed-size window of source around them, and the round may not edit an existing test. Blocked - needs owner. This list ONLY SHRINKS: fix a place (and its test, with the owner's yes) and take its line out; audit-tests/rule10-no-silent-errors.test.js fails on a line whose place is gone and on any count above the one written here.",
+ "blocked": [
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-silent-catch",
+   "where": "aiPopBack",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1014-the-bug-log-round.test.js"
+   ]
+  },
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-empty",
+   "where": "aiPopBack",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1014-the-bug-log-round.test.js"
+   ]
+  },
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-silent-catch",
+   "where": "closeAI",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f810-one-conversation-two-places.test.js"
+   ]
+  },
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-empty",
+   "where": "closeAI",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f810-one-conversation-two-places.test.js"
+   ]
+  },
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-silent-catch",
+   "where": "aiLocalClaude",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1260-the-status-line.test.js"
+   ]
+  },
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-empty",
+   "where": "aiLocalClaude",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1260-the-status-line.test.js"
+   ]
+  },
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-silent-catch",
+   "where": "aiStreamRenderer",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1260-the-status-line.test.js"
+   ]
+  },
+  {
+   "file": "js/ai.js",
+   "rule": "hati/no-empty",
+   "where": "aiStreamRenderer",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1260-the-status-line.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-silent-catch",
+   "where": "renderPageHeader",
+   "text": "catch(_){ }",
+   "count": 1,
+   "heldBy": [
+    "test/f978-the-way-back-is-where-you-were.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-empty",
+   "where": "renderPageHeader",
+   "text": "catch(_){ }",
+   "count": 1,
+   "heldBy": [
+    "test/f978-the-way-back-is-where-you-were.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-silent-catch",
+   "where": "setView",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f454-who-is-in-the-room.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-empty",
+   "where": "setView",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f454-who-is-in-the-room.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-floating-promise",
+   "where": "buildAlerts",
+   "text": "lessonWeekStart();",
+   "count": 1,
+   "heldBy": [
+    "test/f1284-then-and-now-a-picture-and-the-weekly-walk.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-silent-catch",
+   "where": "updateAlertBadge",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f264-a-note-on-one-change.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-empty",
+   "where": "updateAlertBadge",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f264-a-note-on-one-change.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-silent-catch",
+   "where": "applyPanelLayout",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f303-notes-are-one-system.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-empty",
+   "where": "applyPanelLayout",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f303-notes-are-one-system.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-silent-catch",
+   "where": "renderContextPanel",
+   "text": "catch(_){ rows=[]; }",
+   "count": 1,
+   "heldBy": [
+    "test/f905-nothing-floats-over-the-page.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-silent-catch",
+   "where": "renderContextPanel",
+   "text": "catch(_){}",
+   "count": 2,
+   "heldBy": [
+    "test/f905-nothing-floats-over-the-page.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-empty",
+   "where": "renderContextPanel",
+   "text": "catch(_){}",
+   "count": 2,
+   "heldBy": [
+    "test/f905-nothing-floats-over-the-page.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-silent-catch",
+   "where": "clearPrintRoot",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1235-printing-prints-the-page.test.js"
+   ]
+  },
+  {
+   "file": "js/app.js",
+   "rule": "hati/no-empty",
+   "where": "clearPrintRoot",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1235-printing-prints-the-page.test.js"
+   ]
+  },
+  {
+   "file": "js/components.js",
+   "rule": "hati/no-silent-catch",
+   "where": "ready",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f881-the-small-ones.test.js"
+   ]
+  },
+  {
+   "file": "js/components.js",
+   "rule": "hati/no-empty",
+   "where": "ready",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f881-the-small-ones.test.js"
+   ]
+  },
+  {
+   "file": "js/components.js",
+   "rule": "hati/no-silent-catch",
+   "where": "run",
+   "text": "catch (_){ /* a convenience */ }",
+   "count": 1,
+   "heldBy": [
+    "test/f1224-links-share-the-press-line.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "onClick",
+   "text": "draftWallSend();",
+   "count": 1,
+   "heldBy": [
+    "test/f924-first-timer-rounds.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "caSlashTake",
+   "text": "caCmdAct(r.k, caCmdHostOf(inp), '', r.c);",
+   "count": 1,
+   "heldBy": [
+    "test/f1266-prepare-my-call-as-drawn.test.js",
+    "test/f1271-handover-pack-as-drawn.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "caSlashTake",
+   "text": "caCmdAct('check', caCmdHostOf(inp), r.d, r.c);",
+   "count": 1,
+   "heldBy": [
+    "test/f1273-check-against-as-drawn.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "caCmdTyped",
+   "text": "caCmdChanged(host || caCmdHostOf(null), p, t);",
+   "count": 1,
+   "heldBy": [
+    "test/f1265-whats-changed-as-drawn.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "caCmdTyped",
+   "text": "caCmdAmnReword(m, t, host);",
+   "count": 1,
+   "heldBy": [
+    "test/f1275-amend-many-as-drawn.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "window.intelAsk(q);",
+   "count": 1,
+   "heldBy": [
+    "test/f1266-prepare-my-call-as-drawn.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "window.aiSubmit(q);",
+   "count": 1,
+   "heldBy": [
+    "test/f1266-prepare-my-call-as-drawn.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-silent-catch",
+   "where": "caAskAnywhere",
+   "text": "catch (_){ b = false; }",
+   "count": 2,
+   "heldBy": [
+    "test/f1189-im-new.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "caAskAnywhere",
+   "text": "boardShowGo(t);",
+   "count": 1,
+   "heldBy": [
+    "test/f1189-im-new.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "caAskAnywhere",
+   "text": "intelAsk(t);",
+   "count": 3,
+   "heldBy": [
+    "test/f1189-im-new.test.js",
+    "test/f737-show-it-here-first.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-silent-catch",
+   "where": "caAskAnywhere",
+   "text": "catch (_){ pc = false; }",
+   "count": 1,
+   "heldBy": [
+    "test/f1189-im-new.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-floating-promise",
+   "where": "caAskAnywhere",
+   "text": "stJbAskJambo(t);",
+   "count": 1,
+   "heldBy": [
+    "test/f1189-im-new.test.js"
+   ]
+  },
+  {
+   "file": "js/copilotacts.js",
+   "rule": "hati/no-silent-catch",
+   "where": "caAskAnywhere",
+   "text": "catch (_){ u = null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f1189-im-new.test.js"
+   ]
+  },
+  {
+   "file": "js/draft.js",
+   "rule": "hati/no-floating-promise",
+   "where": "draftRead",
+   "text": "draftNothingFits(out, sentence, String((r&&r.why)||''), String((r&&r.closestName)||''));",
+   "count": 1,
+   "heldBy": [
+    "test/f333-the-six-upgrades.test.js"
+   ]
+  },
+  {
+   "file": "js/mobile-contract.js",
+   "rule": "hati/no-silent-catch",
+   "where": "mShareCreate",
+   "text": "catch(_){ no=null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f490-one-link-check-for-every-kind.test.js"
+   ]
+  },
+  {
+   "file": "js/mobile.js",
+   "rule": "hati/no-floating-promise",
+   "where": "mWire",
+   "text": "stMyCopyDownload(b);",
+   "count": 1,
+   "heldBy": [
+    "test/f1363-a-copy-by-permission.test.js"
+   ]
+  },
+  {
+   "file": "js/obligations.js",
+   "rule": "hati/no-silent-catch",
+   "where": "renewalDecisionOf",
+   "text": "catch(_){ served = null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f358-the-process-flow-fixes.test.js"
+   ]
+  },
+  {
+   "file": "js/obligations.js",
+   "rule": "hati/no-floating-promise",
+   "where": "obwAddOpen",
+   "text": "runFindObligations(c);",
+   "count": 1,
+   "heldBy": [
+    "test/f874-round-two-the-lists.test.js"
+   ]
+  },
+  {
+   "file": "js/playbook.js",
+   "rule": "hati/no-silent-catch",
+   "where": "runPlaybookReview",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f414-the-overnight-negotiation.test.js"
+   ]
+  },
+  {
+   "file": "js/playbook.js",
+   "rule": "hati/no-empty",
+   "where": "runPlaybookReview",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f414-the-overnight-negotiation.test.js"
+   ]
+  },
+  {
+   "file": "js/playbook.js",
+   "rule": "hati/no-silent-catch",
+   "where": "runPlaybookReview",
+   "text": "catch(e){ if(!opts.quiet) toast(i18t('pb_review_unavailable'),'warn'); }",
+   "count": 1,
+   "heldBy": [
+    "test/f273-auto-triage-on-upload.test.js"
+   ]
+  },
+  {
+   "file": "js/presence.js",
+   "rule": "hati/no-silent-catch",
+   "where": "presenceSay",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f749-follow-me-on-home.test.js"
+   ]
+  },
+  {
+   "file": "js/presence.js",
+   "rule": "hati/no-empty",
+   "where": "presenceSay",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f749-follow-me-on-home.test.js"
+   ]
+  },
+  {
+   "file": "js/presence.js",
+   "rule": "hati/no-floating-promise",
+   "where": "presenceStart",
+   "text": "presenceSay(id);",
+   "count": 1,
+   "heldBy": [
+    "test/f494-an-ask-lives-until-the-asker-leaves.test.js"
+   ]
+  },
+  {
+   "file": "js/presence.js",
+   "rule": "hati/no-floating-promise",
+   "where": "presenceStart",
+   "text": "presenceKeepAsks(id);",
+   "count": 1,
+   "heldBy": [
+    "test/f494-an-ask-lives-until-the-asker-leaves.test.js"
+   ]
+  },
+  {
+   "file": "js/approvals.js",
+   "rule": "hati/no-silent-catch",
+   "where": "buildApprovalChain",
+   "text": "catch(_){ sa=null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f375-approval-before-signing.test.js"
+   ]
+  },
+  {
+   "file": "js/approvals.js",
+   "rule": "hati/no-silent-catch",
+   "where": "signerRouteWindow",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f398-the-signing-route-is-a-timeline.test.js"
+   ]
+  },
+  {
+   "file": "js/approvals.js",
+   "rule": "hati/no-empty",
+   "where": "signerRouteWindow",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f398-the-signing-route-is-a-timeline.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-silent-catch",
+   "where": "startApp",
+   "text": "catch(_){}",
+   "count": 2,
+   "heldBy": [
+    "test/f1127-discover-is-ready-before-it-is-opened.test.js",
+    "test/f349-nine-off-five-images.test.js",
+    "test/f350-counterparty-leads-and-the-work-order.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-empty",
+   "where": "startApp",
+   "text": "catch(_){}",
+   "count": 2,
+   "heldBy": [
+    "test/f1127-discover-is-ready-before-it-is-opened.test.js",
+    "test/f349-nine-off-five-images.test.js",
+    "test/f350-counterparty-leads-and-the-work-order.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-floating-promise",
+   "where": "startApp",
+   "text": "pollPendingResponses();",
+   "count": 1,
+   "heldBy": [
+    "test/f1002-the-seals-only-a-page-can-draw.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-floating-promise",
+   "where": "startApp",
+   "text": "refreshAiUsage();",
+   "count": 1,
+   "heldBy": [
+    "test/f1002-the-seals-only-a-page-can-draw.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-floating-promise",
+   "where": "startApp",
+   "text": "sealCatchUpPage();",
+   "count": 1,
+   "heldBy": [
+    "test/f1002-the-seals-only-a-page-can-draw.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-silent-catch",
+   "where": "openModal",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f346-five-off-five-images.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-empty",
+   "where": "openModal",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f346-five-off-five-images.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-floating-promise",
+   "where": "openModal",
+   "text": "closeModalGuarded();",
+   "count": 1,
+   "heldBy": [
+    "test/f393-overnight-cleanup.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-silent-catch",
+   "where": "closeModal",
+   "text": "catch(e){}",
+   "count": 3,
+   "heldBy": [
+    "test/f265-a-window-you-can-move.test.js",
+    "test/f385-the-compact-ladder.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-empty",
+   "where": "closeModal",
+   "text": "catch(e){}",
+   "count": 3,
+   "heldBy": [
+    "test/f265-a-window-you-can-move.test.js",
+    "test/f385-the-compact-ladder.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-silent-catch",
+   "where": "issueSigningRouteLinks",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1015-after-you-send.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-empty",
+   "where": "issueSigningRouteLinks",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1015-after-you-send.test.js"
+   ]
+  },
+  {
+   "file": "js/core.js",
+   "rule": "hati/no-silent-catch",
+   "where": "pollPendingResponses",
+   "text": "catch(e){ return; }",
+   "count": 1,
+   "heldBy": [
+    "test/f238-a-round-that-lands.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-silent-catch",
+   "where": "pdSignPaperPaint",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f754-fill-in-and-the-road-pass-two.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-empty",
+   "where": "pdSignPaperPaint",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f754-fill-in-and-the-road-pass-two.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-floating-promise",
+   "where": "pd2AmSay",
+   "text": "pd2AmAskRun(String(c.id), String(text).trim(), false);",
+   "count": 1,
+   "heldBy": [
+    "test/f1187-tell-jambo-the-change.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-silent-catch",
+   "where": "pdPaint",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f754-fill-in-and-the-road-pass-two.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-empty",
+   "where": "pdPaint",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f754-fill-in-and-the-road-pass-two.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-silent-catch",
+   "where": "(top)",
+   "text": "catch (_){}",
+   "count": 2,
+   "heldBy": [
+    "test/f1024-a-tab-change-never-flashes.test.js",
+    "test/f1041-the-form-drawn-properly.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-empty",
+   "where": "(top)",
+   "text": "catch (_){}",
+   "count": 2,
+   "heldBy": [
+    "test/f1024-a-tab-change-never-flashes.test.js",
+    "test/f1041-the-form-drawn-properly.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-silent-catch",
+   "where": "pdNoteRows",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f747-a-note-of-yours-here.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-empty",
+   "where": "pdNoteRows",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f747-a-note-of-yours-here.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "pd2BriefOpen(cc.id);",
+   "count": 1,
+   "heldBy": [
+    "test/f707-jambos-tray.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "intelAsk(_pdT(row[2]));",
+   "count": 1,
+   "heldBy": [
+    "test/f939-one-send-door-stale-hold-and-deal-edge.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-silent-catch",
+   "where": "pd2Facts",
+   "text": "catch (_){ q = null; }",
+   "count": 3,
+   "heldBy": [
+    "test/f1014-the-bug-log-round.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-silent-catch",
+   "where": "pd2Facts",
+   "text": "catch (_){ from = null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f1014-the-bug-log-round.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-silent-catch",
+   "where": "pd2Facts",
+   "text": "catch (_){ signer = ''; }",
+   "count": 1,
+   "heldBy": [
+    "test/f1014-the-bug-log-round.test.js"
+   ]
+  },
+  {
+   "file": "js/paperdesk.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "window.readOnce(cc, { again: true });",
+   "count": 1,
+   "heldBy": [
+    "test/f1356-read-again-on-a-press.test.js",
+    "test/f1404-request-to-contract-step-2a.test.js"
+   ]
+  },
+  {
+   "file": "js/views/agents.js",
+   "rule": "hati/no-silent-catch",
+   "where": "agRunAct",
+   "text": "catch (_){ no = null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f490-one-link-check-for-every-kind.test.js"
+   ]
+  },
+  {
+   "file": "js/views/approvalsview.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "apnPeekOpen(b.getAttribute('data-apn-peek'));",
+   "count": 1,
+   "heldBy": [
+    "test/f1093-playbook-and-the-paper.test.js"
+   ]
+  },
+  {
+   "file": "js/views/breakdown.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "readOnce(c);",
+   "count": 1,
+   "heldBy": [
+    "test/f1263-jambo-reads-once.test.js"
+   ]
+  },
+  {
+   "file": "js/views/counter.js",
+   "rule": "hati/no-floating-promise",
+   "where": "deskGoBack",
+   "text": "window.closeModalGuarded();",
+   "count": 1,
+   "heldBy": [
+    "test/f753-one-sheet-pass-two.test.js"
+   ]
+  },
+  {
+   "file": "js/views/inspector.js",
+   "rule": "hati/no-silent-catch",
+   "where": "jlFolded",
+   "text": "catch (_){ _jlFold = false; }",
+   "count": 1,
+   "heldBy": [
+    "test/f804-jambos-list-panel.test.js"
+   ]
+  },
+  {
+   "file": "js/views/inspector.js",
+   "rule": "hati/no-floating-promise",
+   "where": "jlAsk",
+   "text": "aiAskWords(t);",
+   "count": 2,
+   "heldBy": [
+    "test/f1189-im-new.test.js",
+    "test/f804-jambos-list-panel.test.js"
+   ]
+  },
+  {
+   "file": "js/views/inspector.js",
+   "rule": "hati/no-silent-catch",
+   "where": "jlAsk",
+   "text": "catch (_){ pc = false; }",
+   "count": 1,
+   "heldBy": [
+    "test/f1189-im-new.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intake.js",
+   "rule": "hati/no-silent-catch",
+   "where": "loadIntake",
+   "text": "tplLibReady().catch(()=>false)",
+   "count": 1,
+   "heldBy": [
+    "test/f1414-user-testing-requests.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intake.js",
+   "rule": "hati/no-silent-catch",
+   "where": "intakeLinkGo",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1414-user-testing-requests.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intake.js",
+   "rule": "hati/no-empty",
+   "where": "intakeLinkGo",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1414-user-testing-requests.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intake.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "intakeTakeDraft(el.getAttribute('data-ikn-takedraft'));",
+   "count": 1,
+   "heldBy": [
+    "test/f1405-request-to-contract-step-2b.test.js"
+   ]
+  },
+  {
+   "file": "js/views/library.js",
+   "rule": "hati/no-floating-promise",
+   "where": "onMenu",
+   "text": "pbResetPlaybook();",
+   "count": 1,
+   "heldBy": [
+    "test/f390-the-inspector-on-four-more-pages.test.js"
+   ]
+  },
+  {
+   "file": "js/views/library.js",
+   "rule": "hati/no-floating-promise",
+   "where": "onMenu",
+   "text": "pbRemoveType(key);",
+   "count": 1,
+   "heldBy": [
+    "test/f390-the-inspector-on-four-more-pages.test.js"
+   ]
+  },
+  {
+   "file": "js/views/migration.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "migDropTake(e.dataTransfer);",
+   "count": 1,
+   "heldBy": [
+    "test/f1068-jambos-panels-five-parts.test.js"
+   ]
+  },
+  {
+   "file": "js/views/newstandard.js",
+   "rule": "hati/no-floating-promise",
+   "where": "click",
+   "text": "open(op, st.how !== 'clause');",
+   "count": 1,
+   "heldBy": [
+    "test/f1416-from-nothing-writes-the-whole-contract.test.js"
+   ]
+  },
+  {
+   "file": "js/views/reads.js",
+   "rule": "hati/no-floating-promise",
+   "where": "go",
+   "text": "rdLoad(true);",
+   "count": 1,
+   "heldBy": [
+    "test/f1127-discover-is-ready-before-it-is-opened.test.js"
+   ]
+  },
+  {
+   "file": "js/views/reads.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "dsnCarry();",
+   "count": 1,
+   "heldBy": [
+    "test/f1063-a-read-finishes-and-can-be-cancelled.test.js"
+   ]
+  },
+  {
+   "file": "js/views/portal.js",
+   "rule": "hati/no-silent-catch",
+   "where": "portalRespond",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f393-overnight-cleanup.test.js"
+   ]
+  },
+  {
+   "file": "js/views/portal.js",
+   "rule": "hati/no-empty",
+   "where": "portalRespond",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f393-overnight-cleanup.test.js"
+   ]
+  },
+  {
+   "file": "js/views/register.js",
+   "rule": "hati/no-silent-catch",
+   "where": "paint",
+   "text": "catch(_){ menu=''; }",
+   "count": 1,
+   "heldBy": [
+    "test/f806-negotiations-as-drawn.test.js"
+   ]
+  },
+  {
+   "file": "js/views/templatelib.js",
+   "rule": "hati/no-floating-promise",
+   "where": "tplLibMetaModal",
+   "text": "openTemplateLibDetail(t.id);",
+   "count": 1,
+   "heldBy": [
+    "test/f376-one-door-to-standards.test.js"
+   ]
+  },
+  {
+   "file": "js/views/templatebuilder.js",
+   "rule": "hati/no-silent-catch",
+   "where": "tbDraftKeep",
+   "text": "catch (_) { return false; }",
+   "count": 1,
+   "heldBy": [
+    "test/f907-prompt-and-build.test.js"
+   ]
+  },
+  {
+   "file": "js/views/templatebuilder.js",
+   "rule": "hati/no-floating-promise",
+   "where": "openTemplateBuilder",
+   "text": "tbWholeStart(_tb.said, { first: true });",
+   "count": 1,
+   "heldBy": [
+    "test/f1406-request-to-contract-step-2c.test.js",
+    "test/f1416-from-nothing-writes-the-whole-contract.test.js",
+    "test/f1421-the-twelve-fixes.test.js"
+   ]
+  },
+  {
+   "file": "js/views/templatebuilder.js",
+   "rule": "hati/no-floating-promise",
+   "where": "(top)",
+   "text": "tbOneOffGo();",
+   "count": 1,
+   "heldBy": [
+    "test/f1406-request-to-contract-step-2c.test.js"
+   ]
+  },
+  {
+   "file": "js/views/templatebuilder.js",
+   "rule": "hati/no-floating-promise",
+   "where": "tbPaint",
+   "text": "tbPaintBranding();",
+   "count": 1,
+   "heldBy": [
+    "test/f764-our-paper-check-two-fixes.test.js",
+    "test/f907-prompt-and-build.test.js"
+   ]
+  },
+  {
+   "file": "js/views/templatebuilder.js",
+   "rule": "hati/no-floating-promise",
+   "where": "go",
+   "text": "openTemplateLibDetail(_tb.tid);",
+   "count": 1,
+   "heldBy": [
+    "test/f907-prompt-and-build.test.js"
+   ]
+  },
+  {
+   "file": "js/wizard.js",
+   "rule": "hati/no-silent-catch",
+   "where": "goCreate",
+   "text": "catch(_){ /* the act says its own refusal */ }",
+   "count": 1,
+   "heldBy": [
+    "test/f1398-user-testing-5.test.js"
+   ]
+  },
+  {
+   "file": "js/wizard.js",
+   "rule": "hati/no-silent-catch",
+   "where": "openNewAgreement",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f706-draft-one-sheet.test.js"
+   ]
+  },
+  {
+   "file": "js/wizard.js",
+   "rule": "hati/no-empty",
+   "where": "openNewAgreement",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f706-draft-one-sheet.test.js"
+   ]
+  },
+  {
+   "file": "js/wizard.js",
+   "rule": "hati/no-floating-promise",
+   "where": "openNewAgreement",
+   "text": "naJamboFill();",
+   "count": 1,
+   "heldBy": [
+    "test/f1280-one-press-fills-the-form.test.js"
+   ]
+  },
+  {
+   "file": "server/server.js",
+   "rule": "hati/no-silent-catch",
+   "where": "(top)",
+   "text": "catch (_) {}",
+   "count": 1,
+   "heldBy": [
+    "test/f659-the-brain-shows-its-stack.test.js"
+   ]
+  },
+  {
+   "file": "server/server.js",
+   "rule": "hati/no-empty",
+   "where": "(top)",
+   "text": "catch (_) {}",
+   "count": 1,
+   "heldBy": [
+    "test/f659-the-brain-shows-its-stack.test.js"
+   ]
+  },
+  {
+   "file": "server/server.js",
+   "rule": "hati/no-silent-catch",
+   "where": "webhookQueue",
+   "text": "Promise.resolve().then(() => webhookFire(kind, factsFn)).catch(() => {})",
+   "count": 1,
+   "heldBy": [
+    "test/f221-events-out.test.js"
+   ]
+  },
+  {
+   "file": "server/server.js",
+   "rule": "hati/no-silent-catch",
+   "where": "shareCodeOn",
+   "text": "catch (_) { return false; }",
+   "count": 1,
+   "heldBy": [
+    "test/f452-the-code-at-the-door.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-silent-catch",
+   "where": "rlCloseClauseEditor",
+   "text": "catch(_){}",
+   "count": 7,
+   "heldBy": [
+    "test/f289-one-pair-of-hands.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-empty",
+   "where": "rlCloseClauseEditor",
+   "text": "catch(_){}",
+   "count": 7,
+   "heldBy": [
+    "test/f289-one-pair-of-hands.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-silent-catch",
+   "where": "ceRenderPaper",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-empty",
+   "where": "ceRenderPaper",
+   "text": "catch (_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-silent-catch",
+   "where": "ceRenderPaper",
+   "text": "catch (e){}",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-empty",
+   "where": "ceRenderPaper",
+   "text": "catch (e){}",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-silent-catch",
+   "where": "ceRenderPaper",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-empty",
+   "where": "ceRenderPaper",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-floating-promise",
+   "where": "ceSayRun",
+   "text": "ceAsk(_ceSay.q, { say: true });",
+   "count": 1,
+   "heldBy": [
+    "test/f1393-say-the-change.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-floating-promise",
+   "where": "ceSayPress",
+   "text": "openShareModal(k);",
+   "count": 1,
+   "heldBy": [
+    "test/f1393-say-the-change.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-floating-promise",
+   "where": "ceAskHere",
+   "text": "ceAsk(q);",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-silent-catch",
+   "where": "ceSelectionRead",
+   "text": "catch(_){ mrect = null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-floating-promise",
+   "where": "ceCutPassage",
+   "text": "ceFile();",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-floating-promise",
+   "where": "ceWirePage",
+   "text": "ceSaveAndOn();",
+   "count": 1,
+   "heldBy": [
+    "test/f245-the-clause-editor.test.js",
+    "test/f422-their-side-mirrors-ours.test.js"
+   ]
+  },
+  {
+   "file": "js/views/clauseeditor.js",
+   "rule": "hati/no-floating-promise",
+   "where": "ceWirePage",
+   "text": "ceRejectTheirs(on);",
+   "count": 1,
+   "heldBy": [
+    "test/f1220-the-editor-panel-ls.test.js"
+   ]
+  },
+  {
+   "file": "js/views/homeboard.js",
+   "rule": "hati/no-floating-promise",
+   "where": "hbAgentWorkPress",
+   "text": "agRunAct(key, act.getAttribute('data-ag-act'));",
+   "count": 1,
+   "heldBy": [
+    "test/f800-jambos-work-on-the-board.test.js"
+   ]
+  },
+  {
+   "file": "js/views/homeboard.js",
+   "rule": "hati/no-floating-promise",
+   "where": "hbOnClick",
+   "text": "intelAsk(q);",
+   "count": 1,
+   "heldBy": [
+    "test/f515-three-next-questions.test.js"
+   ]
+  },
+  {
+   "file": "js/views/homeboard.js",
+   "rule": "hati/no-floating-promise",
+   "where": "hbOnClick",
+   "text": "hbLvAsk();",
+   "count": 1,
+   "heldBy": [
+    "test/f801-how-far-the-agents-may-go.test.js"
+   ]
+  },
+  {
+   "file": "js/views/settings.js",
+   "rule": "hati/no-floating-promise",
+   "where": "stJbBoxAsk",
+   "text": "stJbAskJambo(q);",
+   "count": 1,
+   "heldBy": [
+    "test/f811-one-reader-for-every-jambo-box.test.js"
+   ]
+  },
+  {
+   "file": "js/views/settings.js",
+   "rule": "hati/no-floating-promise",
+   "where": "wire",
+   "text": "stAgentsPaint();",
+   "count": 1,
+   "heldBy": [
+    "test/f529-board-read-the-whole-book.test.js"
+   ]
+  },
+  {
+   "file": "js/views/settings.js",
+   "rule": "hati/no-floating-promise",
+   "where": "wire",
+   "text": "stBookLoad();",
+   "count": 1,
+   "heldBy": [
+    "test/f529-board-read-the-whole-book.test.js"
+   ]
+  },
+  {
+   "file": "js/views/settings.js",
+   "rule": "hati/no-floating-promise",
+   "where": "stPagePaint",
+   "text": "stLoadAiCfgOnce();",
+   "count": 1,
+   "heldBy": [
+    "test/f603-market-keeps-your-language.test.js"
+   ]
+  },
+  {
+   "file": "js/views/settings.js",
+   "rule": "hati/no-floating-promise",
+   "where": "renderClauseLibrary",
+   "text": "stdRemoveClause(Number(b.getAttribute('data-cl-del')));",
+   "count": 1,
+   "heldBy": [
+    "test/f415-the-overnight-screens.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-floating-promise",
+   "where": "openUploadModal",
+   "text": "submitUpload();",
+   "count": 1,
+   "heldBy": [
+    "test/f1120-contract-details-legora-popups.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-floating-promise",
+   "where": "wireActionBar",
+   "text": "issueSigningAct(c);",
+   "count": 1,
+   "heldBy": [
+    "test/f51-negotiation-room-journey.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-silent-catch",
+   "where": "roomHomeLand",
+   "text": "catch(_){ }",
+   "count": 1,
+   "heldBy": [
+    "test/f1412-request-to-contract-step-2i.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-empty",
+   "where": "roomHomeLand",
+   "text": "catch(_){ }",
+   "count": 1,
+   "heldBy": [
+    "test/f1412-request-to-contract-step-2i.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-floating-promise",
+   "where": "paintKtTriage",
+   "text": "ktTriageReread(c, btn.getAttribute('data-kt-tri-key'));",
+   "count": 1,
+   "heldBy": [
+    "test/f475-readings-renewal-obligations.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-floating-promise",
+   "where": "paintKtTriage",
+   "text": "runFindObligations(c);",
+   "count": 1,
+   "heldBy": [
+    "test/f366-the-uploaded-contract-fixed.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-floating-promise",
+   "where": "roomMenuWire",
+   "text": "outsideSetRoute(getContract(c.id)||c,'outside');",
+   "count": 1,
+   "heldBy": [
+    "test/f754-fill-in-and-the-road-pass-two.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-floating-promise",
+   "where": "renderWorkspace",
+   "text": "readGateAsk(c).then(ok=>{ if(ok) openShareModal(c); });",
+   "count": 1,
+   "heldBy": [
+    "test/f1417-the-gaps-closed.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-floating-promise",
+   "where": "renderWorkspace",
+   "text": "openShareModal(c);",
+   "count": 1,
+   "heldBy": [
+    "test/f1417-the-gaps-closed.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-silent-catch",
+   "where": "docDutyOn",
+   "text": "catch(_){ return false; }",
+   "count": 1,
+   "heldBy": [
+    "test/f339-the-words-that-make-a-promise.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-silent-catch",
+   "where": "docDutySet",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f339-the-words-that-make-a-promise.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-empty",
+   "where": "docDutySet",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f339-the-words-that-make-a-promise.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-silent-catch",
+   "where": "docReadRun",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f373-plain-english-in-the-background.test.js"
+   ]
+  },
+  {
+   "file": "js/views/contract.js",
+   "rule": "hati/no-empty",
+   "where": "docReadRun",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f373-plain-english-in-the-background.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-silent-catch",
+   "where": "intelAsk",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f935-both-halves.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-empty",
+   "where": "intelAsk",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f935-both-halves.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-silent-catch",
+   "where": "igSyncDockWidth",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f927-one-jambo-two-layers.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-empty",
+   "where": "igSyncDockWidth",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f927-one-jambo-two-layers.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-silent-catch",
+   "where": "renderIntelDock",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1044-one-home-for-a-draft-question.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-empty",
+   "where": "renderIntelDock",
+   "text": "catch(_){}",
+   "count": 1,
+   "heldBy": [
+    "test/f1044-one-home-for-a-draft-question.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-silent-catch",
+   "where": "renderIntelDock",
+   "text": "catch(_){ _s=null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f1044-one-home-for-a-draft-question.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-silent-catch",
+   "where": "renderIntelDock",
+   "text": "catch(_){ _sel=null; }",
+   "count": 1,
+   "heldBy": [
+    "test/f1044-one-home-for-a-draft-question.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-floating-promise",
+   "where": "igStripActsWire",
+   "text": "readGateAsk(k).then(ok=>{ if(ok) go(); });",
+   "count": 1,
+   "heldBy": [
+    "test/f1417-the-gaps-closed.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-floating-promise",
+   "where": "igPickWire",
+   "text": "igAnalyze(b.getAttribute('data-ig-pick'));",
+   "count": 1,
+   "heldBy": [
+    "test/f740-wall-chooses-a-paper.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-silent-catch",
+   "where": "igStripWire",
+   "text": "catch(_){ }",
+   "count": 1,
+   "heldBy": [
+    "test/f878-their-view-turns-the-panel.test.js"
+   ]
+  },
+  {
+   "file": "js/views/intelligence.js",
+   "rule": "hati/no-empty",
+   "where": "igStripWire",
+   "text": "catch(_){ }",
+   "count": 1,
+   "heldBy": [
+    "test/f878-their-view-turns-the-panel.test.js"
+   ]
+  },
+  {
+   "file": "js/views/negotiation.js",
+   "rule": "hati/no-silent-catch",
+   "where": "negoNumberingNoticeHtml",
+   "text": "catch (e) { /* unreadable is not \"nothing to do\" — leave the door live */ }",
+   "count": 1,
+   "heldBy": [
+    "test/f242-grey-or-speak.test.js"
+   ]
+  },
+  {
+   "file": "js/views/negotiation.js",
+   "rule": "hati/no-silent-catch",
+   "where": "negoAfterPaint",
+   "text": "catch (e){}",
+   "count": 1,
+   "heldBy": [
+    "test/f303-notes-are-one-system.test.js"
+   ]
+  },
+  {
+   "file": "js/views/negotiation.js",
+   "rule": "hati/no-empty",
+   "where": "negoAfterPaint",
+   "text": "catch (e){}",
+   "count": 1,
+   "heldBy": [
+    "test/f303-notes-are-one-system.test.js"
+   ]
+  },
+  {
+   "file": "js/views/negotiation.js",
+   "rule": "hati/no-floating-promise",
+   "where": "wire",
+   "text": "fileChecked();",
+   "count": 1,
+   "heldBy": [
+    "test/f422-their-side-mirrors-ours.test.js"
+   ]
+  },
+  {
+   "file": "js/views/negotiation.js",
+   "rule": "hati/no-floating-promise",
+   "where": "onDecided",
+   "text": "refreshLiveShareQuietly(c);",
+   "count": 1,
+   "heldBy": [
+    "test/f174-an-answer-reaches-their-link.test.js"
+   ]
+  }
+ ]
+}

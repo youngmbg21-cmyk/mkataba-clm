@@ -36,6 +36,9 @@ declare function getOrg(): { jurisdiction?: string } | null;
 declare function lsGet(key: string): unknown;
 declare function lsSet(key: string, value: unknown): void;
 declare function isMonetary(c: HatiMoneyRecord): boolean;
+/** js/quiet.js (security round 2, Rule 10): the one writer of "it failed and HaTi carried on" — the place and the
+    error in, a Q- reference out. Absent where quiet.js is not loaded, so it is read behind a `typeof` guard. */
+declare function hatiQuiet(where: string, e: unknown): string;
 
 interface Window {
   langId?: () => string;
