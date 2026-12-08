@@ -11,6 +11,7 @@
    AT THE PARENT every test here FAILS: the route does not exist.
    ═══════════════════════════════════════════════════════════════════════════ */
 const { test, describe, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
@@ -22,7 +23,7 @@ const share = (email, name) => w.admin.json('/api/shares', { method: 'POST', bod
     contract: { id: 'MK-A1', name: 'Supply Agreement', counterparty: 'Kabras Sugar', value: 1, valueType: 'standard' } },
   channel: 'email', recipient: { name, email }, expiryDays: 30 } });
 const expire = token => { const db = new DatabaseSync(path.join(h.dataDir, 'hati.db')); db.exec('PRAGMA busy_timeout = 5000');
-  db.prepare('UPDATE shares SET expires_at=? WHERE token=?').run(new Date(Date.now() - 864e5).toISOString(), token); db.close(); };
+  db.prepare('UPDATE shares SET expires_at=? WHERE token=?').run(new Date(Date.now() - 864e5).toISOString(), shareKey(token)); db.close(); };
 const stored = async () => w.admin.json('/api/contracts/MK-A1');
 const save = async c => { const v = c._v; const x = { ...c }; delete x._v; return w.admin.raw('/api/contracts/MK-A1', { method: 'PUT', body: { contract: x, baseVersion: v } }); };
 const ask = token => fetch(h.base + '/api/shares/' + encodeURIComponent(token) + '/ask-new', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })

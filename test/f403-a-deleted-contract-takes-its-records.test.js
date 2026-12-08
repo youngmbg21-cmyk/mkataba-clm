@@ -17,6 +17,7 @@
    Measured against a real server and read straight off its database.
    Red at the parent (3ee647b): (1)(2)(4). (3) and (5) are CONTROLS. */
 const { test, describe, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
@@ -68,11 +69,11 @@ describe('f403 — what goes with a deleted contract', () => {
     await anon.json('/api/shares/' + token + '/respond', { method: 'POST', body: {
       kind: 'hati-response', action: 'changes', name: 'Erik Lindqvist', proposals: [] } }).catch(() => null);
     const at = new Date().toISOString();
-    db.prepare('INSERT INTO share_payload_history (token, at, doc_text) VALUES (?,?,?)').run(token, at, DOC);
+    db.prepare('INSERT INTO share_payload_history (token, at, doc_text) VALUES (?,?,?)').run(shareKey(token), at, DOC);
     db.prepare('INSERT OR REPLACE INTO share_otp (token, email, code_hash, verify, verified, expires) VALUES (?,?,?,?,?,?)')
-      .run(token, 'erik@nordkust.se', 'x', 'y', 0, Date.now() + 60000);
+      .run(shareKey(token), 'erik@nordkust.se', 'x', 'y', 0, Date.now() + 60000);
     db.prepare('INSERT INTO share_responses (token, response, at, applied) VALUES (?,?,?,0)')
-      .run(token, JSON.stringify({ kind: 'hati-response', action: 'changes', at }), at);
+      .run(shareKey(token), JSON.stringify({ kind: 'hati-response', action: 'changes', at }), at);
     db.prepare("INSERT INTO signer_notices (id, contract_id, signer_id, email, sent, created_at) VALUES (?,?,?,?,1,?)")
       .run('sn_' + id, id, 's_1', 'amina@example.co.ke', at);
     db.prepare('INSERT OR REPLACE INTO briefs (contract_id, json, created_at) VALUES (?,?,?)').run(id, '{}', at);
@@ -84,7 +85,7 @@ describe('f403 — what goes with a deleted contract', () => {
     for (const t of TABLES_BY_CONTRACT)
       assert.ok(count(`SELECT COUNT(*) n FROM ${t} WHERE contract_id=?`, id) > 0, 'STAGE: ' + t + ' holds a row for ' + id);
     for (const t of TABLES_BY_TOKEN)
-      assert.ok(count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, token) > 0, 'STAGE: ' + t + ' holds a row for the link');
+      assert.ok(count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, shareKey(token)) > 0, 'STAGE: ' + t + ' holds a row for the link');
     return token;
   }
 
@@ -94,14 +95,14 @@ describe('f403 — what goes with a deleted contract', () => {
     assert.equal(del.ok, true);
     const left = {};
     for (const t of TABLES_BY_CONTRACT) left[t] = count(`SELECT COUNT(*) n FROM ${t} WHERE contract_id=?`, 'MK-DEL-1');
-    for (const t of TABLES_BY_TOKEN) left[t] = count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, token);
+    for (const t of TABLES_BY_TOKEN) left[t] = count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, shareKey(token));
     assert.deepEqual(Object.entries(left).filter(([, n]) => n > 0), [], 'left behind: ' + JSON.stringify(left));
   });
 
   test('f403 (2) the link row stays, revoked — and carries nothing it was sent with', async () => {
     const token = await contractWithHistory('MK-DEL-2');
     await W.admin.json('/api/contracts/MK-DEL-2', { method: 'DELETE' });
-    const row = db.prepare('SELECT * FROM shares WHERE token=?').get(token);
+    const row = db.prepare('SELECT * FROM shares WHERE token=?').get(shareKey(token));
     assert.ok(row, 'the row is kept so the link can say it was withdrawn');
     assert.ok(row.revoked_at, 'revoked');
     assert.equal(row.payload, '{}', 'the copy of the contract is gone');
@@ -118,8 +119,8 @@ describe('f403 — what goes with a deleted contract', () => {
     for (const t of TABLES_BY_CONTRACT)
       assert.ok(count(`SELECT COUNT(*) n FROM ${t} WHERE contract_id=?`, 'MK-KEEP-1') > 0, t + ' of the other contract survives');
     for (const t of TABLES_BY_TOKEN)
-      assert.ok(count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, keep) > 0, t + ' of the other link survives');
-    const row = db.prepare('SELECT revoked_at, payload FROM shares WHERE token=?').get(keep);
+      assert.ok(count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, shareKey(keep)) > 0, t + ' of the other link survives');
+    const row = db.prepare('SELECT revoked_at, payload FROM shares WHERE token=?').get(shareKey(keep));
     assert.equal(row.revoked_at, null);
     assert.notEqual(row.payload, '{}');
   });
@@ -130,7 +131,7 @@ describe('f403 — what goes with a deleted contract', () => {
     assert.ok((r.removed || []).includes('MK-SEED-1'), 'STAGE: the sample was cleared — ' + JSON.stringify(r));
     const left = {};
     for (const t of TABLES_BY_CONTRACT) left[t] = count(`SELECT COUNT(*) n FROM ${t} WHERE contract_id=?`, 'MK-SEED-1');
-    for (const t of TABLES_BY_TOKEN) left[t] = count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, token);
+    for (const t of TABLES_BY_TOKEN) left[t] = count(`SELECT COUNT(*) n FROM ${t} WHERE token=?`, shareKey(token));
     assert.deepEqual(Object.entries(left).filter(([, n]) => n > 0), [], 'left behind: ' + JSON.stringify(left));
   });
 

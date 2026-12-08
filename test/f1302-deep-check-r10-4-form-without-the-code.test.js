@@ -3,6 +3,7 @@
    THE FAULT: POST /api/shares/:token/template-values asks no code: a forwarded holder fills the guest's form, and is
    handed back every value the guest typed. */
 const { test, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const S = require('./f1302-deep-check-r10-steps');
 let h, W, token;
@@ -12,7 +13,7 @@ before(async () => {
   const p = JSON.parse(S.shareRow(h, token).payload);
   p.contract.templateForm = { fields: [{ fieldKey: 'bank_account', label: 'Bank account', fieldType: 'text', control: 'text' }],
     values: { bank_account: 'KCB 0123456789' } };
-  S.sql(h, 'UPDATE shares SET payload=? WHERE token=?', JSON.stringify(p), token);
+  S.sql(h, 'UPDATE shares SET payload=? WHERE token=?', JSON.stringify(p), shareKey(token));
   await S.codeOn(W);
 });
 after(async () => { await h.stop(); });

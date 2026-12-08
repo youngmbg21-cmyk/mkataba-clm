@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace } = require('../helpers');
+const { startHati, seedWorkspace, shareKey } = require('../helpers');
 
 const OUT = process.env.ROUND8_SHOTS || path.join(__dirname, 'shots', 'round8-outside');
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -27,7 +27,7 @@ const until = async (page, fn, arg, ms = 15000) => { try { await page.waitForFun
   const s = await w.admin.json('/api/shares', { method: 'POST', body: { payload: { v: 1, kind: 'hati-share', org: 'Highland Corporate Ltd', sharedBy: 'Amina Otieno', at: new Date().toISOString(), docHash: 'x', purpose: 'negotiate',
     contract: { id: 'MK-A1', name: 'Supply Agreement', counterparty: 'Kabras Sugar', value: 1, valueType: 'standard' } }, channel: 'email', recipient: { name: 'Erik Lindqvist', email: 'erik@parcelway.example' }, expiryDays: 30 } });
   { const db = new DatabaseSync(path.join(h.dataDir, 'hati.db')); db.exec('PRAGMA busy_timeout = 5000');
-    db.prepare('UPDATE shares SET expires_at=? WHERE token=?').run(new Date(Date.now() - 3 * 864e5).toISOString(), s.token); db.close(); }
+    db.prepare('UPDATE shares SET expires_at=? WHERE token=?').run(new Date(Date.now() - 3 * 864e5).toISOString(), shareKey(s.token)); db.close(); }
   const fresh = async () => (await browser.newContext({ viewport: { width: 1440, height: 780 } })).newPage();
   const status = () => fetch(h.base + '/api/status').then(r => r.json());
   const openExpired = async p => { await p.goto(h.base + '/#share=t:' + s.token, { waitUntil: 'networkidle' }); await p.reload({ waitUntil: 'networkidle' }); };

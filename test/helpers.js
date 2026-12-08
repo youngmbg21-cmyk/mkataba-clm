@@ -701,6 +701,10 @@ async function putFixture(h, client, contract) {
    every wait written as a function already is: what is asked of the page is unchanged. A function passes through. */
 const pageFn = w => (typeof w === 'string' ? new Function('return (' + w + ')') : w);
 
-module.exports = { pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+/* A SHARE LINK IS STORED AS ITS KEY (E8): a test that reads or plants a link's row in the database names it by the key the
+   server stores — the same sha256 the server's srvTokenKey makes of the secret in the URL. */
+const shareKey = t => 'sha256:' + require('node:crypto').createHash('sha256').update(String(t)).digest('hex');
+
+module.exports = { shareKey, pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

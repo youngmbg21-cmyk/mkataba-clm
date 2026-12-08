@@ -28,6 +28,7 @@
    keys or files exist there. */
 'use strict';
 const { test, describe, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -192,14 +193,14 @@ describe('f413 (2) — no link to sign: the blind spots, the warning and the mai
     await put(inRound('MK-LB-1'));
     const s = await mint('MK-LB-1');
     assert.equal((await reach('MK-LB-1')).reply, 'live');
-    sql("UPDATE shares SET channel='email', sent_at=NULL, send_error=? WHERE token=?", 'Resend rejected this message (422).', s.token);
+    sql("UPDATE shares SET channel='email', sent_at=NULL, send_error=? WHERE token=?", 'Resend rejected this message (422).', shareKey(s.token));
     const r = await reach('MK-LB-1');
     assert.equal(r.reply, 'none'); assert.equal(r.last.how, 'bounced');
   });
   test('2a2 CONTROL: a message kept in the OUTBOX (no provider) is delivery, not a bounce', async () => {
     await put(inRound('MK-LB-2'));
     const s = await mint('MK-LB-2');
-    sql("UPDATE shares SET channel='email', sent_at=NULL, send_error=? WHERE token=?", 'Email is not configured on this server — the message is in the outbox.', s.token);
+    sql("UPDATE shares SET channel='email', sent_at=NULL, send_error=? WHERE token=?", 'Email is not configured on this server — the message is in the outbox.', shareKey(s.token));
     assert.equal((await reach('MK-LB-2')).reply, 'live');
   });
   test('2b one stuck party on a deal with several is named, and the list\'s band is unchanged', async () => {
@@ -221,14 +222,14 @@ describe('f413 (2) — no link to sign: the blind spots, the warning and the mai
     await put(inRound('MK-LS-1', { changes: [{ id: 'CHG-1', clauseId: 'cl_pay', status: 'accepted', authorSide: 'owner', summary: 'x', createdAt: iso(-9) }] }));
     const signer = await nameASigner(W.admin, 'MK-LS-1');
     const s = await mint('MK-LS-1', { purpose: 'sign', signerId: signer.id, recipient: { name: signer.name, email: signer.email } });
-    sql('UPDATE shares SET response=?, responded_at=? WHERE token=?', JSON.stringify({ kind: 'hati-response', action: 'comment' }), iso(-1), s.token);
+    sql('UPDATE shares SET response=?, responded_at=? WHERE token=?', JSON.stringify({ kind: 'hati-response', action: 'comment' }), iso(-1), shareKey(s.token));
     const r = await reach('MK-LS-1');
     assert.ok(r.sign, JSON.stringify(r)); assert.equal(r.sign.how, 'answered');
   });
   test('2d a link about to run out is warned of; keeping it open is one press and moves nothing else', async () => {
     await put(inRound('MK-LX-1'));
     const s = await mint('MK-LX-1', { durable: true });
-    sql('UPDATE shares SET expires_at=? WHERE token=?', iso(1), s.token);
+    sql('UPDATE shares SET expires_at=? WHERE token=?', iso(1), shareKey(s.token));
     const r = await reach('MK-LX-1');
     assert.equal(r.reply, 'live');
     assert.equal(r.soon && r.soon[0].kind, 'reply', JSON.stringify(r));

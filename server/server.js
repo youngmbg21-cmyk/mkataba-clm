@@ -1157,6 +1157,31 @@ function srvHashPlainTokens(table) {
   catch (e) { db.exec('ROLLBACK'); throw e; }
   return plain.length;
 }
+/* A SHARE LINK IS KEPT ONLY AS ITS SHA-256, TOO (security round 2, E8, 8 Dec 2026; owner: "Fix E8"): shares.token — and
+   every table that names a link: its answers, its notes, its code, its opens, its payload history — holds srvTokenKey of the
+   link's secret, so a copy of the database holds no working link. The secret is in the URL only. The owner's own page is
+   shown a link again (Copy link, Send again, a reminder) from token_sealed, the secret sealed with the server's key
+   (outside the database, see secretSeal) — the same wall as every other secret HaTi keeps. A route reads its :token as the
+   secret and turns it to the stored key AT THE DOOR (app.param below), so a stored key offered as a link is hashed again
+   and opens nothing. shPlain(row | stored key) is the one way back to the secret, for the owner, never for a log. */
+const SHARE_TOKEN_CTX = 'share-token';
+/* A MAIL THAT WENT KEEPS NO LIVE LINK (E8): the outbox is the record of what was sent, not a second place a link lives —
+   a sent mail's link is written "…". A mail that did NOT go (no provider set up: the dev outbox) keeps it, because it is
+   where that link is read from. */
+const srvLinksOutOf = text => String(text == null ? '' : text).replace(/(#share=t:)[A-Za-z0-9_-]+/g, '$1…');
+const shIsKey = t => typeof t === 'string' && t.startsWith('sha256:');
+function shPlain(rowOrKey) {
+  if (!rowOrKey) return '';
+  let sealed = typeof rowOrKey === 'object' ? rowOrKey.token_sealed : undefined;
+  if (sealed === undefined) {
+    const key = typeof rowOrKey === 'object' ? rowOrKey.token : rowOrKey;
+    const r = db.prepare('SELECT token_sealed FROM shares WHERE token=?').get(String(key || ''));
+    sealed = r && r.token_sealed;
+  }
+  return sealed ? (secretOpen(sealed, SHARE_TOKEN_CTX) || '') : '';
+}
+/* what the owner's page is told a link's token IS: the secret (their routes read it back as a :token) */
+const shOut = key => (shIsKey(key) ? shPlain(key) : key);
 if (srvHashPlainTokens('sessions')) { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:load (8)', _); /* the next checkpoint empties it */ } }
 // E8-T5 multi-tenancy groundwork: a workspace/org id on the scoped tables.
 // Single-tenant today (one org in settings) so every row shares WORKSPACE_ID;
@@ -1656,6 +1681,46 @@ addColumnIfMissing('shares', 'signer_was', 'TEXT');
    token is recorded so the child's life is bound to it — a derived ticket is
    strictly weaker than the ticket it came from, and dies with it. */
 addColumnIfMissing('shares', 'parent_token', 'TEXT');
+addColumnIfMissing('shares', 'token_sealed', 'TEXT');
+/* A LINK AN OLDER SERVER WROTE IN PLAIN IS MOVED ON START (E8): its secret is sealed, its row and every row that names it
+   take the stored key — the same link keeps working, and the plain secret is gone from the file (secure_delete is on,
+   the log is emptied after). The contract's own list of asks for a new link names a link too. */
+function srvShareKeysMove() {
+  const plain = db.prepare(`SELECT rowid AS rid, token FROM shares WHERE token NOT LIKE 'sha256:%'`).all();
+  if (!plain.length) return 0;
+  const named = ['share_responses', 'share_payload_history', 'share_messages', 'engagement', 'share_otp'];
+  const map = new Map();
+  db.exec('BEGIN');
+  try {
+    for (const r of plain) {
+      const key = srvTokenKey(r.token); map.set(r.token, key);
+      db.prepare('UPDATE shares SET token=?, token_sealed=? WHERE rowid=?').run(key, secretSeal(r.token, SHARE_TOKEN_CTX), r.rid);
+      db.prepare('UPDATE shares SET parent_token=? WHERE parent_token=?').run(key, r.token);
+      for (const t of named) db.prepare(`UPDATE ${t} SET token=? WHERE token=?`).run(key, r.token);
+      // the answers kept a copy of the link inside their own JSON ("token":"…"): it takes the key too
+      const asWas = '"token":"' + r.token + '"', asNow = '"token":"' + key + '"';
+      db.prepare('UPDATE shares SET response=replace(response, ?, ?) WHERE token=? AND response IS NOT NULL').run(asWas, asNow, key);
+      db.prepare('UPDATE share_responses SET response=replace(response, ?, ?) WHERE token=?').run(asWas, asNow, key);
+      // a pending email code was hashed together with the plain link: it cannot be carried over, the guest asks again
+      db.prepare('DELETE FROM share_otp WHERE token=? AND verified=0').run(key);
+    }
+    for (const c of db.prepare(`SELECT id, json FROM contracts WHERE json LIKE '%"linkAsks"%'`).all()) {
+      let j; try { j = JSON.parse(c.json); } catch (_) { hatiQuiet('server:srvShareKeysMove', _); continue; }
+      let moved = false;
+      for (const a of (Array.isArray(j.linkAsks) ? j.linkAsks : [])) if (a && map.has(a.token)) { a.token = map.get(a.token); moved = true; }
+      if (moved) db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(j), c.id);
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (_) { hatiQuiet('server:srvShareKeysMove (2)', _); /* the next checkpoint empties it */ }
+  return plain.length;
+}
+srvShareKeysMove();
+{ // mails an older server kept whole: the ones that went lose their live link
+  const old = db.prepare(`SELECT id, body FROM outbox WHERE sent=1 AND body LIKE '%#share=t:%'`).all()
+    .filter(r => /#share=t:[A-Za-z0-9_-]/.test(r.body));
+  for (const r of old) db.prepare('UPDATE outbox SET body=? WHERE id=?').run(srvLinksOutOf(r.body), r.id);
+}
 /* ---- A CONTRACT'S LINKS ARE READ BY CONTRACT (27 Sep 2026) ----
    The list now asks, of every live deal on a page, whether the other side can
    still answer (srvReach) — and each question it borrows (shareSuperseded,
@@ -5387,7 +5452,7 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
     ? [detail, 'attachments: ' + attachments.map(a => a.filename).join(', ')].filter(Boolean).join(' · ')
     : detail;
   db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,detail,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(id, to || '', subject, body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at);
+    .run(id, to || '', subject, sent ? srvLinksOutOf(body) : body, sent, provider, EMAIL_ON() ? null : (devHint || null), rowDetail, at);
   return { id, sent, provider, detail, attached: attachments.map(a => a.filename) };
 }
 
@@ -8077,6 +8142,12 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   if (!existing && db.prepare('SELECT 1 FROM contracts WHERE contract_no=?').get(String(c.id)))
     return res.status(409).json({ error: `${c.id} is already in use as a contract number. Refresh the page and try again.`, idTaken: true });
 
+  /* "NO PAYMENT INVOLVED" AND AN AMOUNT CANNOT BOTH BE TRUE (owner, 8 Dec 2026, contract value option 1). A record that says
+     no money passes is exempt from the signing cap and from approval-by-value, so a figure left beside that tick would
+     slip a big deal past both. Refused when a save NEWLY makes it so (a difference against the stored record, as every PUT
+     guard); an older record that already holds both is not blocked from saving something else. */
+  if (c && c.valueType === 'none' && Number(c.value) > 0 && !(prev && prev.valueType === 'none' && Number(prev.value) === Number(c.value)))
+    return res.status(400).json({ error: 'A contract that says no payment is involved cannot also carry an amount. Clear the amount, or untick "No payment involved".', kind: 'value_none_conflict' });
   /* A member without can_view_values was sent a record with the money stripped
      out. Saving it back must not write those holes over the stored contract, so
      every monetary field is restored from what is already on the record — the
@@ -22008,7 +22079,7 @@ async function srvDistributeTo(c, recipients, appUrl) {
     if (external) {
       /* their own link (R10-5), written the one way their page reads a server link (#share=t:…, R10-6) */
       const own = srvTheirLinkFor(c.id, email);
-      if (own) door = `${String(appUrl || '').replace(/\/+$/, '')}/#share=t:${own.token}`;
+      if (own) door = `${String(appUrl || '').replace(/\/+$/, '')}/#share=t:${shPlain(own.token)}`;
     }
     const doorLine = door
       ? (external ? `Your copy of the signed contract:\n${door}\n\n` : `Open it in HaTi:\n${door}\n\n`)
@@ -25768,8 +25839,9 @@ const appUrlWarn = () => {
     + ` read a host from, so its links will point at http://localhost:${PORT} and will not work for`
     + ' anyone. Set APP_URL to this deployment\'s public address, e.g. APP_URL=https://hati.example.com');
 };
+/* a link is written from its SECRET: a caller holding the stored key (or the row) is given the secret back (shPlain) */
 const shareUrl = (req, token) =>
-  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/#share=t:' + token;
+  (APP_URL() || (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`)) + '/#share=t:' + (shIsKey(token) ? shPlain(token) : (token && typeof token === 'object' ? shPlain(token) : token));
 const shareExpired = s => !!(s.expires_at && Date.parse(s.expires_at) < Date.now());
 /* ---- THEIR OWN LINK, OR NONE (Deep Check R10-5, 30 Nov 2026) ----
    A mail to somebody on the other side carries the link THEY hold: the newest live link made for their address on
@@ -25829,7 +25901,7 @@ function shareInfo(s) {
        decided changes-share to 'reviewed' (it wraps shareState, so a durable
        link's latest-response state feeds it correctly), and the durable flag is
        what the client's reshare and seen-state features read. */
-    token: s.token, contractId: s.contract_id, state: shareStateResolved(s), channel: s.channel || 'link',
+    token: shOut(s.token), contractId: s.contract_id, state: shareStateResolved(s), channel: s.channel || 'link',
     durable: !!s.durable, purpose: s.purpose || null,
     // W7: which row of the signing route this link was issued for, and whether
     // its turn email has gone — the owner's panel can tell a held link from a
@@ -25845,7 +25917,7 @@ function shareInfo(s) {
     // WP-1.6: a derived view link names its parent, so the owner's panel can
     // say "reading copy minted from Erik's link" rather than listing a
     // stranger.
-    parentToken: s.parent_token || null,
+    parentToken: s.parent_token ? shOut(s.parent_token) : null,
     recipientName: s.recipient_name || '', recipientEmail: s.recipient_email || '', recipientPhone: s.recipient_phone || '',
     createdAt: s.created_at, sentAt: s.sent_at || null, expiresAt: s.expires_at || null, revokedAt: s.revoked_at || null,
     firstOpenedAt: s.first_opened_at || null, respondedAt: s.responded_at || null,
@@ -26887,7 +26959,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
   if (ch === 'whatsapp' && phone.replace(/\D/g, '').length < 9) return res.status(400).json({ error: 'A valid WhatsApp number (with country code) is required' });
   const days = Math.min(90, Math.max(1, Number(expiryDays) || SHARE_EXPIRY_DEFAULT_DAYS));
   const expires = new Date(Date.now() + days * 86400000).toISOString();
-  const token = rid(12);
+  const plainTok = rid(12), token = srvTokenKey(plainTok);   // `token` is the STORED key; the secret is plainTok (E8)
   /* Durability is opt-in per share. The default stays one-shot: the signature
      pass wants exactly one answer bound to exactly one copy of the wording. */
   /* (A standing signing link signs one step, its own: every signing link is bound to a row (Deep Check R7-1), and a
@@ -27086,19 +27158,19 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
          went — a different fact from "the provider refused it", and the
          dialog must not dress one as the other (the false "Not delivered"
          of 02 Aug 2026). */
-      return res.json({ ok: true, token: existing.token, link: exLink, reused: true,
+      return res.json({ ok: true, token: shOut(existing.token), link: exLink, reused: true,
         expiresAt: existing.expires_at, channel: existing.channel || ch, durable: false,
         signerId, heldForTurn, heldFor, emailSent: exSent, emailConfigured: EMAIL_ON(), emailError: exErr,
         alreadySentAt: (!exSent && existing.sent_at) ? existing.sent_at : null,
         reach: srvReachOf(shareId) });
     }
   }
-  db.prepare(`INSERT INTO shares (token,payload,created_at,contract_id,recipient_name,recipient_email,recipient_phone,channel,message,created_by,expires_at,durable,purpose,signer_id,party_id,signer_was)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+  db.prepare(`INSERT INTO shares (token,payload,created_at,contract_id,recipient_name,recipient_email,recipient_phone,channel,message,created_by,expires_at,durable,purpose,signer_id,party_id,signer_was,token_sealed)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(token, JSON.stringify(payload), now(), (payload.contract && payload.contract.id) || null,
       String(rec.name || '').slice(0, 120) || null, email || null, phone || null, ch,
       String(message || '').slice(0, 1000) || null, req.user.id, expires, isDurable, purp, signerId,
-      partyId, signerRow ? srvSignerWas(signerRow, email) : null);
+      partyId, signerRow ? srvSignerWas(signerRow, email) : null, secretSeal(plainTok, SHARE_TOKEN_CTX));
   /* WO N7: a share created by the owner IS the "sent" moment, whatever the
      channel — the derived view-links and payload refreshes are not. */
   logActivation('sent', shareId, (req.user && req.user.name) || null);
@@ -27123,7 +27195,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
   /* D1 (9 Oct 2026): the line is written AFTER delivery was tried (below),
      so it says what happened — never "sent by email" ahead of an email that
      then waits in the outbox. */
-  const link = shareUrl(req, token);
+  const link = shareUrl(req, plainTok);
   let emailSent = false, emailError = null;
   /* A bound link whose turn has not come yet is created but NOT delivered —
      signer n+1's email is what releaseNextSignerLink sends when signer n
@@ -27249,7 +27321,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
       }
     } catch (_) { hatiQuiet('server:POST /api/shares (3)', _); trailLine = null; /* the share is made; a missing line must never fail the send */ }
   }
-  res.json({ ok: true, token, link, expiresAt: expires, channel: ch, durable: !!isDurable,
+  res.json({ ok: true, token: plainTok, link, expiresAt: expires, channel: ch, durable: !!isDurable,
     signerId: signerId || undefined, heldForTurn: signerId ? heldForTurn : undefined,
     heldFor: heldFor || undefined,
     /* What the wall took out of the envelope, reported rather than left silent:
@@ -27289,11 +27361,11 @@ app.get('/api/shares/pending', auth, (req, res) => {         // owner side: resp
     const response = JSON.parse(raw);
     /* the contract and the link an answer is for are the link row's, also for an answer stored before /respond stamped
        them (Deep Check round 11, fresh eyes): our browser files it on response.id and names its party by response.token */
-    if (response && typeof response === 'object') { if (cid) response.id = String(cid); response.token = token; }
+    if (response && typeof response === 'object') { if (cid) response.id = String(cid); response.token = shOut(token); }
     // a counter-proposed amount is a monetary figure like any other
     if (!money && response && response.proposedValue != null) response.proposedValue = null;
     const filed = Number(applied) === 2 ? { serverFiled: true } : {};
-    return responseId ? { token, responseId, response, ...filed } : { token, response, ...filed };
+    return responseId ? { token: shOut(token), responseId, response, ...filed } : { token: shOut(token), response, ...filed };
   };
   res.json([
     ...rows.map(r => shape(r.token, r.response, null, r.applied, r.contract_id)),
@@ -27382,7 +27454,7 @@ app.get('/api/shares/overview', auth, (req, res) => {
     if (!cur) byContract[s.contract_id] = { state: st, at, n: 1 };
     else { cur.n++; if (SHARE_STATE_PRIORITY.indexOf(st) < SHARE_STATE_PRIORITY.indexOf(cur.state)) { cur.state = st; cur.at = at; } }
     if (items.length < 12) items.push({
-      token: s.token, contractId: s.contract_id, name: s.c_name || s.contract_id, counterparty: s.c_counterparty || '',
+      token: shOut(s.token), contractId: s.contract_id, name: s.c_name || s.contract_id, counterparty: s.c_counterparty || '',
       state: st, channel: s.channel || 'link', recipientName: s.recipient_name || '', recipientEmail: s.recipient_email || '', at,
       /* WHAT KIND OF LINK, so the owner's overview can tell a view-only pass
          from a negotiation seat. Without it every row reads as somebody who
@@ -27748,7 +27820,7 @@ app.get('/api/shares/:token', (req, res) => {                // public: counterp
      the wording, the changes, the thread — by the route that serves every
      other kind. The wall is here, where the payload is, not in the browser. */
   if (shareIsStatus(s)) return res.status(403).json({
-    error: 'This is a status link. It opens a read-only page at /deal/' + req.params.token + ' and carries no copy of the contract.' });
+    error: 'This is a status link. It opens a read-only page at /deal/' + shPlain(s) + ' and carries no copy of the contract.' });
   if (s.revoked_at) return res.status(410).json({ error: 'This share link was withdrawn by the sender. Ask them to reshare if you still need access.', gone: 'revoked', ...shareGoneWho(s) });
   if (shareExpired(s)) return res.status(410).json({ error: 'This share link has expired. Ask the sender to reshare the contract.', gone: 'expired', expiredAt: s.expires_at || null, ...shareGoneWho(s),
     linkAsked: shareLinkAsked(s) });
@@ -28273,7 +28345,8 @@ function srvReach(c, opts = {}) {
         signer: String(x.row.name || ''), signerEmail: String(x.row.email || ''), n: stuck.length };
     }
   }
-  if (soon.length) out.soon = soon;
+  /* the page that asks is told the secret (it presses Keep open with it); the server's own sweeps ask for keys (E8) */
+  if (soon.length) out.soon = opts.keys ? soon : soon.map(x => ({ ...x, token: shOut(x.token) }));
   return out;
 }
 /* What leaves a signer with no way to sign: the link ran out, was cancelled,
@@ -29248,7 +29321,7 @@ app.put('/api/shares/:token/payload', auth, editor, inlineFilesGate(filePrevShar
     else db.prepare('UPDATE shares SET send_error=? WHERE token=?')
       .run(String(emailError || (EMAIL_ON() ? 'The email provider refused the message.' : 'Email is not configured on this server — the message is in the outbox.')).slice(0, 300), s.token);
   }
-  res.json({ ok: true, token: s.token, link, channel: s.channel || 'link', silent,
+  res.json({ ok: true, token: shOut(s.token), link, channel: s.channel || 'link', silent,
     /* A turn email asked for on a link that is not email (copy link, WhatsApp,
        no address) went nowhere by design: it is the quiet standing-link send it
        always was, not a mail failure (round-delivery-verify 9). */
@@ -29285,15 +29358,15 @@ app.post('/api/shares/:token/derive-view', rlShare, (req, res) => {
     return res.status(403).json({ error: "Only a negotiation link can mint a view link — a view link cannot delegate, and a signing link's holder was asked to sign, not to distribute" });
   const b = req.body || {};
   const name = String(b.name || '').slice(0, 120).trim();
-  const token = rid(12);
+  const plainTok = rid(12), token = srvTokenKey(plainTok);   // `token` is the STORED key; the secret is plainTok (E8)
   /* The child can never outlive the parent: its expiry is the parent's, or
      sooner. And its payload is the parent's copy AS OF NOW — a snapshot,
      exactly like an owner-minted view link. */
   const expires = s.expires_at || new Date(Date.now() + 14 * 86400000).toISOString();
-  db.prepare(`INSERT INTO shares (token,payload,created_at,contract_id,recipient_name,channel,created_by,expires_at,durable,purpose,parent_token)
-    VALUES (?,?,?,?,?,?,?,?,0,'view',?)`)
-    .run(token, s.payload, now(), s.contract_id, name || null, 'link', s.created_by, expires, s.token);
-  res.json({ ok: true, token, link: shareUrl(req, token), expiresAt: expires, purpose: 'view' });
+  db.prepare(`INSERT INTO shares (token,payload,created_at,contract_id,recipient_name,channel,created_by,expires_at,durable,purpose,parent_token,token_sealed)
+    VALUES (?,?,?,?,?,?,?,?,0,'view',?,?)`)
+    .run(token, s.payload, now(), s.contract_id, name || null, 'link', s.created_by, expires, s.token, secretSeal(plainTok, SHARE_TOKEN_CTX));
+  res.json({ ok: true, token: plainTok, link: shareUrl(req, plainTok), expiresAt: expires, purpose: 'view' });
 });
 
 app.post('/api/shares/:token/revoke', auth, editor, (req, res) => {
@@ -29626,6 +29699,14 @@ const SIG_FORMS = ['draw', 'type', 'upload'];
    whether the link exists before a single byte is checked or sent to the virus scanner — a made-up token costs a
    lookup, never a scan. The body's shape is checked just before this (SHAPE_BODY_READERS). The same answer as the
    route's own for a link that is not there. */
+/* THE DOOR (E8): a link's :token is read as the SECRET and turned to the STORED key before any handler sees it, on every
+   route that names a share link (the other :token routes — a request's own tracking address, an adviser's — are other
+   things). So every later `WHERE token=?`, join and table that names a link works on the key; a key offered as a secret
+   is hashed again and finds nothing, which is why a copy of the database opens no link. */
+app.param('token', (req, res, next, val) => {
+  if (/^\/(api\/shares|deal)\//.test(req.path)) req.params.token = srvTokenKey(val);
+  next();
+});
 function shareTokenKnown(req, res, next) {
   const t = String(req.params.token || '');
   if (!t || !db.prepare('SELECT 1 FROM shares WHERE token=?').get(t)) return res.status(404).json({ error: 'Share link not found or expired' });
@@ -31953,7 +32034,7 @@ function linkStuckBook() {
   for (const r of db.prepare("SELECT id,json FROM contracts WHERE status!='Declined'").all()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:linkStuckBook (1)', _); continue; }
     if (!c || !srvReachWanted(c)) continue;
-    let R = null; try { R = srvReach(c); } catch (_) { hatiQuiet('server:linkStuckBook (2)', _); R = null; }
+    let R = null; try { R = srvReach(c, { keys: true }); } catch (_) { hatiQuiet('server:linkStuckBook (2)', _); R = null; }
     const items = linkStuckOf(c, R);
     list.push({ c, items });
   }

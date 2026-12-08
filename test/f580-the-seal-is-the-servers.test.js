@@ -22,6 +22,7 @@
      (6) an older page that sealed for itself is re-sealed by the server.
    Run: node --test test/f580-the-seal-is-the-servers.test.js */
 const { describe, test, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { startHati, seedWorkspace, fixtureContract, FOLDER_A, plantContract } = require('./helpers');
@@ -189,7 +190,7 @@ describe('f580 — the seal is the server\'s', () => {
     const line = x.audit.find(a => /Grace Njeri/.test(a.detail || '') && /share link/.test(a.detail || ''));
     assert.ok(line, 'filed on the server');
     assert.equal(line.action, 'Signature', 'nobody on our side had signed — it is not a countersignature');
-    const d = db(); const row = d.prepare('SELECT applied FROM shares WHERE token=?').get(s.token); d.close();
+    const d = db(); const row = d.prepare('SELECT applied FROM shares WHERE token=?').get(shareKey(s.token)); d.close();
     assert.equal(row.applied, 2);
     const at = new Date().toISOString();
     const v = x._v; delete x._v;

@@ -3,6 +3,7 @@
    THE FAULT: the overnight reminder does not wait for the provider: it stamps reminded_at whatever happened, so a
    refused reminder is recorded as gone and never tried again. */
 const { test, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const S = require('./f1299-deep-check-r9-steps');
 let h, W;
@@ -15,7 +16,7 @@ test('R9-4 a reminder the provider refused is not recorded as sent', async () =>
   const m = await S.sendTo(W, id, { name: 'Grace Njeri', email: 'grace@client.co.ke' });
   assert.equal(m.status, 200, m.text); assert.equal(m.json.emailSent, true, 'the link went');
   const old = new Date(Date.now() - 6 * 86400000).toISOString();
-  S.sql(h, 'UPDATE shares SET sent_at=?, created_at=? WHERE token=?', old, old, m.json.token);
+  S.sql(h, 'UPDATE shares SET sent_at=?, created_at=? WHERE token=?', old, old, shareKey(m.json.token));
   h.mail.setMode('refuse');
   h.mail.sent.length = 0;
   const r = await W.admin.raw('/api/reminders/run', { method: 'POST', body: {} });
