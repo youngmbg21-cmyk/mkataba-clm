@@ -176,7 +176,8 @@ describe('D3–D7 — the erase takes only the stored person, whole, previewed, 
     const { W } = X;
     const was = snapshot();
     const doors = [['/api/people/erase/preview', { email: 'jo@mail.example', kind: 'contact', reason: 'request' }], ['/api/people/erase', { previewId: 'x', confirm: 'y' }],
-      ['/api/people/erase/requests/x/preview', {}], ['/api/people/erase/requests/x/confirm', { confirm: 'y' }]];
+      ['/api/people/erase/requests/x/preview', {}], ['/api/people/erase/requests/x/confirm', { confirm: 'y' }],
+      ['/api/people/erase/requests/x/withdraw', {}]];
     for (const [url, body] of doors) {
       assert.equal((await W.anon.raw(url, { method: 'POST', body })).status, 401, 'signed out ' + url);
       assert.equal((await W.gone.raw(url, { method: 'POST', body })).status, 401, 'removed admin ' + url);
@@ -372,6 +373,72 @@ describe('D3–D7 — the erase takes only the stored person, whole, previewed, 
       assert.deepEqual([e.by_name, e.confirmed_by_name], ['Amina Otieno', 'Sara Second']);
     });
     assert.ok(!JSON.stringify(rec('MK-FR1')).includes('Fred Former'), 'the record names him nowhere');
+  });
+
+  /* FRESH REVIEW OF D7 (8 Dec 2026): the preview's fingerprint held row numbers, so ANY save by anyone between the
+     preview and the confirm moved the numbers of the rows the erase itself writes, and the confirm was refused as
+     "changed"; a waiting erase could then never be confirmed, nor withdrawn. Now rows are named by what they are, the
+     second admin confirms THEIR OWN fresh preview, and any admin may withdraw a waiting erase. */
+  test('D7 (fresh review): a save elsewhere between preview and confirm does not refuse an unchanged erase', async () => {
+    const { W, h, save, rec } = X;
+    await H.plantRecord(h, { ...H.fixtureContract('MK-RW1', 'Row Draft', 'Rw Co', H.FOLDER_A, 1, 'Under Review'),
+      participants: [{ id: 'pt-rw', name: 'Rowan Row', email: 'rowan@rw.example', role: 'cpmain' }] });
+    await H.plantRecord(h, { ...H.fixtureContract('MK-RW2', 'Other Draft', 'Ot Co', H.FOLDER_A, 1, 'Under Review') });
+    const p = await preview(W.admin, { email: 'rowan@rw.example', kind: 'contact' });
+    assert.equal(p.status, 200, p.text);
+    assert.ok(p.json.changes.some(x => /^table contract_history new row of contract MK-RW1$/.test(x.record)), 'the erase\'s own history line is named by its contract: ' + JSON.stringify(p.json.changes.map(x => x.record)));
+    assert.equal((await save(W.admin, 'MK-RW2', c => { c.lastAction = 'someone else saved'; })).status, 200);
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 200, r.text);
+    assert.ok(rec('MK-RW1').participants[0].email.endsWith('@erased.invalid'));
+  });
+
+  test('D7 (fresh review): the second admin confirms their own fresh preview, even after saves; another admin cannot use it; any admin may withdraw', async () => {
+    const { W, h, db, save, member } = X;
+    const actor = async (name, email, cid) => {
+      const m = await member(name, email, 'legal');
+      await H.plantRecord(h, { ...H.fixtureContract(cid, name + ' Draft', 'Co ' + cid, H.FOLDER_A, 1, 'Under Review') });
+      const full = await m.json('/api/contracts/' + cid); const v = full._v; delete full._v;
+      assert.equal((await m.raw('/api/contracts/' + cid, { method: 'PUT', body: { contract: { ...full, lastAction: name + ' edited' }, baseVersion: v } })).status, 200);
+      const id = db(d => d.prepare('SELECT id FROM users WHERE email=?').get(email).id);
+      assert.equal((await W.admin.raw('/api/users/' + id, { method: 'DELETE' })).status, 200);
+      return id;
+    };
+    const tid = await actor('Tobi Twice', 'tobi@example.co.ke', 'MK-TT1');
+    const p = await preview(W.admin, { formerId: tid });
+    const r = await run(W.admin, p.json);
+    assert.equal(r.status, 202, r.text);
+    const id = r.json.eraseId;
+    /* saves by others, before and after the second admin's preview */
+    assert.equal((await save(W.admin, 'MK-RW2', c => { c.lastAction = 'a save before the second look'; })).status, 200);
+    const s2 = await member('Siri Second', 'siri@example.co.ke', 'admin');
+    const s3 = await member('Tess Third', 'tess@example.co.ke', 'admin');
+    /* no preview of their own yet: nothing to confirm */
+    assert.equal((await s2.raw(`/api/people/erase/requests/${id}/confirm`, { method: 'POST', body: { confirm: p.json.confirm } })).status, 409, 'the first admin\'s picture is not theirs');
+    const p2 = await s2.json(`/api/people/erase/requests/${id}/preview`, { method: 'POST', body: {} });
+    assert.equal((await save(W.admin, 'MK-RW2', c => { c.lastAction = 'a save after the second look'; })).status, 200);
+    assert.equal((await s3.raw(`/api/people/erase/requests/${id}/confirm`, { method: 'POST', body: { confirm: p2.confirm } })).status, 409, 'another admin cannot confirm a preview they were not shown');
+    const done = await s2.raw(`/api/people/erase/requests/${id}/confirm`, { method: 'POST', body: { confirm: p2.confirm } });
+    assert.equal(done.status, 200, done.text);
+    db(d => assert.equal(d.prepare('SELECT plan_hash FROM erase_records WHERE id=?').get(id).plan_hash, p2.confirm, 'the record keeps the preview confirmed'));
+    /* WITHDRAW: a second waiting erase; every seat but an admin refused; withdrawn = nothing erased, the person forgotten */
+    const uid = await actor('Uma Undone', 'uma@example.co.ke', 'MK-UU1');
+    const q = await run(W.admin, (await preview(W.admin, { formerId: uid })).json);
+    assert.equal(q.status, 202);
+    const wurl = `/api/people/erase/requests/${q.json.eraseId}/withdraw`;
+    for (const c of [W.anon, W.gone]) assert.equal((await c.raw(wurl, { method: 'POST', body: {} })).status, 401);
+    for (const c of [W.viewer, W.unrestricted]) assert.equal((await c.raw(wurl, { method: 'POST', body: {} })).status, 403);
+    const wd = await s3.raw(wurl, { method: 'POST', body: {} });
+    assert.equal(wd.status, 200, wd.text);
+    assert.equal((await s3.raw(wurl, { method: 'POST', body: {} })).status, 404, 'once');
+    assert.equal((await s2.raw(`/api/people/erase/requests/${q.json.eraseId}/preview`, { method: 'POST', body: {} })).status, 404, 'a withdrawn erase cannot be confirmed');
+    db(d => {
+      const row = d.prepare('SELECT status, target FROM erase_requests WHERE id=?').get(q.json.eraseId);
+      assert.deepEqual([row.status, row.target], ['withdrawn', null]);
+      assert.equal(d.prepare('SELECT COUNT(*) n FROM erase_records WHERE id=?').get(q.json.eraseId).n, 0, 'nothing erased');
+      assert.match(d.prepare("SELECT detail FROM account_acts WHERE kind='erase-withdrawn' ORDER BY id DESC").get().detail, new RegExp(q.json.eraseId));
+    });
+    assert.ok(JSON.stringify(X.rec('MK-UU1')).includes('Uma Undone'), 'her history stays as it was');
   });
 });
 

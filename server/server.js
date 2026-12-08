@@ -515,6 +515,10 @@ db.exec(`
     target TEXT, reason TEXT, plan_hash TEXT, status TEXT NOT NULL, needs_second INTEGER DEFAULT 0, decided_at TEXT, decided_by TEXT);
   DELETE FROM history_permit;
 `);
+/* the second admin confirms THEIR OWN fresh preview (fresh review of D7): its fingerprint, who saw it and when */
+addColumnIfMissing('erase_requests', 'confirm_hash', 'TEXT');
+addColumnIfMissing('erase_requests', 'confirm_by', 'TEXT');
+addColumnIfMissing('erase_requests', 'confirm_at', 'TEXT');
 /* THE PROTECTIONS AS FOUND (Rule 8 deep audit D1/D2/D8): read BEFORE the start re-makes them below, so a protection
    someone dropped or changed while HaTi was stopped is noticed and said, not quietly put back (checked after the
    history chain is ready: protectionsCheckAtStart) */
@@ -4408,6 +4412,7 @@ const BODY_SHAPES = {
   'POST /api/people/erase': { previewId: 'str', confirm: 'str' },
   'POST /api/people/erase/requests/:id/preview': {},
   'POST /api/people/erase/requests/:id/confirm': { confirm: 'str' },
+  'POST /api/people/erase/requests/:id/withdraw': {},
   'PUT /api/me/away': { from: 'str', to: 'str', deputyId: 'str' },
   'DELETE /api/me/away': {},
   'PUT /api/me/prefs': { notifyShareOpens: 'bool', dailyBrief: 'bool', notifyIntake: 'bool', briefEvery: 'own', agentPoints: 'own', jamboChips: 'own',
@@ -25958,6 +25963,13 @@ function srvErasePerson(who, by) {
   const out = { rows: 0, contracts: [], tables: {}, kept: { signed: [], held: [] }, plan: [], cats: new Set() };
   const logTo = where => (p, cats) => { out.plan.push(where + '|' + p); for (const c of cats || []) out.cats.add(c); };
   const heldIds = new Set();
+  /* THE PLAN NAMES ROWS BY WHAT THEY ARE, not by where a save left them: a row this erase itself writes (the history
+     line of each contract it rewrites) is named by its contract, never by its row number — another person's save
+     between the preview and the confirm moves those numbers and must not make an unchanged erase look changed */
+  const rowFloor = new Map();
+  for (const t of eraseTables()) { try { rowFloor.set(t.name, (db.prepare(`SELECT MAX(rowid) AS m FROM "${t.name}"`).get() || {}).m || 0); } catch (_) { hatiQuiet('server:srvErasePerson (floor)', _); } }
+  const rowKeyOf = (tn, row) => row._r > (rowFloor.get(tn) || 0)
+    ? `table ${tn} new row${row.contract_id != null ? ' of contract ' + row.contract_id : ''}` : `table ${tn} row ${row._r}`;
   /* 1. EVERY CONTRACT RECORD, one by one, under the agreement's own protections */
   for (const r of db.prepare('SELECT id, json, version, seq FROM contracts').all()) {
     if (!S.touches(r.json)) continue;
@@ -26007,7 +26019,7 @@ function srvErasePerson(who, by) {
     /* a contract on legal hold keeps its rows in every table, as it keeps its record */
     if (heldIds.size && t.all.includes('contract_id')) for (const [k, row] of seen) if (heldIds.has(String(row.contract_id))) seen.delete(k);
     for (const row of seen.values()) {
-      const log = logTo(`table ${t.name} row ${row._r}`);
+      const log = logTo(rowKeyOf(t.name, row));
       /* the row's own linked columns: every name column of a row that holds their address, the name beside their id */
       const linked = new Set();
       if (t.cols.some(c => typeof row[c] === 'string' && S.isEmail(row[c]))) t.cols.filter(c => /(^|_)name$/i.test(c)).forEach(c => linked.add(c));
@@ -26046,6 +26058,7 @@ function srvErasePerson(who, by) {
   return out;
 }
 ACCT_KINDS.erased = 'Personal details erased on request';
+ACCT_KINDS['erase-withdrawn'] = 'Erase request withdrawn';
 /* FORMER MEMBERS, as HaTi stores them: every member id that acted in the history or on the company trail and is no longer
    a member, with the names those records give it and an address any record keeps beside it (Jambo's log) */
 function eraseFormerList() {
@@ -26141,6 +26154,7 @@ function eraseDo(t, eraseId, by) {
   const w = eraseWhoFull(t, eraseId);
   return { ...w, handedOn, out: srvErasePerson(w.who, by) };
 }
+const erasePlanHash = (t, out) => crypto.createHash('sha256').update(JSON.stringify([t.kind, t.target ? 'removed' : '', out.plan])).digest('hex');
 /* THE PREVIEW: the erase run and taken back — nothing written — and its plan listed */
 function erasePreviewOf(t, eraseId, by) {
   let out, who, nameShared, partyNames;
@@ -26148,7 +26162,7 @@ function erasePreviewOf(t, eraseId, by) {
   try { ({ out, who, nameShared, partyNames } = eraseDo(t, eraseId, by)); } finally { db.exec('ROLLBACK'); }
   const byRecord = new Map();
   for (const line of out.plan) { const [rec, p] = line.split('|'); if (!byRecord.has(rec)) byRecord.set(rec, []); byRecord.get(rec).push(p); }
-  return { who, out, nameShared, partyNames, planHash: crypto.createHash('sha256').update(JSON.stringify([t.kind, t.target ? 'removed' : '', out.plan])).digest('hex'),
+  return { who, out, nameShared, partyNames, planHash: erasePlanHash(t, out),
     changes: [...byRecord].map(([record, fields]) => ({ record, count: fields.length, fields })) };
 }
 const eraseCleanReason = r => (typeof r === 'string' && Object.prototype.hasOwnProperty.call(ERASE_REASONS, r)) ? r : '';
@@ -26175,7 +26189,8 @@ app.post('/api/people/erase/preview', auth, admin, (req, res) => {
       secondAdmins: eraseAdminsOtherThan([String(req.user.id), p.who.memberId]).length } : {}) });
 });
 /* DO IT: the run, inside one transaction, only if it would change exactly what the preview showed */
-function eraseRun(rq, by, confirmedBy) {
+function eraseRun(rq, by, confirmedBy, planHash) {
+  const want = planHash || rq.plan_hash;
   const tq = JSON.parse(rq.target || '{}');
   const t = eraseWhoOf(tq.userId ? { userId: tq.userId } : tq.formerId ? { formerId: tq.formerId } : { email: tq.email, kind: tq.bKind }, by);
   if (t.error) return { status: t.status, body: { error: t.error } };
@@ -26183,12 +26198,11 @@ function eraseRun(rq, by, confirmedBy) {
   try {
     txn(() => {
       ({ who, out, handedOn, nameShared } = eraseDo(t, rq.id, by));
-      const hash = crypto.createHash('sha256').update(JSON.stringify([t.kind, t.target ? 'removed' : '', out.plan])).digest('hex');
-      if (hash !== rq.plan_hash) { changed = true; throw new Error('preview changed'); }
+      if (erasePlanHash(t, out) !== want) { changed = true; throw new Error('preview changed'); }
       const counts = { fields: out.plan.length, contracts: out.contracts.length, rows: out.rows, keptSigned: out.kept.signed.length, keptHeld: out.kept.held.length };
       db.prepare(`INSERT INTO erase_records (id, at, by_id, by_name, confirmed_by_id, confirmed_by_name, target_kind, placeholder, reason, categories, counts, plan_hash)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(rq.id, now(), rq.by_id, rq.by_name, confirmedBy ? String(confirmedBy.id) : null,
-        confirmedBy ? String(confirmedBy.name || confirmedBy.email || '') : null, t.kind, who.ph.email, rq.reason, JSON.stringify([...out.cats].sort()), JSON.stringify(counts), rq.plan_hash);
+        confirmedBy ? String(confirmedBy.name || confirmedBy.email || '') : null, t.kind, who.ph.email, rq.reason, JSON.stringify([...out.cats].sort()), JSON.stringify(counts), want);
       /* the request forgets whom it named once the erase is done: the record keeps only the kinds and counts */
       db.prepare("UPDATE erase_requests SET status='done', target=NULL, decided_at=?, decided_by=? WHERE id=?").run(now(), confirmedBy ? String(confirmedBy.id) : String(by.id), rq.id);
       acctRecord(by, { id: who.memberId, name: who.ph.name }, 'erased',
@@ -26298,6 +26312,8 @@ app.post('/api/people/erase/requests/:id/preview', auth, admin, (req, res) => {
   const t = eraseWhoOf(tq.userId ? { userId: tq.userId } : tq.formerId ? { formerId: tq.formerId } : { email: tq.email, kind: tq.bKind }, req.user);
   if (t.error) return res.status(t.status).json({ error: t.error });
   const p = erasePreviewOf(t, rq.id, req.user);
+  /* what THIS admin was shown is what they may confirm, for 30 minutes — never the first admin's older picture */
+  db.prepare('UPDATE erase_requests SET confirm_hash=?, confirm_by=?, confirm_at=? WHERE id=?').run(p.planHash, String(req.user.id), now(), rq.id);
   res.json({ ok: true, eraseId: rq.id, confirm: p.planHash, unchanged: p.planHash === rq.plan_hash, orderedBy: rq.by_name, reason: ERASE_REASONS[rq.reason],
     changes: p.changes, totals: { records: p.changes.length, fields: p.out.plan.length }, categories: [...p.out.cats].sort(), kept: p.out.kept });
 });
@@ -26308,9 +26324,20 @@ app.post('/api/people/erase/requests/:id/confirm', auth, admin, (req, res) => {
   const tq = JSON.parse(rq.target || '{}');
   if (tq.userId && tq.userId === String(req.user.id)) return res.status(403).json({ secondAdmin: true, error: 'You cannot confirm the erase of your own details.' });
   if (tq.email && tq.email === eraseFold(req.user.email)) return res.status(403).json({ secondAdmin: true, error: 'You cannot confirm the erase of your own details.' });
-  if (typeof (req.body || {}).confirm !== 'string' || req.body.confirm !== rq.plan_hash) return res.status(409).json({ previewChanged: true, error: 'Confirm the preview of this erase you were shown.' });
-  const r = eraseRun(rq, { id: rq.by_id, name: rq.by_name, email: '' }, req.user);
+  const seen = rq.confirm_by === String(req.user.id) && rq.confirm_hash && Date.parse(rq.confirm_at) + ERASE_PREVIEW_MS >= Date.now();
+  if (!seen) return res.status(409).json({ previewChanged: true, error: 'Look at the preview of this erase first (within 30 minutes), then confirm it.' });
+  if (typeof (req.body || {}).confirm !== 'string' || req.body.confirm !== rq.confirm_hash) return res.status(409).json({ previewChanged: true, error: 'Confirm the preview of this erase you were shown.' });
+  const r = eraseRun(rq, { id: rq.by_id, name: rq.by_name, email: '' }, req.user, rq.confirm_hash);
   res.status(r.status).json(r.body);
+});
+/* WITHDRAW (fresh review of D7): a waiting erase is taken back by any admin — the one who ordered it, or the second
+   admin who will not confirm it. It forgets whom it named; the trail says who withdrew it. Nothing is erased. */
+app.post('/api/people/erase/requests/:id/withdraw', auth, admin, (req, res) => {
+  const rq = eraseReqGet(req.params.id);
+  if (!rq || rq.status !== 'waiting') return res.status(404).json({ error: 'No erase waiting by that id.' });
+  db.prepare("UPDATE erase_requests SET status='withdrawn', target=NULL, confirm_hash=NULL, decided_at=?, decided_by=? WHERE id=?").run(now(), String(req.user.id), rq.id);
+  acctRecord(req.user, { id: '', name: '' }, 'erase-withdrawn', `Erase request ${rq.id} (ordered by ${rq.by_name || 'an admin'}) withdrawn; nothing was erased.`);
+  res.json({ ok: true, withdrawn: rq.id });
 });
 
 /* ---------- E12: ONE BYTE CHECK AND ONE VIRUS-SCAN HOOK AT EVERY DOOR A FILE COMES IN (security round 2, 7 Dec 2026) ----------

@@ -6414,6 +6414,8 @@ function settingsResetPassword(u){
    admin, who finds it behind the same "Erase someone's data" door and confirms the preview made again for them.
    What the server kept for the law (a signed agreement's signature, a contract on legal hold) is said after, never silent. */
 const ST_ERASE_REASONS=['request','consent','retention','legal','other'];
+/* the reason 'other' reads under st_erase_why_else: a key ending in _other is a plural's half to the dictionary's check */
+const stEraseWhyKey=v=>'st_erase_why_'+(v==='other'?'else':v);
 function stEraseSaid(r){
   if(!r||!r.found) return i18t('st_erase_none');
   const k=r.kept||{};
@@ -6443,7 +6445,7 @@ async function settingsErasePerson(u){
   if(!(u&&u._handed) && await whFirstAsk(t,'remove')){ Promise.resolve(settingsHandoverOpen(t,{ then:()=>settingsErasePerson(Object.assign({},t,{_handed:true})) })).catch(err => globalThis.hatiQuiet?.('views/settings:settingsErasePerson', err)); return; }
   /* the reason first (one of the fixed few, the server refuses any other); then the server's preview, confirmed as shown */
   const form=lgpOpen({ title:i18t('st_perase_q',{who:t.name||t.email}), sub:i18t('st_erase_reason_s'),
-    rows:[{ k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:'request', opts:ST_ERASE_REASONS.map(v=>({ v, t:i18t('st_erase_r_'+v) })) }],
+    rows:[{ k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:'request', opts:ST_ERASE_REASONS.map(v=>({ v, t:i18t(stEraseWhyKey(v)) })) }],
     primary:{ label:i18t('st_erase_pv_go') } });
   if(!form) return;
   form.addEventListener('submit',async e=>{
@@ -6473,25 +6475,38 @@ async function stEraseWaitingGo(w){
   try{ REMOTE.users=await api('users'); }catch(_){ globalThis.hatiQuiet?.('views/settings:stEraseWaitingGo', _); }
   toast(stEraseSaid(r),'ok'); try{ renderTeam(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stEraseWaitingGo (2)', _); }
 }
+/* withdraw a waiting erase (any admin): nothing is erased, the request forgets whom it named */
+async function stEraseWithdraw(id){
+  if(!await confirmDialog({ title:i18t('st_erase_wd_q'), message:i18t('st_erase_wd_m'), confirmLabel:i18t('st_erase_wd_btn') })) return;
+  try{ await api('people/erase/requests/'+encodeURIComponent(id)+'/withdraw','POST',{}); }
+  catch(e){ toast((e&&e.message)||i18t('st_erase_failed'),'err'); return; }
+  toast(i18t('st_erase_wd_done'),'ok');
+}
 async function settingsEraseOther(){
   /* erases other admins ordered, waiting for a second admin, are listed first: the same door confirms them */
   let waiting=[], former=[];
   try{ waiting=((await api('people/erase/requests'))||{}).requests||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:settingsEraseOther', _); }
   /* a former member is chosen from HaTi's own records (never a typed name): their address may be kept nowhere */
   try{ former=((await api('people/erase/former'))||{}).former||[]; }catch(_){ globalThis.hatiQuiet?.('views/settings:settingsEraseOther (2)', _); }
-  const theirs=waiting.filter(w=>!w.mine);
+  const theirs=waiting.filter(w=>!w.mine), mineW=waiting.filter(w=>w.mine);
+  const wdBtn=w=>`<button type="button" class="ui-btn ui-btn-ghost" data-st-er-wd="${esc(w.id)}">${esc(i18t('st_erase_wd_btn'))}</button>`;
   const sheet=(err,v)=>({ title:i18t('st_erase_else_t'), sub:i18t('st_erase_else_s'),
-    rows:theirs.map(w=>({ k:i18t('st_erase_w_row'), type:'html', valueHtml:`<button type="button" class="ui-btn" data-st-er-w="${esc(w.id)}">${esc(i18t('st_erase_w_btn',{ who:w.by||'', why:w.reason||'' }))}</button>` })).concat([
+    rows:theirs.map(w=>({ k:i18t('st_erase_w_row'), type:'html', valueHtml:`<button type="button" class="ui-btn" data-st-er-w="${esc(w.id)}">${esc(i18t('st_erase_w_btn',{ who:w.by||'', why:w.reason||'' }))}</button> ${wdBtn(w)}` }))
+      .concat(mineW.map(w=>({ k:i18t('st_erase_w_row'), type:'html', valueHtml:`<span>${esc(i18t('st_erase_w_mine',{ why:w.reason||'' }))}</span> ${wdBtn(w)}` }))).concat([
       ...(former.length?[{ k:i18t('st_erase_former_pick'), id:'st-er-former', type:'select', value:v.formerId, opts:[{ v:'', t:i18t('st_erase_former_none') }].concat(former.map(f=>({ v:f.id, t:f.name }))) }]:[]),
       { k:i18t('st_erase_email'), id:'st-er-email', type:'email', value:v.email, max:200, ph:i18t('st_erase_email_ph'), need:!v.formerId },
       { k:i18t('st_erase_kind'), id:'st-er-kind', type:'select', value:v.kind, opts:[{ v:'contact', t:i18t('st_erase_contact') },{ v:'former', t:i18t('st_erase_former') }] },
-      { k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:v.reason, opts:ST_ERASE_REASONS.map(x=>({ v:x, t:i18t('st_erase_r_'+x) })) }]),
+      { k:i18t('st_erase_reason'), id:'st-er-reason', type:'select', value:v.reason, opts:ST_ERASE_REASONS.map(x=>({ v:x, t:i18t(stEraseWhyKey(x)) })) }]),
     err, primary:{ label:i18t('st_erase_pv_go') }, focus:'#st-er-email' });
   const open=(err,v)=>{
     const form=lgpOpen(sheet(err,v)); if(!form) return;
     form.querySelectorAll('[data-st-er-w]').forEach(b=>b.addEventListener('click',ev=>{
       ev.preventDefault(); const w=theirs.find(x=>x.id===b.getAttribute('data-st-er-w')); if(!w) return;
       if(typeof closeModal==='function') closeModal(); stEraseWaitingGo(w).catch(err=>globalThis.hatiQuiet?.('views/settings:eraseWaiting', err));
+    }));
+    form.querySelectorAll('[data-st-er-wd]').forEach(b=>b.addEventListener('click',ev=>{
+      ev.preventDefault(); const id=b.getAttribute('data-st-er-wd');
+      if(typeof closeModal==='function') closeModal(); stEraseWithdraw(id).catch(err=>globalThis.hatiQuiet?.('views/settings:eraseWithdraw', err));
     }));
     form.addEventListener('submit',async e=>{
       e.preventDefault();
