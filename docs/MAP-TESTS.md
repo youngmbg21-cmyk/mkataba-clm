@@ -1640,3 +1640,8 @@ audit-tests/e12-file-intake.test.js: (1) the inventory — every route handler t
 
 ## SECURITY ROUND 2 — Rules 14 and 15 joined to E12, Rule 6 and Rule 4 (8 Dec 2026)
 - audit-tests/rule14-e12-queued-scan.test.js (NEW: scanner down → 202 kept, retried, never filed unscanned, payload kept; filed once, scanned clean, when the scanner answers; a program named .pdf refused in the job — red on the queue branch alone), audit-tests/e12-file-intake.test.js (mailroom door through the queue, scanner down → kept 202 with the scanner's words), audit-tests/rule14-15-queue-load.test.js, audit-tests/rule6-input-shapes.test.js, audit-tests/rule4-zero-blank-missing.test.js (4.9), audit-tests/security-audit.test.js (Rule 13 mailroom).
+
+## SECURITY ROUND 2 — Rules 12/13, the signed replay (8 Dec 2026)
+- audit-tests/rule12-13-replay.test.js — same signed post twice refused 409 + logged; re-signed body taken but its Message-ID files nothing new; ISO-written twin stamp refused; six at once → one taken; only a hash kept, rows swept; replay after a restart refused.
+- audit-tests/independent-check-r12-r13.test.js — "FIXED (was GAP (Rules 12/13) … SIGNED post … files twice)".
+- audit-tests/security-audit.test.js — the Mailroom's Rule 12/13 tests still pass.
