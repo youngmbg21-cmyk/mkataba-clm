@@ -2515,7 +2515,7 @@ function calPlanHtml(){
     <div class="jl-foot cal-plan-foot">
       ${talk&&typeof window.jamboDoorHtml==='function'?jamboDoorHtml({ on:true, attr:'data-cal-talk-back', back:'cal', to:land, bin:typeof window.jamboBinHtml==='function'?jamboBinHtml(calConvo().length>0):'' })
         :((calConvo().length||_calPlan.seq||_calPlan.ask)&&typeof window.jamboFwdHtml==='function'?jamboFwdHtml({ on:true, host:'cal' }):'')}
-      ${_calJbCard({ cls: 'cal-plan-box', field: `<textarea id="cal-plan-in" rows="1" maxlength="600" enterkeyhint="send" data-ca-slash autocomplete="off" placeholder="${_esc(i18t('cal_jb_ph'))}" aria-label="${_esc(i18t('cal_jb_ph'))}" title="${_esc(cost)}"${off}></textarea>`, send: _calJbSend(`id="cal-plan-go"${off}`, i18t('int_ask'), { cls: 'jl-send', title: cost }) })}
+      ${_calJbCard({ cls: 'cal-plan-box', field: `<textarea id="cal-plan-in" rows="1" maxlength="600" enterkeyhint="send" data-ca-slash autocomplete="off" placeholder="${_esc(typeof window.teachPh==='function'?teachPh(i18t('cal_jb_ph')):i18t('cal_jb_ph'))}" aria-label="${_esc(i18t('cal_jb_ph'))}" title="${_esc(cost)}"${off}></textarea>`, send: _calJbSend(`id="cal-plan-go"${off}`, i18t('int_ask'), { cls: 'jl-send', title: cost }) })}
     </div>
   </aside>`;
 }
@@ -3069,7 +3069,11 @@ function calLsFilterPaint(){
   if(typeof document==='undefined') return;
   const page=document.querySelector('.cal-page.is-ls'); if(!page) return;
   const P=calLsParts(calView());
-  const body=page.querySelector('#cal-ls-body'); if(body) body.innerHTML=P.main;
+  const body=page.querySelector('#cal-ls-body');
+  if(body){ body.innerHTML=P.main;
+    /* the Week's "Show them" is wired per paint (wireCalendar): the new one is wired here, once */
+    body.querySelectorAll('[data-cal-view]').forEach(el=>{ const go=()=>calSetView(el.getAttribute('data-cal-view'));
+      el.addEventListener('click',go); el.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }); }); }
   const old=page.querySelector('.cls-chips');
   if(old&&typeof document.createElement==='function'){ const t=document.createElement('div'); t.innerHTML=P.chips; const nw=t.firstElementChild;
     if(nw){ const oNav=old.querySelector('.cls-nav'), nNav=nw.querySelector('.cls-nav'); if(oNav&&nNav) nNav.replaceWith(oNav); old.replaceWith(nw); } }
@@ -3165,14 +3169,14 @@ function calLsSideHtml(off){
   const view=calView(), E=_esc;
   let inner='';
   if(view==='horizon'){ const H=calLsHzRead(); const id=calLsPicked('horizon',H.rows.map(r=>r.c.id)); const r=H.rows.find(x=>x.c.id===id);
-    inner=r?calLsHzSide(r):calLsSec('', `<p class="cls-ps-p">${E(i18t('cal_hz_none'))}</p>`, 'is-top'); }
+    inner=r?calLsHzSide(r):calLsSec('', `<p class="cls-ps-p">${E(calLsTextNow()?i18t('calls_none_q',{ q:calLsTextNow() }):i18t('cal_hz_none'))}</p>`, 'is-top'); }
   else if(view==='month'){ const R=calLsRead('month'), M=calLsMonthRange(), {y,m}=calMonth(), today=calToday(), F=calLsF();
     const keys=[...Array(42)].map((_,i)=>_isoLocal(calAddDays(M.start,i)));
     const inM=keys.filter(k=>Number(k.slice(5,7))-1===m&&Number(k.slice(0,4))===y);
     inner=calLsDaySide(keys.includes(F.pick.month)?F.pick.month:(inM.includes(today)?today:inM[0]), R); }
   else { const R=calLsRead(view); const rows=view==='agenda'?R.rows.slice(0,CAL_AGENDA_VIEW_ROWS):R.rows;
     const k=calLsPicked(view,rows.map(r=>r.key)), r=rows.find(x=>x.key===k);
-    inner=r?calLsItemSide(r,off):calLsSec('', `<p class="cls-ps-p">${E(i18t(view==='week'?'calls_none_wk':'calls_none_ag',{ n:CAL_AGENDA_VIEW_DAYS }))}</p>`, 'is-top')+calLsSec(i18t('calls_seven'), calLsSevenHtml())+calLsPlanSec(off); }
+    inner=r?calLsItemSide(r,off):calLsSec('', `<p class="cls-ps-p">${E(calLsTextNow()?i18t('calls_none_q',{ q:calLsTextNow() }):i18t(view==='week'?'calls_none_wk':'calls_none_ag',{ n:CAL_AGENDA_VIEW_DAYS }))}</p>`, 'is-top')+calLsSec(i18t('calls_seven'), calLsSevenHtml())+calLsPlanSec(off); }
   return `<div class="cls-side">${inner}</div>`;
 }
 /* the panel's landing painted again in place (a choice changes only what the panel says) */

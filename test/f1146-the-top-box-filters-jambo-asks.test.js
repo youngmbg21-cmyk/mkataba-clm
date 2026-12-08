@@ -28,13 +28,15 @@ const BOXES = [
   ['requests', 'js/views/intake.js', 'id="ikn-q"'],
   ['people', 'js/views/directory.js', 'id="dirn-q"'],
   ['parties', 'js/views/customers.js', 'id="cun-q"'],
+  /* added 8 Dec 2026 (owner: "This feature should act as filter not jambo") */
+  ['calendar', 'js/views/calendar.js', 'id="cal-ls-ask"'],
 ];
 const lineOf = (src, mark) => { const i = src.indexOf(mark); assert.ok(i >= 0, mark + ' drawn'); const a = src.lastIndexOf('\n', i), b = src.indexOf('\n', i); return src.slice(a + 1, b); };
 
 test('f1146 (1) every one of the eleven top boxes is an honest filter: the glass, never the spark', () => {
   for (const [name, file, mark] of BOXES){
     const src = read(file), line = lineOf(src, mark);
-    assert.match(line, /<label class="apn-ask[^"]*\bis-filter\b/, name + ': marked a filter');
+    assert.match(line, /<label class="(?:apn|cls)-ask[^"]*\bis-filter\b/, name + ': marked a filter');
     assert.doesNotMatch(line, /mkSpark|MIGN_SPARK|icon\('sparkle'/, name + ': no Jambo spark');
     assert.doesNotMatch(line, /is-spark/, name + ': no spark class');
   }
