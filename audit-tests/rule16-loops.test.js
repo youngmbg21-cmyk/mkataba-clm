@@ -108,4 +108,15 @@ describe('Rule 16 — loops over data the server is given', () => {
     const call = SERVER.slice(at, SERVER.indexOf('});', at) + 3);
     assert.ok(!/signal/.test(call), 'no AbortSignal on the mail fetch');
   });
+
+  /* ---- 6  a contract body of repeated "<" (the search-index text strip, richBodyToSearchText) ---- */
+  test('GAP: a saved contract whose wording is repeated "<" holds the whole server, and the time grows with the square', async () => {
+    const save = (id, n) => { const c = H.fixtureContract(id, 'Angle ' + n, 'Nordkust Industri AB', H.FOLDER_A, 1000, 'Draft', 'ARTICLE 1\nWords.'); c.format = 'rich'; c.redlineText = '<'.repeat(n);
+      return W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: c, baseVersion: 0 } }); };
+    const a = await stallWhile(h, () => save('MK-RX-1', 30000));
+    const b = await stallWhile(h, () => save('MK-RX-2', 60000));
+    assert.ok([200, 400, 413].includes(a.out.status) && await alive(), 'server still up: ' + a.out.status);
+    assert.ok(b.stall >= 800, 'the server could not answer anyone for ' + b.stall + ' ms (60,000 characters)');
+    assert.ok(b.took >= 2.5 * a.took, 'doubling the text more than doubled the time: ' + a.took + ' ms -> ' + b.took + ' ms');
+  });
 });
