@@ -295,8 +295,10 @@ describe('Mailroom (inbound) — guessing the key', () => {
     assert.equal(codes.filter(c => c === 401).length, 120);
     assert.equal(codes[120], 429, 'the 121st try is turned away');
     assert.equal(logCount(h.dataDir), 120, 'each wrong key is in mailroom_log');
-    /* the limit is per address and counts genuine mail too: the right key is now refused as well for the hour */
-    assert.equal((await byKey(h.base, mail('genuine-after-guessing'))).status, 429, 'GAP: a guesser locks the real mail service out for an hour (same address)');
+    /* the counter is per address (clientIp) and counts genuine mail too: a sender on the SAME address is now refused for
+       the hour. The real mail service posts from its own addresses, so a guesser elsewhere does not lock it out — unless
+       the proxy setting (TRUST_PROXY / HTTPS) is wrong and every caller shares the proxy's address. */
+    assert.equal((await byKey(h.base, mail('genuine-after-guessing'))).status, 429, 'the right key from the guesser\'s own address is refused too');
   });
 });
 
