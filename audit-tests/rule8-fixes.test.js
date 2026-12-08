@@ -602,6 +602,7 @@ describe('D9 — the history chain notices every change made around HaTi, and an
         const n = d.prepare('SELECT COUNT(*) n FROM contract_history').get().n;
         assert.equal(d.prepare("SELECT COUNT(*) n FROM history_chain WHERE kind='backfill'").get().n, n, 'every line chained once, as backfill');
       } finally { d.close(); }
+      assert.doesNotMatch(h5.log(), /HISTORY CHAIN MISSING/, 'an older database had no chain to lose: ' + (h5.log().match(/HISTORY CHAIN MISSING[^\n]*/) || [''])[0]);
       assert.doesNotMatch(h5.log(), /HISTORY CHECK FAILED AT START/, 'a freshly chained history is clean: ' + (h5.log().match(/HISTORY CHECK FAILED AT START[^\n]*/) || [''])[0]);
       assert.doesNotMatch(h5.log(), /PROTECTION MISSING AT START/, 'an older database raises no false alarm: nothing was put in by HaTi before');
       { const d2 = new sqlite.DatabaseSync(f); try { assert.ok(d2.prepare("SELECT 1 FROM integrity_events WHERE kind='installed'").get(), 'the protections are written down from now on'); } finally { d2.close(); } }
@@ -611,6 +612,26 @@ describe('D9 — the history chain notices every change made around HaTi, and an
     } finally { await h5.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
+  /* FRESH REVIEW (8 Dec 2026): the chain emptied (its table dropped and made again) was begun again in silence */
+  test('a chain removed from a file that had one is said loudly at the start and shown to admins for good', async () => {
+    const dir = copyTo();
+    const f = path.join(dir, 'hati.db');
+    { const d = new sqlite.DatabaseSync(f);
+      try {
+        for (const t of d.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='history_chain'").all()) d.exec('DROP TRIGGER ' + t.name);
+        d.exec('DROP TABLE history_chain');
+        assert.ok(d.prepare('SELECT 1 FROM integrity_events LIMIT 1').get(), 'the file shows it had a chain');
+      } finally { d.close(); } }
+    const h6 = await H.startHati({ HATI_DATA: dir });
+    try {
+      assert.match(h6.log(), /HISTORY CHAIN MISSING/);
+      const a = h6.client('a6');
+      await a.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+      const r = await a.json('/api/history/verify');
+      assert.ok(r.counts['chain-removed'] >= 1, JSON.stringify(r.counts));
+      assert.equal((await a.json('/api/bootstrap')).integrity.history.ok, false, 'the admin is warned');
+    } finally { await h6.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+  });
 });
 
 /* D11 · D12 — THE KEYED SEAL: a contract signed and sealed by the server itself (both sides, through the real routes) gets

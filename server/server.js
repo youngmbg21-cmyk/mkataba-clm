@@ -801,6 +801,10 @@ function historyChainVerify() {
     else if (v.kind === 'restored-unverified' && Date.parse(v.at) >= soon) {
       let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (2)', _); }
       say('restored-unverified', { eventId: v.id, at: v.at, file: d.file || '', why: d.why || '' });
+    } else if (v.kind === 'chain-started') {
+      /* said for ever: everything before it can no longer be checked */
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (4)', _); }
+      if (Array.isArray(d.had) && d.had.length) say('chain-removed', { eventId: v.id, at: v.at, had: d.had });
     } else if (v.kind === 'record-changed-outside-hati' && Date.parse(v.at) >= soon) {
       let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (3)', _); }
       say('record-changed-outside-hati', { eventId: v.id, at: v.at, contractId: d.contractId || '' });
@@ -858,7 +862,20 @@ function protectionsCheckAtStart() {
 let historyIntegrity = null;
 {
   const empty = !db.prepare('SELECT 1 FROM history_chain LIMIT 1').get();
-  if (empty) txn0(() => hcCatchUp(0, 'backfill'));
+  if (empty) {
+    /* AN EMPTY CHAIN IS NEVER RE-MADE QUIETLY (fresh review of D9): it is begun again, and the beginning is written in
+       the protections' log; where this file shows it HAD a chain (a keyed seal, an erase record, a lawful rewrite, a
+       line in the protections' log — all made only by a version that chains), the chain was removed: said loudly,
+       and shown to admins at every check from then on */
+    const had = [];
+    if (db.prepare(`SELECT 1 FROM contracts WHERE json LIKE '%"sealVersion":4%' OR json LIKE '%"sealVersion":5%' LIMIT 1`).get()) had.push('keyed seals');
+    if (db.prepare('SELECT 1 FROM erase_records LIMIT 1').get()) had.push('erase records');
+    if (db.prepare('SELECT 1 FROM history_redactions WHERE erase_id IS NOT NULL LIMIT 1').get()) had.push('lawful rewrites');
+    if (db.prepare('SELECT 1 FROM integrity_events LIMIT 1').get()) had.push("the protections' log");
+    txn0(() => { hcCatchUp(0, 'backfill'); integrityEvent('chain-started', { had }); });
+    if (had.length) console.error(`[HaTi] HISTORY CHAIN MISSING: this file holds ${had.join(', ')}, made only with a chain, but its chain is empty. `
+      + 'It was begun again now; what came before cannot be checked. Admins are shown this.');
+  }
   /* the rewrite log is chained from this version on; what it held before is vouched for once, like the backfill */
   if (!db.prepare("SELECT 1 FROM history_chain WHERE kind='redlog-start' LIMIT 1").get())
     txn0(() => hcAppend('redlog-start', (db.prepare('SELECT MAX(id) m FROM history_redactions').get() || {}).m || 0, integSha('redlog-start')));
