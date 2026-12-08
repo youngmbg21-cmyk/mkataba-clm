@@ -87,19 +87,22 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
   });
   after(async () => { await h.stop(); await mail.stop(); });
 
-  test('HOLDS: every GET /api route without a parameter, asked as Viewer, Editor and Admin, hands no key, secret, fingerprint, sealed value or other person\'s session to the browser', async () => {
+  test('HOLDS: every GET /api route (those with an :id asked with a real one), asked as Viewer, Editor and Admin, hands no key, secret, fingerprint, sealed value or other person\'s session to the browser', async () => {
     /* the list is read off the server's own source, so a route added later is swept too */
-    const routes = [...new Set([...SERVER_SRC.matchAll(/app\.get\(\s*'(\/api\/[^'*:]*)'/g)].map(m => m[1]))]
+    /* routes with ONE :id are asked with a real contract id and a real person id (another person's, for the seat) */
+    const all = [...new Set([...SERVER_SRC.matchAll(/app\.get\(\s*'(\/api\/[^'*]*)'/g)].map(m => m[1]))]
       .filter(p => !/\/live\b|\/stream\b|\/events\b/.test(p));
+    const ids = ['MK-A2', W.users.unrestricted.id, admin2.user.id];
+    const routes = all.flatMap(p => { const n = (p.match(/:/g) || []).length; return n === 0 ? [p] : n === 1 && /\/:id(\/|$)/.test(p) ? ids.map(i => p.replace(':id', i)) : []; });
     assert.ok(routes.length > 50, 'the route list was read (' + routes.length + ')');
     const seats = { viewer: viewer.client, editor: W.unrestricted, admin: W.admin };
     const cookies = { viewer: cookieValue(viewer.client), editor: cookieValue(W.unrestricted), admin: cookieValue(W.admin), admin2: cookieValue(admin2.client) };
     const always = { 'AI key': AI_KEY, 'mail key': MAIL_KEY, 'webhook secret': hookSecret, 'two-step secret': tsSecret,
       'Mailroom key': MAILROOM_KEY, 'Mailroom fingerprint': MAILROOM_FP_HEX, 'test server master key': 'enc:v1:' };
-    const bad = []; let asked = 0;
+    const bad = [], lost = []; let asked = 0;
     for (const [seat, c] of Object.entries(seats)) {
       for (const p of routes) {
-        let res; try { res = await fetch(h.base + p, { headers: { Cookie: c.cookie }, signal: AbortSignal.timeout(8000) }); } catch (_) { continue; }
+        let res; try { res = await fetch(h.base + p, { headers: { Cookie: c.cookie }, signal: AbortSignal.timeout(8000) }); } catch (_) { lost.push(seat + ' ' + p); continue; }
         asked++;
         const buf = Buffer.from(await res.arrayBuffer());
         const text = (buf.length > 4 && buf.readUInt32LE(0) === 0x04034b50 ? unzipTexts(buf) : [buf]).map(b => b.toString('utf8')).join('\n');
@@ -113,7 +116,8 @@ describe('E11 secrets audit — what reaches a browser, what the database and th
           bad.push(`${seat} ${p}: last four characters of a key`);
       }
     }
-    assert.ok(asked > 150, 'the sweep really asked (' + asked + ' answers read)');
+    assert.ok(asked > 300, 'the sweep really asked (' + asked + ' answers read)');
+    assert.ok(lost.length <= 3, 'answers that never came (a sweep that skips is no sweep): ' + lost.join(', '));
     assert.deepEqual(bad, [], 'a secret reached a browser');
   });
 
@@ -339,9 +343,9 @@ describe('E11 secrets audit — links, the Mapper token and the page\'s own code
     } finally { await h.stop(); }
   });
 
-  test('GAP (Low): tokens travel in web addresses (the path), where the host\'s request log and browser history keep them — 26 routes', () => {
+  test('GAP (Low): tokens travel in web addresses (the path), where the host\'s request log and browser history keep them — 24 paths', () => {
     const routes = [...new Set([...SERVER_SRC.matchAll(/app\.(?:get|post|put|patch|delete)\(\s*'([^']*:(?:token)[^']*)'/g)].map(m => m[1]))];
-    assert.ok(routes.length >= 20, 'routes with a token in their address are still there (' + routes.length + ') — when they move to a header, flip to FIXED');
+    assert.ok(routes.length >= 24, 'routes with a token in their address are still there (' + routes.length + ') — when they move to a header, flip to FIXED');
     assert.ok(routes.includes('/deal/:token') && routes.includes('/track/:token') && routes.includes('/r/:token'), 'pages a person opens from an email');
   });
 
