@@ -31257,12 +31257,12 @@ async function srvBookParsed() {
   return { rows, parsed };
 }
 let _remindersBusy = false;
-async function runReminders() {
+async function runRemindersGuarded() {
   if (_remindersBusy) return { checked: 0, queued: 0, busy: true };
   _remindersBusy = true;
-  try { return await runRemindersWork(); } finally { _remindersBusy = false; }
+  try { return await runReminders(); } finally { _remindersBusy = false; }
 }
-async function runRemindersWork() {
+async function runReminders() {
   // Share nudges go to counterparties, so they run regardless of admin setup.
   const nudged = runShareNudges();
   try { await runAutoRenewals(); } catch (e) { console.warn('[hati] auto-renewal sweep failed: ' + (e && e.message)); }
@@ -31551,7 +31551,7 @@ async function runRemindersWork() {
 /* The admin's own "run it now" — and since 23 Sep 2026 it runs the approval
    reminders too, and says what they did beside what the renewal sweep did. */
 app.post('/api/reminders/run', auth, admin, async (req, res) => {
-  const out = await runReminders();
+  const out = await runRemindersGuarded();
   let signApproval = null;
   try { signApproval = await runSignApprovalReminders(); } catch (e) { signApproval = { error: srvFailSaid('runSignApprovalReminders', e).say }; }
   let handover = null;
