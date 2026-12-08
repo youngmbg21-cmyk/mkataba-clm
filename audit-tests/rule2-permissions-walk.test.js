@@ -326,7 +326,7 @@ describe('Rule 2 deep check — what replies carry', () => {
     assert.equal(r.hint.slice(-4), 'real', 'it is the real key\'s tail (the test server\'s key ends in "real")');
   });
 
-  test('GAP (Low): request-check, tracking and advice-tracker tokens are kept as they were sent, unlike share links; the tracking and advice tokens never run out', () => {
+  test('GAP (Low): tracking and advice-tracker tokens are kept as they were sent, unlike share links, and never run out', () => {
     const track = SRC.slice(SRC.indexOf("app.get('/track/:token'"), SRC.indexOf("app.get('/track/:token'") + 600);
     assert.match(track, /WHERE track_token=\?'\)\.get\(tok\)/, 'the tracking token is looked up as sent (not as a key)');
     assert.ok(!/exp/.test(track), 'the tracking link has no end date');
