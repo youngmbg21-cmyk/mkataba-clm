@@ -413,10 +413,13 @@ function ohChunksBlanks(text, fields){
    page 9 of 11") recurs on every page, and no clause says the same sentence
    three times. */
 const OH_FURNITURE_RE = [
-  /^\s*[-–—(]?\s*(?:page\s*)?\d+\s*(?:(?:of|\/)\s*\d+)?\s*[-–—)]?\s*$/i,
+  /* Rule 16 (the loop check): a long line of spaces ending in a letter took these two the square or the cube of its length
+     (each `\s*` was tried against the next). The first reads the line with its white space made ONE space and trimmed,
+     so each gap is at most one; the second is the same test with the doubled `\s*` taken out (`\s` is in its own class). */
+  { test: l => /^[-–—(]? ?(?:page ?)?\d+ ?(?:(?:of|\/) ?\d+)? ?[-–—)]?$/i.test(String(l).replace(/\s+/g, ' ').trim()) },
   /\bpage\s+\d+\s*(?:of|\/)\s*\d+\b/i,
   /docusign\s+envelope\s+id/i,
-  /^\s*[_.\-–—·•\s]+\s*$/,
+  /^[_.\-–—·•\s]+$/,
 ];
 function ohFurniture(lines){
   const count = new Map();
@@ -489,8 +492,18 @@ function ohSignedStream(signed){
 /* Longest common subsequence over two word arrays, as keep/delete/insert
    ops. Bounded by the callers: a paragraph is at most 800 words and the
    window it is looked for in a small multiple of that. */
+/* RULE 16 (the loop check): the table below is (n+1) x (m+1) numbers, so one paragraph of 20,000 words against another of
+   20,000 is 400 million cells (800 MB) and the work to fill them. Past OH_LCS_CELLS the two are not lined up word by word:
+   the whole paragraph reads as taken out and put in again — a change a person must answer, never one passed unseen. */
+const OH_LCS_CELLS = 16000000;
 function ohLcsOps(a, b){
   const n = a.length, m = b.length;
+  if ((n + 1) * (m + 1) > OH_LCS_CELLS){
+    const big = [];
+    for (let i = 0; i < n; i++) big.push({ t: 'd', i });
+    for (let j = 0; j < m; j++) big.push({ t: 'i', j });
+    return { ops: big, lcs: 0 };
+  }
   const W = m + 1;
   const dp = new Uint16Array((n + 1) * (m + 1));
   for (let i = n - 1; i >= 0; i--)

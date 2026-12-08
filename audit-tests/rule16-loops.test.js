@@ -83,40 +83,142 @@ describe('Rule 16 — loops over data the server is given', () => {
     assert.ok(ai.calls.length <= 3, 'the provider was asked ' + ai.calls.length + ' times (a ceiling of 3)');
   });
 
-  /* ---- 4  the Word file: a tiny file that holds every person's request ---- */
-  test('GAP: a 0.6 KB Word file of unclosed tags holds the whole server for seconds, and doubling it takes four times as long', async () => {
+  /* ---- 4  the Word file: a tiny file that held every person's request (FIXED, 8 Dec 2026 round 2) ---- */
+  test('FIXED (was GAP): a 0.6 KB Word file of unclosed tags no longer holds the server, however many tags', async () => {
     const run = async n => stallWhile(h, () => W.admin.raw('/api/templates/upload', { method: 'POST', body: { dataUrl: DOCX + docx('<w:p>'.repeat(n)).toString('base64'), fileName: 'x.docx' } }));
-    const a = await run(20000), b = await run(40000);
-    assert.equal(a.out.status, 400, 'refused in the end ("no readable text"), but only after the work');
-    assert.ok(b.stall >= 800, `40,000 opening tags stopped the server answering anyone for ${b.stall} ms (the time to refuse: ${b.took} ms)`);
-    assert.ok(b.took >= 2.5 * Math.max(a.took, 50), `the time grows with the square: ${a.took} ms at 20,000, ${b.took} ms at 40,000`);
+    const a = await run(40000), b = await run(400000);
+    assert.equal(a.out.status, 400, 'refused ("no readable text"): ' + a.out.text.slice(0, 100));
+    assert.equal(b.out.status, 400);
+    assert.ok(b.stall < 600, `400,000 opening tags stopped the server answering anyone for ${b.stall} ms (was seconds at 40,000)`);
+    assert.ok(b.took < 3000, `the refusal took ${b.took} ms`);
     assert.ok(await alive());
   });
-  test('GAP: a Word file is unpacked in full, in the one line, before the file gate sees it (no cap on what a zip may unpack to)', () => {
-    const route = bodyOfFn(SERVER, "app.post('/api/templates/upload'");
-    assert.ok(route.indexOf('tplDocxStructure(bytes)') > -1 && route.indexOf('tplDocxStructure(bytes)') < route.indexOf('fileGate('), 'the unpack runs before the gate');
-    const zipEntry = bodyOfFn(SERVER, 'function tplZipEntry(');
-    assert.ok(/inflateRawSync\(raw\)/.test(zipEntry) && !/maxOutputLength/.test(zipEntry), 'tplZipEntry unpacks with no limit');
+  test('FIXED (was GAP): the other readers of Word markup (table rows, cells, struck-out words, tabs) also read it once', async () => {
+    const run = n => stallWhile(h, () => W.admin.raw('/api/templates/upload', { method: 'POST', body: { dataUrl: DOCX + docx('<w:tbl><w:tr><w:tc><w:p><w:t>' + '<w:tr '.repeat(n) + '<w:tc '.repeat(n) + '<w:t '.repeat(n) + '<w:tab '.repeat(n)).toString('base64'), fileName: 'y.docx' } }));
+    const b = await run(60000);
+    assert.ok(b.stall < 600, `rows, cells, text runs and tabs left unclosed held the server ${b.stall} ms`);
+    assert.ok(await alive());
+  });
+  test('FIXED (was GAP): a zip that unpacks to far more than it weighs is refused in plain words, not unpacked in full', async () => {
+    const big = makeZip([{ name: '[Content_Types].xml', data: Buffer.from('<Types/>') }, { name: 'word/document.xml', data: Buffer.alloc(80 * 1024 * 1024) }]);
+    assert.ok(big.length < 400 * 1024, 'the file is small: ' + big.length + ' bytes');
+    const r = await stallWhile(h, () => W.admin.raw('/api/templates/upload', { method: 'POST', body: { dataUrl: DOCX + big.toString('base64'), fileName: 'bomb.docx' } }));
+    assert.equal(r.out.status, 400, r.out.status + ' ' + r.out.text.slice(0, 120));
+    assert.match(r.out.text, /unpacks to more than HaTi will read/);
+    assert.ok(await alive());
     const bare = []; SERVER.split('\n').forEach((l, i) => { if (/inflate(Raw)?Sync\(/.test(l) && !/maxOutputLength/.test(l)) bare.push(i + 1); });
-    assert.deepEqual(bare, bare.slice().sort((x, y) => x - y)); assert.ok(bare.length >= 3, 'unpack calls with no output limit: lines ' + bare.join(', '));
+    assert.deepEqual(bare, [], 'every unpack call has an output limit; without: lines ' + bare.join(', '));
   });
 
   /* ---- 5  a mail service that never answers ---- */
-  test('GAP: the mail call to the provider has no time limit of its own', () => {
-    const head = SERVER.indexOf('async function sendEmail(');
-    const at = SERVER.indexOf("fetch((process.env.RESEND_BASE_URL", head); assert.ok(head > -1 && at > head && at - head < 4000, 'found the mail call');
-    const call = SERVER.slice(at, SERVER.indexOf('});', at) + 3);
-    assert.ok(!/signal/.test(call), 'no AbortSignal on the mail fetch');
+  test('FIXED (was GAP): a mail provider that takes the call and never answers is given up on, and said so', async () => {
+    const hm = await H.startHatiWithMail({ mode: 'hang' }, { MAIL_HTTP_TIMEOUT_MS: '1500' });
+    try {
+      const Wm = await H.seedWorkspace(hm);
+      const t0 = Date.now();
+      const r = await Wm.admin.json('/api/shares', { method: 'POST', body: { payload: { kind: 'hati-share', org: 'Highland Corporate Ltd', contract: { id: 'MK-A2', name: 'Mkataba Logistics', counterparty: 'Mkataba LLC' } }, channel: 'email', recipient: { name: 'Guliz Cetin', email: 'someone@example.com' } } });
+      assert.ok(Date.now() - t0 < 12000, 'answered in ' + (Date.now() - t0) + ' ms');
+      assert.equal(r.emailSent, false, 'a send that got no answer must not read as sent');
+      assert.ok(/reach/i.test(String(r.emailError || '')), 'said: ' + r.emailError);
+    } finally { await hm.stop(); }
+  });
+  test('FIXED (was GAP): a Jambo answer has a deadline of its own, beside the person\'s Stop', () => {
+    const at = SERVER.indexOf('async function anthropicMessagesStream('); assert.ok(at > -1);
+    const fn = SERVER.slice(at, at + 2500);
+    assert.ok(/AbortSignal\.timeout\(AI_STREAM_MAX_MS\)/.test(fn) && /AbortSignal\.any\(/.test(fn));
   });
 
-  /* ---- 6  a contract body of repeated "<" (the search-index text strip, richBodyToSearchText) ---- */
-  test('GAP: a saved contract whose wording is repeated "<" holds the whole server, and the time grows with the square', async () => {
+  /* ---- 6  wording of repeated "<" (the search-index text strip, richBodyToSearchText) ---- */
+  test('FIXED (was GAP): a saved contract whose wording is repeated "<" no longer holds the server', async () => {
     const save = (id, n) => { const c = H.fixtureContract(id, 'Angle ' + n, 'Nordkust Industri AB', H.FOLDER_A, 1000, 'Draft', 'ARTICLE 1\nWords.'); c.format = 'rich'; c.redlineText = '<'.repeat(n);
       return W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: c, baseVersion: 0 } }); };
-    const a = await stallWhile(h, () => save('MK-RX-1', 30000));
-    const b = await stallWhile(h, () => save('MK-RX-2', 60000));
+    const a = await stallWhile(h, () => save('MK-RX-1', 60000));
+    const b = await stallWhile(h, () => save('MK-RX-2', 400000));
     assert.ok([200, 400, 413].includes(a.out.status) && await alive(), 'server still up: ' + a.out.status);
-    assert.ok(b.stall >= 800, 'the server could not answer anyone for ' + b.stall + ' ms (60,000 characters)');
-    assert.ok(b.took >= 2.5 * a.took, 'doubling the text more than doubled the time: ' + a.took + ' ms -> ' + b.took + ' ms');
+    assert.ok(b.stall < 600, 'the server could not answer anyone for ' + b.stall + ' ms (400,000 characters)');
+  });
+  test('FIXED (was GAP): the same text through the other markup readers (seal text, approval text, wording of a PDF, the safe copy) is read once', () => {
+    const seal = require('../js/sealtext.js'), sa = require('../js/signapproval.js'), outside = require('../js/outside.js'), ds = require('../js/dealstands.js');
+    const t = fn => { const t0 = Date.now(); fn(); return Date.now() - t0; };
+    const lt = '<'.repeat(400000), cm = '<!--'.repeat(100000), tg = '<a'.repeat(200000), sp = ' '.repeat(200000) + 'x';
+    assert.ok(t(() => { seal.sealPlainText(lt); seal.sealPlainText(cm); seal.sealPlainText(tg); }) < 1500, 'sealPlainText');
+    assert.ok(t(() => { sa.saText(lt); sa.saText(tg); }) < 1500, 'saText');
+    assert.ok(t(() => { ds.dpBlankLeft({ redlineText: lt, format: 'rich' }); }) < 1500, 'dpBlankLeft');
+    assert.ok(t(() => { const f = outside.ohAgreedParas; f(sp); f('page ' + sp); }) < 1500, 'furniture lines of spaces');
+  });
+  test('FIXED (was GAP): a long "address" is not read again from every letter (the `.+@.+\\..+` test took the cube of its length)', async () => {
+    const t0 = Date.now();
+    const r = await W.admin.raw('/api/shares', { method: 'POST', body: { payload: { kind: 'hati-share', org: 'x', contract: { id: 'MK-A2', name: 'x', counterparty: 'x' } }, channel: 'email', recipient: { name: 'x', email: 'a'.repeat(190) + '@'.repeat(5) + 'a.'.repeat(0) } } });
+    assert.ok(Date.now() - t0 < 2000 && r.status < 500, 'answered ' + r.status + ' in ' + (Date.now() - t0) + ' ms');
+    assert.equal((SERVER.match(/\/\.\+@\.\+\\\.\.\+\//g) || []).length, 1, 'the old pattern stays only in the comment that explains it');
+  });
+
+  /* ---- 7  words lined up one by one (the Word file they signed) ---- */
+  test('FIXED (was GAP): two very long paragraphs are not lined up word by word (a table of 400 million cells)', () => {
+    const { ohLcsOps } = require('../js/outside.js');
+    const a = Array.from({ length: 20000 }, (_, i) => 'w' + i), b = Array.from({ length: 20000 }, (_, i) => 'v' + i);
+    const t0 = Date.now(); const r = ohLcsOps(a, b); const ms = Date.now() - t0;
+    assert.ok(ms < 1000, 'took ' + ms + ' ms');
+    assert.equal(r.ops.length, 40000); assert.ok(r.ops.every(o => o.t === 'd' || o.t === 'i'), 'read as taken out and put in again, never as kept');
+    const small = ohLcsOps(['a', 'b', 'c'], ['a', 'x', 'c']);
+    assert.deepEqual(small.ops.map(o => o.t), ['k', 'd', 'i', 'k'], 'small paragraphs are still lined up');
+  });
+
+  /* ---- 8  the sweeps that read the whole book ---- */
+  test('FIXED (was GAP): the reminders and the daily brief read a book of 6,000 contracts without holding the server', async () => {
+    const sqlite = require('node:sqlite');
+    const body = ('ARTICLE 1\nPayment within 30 days of invoice.\nARTICLE 2\nThis agreement renews automatically for one year unless either party gives 60 days notice.\n').repeat(60);
+    const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db')); d.exec('PRAGMA busy_timeout=5000; BEGIN');
+    const ins = d.prepare('INSERT INTO contracts (id,json,name,counterparty,folder,status,value,expiry,is_upload,seq,version,updated_at,parent_id,contract_no) VALUES (?,?,?,?,?,?,?,?,0,?,1,?,NULL,NULL)');
+    const base = (d.prepare('SELECT MAX(seq) m FROM contracts').get() || {}).m || 0;
+    for (let k = 0; k < 6000; k++) { const c = H.fixtureContract('MK-S' + k, 'Supply ' + k, 'Party ' + (k % 300), H.FOLDER_A, 1000 + k, 'Signed', body);
+      c.expiry = new Date(Date.now() + (k % 120) * 864e5).toISOString().slice(0, 10); c.signedAt = new Date().toISOString(); c.obligations = [{ id: 'ob' + k, title: 'Pay', due: c.expiry, status: 'open', side: 'us' }];
+      ins.run(c.id, JSON.stringify(c), c.name, c.counterparty, c.folder, 'Signed', c.value, c.expiry, base + k + 1, new Date().toISOString()); }
+    d.exec('COMMIT'); d.close();
+    const rem = await stallWhile(h, () => W.admin.raw('/api/reminders/run', { method: 'POST', body: {} }));
+    assert.equal(rem.out.status, 200, rem.out.text.slice(0, 120));
+    assert.ok(rem.stall < 700, `the reminders held the server ${rem.stall} ms over a run of ${rem.took} ms (was 3,300 ms at 5,000 contracts)`);
+    const brief = await stallWhile(h, () => W.admin.raw('/api/daily-brief/run', { method: 'POST', body: {} }));
+    assert.equal(brief.out.status, 200); assert.ok(brief.stall < 700, `the daily brief held the server ${brief.stall} ms`);
+    const prep = await stallWhile(h, () => W.admin.raw('/api/renewal-prep/run', { method: 'POST', body: {} }));
+    assert.ok(prep.out.status < 500); assert.ok(prep.stall < 700, `renewal prep held the server ${prep.stall} ms`);
+    const again = await Promise.all([W.admin.raw('/api/reminders/run', { method: 'POST', body: {} }), W.admin.raw('/api/reminders/run', { method: 'POST', body: {} })]);
+    assert.ok(again.every(x => x.status === 200) && again.some(x => /"busy":true/.test(x.text)), 'a second run while one is going says it is busy and does not start over');
+  });
+
+  /* ---- 9  one person opening streams without end ---- */
+  test('FIXED (was GAP): one person can hold 20 live streams; a 21st closes their oldest instead of adding another', async () => {
+    const opened = [];
+    const open = async () => { const ac = new AbortController(); const r = await fetch(h.base + '/api/live', { headers: { Cookie: W.admin.cookie }, signal: ac.signal }); const reader = r.body.getReader(); await reader.read(); opened.push({ ac, reader }); return reader; };
+    try {
+      const first = await open();
+      for (let i = 0; i < 20; i++) await open();
+      const end = await Promise.race([first.read().then(x => x.done), new Promise(r => setTimeout(() => r('still open'), 4000))]);
+      assert.equal(end, true, 'the oldest stream was closed: ' + end);
+    } finally { opened.forEach(o => { try { o.ac.abort(); } catch (_) { /* closed */ } }); }
+  });
+
+  /* ---- 10  the safety net: a frozen line ends the process ---- */
+  test('HOLDS: the freeze watchdog ends a process whose main line stops, and leaves a healthy one alone', async () => {
+    const { spawn } = require('node:child_process');
+    const run = (code, ms) => new Promise(resolve => { const c = spawn(process.execPath, ['-e', code], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; c.stderr.on('data', d => { err += d; });
+      const t = setTimeout(() => { c.kill('SIGTERM'); }, ms); c.on('exit', (code2, sig) => { clearTimeout(t); resolve({ code2, sig, err }); }); });
+    const start = "require('./server/watchdog.js').startWatchdog({ seconds: 2, beatMs: 200, everyMs: 300 });";
+    const frozen = await run(start + 'setTimeout(() => { for (;;) {} }, 500);', 15000);
+    assert.equal(frozen.sig, 'SIGKILL', 'a frozen line was ended: ' + JSON.stringify(frozen));
+    assert.match(frozen.err, /\[watchdog\]/);
+    const healthy = await run(start + 'setInterval(() => {}, 100);', 5000);
+    assert.equal(healthy.sig, 'SIGTERM', 'a healthy process was left alone: ' + JSON.stringify(healthy));
+    const off = require('../server/watchdog.js').startWatchdog({ seconds: 0 });
+    assert.equal(off, false, '0 turns it off');
+  });
+
+  /* ---- 11  the small ones, pinned in the code they live in ---- */
+  test('FIXED (was GAP): the small ones — working-day walk, monthly-report note, uncaught errors, one start of the watchdog', () => {
+    assert.match(bodyOfFn(SERVER, 'function adviceAddBusinessDays('), /Math\.min\(Number\(days\) \|\| 0, 2600\)/);
+    assert.match(bodyOfFn(SERVER, 'async function monthlyReportSweep('), /srvOnceTake\('mrfail:'/);
+    assert.match(SERVER, /process\.on\('uncaughtException'/);
+    assert.match(SERVER, /require\('\.\/watchdog\.js'\)\.startWatchdog\(\)/);
+    assert.match(bodyOfFn(SERVER, 'function liveOpen('), /LIVE_PER_KEY_MAX/);
   });
 });

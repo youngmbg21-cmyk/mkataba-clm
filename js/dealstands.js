@@ -334,7 +334,21 @@ function dpText(c){
   return String((n && n.baselineBody) || (c && (c.redlineText || c.text)) || '');
 }
 /* a blank still on the paper: a bracketed placeholder ("[DATE]") or a line to write on */
-function dpBlankLeft(c){ return /\[[A-Z][A-Z0-9 _-]{1,30}\]|_{4,}/.test(dpText(c).replace(/<[^>]+>/g, ' ')); }
+/* RULE 16 (the loop check): the page is read on the server too, so the markup is taken out by walking the text ONCE (what
+   `<[^>]+>` did, without starting again at every "<": a body of 60,000 "<" held the server for seconds), and a closing run
+   of full stops and commas is trimmed by hand (`[.,;:]+$` was tried from each of its own characters). Same answers. */
+function dsCutTags(s, rep){
+  s = String(s == null ? '' : s); let out = '', i = 0;
+  for (;;) {
+    const a = s.indexOf('<', i); if (a < 0) break;
+    const b = s.indexOf('>', a + 1); if (b < 0) break;
+    if (b === a + 1) { out += s.slice(i, a + 1); i = a + 1; continue; }
+    out += s.slice(i, a) + rep; i = b + 1;
+  }
+  return out + s.slice(i);
+}
+function dsTrimPunct(s){ s = String(s); let e = s.length; while (e > 0 && '.,;:'.indexOf(s.charAt(e - 1)) >= 0) e--; return s.slice(0, e); }
+function dpBlankLeft(c){ return /\[[A-Z][A-Z0-9 _-]{1,30}\]|_{4,}/.test(dsCutTags(dpText(c), ' ')); }
 /* the six stages, off the record: arrived (when), read (a brief read or a triage kept), filled (no blank left),
    negotiating (the round and whose move), signing, live */
 function dpStages(c, D){
@@ -374,9 +388,9 @@ function dpSidesOf(ch){
       if (/^\S+$/.test(t)){
         const nx = ops.slice(i + 1).find(x => x && x.op !== 'ins' && x.op !== 'del');
         const w = nx ? words(nx.text).split(' ')[0] : '';
-        if (w && /^[A-Za-zÅÄÖåäö]/.test(w)) t += ' ' + w.replace(/[.,;:]+$/, '');
+        if (w && /^[A-Za-zÅÄÖåäö]/.test(w)) t += ' ' + dsTrimPunct(w);
       }
-      out.push(t.replace(/[.,;:]+$/, ''));
+      out.push(dsTrimPunct(t));
     });
     const all = out.join(', ');
     if (all.length <= DP_SIDE_MAX) return { words: all, more: 0 };
@@ -410,12 +424,15 @@ function dpPage(c, D, o){
   const numOf = t => { const m = String(t || '').match(/(\d+(?:\.\d+)*)/); return m ? m[1] : ''; };
   const touched = new Set(dsLive(c).filter(x => x.status !== 'accepted').map(x => numOf(x.clauseLabel)).filter(Boolean));
   const heads = [];
-  dpText(c).replace(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi, (m, inner) => {
+  const _hs = dpText(c), _ho = /<h[1-4]/gi, _hc = /<\/h[1-4]>/gi; let _hm;
+  while ((_hm = _ho.exec(_hs)) !== null) {
+    const g = _hs.indexOf('>', _hm.index + 3); if (g < 0) break;
+    _hc.lastIndex = g + 1; const cm = _hc.exec(_hs); if (!cm) break;
+    const inner = _hs.slice(g + 1, cm.index); _ho.lastIndex = cm.index + cm[0].length;
     /* the heading's TEXT, its entities read back ("Supply &amp; Specification" is "Supply & Specification"; it is escaped once, where drawn) */
-    const t = String(inner).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    const t = dsCutTags(inner, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
     if (/^\d/.test(t) && !touched.has(numOf(t))) heads.push(t);
-    return m;
-  });
+  }
   const sentAt = ((c && c.negotiation && Array.isArray(c.negotiation.rounds)) ? c.negotiation.rounds : []).map(r => r && (r.sentAt || r.closedAt)).filter(Boolean).sort()[0] || '';
   return { us: dpShort(us && us.name), them: dpShort(them && them.name), usFull: (us && us.name) || '', themFull: (them && them.name) || '', rows, agreed: heads.map(dpSec), sentAt, stages: dpStages(c, D) };
 }

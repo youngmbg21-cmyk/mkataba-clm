@@ -876,10 +876,96 @@ catch (e) { hatiQuiet('server:load (6)', e); ftsOk = false; }
 // Build a searchable text blob from whatever the stored JSON already holds
 // (no client change needed): names, parties, field values, uploaded text,
 // accepted redline, extracted metadata, obligations.
-const richBodyToSearchText = html => String(html || '')
+/* "Looks like an address" (Rule 16): the old test `/.+@.+\..+/` began again at every character of a long string and cost
+   the cube of its length (a 20,000-character "address" held the server). Same answer, one look-up each: something before
+   an "@", then a "." at least one character after it with something after the ".". EMAIL_AT: something either side of "@". */
+const EMAIL_LIKE = { test(v) { const e = String(v == null ? '' : v), at = e.indexOf('@', 1), dot = e.lastIndexOf('.'); return at > 0 && dot >= at + 2 && dot <= e.length - 2; } };
+const EMAIL_AT = { test(v) { const e = String(v == null ? '' : v), at = e.indexOf('@', 1); return at > 0 && at <= e.length - 2; } };
+/* RULE 16, THE LOOP CHECK (8 Dec 2026): tags are taken out by walking the text ONCE. The regex `<[^>]*>` starts again at
+   every "<", and a body of 60,000 "<" with no ">" made it read to the end 60,000 times (4.8 s at 80,000 characters, the
+   whole server held, the time growing with the square). Same result for real markup; text with no closing ">" is left
+   as it stands. `plus` = at least one character between (the old `<[^>]+>`). `rep` = what a tag becomes (or a function of the tag); `only` = a pattern a tag must match to be taken out (the others stay). */
+function srvStripTags(s, rep, plus, only) {
+  s = String(s == null ? '' : s); rep = rep == null ? '' : rep;
+  let out = '', i = 0;
+  for (;;) {
+    let a = s.indexOf('<', i); if (a < 0) break;
+    const b = s.indexOf('>', a + 1); if (b < 0) break;
+    if (only) { a = s.lastIndexOf('<', b); if (!only.test(s.slice(a, b + 1))) { out += s.slice(i, b + 1); i = b + 1; continue; } }
+    if (plus && b === a + 1) { out += s.slice(i, a + 1); i = a + 1; continue; }
+    out += s.slice(i, a) + (typeof rep === 'function' ? rep(s.slice(a, b + 1)) : rep); i = b + 1;
+  }
+  return out + s.slice(i);
+}
+/* The same for "an opening tag, then everything up to the first closing tag" (what `<w:t[^>]*>[\s\S]*?<\/w:t>` did):
+   every block, each found by two look-ups forward, so a tag that never closes ends the walk instead of starting it over.
+   `open` = the opening words ("<w:tr"), `close` = the closing tag, `o.gt` = the opening tag must end in ">" first,
+   `o.word` = the opening words must end a word (the regex's \b). */
+function srvTagBlocks(s, open, close, o) {
+  s = String(s == null ? '' : s); o = o || {};
+  const out = []; let i = 0;
+  for (;;) {
+    const a = s.indexOf(open, i); if (a < 0) break;
+    const e = a + open.length;
+    if (o.word && /\w/.test(s.charAt(e))) { i = a + 1; continue; }
+    let from = e;
+    if (o.gt) { const g = s.indexOf('>', e); if (g < 0) break; from = g + 1; }
+    const c = s.indexOf(close, from); if (c < 0) break;
+    out.push(s.slice(a, c + close.length)); i = c + close.length;
+  }
+  return out;
+}
+/* The next top-level <w:p> or <w:tbl> block at or after `at` (the regex `<w:(p|tbl)\b[\s\S]*?<\/w:\1>`, walked once): the
+   opening must end its word (not <w:pStyle>, <w:tblPr>); no closing tag = no block, and nothing after it can be one. */
+function srvNextTopBlock(body, at) {
+  const none = {};        // a kind with no closing tag left cannot find one later either: asked once, not once per opening
+  for (let k = body.indexOf('<w:', at); k >= 0; k = body.indexOf('<w:', k + 1)) {
+    const kind = body.startsWith('<w:tbl', k) ? 'tbl' : body.startsWith('<w:p', k) ? 'p' : '';
+    if (!kind || none[kind] || /\w/.test(body.charAt(k + 3 + kind.length))) continue;
+    const close = '</w:' + kind + '>';
+    const ce = body.indexOf(close, k + 3 + kind.length);
+    if (ce < 0) { none[kind] = true; if (none.p && none.tbl) return null; continue; }
+    return { kind, start: k, end: ce + close.length };
+  }
+  return null;
+}
+/* the paragraph's style name: the first <w:pStyle … w:val="X"> (each opening tag looked at to its own ">" only) */
+function srvPStyleVal(block) {
+  for (let k = block.indexOf('<w:pStyle'); k >= 0;) {
+    const g0 = block.indexOf('>', k), g = g0 < 0 ? block.length : g0;
+    const m = /w:val="([^"]+)"/.exec(block.slice(k + 9, g));
+    if (m) return m;
+    k = g0 < 0 ? -1 : block.indexOf('<w:pStyle', g);
+  }
+  return null;
+}
+/* Takes every <w:NAME …/> and <w:NAME …>…</w:NAME> out of Word's XML, walking forward once (Rule 16: three regexes that
+   started again at each opening tag). A block that never closes is left as it stands, and so is everything after it. */
+function srvDropTagBlocks(s, name, selfClosing) {
+  const open = '<w:' + name, close = '</w:' + name + '>';
+  if (selfClosing) {                       // pass 1: <w:NAME … /> alone (`<w:NAME\b[^>]*\/>`), as the regex ran it first
+    let out = '', i = 0;
+    for (;;) {
+      const a = s.indexOf(open, i); if (a < 0) break;
+      if (/\w/.test(s.charAt(a + open.length))) { out += s.slice(i, a + 1); i = a + 1; continue; }
+      const g = s.indexOf('>', a); if (g < 0) break;
+      if (s.charAt(g - 1) === '/') { out += s.slice(i, a); i = g + 1; } else { out += s.slice(i, g + 1); i = g + 1; }
+    }
+    s = out + s.slice(i);
+  }
+  let out = '', i = 0;                     // pass 2: <w:NAME …> … </w:NAME>
+  for (;;) {
+    const a = s.indexOf(open, i); if (a < 0) break;
+    if (/\w/.test(s.charAt(a + open.length))) { out += s.slice(i, a + 1); i = a + 1; continue; }
+    const g = s.indexOf('>', a); if (g < 0) break;
+    const c = s.indexOf(close, g + 1); if (c < 0) break;
+    out += s.slice(i, a); i = c + close.length;
+  }
+  return out + s.slice(i);
+}
+const richBodyToSearchText = html => srvStripTags(String(html || '')
   .replace(/<\/(p|h[1-4]|li|tr|div|blockquote|pre)>/gi, ' \n')
-  .replace(/<br\s*\/?>/gi, ' \n')
-  .replace(/<[^>]*>/g, '')
+  .replace(/<br\s*\/?>/gi, ' \n'))
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -3613,7 +3699,7 @@ function hoPeople(c, opts) {
   const out = new Map();
   const add = (id, role) => {
     const u = byId.get(String(id || ''));
-    if (!u || !/.+@.+\..+/.test(String(u.email || ''))) return;
+    if (!u || !EMAIL_LIKE.test(String(u.email || ''))) return;
     if (o.skipId && String(u.id) === String(o.skipId)) return;
     if (!srvMayAct(u)) return;   // a Viewer is told no handover work (Round A)
     if (!inScope(folderScopeFor(u), c.folder)) return;
@@ -3641,9 +3727,7 @@ function srvFileWords(fileId) {
     const xml = tplZipEntry(Buffer.from(String(row.data || '').replace(/^data:[^,]*,/, ''), 'base64'), 'word/document.xml');
     /* the words as they stand: text struck out with tracked changes (w:del, w:delText) and field codes (w:instrText) are
        not words of the document (fresh eyes on R7-6: a clause they deleted read as still there) */
-    return xml ? tplXmlText(String(xml)
-      .replace(/<w:del\b[^>]*\/>/g, '').replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, '')
-      .replace(/<w:(delText|instrText)\b[^>]*>[\s\S]*?<\/w:\1>/g, '')
+    return xml ? tplXmlText(['del', 'delText', 'instrText'].reduce((x, n) => srvDropTagBlocks(x, n, n === 'del'), String(xml))
       .replace(/<\/w:p>/g, '\n')) : null;
   } catch (_) { hatiQuiet('server:srvFileWords', _); return null; }
 }
@@ -5371,7 +5455,7 @@ function mailSafeHtml(html){
     }
     return out.join(';');
   };
-  return src.replace(/<[^>]*>/g, tag => {
+  return srvStripTags(src, tag => {
     const m = /^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)/.exec(tag);
     if (!m) return '';
     const name = m[2].toLowerCase();
@@ -5431,6 +5515,10 @@ async function sendEmail(to, subject, body, devHint, opts = {}) {
           ...(opts.html ? { html: String(opts.html) } : {}),
           ...(mailReplyAddr(opts.replyTo) ? { reply_to: [mailReplyAddr(opts.replyTo)] } : {}),
           ...(attachments.length ? { attachments } : {}) }),
+        /* RULE 16: a mail service that takes the call and never answers held each send for the browser's own limit (about
+           five minutes); it is asked to answer inside MAIL_HTTP_TIMEOUT_MS, and a late answer is "could not reach", the same
+           outbox row as any refusal */
+        signal: AbortSignal.timeout(MAIL_HTTP_TIMEOUT_MS),
       });
       if (r.ok) { sent = 1; provider = 'resend'; }
       else { provider = 'resend-http-' + r.status; detail = (await resendError(r)) || `Resend rejected this message (${r.status}).`; }
@@ -10040,7 +10128,7 @@ db.exec(`
 const BOARD_FEEDBACK_KINDS = ['wrong', 'right', 'disconnect', 'fix'];
 const BOARD_FEEDBACK_STATES = ['open', 'kept', 'dismissed'];
 const BOARD_FEEDBACK_DAY_MAX = 200;
-const bfText = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const bfText = (v, n) => srvStripTags(v, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const bfJson = (v, n) => { if (v == null || typeof v !== 'object' || Array.isArray(v)) return null; const t = JSON.stringify(v); return t.length <= n ? t : null; };
 app.post('/api/board/feedback', auth, (req, res) => {
   const b = req.body || {};
@@ -10523,6 +10611,8 @@ const isModelRejection = (status, text) => {
    is the provider's and not ours; the defaults are measured against the
    longest call this product makes rather than the average one. */
 const AI_HTTP_TIMEOUT_MS = Number(process.env.AI_HTTP_TIMEOUT_MS || 120000);
+const AI_STREAM_MAX_MS = Number(process.env.AI_STREAM_MAX_MS || 10 * 60 * 1000);
+const MAIL_HTTP_TIMEOUT_MS = Number(process.env.MAIL_HTTP_TIMEOUT_MS || 30000);
 const AI_RETRY_PAUSE_MS  = Number(process.env.AI_RETRY_PAUSE_MS  || 1200);
 async function anthropicMessages(key, tier, payload, meter = {}) {
   const t = tier === 'deep' ? 'deep' : 'fast';
@@ -13174,7 +13264,7 @@ const READ_GATE_ON = () => String(process.env.HATI_READ_GATE || '').toLowerCase(
 function srvReadParas(c) {
   let body = String((c && c.redlineText) || '');
   if (!body.trim()) body = String((c && c.upload && c.upload.extractedText) || (c && c.text) || '');
-  const t = body.replace(/<\/?(?:p|div|h[1-6]|li|tr|br|table|section|blockquote)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
+  const t = srvStripTags(srvStripTags(body, '\n', true, /^<\/?(?:p|div|h[1-6]|li|tr|br|table|section|blockquote)\b/i), ' ', true)
     .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&');
   return t.split(/\n+/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
@@ -15919,7 +16009,7 @@ app.get('/api/intake', auth, (req, res) => {
 function notifyIntakeDecision(row, actor, req) {
   if (!row) return false;
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(row.by_id);
-  if (!u || !/.+@.+\..+/.test(String(u.email || ''))) return false;
+  if (!u || !EMAIL_LIKE.test(String(u.email || ''))) return false;
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
   const k = row.status === 'done' ? 'done' : row.status === 'declined' ? 'declined' : 'accepted';
   const who = (actor && actor.name) || '';
@@ -16096,7 +16186,7 @@ app.post('/api/intake/:id/check', auth, passwordCurrent, async (req, res) => {
     .run(crypto.createHash('sha256').update(tok).digest('hex'), new Date(Date.now() + IK_CHECK_LINK_DAYS * 864e5).toISOString(), r.id);
   let mail = null;
   const u = O.asker;
-  if (/.+@.+\..+/.test(String(u.email || ''))) {
+  if (EMAIL_LIKE.test(String(u.email || ''))) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_ik_check_lead', vars)}\n`
@@ -16123,7 +16213,7 @@ app.post('/api/intake/:id/ask', auth, passwordCurrent, async (req, res) => {
     .run(q, at, req.user.id, req.user.name || '', at, r.id);
   let mail = null;
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.by_id);
-  if (u && /.+@.+\..+/.test(String(u.email || ''))) {
+  if (u && EMAIL_LIKE.test(String(u.email || ''))) {
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n${tFor(L, 'mail_ik_ask_lead', vars)}\n\n${mailQuoteCut(q)}\n\n${tFor(L, 'mail_ik_ask_how')}\n\n${tFor(L, 'mail_automated_notice')}`;
@@ -16141,7 +16231,7 @@ app.post('/api/intake/:id/ask/answer', auth, passwordCurrent, async (req, res) =
   db.prepare('UPDATE intake_requests SET ask_answer=?, ask_answered_at=?, updated_at=? WHERE id=?').run(answer, at, at, r.id);
   let mail = null;
   const to = r.ask_by_id ? db.prepare('SELECT * FROM users WHERE id=?').get(r.ask_by_id) : null;
-  if (to && /.+@.+\..+/.test(String(to.email || ''))) {
+  if (to && EMAIL_LIKE.test(String(to.email || ''))) {
     const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: req.user.name || '' };
     const body = `${tFor(L, 'mail_hello')}${to.name ? ' ' + to.name : ''},\n\n${tFor(L, 'mail_ik_asked_lead', vars)}\n\n${mailQuoteCut(answer)}\n\n${tFor(L, 'mail_automated_notice')}`;
@@ -16156,7 +16246,7 @@ async function ikCheckAnswerApply(req, r, ok, answer, whoName) {
     .run(ok ? 'ok' : 'change', answer, at, at, r.id);
   let mail = null;
   const to = r.check_by_id ? db.prepare('SELECT * FROM users WHERE id=?').get(r.check_by_id) : null;
-  if (to && /.+@.+\..+/.test(String(to.email || ''))) {
+  if (to && EMAIL_LIKE.test(String(to.email || ''))) {
     const L = (to.lang && I18N_STRINGS[to.lang]) ? to.lang : I18N_DEFAULT;
     const vars = { title: r.title || '', who: whoName || '' };
     const k = ok ? 'ok' : 'change';
@@ -16273,7 +16363,7 @@ app.post('/r/:token', express.urlencoded({ extended: false, limit: '16kb' }), rl
 function intakeRaisedRecipients(row) {
   if (!row) return [];
   return db.prepare("SELECT * FROM users WHERE role != 'viewer'").all().filter(u => u
-    && u.id !== row.by_id && /.+@.+\..+/.test(String(u.email || ''))
+    && u.id !== row.by_id && EMAIL_LIKE.test(String(u.email || ''))
     && userPrefs(u).notifyIntake !== false
     && intakeMaySee(row, u));
 }
@@ -16312,7 +16402,7 @@ function notifyLaneDrafted(row, c, laneName, req) {
   const own = c && c.owner;
   if (!row || !own || !own.id) return false;
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(own.id);
-  if (!u || !/.+@.+\..+/.test(String(u.email || ''))) return false;
+  if (!u || !EMAIL_LIKE.test(String(u.email || ''))) return false;
   if (userPrefs(u).notifyIntake === false) return false;
   const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
   const body = `${tFor(L, 'mail_hello')}${u.name ? ' ' + u.name : ''},\n\n`
@@ -19822,7 +19912,9 @@ async function anthropicMessagesStream(key, tier, payload, meter = {}, { onToken
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ ...payload, model, stream: true }),
-      signal,
+      /* RULE 16: the reader below waits as long as the provider keeps sending, and the page's keep-alive made the browser end
+         never fire; the whole answer now has a deadline (AI_STREAM_MAX_MS), beside the person's own Stop */
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(AI_STREAM_MAX_MS)]) : AbortSignal.timeout(AI_STREAM_MAX_MS),
     });
     if (!r.ok) return { ok: false, status: r.status, error: await r.text(), model };
     const blocks = [];
@@ -21433,7 +21525,9 @@ function pdfPngImage(dataUrl) {
     if (!w || !h || depth !== 8 || interlace !== 0 || ![0, 2, 6].includes(ctype) || !idat.length) return null;
     if (w * h > 4e6) return null;
     const ch = ctype === 6 ? 4 : ctype === 2 ? 3 : 1;
-    const raw = zlib.inflateSync(Buffer.concat(idat));
+    /* RULE 16: the picture's own header says exactly how much it unpacks to (a row is its pixels and one filter byte); a file
+       that unpacks to more is refused, not inflated */
+    const raw = zlib.inflateSync(Buffer.concat(idat), { maxOutputLength: h * (w * ch + 1) });
     const stride = w * ch;
     const out = Buffer.alloc(h * stride);
     let prev = Buffer.alloc(stride);
@@ -21608,16 +21702,28 @@ function pdfAssemble(pages, imgs) {
 }
 // The frozen HTML, reduced to typed text blocks the PDF can flow.
 function pdfHtmlBlocks(html) {
-  const decode = s => String(s).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+  const decode = s => srvStripTags(s, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
   /* h4–h6 are IN the alternation: the built-in templates render every clause
      heading as <h4> (js/views/contract.js), and a parser that only knew
      h1–h3 silently dropped "1. Scope of Supply" from an executed copy —
      the field report of 02 Aug 2026. Unrecognised markup must never cost
      contract WORDS. */
-  const blocks = []; const re = /<(h1|h2|h3|h4|h5|h6|p|li|blockquote)[^>]*>([\s\S]*?)<\/\1>/gi;
+  /* RULE 16: read once, forward (it was one regex that began again at every opening tag: wording with a <p> that never
+     closes took the square of its length). A tag name with no closing tag left cannot find one later either, so it is
+     asked once, not once per opening. */
+  const blocks = []; const src = String(html);
+  const re = /<(h1|h2|h3|h4|h5|h6|p|li|blockquote)/gi, noCloser = new Set();
   let m, found = false;
-  while ((m = re.exec(String(html)))) { found = true; const t = decode(m[2]); if (t) blocks.push({ t: m[1].toLowerCase(), text: t }); }
+  while ((m = re.exec(src)) !== null) {
+    const name = m[1].toLowerCase(), g = src.indexOf('>', m.index + m[0].length);
+    if (g < 0) break;
+    if (noCloser.has(name)) { re.lastIndex = m.index + 1; continue; }
+    const cl = new RegExp('</' + name + '>', 'gi'); cl.lastIndex = g + 1; const c = cl.exec(src);
+    if (!c) { noCloser.add(name); re.lastIndex = m.index + 1; continue; }
+    found = true; const t = decode(src.slice(g + 1, c.index)); if (t) blocks.push({ t: name, text: t });
+    re.lastIndex = c.index + c[0].length;
+  }
   if (!found) for (const part of String(html).split(/<br\s*\/?>|\n{2,}/)) { const t = decode(part); if (t) blocks.push({ t: 'p', text: t }); }
   return blocks;
 }
@@ -22060,7 +22166,7 @@ async function srvDistributeTo(c, recipients, appUrl) {
   const out = [];
   for (const r of recipients) {
     const email = String((r && r.email) || '').trim();
-    if (!/.+@.+\..+/.test(email)) { out.push({ name: (r && r.name) || '', email, role: (r && r.role) || '', party: (r && r.party) || '', status: 'failed', at: now() }); continue; }
+    if (!EMAIL_LIKE.test(email)) { out.push({ name: (r && r.name) || '', email, role: (r && r.role) || '', party: (r && r.party) || '', status: 'failed', at: now() }); continue; }
     /* WHICH DOOR THIS PERSON IS ENTITLED TO.
 
        Everybody used to get `appUrl` — the platform's own front door. For our
@@ -22242,14 +22348,33 @@ const srvSealPrepOk = c => !!c && ((c.source === 'upload' && !srvUploadSealsWord
    copy the page prepares at every signature of ours (sealPrepStamp). Returns
    true where a prep now stands. */
 const SRV_FREEZE_DROP = /<(script|style|iframe|object|embed|noscript|template|svg|math|form|link|meta|base|frame|frameset|applet)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+/* RULE 16: this runs on the wording of a contract at every seal, so each piece reads the text ONCE: a comment or a tag
+   that never closes ended the old regex's walk only after it had started again at every "<!--" or "<input" after it
+   (and a long run of spaces was tried from each of its own spaces). Comments and the form-field tags are cut by a walk
+   forward; the "\s+ attribute" patterns start only where a run of spaces BEGINS ((?<!\s)), which takes in the same
+   attributes. What is taken out is the same as before. */
+function srvCutComments(s) {
+  let out = '', i = 0;
+  for (;;) {
+    const a = s.indexOf('<!--', i); if (a < 0) break;
+    const c = s.indexOf('-->', a + 4); if (c < 0) break;
+    out += s.slice(i, a); i = c + 3;
+  }
+  return out + s.slice(i);
+}
+function srvCutFieldTags(s) {
+  const re = /<(?:input|img|link|meta|base)\b/gi; let out = '', i = 0, m;
+  while ((m = re.exec(s)) !== null) {
+    const g = s.indexOf('>', m.index); if (g < 0) break;
+    out += s.slice(i, m.index); i = g + 1; re.lastIndex = i;
+  }
+  return out + s.slice(i);
+}
 function srvFreezeSafe(html) {
-  return String(html == null ? '' : html)
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(SRV_FREEZE_DROP, '')
-    .replace(/<(?:input|img|link|meta|base)\b[^>]*>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s+(?:href|src|xlink:href|action|formaction)\s*=\s*(?:"\s*(?:javascript|data|vbscript):[^"]*"|'\s*(?:javascript|data|vbscript):[^']*'|(?:javascript|data|vbscript):[^\s>]+)/gi, '')
-    .replace(/\s+style\s*=\s*(?:"[^"]*(?:expression|url\s*\()[^"]*"|'[^']*(?:expression|url\s*\()[^']*')/gi, '');
+  return srvCutFieldTags(srvCutComments(String(html == null ? '' : html)).replace(SRV_FREEZE_DROP, ''))
+    .replace(/(?<!\s)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(?<!\s)\s+(?:href|src|xlink:href|action|formaction)\s*=\s*(?:"\s*(?:javascript|data|vbscript):[^"]*"|'\s*(?:javascript|data|vbscript):[^']*'|(?:javascript|data|vbscript):[^\s>]+)/gi, '')
+    .replace(/(?<!\s)\s+style\s*=\s*(?:"[^"]*(?:expression|url\s*\()[^"]*"|'[^']*(?:expression|url\s*\()[^']*')/gi, '');
 }
 function srvDrawSealPrep(c) {
   if (!srvStoredWords(c)) return false;
@@ -22377,7 +22502,7 @@ function srvSealNow(c, at) {
 function srvDistRecipients(c) {
   const seen = new Set(), out = [];
   const add = (name, email, role, party) => { const e = String(email || '').trim().toLowerCase();
-    if (!/.+@.+\..+/.test(e) || seen.has(e)) return; seen.add(e); out.push({ name: name || e, email: e, role: role || '', party: party || '' }); };
+    if (!EMAIL_LIKE.test(e) || seen.has(e)) return; seen.add(e); out.push({ name: name || e, email: e, role: role || '', party: party || '' }); };
   (Array.isArray(c.signerPlan) ? c.signerPlan : []).forEach(s => s && add(s.name, s.email, s.role, s.party));
   (Array.isArray(c.signatures) ? c.signatures : []).forEach(s => s && add(s.name, s.email, s.title || s.role, s.party));
   const cc = String(((getSetting('appSettings') || {}).recordsMailbox) || '');
@@ -22769,7 +22894,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     const channel = b.channel === 'email' ? 'email' : 'download';
     const to = { name: clean(b.to && b.to.name).slice(0, 120),
       email: String((b.to && b.to.email) || '').trim().toLowerCase().slice(0, 200) };
-    if (channel === 'email' && !/.+@.+\..+/.test(to.email))
+    if (channel === 'email' && !EMAIL_LIKE.test(to.email))
       return res.status(400).json({ error: 'A valid email address is needed to email it from HaTi.' });
     const fname = (clean(f.filename) || `${ref}-agreed.docx`).slice(0, 120);
     const fileId = 'f_' + rid(10);
@@ -22803,7 +22928,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
     for (const a of also) {
       const t = { name: clean(a && a.name).slice(0, 120), email: String((a && a.email) || '').trim().toLowerCase().slice(0, 200),
         partyId: clean(a && a.partyId).slice(0, 40) };
-      if (!/.+@.+\..+/.test(t.email) || t.email === to.email) continue;
+      if (!EMAIL_LIKE.test(t.email) || t.email === to.email) continue;
       const r2 = mailReport(await hoMailFile(req, c, c.handover, t, clean(b.note).slice(0, HO_NOTE_MAX)));
       c.handover.sends.push({ at, by: me, to: t, channel, ...r2 });
     }
@@ -22826,7 +22951,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   if (act === 'send') {
     const to = { name: clean(b.to && b.to.name).slice(0, 120),
       email: String((b.to && b.to.email) || '').trim().toLowerCase().slice(0, 200) };
-    if (!/.+@.+\..+/.test(to.email)) return res.status(400).json({ error: 'A valid email address is needed to send it again.' });
+    if (!EMAIL_LIKE.test(to.email)) return res.status(400).json({ error: 'A valid email address is needed to send it again.' });
     const report = mailReport(await hoMailFile(req, c, ho, to, clean(b.note).slice(0, HO_NOTE_MAX)));
     ho.sends = (Array.isArray(ho.sends) ? ho.sends : []).concat([{ at, by: me, to, channel: 'email', ...report }]).slice(-HO_KEEP);
     ho.to = to;
@@ -22841,8 +22966,8 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
   if (act === 'chase') {
     if (b.email || b.to || b.address)
       return res.status(400).json({ error: 'A chase goes to the address the agreed wording was sent to. Send it again to a new address instead.' });
-    const last = (Array.isArray(ho.sends) ? ho.sends : []).filter(x => x && x.to && /.+@.+\..+/.test(x.to.email || '')).pop();
-    const to = last ? last.to : (ho.to && /.+@.+\..+/.test(ho.to.email || '') ? ho.to : null);
+    const last = (Array.isArray(ho.sends) ? ho.sends : []).filter(x => x && x.to && EMAIL_LIKE.test(x.to.email || '')).pop();
+    const to = last ? last.to : (ho.to && EMAIL_LIKE.test(ho.to.email || '') ? ho.to : null);
     if (!to) return res.json({ ok: false, reason: 'no-address', emailSent: false, emailConfigured: EMAIL_ON(), outbox: false,
       emailError: 'The agreed wording was downloaded and sent by hand, so HaTi has no address to chase. Send it again from here to give it one.' });
     const L = langForEmail(to.email);
@@ -22914,7 +23039,7 @@ app.post('/api/contracts/:id/handover', auth, editor, async (req, res) => {
       if (!hoFileRow(fileId)) return res.status(400).json({ error: 'The copy has to be on the server first. Upload it again.' });
       ho.held = { at, by: me, fileId, fileName: clean(b.fileName).slice(0, 160), sha256: clean(b.sha256).slice(0, 80) };
     }
-    const last = (Array.isArray(ho.sends) ? ho.sends : []).filter(x => x && x.to && /.+@.+\..+/.test(x.to.email || '')).pop();
+    const last = (Array.isArray(ho.sends) ? ho.sends : []).filter(x => x && x.to && EMAIL_LIKE.test(x.to.email || '')).pop();
     const to = last ? last.to : null;
     let report = { emailSent: false, emailConfigured: EMAIL_ON(), outbox: false,
       emailError: 'The agreed wording was downloaded and sent by hand, so HaTi has no address to write to. Send them the differences yourself.' };
@@ -23012,10 +23137,10 @@ function srvChaseTo(c, contactId) {
   if (id) {
     const p = (Array.isArray(c && c.participants) ? c.participants : []).find(x => x && String(x.id) === id && CHASE_THEIR_ROLES.has(String(x.role || '')));
     const em = p ? String(p.email || '').trim() : '';
-    return /.+@.+\..+/.test(em) ? { to: em, name: String(p.name || '').trim(), named: true } : null;
+    return EMAIL_LIKE.test(em) ? { to: em, name: String(p.name || '').trim(), named: true } : null;
   }
   const em = String((c && c.counterpartyEmail) || '').trim();
-  return /.+@.+\..+/.test(em) ? { to: em, name: '', named: false } : null;
+  return EMAIL_LIKE.test(em) ? { to: em, name: '', named: false } : null;
 }
 /* A DEAL THAT IS OVER OR IN DISPUTE CHASES NOBODY (Deep Check R17-6): the press, the preview and the morning's reminders
    to them ask the same as a link's reminder (srvNudgeRefusal, R9-3) — declined, archived, on hold. Its words are that
@@ -23110,7 +23235,7 @@ app.get('/api/contracts/:id/chase-preview', auth, (req, res) => {
   /* NOBODY TO WRITE TO IS A REFUSAL, SAID WITH ITS CODE (Rule 11, security round 2): it answered 200 with ok:false,
      so a monitor read a failure as a success. A 409 with the reason and a sentence; the two pages that read this
      (the Send screen's reminder, Jambo's chase card) show the letter only when one comes back, as before. */
-  if (!/.+@.+\..+/.test(to)) return res.status(409).json({ ok: false, reason: q.contactId ? 'contact' : 'no-address', to: null,
+  if (!EMAIL_LIKE.test(to)) return res.status(409).json({ ok: false, reason: q.contactId ? 'contact' : 'no-address', to: null,
     error: q.contactId ? 'That person is no longer one of their contacts on this contract, or has no email address. Choose them again on the Send screen.'
       : 'There is no email address on file for the counterparty, so there is no letter to show. Add one on Key terms.' });
   /* the letter shown is the letter the chase sends: firmer only after a first that left (R9-15) */
@@ -23139,7 +23264,7 @@ app.post('/api/contracts/:id/chase', auth, editor, async (req, res) => {
   /* NOWHERE TO WRITE IS A FACT, NOT A FAILURE — the same answer the obligation
      nudge gives. It says plainly that no message went, where to put an address,
      and History says the chase did not go (the duty stays unchased: owner, 30 Nov 2026). */
-  if (!/.+@.+\..+/.test(to))
+  if (!EMAIL_LIKE.test(to))
     return res.json({ ok: false, reason: 'no-address', to: null,
       emailSent: false, emailConfigured: EMAIL_ON(), outbox: false,
       trailLine: srvTrailAdd(req.params.id, req.user && req.user.name, 'Obligation', `Chase NOT sent: ${o.desc || ''} — no email address on file for them`) || undefined,
@@ -23277,7 +23402,7 @@ app.post('/api/contracts/:id/mention', auth, editor, async (req, res) => {
       const theirRoom = String((r2 && r2.partyId) || scope.firstPartyId || '');
       if (theirRoom !== crossedRoom) { skipped.push({ id: p.id, name, why: 'other-party' }); continue; }
     }
-    if (!/.+@.+\..+/.test(to)){ skipped.push({ id: p.id, name, why: 'no-address' }); continue; }
+    if (!EMAIL_LIKE.test(to)){ skipped.push({ id: p.id, name, why: 'no-address' }); continue; }
     const L = langForEmail(to);
     /* the other side reads a code-named deal by its code (R3-7) */
     const nm = inside ? cName : (srvTheirNameOf(req.params.id, cName) || cName);
@@ -23331,7 +23456,7 @@ app.post('/api/contracts/:id/escalate', auth, editor, async (req, res) => {
   const note = clean(b.note).slice(0, 600);
   const cName = c.name || req.params.id;
   const link = contractUrl(req, req.params.id, 'sign');
-  if (!/.+@.+\..+/.test(to)) return res.json({ ok: true, told: false, why: 'no-address', name: u.name, emailConfigured: EMAIL_ON() });
+  if (!EMAIL_LIKE.test(to)) return res.json({ ok: true, told: false, why: 'no-address', name: u.name, emailConfigured: EMAIL_ON() });
   const L = langForEmail(to);
   const r3 = await sendEmail(to,
     tFor(L, 'mail_esc_subject', { who: req.user.name, name: cName }),
@@ -23389,7 +23514,7 @@ app.post('/api/contracts/:id/pass', auth, editor, async (req, res) => {
   const ref = clean(c.contractNo || req.params.id).slice(0, 40);
   const link = contractUrl(req, req.params.id, 'terms');
   let r3 = null;
-  if (/.+@.+\..+/.test(to)) {
+  if (EMAIL_LIKE.test(to)) {
     const L = langForEmail(to);
     /* ONE LETTER, BOTH HOSTS (js/sharemail.js passMailOf): the send screen
        draws these words and this route mails them */
@@ -23452,13 +23577,13 @@ function saMailFacts(c, u) {
   return bits.join(' · ');
 }
 function saMailTo(users, folder) {
-  const reach = users.filter(u => u && /.+@.+\..+/.test(String(u.email || '')) && inScope(folderScopeFor(u), folder));
+  const reach = users.filter(u => u && EMAIL_LIKE.test(String(u.email || '')) && inScope(folderScopeFor(u), folder));
   /* WORK GOES ONLY TO WHO CAN DO IT (Round A, owner 20 Nov 2026): a Viewer named to approve is never mailed the
      decision; where only Viewers were named, the admins are told instead, so the ask still reaches somebody */
   const may = reach.filter(srvMayAct);
   if (may.length || !reach.length) return may;
   return db.prepare("SELECT * FROM users WHERE role='admin'").all()
-    .filter(u => /.+@.+\..+/.test(String(u.email || '')) && inScope(folderScopeFor(u), folder));
+    .filter(u => EMAIL_LIKE.test(String(u.email || '')) && inScope(folderScopeFor(u), folder));
 }
 async function saSendApprovalMail(req, c, r, kind, recipients, extra) {
   const cName = c.name || c.id;
@@ -23728,7 +23853,7 @@ async function lookTell(req, c, a, kind) {
   try {
     const who = kind === 'done' ? a.by : a.to;
     const u = who && who.id ? db.prepare('SELECT * FROM users WHERE id=?').get(String(who.id)) : null;
-    if (!u || !/.+@.+\..+/.test(String(u.email || '')) || !inScope(folderScopeFor(u), c.folder)) return { n: 0 };
+    if (!u || !EMAIL_LIKE.test(String(u.email || '')) || !inScope(folderScopeFor(u), c.folder)) return { n: 0 };
     if (kind !== 'done' && !srvMayAct(u)) return { n: 0 };   // "mark it done" is never asked of a Viewer (Round A)
     const L = langForEmail(u.email);
     const cName = c.name || c.id;
@@ -23864,7 +23989,7 @@ async function runHandoverReminders(nowMs) {
     const ho = handoverOf(c);
     if (!ho || !handoverActive(c) || c.archived || (c.hold && c.hold.at)) continue;
     const lead = hoLeadOf(c, users);
-    if (!lead || !/.+@.+\..+/.test(String(lead.email || '')) || !inScope(folderScopeFor(lead), row.folder)) continue;
+    if (!lead || !EMAIL_LIKE.test(String(lead.email || '')) || !inScope(folderScopeFor(lead), row.folder)) continue;
     const L = langForEmail(lead.email);
     const days = handoverDays(c, nowMs);
     const vars = { name: c.name || contractRef(c), ref: contractRef(c), them: c.counterparty || '', days, day: hoDay(ho.at) };
@@ -25850,7 +25975,7 @@ const shareExpired = s => !!(s.expires_at && Date.parse(s.expires_at) < Date.now
    status page never stands in for it. One reading for every mail that hands the other side their door. */
 function srvTheirLinkFor(contractId, email) {
   const em = String(email || '').trim().toLowerCase();
-  if (!contractId || !/.+@.+\..+/.test(em)) return null;
+  if (!contractId || !EMAIL_LIKE.test(em)) return null;
   const rows = db.prepare(`SELECT * FROM shares WHERE contract_id=? AND revoked_at IS NULL
       AND LOWER(COALESCE(recipient_email,''))=? ORDER BY durable DESC, created_at DESC LIMIT 20`).all(String(contractId), em);
   /* …nor a signing link still held for its turn: that one goes out by itself when the turn comes (R9-3) */
@@ -26378,9 +26503,9 @@ function internalSignerRecipient(row) {
       .get(String(row.email).trim().toLowerCase());
   } catch (_) { hatiQuiet('server:internalSignerRecipient', _); u = null; }
   if (u && !srvMayAct(u)) return null;   // a Viewer signs nothing, so is never told it is their turn (Round A)
-  if (u && /.+@.+\..+/.test(String(u.email || '')))
+  if (u && EMAIL_LIKE.test(String(u.email || '')))
     return { email: u.email, name: row.name || u.name, lang: u.lang || null, from: 'member record' };
-  if (/.+@.+\..+/.test(String(row.email || '')))
+  if (EMAIL_LIKE.test(String(row.email || '')))
     return { email: String(row.email).trim(), name: row.name || '', lang: null, from: 'the signing route' };
   return null;
 }
@@ -26527,7 +26652,7 @@ async function releaseOneSignerLink(req, contractId, rt, next) {
       `SELECT * FROM shares WHERE contract_id=? AND signer_id=? AND revoked_at IS NULL AND response IS NULL
         ORDER BY created_at DESC LIMIT 1`).get(contractId, String(next.id));
     if (!ns || shareExpired(ns) || ns.sent_at) return;   // no link to release, or it already went
-    if (!/.+@.+\..+/.test(String(ns.recipient_email || ''))) return;
+    if (!EMAIL_LIKE.test(String(ns.recipient_email || ''))) return;
     /* a link made earlier goes only while one person still signs for one side (f1365): the route may have moved since —
        held, and SAID on the signing card as not sent with the way forward (sent means sent) */
     if (srvSidesClashOf(srvStoredContract(contractId))) {
@@ -26704,7 +26829,7 @@ function srvSidesClashOf(stored) {
 }
 function srvOurSideAddressOf(stored, email) {
   const e = String(email || '').trim().toLowerCase();
-  if (!/.+@.+\..+/.test(e)) return null;
+  if (!EMAIL_LIKE.test(e)) return null;
   let u = null;
   try { u = db.prepare('SELECT name, email FROM users WHERE LOWER(TRIM(email))=?').get(e); } catch (_) { hatiQuiet('server:srvOurSideAddressOf', _); u = null; }
   if (u) return String(u.name || u.email || e);
@@ -26953,9 +27078,9 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
   const rec = recipient || {};
   const email = String(rec.email || '').trim().toLowerCase();
   const phone = String(rec.phone || '').replace(/[^\d+]/g, '');
-  if (ch === 'email' && !/.+@.+\..+/.test(email)) return res.status(400).json({ error: 'A valid recipient email is required to send by email' });
+  if (ch === 'email' && !EMAIL_LIKE.test(email)) return res.status(400).json({ error: 'A valid recipient email is required to send by email' });
   /* the Word file is an email with the file attached: it needs an address too (Deep Check R9-6) */
-  if ({ word: 1 }[ch] && !/.+@.+\..+/.test(email)) return res.status(400).json({ error: 'A valid recipient email is required to send the Word file' });
+  if ({ word: 1 }[ch] && !EMAIL_LIKE.test(email)) return res.status(400).json({ error: 'A valid recipient email is required to send the Word file' });
   if (ch === 'whatsapp' && phone.replace(/\D/g, '').length < 9) return res.status(400).json({ error: 'A valid WhatsApp number (with country code) is required' });
   const days = Math.min(90, Math.max(1, Number(expiryDays) || SHARE_EXPIRY_DEFAULT_DAYS));
   const expires = new Date(Date.now() + days * 86400000).toISOString();
@@ -27143,7 +27268,7 @@ app.post('/api/shares', auth, editor, rlShareSend, inlineFilesGate(filePrevShare
       const exLink = shareUrl(req, existing.token);
       let exSent = false, exErr = null;
       const sendTo = email || existing.recipient_email;
-      if (!heldForTurn && !existing.sent_at && /.+@.+\..+/.test(String(sendTo || ''))) {
+      if (!heldForTurn && !existing.sent_at && EMAIL_LIKE.test(String(sendTo || ''))) {
         const mail = signerTurnEmail({ signer: signerRow, plan: rt.plan, payload,
           link: exLink, expiresAt: existing.expires_at,
           senderLang: req && req.user && req.user.lang });   /* see the note above */
@@ -27792,7 +27917,7 @@ app.post('/api/shares/:token/ask-new', rlLinkAsk, async (req, res) => {
   db.prepare('UPDATE contracts SET json=? WHERE id=?').run(JSON.stringify(next), String(s.contract_id));
   const u = s.created_by ? db.prepare('SELECT name, email FROM users WHERE id=?').get(String(s.created_by)) : null;
   let mail = { emailSent: false };
-  if (u && /.+@.+\..+/.test(String(u.email || ''))) {
+  if (u && EMAIL_LIKE.test(String(u.email || ''))) {
     const L = langForEmail(u.email);
     const M = linkAskMailOf({ t: (k, v) => tFor(L, k, v), sender: u.name || '', who, ref: String(c.contractNo || c.id || '').slice(0, 40), cName: c.name || '',
       sentOn: String(s.created_at || '').slice(0, 10), link: contractUrl(req, String(s.contract_id)) });
@@ -28718,11 +28843,17 @@ const LIVE_CONNS = new Map();
 let _liveSeq = 0;
 const LIVE_KEEPALIVE_MS = 20000;
 const LIVE_T_RE = /^[\w:.-]{0,80}$/;
+const LIVE_PER_KEY_MAX = 20;
 function liveOpen(req, res, conn) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
   const id = 'lv' + (++_liveSeq) + '_' + crypto.randomBytes(4).toString('hex');
   conn.id = id; conn.res = res;
+  /* RULE 16: one person (or one link) holds LIVE_PER_KEY_MAX streams at most; a script that kept opening more used to hold
+     one open connection, a timer and a socket each, for ever. The OLDEST of theirs is closed, so a real second tab still opens. */
+  { const mine = conn.kind === 'user' ? 'u' + (conn.user && conn.user.id) : 's' + conn.shareToken;
+    const same = [...LIVE_CONNS.values()].filter(x => (x.kind === 'user' ? 'u' + (x.user && x.user.id) : 's' + x.shareToken) === mine);
+    while (same.length >= LIVE_PER_KEY_MAX) { const old = same.shift(); try { old.res.end(); } catch (_) { hatiQuiet('server:liveOpen (cap)', _); } LIVE_CONNS.delete(old.id); } }
   LIVE_CONNS.set(id, conn);
   liveSend(conn, 'hello', { sid: id });
   const ka = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch (_) { hatiQuiet('server:liveOpen', _);} }, LIVE_KEEPALIVE_MS);
@@ -29584,7 +29715,7 @@ app.post('/api/shares/:token/otp', rlOtp, rlOtpToken, async (req, res) => {     
   if (s.revoked_at || shareExpired(s)) return res.status(410).json({ error: 'This share link is no longer active' });
   if (s.response && !s.durable && !shareNeedsCode(s)) return res.status(409).json({ error: 'A response was already submitted for this link' });
   const invited = String(s.recipient_email || '').toLowerCase();
-  if (!/.+@.+\..+/.test(invited))
+  if (!EMAIL_LIKE.test(invited))
     /* No recorded address means there is nothing this check could verify
        AGAINST — a code sent wherever the page asks is theatre wearing a
        padlock. Refused plainly, with the way out named. */
@@ -29968,7 +30099,7 @@ app.post('/api/shares/:token/respond', rlShare, shareTokenKnown, inlineFilesGate
     if (!verified) {
       if (EMAIL_ON())
         return res.status(403).json({ error: 'Email verification required before signing' });
-      if (!/.+@.+\..+/.test(String(r.email || '')))
+      if (!EMAIL_LIKE.test(String(r.email || '')))
         return res.status(400).json({ error: 'A work email is required to sign' });
       // unverified, and labelled as such everywhere it is read back
       r.method = 'unverified — this server cannot send verification codes';
@@ -30857,7 +30988,7 @@ function obligationRecipient(assignee, folder) {
   /* WORK GOES ONLY TO WHO CAN DO IT (owner, 20 Nov 2026): a Viewer may do no duty, so no reminder names one —
      the caller's own fallback (the owner, else the admins) is told instead */
   if (u && !srvMayAct(u)) return null;
-  if (u && /.+@.+\..+/.test(String(u.email || '')))
+  if (u && EMAIL_LIKE.test(String(u.email || '')))
     return { email: u.email, name: u.name || assignee, lang: u.lang || null };
   return null;
 }
@@ -30944,17 +31075,20 @@ function srvAutoRenewTell(id, from) {
     finally { if (!done) srvOnceGiveBack(rk); }
   })();
 }
-function runAutoRenewals(nowMs) {
+async function runAutoRenewals(nowMs) {
   const today = srvDayOf(Number.isFinite(nowMs) ? nowMs : Date.now());   /* the workspace's day, as every overnight run (FE19-1) */
   /* RENEWS ITSELF, THE ONE READING (the in-house counsel test, 1 Dec 2026: "contracts that auto-renewed show as past end
      date"): the browser's contractRenewsItself counts renewalType 'auto-renew', autoRenew and autoRenewal alike; this
      sweep read the first alone, so a contract marked either other way was never rolled forward */
-  const rows = db.prepare(`SELECT id, json, folder, parent_id FROM contracts WHERE status='Signed' AND parent_id IS NULL AND json LIKE '%auto%'`).all();
+  /* Rule 16: the signed agreements that mention "auto" are picked from the records read in slices just below (srvBookParsed), not
+     by a second query that searched the text of the whole book in one go (SQLite's LIKE over every record held every request) */
+  const { rows: all, parsed } = await srvBookParsed();
+  const rows = []; let _pk = 0;
+  for (const r of all) { if (r.status === 'Signed' && !r.parent_id && /auto/i.test(r.json)) rows.push(r); if (++_pk % SWEEP_SLICE === 0) await srvLetThrough(); }
   if (!rows.length) return { checked: 0, renewed: 0 };
-  const all = db.prepare("SELECT id, name, counterparty, expiry, status, parent_id, folder, json FROM contracts WHERE status!='Declined'").all();
-  const parsed = new Map();
-  for (const r of all) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runAutoRenewals', _);} parsed.set(r.id, f); }
   const { eff } = effExpiryReader(all, parsed);
+  /* Rule 16: found by id in ONE look-up, not by reading the whole list again for every contract (`all.find`, the square of the book) */
+  const allById = new Map(all.map(r => [r.id, r]));
   let renewed = 0;
   for (const row of rows) {
     const c = parsed.get(row.id); if (!c || c.archived) continue;
@@ -30962,7 +31096,7 @@ function runAutoRenewals(nowMs) {
     if (!srvRenewsItself({ metadata: m })) continue;   // the browser's contractRenewsItself, one reading
     /* a renewal whose email the provider refused is told again on this run (FE19-2) */
     for (const x of (Array.isArray(c.autoRenewed) ? c.autoRenewed : [])) if (x && x.told === false) srvAutoRenewTell(row.id, x.from);
-    const end = eff(all.find(r => r.id === row.id) || { id: row.id });
+    const end = eff(allById.get(row.id) || { id: row.id });
     if (!end || end >= today) continue;
     if (c.notice && c.notice.servedOn) continue;                       // a notice was served: it ends
     const dec = srvRenewalDecision(c, end);
@@ -31079,7 +31213,7 @@ function contractOwnerRecipient(full, folder) {
   if (!o) return null;
   let u = null;
   try { if (o.id != null) u = db.prepare('SELECT * FROM users WHERE id=?').get(o.id); } catch (_) { hatiQuiet('server:contractOwnerRecipient (1)', _); u = null; }
-  const who = (u && /.+@.+\..+/.test(String(u.email || '')))
+  const who = (u && EMAIL_LIKE.test(String(u.email || '')))
     ? { email: u.email, name: u.name || o.name || '', lang: u.lang || null, row: u }
     : null;
   const fallback = who || (() => {
@@ -31102,12 +31236,36 @@ function srvAdminsFor(folder, adminsAll) {
   const may = (adminsAll || []).filter(a => { const u = db.prepare('SELECT * FROM users WHERE LOWER(email)=?').get(String(a).toLowerCase()); return !!u && inScope(folderScopeFor(u), folder); });
   if (may.length || !psFolderPrivate(folder)) return may;
   const p = privateStreamsAll()[String(folder || '')];
-  return psIds(p).map(id => db.prepare('SELECT * FROM users WHERE id=?').get(id)).filter(u => u && srvMayAct(u) && /.+@.+\..+/.test(String(u.email || ''))).map(u => u.email);
+  return psIds(p).map(id => db.prepare('SELECT * FROM users WHERE id=?').get(id)).filter(u => u && srvMayAct(u) && EMAIL_LIKE.test(String(u.email || ''))).map(u => u.email);
 }
+/* RULE 16 (the loop check): the sweep reads the WHOLE book and used to do it in one go, so every other request waited
+   (measured: 0.8 s at 2,000 contracts, 2.7 s at 5,000, 33.7 s at 20,000). It now hands the line back every SWEEP_SLICE
+   contracts (srvLetThrough), and a second run cannot start while one is going. */
+const SWEEP_SLICE = 100;
+const srvLetThrough = () => new Promise(r => setImmediate(r));
+/* The whole book (every contract not declined) for a sweep, read and opened SWEEP_SLICE at a time with the line handed
+   back between slices — the four overnight sweeps each read it in one go, so a book of 20,000 held every request for
+   seconds. The same rows in the same order as the one `.all()` it replaces, with each record opened beside it. */
+async function srvBookParsed() {
+  const rows = [], parsed = new Map(); let last = -1;
+  const q = db.prepare("SELECT rowid AS _rid,id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined' AND rowid>? ORDER BY rowid LIMIT ?");
+  for (;;) {
+    const part = q.all(last, SWEEP_SLICE); if (!part.length) break;
+    for (const r of part) { last = r._rid; let f = {}; try { f = JSON.parse(r.json) || {}; } catch (e) { hatiQuiet('server:srvBookParsed', e); r._bad = true; } parsed.set(r.id, f); rows.push(r); }
+    await srvLetThrough();
+  }
+  return { rows, parsed };
+}
+let _remindersBusy = false;
 async function runReminders() {
+  if (_remindersBusy) return { checked: 0, queued: 0, busy: true };
+  _remindersBusy = true;
+  try { return await runRemindersWork(); } finally { _remindersBusy = false; }
+}
+async function runRemindersWork() {
   // Share nudges go to counterparties, so they run regardless of admin setup.
   const nudged = runShareNudges();
-  try { runAutoRenewals(); } catch (e) { console.warn('[hati] auto-renewal sweep failed: ' + (e && e.message)); }
+  try { await runAutoRenewals(); } catch (e) { console.warn('[hati] auto-renewal sweep failed: ' + (e && e.message)); }
   try { runSealCatchUp(); } catch (e) { console.warn('[hati] seal catch-up failed: ' + (e && e.message)); }
   // Pull full JSON so we can also see E1 metadata (notice period) and E3
   // obligations, not just the indexed expiry column.
@@ -31115,9 +31273,7 @@ async function runReminders() {
      contract's OWNER now, and an owner who cannot open the contract's value
      stream must not be told it exists — the same scope check the daily brief
      beside this one already makes. */
-  const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
-  const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runReminders (1)', _);} parsed.set(r.id, f); }
+  const { rows, parsed } = await srvBookParsed();
   const { eff: effExpiry, noticeOf } = effExpiryReader(rows, parsed);
   const adminsAll = db.prepare("SELECT email FROM users WHERE role='admin'").all().map(u => u.email);
   if (!adminsAll.length) return { checked: 0, queued: nudged };
@@ -31181,6 +31337,7 @@ async function runReminders() {
   let queued = nudged, checked = 0;
   for (const c of rows) {
     checked++;
+    if (checked % SWEEP_SLICE === 0) await srvLetThrough();
     admins = adminsFor(c.folder);
     const full = parsed.get(c.id) || {};
     /* An ARCHIVED contract stops nagging (WO-5) — that is half of what the
@@ -31640,11 +31797,9 @@ async function runDailyBriefs() {
   const day = aiToday();
   const pending = [];
   const members = db.prepare('SELECT * FROM users').all()
-    .filter(u => /.+@.+\..+/.test(String(u.email || '')));
+    .filter(u => EMAIL_LIKE.test(String(u.email || '')));
   if (!members.length) return { day, sent: 0 };
-  const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
-  const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runDailyBriefs (1)', _);} parsed.set(r.id, f); }
+  const { rows, parsed } = await srvBookParsed();
   const { eff: effExpiry, ownExp, kidsOf, noticeOf } = effExpiryReader(rows, parsed);
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000);
@@ -31652,7 +31807,9 @@ async function runDailyBriefs() {
      member — the same reading notifyInternalSignerTurn makes, via the same
      helpers, so the brief can never name a turn that route would refuse. */
   const nextSignerEmail = new Map();
+  let _ns = 0;
   for (const r of rows) {
+    if (++_ns % SWEEP_SLICE === 0) await srvLetThrough();
     const full = parsed.get(r.id) || {};
     if (full.archived) continue;            // the shelf is quiet (WO-5)
     if (!Array.isArray(full.signerPlan) || !full.signerPlan.length) continue;
@@ -31670,7 +31827,7 @@ async function runDailyBriefs() {
      reading), every morning they stay stuck. */
   const stuckByOwner = new Map();
   try {
-    for (const { c, items } of linkStuckBook()) {
+    for (const { c, items } of await linkStuckBook()) {
       if (!items.length || c.archived || !c.owner || !c.owner.id) continue;
       const k = String(c.owner.id);
       if (!stuckByOwner.has(k)) stuckByOwner.set(k, []);
@@ -31702,7 +31859,9 @@ async function runDailyBriefs() {
     const S = { ob: [], rv: [], sign: [], exp: [], notice: [], link: [] };
     for (const x of (stuckByOwner.get(String(u.id)) || []))
       if (inScope(scope, x.c.folder)) S.link.push({ line: linkStuckLine(L, x.c.name || x.c.id, x.it), id: x.c.id });
+    let _mr = 0;
     for (const r of rows) {
+      if (++_mr % SWEEP_SLICE === 0) await srvLetThrough();   // Rule 16: the line handed back, once a slice of the book
       if (!inScope(scope, r.folder)) continue;
       const full = parsed.get(r.id) || {};
       if (full.archived) continue;          // the shelf is quiet (WO-5)
@@ -31832,9 +31991,7 @@ async function runRenewalPrep() {
   const key = aiKey();
   if (!key) return { ...out, noKey: true };
   const cap = renewalPrepMax();
-  const rows = db.prepare("SELECT id,name,counterparty,expiry,status,parent_id,folder,json FROM contracts WHERE status!='Declined'").all();
-  const parsed = new Map();
-  for (const r of rows) { let f = {}; try { f = JSON.parse(r.json) || {}; } catch (_) { hatiQuiet('server:runRenewalPrep (1)', _);} parsed.set(r.id, f); }
+  const { rows, parsed } = await srvBookParsed();
   const { eff, noticeOf } = effExpiryReader(rows, parsed);
   const today = srvDayStart();   /* the workspace's day (FE19-1) */
   const daysTo = iso => (iso ? Math.ceil((new Date(iso + 'T00:00:00') - today) / 86400000) : null);
@@ -32029,10 +32186,13 @@ function linkStuckLine(L, name, it) {
   return tFor(L, 'mail_lw_soon', { name, who: it.to, date: String(it.ends).slice(0, 10) });
 }
 /* Every stuck deal in the book, read once. */
-function linkStuckBook() {
-  const list = [];
-  for (const r of db.prepare("SELECT id,json FROM contracts WHERE status!='Declined'").all()) {
-    let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:linkStuckBook (1)', _); continue; }
+async function linkStuckBook() {
+  const list = [], book = await srvBookParsed();   /* Rule 16: read in slices, the line handed back between them */
+  let _lb = 0;
+  for (const r of book.rows) {
+    if (++_lb % SWEEP_SLICE === 0) await srvLetThrough();
+    if (r._bad) continue;
+    const c = book.parsed.get(r.id);
     if (!c || !srvReachWanted(c)) continue;
     let R = null; try { R = srvReach(c, { keys: true }); } catch (_) { hatiQuiet('server:linkStuckBook (2)', _); R = null; }
     const items = linkStuckOf(c, R);
@@ -32045,7 +32205,7 @@ async function runLinkWatch() {
   if (!agentCfg('link').on) return { ...out, off: true };
   const bump = k => { out.skipped[k] = (out.skipped[k] || 0) + 1; };
   const byOwner = new Map();
-  for (const { c, items } of linkStuckBook()) {
+  for (const { c, items } of await linkStuckBook()) {
     out.looked++;
     if (!items.length) continue;
     for (const it of items) { if (it.kind.startsWith('soon')) out.soon++; else out.stuck++; }
@@ -32077,7 +32237,7 @@ async function runLinkWatch() {
   }
   for (const [uid, rows] of byOwner) {
     const u = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
-    if (!u || !/.+@.+\..+/.test(String(u.email || ''))) { bump('noAddress'); continue; }
+    if (!u || !EMAIL_LIKE.test(String(u.email || ''))) { bump('noAddress'); continue; }
     if (!srvMayAct(u)) { bump('viewer'); continue; }   /* work goes only to who can do it (owner, 20 Nov 2026) */
     const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
     const lines = rows.map(x => `  • ${linkStuckLine(L, x.c.name || x.c.id, x.it)}\n    ${contractUrl(null, x.c.id, x.it.kind.includes('sign') ? 'sign' : null)}`);
@@ -32127,7 +32287,7 @@ async function runLateChases() {
     const u = db.prepare('SELECT * FROM users WHERE id=?').get(String(oid));
     if (u && !srvMayAct(u)) return null;   /* work goes only to who can do it (owner, 20 Nov 2026) */
     if (u && !inScope(folderScopeFor(u), folder)) return null;   /* nor to somebody outside its stream (R17-3) */
-    return u && /.+@.+\..+/.test(String(u.email || '')) ? { email: u.email, name: u.name || '', lang: u.lang || null } : null;
+    return u && EMAIL_LIKE.test(String(u.email || '')) ? { email: u.email, name: u.name || '', lang: u.lang || null } : null;
   };
   for (const r of db.prepare("SELECT id,json,folder FROM contracts WHERE status!='Declined'").all()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runLateChases', _); continue; }
@@ -32150,7 +32310,7 @@ async function runLateChases() {
         stage = 'firm'; since = last; out.firm++;
       }
       out.ready++;
-      const hasTo = /.+@.+\..+/.test(String(c.counterpartyEmail || '').trim());
+      const hasTo = EMAIL_LIKE.test(String(c.counterpartyEmail || '').trim());
       if (!hasTo) bump('noAddress');
       const rkey = `latechase:${stage}:${c.id}:${o.id}:${since}`;
       if (db.prepare('SELECT rkey FROM reminders WHERE rkey=?').get(rkey)) { bump('toldBefore'); continue; }
@@ -32231,8 +32391,12 @@ async function runOurPromises() {
     if (mo && !db.prepare("SELECT 1 FROM agent_pieces WHERE agent='ours' AND contract_id=? AND ref=? LIMIT 1").get(mo[1], mo[2])) agentPieceAdd('ours', mo[1], mo[2]);
     return true;
   };
-  for (const r of db.prepare("SELECT id,name,folder,json FROM contracts WHERE status!='Declined'").all()) {
-    let full = null; try { full = JSON.parse(r.json); } catch (_) { hatiQuiet('server:runOurPromises', _); continue; }
+  const _book = await srvBookParsed();   /* Rule 16: read in slices, the line handed back between them */
+  let _op = 0;
+  for (const r of _book.rows) {
+    if (++_op % SWEEP_SLICE === 0) await srvLetThrough();
+    if (r._bad) continue;
+    const full = _book.parsed.get(r.id);
     /* …nor a deal on hold, in dispute (FE17-2: the chase, the late promises and their reminders already stop) */
     if (!full || full.archived || (full.hold && full.hold.at)) continue;
     const c = { id: r.id, name: r.name || full.name || '', folder: r.folder || null };
@@ -32561,12 +32725,16 @@ function srvSeedMeta(meta, seed) {
 /* THE WORDS READ ARE THE FILE'S OWN (Deep Check R22 fresh eyes, FE22-2): the page sends buildExtractionPayload's cut of
    the text it stored on the record — the file's words in order, each gap named "[... N characters omitted ...]". Every
    piece between the gaps must be found, in order, in the stored upload.extractedText; anything else is not this file. */
-const SRV_OMIT_RE = /\n*\[\.\.\. [^\]\n]{1,32} characters omitted \.\.\.\]\n*/;
+/* the newlines round a gap are taken off each piece by hand, not by `\n*` in the pattern (Rule 16: a run of newlines was tried
+   from each of its own newlines) */
+const SRV_OMIT_RE = /\[\.\.\. [^\]\n]{1,32} characters omitted \.\.\.\]/;
+const srvTrimNl = p => { let a = 0, b = p.length; while (a < b && p.charCodeAt(a) === 10) a++; while (b > a && p.charCodeAt(b - 1) === 10) b--; return p.slice(a, b); };
 function srvImportTextIsFiles(text, stored) {
   const S = String(stored || ''), T = String(text || '');
   if (!S || !T) return false;
   let at = 0;
-  for (const piece of T.split(SRV_OMIT_RE)) {
+  for (const raw of T.split(SRV_OMIT_RE)) {
+    const piece = srvTrimNl(raw);
     if (!piece) continue;
     const i = S.indexOf(piece, at);
     if (i < 0) return false;
@@ -32726,7 +32894,7 @@ async function runImportQueue() {
     const rows = db.prepare('SELECT contract_id, status, by_id FROM import_queue WHERE batch=?').all(b);
     const byId = rows[0] && rows[0].by_id;
     const u = byId ? db.prepare('SELECT * FROM users WHERE id=?').get(String(byId)) : null;
-    if (!u || !/.+@.+\..+/.test(String(u.email || ''))) { bump('nobodyToTell'); continue; }
+    if (!u || !EMAIL_LIKE.test(String(u.email || ''))) { bump('nobodyToTell'); continue; }
     let check = 0;
     for (const x of rows) {
       const cr = db.prepare('SELECT json FROM contracts WHERE id=?').get(x.contract_id);
@@ -33118,7 +33286,7 @@ function agentPieceDecide(k, contractId, outcome, who, ref) {
    compared with that answer. The same decision is "used"; a counter whose
    words a person changed is "changed"; any other decision is "thrown". An
    answer that said "ask a colleague" (escalate) scores nothing either way. */
-const _apWords = s => String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+const _apWords = s => srvStripTags(s, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 function agentRoundSettle(prev, c, who) {
   if (!prev || !c) return;
   const was = new Map((Array.isArray(prev.changes) ? prev.changes : []).filter(x => x && x.authorSide === 'counterparty').map(x => [String(x.id), x]));
@@ -33956,7 +34124,7 @@ const mrMonthName = key => { const [y, m] = String(key).split('-').map(Number); 
 
 function mrRecipients() {
   const s = monthlyReportSettings();
-  if (Array.isArray(s.recipients)) return s.recipients.filter(e => /.+@.+/.test(String(e)));
+  if (Array.isArray(s.recipients)) return s.recipients.filter(e => EMAIL_AT.test(String(e)));
   const q = s.recipients === 'all' ? 'SELECT email FROM users' : "SELECT email FROM users WHERE role='admin'";
   return db.prepare(q).all().map(u => u.email).filter(Boolean);
 }
@@ -34135,6 +34303,8 @@ async function monthlyReportSweep() {
     console.warn('[monthly-report] sweep failed, the report did not go out this cycle:', msg);
     recordMonthlyReportRun({ lastError: msg, lastErrorAt: now() });
     try {
+      /* RULE 16: one note a DAY, not one every 6 hours for as long as it keeps failing (the outbox grew without end) */
+      if (srvOnceTake('mrfail:' + new Date().toISOString().slice(0, 10)))
       db.prepare('INSERT INTO outbox (id,to_addr,subject,body,sent,provider,dev_hint,created_at) VALUES (?,?,?,?,0,?,?,?)')
         .run('mr_' + rid(6), 'admin', 'The monthly report did not go out',
           `Building or sending the monthly report failed this cycle.\n\nReason: ${msg}\n\nIt will be retried on the next sweep; nothing else is affected.`,
@@ -34162,7 +34332,7 @@ app.put('/api/reports/monthly/settings', auth, admin, (req, res) => {
   if ('recipients' in b) {
     const r = b.recipients;
     const ok = r === 'admins' || r === 'all'
-      || (Array.isArray(r) && r.length && r.every(e => /.+@.+/.test(String(e))));
+      || (Array.isArray(r) && r.length && r.every(e => EMAIL_AT.test(String(e))));
     if (!ok) return res.status(400).json({ error: 'recipients must be "admins", "all", or a list of email addresses' });
     s.recipients = r;
   }
@@ -34902,7 +35072,7 @@ function runWatches(opts) {
       .run(JSON.stringify(hit), at, JSON.stringify(keep.length ? { ...p, hits: keep } : p), end ? at : null, w.id);
     fired++;
     /* "SENT" MEANS SENT: mail only down the one path, only to somebody who takes HaTi's mail */
-    if (/.+@.+\..+/.test(String(u.email || '')) && briefCadence(u) !== 'off') {
+    if (EMAIL_LIKE.test(String(u.email || '')) && briefCadence(u) !== 'off') {
       const L = (u.lang && I18N_STRINGS[u.lang]) ? u.lang : I18N_DEFAULT;
       const cr = hit.cid ? db.prepare('SELECT id,name,counterparty,json FROM contracts WHERE id=?').get(hit.cid) : null;
       let full = {}; try { full = cr ? (JSON.parse(cr.json) || {}) : {}; } catch (_) { hatiQuiet('server:runWatches (3)', _); full = {}; }
@@ -35208,6 +35378,9 @@ function adviceRateFor(sid) {
 function adviceAddBusinessDays(fromIso, days) {
   const d = new Date(fromIso);
   let n = 0;
+  /* RULE 16: `days` comes from an admin's setting, which takes any number; the walk is a day at a time, so it stops at ten
+     years of working days (2,600) however large the setting */
+  days = Math.min(Number(days) || 0, 2600);
   while (n < days) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
   return d.toISOString();
 }
@@ -35278,7 +35451,7 @@ app.post('/api/advice/requests', rlAdvice, (req, res) => {
   const email = String(b.email || '').trim().toLowerCase().slice(0, 160);
   const description = String(b.description || '').trim().slice(0, 4000);
   if (!name || !description) return res.status(400).json({ error: 'Name and a description are required' });
-  if (!/.+@.+\..+/.test(email)) return res.status(400).json({ error: 'A valid email is required' });
+  if (!EMAIL_LIKE.test(email)) return res.status(400).json({ error: 'A valid email is required' });
   const urgency = b.urgency === 'priority' ? 'priority' : 'standard';
   const base = adviceRateFor(b.service);
   /* the fee in whole minor units (Rule 5): a priority rate is the exact 1.25× rounded to a whole unit as before, the
@@ -35484,7 +35657,7 @@ try {
   /* …and the Handbook rides with the code too: read again once each start, so a chapter written today is found today */
   db.exec(hsMarkSql("'k:guide'"));
 } catch (e) { hatiQuiet('server:load (20)', e); hsOk = false; }
-const hsText = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+const hsText = (v, n) => srvStripTags(v, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ').trim().slice(0, n || 20000);
 /* A THING IS ALSO FOUND BY WHAT IT IS ("open requests", "our duties", "the templates"): the kind's own words,
    both languages, ride in a third column the ranking weighs least */
@@ -36652,7 +36825,7 @@ app.post('/api/templates/:id/contracts', auth, editor, (req, res) => {
        were: they are visible, editable fields on the Fill panel, and the pane
        beside the questions draws them from the same resolution. */
     ...(clean(b.party) ? { party: clean(b.party).slice(0, 120) } : {}),
-    counterpartyEmail: /.+@.+\..+/.test(String(b.counterpartyEmail || '')) ? clean(b.counterpartyEmail).slice(0, 160) : '',
+    counterpartyEmail: EMAIL_LIKE.test(String(b.counterpartyEmail || '')) ? clean(b.counterpartyEmail).slice(0, 160) : '',
     value: Number(b.value) > 0 ? Number(b.value) : 0,
     /* ---- A VALUE LEFT EMPTY IS NOT "NO MONEY PASSES" (Young's go, 23 Sep 2026) ----
        The recommendation the owner approved: "Non-monetary" should never
@@ -36807,6 +36980,7 @@ app.post('/api/shares/:token/template-values', rlShare, (req, res) => {
 /* A minimal ZIP reader (central-directory walk + inflateRawSync). The client
    has one in js/docx.js built on DecompressionStream; the server cannot use
    that, and needs only enough to pull one entry out of a .docx. */
+const TPL_ZIP_ENTRY_MAX = 48 * 1024 * 1024;
 function tplZipEntry(buf, wantedName) {
   const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (eocd < 0) return null;
@@ -36826,15 +37000,15 @@ function tplZipEntry(buf, wantedName) {
       const lExtraLen = buf.readUInt16LE(localOff + 28);
       const dataStart = localOff + 30 + lNameLen + lExtraLen;
       const raw = buf.slice(dataStart, dataStart + csize);
-      return method === 0 ? raw : require('node:zlib').inflateRawSync(raw);
+      /* RULE 16: a zip says nothing true about how big it unpacks to (50 MB of zeros is 50 KB); the unpacking stops at a
+         ceiling and throws a RangeError, which every caller already treats as "not a readable Word file" */
+      return method === 0 ? raw : require('node:zlib').inflateRawSync(raw, { maxOutputLength: TPL_ZIP_ENTRY_MAX });
     }
     off += 46 + nameLen + extraLen + commentLen;
   }
   return null;
 }
-const tplXmlText = xml => String(xml)
-  .replace(/<w:tab[^>]*\/>/g, '\t')
-  .replace(/<[^>]+>/g, '')
+const tplXmlText = xml => srvStripTags(xml, tag => (/^<w:tab\b/.test(tag) && /\/>$/.test(tag) ? '\t' : ''), true)
   .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 /* Ordered structure out of WordprocessingML: headings (by pStyle), paragraphs,
@@ -36845,23 +37019,28 @@ function tplDocxStructure(bytes) {
   if (!xml) return null;
   const body = String(xml);
   const out = [];
-  const topLevel = /<w:(p|tbl)\b[\s\S]*?<\/w:\1>/g;
-  // tables contain <w:p> inside cells, so walk top-level elements only: track
-  // the end of the last match and skip matches that start inside it
-  let m, lastEnd = 0;
-  while ((m = topLevel.exec(body)) !== null) {
-    if (m.index < lastEnd) continue;
-    lastEnd = m.index + m[0].length;
-    if (m[1] === 'tbl') {
-      for (const row of m[0].match(/<w:tr\b[\s\S]*?<\/w:tr>/g) || []) {
-        const cells = (row.match(/<w:tc\b[\s\S]*?<\/w:tc>/g) || [])
-          .map(c => tplXmlText((c.match(/<w:t[^>]*>[\s\S]*?<\/w:t>/g) || []).join('')).trim());
+  /* RULE 16: every block below is found by walking forward ONCE (srvTagBlocks): the regexes this replaces started again at
+     each opening tag, so a Word file of unclosed <w:p> tags held the server for seconds (0.7 s at 20,000 tags, 2.8 s at
+     40,000, growing with the square). Tables contain <w:p> inside cells, so top-level elements only: the walk resumes
+     after each block it takes. */
+  const wT = x => srvTagBlocks(x, '<w:t', '</w:t>', { gt: true });
+  let at = 0;
+  for (;;) {
+    const top = srvNextTopBlock(body, at);
+    if (!top) break;
+    const blk = body.slice(top.start, top.end);
+    at = top.end;
+    if (top.kind === 'tbl') {
+      for (const row of srvTagBlocks(blk, '<w:tr', '</w:tr>', { word: true })) {
+        const cells = srvTagBlocks(row, '<w:tc', '</w:tc>', { word: true })
+          .map(c => tplXmlText(wT(c).join('')).trim());
         out.push({ kind: 'table_row', cells });
       }
       continue;
     }
-    const styleM = /<w:pStyle[^>]*w:val="([^"]+)"/.exec(m[0]);
-    const text = tplXmlText((m[0].match(/<w:t[^>]*>[\s\S]*?<\/w:t>/g) || []).join('')).trim();
+    const m = [blk];
+    const styleM = srvPStyleVal(m[0]);
+    const text = tplXmlText(wT(m[0]).join('')).trim();
     if (!text) continue;
     const heading = styleM && /^(Heading|Title|berschrift)/i.test(styleM[1]);
     out.push({ kind: heading ? 'heading' : 'paragraph', text });
@@ -36941,13 +37120,14 @@ function tplPdfInflatedChunks(bytes) {
   const hay = bytes.subarray(0, TPL_PDF_SCAN_LIMIT);
   const latin = hay.toString('latin1');
   const re = /stream\r?\n/g;
-  let m, budget = 400;                       // enough for a 30-page form; bounded
+  let m, budget = 400, total = 0;            // enough for a 30-page form; bounded (and, Rule 16, in what it unpacks to too)
   while ((m = re.exec(latin)) !== null && budget-- > 0) {
     const start = m.index + m[0].length;
     const end = latin.indexOf('endstream', start);
     if (end < 0) break;
     try {
-      const inflated = zlib.inflateSync(hay.subarray(start, end));
+      const inflated = zlib.inflateSync(hay.subarray(start, end), { maxOutputLength: Math.min(8 * 1024 * 1024, 48 * 1024 * 1024 - total) });
+      total += inflated.length;
       out.push(inflated.toString('latin1'));
     } catch (_) { hatiQuiet('server:tplPdfInflatedChunks', _); /* not Flate, or truncated — nothing to read here */ }
     re.lastIndex = end;
@@ -37204,7 +37384,8 @@ app.post('/api/templates/upload', auth, paperMaker, passwordCurrent, rlAiDeep, a
     pdf = tplPdfInspect(bytes);
     if (pdf.error) return res.status(400).json({ error: pdf.error });
   } else {
-    structure = tplDocxStructure(bytes);
+    /* RULE 16: a zip that unpacks past the ceiling (tplZipEntry) is refused in plain words, not as a server fault */
+    try { structure = tplDocxStructure(bytes); } catch (e) { hatiQuiet('server:POST /api/templates/upload (unpack)', e); return res.status(400).json({ error: 'That file unpacks to more than HaTi will read, or its zip is damaged. Save it again from Word and try once more.' }); }
     if (!structure) return res.status(400).json({ error: 'The file has a zip wrapper but no Word document inside (word/document.xml is missing)' });
     if (!structure.length) return res.status(400).json({ error: 'No readable text found in the document' });
   }
@@ -37839,6 +38020,14 @@ app.use((err, req, res, next) => {
 process.on('unhandledRejection', e => {
   console.error('[server] unhandled rejection:', (e && e.stack) || e);
 });
+/* RULE 16: an error nothing caught leaves the process in a state nobody knows, so it is logged under a reference and the process
+   ends, which the host restarts clean (this is what Node does anyway; the line adds the reference to the log). */
+process.on('uncaughtException', e => {
+  try { console.error('[server] uncaught exception, ending so the host restarts the server. Reference ' + srvFailLog('an uncaught exception', e) + '.'); } catch (_) { hatiQuiet('server:uncaughtException', _); console.error('[server] uncaught exception:', (e && e.stack) || e); }
+  process.exit(1);
+});
+/* AND A FROZEN LINE ENDS THE PROCESS TOO: a thread of its own watches the heartbeat (server/watchdog.js) */
+try { require('./watchdog.js').startWatchdog(); } catch (e) { console.error('[watchdog] could not start:', (e && e.message) || e); }
 
 // Log the port actually bound, not the one requested — with PORT=0 the OS
 // picks one, and "which port is it on?" should not need a second guess.
