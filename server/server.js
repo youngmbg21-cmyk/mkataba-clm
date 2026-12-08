@@ -26166,6 +26166,15 @@ function erasePreviewOf(t, eraseId, by) {
     changes: [...byRecord].map(([record, fields]) => ({ record, count: fields.length, fields })) };
 }
 const eraseCleanReason = r => (typeof r === 'string' && Object.prototype.hasOwnProperty.call(ERASE_REASONS, r)) ? r : '';
+/* A PREVIEW NOBODY CONFIRMED FORGETS ITS PERSON (fresh review of D3–D7): after its 30 minutes it can never be confirmed,
+   so the address or id it was ordered for is cleared and it is marked expired — swept before every erase door answers
+   and every ten minutes. A waiting erase keeps its person until confirmed or withdrawn: a second admin needs it. */
+function eraseExpireSweep() {
+  try { return db.prepare("UPDATE erase_requests SET status='expired', target=NULL WHERE status='preview' AND at < ?").run(new Date(Date.now() - ERASE_PREVIEW_MS).toISOString()).changes; }
+  catch (e) { hatiQuiet('server:eraseExpireSweep', e); return 0; }
+}
+setInterval(eraseExpireSweep, 10 * 60 * 1000).unref();
+app.use('/api/people/erase', (req, res, next) => { eraseExpireSweep(); next(); });
 const eraseReqGet = id => db.prepare('SELECT * FROM erase_requests WHERE id=?').get(String(id || ''));
 /* ORDER IT: the person, the reason — the answer is the preview; nothing is written but the request itself */
 app.post('/api/people/erase/preview', auth, admin, (req, res) => {
@@ -26222,8 +26231,8 @@ app.post('/api/people/erase', auth, admin, (req, res) => {
   const b = req.body || {};
   if (b.previewId === undefined) return res.status(400).json({ error: 'Look at the preview first (POST /api/people/erase/preview), then confirm it.' });
   const rq = eraseReqGet(b.previewId);
-  if (!rq || rq.status !== 'preview' || rq.by_id !== String(req.user.id)) return res.status(404).json({ error: 'No preview of yours by that id.' });
-  if (Date.parse(rq.at) + ERASE_PREVIEW_MS < Date.now()) return res.status(409).json({ previewChanged: true, error: 'That preview is more than 30 minutes old. Look at a new one.' });
+  if (!rq || !['preview', 'expired'].includes(rq.status) || rq.by_id !== String(req.user.id)) return res.status(404).json({ error: 'No preview of yours by that id.' });
+  if (rq.status === 'expired' || Date.parse(rq.at) + ERASE_PREVIEW_MS < Date.now()) return res.status(409).json({ previewChanged: true, error: 'That preview is more than 30 minutes old. Look at a new one.' });
   if (typeof b.confirm !== 'string' || b.confirm !== rq.plan_hash) return res.status(409).json({ previewChanged: true, error: 'Confirm the preview you were shown.' });
   if (rq.needs_second) {
     db.prepare("UPDATE erase_requests SET status='waiting' WHERE id=?").run(rq.id);

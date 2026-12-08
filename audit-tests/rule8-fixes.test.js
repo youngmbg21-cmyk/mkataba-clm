@@ -379,6 +379,27 @@ describe('D3–D7 — the erase takes only the stored person, whole, previewed, 
      preview and the confirm moved the numbers of the rows the erase itself writes, and the confirm was refused as
      "changed"; a waiting erase could then never be confirmed, nor withdrawn. Now rows are named by what they are, the
      second admin confirms THEIR OWN fresh preview, and any admin may withdraw a waiting erase. */
+  test('D3–D7 (fresh review): a preview never confirmed forgets whom it named once its 30 minutes are over', async () => {
+    const { W, h, db } = X;
+    await H.plantRecord(h, { ...H.fixtureContract('MK-EX1', 'Expiry Draft', 'Ex Co', H.FOLDER_A, 1, 'Under Review'),
+      participants: [{ id: 'pt-ex', name: 'Esme Expired', email: 'esme@ex.example', role: 'cpmain' }] });
+    const p = await preview(W.admin, { email: 'esme@ex.example', kind: 'contact' });
+    assert.equal(p.status, 200, p.text);
+    const fresh = await preview(W.admin, { email: 'esme@ex.example', kind: 'contact' });
+    /* the first preview's 30 minutes pass (its clock put back, as a day would) */
+    db(d => d.prepare('UPDATE erase_requests SET at=? WHERE id=?').run(new Date(Date.now() - 31 * 60 * 1000).toISOString(), p.json.previewId));
+    await W.admin.json('/api/people/erase/requests');   /* any erase door sweeps first */
+    db(d => {
+      const old = d.prepare('SELECT status, target FROM erase_requests WHERE id=?').get(p.json.previewId);
+      assert.deepEqual([old.status, old.target], ['expired', null], 'the address is no longer kept');
+      assert.ok(!/esme/.test(JSON.stringify(d.prepare("SELECT * FROM erase_requests WHERE status='expired'").all())));
+      assert.match(d.prepare('SELECT target FROM erase_requests WHERE id=?').get(fresh.json.previewId).target, /esme/, 'a preview still in its 30 minutes keeps it');
+    });
+    const late = await run(W.admin, p.json);
+    assert.equal(late.status, 409); assert.match(late.json.error, /more than 30 minutes old/);
+    assert.equal(X.rec('MK-EX1').participants[0].email, 'esme@ex.example', 'nothing erased');
+  });
+
   test('D7 (fresh review): a save elsewhere between preview and confirm does not refuse an unchanged erase', async () => {
     const { W, h, save, rec } = X;
     await H.plantRecord(h, { ...H.fixtureContract('MK-RW1', 'Row Draft', 'Rw Co', H.FOLDER_A, 1, 'Under Review'),
