@@ -4115,9 +4115,6 @@ function bodyShapeProblem(shape, body, opts = {}) {
       continue;
     }
     if (v === null || v === undefined) continue;
-    /* RULE 4 MEETS RULE 6: an empty number box is "not said", as null is — never a wrong kind; the route reads it as
-       missing (0 stays 0, blank takes the default). Any other text where a number belongs is still refused. */
-    if (v === '' && typeof spec === 'string' && spec.split('|').includes('num')) continue;
     if (typeof spec === 'object') {
       if (!shapeKindOk(spec.$kind || 'obj', v)) return { say: shapeSay.kind(name), field: name, why: 'kind', expected: spec.$kind || 'obj' };
       const inner = bodyShapeProblem(spec, v, { at: name }); if (inner) return inner;
