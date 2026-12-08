@@ -15,7 +15,7 @@
 
 /* ============================================================ CUSTOM TEMPLATES */
 function customTemplates(){ return (state.settings&&state.settings.customTemplates)||[]; }
-function saveCustomTemplates(list){
+function saveCustomTemplates(list, opts){
   state.settings=state.settings||{};
   const prev=state.settings.customTemplates;
   state.settings.customTemplates=list;
@@ -30,7 +30,8 @@ function saveCustomTemplates(list){
       .then(()=>true)
       .catch(e=>{
         if(state.settings.customTemplates===list) state.settings.customTemplates=prev;
-        toast('Template save failed: '+e.message,'err');
+        /* a delete the server refuses (a contract this page cannot see came from it) is said as itself, a warning */
+        if(opts && opts.deleting) toast(e.message,'warn'); else toast('Template save failed: '+e.message,'err');
         if(state.view==='templates' && typeof renderTemplatesPage==='function') renderTemplatesPage();
         return false;
       });
@@ -1030,6 +1031,9 @@ function openTemplateEditor(tid){
      stands, and a refusal brings its own step back into view. The paper keeps its room: a template's wording is not
      read at the sheet's 480. */
   const E=_tplEsc, vNow=templateVersionNo(rec), vNext=vNow+1;
+  /* Delete grey with the reason: a template contracts came from (owner, 8 Dec 2026), or our paper without the new-paper grant */
+  const teDelWhy=usage.count ? i18tn('lb_tpl_in_use',usage.count,{ name:rec.name })
+    : (rec.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked()) ? newPaperBlockLine() : '';
   /* out of a private stream only by an admin (owner, 30 Nov 2026): grey, with the reason under it */
   const teShut=(typeof tplStreamMoveShut==='function')?tplStreamMoveShut(rec.folder):'';
   const TE_STEPS=[i18t('te_step_name'), i18t('lib_document'), i18t('lib_blanks')];
@@ -1068,7 +1072,7 @@ function openTemplateEditor(tid){
     <p id="te-status" class="lgp-small" role="status"></p>
     </div>
     <div class="lgp-ft"><button type="button" class="ui-btn lgp-back" id="te-back" hidden>‹ ${E(i18t('lgp_back'))}</button>
-      <button type="button" id="te-delete" class="lgp-left is-danger"${(rec.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked())?` disabled aria-disabled="true" title="${E(newPaperBlockLine())}" style="opacity:.5;cursor:not-allowed"`:''}>${i18t('lib_delete_template')}</button><span class="lgp-sp"></span>
+      <button type="button" id="te-delete" class="lgp-left is-danger"${teDelWhy?` disabled aria-disabled="true" title="${E(teDelWhy)}" style="opacity:.5;cursor:not-allowed"`:''}>${i18t('lib_delete_template')}</button><span class="lgp-sp"></span>
       <button type="button" id="te-next" class="ui-btn ui-btn-primary lgp-go">${E(i18t('lgp_next_step'))}</button>
       <button type="button" id="te-save" class="ui-btn ui-btn-primary lgp-go" style="white-space:nowrap" hidden>${icon('check2','w-3.5 h-3.5')} Save as v${vNext}</button>
       <button type="button" data-dlg-cancel id="te-cancel" class="ui-btn">${i18t('act_cancel')}</button>
@@ -1373,12 +1377,12 @@ async function deleteTemplateGuarded(tid){
   /* A TEMPLATE CONTRACTS CAME FROM IS NOT DELETED (owner, 8 Dec 2026: "yes" to "make the list refuse too"): said before
      anything is asked, as the server refuses it (409) — the server is the wall, counting every contract, not only those
      loaded here */
-  if(u.count){ toast(i18t('lb_tpl_in_use',{ n:u.count, name:t.name }),'warn'); return; }
+  if(u.count){ toast(i18tn('lb_tpl_in_use',u.count,{ name:t.name }),'warn'); return; }
   const msg = `No contract has been created from this template${u.complete?'':' among those loaded here'}. All ${vn} version${vn===1?'':'s'} of its history are deleted with it.`;
   if(!await confirmDialog({ title:`Delete template “${t.name}”?`, message:msg,
     confirmLabel:'Delete template', danger:true })) return;
   /* said only once the server took it (a bare toast printed nothing; audit-tests/template-delete.test.js found it) */
-  const done=await saveCustomTemplates(customTemplates().filter(x=>x.id!==tid));
+  const done=await saveCustomTemplates(customTemplates().filter(x=>x.id!==tid),{ deleting:true });
   if(done===false) return;
   toast(i18t('lb_tpl_deleted',{ name:t.name }),'ok');
   renderTemplatesPage(); updateSidebarCounts();
@@ -2170,8 +2174,8 @@ function tplRowMoreMenu(ref){
   const item=(id,ic,label,sub,n,danger)=>`<button id="${id}" type="button" title="${_tplEsc(sub||'')}"${danger?' style="color:var(--st-ruby-fg)"':''} class="tpl-m-row">
     ${sym(ic)}<b>${label}</b>${n==null?'':`<i>${n}</i>`}</button>`;
   /* a row the reader may not use: grey, pressing nothing, its title the reason (the row itself drawn as every row is) */
-  const deadRow=html=>{
-    const h=html.replace(/ title="[^"]*"/,` title="${_tplEsc(newPaperBlockLine())}"`).replace(' class="tpl-m-row"',' class="tpl-m-row" disabled aria-disabled="true"');
+  const deadRow=(html,why)=>{
+    const h=html.replace(/ title="[^"]*"/,` title="${_tplEsc(why||newPaperBlockLine())}"`).replace(' class="tpl-m-row"',' class="tpl-m-row" disabled aria-disabled="true"');
     return h.includes(' style="') ? h.replace(' style="',' style="opacity:.5;cursor:not-allowed;') : h.replace(' class="tpl-m-row"',' style="opacity:.5;cursor:not-allowed" class="tpl-m-row"');
   };
   const maybeDead=html=>ourPaperShut?deadRow(html):html;
@@ -2204,7 +2208,9 @@ function tplRowMoreMenu(ref){
   if(built) push('tm-bulk-b',item('tm-bulk-b','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(lib) push('tm-shelf',item('tm-shelf','import',i18t('lib_m_shelf'),i18t('lib_m_shelf_sub')));
   const sep=`<div class="tpl-m-sep"></div>`;
-  if(cp) push('tm-del',maybeDead(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1)));
+  /* a template contracts came from cannot be deleted (owner, 8 Dec 2026): its Delete is grey with the reason, never a live row that only refuses */
+  const cpUsed=cp?templateUsage(cp.id).count:0;
+  if(cp) push('tm-del',cpUsed?deadRow(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1),i18tn('lb_tpl_in_use',cpUsed,{ name:cp.name })):maybeDead(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1)));
   const only=(rows.length===1)?ACT[ids[0]]:null;
   /* ════ A POP-UP WITH ONE ROW IN IT IS A BUTTON WEARING A COSTUME ════════
      (Young reported it 19 Sep 2026, off a built-in template's menu.) Every

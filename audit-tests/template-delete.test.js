@@ -319,12 +319,12 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     /* the page's Delete: refuses a used template before asking anything; asks "Delete template"; says "deleted" only once
        the server took it, in a toast that prints (a bare toast prints nothing) */
     const del = fnOf(read('js/views/library.js'), 'deleteTemplateGuarded');
-    assert.match(del, /if\(u\.count\)\{ toast\(i18t\('lb_tpl_in_use',\{ n:u\.count, name:t\.name \}\),'warn'\); return; \}/);
-    assert.ok(del.indexOf("'lb_tpl_in_use'") < del.indexOf('confirmDialog('), 'refused before the question');
-    assert.match(del, /const done=await saveCustomTemplates\(/);
+    assert.match(del, /if\(u\.count\)\{ toast\(i18tn\('lb_tpl_in_use',u\.count,\{ name:t\.name \}\),'warn'\); return; \}/);
+    assert.ok(del.indexOf("'lb_tpl_in_use'") > 0 && del.indexOf("'lb_tpl_in_use'") < del.indexOf('confirmDialog('), 'refused before the question');
+    assert.match(del, /const done=await saveCustomTemplates\(customTemplates\(\)\.filter\(x=>x\.id!==tid\),\{ deleting:true \}\);/);
     assert.match(del, /if\(done===false\) return;\s*toast\(i18t\('lb_tpl_deleted',\{ name:t\.name \}\),'ok'\);/);
     assert.doesNotMatch(del, /undo|Undo/, 'no Undo is offered');
-    for (const k of ['lb_tpl_in_use', 'lb_tpl_deleted']) assert.equal((read('js/i18n.js').match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k + ' in both books');
+    for (const k of ['lb_tpl_in_use_one', 'lb_tpl_in_use_other', 'lb_tpl_deleted']) assert.equal((read('js/i18n.js').match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k + ' in both books');
   });
 
   test('Q1 — the one way back is the copy a page still holds from before: re-saving the old list puts it back whole', async () => {
@@ -347,6 +347,27 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
       const s = (await c.json('/api/bootstrap')).settings;
       assert.ok(JSON.stringify(s.customTemplates).includes('Spare old clause.'), 'the template and its version 1 are in the restored copy');
     } finally { await h2.stop(); }
+  });
+
+  test('ONE DOOR — the whole-settings save (PUT /api/settings) never adds, drops or rewrites a template: the stored list stands', async () => {
+    const before = storedList();
+    const r = await W.admin.raw('/api/settings', { method: 'PUT', body: { customTemplates: [] } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(storedList(), before, 'dropping every template through the whole-settings blob changes nothing');
+    const r2 = await W.admin.raw('/api/settings', { method: 'PUT', body: { customTemplates: [...before, { id: 'ct_sneak', name: 'Sneaked in' }] } });
+    assert.equal(r2.status, 200);
+    assert.deepEqual(storedList(), before, 'nor adds one past the new-paper door');
+  });
+
+  test('NO DEAD BUTTON — on the page, a used template\'s Delete is grey with the reason, in the list\'s menu and in the editor', () => {
+    const lib = read('js/views/library.js');
+    const menu = fnOf(lib, 'tplRowMoreMenu');
+    assert.match(menu, /const cpUsed=cp\?templateUsage\(cp\.id\)\.count:0;/);
+    assert.ok(menu.includes("push('tm-del',cpUsed?deadRow(sep+item('tm-del',") && menu.includes(",i18tn('lb_tpl_in_use',cpUsed,{ name:cp.name }))"), 'the menu row is drawn dead, with the reason');
+    const ed = fnOf(lib, 'openTemplateEditor');
+    assert.match(ed, /const teDelWhy=usage\.count \? i18tn\('lb_tpl_in_use',usage\.count,\{ name:rec\.name \}\)/);
+    assert.match(ed, /id="te-delete" class="lgp-left is-danger"\$\{teDelWhy\?` disabled aria-disabled="true" title="\$\{E\(teDelWhy\)\}"/);
+    for (const k of ['lb_tpl_in_use_one', 'lb_tpl_in_use_other']) assert.equal((read('js/i18n.js').match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k + ' in both books');
   });
 
   test('WHO MUST NOT — an admin outside a private stream: told no count of its contracts, and never shown its template\'s delete on the trail', async () => {

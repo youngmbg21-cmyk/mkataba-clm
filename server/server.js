@@ -9802,15 +9802,12 @@ app.put('/api/settings', auth, admin, (req, res) => {
      this blob carries, the stored list stands — a stale copy saved from another
      tab must not open a private stream or drop a named person. */
   if ('privateStreams' in stored) incoming.privateStreams = stored.privateStreams; else delete incoming.privateStreams;
-  /* a template filed in a private stream this admin is not named on never reached their browser, so their blob is
-     missing it — the stored one stands (Deep Check round 2, owner 29 Nov 2026) */
-  if ('customTemplates' in incoming) incoming.customTemplates = tplListKeepHidden(incoming.customTemplates, stored.customTemplates, req.user);
-  /* a saved template moved out of a private stream (owner, 30 Nov 2026): this blob is an admin's, so the move stands
-     and everyone the stream names is told — on the stream log just kept above */
-  if ('customTemplates' in incoming) for (const m of tplListMoves(incoming.customTemplates, stored.customTemplates)) {
-    const no = tplStreamMoveRefusal(m.from, m.to, req.user); if (no) return res.status(403).json(no);
-    tplStreamMoveTell(incoming, m.from, m.tpl, m.to, req.user);
-  }
+  /* THE TEMPLATE LIST IS WRITTEN BY ITS OWN ROUTE ONLY (Deep Check of the template-delete change, 8 Dec 2026): PUT
+     /api/settings/templates asks the new-paper grant, refuses a delete while a contract names the template, and writes
+     every delete on the trail; this whole-settings blob (sent by every settings save, from any tab however old) never
+     adds, rewrites or drops a template — the stored list stands, as privateStreams' does. It also keeps a private
+     stream's templates and their stream moves, which that route handles. */
+  if ('customTemplates' in stored) incoming.customTemplates = stored.customTemplates; else delete incoming.customTemplates;
   /* signFolders.by is the same kind of map — who may sign in which folder — and
      it keeps the same protection: the SWITCH rides this blob, the MAP does not,
      and a save that does not carry the map keeps the stored one. */

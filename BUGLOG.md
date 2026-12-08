@@ -24849,3 +24849,5 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
 - Fixed: a template delete left no record; every delete, from either list, is now a trail line (who, when, which), behind the stream wall (template_deletes, trailRows).
 - Fixed: the "Template … deleted" message was a bare toast and printed nothing, and it was said before the server answered; it is now said only once the server took it, and a used template is refused before the question.
 - Fixed: the refusal no longer tells someone outside a private stream how many of its contracts came from a template.
+- Fixed (Deep Check): the whole-settings save (PUT /api/settings) could still drop or add a template, past the grant, the in-use refusal and the trail; the stored template list now stands there, as private streams' does — the template list has one door.
+- Fixed (Deep Check): a used template's Delete, in the list's menu and in the template editor, is now grey with the reason instead of a live button that only refuses; the refusal reads singular and plural properly in both languages, and a server refusal on delete is said as itself, not "Template save failed".
