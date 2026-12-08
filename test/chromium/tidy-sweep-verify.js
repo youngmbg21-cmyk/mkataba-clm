@@ -43,7 +43,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati } = require('../helpers');
+const { startHati, pageFn } = require('../helpers');
 
 const OUT = path.join(process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots'), 'tidy-sweep');
 const EXEC = process.env.CHROMIUM_BIN
@@ -67,7 +67,7 @@ const drive = async (page, fn, arg, fallback) => {
   catch (e) { blocked.push(String((e && e.message) || e).split('\n')[0]); return fallback; }
 };
 const waitFor = async (page, fn, arg, ms = 10000) => {
-  try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (_) { return false; }
+  try { await page.waitForFunction(pageFn(fn), arg, { timeout: ms }); return true; } catch (_) { return false; }
 };
 const settle = async page => { await page.evaluate(() => document.fonts.ready).catch(() => {}); await page.waitForTimeout(700); };
 

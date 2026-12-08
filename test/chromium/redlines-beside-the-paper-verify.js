@@ -97,7 +97,7 @@ const bands = () => [...document.querySelectorAll('#pd-redface .rl-band')].map(b
     const cls = await page.evaluate(async () => { const c = getContract('MK-R1'); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
       return negoClauseList(c).map(k => ({ id: k.clauseId, label: clauseLabel(k), text: String(k.text || k.body || '').trim() })); });
     const ask = (re, a, b) => { const k = cls.find(x => re.test(x.text)); return { clauseId: k.id, clauseLabel: k.label, oldText: k.text, newText: k.text.replace(a, b), why: 'Our position' }; };
-    await h.client('erik').raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', decisions: [], name: 'Erik', id: 'MK-R1', at: new Date().toISOString(),
+    await h.client('erik').raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', name: 'Erik', id: 'MK-R1', at: new Date().toISOString(),
       negoProposed: [ask(/90 days/, '90 days', '75 days'), ask(/twelve months/, 'twelve months', 'six months'), ask(/written consent/, 'without Customer\'s written consent', 'on 30 days\' notice')] } });
     await page.evaluate(async () => { await pollPendingResponses(); });
     await waitFor(page, () => (getContract('MK-R1').changes || []).length >= 3, 10000);

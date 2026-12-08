@@ -48,7 +48,7 @@ const DOC = ['RAW MATERIAL SUPPLY AGREEMENT', '', '1. Supply', '', 'The Supplier
     const en = await page.$('.lang-btn[data-lang="en"]'); if (en) await en.click();
     const q = await page.evaluate(async () => { const c = getContract('MK-SR1'); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
       const y = negoClauseList(c).find(k => /rejected within 3 days/.test(k.text || k.body || '')); return y ? { id: y.clauseId, label: clauseLabel(y), text: String(y.text || y.body || '').trim() } : null; });
-    await h.client('erik').raw('/api/shares/' + s.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', decisions: [], name: 'Erik', id: 'MK-SR1', at: new Date().toISOString(),
+    await h.client('erik').raw('/api/shares/' + s.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', name: 'Erik', id: 'MK-SR1', at: new Date().toISOString(),
       negoProposed: [{ clauseId: q.id, clauseLabel: q.label, oldText: q.text, newText: '', changeType: 'deleteClause', why: 'No rejection window' }] } });
     await page.evaluate(async () => { await pollPendingResponses(); });
     await page.waitForFunction(() => (getContract('MK-SR1').changes || []).length, null, { timeout: 10000 });

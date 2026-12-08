@@ -36,7 +36,10 @@ test('f1205 (1) the black logo, two honest faces, named colours', () => {
   assert.equal(br.BR_FONTS.serif.name, 'Source Serif 4'); assert.equal(br.BR_FONTS.sans.name, 'Geist');
   const served = read('fonts/fonts.css') + read('fonts/geist.css') + read('fonts/source-serif-4.css');
   assert.match(served, /Source Serif 4/); assert.match(served, /Geist/);
-  assert.match(read('server/server.js'), /"font-src 'self' https:\/\/fonts\.gstatic\.com data:",/, 'no new font host');
+  // Security round 2 (owner, 8 Dec 2026: "Keep safety rules"): the fonts are served from HaTi itself, so the font rule
+  // names NO outside host at all — stricter than before, never a new one; and no served font file reaches outside.
+  assert.match(read('server/server.js'), /"font-src 'self' data:",/, 'no font host outside HaTi');
+  assert.doesNotMatch(served, /https?:\/\//, 'every font file is HaTi\'s own');
   assert.equal(br.pageMarksClean({ fontBody: 'comic' }).error, 'Unknown font');
   assert.deepEqual(J(br.pageMarksClean({ fontTitle: 'sans' }).marks), { headerText: '', headerPos: null, pageNumPos: null, pageNumFmt: null, fontTitle: 'sans' });
   assert.equal(br.docDesignBodyAttr(br.normalizeDesignBranding({ designId: 'formal-legal', pageMarks: { fontBody: 'serif', fontTitle: 'sans' } })),

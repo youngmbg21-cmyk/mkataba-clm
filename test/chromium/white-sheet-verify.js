@@ -44,7 +44,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHati } = require('../helpers');
+const { startHati, pageFn } = require('../helpers');
 
 const OUT = path.join(process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots'), 'white-sheet');
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -107,7 +107,7 @@ const drive = async (page, fn, arg, fallback) => {
   try { return arg === undefined ? await page.evaluate(fn) : await page.evaluate(fn, arg); }
   catch (e) { blocked.push(String((e && e.message) || e).split('\n')[0]); return fallback; }
 };
-const waitFor = async (page, fn, ms = 10000) => { try { await page.waitForFunction(fn, null, { timeout: ms }); return true; } catch (_) { return false; } };
+const waitFor = async (page, fn, ms = 10000) => { try { await page.waitForFunction(pageFn(fn), null, { timeout: ms }); return true; } catch (_) { return false; } };
 const settle = async page => { await page.evaluate(() => document.fonts.ready).catch(() => {}); await page.waitForTimeout(1200); }; /* a live list (the Pulse board) draws its sheet a beat after its rows */
 
 /* ============================================================

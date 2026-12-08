@@ -50,7 +50,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
-const { startHatiWithMail } = require('../helpers');
+const { startHatiWithMail, pageFn } = require('../helpers');
 const { DatabaseSync } = require('node:sqlite');
 
 const OUT = process.env.HATI_SHOT_DIR || path.join(__dirname, 'shots', 'agents-page');
@@ -454,7 +454,7 @@ const ok = (name, good, detail) => {
          the middle beside the paper (pd2BriefGo → pd2BriefOpen, [data-pd2-brief]), no longer the side panel's
          #brief-section; the promise is the same — the brief itself, never "Nothing has been briefed". */
       const BRIEF_AT = () => { const s = document.querySelector('[data-pd2-brief]') || document.getElementById('brief-section'); if (!s) return null; const x = s.cloneNode(true); x.querySelectorAll('style').forEach(n => n.remove()); return x.textContent.replace(/\s+/g, ' ').trim(); };
-      await page.waitForFunction(`(${BRIEF_AT})() && /FY2026 external audit/.test((${BRIEF_AT})())`, null, { timeout: 8000 }).catch(() => {});
+      await page.waitForFunction(pageFn(`(${BRIEF_AT})() && /FY2026 external audit/.test((${BRIEF_AT})())`), null, { timeout: 8000 }).catch(() => {});
       const briefShown = await page.evaluate(() => { const s = document.querySelector('[data-pd2-brief]') || document.getElementById('brief-section'); if (!s) return null; const x = s.cloneNode(true); x.querySelectorAll('style').forEach(n => n.remove()); return x.textContent.replace(/\s+/g, ' ').trim(); });
       ok('10d "Read the brief" opens the brief, not an empty panel — the owner\'s report (RED at faa8f95)',
         !!briefShown && /FY2026 external audit/.test(briefShown) && !/Nothing has been briefed/.test(briefShown), String(briefShown).slice(0, 140));

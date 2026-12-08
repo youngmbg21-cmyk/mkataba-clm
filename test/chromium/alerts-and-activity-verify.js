@@ -211,12 +211,15 @@ const BOX = `(sel => { const el = document.querySelector(sel); if (!el) return n
     await page.evaluate(() => hbOpenExplorer());
     await page.waitForTimeout(1400);
     const onIntel = await page.evaluate(async box => {
+      /* the measure is made BEFORE the wait: HaTi's page allows no eval, and a browser that keeps to that strictly
+         refuses one made after an await (security round 2, 8 Dec 2026) — made here, it is the same measure */
+      const bx = eval(box);
       const b = document.getElementById('hdr-notify');
       const off = b.disabled, why = b.title;
       b.click();
       await new Promise(r => setTimeout(r, 500));
-      return { view: state.view, panel: eval(box)('#context-panel'),
-        off, why, dot: eval(box)('#hdr-notify-dot'),
+      return { view: state.view, panel: bx('#context-panel'),
+        off, why, dot: bx('#hdr-notify-dot'),
         title: (document.getElementById('panel-title') || {}).textContent || '',
         panIcon: (document.getElementById('hdr-notify') || {}).disabled };
     }, BOX);

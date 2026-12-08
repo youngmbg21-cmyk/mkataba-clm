@@ -100,7 +100,7 @@ CONTRACTS[1].metadata = { ...(CONTRACTS[1].metadata || {}), expiryDate: day(40) 
     const cls = await page.evaluate(async () => { const c = getContract('MK-L1'); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
       return negoClauseList(c).map(k => ({ id: k.clauseId, label: clauseLabel(k), text: String(k.text || k.body || '').trim() })); });
     const k = cls.find(x => /45 days/.test(x.text));
-    await h.client('erik').raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', decisions: [], name: 'Erik', id: 'MK-L1', at: new Date().toISOString(),
+    await h.client('erik').raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', name: 'Erik', id: 'MK-L1', at: new Date().toISOString(),
       negoProposed: [{ clauseId: k.id, clauseLabel: k.label, oldText: k.text, newText: k.text.replace('45 days', '90 days'), why: 'Our terms' }] } });
     await page.evaluate(async () => { await pollPendingResponses(); });
     const setup = await until(() => (getContract('MK-L1').changes || []).length >= 1 && hbAgentsData(null).ready >= 1, null, 10000);

@@ -105,7 +105,7 @@ const DOC = ['MASTER SERVICES AGREEMENT', '',
     const cls = await page.evaluate(async () => { const c = getContract('MK-0382'); if (c._light && typeof ensureFull === 'function') await ensureFull(c);
       return negoClauseList(c).map(k => ({ id: k.clauseId, label: clauseLabel(k), text: String(k.text || k.body || '').trim() })); });
     const ask = (re, a, b) => { const k = cls.find(x => re.test(x.text)); return { clauseId: k.id, clauseLabel: k.label, oldText: k.text, newText: k.text.replace(a, b), why: 'Standard in our contracts' }; };
-    await h.client('per').raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', decisions: [], name: 'Per', id: 'MK-0382', at: new Date().toISOString(),
+    await h.client('per').raw('/api/shares/' + share.token + '/respond', { method: 'POST', body: { kind: 'hati-response', action: 'decisions', name: 'Per', id: 'MK-0382', at: new Date().toISOString(),
       negoProposed: [ask(/50%/, '50%', '100%'), ask(/30 days/, '30 days', '60 days')] } });
     await page.evaluate(async () => { await pollPendingResponses(); });
     await until(() => (getContract('MK-0382').changes || []).length >= 2, null, 10000);

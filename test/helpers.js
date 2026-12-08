@@ -694,6 +694,13 @@ async function putFixture(h, client, contract) {
   if (contract && contract.status === 'Signed') return plantContract(h, client, contract);
   return client.json('/api/contracts/' + contract.id, { method: 'PUT', body: { contract, baseVersion: 0 } });
 }
-module.exports = { wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
+/* A WAIT WRITTEN AS TEXT, ASKED AS A FUNCTION (security round 2, 8 Dec 2026; owner: "Keep safety rules").
+   HaTi's page allows no eval. Playwright turns a wait written as TEXT back into code on every poll, and a browser that
+   keeps the rule strictly (GitHub's headless shell) refuses each poll after the first — so a page that paints a beat
+   late was reported as never painted. The same words made into a function here are compiled once by Playwright, as
+   every wait written as a function already is: what is asked of the page is unchanged. A function passes through. */
+const pageFn = w => (typeof w === 'string' ? new Function('return (' + w + ')') : w);
+
+module.exports = { pageFn, wsDay, bothSidesNamed, plantContract, plantRecord, putFixture, startHati, startAiStub, startScriptedAi, startMailStub, startHatiWithMail,
   seedWorkspace, fixtureContract, FIXTURE_BODY_A1,
   FIXTURES, FOLDER_A, FOLDER_B, B_MARKERS, mentionsFolderB, nameASigner, Client, CAL_TODAY_ASIDE, ckOpenRowOf, ckConfirm, CHIP_READERS, chipEnter };

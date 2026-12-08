@@ -6,7 +6,7 @@
    Run: node test/chromium/panel-never-wider-verify.js */
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
-const { startHati, seedWorkspace, fixtureContract } = require('../helpers');
+const { startHati, seedWorkspace, fixtureContract, pageFn } = require('../helpers');
 const EXEC = process.env.CHROMIUM_BIN || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const until = async (p, fn, a, ms = 15000) => { try { await p.waitForFunction(fn, a, { timeout: ms }); return true; } catch (_) { return false; } };
 let fails = 0; const check = (n, ok, m) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${m ? ' — ' + (typeof m === 'string' ? m : JSON.stringify(m)) : ''}`); if (!ok) fails++; };
@@ -45,7 +45,7 @@ const PB = { verdicts: [
       ['Redlines with changes', "pdRedOpen('MK-610')", "!!document.querySelector('#ig-dock #nego-cards')"],
       ['Redlines with none (the playbook gap rows)', "pdRedOpen('MK-611')", "!!document.querySelector('#ig-dock .rl-ed-row')"]]) {
       await p.evaluate(f => { setView('dashboard'); (0, eval)(f); }, go);
-      const up = await until(p, r => (0, eval)(r), ready, 15000);
+      const up = await until(p, pageFn(ready), undefined, 15000);   // asked as a function: the page allows no eval on a poll
       const bad = up ? await sweep() : ['the tab did not draw'];
       check(`${W}×${HH} ${name}: nothing scrolls sideways or stands past the panel's edge`, !bad.length, bad);
     }
