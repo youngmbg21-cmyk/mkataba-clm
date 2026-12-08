@@ -2230,7 +2230,7 @@ function tplRowMoreMenu(ref){
   if(cp) push('tm-edit',item('tm-edit','edit',i18t('lib_m_edit'),i18t('lib_m_edit_sub')));
   if(cp) push('tm-blanks',maybeDead(item('tm-blanks','file',templateFields(cp).length?i18t('lib_m_blanks'):i18t('lib_m_blanks_add'),i18t('lib_m_blanks_sub'),templateFields(cp).length||null)));
   if(lib) push('tm-meta',item('tm-meta','edit',i18t('lib_m_rename'),i18t('lib_m_rename_sub')));
-  if(cp&&templateFields(cp).length) push('tm-bulk',item('tm-bulk','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
+  if(cp&&templateFields(cp).length&&cp.archived!==true) push('tm-bulk',item('tm-bulk','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(built) push('tm-bulk-b',item('tm-bulk-b','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(lib) push('tm-shelf',item('tm-shelf','import',i18t('lib_m_shelf'),i18t('lib_m_shelf_sub')));
   const sep=`<div class="tpl-m-sep"></div>`;
@@ -2394,7 +2394,7 @@ function tplOverviewData(){
     const scanned=cs.filter(c=>c&&c.playbook);
     const off=scanned.filter(c=>{ const s=devOf(c); return !!(s&&(s.dev+s.miss)>0); });
     const recent=cs.filter(c=>{ const t=raisedAt(c); return t!=null&&t>=cut; }).length;
-    return { kind:r.kind, id:r.id, i:r.i, name:r.name, draft:!!r.draft, imported:!!r.imported,
+    return { kind:r.kind, id:r.id, i:r.i, name:r.name, draft:!!r.draft, imported:!!r.imported, archived:r.archived===true,
       stream:r.stream||null, origin:r.origin, category:r.category||null,
       version:r.version||null, mono:!!r.mono, at:r.at||'', atKind:r.atKind||null,
       used:r.used==null?null:r.used,
@@ -2422,7 +2422,7 @@ function tplOverviewData(){
        list can mean what its name says: something is going wrong.
        `lib_ov_why_draft` stays in both books, inert, for the same reason
        retired sentences always do. */
-    else if((c.kind==='company'||c.kind==='cp')&&!c.draft&&c.used===0)
+    else if((c.kind==='company'||c.kind==='cp')&&!c.draft&&!c.archived&&c.used===0)
       attention.push({ id:c.id, kind:c.kind, name:c.name, rank:2, why:i18t('lib_ov_why_unused') });
   }
   attention.sort((a,b)=>a.rank-b.rank||String(a.name).localeCompare(String(b.name)));
@@ -3107,17 +3107,20 @@ function tplDraftFrom(id){
   return tplLibNewContract(id);
 }
 function tplPfVerbs(card){
-  const row = { kind:card.kind, id:card.id, i:card.i, name:card.name, draft:card.draft, imported:card.imported };
+  const row = { kind:card.kind, id:card.id, i:card.i, name:card.name, draft:card.draft, imported:card.imported, archived:card.archived === true };
   /* "Make it ours" is not pressed here (owner, 17 Nov 2026): a door to New agreement's From scratch takes its place,
      landing on this very paper there (tplnOursGo) */
   let own = []; try { own = (tplPanelActs(row).acts || []).filter(a => !['more', 'use', 'edit', 'ours'].includes(a.k)); } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfVerbs', _); own = []; }
-  const out = own.map(a => Object.assign({}, a, { kind:a.k === 'import' ? 'accent' : '' }));
+  const out = own.map(a => Object.assign({}, a, { kind:(a.k === 'import' || a.k === 'restore') ? 'accent' : '' }));
   const mayMake = tplCanManage();
+  /* ARCHIVE on the page people use (owner, 8 Dec 2026): a live drafting template offers Archive beside Draft from;
+     an archived one offers Restore (from tplPanelActs, black) and no Draft that would only refuse */
+  if (card.kind === 'cp' && mayMake && card.archived !== true) out.push({ k:'archive', label:i18t('lb_tpl_archive'), run:() => tplListArchiveSet(card.id, true) });
   if (card.kind === 'builtin' && mayMake && typeof openNewAgreement === 'function') out.push({ k:'ours', kind:'link', label:i18t('tpln5_ours_door'), run:() => tplnOursGo(card.id) });
   if (card.kind === 'company' && mayMake) out.push({ k:'builder', label:i18t('lib_pf_open_builder'), run:() => tplLibEdit(card.id) });
   const mayDraft = (typeof canEdit !== 'function') || canEdit();
   const pick = card.kind === 'company' ? 'lib' : card.kind === 'cp' ? 'mine' : card.kind === 'builtin' ? 'tid' : null;
-  if (pick && mayDraft && typeof openNewAgreement === 'function'){
+  if (pick && mayDraft && typeof openNewAgreement === 'function' && !(card.kind === 'cp' && card.archived === true)){
     const shut = card.kind === 'company' && card.draft;
     out.push({ k:'draft', kind:'accent', label:i18t('lib_pf_draft_from'), off:shut, why:shut ? i18t('lib_pf_draft_shut') : '',
       run:() => openNewAgreement({ pick:{ kind:pick, id:card.id } }) });
@@ -3261,7 +3264,7 @@ function tplnRowHtml(c, uses, lit, max){
   return `<tr class="tpln-lr${lit ? ' is-on is-sel' : ''}" tabindex="0" data-tpl-pf="${_tplEsc(tplPfKey(c))}" aria-selected="${lit ? 'true' : 'false'}" data-tpln-text="${_tplEsc(text)}" data-tpln-stream="${_tplEsc(fid)}"${shown ? '' : ' hidden'}>
     <td><div class="tpln6-nm"><i class="tpln-mk" style="background:var(--st-${tone}-bg);color:var(--st-${tone}-fg)" aria-hidden="true">${_tplEsc(String(c.name || '?').trim().charAt(0).toUpperCase())}</i>
       <span class="tpln-lt"><b class="tpln-n" title="${_tplEsc(c.name)}">${_tplEsc(c.name)}</b>${q ? `<span class="tpln-q"><small>§ 1 ·</small> “${_tplEsc(q)}”</span>` : ''}</span></div></td>
-    <td>${fid ? tplnShelfBadge(fid, tplPfStream(c) || tplnShort(fid)) : '<span class="apn-none-c">—</span>'}</td><td>${tplnKindBadge(tplnKindOf(c))}</td>
+    <td>${fid ? tplnShelfBadge(fid, tplPfStream(c) || tplnShort(fid)) : '<span class="apn-none-c">—</span>'}</td><td>${tplnKindBadge(tplnKindOf(c))}${c.archived === true ? ` <span class="tpln6-badge is-kind"><span class="tpln6-bw">${_tplEsc(i18t('lb_tpl_archived_tag'))}</span></span>` : ''}</td>
     <td><span class="tpln6-ub"><i style="--p:${p}%;--sd:var(--st-${tone}-dot)" aria-hidden="true"></i><b>${uses}</b></span></td><td class="tpln6-n">${signed}</td></tr>`;
 }
 /* THE PAPER OPEN = TODAY'S LAYOUT, THE STRIPE WAY: the paper on the left (cream, blanks lit amber, our playbook's

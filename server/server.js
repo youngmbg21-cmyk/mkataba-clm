@@ -10650,6 +10650,18 @@ app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req,
   { const no = gone.map(t => tplInUseRefusal(t.id, t.name || 'this template', req.user,
       'it can be archived, never deleted')).find(Boolean);
     if (no) return res.status(409).json(no); }
+  /* ARCHIVE · RESTORE stamped by the server, never as the page sends it, and written on the trail (owner, 8 Dec 2026) */
+  const was = new Map((Array.isArray(s.customTemplates) ? s.customTemplates : []).filter(t => t && t.id != null && t.id !== '').map(t => [String(t.id), t]));
+  const flips = [];
+  for (let i = 0; i < kept.length; i++) {
+    const t = kept[i]; if (!t || t.id == null || t.id === '' || t.theirs === true) continue;
+    const old = was.get(String(t.id)); const on = t.archived === true, wasOn = !!(old && old.archived === true);
+    const n = { ...t };
+    if (on && !wasOn) { n.archived = true; n.archivedAt = now(); n.archivedBy = (req.user && req.user.name) || ''; flips.push(['archived', n]); }
+    else if (on) { n.archivedAt = old.archivedAt; n.archivedBy = old.archivedBy; }
+    else { delete n.archived; delete n.archivedAt; delete n.archivedBy; if (wasOn) flips.push(['restored', n]); }
+    kept[i] = n;
+  }
   const moves = tplListMoves(kept, s.customTemplates);
   { const no = moves.map(m => tplStreamMoveRefusal(m.from, m.to, req.user)).find(Boolean); if (no) return res.status(403).json(no); }
   let next = { ...s, customTemplates: kept };
@@ -10657,6 +10669,7 @@ app.put('/api/settings/templates', auth, templateManager, passwordCurrent, (req,
   txn(() => {
     setSetting('appSettings', next);
     for (const t of gone) tplDeleteLog(req.user, t.theirs === true ? 'theirs' : 'list', t);
+    for (const [k, t] of flips) tplDeleteLog(req.user, k, t);
   });
   res.json({ ok: true });
 });
@@ -21348,7 +21361,7 @@ function trailRows(ask) {
     if (prSeen.has(r.pkey)) out.push({ at: r.at, who: String(r.by_name || ''), what: 'Party details', detail: `${r.name}: ${r.what}`, c: null });
   /* a template deleted, from either list (owner, 8 Dec 2026), behind its stream's wall */
   for (const r of db.prepare('SELECT * FROM template_deletes WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
-    if (kpOk(r.folder)) out.push({ at: r.at, who: String(r.by_name || ''), what: 'Template deleted', detail: `“${r.name}” · ${TPL_DELETE_KINDS[r.kind] || r.kind}${r.folder ? ' · ' + (ask.names[r.folder] || r.folder) : ''}`, c: null });
+    if (kpOk(r.folder)) out.push({ at: r.at, who: String(r.by_name || ''), what: TPL_TRAIL_ACTS[r.kind] || 'Template deleted', detail: `“${r.name}” · ${TPL_DELETE_KINDS[r.kind] || 'a drafting template'}${r.folder ? ' · ' + (ask.names[r.folder] || r.folder) : ''}`, c: null });
   /* a hand-over of the record is the company's act, whatever streams were asked */
   for (const r of db.prepare('SELECT * FROM trail_exports WHERE at >= ? AND at <= ? ORDER BY id').all(lo, hi))
     out.push({ at: r.at, who: String(r.user_name || ''), what: 'Exported the trail', detail: `${r.d_from} to ${r.d_to} · ${String(r.fmt || '').toUpperCase()} · ${r.acts} acts`, c: null });
@@ -36310,6 +36323,8 @@ function tplInUseRefusal(id, name, u, then) {
 db.exec(`CREATE TABLE IF NOT EXISTS template_deletes (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
   by_id TEXT, by_name TEXT, kind TEXT NOT NULL, template_id TEXT, name TEXT, folder TEXT)`);
 const TPL_DELETE_KINDS = { library: 'a company standard', list: 'a drafting template', theirs: 'the other side\'s paper' };
+/* the same table carries a drafting template archived or restored (kind 'archived' · 'restored'), said as its own act */
+const TPL_TRAIL_ACTS = { archived: 'Template archived', restored: 'Template restored' };
 const tplDeleteLog = (u, kind, t) => db.prepare('INSERT INTO template_deletes (at, by_id, by_name, kind, template_id, name, folder) VALUES (?,?,?,?,?,?,?)')
   .run(now(), (u && u.id) || null, (u && u.name) || '', kind, String((t && t.id) || ''), String((t && t.name) || '').slice(0, 200), (t && t.folder) || null);
 

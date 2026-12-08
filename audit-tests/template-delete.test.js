@@ -357,6 +357,10 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     assert.equal((await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: arch } })).status, 200);
     const kept = storedList().find(t => t.id === TID);
     assert.equal(kept.archived, true);
+    // stamped by the server, never as the page sent it
+    assert.notEqual(kept.archivedAt, '2026-12-08T10:00:00.000Z', 'the day is the server\'s');
+    assert.notEqual(kept.archivedBy, 'Amina Otieno', 'the name is the caller\'s, not the body\'s');
+    assert.ok(kept.archivedBy && kept.archivedAt);
     assert.equal(kept.body, TPL.body, 'its wording kept');
     assert.equal(kept.versions.length, 1, 'its versions kept');
     // a new contract from it is refused on the server
@@ -377,6 +381,10 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     // restore: as it was
     assert.equal((await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: list } })).status, 200);
     assert.equal(storedList().find(t => t.id === TID).archived, undefined);
+    // both acts are on the trail, said as themselves
+    const tr = (await trailOf(W.admin)).split('\n');
+    assert.ok(tr.some(r => /Template archived/.test(r) && /Audit Master Services/.test(r)), 'archive on the trail');
+    assert.ok(tr.some(r => /Template restored/.test(r) && /Audit Master Services/.test(r)), 'restore on the trail');
     const yes = await W.admin.raw('/api/contracts/MK-T7', { method: 'PUT', body: { contract: fresh, baseVersion: 0 } });
     assert.equal(yes.status, 200, 'drafting from it works again');
     assert.equal((await W.admin.raw('/api/contracts/MK-T7', { method: 'DELETE' })).status, 200);
@@ -391,6 +399,16 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     const set = fnOf(lib, 'tplListArchiveSet');
     assert.match(set, /const done=await saveCustomTemplates\(list\);\s*if\(done===false\) return false;\s*toast\(i18t\(on\?'lb_tpl_archived_done':'lb_tpl_restored_done'/);
     assert.match(fnOf(lib, 'createFromCustomTemplate'), /if\(t\.archived===true\)\{ toast\(i18t\('lb_tpl_archived_no_draft'/);
+    // the NEW-LOOK page (the one people use): its verbs carry archived; Archive beside Draft from; archived = Restore (black), no Draft
+    const verbs = fnOf(lib, 'tplPfVerbs');
+    assert.ok(verbs.includes("archived:card.archived === true };"), 'the verbs read archived');
+    assert.ok(verbs.includes("if (card.kind === 'cp' && mayMake && card.archived !== true) out.push({ k:'archive',"), 'Archive on the page');
+    assert.ok(verbs.includes("(a.k === 'import' || a.k === 'restore') ? 'accent'"), 'Restore is the black button');
+    assert.ok(verbs.includes("&& !(card.kind === 'cp' && card.archived === true)){"), 'no Draft from on an archived one');
+    assert.ok(fnOf(lib, 'tplOverviewData').includes('archived:r.archived===true,'), 'the cards carry archived');
+    assert.ok(fnOf(lib, 'tplOverviewData').includes('&&!c.archived&&c.used===0'), 'an archived one is not flagged unused');
+    assert.ok(fnOf(lib, 'tplnRowHtml').includes("c.archived === true ? ` <span class=\"tpln6-badge is-kind\">"), 'Archived badge on the row');
+    assert.ok(fnOf(lib, 'tplRowMoreMenu').includes("if(cp&&templateFields(cp).length&&cp.archived!==true) push('tm-bulk',"), 'no Create several from an archived one');
     // no Draft / Use button that only refuses: the row, the panel and the preview draw none for an archived one; the panel offers Restore
     assert.ok(fnOf(lib, 'tplPageRowHtml').includes("canManage&&!r.archived?`<button data-tpl-use="), 'row: no Use on an archived template');
     const acts = fnOf(lib, 'tplPanelActs');
