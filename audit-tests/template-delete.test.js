@@ -71,7 +71,7 @@ function sealIt(c, text) {
 }
 /* the server's own seal check (srvSealRecordOk) is sent to a reader without money rights as _sealRecordOk */
 const sealOk = async (W, id) => (await W.novalues.json('/api/contracts/' + id))._sealRecordOk;
-const clean = c => { const x = { ...c }; delete x._v; delete x._sealRecordOk; delete x._valuesHidden; return x; };
+const clean = c => { const x = { ...c }; delete x._v; delete x._sealRecordOk; delete x._valuesHidden; delete x._tpl; return x; };
 
 /* ---- everything a person does with a contract, asked of each one ---- */
 async function contractStillWorks(W, id, was, name) {
@@ -209,7 +209,7 @@ describe('LIBRARY — DELETE /api/templates/:id (company standards)', () => {
         const p = await W.admin.raw('/api/contracts/' + ids.filled, { method: 'PUT', body: { contract: f, baseVersion: v } });
         assert.equal(p.status, 200, JSON.stringify(p.json)); }
       // signed and sealed
-      { const f = await W.admin.json('/api/contracts/' + ids.signed); delete f._v;
+      { const f = await W.admin.json('/api/contracts/' + ids.signed); delete f._v; delete f._tpl;
         await H.plantContract(h, null, sealIt(f, 'Article 1. Invoices are payable within thirty (30) days.')); }
       for (const k of Object.keys(ids)) was[k] = clean(await W.admin.json('/api/contracts/' + ids[k]));
       assert.equal(was.signed.status, 'Signed');
@@ -237,6 +237,25 @@ describe('LIBRARY — DELETE /api/templates/:id (company standards)', () => {
       // an archived template spawns nothing new — said, not silent
       const no = await W.admin.raw(`/api/templates/${t.id}/contracts`, { method: 'POST', body: {} });
       assert.equal(no.status, 409);
+    });
+
+    test('MADE FROM (owner, 8 Dec 2026) — a company standard\'s contract is told where it came from, and that the standard is now archived', async () => {
+      const g = await W.admin.json('/api/contracts/' + ids.draft);
+      assert.deepEqual(g._tpl, { kind: 'library', state: 'archived', now: 1 });
+      assert.equal(g.templateForm.templateName, 'Audit Used Supply', 'the name the Dossier shows is the contract\'s own');
+      assert.equal(g.templateForm.versionNumber, 1);
+      assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { status: 'restore' } })).status, 200);
+      assert.deepEqual((await W.admin.json('/api/contracts/' + ids.draft))._tpl, { kind: 'library', state: 'live', now: 1 });
+      // filed in a private stream the reader is not named in: told only that it is not one they can open — no version
+      const pat = (await W.admin.json('/api/users', { method: 'POST', body: { name: 'Pat Named', email: 'pat@example.co.ke', role: 'legal', password: 'temporary-pass-1' } })).user;
+      assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { folder: H.FOLDER_B } })).status, 200);
+      assert.equal((await W.admin.raw('/api/private-streams/' + H.FOLDER_B, { method: 'PUT', body: { on: true, ids: [pat.id] } })).status, 200);
+      assert.deepEqual((await W.admin.json('/api/contracts/' + ids.draft))._tpl, { kind: 'library', state: 'hidden' });
+      assert.equal((await W.admin.raw('/api/private-streams/' + H.FOLDER_B, { method: 'PUT', body: { on: false } })).status, 200);
+      assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { folder: H.FOLDER_A } })).status, 200);
+      assert.deepEqual((await W.admin.json('/api/contracts/' + ids.draft))._tpl, { kind: 'library', state: 'live', now: 1 });
+      assert.ok(read('server/server.js').includes("if (!tplVisibleTo(t, u)) return { kind: 'library', state: 'hidden' };"), 'a draft a non-manager may not open is hidden too');
+      assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'PATCH', body: { status: 'archived' } })).status, 200);
     });
 
     test('the guard counts contracts by the template_id column; deleting the drafts still leaves the signed one guarding it', async () => {
@@ -473,6 +492,71 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     void other;
   });
 
+  test('MADE FROM (owner, 8 Dec 2026) — the server tells each reader where a contract came from: live, archived, not one they can open, or deleted; never stored', async () => {
+    const otto = h.client('otto2');
+    await W.admin.json('/api/users', { method: 'POST', body: { name: 'Otto Two', email: 'otto2@example.co.ke', role: 'admin', password: 'temporary-pass-1' } });
+    await otto.json('/api/login', { method: 'POST', body: { email: 'otto2@example.co.ke', password: 'temporary-pass-1' } });
+    await otto.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'their-own-pass-9' } });
+    // live, and still live for an admin outside the private stream (the template itself is in an open one)
+    assert.deepEqual((await W.admin.json('/api/contracts/' + ids.draft))._tpl, { kind: 'list', state: 'live', now: 2 });
+    assert.deepEqual((await otto.json('/api/contracts/' + ids.draft))._tpl, { kind: 'list', state: 'live', now: 2 });
+    // a template filed in the PRIVATE stream, a contract from it in an open one: the named admin sees it live, Otto is told
+    // only that it is not one he can open — never "deleted", and never its version
+    const PRIV2 = { id: 'ct_audit_priv2', name: 'Audit Private Order', folder: H.FOLDER_B, format: 'text', body: 'Private order.', version: 3 };
+    assert.equal((await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [TPL, PRIV2] } })).status, 200);
+    await H.plantContract(h, null, { ...fromTemplate('MK-T10', 'Open Client Ltd', BODY, {}), templateId: PRIV2.id, templateRef: PRIV2.id, templateName: PRIV2.name, templateVersion: 2 });
+    assert.deepEqual((await W.admin.json('/api/contracts/MK-T10'))._tpl, { kind: 'list', state: 'live', now: 3 });
+    assert.deepEqual((await otto.json('/api/contracts/MK-T10'))._tpl, { kind: 'list', state: 'hidden' });
+    // archived
+    const arch = storedList().map(x => (x.id === PRIV2.id ? { ...x, archived: true } : x));
+    assert.equal((await W.admin.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: arch } })).status, 200);
+    assert.deepEqual((await W.admin.json('/api/contracts/MK-T10'))._tpl, { kind: 'list', state: 'archived', now: 3 });
+    // deleted (a contract whose template is gone: an older one, from before deleting a used template was refused)
+    await H.plantContract(h, null, { ...fromTemplate('MK-T11', 'Gone Client Ltd', BODY, {}), templateId: 'ct_long_gone', templateRef: 'ct_long_gone', templateName: 'Long Gone Letter' });
+    assert.deepEqual((await W.admin.json('/api/contracts/MK-T11'))._tpl, { kind: 'list', state: 'deleted' });
+    // a contract from no template is told nothing
+    assert.equal((await W.admin.json('/api/contracts/MK-A2'))._tpl, undefined);
+    // transport, never the record: a save that sends it back does not store it
+    const f = await W.admin.json('/api/contracts/MK-T11'); const v = f._v; delete f._v; f._tpl = { kind: 'list', state: 'live' };
+    assert.equal((await W.admin.raw('/api/contracts/MK-T11', { method: 'PUT', body: { contract: f, baseVersion: v } })).status, 200);
+    { const d = dbOf(h); try { assert.equal(JSON.parse(d.prepare('SELECT json FROM contracts WHERE id=?').get('MK-T11').json)._tpl, undefined); } finally { d.close(); } }
+  });
+
+  test('MADE FROM on the page — the Dossier\'s facts read the ONE reading (templateOriginOf), both lists, "deleted" only when the server says so', () => {
+    const lib = read('js/views/library.js');
+    const src = fnOf(lib, 'templateOriginOf');
+    const run = (c, list) => { const ctx = { customTemplates: () => list, templateVersionNo: t => Number((t && t.version) || 1), globalThis: {} };
+      vm.createContext(ctx); vm.runInContext(src, ctx); return JSON.parse(JSON.stringify(ctx.templateOriginOf(c))); };
+    const base = { templateId: 'ct_x', templateRef: 'ct_x', templateName: 'X Letter', templateVersion: 2 };
+    assert.deepEqual(run(base, [{ id: 'ct_x', name: 'X Letter', version: 4 }]), { kind: 'list', name: 'X Letter', v: 2, state: 'live', now: 4 });
+    assert.deepEqual(run(base, [{ id: 'ct_x', name: 'X Letter', archived: true }]), { kind: 'list', name: 'X Letter', v: 2, state: 'archived', now: 1 });
+    // not on the reader's list: what the server said, and nothing guessed when it said nothing
+    assert.equal(run(base, []).state, null, 'not known is not "deleted"');
+    assert.deepEqual(run({ ...base, _tpl: { kind: 'list', state: 'hidden' } }, []), { kind: 'list', name: 'X Letter', v: 2, state: 'hidden', now: null });
+    assert.equal(run({ ...base, _tpl: { kind: 'list', state: 'deleted' } }, []).state, 'deleted');
+    // a company standard's contract: its own name and version, the server's state
+    assert.deepEqual(run({ libraryTemplateId: 'tpl_x', templateForm: { templateName: 'Supply Std', versionNumber: 1 }, _tpl: { kind: 'library', state: 'live', now: 2 } }, []),
+      { kind: 'library', name: 'Supply Std', v: 1, state: 'live', now: 2 });
+    assert.equal(run({ id: 'MK-Z' }, []), null, 'made from no template: nothing');
+    // the Dossier's row, and the old card, both read it; hidden is never worded as deleted
+    const pd = read('js/paperdesk.js');
+    const facts = fnOf(pd, 'pd2Facts');
+    assert.ok(facts.includes("o = (typeof window.templateOriginOf === 'function') ? window.templateOriginOf(c) : null;"));
+    assert.ok(facts.includes("out.push({ k: 'tpl', l: _pdT('pd2_f_tpl'),"));
+    assert.ok(facts.includes("o.state === 'hidden' ? tone(_pdT('pd2_tpl_hidden'))"));
+    assert.ok(facts.includes("(o.state === 'live' && o.v && o.now > o.v) ? tone(_pdT('pd2_tpl_revised', { n: o.now }))"));
+    const card = fnOf(read('js/views/contract.js'), 'templateProvenanceHtml');
+    assert.ok(card.includes("window.templateOriginOf(c)") && card.includes("o.state==='deleted' ?") && !card.includes('customTemplates()'));
+    assert.match(lib, /PAPER_TABS,customTemplatesLive,templateOriginOf,/);
+    const i18 = read('js/i18n.js');
+    for (const k of ['pd2_f_tpl', 'pd2_tpl_revised', 'pd2_tpl_archived', 'pd2_tpl_hidden', 'pd2_tpl_deleted', 'ct_template_hidden', 'ct_template_archived'])
+      assert.equal((i18.match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k + ' in both books');
+    // the server's half: one reading, sent on GET, dropped on PUT
+    const srv = read('server/server.js');
+    assert.ok(srv.includes("{ const o = srvTplOriginOf(c, req.user); if (o) out._tpl = o; }"));
+    assert.ok(srv.includes("delete c._tpl;   // where it came from"));
+  });
+
   test('Q2 — every contract still opens, exports, shares and is found, unchanged; the signed one\'s seal still verifies', async () => {
     for (const k of Object.keys(ids)) was[k] = await contractStillWorks(W, ids[k], was[k], was[k].name);
     assert.equal(await sealOk(W, ids.signed), true);
@@ -484,22 +568,26 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
   });
 
   test('Q2 — the page\'s readers of a contract\'s template, run with the template gone', () => {
-    /* "Created from <template>" note: names the template from the contract's own copy of its name and says it was deleted */
+    /* "Created from <template>" note (the old card): names the template from the contract's own copy of its name, through
+       the ONE reading (templateOriginOf); "deleted" only when the server says so (owner, 8 Dec 2026: "fix both") */
     const src = fnOf(read('js/views/contract.js'), 'templateProvenanceHtml');
     const i18 = read('js/i18n.js');
     const word = k => { const m = i18.match(new RegExp('\\b' + k + ":\\s*'((?:[^'\\\\]|\\\\.)*)'")); assert.ok(m, k); return m[1].replace(/\\'/g, "'"); };
-    const ctx = { window: { customTemplates: true }, customTemplates: () => [], templateVersionNo: t => Number((t && t.version) || 1),
+    const ctx = { window: {}, customTemplates: () => [], templateVersionNo: t => Number((t && t.version) || 1), globalThis: {},
       i18t: k => word(k), icon: () => '' };
-    vm.createContext(ctx); vm.runInContext(src, ctx);
-    const html = ctx.templateProvenanceHtml(was.filled);
-    assert.match(html, /Created from <b>Audit Master Services v2<\/b>/);
-    assert.match(html, /The template itself has since been deleted\./);
-    /* FINDING: the card reads "deleted" off the reader's OWN list, so a template that still exists but sits in a private
-       stream this reader is not named in (the server leaves it out of their list, tplListFor) reads exactly the same */
-    ctx.customTemplates = () => [];   /* what a reader outside that private stream is sent */
-    assert.equal(ctx.templateProvenanceHtml(was.filled), html, 'hidden and deleted look alike');
-    /* FINDING: a contract drafted from a LIBRARY template (libraryTemplateId) gets no "Created from" card at all */
-    assert.equal(ctx.templateProvenanceHtml({ id: 'MK-X', libraryTemplateId: 'tpl_x', templateForm: { templateId: 'tpl_x', templateName: 'X' } }), '');
+    vm.createContext(ctx); vm.runInContext(fnOf(read('js/views/library.js'), 'templateOriginOf'), ctx); vm.runInContext(src, ctx);
+    ctx.window.templateOriginOf = ctx.templateOriginOf;
+    const say = c => ctx.templateProvenanceHtml(c);
+    assert.match(say({ ...was.filled, _tpl: { kind: 'list', state: 'deleted' } }), /Created from <b>Audit Master Services v2<\/b>.*The template itself has since been deleted\./s);
+    /* FIXED: a template only hidden from this reader is no longer called deleted */
+    const hid = say({ ...was.filled, _tpl: { kind: 'list', state: 'hidden' } });
+    assert.match(hid, /The template is not one you can open\./);
+    assert.doesNotMatch(hid, /deleted/);
+    /* not known (no answer from the server): nothing claimed */
+    assert.doesNotMatch(say(was.filled), /deleted|not one you can open/);
+    /* FIXED: a contract drafted from a LIBRARY template now has its card */
+    assert.match(say({ id: 'MK-X', libraryTemplateId: 'tpl_x', templateForm: { templateId: 'tpl_x', templateName: 'X', versionNumber: 1 }, _tpl: { kind: 'library', state: 'live', now: 3 } }),
+      /Created from <b>X v1<\/b>\. That template has since been revised — it is now <b>v3<\/b>/);
     /* the negotiation's reading of where a contract came from: still "custom-template" */
     const np = fnOf(read('js/negotiation.js'), 'negoIntakePath');
     const c2 = { window: { customTemplates: true, isUpload: () => false }, customTemplates: () => [] };
@@ -518,7 +606,8 @@ test('the map of every reference from a contract to its template (counts pinned,
   const js = ['js', 'js/views'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => d + '/' + f));
   const count = (re, files) => files.reduce((n, f) => n + (read(f).match(re) || []).length, 0);
   // the server: the template_id / template_version_id columns, written once from libraryTemplateId, read by the delete guard
-  assert.equal((srv.match(/libraryTemplateId/g) || []).length, 8, 'server: libraryTemplateId');
+  /* 9: + srvTplOriginOf, the one reading of where a contract came from (owner, 8 Dec 2026) */
+  assert.equal((srv.match(/libraryTemplateId/g) || []).length, 9, 'server: libraryTemplateId');
   assert.match(srv, /template_id=COALESCE\(contracts\.template_id, excluded\.template_id\)/, 'set once, never overwritten');
   assert.match(srv, /const tplUsage = tid => db\.prepare\("SELECT COUNT\(\*\) n FROM contracts WHERE template_id=\?"\)/);
   /* both delete routes ask the one question (tplInUseRefusal), which reads the column AND the record's own names */
@@ -527,7 +616,8 @@ test('the map of every reference from a contract to its template (counts pinned,
   assert.match(srv, /const TPL_NAMED_BY = "template_id=\? OR json_extract\(json,'\$\.libraryTemplateId'\)=\? OR json_extract\(json,'\$\.templateId'\)=\? OR json_extract\(json,'\$\.templateRef'\)=\?";/);
   // the browser: who reads c.templateId / templateRef / libraryTemplateId
   assert.equal(count(/c\.templateId|c\.templateRef/g, js), 8, 'browser: c.templateId / c.templateRef');
-  assert.equal(count(/libraryTemplateId/g, js), 3, 'browser: libraryTemplateId');
+  /* 5: + templateOriginOf (its note and its read), the one reading the Dossier's Made from row and the old card use */
+  assert.equal(count(/libraryTemplateId/g, js), 5, 'browser: libraryTemplateId');
   assert.equal(count(/oneOff\.templateId/g, js), 2, 'browser: the one-off "Save as a template" button');
   /* a library contract carries its own copy of the template's blocks, fields and answers (templateForm), so its paper and
      its link are drawn without the template */
