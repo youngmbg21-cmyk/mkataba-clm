@@ -932,6 +932,16 @@ describe('D1/D2/D8 — the history\'s protections', () => {
         }
       } finally { d.close(); }
       assert.match(SRC, /historyCheckNow\(historyIntegrity && !historyIntegrity\.seals \? historyIntegrity : null\)/, 'the check after the start reuses the start\'s');
+      /* second fresh review: every write asked "has state tracking started?" with a walk of the chain (no index on kind),
+         because the answer was only remembered outside a transaction and a write is always inside one. The start, once
+         its marker is committed, remembers it: a write never asks again */
+      const ststart = SRC.match(/hcSt\('ststart', "([^"]+)"\)/)[1];
+      const d2 = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
+      try { assert.match(d2.prepare('EXPLAIN QUERY PLAN ' + ststart).all().map(r => r.detail).join(' | '), /SCAN/, 'the marker question is a walk of the chain'); } finally { d2.close(); }
+      const start = SRC.slice(SRC.indexOf("if (first) hcAppend('state-start'"));
+      const close = start.indexOf('\n  });\n');
+      assert.ok(close > 0);
+      assert.match(start.slice(close, close + 400), /^\n  \}\);\n\s*(?:\/\*[\s\S]*?\*\/\s*)?_hcStateOn = true;/, 'remembered once the start has committed the marker');
     } finally { await h.stop(); }
   });
   test('a fresh start raises no alarm and its history is clean', async () => {

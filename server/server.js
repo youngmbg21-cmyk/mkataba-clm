@@ -670,7 +670,6 @@ function hcStateOf(id, row) {
   return integSha(JSON.stringify([String(id), body, HC_STATE_COLS.map(c => row[c] == null ? null : row[c])]));
 }
 const hcStateLast = id => { const r = hcSt('stlast', "SELECT content_hash FROM history_chain WHERE ref=? AND kind='state' ORDER BY seq DESC LIMIT 1").get(String(id)); return r ? r.content_hash : 'GONE'; };
-const hcStateNow = id => hcStateOf(id, hcSt('strow', `SELECT json, ${HC_STATE_COLS.join(', ')} FROM contracts WHERE id=?`).get(String(id)));
 /* once the marker is in the chain it is there for good (add-only): remembered, so a write does not look for it again */
 let _hcStateOn = false;
 function hcStateOn() {
@@ -695,7 +694,10 @@ function hcStateAfterWrite(foreign) {
       integrityEvent('record-changed-outside-hati', { contractId: id, found: 'at a write' });
       console.error(`[HaTi] CONTRACT CHANGED OUTSIDE HaTi: ${id}'s stored record was not as HaTi left it (no history line says why). Admins are shown this.`);
     }
-    const now = hcStateNow(id);
+    /* a write that left the row as it found it (a presence beat strips to the same record) reads nothing again */
+    const cur = hcSt('strow', `SELECT json, ${HC_STATE_COLS.join(', ')} FROM contracts WHERE id=?`).get(String(id));
+    const same = r.had && cur && cur.json === r.json && HC_STATE_COLS.every(k => cur[k] === r[k]);
+    const now = same ? before : hcStateOf(id, cur);
     if (now !== last) hcAppend('state', 0, now, id);
   }
 }
@@ -930,6 +932,9 @@ let historyIntegrity = null;
       hcAppend('state', 0, 'GONE', x.ref);
     }
   });
+  /* the marker is committed now: remembered, so no write asks for it again (second fresh review: a write is always inside
+     a transaction, where hcStateOn would not remember it, so every save walked the chain for it) */
+  _hcStateOn = true;
 }
 /* NOTHING IN HaTi REMOVES A PROTECTION WHILE IT RUNS (D1/D8): from here on, a statement that would drop or change a
    trigger, drop or alter a protected table, or switch the database's own safety rules off is refused — whichever route,
