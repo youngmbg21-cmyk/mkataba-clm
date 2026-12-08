@@ -15,7 +15,10 @@
 
 /* ============================================================ CUSTOM TEMPLATES */
 function customTemplates(){ return (state.settings&&state.settings.customTemplates)||[]; }
-function saveCustomTemplates(list){
+/* the ones a new contract may be drafted from: an ARCHIVED template stays on the Templates page and leaves every picker
+   (owner, 8 Dec 2026: "Add archive"; the server refuses a new contract from one too) */
+function customTemplatesLive(){ return customTemplates().filter(t=>t&&t.archived!==true); }
+function saveCustomTemplates(list, opts){
   state.settings=state.settings||{};
   const prev=state.settings.customTemplates;
   state.settings.customTemplates=list;
@@ -30,7 +33,8 @@ function saveCustomTemplates(list){
       .then(()=>true)
       .catch(e=>{
         if(state.settings.customTemplates===list) state.settings.customTemplates=prev;
-        toast('Template save failed: '+e.message,'err');
+        /* a delete the server refuses (a contract this page cannot see came from it) is said as itself, a warning */
+        if(opts && opts.deleting) toast(e.message,'warn'); else toast('Template save failed: '+e.message,'err');
         if(state.view==='templates' && typeof renderTemplatesPage==='function') renderTemplatesPage();
         return false;
       });
@@ -59,6 +63,7 @@ function createFromCustomTemplate(tid, prefill, ho){
   if(!canEdit()){ if(typeof draftWallToast==='function') draftWallToast(); else toast(i18t('lib_viewers_no_create'),'err'); return; }
   const t=customTemplates().find(x=>x.id===tid);
   if(!t){ toast(i18t('lib_template_not_found'),'err'); return; }
+  if(t.archived===true){ toast(i18t('lb_tpl_archived_no_draft',{ name:t.name }),'warn'); return; }
   // A template with blanks goes through the same guided fill as the built-ins,
   // so the contract arrives with structured data rather than raw text.
   const fs=templateFields(t);
@@ -1030,6 +1035,9 @@ function openTemplateEditor(tid){
      stands, and a refusal brings its own step back into view. The paper keeps its room: a template's wording is not
      read at the sheet's 480. */
   const E=_tplEsc, vNow=templateVersionNo(rec), vNext=vNow+1;
+  /* Delete grey with the reason: a template contracts came from (owner, 8 Dec 2026), or our paper without the new-paper grant */
+  const teDelWhy=usage.count ? i18tn('lb_tpl_in_use',usage.count,{ name:rec.name })
+    : (rec.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked()) ? newPaperBlockLine() : '';
   /* out of a private stream only by an admin (owner, 30 Nov 2026): grey, with the reason under it */
   const teShut=(typeof tplStreamMoveShut==='function')?tplStreamMoveShut(rec.folder):'';
   const TE_STEPS=[i18t('te_step_name'), i18t('lib_document'), i18t('lib_blanks')];
@@ -1068,7 +1076,7 @@ function openTemplateEditor(tid){
     <p id="te-status" class="lgp-small" role="status"></p>
     </div>
     <div class="lgp-ft"><button type="button" class="ui-btn lgp-back" id="te-back" hidden>‹ ${E(i18t('lgp_back'))}</button>
-      <button type="button" id="te-delete" class="lgp-left is-danger"${(rec.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked())?` disabled aria-disabled="true" title="${E(newPaperBlockLine())}" style="opacity:.5;cursor:not-allowed"`:''}>${i18t('lib_delete_template')}</button><span class="lgp-sp"></span>
+      <button type="button" id="te-delete" class="lgp-left is-danger"${teDelWhy?` disabled aria-disabled="true" title="${E(teDelWhy)}" style="opacity:.5;cursor:not-allowed"`:''}>${i18t('lib_delete_template')}</button><span class="lgp-sp"></span>
       <button type="button" id="te-next" class="ui-btn ui-btn-primary lgp-go">${E(i18t('lgp_next_step'))}</button>
       <button type="button" id="te-save" class="ui-btn ui-btn-primary lgp-go" style="white-space:nowrap" hidden>${icon('check2','w-3.5 h-3.5')} Save as v${vNext}</button>
       <button type="button" data-dlg-cancel id="te-cancel" class="ui-btn">${i18t('act_cancel')}</button>
@@ -1361,6 +1369,25 @@ function openTemplateVersions(tid){
   }));
 }
 
+/* ---------- archive and restore (owner, 8 Dec 2026: "Add archive") ----------
+   A drafting template is hidden from every picker and kept whole — its wording, blanks and versions — until Restore. Said
+   only once the server took it. */
+async function tplListArchiveSet(tid, on){
+  if(!tplCanManage()){ toast(i18t('lb_viewers_no_edit'),'err'); return false; }
+  const t=customTemplates().find(x=>x.id===tid); if(!t) return false;
+  const u=currentUser();
+  const list=customTemplates().map(x=>{
+    if(x.id!==tid) return x;
+    const n={ ...x };
+    if(on){ n.archived=true; n.archivedAt=nowISO(); n.archivedBy=(u&&u.name)||''; } else { delete n.archived; delete n.archivedAt; delete n.archivedBy; }
+    return n;
+  });
+  const done=await saveCustomTemplates(list);
+  if(done===false) return false;
+  toast(i18t(on?'lb_tpl_archived_done':'lb_tpl_restored_done',{ name:t.name }),'ok');
+  if(state.view==='templates' && typeof renderTemplatesPage==='function') renderTemplatesPage();
+  return true;
+}
 /* ---------- deletion, with the count in front of the decision ---------- */
 async function deleteTemplateGuarded(tid){
   if(!tplCanManage()){ toast(i18t('lb_viewers_no_delete'),'err'); return; }
@@ -1370,14 +1397,17 @@ async function deleteTemplateGuarded(tid){
   if(t.theirs!==true && typeof newPaperBlock==='function' && newPaperBlock()) return;
   const u=templateUsage(tid);
   const vn=templateVersionNo(t);
-  const msg = u.count
-    ? `This template has been used to create ${u.complete?'':'at least '}${u.count} contract${u.count===1?'':'s'}.\n\n`+
-      `Those contracts keep their wording and are not affected — a contract copies its text at creation. But the template itself, and all ${vn} version${vn===1?'':'s'} of its history, are gone for good, and you will not be able to generate another draft from it.`
-    : `No contract has been created from this template${u.complete?'':' among those loaded here'}. All ${vn} version${vn===1?'':'s'} of its history are deleted with it.`;
+  /* A TEMPLATE CONTRACTS CAME FROM IS NOT DELETED (owner, 8 Dec 2026: "yes" to "make the list refuse too"): said before
+     anything is asked, as the server refuses it (409) — the server is the wall, counting every contract, not only those
+     loaded here */
+  if(u.count){ toast(i18tn('lb_tpl_in_use',u.count,{ name:t.name }),'warn'); return; }
+  const msg = `No contract has been created from this template${u.complete?'':' among those loaded here'}. All ${vn} version${vn===1?'':'s'} of its history are deleted with it.`;
   if(!await confirmDialog({ title:`Delete template “${t.name}”?`, message:msg,
     confirmLabel:'Delete template', danger:true })) return;
-  saveCustomTemplates(customTemplates().filter(x=>x.id!==tid));
-  toast(`Template “${t.name}” deleted`);
+  /* said only once the server took it (a bare toast printed nothing; audit-tests/template-delete.test.js found it) */
+  const done=await saveCustomTemplates(customTemplates().filter(x=>x.id!==tid),{ deleting:true });
+  if(done===false) return;
+  toast(i18t('lb_tpl_deleted',{ name:t.name }),'ok');
   renderTemplatesPage(); updateSidebarCounts();
 }
 
@@ -1591,7 +1621,7 @@ function openTemplatePreview(tpl){
       <div class="scroll-thin doc-surface" style="border:1px solid var(--color-divider);border-radius:0;background:var(--color-bg);padding:14px var(--s-4);max-height:55vh;overflow-y:auto">${_tplPreviewHtml(tpl)}</div>
       <div style="display:flex;justify-content:flex-end;gap:var(--s-2);margin-top:14px">
         ${canEdit()?`<button id="tp-blanks" class="ui-btn"${tpl.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked()?` disabled aria-disabled="true" title="${_tplEsc(newPaperBlockLine())}"`:''}>${templateFields(tpl).length?'Edit blanks':'Add blanks'}</button>`:''}
-        ${canEdit()?`<button id="tp-use" class="ui-btn ui-btn-primary">${i18t('lib_use_template')}</button>`:''}
+        ${canEdit()&&tpl.archived!==true?`<button id="tp-use" class="ui-btn ui-btn-primary">${i18t('lib_use_template')}</button>`:''}
         <button id="tp-close" class="ui-btn">${i18t('act_close')}</button>
       </div>
     </div>`, {maxWidth:'820px'});
@@ -1668,8 +1698,8 @@ function tplPageRows(){
       used:Number(t.contractsCreated)||0, at:t.lastUsedAt||'', atKind:'used' });
   }
   for(const t of customTemplates()){
-    rows.push({ kind:'cp', id:t.id, name:t.name,
-      sub:`${FOLDERS[t.folder]?.name||'—'} · ${_tplSourceLabel(t)}${isRich(templateFormat(t))?' · formatted':''}`,
+    rows.push({ kind:'cp', id:t.id, name:t.name, archived:t.archived===true,
+      sub:`${FOLDERS[t.folder]?.name||'—'} · ${_tplSourceLabel(t)}${isRich(templateFormat(t))?' · formatted':''}${t.archived===true?' · '+i18t('lb_tpl_archived_tag'):''}`,
       stream:t.folder, origin:'Counterparty paper', version:'v'+templateVersionNo(t),
       category:tplShortStream(FOLDERS[t.folder]?.name)||null,
       used:templateUsage(t.id).count, at:t.at||'', atKind:'added' });
@@ -1781,7 +1811,7 @@ function tplPageRowHtml(r){
   if(r.kind==='company') acts=r.draft
     ?`<button data-tpllib-edit="${_tplEsc(r.id)}" ${P}>${i18t('lib_continue_editing')}</button>${dots}`
     :`${canManage?`<button data-tpllib-use="${_tplEsc(r.id)}" ${P}>${i18t('lib_use')}</button>`:''}${canManage?`<button data-tpllib-edit="${_tplEsc(r.id)}" ${B}>${i18t('act_edit')}</button>`:''}${dots}`;
-  else if(r.kind==='cp') acts=`${canManage?`<button data-tpl-use="${_tplEsc(r.id)}" ${P}>${i18t('lib_use')}</button>`:''}<button data-tpl-prev="${_tplEsc(r.id)}" ${B}>${i18t('act_open')}</button>${canManage?dots:''}`;
+  else if(r.kind==='cp') acts=`${canManage&&!r.archived?`<button data-tpl-use="${_tplEsc(r.id)}" ${P}>${i18t('lib_use')}</button>`:''}<button data-tpl-prev="${_tplEsc(r.id)}" ${B}>${i18t('act_open')}</button>${canManage?dots:''}`;
   else if(r.kind==='builtin') acts=`${canManage?`<button data-tpl-builtin="${_tplEsc(r.id)}" ${P}>${i18t('lib_use')}</button>`:''}${canManage?`<button data-tpl-ours="${_tplEsc(r.id)}" ${B}>${i18t('lib_make_ours')}</button>`:''}${canManage?dots:''}`;
   else acts=r.imported
     ?`<span class="badge" style="background:var(--st-green-bg);color:var(--st-green-fg)"><span class="dot" style="background:var(--st-green-dot)"></span>${i18t('lib_imported')}</span>`
@@ -2085,7 +2115,9 @@ function tplPanelActs(r){
       if(canManage) acts.push({ k:'edit', label:i18t('act_edit'), run:()=>tplLibEdit(r.id) }); }
     acts.push(more);
   } else if(r.kind==='cp'){
-    if(canManage) acts.push({ k:'use', kind:'accent', label:i18t('lib_draft_contract'), run:()=>createFromCustomTemplate(r.id) });
+    /* an archived template drafts nothing: its first button is Restore (owner, 8 Dec 2026), never a Draft that only refuses */
+    if(canManage && r.archived) acts.push({ k:'restore', kind:'accent', label:i18t('lb_tpl_restore'), run:()=>tplListArchiveSet(r.id,false) });
+    else if(canManage) acts.push({ k:'use', kind:'accent', label:i18t('lib_draft_contract'), run:()=>createFromCustomTemplate(r.id) });
     acts.push({ k:'open', label:i18t('act_open'), run:()=>{ const t=customTemplates().find(x=>x.id===r.id); if(t) openTemplatePreview(t); } });
     if(canManage) acts.push(more);
   } else if(r.kind==='builtin'){
@@ -2167,8 +2199,8 @@ function tplRowMoreMenu(ref){
   const item=(id,ic,label,sub,n,danger)=>`<button id="${id}" type="button" title="${_tplEsc(sub||'')}"${danger?' style="color:var(--st-ruby-fg)"':''} class="tpl-m-row">
     ${sym(ic)}<b>${label}</b>${n==null?'':`<i>${n}</i>`}</button>`;
   /* a row the reader may not use: grey, pressing nothing, its title the reason (the row itself drawn as every row is) */
-  const deadRow=html=>{
-    const h=html.replace(/ title="[^"]*"/,` title="${_tplEsc(newPaperBlockLine())}"`).replace(' class="tpl-m-row"',' class="tpl-m-row" disabled aria-disabled="true"');
+  const deadRow=(html,why)=>{
+    const h=html.replace(/ title="[^"]*"/,` title="${_tplEsc(why||newPaperBlockLine())}"`).replace(' class="tpl-m-row"',' class="tpl-m-row" disabled aria-disabled="true"');
     return h.includes(' style="') ? h.replace(' style="',' style="opacity:.5;cursor:not-allowed;') : h.replace(' class="tpl-m-row"',' style="opacity:.5;cursor:not-allowed" class="tpl-m-row"');
   };
   const maybeDead=html=>ourPaperShut?deadRow(html):html;
@@ -2189,6 +2221,7 @@ function tplRowMoreMenu(ref){
       if(!templateAllowedForRole(built.id,currentUser()?.role||'viewer')){ toast(i18t('lb_not_open_to_role'),'err'); return; }
       openBulkCreateModal(built); },
     'tm-del':    ()=>{ closeModal(); Promise.resolve(deleteTemplateGuarded(tid)).catch(err => globalThis.hatiQuiet?.('views/library:tm-del', err)); },
+    'tm-arch':   ()=>{ closeModal(); Promise.resolve(tplListArchiveSet(tid, !(cp&&cp.archived===true))).catch(err => globalThis.hatiQuiet?.('views/library:tm-arch', err)); },
   };
   const rows=[]; const ids=[];
   const push=(id,html)=>{ rows.push(html); ids.push(id); };
@@ -2197,11 +2230,15 @@ function tplRowMoreMenu(ref){
   if(cp) push('tm-edit',item('tm-edit','edit',i18t('lib_m_edit'),i18t('lib_m_edit_sub')));
   if(cp) push('tm-blanks',maybeDead(item('tm-blanks','file',templateFields(cp).length?i18t('lib_m_blanks'):i18t('lib_m_blanks_add'),i18t('lib_m_blanks_sub'),templateFields(cp).length||null)));
   if(lib) push('tm-meta',item('tm-meta','edit',i18t('lib_m_rename'),i18t('lib_m_rename_sub')));
-  if(cp&&templateFields(cp).length) push('tm-bulk',item('tm-bulk','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
+  if(cp&&templateFields(cp).length&&cp.archived!==true) push('tm-bulk',item('tm-bulk','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(built) push('tm-bulk-b',item('tm-bulk-b','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(lib) push('tm-shelf',item('tm-shelf','import',i18t('lib_m_shelf'),i18t('lib_m_shelf_sub')));
   const sep=`<div class="tpl-m-sep"></div>`;
-  if(cp) push('tm-del',maybeDead(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1)));
+  /* a template contracts came from cannot be deleted (owner, 8 Dec 2026): its Delete is grey with the reason, never a live row that only refuses */
+  const cpUsed=cp?templateUsage(cp.id).count:0;
+  /* ARCHIVE · RESTORE (owner, 8 Dec 2026): the way a used template leaves the pickers, undone by Restore */
+  if(cp&&tplCanManage()) push('tm-arch',item('tm-arch',cp.archived===true?'undo':'shelf',cp.archived===true?i18t('lb_tpl_restore'):i18t('lb_tpl_archive'),cp.archived===true?i18t('lb_tpl_restore_sub'):i18t('lb_tpl_archive_sub')));
+  if(cp) push('tm-del',cpUsed?deadRow(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1),i18tn('lb_tpl_in_use',cpUsed,{ name:cp.name })):maybeDead(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1)));
   const only=(rows.length===1)?ACT[ids[0]]:null;
   /* ════ A POP-UP WITH ONE ROW IN IT IS A BUTTON WEARING A COSTUME ════════
      (Young reported it 19 Sep 2026, off a built-in template's menu.) Every
@@ -2357,7 +2394,7 @@ function tplOverviewData(){
     const scanned=cs.filter(c=>c&&c.playbook);
     const off=scanned.filter(c=>{ const s=devOf(c); return !!(s&&(s.dev+s.miss)>0); });
     const recent=cs.filter(c=>{ const t=raisedAt(c); return t!=null&&t>=cut; }).length;
-    return { kind:r.kind, id:r.id, i:r.i, name:r.name, draft:!!r.draft, imported:!!r.imported,
+    return { kind:r.kind, id:r.id, i:r.i, name:r.name, draft:!!r.draft, imported:!!r.imported, archived:r.archived===true,
       stream:r.stream||null, origin:r.origin, category:r.category||null,
       version:r.version||null, mono:!!r.mono, at:r.at||'', atKind:r.atKind||null,
       used:r.used==null?null:r.used,
@@ -2385,7 +2422,7 @@ function tplOverviewData(){
        list can mean what its name says: something is going wrong.
        `lib_ov_why_draft` stays in both books, inert, for the same reason
        retired sentences always do. */
-    else if((c.kind==='company'||c.kind==='cp')&&!c.draft&&c.used===0)
+    else if((c.kind==='company'||c.kind==='cp')&&!c.draft&&!c.archived&&c.used===0)
       attention.push({ id:c.id, kind:c.kind, name:c.name, rank:2, why:i18t('lib_ov_why_unused') });
   }
   attention.sort((a,b)=>a.rank-b.rank||String(a.name).localeCompare(String(b.name)));
@@ -3070,17 +3107,20 @@ function tplDraftFrom(id){
   return tplLibNewContract(id);
 }
 function tplPfVerbs(card){
-  const row = { kind:card.kind, id:card.id, i:card.i, name:card.name, draft:card.draft, imported:card.imported };
+  const row = { kind:card.kind, id:card.id, i:card.i, name:card.name, draft:card.draft, imported:card.imported, archived:card.archived === true };
   /* "Make it ours" is not pressed here (owner, 17 Nov 2026): a door to New agreement's From scratch takes its place,
      landing on this very paper there (tplnOursGo) */
   let own = []; try { own = (tplPanelActs(row).acts || []).filter(a => !['more', 'use', 'edit', 'ours'].includes(a.k)); } catch (_){ globalThis.hatiQuiet?.('views/library:tplPfVerbs', _); own = []; }
-  const out = own.map(a => Object.assign({}, a, { kind:a.k === 'import' ? 'accent' : '' }));
+  const out = own.map(a => Object.assign({}, a, { kind:(a.k === 'import' || a.k === 'restore') ? 'accent' : '' }));
   const mayMake = tplCanManage();
+  /* ARCHIVE on the page people use (owner, 8 Dec 2026): a live drafting template offers Archive beside Draft from;
+     an archived one offers Restore (from tplPanelActs, black) and no Draft that would only refuse */
+  if (card.kind === 'cp' && mayMake && card.archived !== true) out.push({ k:'archive', label:i18t('lb_tpl_archive'), run:() => tplListArchiveSet(card.id, true) });
   if (card.kind === 'builtin' && mayMake && typeof openNewAgreement === 'function') out.push({ k:'ours', kind:'link', label:i18t('tpln5_ours_door'), run:() => tplnOursGo(card.id) });
   if (card.kind === 'company' && mayMake) out.push({ k:'builder', label:i18t('lib_pf_open_builder'), run:() => tplLibEdit(card.id) });
   const mayDraft = (typeof canEdit !== 'function') || canEdit();
   const pick = card.kind === 'company' ? 'lib' : card.kind === 'cp' ? 'mine' : card.kind === 'builtin' ? 'tid' : null;
-  if (pick && mayDraft && typeof openNewAgreement === 'function'){
+  if (pick && mayDraft && typeof openNewAgreement === 'function' && !(card.kind === 'cp' && card.archived === true)){
     const shut = card.kind === 'company' && card.draft;
     out.push({ k:'draft', kind:'accent', label:i18t('lib_pf_draft_from'), off:shut, why:shut ? i18t('lib_pf_draft_shut') : '',
       run:() => openNewAgreement({ pick:{ kind:pick, id:card.id } }) });
@@ -3224,7 +3264,7 @@ function tplnRowHtml(c, uses, lit, max){
   return `<tr class="tpln-lr${lit ? ' is-on is-sel' : ''}" tabindex="0" data-tpl-pf="${_tplEsc(tplPfKey(c))}" aria-selected="${lit ? 'true' : 'false'}" data-tpln-text="${_tplEsc(text)}" data-tpln-stream="${_tplEsc(fid)}"${shown ? '' : ' hidden'}>
     <td><div class="tpln6-nm"><i class="tpln-mk" style="background:var(--st-${tone}-bg);color:var(--st-${tone}-fg)" aria-hidden="true">${_tplEsc(String(c.name || '?').trim().charAt(0).toUpperCase())}</i>
       <span class="tpln-lt"><b class="tpln-n" title="${_tplEsc(c.name)}">${_tplEsc(c.name)}</b>${q ? `<span class="tpln-q"><small>§ 1 ·</small> “${_tplEsc(q)}”</span>` : ''}</span></div></td>
-    <td>${fid ? tplnShelfBadge(fid, tplPfStream(c) || tplnShort(fid)) : '<span class="apn-none-c">—</span>'}</td><td>${tplnKindBadge(tplnKindOf(c))}</td>
+    <td>${fid ? tplnShelfBadge(fid, tplPfStream(c) || tplnShort(fid)) : '<span class="apn-none-c">—</span>'}</td><td>${tplnKindBadge(tplnKindOf(c))}${c.archived === true ? ` <span class="tpln6-badge is-kind"><span class="tpln6-bw">${_tplEsc(i18t('lb_tpl_archived_tag'))}</span></span>` : ''}</td>
     <td><span class="tpln6-ub"><i style="--p:${p}%;--sd:var(--st-${tone}-dot)" aria-hidden="true"></i><b>${uses}</b></span></td><td class="tpln6-n">${signed}</td></tr>`;
 }
 /* THE PAPER OPEN = TODAY'S LAYOUT, THE STRIPE WAY: the paper on the left (cream, blanks lit amber, our playbook's
@@ -5424,4 +5464,4 @@ function sdWire(d, mayEdit){
 Object.assign(window,{tplnTone,tplnShort,tplnSecHtml,TPLN_BLANKS_SHOWN,tplnKindOf,tplnKindName,tplnShelfBadge,tplnKindBadge,tplnShelfNow,tplnBlanksOf,tplnBarsHtml,tplnUsedMostHtml,tplCanDraftFrom,tplnBack,tplnPanelFive,tplnOursGo,tplPageRows,sdPlace,sdPlacePut,pbTabGo,paperSegHtml,sdSettledHtml,sdLearnApply,sdLearnProposal,sdLearnChartHtml,sdLearnNewText,sdPanelClauseId,tplPlace,tplPlacePut,pbInsMounted,pbPaintHead,sdData,sdHeads,sdFirm,sdLimitWords,sdLegalLine,sdClausePanelOpts,sdBookPanelOpts,sdDevPanelOpts,sdDevRows,sdDevFilters,SD_DEV_DEF,SD_DEV_CHIPS,SD_WHERE_MAX,sdPaintSection,sdGoTab,sdGoBook,sdGoClause,sdGoDev,sdCheckAgain,sdOpenDraftCompare,
   tplOvFit,HATI_SAMPLES,openBlanksEditor,_tplPreviewHtml,_tplSourceLabel,_richSelection,_richReplaceRange,
   templateVersionNo,templateVersions,templateUsage,templateUsageLabel,saveTemplateVersion,
-  PAPER_TABS,paperTabsHtml,paperTabsWire,tplEditReworded,openTemplateEditor,openTemplateVersions,deleteTemplateGuarded,tplMakeItOurs,tplBuiltinDraftBody,tplBuiltinKey,openBulkCreateModal,openTemplateFillModal,buildFromCustomTemplate,updateTemplateRecord,createFromCustomTemplate,customTemplates,importHatiSample,openTemplatePreview,openCreateTemplateModal,openUploadTemplateModal,renderPlaybookPage,renderTemplatesPage,tplOverviewData,tplOverviewHtml,tplHealthData,tplHealthHtml,TPL_HEALTH_ROWS,tplPageRefilter,tplRowContracts,tplBookHtml,tplBookShelvesHtml,tplPfHtml,tplPfGroups,tplPfChosen,tplPfPaperHtml,TPL_PF_SHELVES,_tplPf,TPL_PF_DAYS,tplPfShelfOpen,tplPfDocStamp,tplPfTally,tplPfStats,tplPfVersion,tplPfStream,tplPfBookKey,tplPfBlanksHtml,tplPfLabels,tplPfDocLoad,tplPfFacts,tplPfVerbs,tplDraftFrom,tplShortStream,TPL_PF_SIG_RE,tplPfSheetSections,tplPfMarkPlace,tplPfMarksPaint,tplPfReadOf,tplPfTimes,tplPfSaid,tplPfChips,tplPfJamboHtml,tplPfPageSay,tplPfPanelPaint,tplPfHeadFacts,tplPfAfterPaint,paperStandardsCount,paperTabCounts,tplBookRepaint,tplBookWire,tplBookGlanceHtml,TPL_BOOK_SECS,tplOvCardHtml,tplOvPanelsHtml,tplOvRateInk,bucketStreamName,tplPageTab,tplPageSetTab,tplGoList,tplGoBucket,tplOvRoll,TPL_PAGE_TABS,tplRowPile,tplRowWants,TPL_PILES,tplRowMoreMenu,tplPageRowHtml,tplPageFiltered,tplListIns,tplInsPaint,tplPanelOpts,tplPanelActs,tplReadOf,tplColDefs,saveContractAsTemplate,saveCustomTemplates,saveTemplateRecord});
+  PAPER_TABS,customTemplatesLive,tplListArchiveSet,paperTabsHtml,paperTabsWire,tplEditReworded,openTemplateEditor,openTemplateVersions,deleteTemplateGuarded,tplMakeItOurs,tplBuiltinDraftBody,tplBuiltinKey,openBulkCreateModal,openTemplateFillModal,buildFromCustomTemplate,updateTemplateRecord,createFromCustomTemplate,customTemplates,importHatiSample,openTemplatePreview,openCreateTemplateModal,openUploadTemplateModal,renderPlaybookPage,renderTemplatesPage,tplOverviewData,tplOverviewHtml,tplHealthData,tplHealthHtml,TPL_HEALTH_ROWS,tplPageRefilter,tplRowContracts,tplBookHtml,tplBookShelvesHtml,tplPfHtml,tplPfGroups,tplPfChosen,tplPfPaperHtml,TPL_PF_SHELVES,_tplPf,TPL_PF_DAYS,tplPfShelfOpen,tplPfDocStamp,tplPfTally,tplPfStats,tplPfVersion,tplPfStream,tplPfBookKey,tplPfBlanksHtml,tplPfLabels,tplPfDocLoad,tplPfFacts,tplPfVerbs,tplDraftFrom,tplShortStream,TPL_PF_SIG_RE,tplPfSheetSections,tplPfMarkPlace,tplPfMarksPaint,tplPfReadOf,tplPfTimes,tplPfSaid,tplPfChips,tplPfJamboHtml,tplPfPageSay,tplPfPanelPaint,tplPfHeadFacts,tplPfAfterPaint,paperStandardsCount,paperTabCounts,tplBookRepaint,tplBookWire,tplBookGlanceHtml,TPL_BOOK_SECS,tplOvCardHtml,tplOvPanelsHtml,tplOvRateInk,bucketStreamName,tplPageTab,tplPageSetTab,tplGoList,tplGoBucket,tplOvRoll,TPL_PAGE_TABS,tplRowPile,tplRowWants,TPL_PILES,tplRowMoreMenu,tplPageRowHtml,tplPageFiltered,tplListIns,tplInsPaint,tplPanelOpts,tplPanelActs,tplReadOf,tplColDefs,saveContractAsTemplate,saveCustomTemplates,saveTemplateRecord});

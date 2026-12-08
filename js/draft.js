@@ -104,7 +104,7 @@ function draftCandidates(){
      standards. Both are editor-only doors, exactly as they are in the picker. */
   const mayEdit = (typeof canEdit!=='function') || canEdit();
   if(mayEdit && typeof customTemplates==='function')
-    for(const t of customTemplates()) push('mine', t.id, t.name, t.description||t.blurb, (typeof templateFields==='function')?templateFields(t):[]);
+    for(const t of (typeof customTemplatesLive==='function'?customTemplatesLive():customTemplates())) push('mine', t.id, t.name, t.description||t.blurb, (typeof templateFields==='function')?templateFields(t):[]);
   /* ---- A COMPANY STANDARD ASKS THE ESSENTIALS, AND IT USED TO ARRIVE WITH
      NO QUESTIONS AT ALL ---- an empty `fields` made the standards the least
      described paper on the list, so a model asked to fill boxes had nothing

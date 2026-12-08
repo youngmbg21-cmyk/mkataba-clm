@@ -180,7 +180,7 @@ function openWizard(preTid, prefill){
          2026: they already sit under the draft-from-template option) — which is
          true of the company standards and the built-in papers, and was not true
          of these. Now it is. */
-      const mine=(typeof customTemplates==='function'&&canEdit())?customTemplates():[];
+      const mine=(typeof customTemplatesLive==='function'&&canEdit())?customTemplatesLive():[];
       const industry=workspaceIndustry();
       const admin=(typeof isAdmin==='function')&&isAdmin();
       /* ============================================================
@@ -976,7 +976,7 @@ function openNewAgreement(o){
   const libOf=()=>(mayEdit && typeof tplLibPublished==='function')?tplLibPublished():[];
   /* THEIR PAPERS ARE NOT OUR PAPER (owner, 14 Nov 2026): a paper kept through "The other side's paper" (theirs) is
      listed on Their paper with the company it belongs to, never among ours */
-  const allMine=()=>(mayEdit && typeof customTemplates==='function')?customTemplates():[];
+  const allMine=()=>(mayEdit && typeof customTemplatesLive==='function')?customTemplatesLive():[];
   const mineOf=()=>allMine().filter(t=>!t.theirs);
   const keptOf=()=>allMine().filter(t=>t.theirs);
   if(!(o&&o.newPaper) && !tmpls.length && !libOf().length && !mineOf().length){ toast(i18t('wz_no_templates_role'),'err'); return; }
