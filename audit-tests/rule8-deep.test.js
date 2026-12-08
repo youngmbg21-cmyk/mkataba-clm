@@ -1,0 +1,348 @@
+/* RULE 8, DEEP AUDIT — "Never change a record in place without a trace" (8 Dec 2026, read-only audit).
+   Attacks the round-2 history table (contract_history + its triggers), the erase permit (history_permit,
+   history_redactions, POST /api/people/erase), signed contracts and the seal, from each seat: Viewer, Editor, Admin,
+   a removed person's old session, someone sending requests straight to the server, and someone holding the database
+   file or the app's own database login (SQLite has no logins: whoever can open the file can do anything the app can).
+   House style (audit-tests/rule16-loops.test.js): a test that proves a weakness asserts it and says "GAP (R8-D<n>)" in
+   its name; when the fix lands it is FLIPPED to "FIXED (was GAP …)", never deleted. "HOLDS" = the attack failed.
+   No app code is changed by this file. */
+const { test, before, after, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const sqlite = require('node:sqlite');
+const H = require('../test/helpers');
+
+const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
+/* the server's seal string for a sealVersion-1 paper of ours (srvSealString, server.js), copied so the test can show that
+   anyone holding the file can make a seal of their own; test 'seal formula' first proves it equals the server's */
+const sealOf = c => sha(JSON.stringify({ id: c.id, firstParty: (c.execution && c.execution.firstParty) || '', counterparty: c.counterparty,
+  value: c.value, valueType: c.valueType, content: 'text:' + ((c.execution && c.execution.textHash) || ''), signedAt: (c.execution && c.execution.at) || '' }));
+const ORG = 'Highland Corporate Ltd';
+const sealed = (id, name, cp, value, extra = {}) => {
+  const c = { ...H.fixtureContract(id, name, cp, H.FOLDER_A, value, 'Signed'), signedAt: '2026-11-01',
+    execution: { at: '2026-11-01T10:00:00.000Z', firstParty: ORG, textHash: sha('signed words of ' + id), html: '<p>signed</p>' },
+    sealVersion: 1, ...extra };
+  c.hash = sealOf(c);
+  return c;
+};
+
+describe('Rule 8 deep audit — history, the erase permit, signed contracts, the seal', () => {
+  let h, W, adminId;
+  const file = () => path.join(h.dataDir, 'hati.db');
+  const db = fn => { const d = new sqlite.DatabaseSync(file()); try { d.exec('PRAGMA busy_timeout = 5000'); return fn(d); } finally { d.close(); } };
+  const rec = id => db(d => { const r = d.prepare('SELECT json FROM contracts WHERE id=?').get(id); return r ? JSON.parse(r.json) : null; });
+  const hist = id => db(d => d.prepare('SELECT * FROM contract_history WHERE contract_id=? ORDER BY id').all(id));
+  const erase = (client, body) => client.raw('/api/people/erase', { method: 'POST', body });
+  const save = async (client, id, edit) => {
+    const full = await client.json('/api/contracts/' + id); const v = full._v; delete full._v;
+    edit(full);
+    return client.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: full, baseVersion: v } });
+  };
+  const member = async (name, email, role) => {
+    await W.admin.json('/api/users', { method: 'POST', body: { name, email, role, password: 'temporary-pass-1' } });
+    const c = h.client(email);
+    await c.json('/api/login', { method: 'POST', body: { email, password: 'temporary-pass-1' } });
+    await c.json('/api/password/change', { method: 'POST', body: { current: 'temporary-pass-1', password: 'own-pass-' + rid() } });
+    return c;
+  };
+  const rid = () => crypto.randomBytes(4).toString('hex');
+
+  before(async () => {
+    h = await H.startHati();
+    W = await H.seedWorkspace(h, { approvalRules: [] });
+    adminId = (await W.admin.json('/api/bootstrap')).me.id;
+    W.viewer = await member('Vera Viewer', 'vera@example.co.ke', 'viewer');
+    /* the contracts each attack aims at, planted so their create rows are in the history table */
+    await H.plantRecord(h, sealed('MK-S1', 'Sealed Supply', 'Sealco Ltd', 1000000));
+    await H.plantRecord(h, sealed('MK-S2', 'Second Sealed Supply', 'Sealco Ltd', 2000000));
+    await H.plantRecord(h, H.fixtureContract('MK-N1', 'Flour Draft', 'Nyeri Millers', H.FOLDER_A, 900000, 'Under Review'));
+    await H.plantRecord(h, sealed('MK-N2', 'Flour Supply', 'Nyeri Millers', 800000));
+    await H.plantRecord(h, { ...H.fixtureContract('MK-P1', 'Packaging Draft', 'Box Co', H.FOLDER_A, 700000, 'Under Review'), expiry: '2031-03-15',
+      obligations: [{ id: 'ob-p1', title: 'Deliver boxes', due: '2031-03-15', whose: 'theirs' }] });
+    await H.plantRecord(h, sealed('MK-P2', 'Packaging Supply', 'Box Co', 600000, { expiry: '2031-03-15',
+      obligations: [{ id: 'ob-p2', title: 'Pay the first invoice', due: '2031-03-15', whose: 'ours' }] }));
+    await H.plantRecord(h, { ...H.fixtureContract('MK-E1', 'Email Draft', 'Mail Co', H.FOLDER_A, 500000, 'Under Review'),
+      participants: [{ id: 'pt-jo', name: 'Jo Kamau', email: 'jo@mail.example', role: 'cpmain' },
+        { id: 'pt-mojo', name: 'Mojo Wanjiru', email: 'mojo@mail.example', role: 'cpsign' }] });
+  });
+  after(async () => { await h.stop(); });
+
+  /* ================= STEP 2 — THE ERASE PERMIT ================= */
+
+  test('HOLDS (2.1, routes): a Viewer, an Editor, the signed-out and a removed admin\'s old session cannot erase; no permit is left', async () => {
+    assert.equal((await erase(W.viewer, { email: 'jo@mail.example', kind: 'contact' })).status, 403, 'Viewer');
+    assert.equal((await erase(W.unrestricted, { email: 'jo@mail.example', kind: 'contact' })).status, 403, 'Editor');
+    assert.equal((await erase(h.client('nobody'), { email: 'jo@mail.example', kind: 'contact' })).status, 401, 'signed out');
+    const gone = await member('Gita Gone', 'gita@example.co.ke', 'admin');
+    const gid = db(d => d.prepare("SELECT id FROM users WHERE email='gita@example.co.ke'").get().id);
+    assert.equal((await W.admin.raw('/api/users/' + gid, { method: 'DELETE' })).status, 200);
+    assert.equal((await erase(gone, { email: 'jo@mail.example', kind: 'contact' })).status, 401, 'removed admin, old session');
+    /* nothing in the body can name, extend or reuse a permit: the route's shape refuses an unknown field */
+    const forged = await erase(W.admin, { email: 'nobody-holds@nowhere.example', kind: 'contact', permit: 'erase', reason: 'erase', why: 'x' });
+    assert.equal(forged.status, 400, 'extra fields refused: ' + forged.status);
+    assert.equal(db(d => d.prepare('SELECT COUNT(*) n FROM history_permit').get().n), 0, 'no permit outlives a request');
+    assert.equal(rec('MK-E1').participants[0].email, 'jo@mail.example', 'nothing was erased');
+  });
+
+  test('GAP (R8-D1, 2.1 database): anyone who can open the database file mints the permit and rewrites a signed contract\'s history', () => {
+    const row = hist('MK-S2')[0];
+    db(d => {
+      assert.throws(() => d.prepare("UPDATE contract_history SET changes='{}' WHERE id=?").run(row.id), /add-only/, 'no permit: refused');
+      d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run();          /* no trigger guards this table */
+      d.prepare('UPDATE contract_history SET changes=? WHERE id=?').run(JSON.stringify({ record: { before: null, after: { id: 'MK-S2', value: 1 } } }), row.id);
+      d.prepare('DELETE FROM history_permit').run();
+    });
+    const now = hist('MK-S2')[0];
+    assert.equal(JSON.parse(now.changes).record.after.value, 1, 'the signed contract\'s create row now says its value was 1');
+    /* it is logged, but by an actor the attacker chooses (next test) and with no copy of what was there */
+    const log = db(d => d.prepare('SELECT * FROM history_redactions WHERE history_id=?').all(row.id));
+    assert.equal(log.length, 1);
+    assert.equal(log[0].reason, 'erase', 'the rewrite claims to be a lawful erasure');
+  });
+
+  test('GAP (R8-D2, 2.1/2.5 database): the redaction log takes a forged actor, can be silenced by dropping its trigger, and overwritten by INSERT OR REPLACE', () => {
+    const [a, b] = hist('MK-S1');
+    db(d => {
+      d.prepare("INSERT INTO history_actor (id, actor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET actor=excluded.actor")
+        .run(JSON.stringify({ kind: 'user', id: 'u_someone_else', name: 'Kofi Innocent', via: 'POST /api/people/erase' }));
+      d.prepare("INSERT INTO history_permit (id, reason) VALUES (1, 'erase')").run();
+      d.prepare("UPDATE contract_history SET changes='{\"forged\":1}' WHERE id=?").run(a.id);
+      d.prepare('UPDATE history_actor SET actor=NULL').run();
+      /* silenced: the logging trigger dropped, the rewrite leaves no line at all */
+      d.exec('DROP TRIGGER contract_history_redacted');
+      if (b) d.prepare("UPDATE contract_history SET changes='{\"forged\":2}' WHERE id=?").run(b.id);
+      d.prepare('DELETE FROM history_permit').run();
+    });
+    const forgedLine = db(d => d.prepare('SELECT actor FROM history_redactions WHERE history_id=?').get(a.id));
+    assert.equal(JSON.parse(forgedLine.actor).name, 'Kofi Innocent', 'the log names whoever the attacker wrote in');
+    if (b) assert.equal(db(d => d.prepare('SELECT COUNT(*) n FROM history_redactions WHERE history_id=?').get(b.id).n), 0, 'no line for the silenced rewrite');
+    /* the log row itself: UPDATE and DELETE refused, but INSERT OR REPLACE swaps it (REPLACE's delete fires no trigger) */
+    const lid = db(d => d.prepare('SELECT id FROM history_redactions WHERE history_id=?').get(a.id).id);
+    db(d => d.prepare("INSERT OR REPLACE INTO history_redactions (id, history_id, contract_id, at, actor, reason) VALUES (?, ?, 'MK-S1', '2000-01-01T00:00:00Z', NULL, 'erase')").run(lid, a.id));
+    assert.equal(db(d => d.prepare('SELECT at FROM history_redactions WHERE id=?').get(lid).at), '2000-01-01T00:00:00Z', 'the log line was rewritten');
+  });
+
+  test('GAP (R8-D3, 2.2 broad match): an admin erases a COMPANY\'s name by typing it as the person\'s name; a signed contract\'s history loses its counterparty', async () => {
+    const before = hist('MK-N2').length;
+    const r = await erase(W.admin, { email: 'ghost-n@nowhere.example', kind: 'contact', name: 'Nyeri Millers' });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.found, true, 'an address nobody holds, yet "found" — matched by the typed name alone');
+    /* the draft's counterparty — a fact of the deal, not a person — is replaced */
+    assert.equal(rec('MK-N1').counterparty, 'An outside contact', 'the draft now says it is with "An outside contact"');
+    /* the signed record keeps it (frozen) … */
+    assert.equal(rec('MK-N2').counterparty, 'Nyeri Millers');
+    /* … but its history rows no longer say who the agreement was with */
+    const created = JSON.parse(hist('MK-N2')[0].changes).record.after;
+    assert.equal(created.counterparty, 'An outside contact', 'the evidence of who it was signed with was rewritten');
+    assert.ok(hist('MK-N2').length >= before);
+  });
+
+  test('GAP (R8-D4, 2.2 substring): erasing jo@mail.example also mangles mojo@mail.example, another person', async () => {
+    const r = await erase(W.admin, { email: 'jo@mail.example', kind: 'contact' });
+    assert.equal(r.status, 200, r.text);
+    const mojo = rec('MK-E1').participants.find(p => p.id === 'pt-mojo');
+    assert.notEqual(mojo.email, 'mojo@mail.example', 'the other person\'s address was changed');
+    assert.match(mojo.email, /^moerased-[0-9a-f]+@erased\.invalid$/);
+  });
+
+  test('GAP (R8-D5, 2.3 meaning): a "phone" that is a date wipes end dates and duty due dates, on a signed contract\'s duties and history too', async () => {
+    const r = await erase(W.admin, { email: 'ghost-p@nowhere.example', kind: 'contact', phone: '2031-03-15' });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(rec('MK-P1').expiry, '', 'the draft lost its end date');
+    assert.equal(rec('MK-P1').obligations[0].due, '', 'and its duty its due date');
+    const signed = rec('MK-P2');
+    assert.equal(signed.expiry, '2031-03-15', 'the signed record\'s end date is frozen, so it stays');
+    assert.equal(signed.obligations[0].due, '', 'but the signed contract\'s payment duty lost its due date');
+    const created = JSON.parse(hist('MK-P2')[0].changes).record.after;
+    assert.equal(created.expiry, '', 'and its history now says it was created with no end date');
+  });
+
+  test('HOLDS (2.3 seal): the seal still verifies after these erasures; the seal formula here is the server\'s own', async () => {
+    for (const id of ['MK-S1', 'MK-N2', 'MK-P2']) {
+      const c = await W.novalues.json('/api/contracts/' + id);
+      assert.equal(c._sealRecordOk, true, id + ': the server\'s own seal check');
+      assert.equal(sealOf(rec(id)), rec(id).hash, id + ': this file\'s copy of the formula agrees');
+    }
+  });
+
+  test('GAP (R8-D6, 2.4): an erasure\'s record says who and when, never what was taken (good) — but no reason and no category', async () => {
+    const r = await erase(W.admin, { email: 'pia-d6@outside.example', kind: 'contact', name: 'Pia Desta' });
+    assert.equal(r.status, 200);
+    db(d => {
+      const cols = d.prepare('PRAGMA table_info(history_redactions)').all().map(c => c.name);
+      assert.deepEqual(cols.sort(), ['actor', 'at', 'contract_id', 'history_id', 'id', 'reason'].sort(), 'no category or field column');
+      const reasons = new Set(d.prepare('SELECT reason FROM history_redactions').all().map(x => x.reason));
+      assert.deepEqual([...reasons], ['erase'], 'the only "why" is the word erase');
+      const act = d.prepare("SELECT * FROM account_acts WHERE kind='erased' ORDER BY id DESC").get();
+      assert.ok(act.by_name && act.at, 'who and when are on the company trail');
+      assert.ok(!/pia|desta/i.test(JSON.stringify(act)), 'the erased text is not kept');
+      assert.ok(!/reason|request|consent|ticket/i.test(Object.keys(act).join(',')), 'no reason column on the trail row');
+    });
+  });
+
+  test('GAP (R8-D7, 2.6): an admin renames themself, then erases their OLD name — their own trail lines no longer name them', async () => {
+    const r0 = await W.admin.raw('/api/users/' + adminId, { method: 'PATCH', body: { name: 'Amina Renamed' } });
+    assert.equal(r0.status, 200, r0.text);
+    const r = await erase(W.admin, { email: 'ghost-a@nowhere.example', kind: 'contact', name: 'Amina Otieno' });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.nameShared, false, 'the old name is no longer a member\'s, so nothing protects it');
+    const trail = rec('MK-A2').audit.map(a => a.user);
+    assert.ok(!trail.includes('Amina Otieno'), 'the visible trail no longer names her');
+    const mine = db(d => d.prepare('SELECT actor FROM contract_history WHERE actor IS NOT NULL').all()).map(x => JSON.parse(x.actor)).filter(a => a.id === adminId);
+    assert.ok(mine.length > 0);
+    assert.ok(mine.every(a => a.name !== 'Amina Otieno'), 'the history table\'s actor names were rewritten too');
+    assert.ok(mine.every(a => a.id === adminId), 'only the person id still ties the acts to her (partial trace)');
+    await W.admin.raw('/api/users/' + adminId, { method: 'PATCH', body: { name: 'Amina Otieno' } });
+  });
+
+  /* ================= STEP 3 — THE HISTORY TABLE ================= */
+
+  test('GAP (R8-D8, 3.1): the refusing triggers fall to INSERT OR REPLACE and to DROP TRIGGER from any connection', () => {
+    const [row] = hist('MK-A1');
+    db(d => {
+      d.prepare(`INSERT OR REPLACE INTO contract_history (id, contract_id, at, kind, actor, version_before, version_after, changes)
+        VALUES (?, 'MK-A1', ?, 'create', NULL, NULL, 1, '{"record":{"before":null,"after":{"value":1}}}')`).run(row.id, row.at);
+    });
+    assert.equal(JSON.parse(hist('MK-A1')[0].changes).record.after.value, 1, 'row rewritten with no trigger firing');
+    db(d => { d.exec('DROP TRIGGER contract_history_no_delete'); d.prepare('DELETE FROM contract_history WHERE contract_id=?').run('MK-B1'); });
+    assert.equal(hist('MK-B1').length, 0, 'a signed contract\'s whole history deleted');
+  });
+
+  test('GAP (R8-D9, 3.1/3.4): a restart puts the triggers back but notices nothing; a forged row with an old date and anyone\'s name is accepted; no gap check', async () => {
+    db(d => d.prepare(`INSERT INTO contract_history (contract_id, at, kind, actor, version_before, version_after, changes)
+      VALUES ('MK-A1', '2001-01-01T00:00:00.000Z', 'update', ?, 1, 2, '{"value":{"before":48000000,"after":1}}')`)
+      .run(JSON.stringify({ kind: 'user', id: 'u_x', name: 'Kofi Innocent', via: 'PUT /api/contracts/:id' })));
+    const ids = db(d => d.prepare('SELECT id FROM contract_history ORDER BY id').all().map(r => r.id));
+    const gaps = ids.filter((x, i) => i && x !== ids[i - 1] + 1).length;
+    assert.ok(gaps >= 1, 'MK-B1\'s rows left holes in the numbering');
+    /* the app's own health and the history read show no alarm */
+    const st = await h.client('anon').raw('/api/status');
+    assert.ok(!/tamper|history|gap/i.test(st.text || ''), 'the status says nothing');
+    const forged = hist('MK-A1').find(r => r.at.startsWith('2001'));
+    assert.ok(forged, 'the forged row stands among the real ones');
+    const trig = db(d => d.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='contract_history_no_delete'").get());
+    assert.equal(trig, undefined, 'the dropped trigger stays dropped until the next start');
+  });
+
+  test('HOLDS (3.2): a forged trail line in a save is stamped with the saver\'s name and the server\'s time; the history row names the saver', async () => {
+    const r = await save(W.unrestricted, 'MK-A2', c => { c.audit = c.audit.concat([{ at: '2001-01-01T00:00:00Z', user: 'Kofi Innocent', action: 'Approved', detail: 'forged' }]);
+      c.actor = { kind: 'user', id: 'u_x', name: 'Kofi Innocent' }; c.name = 'Raw Milk Collection v2'; });
+    assert.equal(r.status, 200, r.text);
+    const line = rec('MK-A2').audit.find(a => a.detail === 'forged');
+    assert.equal(line.user, 'Unrestricted Legal');
+    assert.ok(!line.at.startsWith('2001'), 'the server\'s time');
+    const last = hist('MK-A2').pop();
+    assert.equal(JSON.parse(last.actor).name, 'Unrestricted Legal');
+    assert.ok(!last.at.startsWith('2001'));
+  });
+
+  test('HOLDS (3.3): the trail kept inside the contract row only grows through a save — an old line cannot be dropped or reworded', async () => {
+    const was = rec('MK-A2').audit;
+    const r = await save(W.admin, 'MK-A2', c => { c.audit = [{ ...c.audit[0], detail: 'reworded' }]; });
+    assert.ok(r.status === 200 || r.status === 409, r.status + ' ' + r.text);
+    const now = rec('MK-A2').audit;
+    assert.ok(now.length >= was.length, 'no line lost');
+    assert.deepEqual(now.slice(0, was.length).map(a => a.detail), was.map(a => a.detail), 'no line reworded');
+  });
+
+  /* ================= STEP 4 — SIGNED CONTRACTS ================= */
+
+  test('HOLDS (4.1): on a signed contract an Admin cannot rename, re-word, change the value or the signers, or delete it', async () => {
+    const was = rec('MK-S1');
+    await save(W.admin, 'MK-S1', c => { c.name = 'Renamed'; c.value = 1; c.counterparty = 'Other Ltd'; c.redlineText = 'NEW WORDS';
+      c.signerPlan = [{ id: 'sg-x', party: 'counterparty', order: 1, name: 'Someone Else', email: 'x@x.example' }]; c.expiry = '2099-01-01'; });
+    const now = rec('MK-S1');
+    for (const k of ['name', 'value', 'counterparty', 'redlineText', 'expiry', 'hash']) assert.deepEqual(now[k], was[k], k + ' changed');
+    assert.deepEqual(now.signerPlan, was.signerPlan, 'signers changed');
+    assert.equal((await W.admin.raw('/api/contracts/MK-S1', { method: 'DELETE' })).status, 409);
+    assert.ok(rec('MK-S1'), 'still there');
+  });
+
+  test('HOLDS (4.2): an amendment is a new linked record; the signed original is untouched', async () => {
+    const was = JSON.stringify(rec('MK-S1'));
+    const am = { ...H.fixtureContract('MK-S1-A1', 'Sealed Supply — Amendment 1', 'Sealco Ltd', H.FOLDER_A, 1200000, 'Draft'),
+      parentId: 'MK-S1', relation: 'amendment' };
+    const r = await W.admin.raw('/api/contracts/MK-S1-A1', { method: 'PUT', body: { contract: am, baseVersion: 0 } });
+    assert.ok(r.status === 200 || r.status === 201, r.status + ' ' + r.text);
+    assert.equal(rec('MK-S1-A1').parentId, 'MK-S1');
+    const now = rec('MK-S1'); delete now.audit; const w = JSON.parse(was); delete w.audit;
+    assert.deepEqual(now, w, 'the signed original did not change');
+  });
+
+  test('GAP (R8-D10, 4.1/4.3): an Editor marks a signed contract as a "sample"; an admin\'s Clear samples then deletes it', async () => {
+    const r = await save(W.unrestricted, 'MK-N2', c => { c.seeded = true; });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(rec('MK-N2').seeded, true, 'the flag was taken on a signed record');
+    const del = await W.admin.json('/api/demo/clear', { method: 'POST', body: {} });
+    assert.ok(del.removed.includes('MK-N2'), 'the signed contract was deleted');
+    assert.equal(rec('MK-N2'), null);
+    assert.equal(hist('MK-N2').pop().kind, 'delete', 'only the history table remembers it');
+  });
+
+  /* ================= STEP 4.4 / 4.5 / STEP 5 — THE SEAL AND DATABASE ACCESS ================= */
+
+  test('GAP (R8-D11, 4.4/4.5/5): with the database file, the value of a sealed contract is changed and the seal re-made; HaTi reports it intact', async () => {
+    db(d => {
+      const c = JSON.parse(d.prepare("SELECT json FROM contracts WHERE id='MK-S1'").get().json);
+      c.value = 1; c.metadata = { ...(c.metadata || {}), value: 1 };
+      c.hash = sealOf(c);
+      d.prepare("UPDATE contracts SET json=?, value=1 WHERE id='MK-S1'").run(JSON.stringify(c));
+    });
+    const c = await W.novalues.json('/api/contracts/MK-S1');
+    assert.equal(c._sealRecordOk, true, 'the server\'s seal check passes on the forged value');
+    /* the history row records the change (outside the app, actor null) — but GAP R8-D1/D8 lets the same person rewrite it */
+    const last = hist('MK-S1').pop();
+    assert.equal(last.actor, null);
+    assert.deepEqual(JSON.parse(last.changes).value, { before: 1000000, after: 1 });
+  });
+
+  test('GAP (R8-D12, 4.4): the seal does not cover a signed contract\'s title, end date or our party; a change straight in the file is never flagged', async () => {
+    db(d => {
+      const c = JSON.parse(d.prepare("SELECT json FROM contracts WHERE id='MK-P2'").get().json);
+      c.name = 'Changed Title'; c.expiry = '2099-12-31'; c.party = 'Someone Else Ltd';
+      d.prepare("UPDATE contracts SET json=?, name='Changed Title', expiry='2099-12-31' WHERE id='MK-P2'").run(JSON.stringify(c));
+    });
+    const c = await W.novalues.json('/api/contracts/MK-P2');
+    assert.equal(c.name, 'Changed Title');
+    assert.equal(c._sealRecordOk, true, 'the seal still says intact');
+    /* and a reader WITH money rights is never told the seal's state on opening: it is measured only on a press, in the page */
+    const full = await W.admin.json('/api/contracts/MK-P2');
+    assert.equal(full._sealRecordOk, undefined, 'nothing re-measured on open for this reader');
+  });
+});
+
+/* ================= STEP 1/5 — restore-backup.js puts back a tampered copy without a word ================= */
+describe('Rule 8 deep audit — restoring a backup', () => {
+  let h, W, h2, dir2;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-r8-restore-'));
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
+  after(async () => { if (h2) await h2.stop(); await h.stop(); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {} });
+
+  test('GAP (R8-D13): a backup with its history rewritten (triggers dropped in the copy) is restored and started on, and nobody is told', async () => {
+    const copy = path.join(tmp, 'hati-copy.db');
+    { const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db')); try { d.exec(`VACUUM INTO '${copy}'`); } finally { d.close(); } }
+    { const d = new sqlite.DatabaseSync(copy);
+      try {
+        d.exec('DROP TRIGGER contract_history_no_update; DROP TRIGGER contract_history_no_delete');
+        d.prepare("UPDATE contract_history SET changes='{\"record\":{\"before\":null,\"after\":{\"value\":1}}}' WHERE contract_id='MK-A1'").run();
+        d.prepare("DELETE FROM contract_history WHERE contract_id='MK-B1'").run();
+      } finally { d.close(); } }
+    dir2 = path.join(tmp, 'data');
+    const said = execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'restore-backup.js'), copy, dir2], { encoding: 'utf8' });
+    assert.match(said, /Restored/);
+    assert.ok(!/history|trigger|tamper|warn/i.test(said), 'the restore says nothing about the history');
+    h2 = await H.startHati({ HATI_DATA: dir2 });
+    const d = new sqlite.DatabaseSync(path.join(dir2, 'hati.db'));
+    try {
+      assert.ok(d.prepare("SELECT 1 FROM sqlite_master WHERE name='contract_history_no_update'").get(), 'the start re-made the triggers');
+      assert.equal(JSON.parse(d.prepare("SELECT changes FROM contract_history WHERE contract_id='MK-A1' ORDER BY id").get().changes).record.after.value, 1,
+        'the rewritten history is now the history');
+      assert.equal(d.prepare("SELECT COUNT(*) n FROM contract_history WHERE contract_id='MK-B1'").get().n, 0, 'the deleted rows are simply gone');
+    } finally { d.close(); }
+    assert.ok(!/history|tamper/i.test(h2.log()), 'the server\'s start says nothing');
+  });
+});
