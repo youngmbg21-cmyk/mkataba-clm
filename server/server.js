@@ -941,7 +941,11 @@ let historyIntegrity = null;
    script or job asks */
 const PROT_LOCK_RE = new RegExp(String.raw`\bDROP\s+TRIGGER\b|\bPRAGMA\s+(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?(?:writable_schema|recursive_triggers|trusted_schema|ignore_check_constraints)\b`
   + String.raw`|(?:^|;)\s*ATTACH\b`
-  + String.raw`|\b(?:DROP\s+TABLE|ALTER\s+TABLE)\s+(?:IF\s+EXISTS\s+)?(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?(?:${PROT_TABLES.join('|')})\b`, 'i');
+  + String.raw`|\b(?:DROP\s+TABLE|ALTER\s+TABLE)\s+(?:IF\s+EXISTS\s+)?(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?(?:${PROT_TABLES.join('|')})\b`
+  /* the contracts table carries the history's own triggers: dropping it, renaming it away (or a column) or dropping a
+     column is refused; adding a column stays allowed (second fresh review) */
+  + String.raw`|\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?contracts["\x60\]]?(?![\w])`
+  + String.raw`|\bALTER\s+TABLE\s+(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?contracts["\x60\]]?\s+(?:RENAME|DROP)\b`, 'i');
 /* read twice: as written, and with its comments taken out (DROP/ * * /TRIGGER is still a drop); HaTi itself never
    attaches a second database, so ATTACH is refused too (fresh review) */
 const sqlNoComments = q => String(q).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ').replace(/--[^\n]*/g, ' ');

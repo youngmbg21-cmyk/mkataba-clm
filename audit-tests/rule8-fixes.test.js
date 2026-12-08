@@ -837,7 +837,11 @@ describe('D1/D2/D8 — the history\'s protections', () => {
     for (const bad of ['DROP TRIGGER contract_history_no_update', 'drop   trigger if exists x', 'PRAGMA writable_schema = ON', 'PRAGMA main.recursive_triggers=0',
       'DROP TABLE contract_history', 'DROP TABLE IF EXISTS "history_chain"', 'ALTER TABLE history_redactions RENAME TO x', 'alter table integrity_events add column z',
       /* fresh review: any schema's name before the table, quoted or not; a second database attached */
-      'DROP TABLE "main"."contract_history"', 'ALTER TABLE temp . erase_records RENAME TO y', 'PRAGMA "main".writable_schema=1', "ATTACH DATABASE 'x.db' AS other", ' attach  ? as two'])
+      'DROP TABLE "main"."contract_history"', 'ALTER TABLE temp . erase_records RENAME TO y', 'PRAGMA "main".writable_schema=1', "ATTACH DATABASE 'x.db' AS other", ' attach  ? as two',
+      /* second fresh review: the contracts table carries the history's own triggers — dropping it (or renaming it away,
+         then dropping that) drops them; adding a column stays HaTi's ordinary work */
+      'DROP TABLE contracts', 'drop table if exists main."contracts"', 'ALTER TABLE contracts RENAME TO old_contracts', 'ALTER TABLE contracts RENAME COLUMN json TO j',
+      'ALTER TABLE "contracts" DROP COLUMN json'])
       assert.ok(re.test(bad), bad);
     /* and read with its comments taken out: a comment between the words is no way round */
     const strip = new Function(SRC.slice(SRC.indexOf('const sqlNoComments = '), SRC.indexOf('\n', SRC.indexOf('const sqlNoComments = '))) + '; return sqlNoComments;')();
