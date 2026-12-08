@@ -132,6 +132,7 @@ describe('Rule 7 — a daily backup off the server, and a restore that is tested
       full.name = 'Changed after the backup';
       await c.json('/api/contracts/MK-A2', { method: 'PUT', body: { contract: full, baseVersion: v } });
       fs.copyFileSync(file, file + '.keep');
+      fs.copyFileSync(file + '.manifest.json', file + '.keep.manifest.json');   /* its manifest goes with it (Rule 8 D13) */
     } finally { await h.stop(); }
     const fresh = tmp();
     const out = restore(file + '.keep', fresh);
@@ -158,6 +159,10 @@ describe('Rule 7 — a daily backup off the server, and a restore that is tested
       const list = await c.json('/api/backups');
       assert.equal(list.offsite, 'hati-backups');
       copy = path.join(tmp(), 'offsite.db.gz'); fs.writeFileSync(copy, put.body);
+      /* the manifest travels beside it in the store (Rule 8 D13), and is fetched beside it */
+      const mput = store.got.find(g => g.method === 'PUT' && /\.manifest\.json$/.test(g.url));
+      assert.ok(mput && mput.ok, 'the manifest reached the store, signed');
+      fs.writeFileSync(copy.replace(/\.gz$/, '') + '.manifest.json', mput.body);
       assert.ok(zlib.gunzipSync(put.body).subarray(0, 16).toString('latin1').startsWith('SQLite format 3'));
       /* the secret never leaves in the list */
       assert.equal(JSON.stringify(list).includes(store.secret), false);

@@ -79,6 +79,8 @@ services:
         sync: false   # the master key that seals stored secrets and files — set in the Render dashboard only, never in git
       - key: HATI_INTEGRITY_KEY
         sync: false   # Rule 8 (8 Dec 2026): makes the history chain and the seal (HMAC). Set in the Render dashboard only (openssl rand -hex 32), never in git; without it NOTHING can be sealed
+      - key: HATI_ANCHOR_URL
+        sync: false   # Rule 8 D13: BLOCKED – needs owner: which outside place? Leave unset (off) until the owner chooses
       - key: APP_URL
         sync: false   # set to this service's public https URL — scheduled email links depend on it
       - key: HATI_BACKUP_S3_ENDPOINT

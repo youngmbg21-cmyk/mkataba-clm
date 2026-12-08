@@ -644,3 +644,78 @@ describe('D1/D2/D8 — the history\'s protections', () => {
     } finally { await h.stop(); }
   });
 });
+
+/* D13 — THE BACKUP'S MANIFEST, AND THE OUTSIDE ANCHOR (a switch, blocked on the owner's choice of place) */
+describe('D13 — a backup is checked before it is restored; the outside anchor is a switch, off', () => {
+  const fs = require('node:fs'), os = require('node:os'), http = require('node:http');
+  const { spawnSync } = require('node:child_process');
+  const RESTORE = path.join(__dirname, '..', 'scripts', 'restore-backup.js');
+  const run = (args, env = {}) => spawnSync(process.execPath, [RESTORE, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+  const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hati-d13-'));
+  let h, W;
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
+  after(async () => { await h.stop(); });
+
+  test('who must not: only an admin makes a backup; the manifest is keyed and names the chain\'s last entry', async () => {
+    assert.equal((await h.client('anon').raw('/api/backups', { method: 'POST' })).status, 401);
+    assert.equal((await W.unrestricted.raw('/api/backups', { method: 'POST' })).status, 403);
+    const b = await W.admin.json('/api/backups', { method: 'POST' });
+    const file = path.join(h.dataDir, 'backups', b.backup.file);
+    const m = JSON.parse(fs.readFileSync(file + '.manifest.json', 'utf8'));
+    assert.equal(m.sha256, b.backup.sha256); assert.ok(m.chainSeq > 0); assert.match(m.mac, /^[0-9a-f]{64}$/);
+    const body = JSON.stringify([m.v, m.file, m.at, m.bytes, m.sha256, m.chainSeq, m.chainHead, m.contracts]);
+    assert.equal(m.mac, crypto.createHmac('sha256', H.TEST_INTEGRITY_KEY).update(body).digest('hex'), 'keyed with the host\'s key');
+    const ok = run([file, tmp()]);
+    assert.equal(ok.status, 0, ok.stderr); assert.match(ok.stdout, /matches its manifest/);
+  });
+
+  test('refused: a manifest re-made without the key, a restore without the key, a file one byte changed — nothing touched', async () => {
+    const b = await W.admin.json('/api/backups', { method: 'POST' });
+    const file = path.join(h.dataDir, 'backups', b.backup.file);
+    const dir = tmp(), f2 = path.join(dir, 'b.db');
+    fs.copyFileSync(file, f2);
+    const m = JSON.parse(fs.readFileSync(file + '.manifest.json', 'utf8'));
+    /* re-made with a guessed key */
+    fs.writeFileSync(f2 + '.manifest.json', JSON.stringify({ ...m, mac: crypto.createHmac('sha256', 'x'.repeat(40)).update('y').digest('hex') }));
+    let target = tmp(); let r = run([f2, target]);
+    assert.equal(r.status, 3); assert.match(r.stderr, /not made with this HaTi's key/); assert.equal(fs.existsSync(path.join(target, 'hati.db')), false);
+    fs.copyFileSync(file + '.manifest.json', f2 + '.manifest.json');
+    r = run([f2, target], { HATI_INTEGRITY_KEY: '' });
+    assert.equal(r.status, 3); assert.match(r.stderr, /HATI_INTEGRITY_KEY is not set here/);
+    { const d = new sqlite.DatabaseSync(f2); try { d.prepare("UPDATE users SET name='Someone Else' WHERE email='admin@example.co.ke'").run(); } finally { d.close(); } }
+    r = run([f2, target]);
+    assert.equal(r.status, 3); assert.match(r.stderr, /changed after HaTi made it/); assert.equal(fs.existsSync(path.join(target, 'hati.db')), false);
+  });
+
+  test('without the key a backup is still made but carries no manifest, and the log says a restore cannot be verified', async () => {
+    const h2 = await H.startHati({ HATI_INTEGRITY_KEY: '' });
+    try {
+      const W2 = await H.seedWorkspace(h2, { approvalRules: [] });
+      const b = await W2.admin.json('/api/backups', { method: 'POST' });
+      assert.equal(fs.existsSync(path.join(h2.dataDir, 'backups', b.backup.file + '.manifest.json')), false);
+      assert.match(h2.log(), /NO MANIFEST/);
+    } finally { await h2.stop(); }
+  });
+
+  test('THE OUTSIDE ANCHOR: off and said "Blocked – needs owner" until a place is named; switched on, a backup sends the chain\'s last entry, keyed, and it is written down', async () => {
+    const boot = await W.admin.json('/api/bootstrap');
+    assert.deepEqual(boot.integrity.anchor, { on: false, say: 'Blocked – needs owner: which outside place?' });
+    const got = [];
+    const srv = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { got.push(JSON.parse(b)); res.end('ok'); }); });
+    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    const h3 = await H.startHati({ HATI_ANCHOR_URL: 'http://127.0.0.1:' + srv.address().port + '/anchor' });
+    try {
+      const W3 = await H.seedWorkspace(h3, { approvalRules: [] });
+      await W3.admin.json('/api/backups', { method: 'POST' });
+      for (let i = 0; i < 100 && !got.length; i++) await new Promise(r => setTimeout(r, 50));
+      assert.equal(got.length >= 1, true, 'sent');
+      const a = got[0];
+      assert.equal(a.mac, crypto.createHmac('sha256', H.TEST_INTEGRITY_KEY).update(JSON.stringify([a.v, a.at, a.why, a.chainSeq, a.chainHead])).digest('hex'));
+      assert.equal(JSON.stringify(a).includes('MK-'), false, 'no contract, name or wording leaves — only the fingerprint');
+      for (let i = 0; i < 100; i++) { const b3 = await W3.admin.json('/api/bootstrap'); if (b3.integrity.anchor.last) break; await new Promise(r => setTimeout(r, 50)); }
+      const b3 = await W3.admin.json('/api/bootstrap');
+      assert.equal(b3.integrity.anchor.on, true); assert.equal(b3.integrity.anchor.last.kind, 'anchored');
+      assert.equal((await W3.unrestricted.json('/api/bootstrap')).integrity, undefined, 'an Editor is not shown it');
+    } finally { await h3.stop(); srv.close(); }
+  });
+});

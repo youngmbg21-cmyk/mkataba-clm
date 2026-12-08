@@ -6520,7 +6520,9 @@ async function stIntegrityOpen(){
   state.integrity=Object.assign({},state.integrity||{},{ history:{ ok:r.ok, at:r.at, counts:r.counts, keyed:r.keyed, lines:r.lines } });
   const lines=Object.entries(r.counts||{}).map(([k,n])=>`<li>${esc(i18t('st_hist_k_'+k.replace(/-/g,'_'))||k)}: <b>${Number(n)}</b></li>`).join('');
   const html=`<p class="lgp-sub">${esc(r.ok?i18t('st_hist_ok',{ n:r.lines }):i18t('st_hist_bad'))}</p>${lines?`<ul class="st-hist-list">${lines}</ul>`:''}`
-    +`${r.keySay?`<p class="lgp-sub">${esc(i18t('st_need_intkey_sub'))}</p>`:''}<p class="lgp-sub">${esc(i18t('st_hist_honest'))}</p>`;
+    +`${r.keySay?`<p class="lgp-sub">${esc(i18t('st_need_intkey_sub'))}</p>`:''}<p class="lgp-sub">${esc(i18t('st_hist_honest'))}</p>`
+    /* the outside anchor (D13): a switch, off until the owner names a place */
+    +`<p class="lgp-sub">${esc(i18t(state.integrity&&state.integrity.anchor&&state.integrity.anchor.on?'st_hist_anchor_on':'st_hist_anchor_off'))}</p>`;
   lgpOpen({ title:i18t('st_hist_t'), rows:[], html, noCancel:false, cancelLabel:i18t('lgp_close') });
   try{ renderTeam(); }catch(_){ globalThis.hatiQuiet?.('views/settings:stIntegrityOpen', _); }
 }

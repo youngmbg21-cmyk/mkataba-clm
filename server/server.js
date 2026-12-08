@@ -724,7 +724,10 @@ function historyChainVerify() {
     const want = events.get(v.id);
     if (want === undefined) say('protection-log-outside-hati', { eventId: v.id });
     else if (want !== ievHash(v)) say('protection-log-edited', { eventId: v.id });
-    else if (v.kind === 'protection-removed' && Date.parse(v.at) >= soon) {
+    else if (v.kind === 'restored-unverified' && Date.parse(v.at) >= soon) {
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (2)', _); }
+      say('restored-unverified', { eventId: v.id, at: v.at, file: d.file || '', why: d.why || '' });
+    } else if (v.kind === 'protection-removed' && Date.parse(v.at) >= soon) {
       let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify', _); }
       say('protection-removed', { eventId: v.id, at: v.at, names: d.names || [] });
     }
@@ -6501,9 +6504,43 @@ function backupPrune() {
   const files = backupFilesOnDisk();
   const drop = files.slice(0, Math.max(0, files.length - backupKeep()));
   for (const f of drop) {
-    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); db.prepare('UPDATE backups SET pruned_at=? WHERE file=? AND pruned_at IS NULL').run(now(), f); }
+    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); try { fs.unlinkSync(path.join(BACKUP_DIR, f + '.manifest.json')); } catch (_) { hatiQuiet('server:backupPrune manifest', _); } db.prepare('UPDATE backups SET pruned_at=? WHERE file=? AND pruned_at IS NULL').run(now(), f); }
     catch (e) { console.error('[backup] could not remove an old backup ' + f + ': ' + e.message); }
   }
+}
+/* THE BACKUP'S MANIFEST (Rule 8 deep audit D13, 8 Dec 2026): beside every backup, <file>.manifest.json — its size, its
+   fingerprint (SHA-256 of the whole file), the history chain's last entry at that moment, and a keyed fingerprint over
+   all of it (HMAC-SHA-256 with HATI_INTEGRITY_KEY, which lives in the host's secret store, never in the file). A backup
+   changed after it was made, or a manifest re-made without the key, no longer matches: scripts/restore-backup.js
+   checks it and refuses, or restores only on an explicit --accept-unverified "<reason>", which HaTi then says to the
+   admins at its next start. Without the key no manifest is made, and the restore says so. */
+const BACKUP_MANIFEST_V = 1;
+const backupManifestBody = m => JSON.stringify([BACKUP_MANIFEST_V, m.file, m.at, m.bytes, m.sha256, m.chainSeq, m.chainHead, m.contracts]);
+function backupManifestWrite(full, { file, at, bytes, sha256 }) {
+  if (!INTEGRITY_KEY) { console.error(`[backup] ${file}: NO MANIFEST — ${INTEGRITY_KEY_SAY}. A restore of this backup cannot be verified.`); return null; }
+  const d = new DatabaseSync(full, { readOnly: true });
+  let head, contracts;
+  try { head = d.prepare('SELECT seq, row_hash FROM history_chain ORDER BY seq DESC LIMIT 1').get() || { seq: 0, row_hash: 'GENESIS' };
+    contracts = d.prepare('SELECT COUNT(*) n FROM contracts').get().n; } finally { d.close(); }
+  const m = { v: BACKUP_MANIFEST_V, file, at, bytes, sha256, chainSeq: head.seq, chainHead: head.row_hash, contracts };
+  m.mac = integMac(backupManifestBody(m));
+  fs.writeFileSync(full + '.manifest.json', JSON.stringify(m, null, 2));
+  return m;
+}
+/* A RESTORE THAT COULD NOT BE VERIFIED, ACCEPTED BY A PERSON: the restore script leaves a note in the data folder; the
+   start reads it once, says it loudly, writes it into the protections' log (shown to admins for PROT_SAY_DAYS days)
+   and moves the note aside */
+{
+  const note = path.join(DATA_DIR, 'hati.db.restored-unverified.json');
+  try {
+    if (fs.existsSync(note)) {
+      let n = {}; try { n = JSON.parse(fs.readFileSync(note, 'utf8')); } catch (_) { hatiQuiet('server:restored-unverified read', _); }
+      const detail = { at: String(n.at || ''), file: String(n.file || ''), why: String(n.why || '').slice(0, 300), reason: String(n.reason || '').slice(0, 300) };
+      txn0(() => integrityEvent('restored-unverified', detail));
+      console.error(`[HaTi] RESTORED FROM A BACKUP THAT COULD NOT BE VERIFIED: ${detail.file} — ${detail.why}. Accepted by hand: "${detail.reason}". Admins are shown this.`);
+      fs.renameSync(note, note + '.seen-' + Date.now());
+    }
+  } catch (e) { srvFailLog('reading the unverified-restore note', e); }
 }
 const backupView = r => r && ({ id: r.id, at: r.at, file: r.file, bytes: r.bytes, sha256: r.sha256, reason: r.reason,
   error: r.error || null, offsite: r.offsite || null, offsiteError: r.offsite_error || null, kept: !r.pruned_at,
@@ -6526,6 +6563,7 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
     const digest = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
     const id = db.prepare('INSERT INTO backups (at, file, bytes, sha256, reason, by_id) VALUES (?,?,?,?,?,?)').run(at, file, bytes, digest, reason, by).lastInsertRowid;
     row = db.prepare('SELECT * FROM backups WHERE id=?').get(id);
+    backupManifestWrite(full, { file, at, bytes, sha256: digest });
   } catch (e) {
     /* RULE 9: the detail goes to the server log under a reference; the admins' backup list keeps the sentence and it */
     const said = `The backup could not be made. Reference ${srvFailLog('the backup', e)}.`;
@@ -6541,6 +6579,14 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
       const put = s3SignedPut(store, key, gz);
       const r = await fetch(put.url, { method: 'PUT', headers: put.headers, body: gz, signal: AbortSignal.timeout(10 * 60 * 1000) });
       if (!r.ok) { const err = new Error('the store answered ' + r.status + ' ' + String(await r.text().catch((err) => { hatiQuiet('server:backupNow (2)', err); return ''; })).slice(0, 200)); err.status = r.status; throw err; }
+      /* its manifest travels with it, beside it in the store (D13) */
+      const mf = path.join(BACKUP_DIR, file + '.manifest.json');
+      if (fs.existsSync(mf)) {
+        const mb = fs.readFileSync(mf), mkey = store.prefix + file + '.manifest.json';
+        const mput = s3SignedPut(store, mkey, mb);
+        const r2 = await fetch(mput.url, { method: 'PUT', headers: { ...mput.headers, 'content-type': 'application/json' }, body: mb, signal: AbortSignal.timeout(60 * 1000) });
+        if (!r2.ok) { const err = new Error('the store answered ' + r2.status + ' for the manifest'); err.status = r2.status; throw err; }
+      }
       db.prepare("UPDATE backups SET offsite='sent', offsite_key=? WHERE id=?").run(key, row.id);
     } catch (e) {
       /* RULE 9: the store's own words stay in the server log under a reference; the list says the sentence, the
@@ -6550,6 +6596,7 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
       db.prepare("UPDATE backups SET offsite='failed', offsite_key=?, offsite_error=? WHERE id=?").run(key, said, row.id);
     }
   }
+  Promise.resolve(anchorSend('backup')).catch(err => hatiQuiet('server:anchorSend (backup)', err));
   return backupView(db.prepare('SELECT * FROM backups WHERE id=?').get(row.id));
 }
 function backupDue() {
@@ -26177,7 +26224,32 @@ function historyCheckNow() {
   if (!historyIntegrity.ok) console.error(`[HaTi] HISTORY CHECK FAILED: ${Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ')}`);
   return historyIntegrity;
 }
-setInterval(() => { try { historyCheckNow(); } catch (e) { srvFailLog('the six-hourly history check', e); } }, 6 * 3600 * 1000).unref();
+/* THE OUTSIDE ANCHOR (Rule 8 deep audit D13) — BLOCKED, NEEDS THE OWNER: WHICH OUTSIDE PLACE? (owner, 8 Dec 2026: "Do not
+   choose for me.") Built as a switch, OFF until the host names a place: HATI_ANCHOR_URL (https) receives, after every
+   history check and every backup, the chain's last entry and its keyed fingerprint — a copy outside this server and
+   outside the database file, so a whole file replaced or a chain re-made can be compared against what was sent. Each
+   send is written in the protections' log ('anchored' or 'anchor-failed'). Nothing is sent while the switch is off. */
+const ANCHOR_BLOCKED_SAY = 'Blocked – needs owner: which outside place?';
+const anchorUrl = () => { const u = String(process.env.HATI_ANCHOR_URL || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; };
+async function anchorSend(why) {
+  const url = anchorUrl();
+  if (!url || !INTEGRITY_KEY) return null;
+  const h = db.prepare('SELECT seq, row_hash FROM history_chain ORDER BY seq DESC LIMIT 1').get() || { seq: 0, row_hash: 'GENESIS' };
+  const body = { v: 1, at: new Date().toISOString(), why: String(why || ''), chainSeq: h.seq, chainHead: h.row_hash };
+  body.mac = integMac(JSON.stringify([body.v, body.at, body.why, body.chainSeq, body.chainHead]));
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error('the outside place answered ' + r.status);
+    txn0(() => integrityEvent('anchored', { chainSeq: h.seq, chainHead: h.row_hash, why: body.why }));
+    return true;
+  } catch (e) {
+    const ref = srvFailLog('sending the history anchor outside', e);
+    try { txn0(() => integrityEvent('anchor-failed', { chainSeq: h.seq, ref })); } catch (e2) { hatiQuiet('server:anchorSend', e2); }
+    return false;
+  }
+}
+setInterval(() => { try { historyCheckNow(); } catch (e) { srvFailLog('the six-hourly history check', e); }
+  Promise.resolve(anchorSend('check')).catch(err => hatiQuiet('server:anchorSend (check)', err)); }, 6 * 3600 * 1000).unref();
 /* at the start too, once everything is loaded: the chain was checked before any write (above); now the seals with it */
 setImmediate(() => { try { const r = historyCheckNow(); if (r.counts['seal-broken']) console.error(`[HaTi] SEAL CHECK FAILED AT START: ${r.counts['seal-broken']} sealed contracts no longer match their seal.`); }
   catch (e) { srvFailLog('the history and seal check at the start', e); } });
@@ -26185,6 +26257,8 @@ app.get('/api/history/verify', auth, admin, (req, res) => { res.json(historyChec
 /* what an admin is warned of: the history check's last answer, and the key it could not use */
 const integrityBook = me => ({ history: historyIntegrity ? { ok: historyIntegrity.ok, at: historyIntegrity.at, counts: historyIntegrity.counts,
   keyed: historyIntegrity.keyed, lines: historyIntegrity.lines } : null, keySay: INTEGRITY_KEY_SAY || null,
+  anchor: anchorUrl() ? { on: true, last: (db.prepare("SELECT at, kind FROM integrity_events WHERE kind IN ('anchored','anchor-failed') ORDER BY id DESC LIMIT 1").get() || null) }
+    : { on: false, say: ANCHOR_BLOCKED_SAY },
   eraseWaiting: (db.prepare("SELECT COUNT(*) n FROM erase_requests WHERE status='waiting' AND by_id<>?").get(String(me.id)) || {}).n || 0 });
 /* the former members an admin may choose from (names and ids HaTi's own records hold; never typed) */
 app.get('/api/people/erase/former', auth, admin, (req, res) => {

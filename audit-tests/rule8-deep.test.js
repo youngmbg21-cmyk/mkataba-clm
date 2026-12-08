@@ -12,7 +12,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const crypto = require('node:crypto');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const sqlite = require('node:sqlite');
 const H = require('../test/helpers');
 
@@ -387,29 +387,42 @@ describe('Rule 8 deep audit — restoring a backup', () => {
   before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
   after(async () => { if (h2) await h2.stop(); await h.stop(); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {} });
 
-  test('GAP (R8-D13): a backup with its history rewritten (triggers dropped in the copy) is restored and started on, and nobody is told', async () => {
+  test('FIXED (was GAP R8-D13): a backup with its history rewritten after HaTi made it is REFUSED by the restore; restored only on an explicit --accept-unverified with a reason, and then HaTi\'s start says it to the admins', async () => {
+    const RESTORE = path.join(__dirname, '..', 'scripts', 'restore-backup.js');
+    const run = (...a) => spawnSync(process.execPath, [RESTORE, ...a], { encoding: 'utf8' });
+    const b = await W.admin.json('/api/backups', { method: 'POST' });
+    const file = path.join(h.dataDir, 'backups', b.backup.file);
+    assert.ok(fs.existsSync(file + '.manifest.json'), 'HaTi wrote the backup\'s manifest');
+    /* a copy made by hand (no manifest) and the real backup changed after it was made */
     const copy = path.join(tmp, 'hati-copy.db');
     { const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db')); try { d.exec(`VACUUM INTO '${copy}'`); } finally { d.close(); } }
-    { const d = new sqlite.DatabaseSync(copy);
+    { const d = new sqlite.DatabaseSync(file);
       try {
         d.exec('DROP TRIGGER contract_history_no_update; DROP TRIGGER contract_history_no_delete');
         d.prepare("UPDATE contract_history SET changes='{\"record\":{\"before\":null,\"after\":{\"value\":1}}}' WHERE contract_id='MK-A1'").run();
         d.prepare("DELETE FROM contract_history WHERE contract_id='MK-B1'").run();
       } finally { d.close(); } }
     dir2 = path.join(tmp, 'data');
-    const said = execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'restore-backup.js'), copy, dir2], { encoding: 'utf8' });
-    assert.match(said, /Restored/);
-    assert.ok(!/history|trigger|tamper|warn/i.test(said), 'the restore says nothing about the history');
+    let r = run(file, dir2);
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.match(r.stderr, /does not match its manifest: it was changed after HaTi made it/);
+    assert.equal(fs.existsSync(path.join(dir2, 'hati.db')), false, 'nothing touched');
+    r = run(copy, dir2);
+    assert.equal(r.status, 3); assert.match(r.stderr, /no manifest/);
+    r = run(file, dir2, '--accept-unverified', 'short');
+    assert.notEqual(r.status, 0, 'a reason of a word is not a reason'); assert.equal(fs.existsSync(path.join(dir2, 'hati.db')), false);
+    /* accepted by a person, with a reason: restored, said loudly, and told to the admins at the start */
+    r = run(file, dir2, '--accept-unverified', 'the only copy left after the disk failed');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /WARNING: RESTORING A BACKUP THAT COULD NOT BE VERIFIED/);
     h2 = await H.startHati({ HATI_DATA: dir2 });
-    const d = new sqlite.DatabaseSync(path.join(dir2, 'hati.db'));
-    try {
-      assert.ok(d.prepare("SELECT 1 FROM sqlite_master WHERE name='contract_history_no_update'").get(), 'the start re-made the triggers');
-      assert.equal(JSON.parse(d.prepare("SELECT changes FROM contract_history WHERE contract_id='MK-A1' ORDER BY id").get().changes).record.after.value, 1,
-        'the rewritten history is now the history');
-      assert.equal(d.prepare("SELECT COUNT(*) n FROM contract_history WHERE contract_id='MK-B1'").get().n, 0, 'the deleted rows are simply gone');
-    } finally { d.close(); }
-    /* (since D9, 8 Dec 2026: the server's start DOES say it — the history check runs before anything is written; the
-       restore itself is D13's, still open here) */
-    assert.match(h2.log(), /HISTORY CHECK FAILED AT START/, 'the server\'s start now says it (D9)');
+    assert.match(h2.log(), /RESTORED FROM A BACKUP THAT COULD NOT BE VERIFIED/);
+    assert.match(h2.log(), /PROTECTION MISSING AT START/, 'the triggers dropped in the copy are named');
+    assert.match(h2.log(), /HISTORY CHECK FAILED AT START/, 'and the rewritten and deleted lines (D9)');
+    const a2 = h2.client('a2'); await a2.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+    const v = await a2.json('/api/history/verify');
+    assert.ok(v.problems.some(p => p.kind === 'restored-unverified' && /changed after HaTi made it/.test(p.why)), JSON.stringify(v.counts));
+    assert.ok(v.counts.edited >= 1 && v.counts.deleted >= 1);
+    assert.equal((await a2.json('/api/bootstrap')).integrity.history.ok, false, 'the admin is warned');
   });
 });

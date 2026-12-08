@@ -371,6 +371,9 @@ const TEST_SECRET_KEY = require('node:crypto').randomBytes(32).toString('hex');
    HATI_INTEGRITY_KEY, from the host's secret store only. A test server gets a real random one, once per test file (a
    restart on the same data still verifies what it chained); a test about the key itself names its own (or '' for none). */
 const TEST_INTEGRITY_KEY = require('node:crypto').randomBytes(32).toString('hex');
+/* the host's secret is the host's: a script a test runs beside the server (scripts/restore-backup.js checks a backup's
+   manifest with it, Rule 8 D13) finds the same key, as it would in the server's own Shell */
+process.env.HATI_INTEGRITY_KEY = TEST_INTEGRITY_KEY;
 async function startHati(env = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hati-test-'));
   const ai = await startAiStub();

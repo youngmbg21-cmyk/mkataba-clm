@@ -24882,3 +24882,13 @@ Fixed (8 Dec 2026, Rule 16 follow-up after GitHub's checks on #1231): the watchd
   database file is still possible: the next start and the history check name what the new file lacks (chain entries
   made with the key), and only a backup manifest (D13) can tell a whole older file apart. Tests: rule8-fixes "D1/D2/D8";
   rule8-deep D1, D2, D8 flipped; E7's planted permit now names an erase.
+
+- Fixed (8 Dec 2026, Rule 8 D13): every backup now carries a manifest beside it — its size, its SHA-256, the history
+  chain's last entry, all fingerprinted with HATI_INTEGRITY_KEY — sent with it to the off-server store. The restore script
+  checks it and REFUSES (nothing touched) a backup with no manifest, one made without the key, a re-made manifest, or a
+  file changed after HaTi made it; only --accept-unverified "<reason>" restores such a file, with a loud warning, and the
+  next start says it in the log and shows admins "restored from a backup that could not be verified" for 30 days.
+  Without the key a backup is made with no manifest and the log says a restore cannot be verified. THE OUTSIDE ANCHOR is
+  built as a switch, OFF: HATI_ANCHOR_URL — Blocked, needs the owner: which outside place? (not chosen for them).
+  Old tests changed and listed in the audit doc: rule7-backup-restore (the drill's renamed copy and the off-server copy
+  now carry their manifest); test/helpers.js gives scripts the test key as the host would.
