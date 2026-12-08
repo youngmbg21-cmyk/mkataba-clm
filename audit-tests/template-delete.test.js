@@ -179,6 +179,17 @@ describe('LIBRARY — DELETE /api/templates/:id (company standards)', () => {
     } finally { await h2.stop(); }
   });
 
+  test('Q2 — the guard reads the template_id COLUMN only: a contract that names its template in its record but not in that column (an older row) does not stop the delete, and stays intact', async () => {
+    const t = await makeTemplate('Audit Old Row Supply');
+    const c = { ...H.FIXTURES[1], id: 'MK-OLD1', name: 'Audit old row contract', libraryTemplateId: t.id, libraryTemplateVersionId: t.vId, status: 'Draft' };
+    await H.plantContract(h, null, c);   /* written as a row from before the column existed: template_id left empty */
+    assert.equal(countRows(h, 'SELECT COUNT(*) n FROM contracts WHERE template_id IS NULL AND id=?', 'MK-OLD1'), 1);
+    const before = clean(await W.admin.json('/api/contracts/MK-OLD1'));
+    assert.equal((await W.admin.raw('/api/templates/' + t.id, { method: 'DELETE' })).status, 200, 'deleted, although a contract names it');
+    assert.deepEqual(clean(await W.admin.json('/api/contracts/MK-OLD1')), before, 'the contract itself is unchanged and still opens');
+    assert.deepEqual(tableCounts(t.id, t.vId), { templates: 0, versions: 0, blocks: 0, fields: 0 });
+  });
+
   describe('Q2 — a template contracts were drafted from', () => {
     let t; const ids = {}; const was = {};
     before(async () => {
@@ -299,7 +310,10 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     const del = fnOf(read('js/views/library.js'), 'deleteTemplateGuarded');
     assert.match(del, /confirmDialog\(/);
     assert.match(del, /are gone for good/);
-    assert.match(del, /toast\(`Template “\$\{t\.name\}” deleted`\)/);
+    /* FINDING (not fixed, the owner asked for facts only): the "deleted" message is a BARE toast, which prints nothing
+       (js/core.js toast: no kind = silent). Pinned so a fix turns this red and is noticed. */
+    assert.match(del, /toast\(`Template “\$\{t\.name\}” deleted`\);/);
+    assert.match(read('js/core.js'), /if\(kind===undefined\|\|kind===null\|\|kind===''\) return;/);
     assert.doesNotMatch(del, /undo|Undo/, 'no Undo is offered');
   });
 
@@ -331,18 +345,27 @@ describe('LIST — PUT /api/settings/templates (the drafting templates)', () => 
     assert.equal(was.filled.fields.client_name, 'Filled Client Ltd');
     assert.match(was.filled.redlineText, /Filled Client Ltd/, 'the wording was copied into the contract at drafting');
     assert.equal(was.signed.status, 'Signed');
+    /* the seal binds the stored words: its textHash is the fingerprint of the contract's own wording, still there */
+    assert.equal(was.signed.execution.textHash, sha(was.signed.redlineText));
   });
 
   test('Q2 — the page\'s readers of a contract\'s template, run with the template gone', () => {
     /* "Created from <template>" note: names the template from the contract's own copy of its name and says it was deleted */
     const src = fnOf(read('js/views/contract.js'), 'templateProvenanceHtml');
+    const i18 = read('js/i18n.js');
+    const word = k => { const m = i18.match(new RegExp('\\b' + k + ":\\s*'((?:[^'\\\\]|\\\\.)*)'")); assert.ok(m, k); return m[1].replace(/\\'/g, "'"); };
     const ctx = { window: { customTemplates: true }, customTemplates: () => [], templateVersionNo: t => Number((t && t.version) || 1),
-      i18t: k => ({ ct_created_from: 'Created from', ct_keeps_wording: 'This contract keeps its wording', ct_template_deleted: 'The template itself has since been deleted.' })[k] || k,
-      icon: () => '' };
+      i18t: k => word(k), icon: () => '' };
     vm.createContext(ctx); vm.runInContext(src, ctx);
     const html = ctx.templateProvenanceHtml(was.filled);
     assert.match(html, /Created from <b>Audit Master Services v2<\/b>/);
     assert.match(html, /The template itself has since been deleted\./);
+    /* FINDING: the card reads "deleted" off the reader's OWN list, so a template that still exists but sits in a private
+       stream this reader is not named in (the server leaves it out of their list, tplListFor) reads exactly the same */
+    ctx.customTemplates = () => [];   /* what a reader outside that private stream is sent */
+    assert.equal(ctx.templateProvenanceHtml(was.filled), html, 'hidden and deleted look alike');
+    /* FINDING: a contract drafted from a LIBRARY template (libraryTemplateId) gets no "Created from" card at all */
+    assert.equal(ctx.templateProvenanceHtml({ id: 'MK-X', libraryTemplateId: 'tpl_x', templateForm: { templateId: 'tpl_x', templateName: 'X' } }), '');
     /* the negotiation's reading of where a contract came from: still "custom-template" */
     const np = fnOf(read('js/negotiation.js'), 'negoIntakePath');
     const c2 = { window: { customTemplates: true, isUpload: () => false }, customTemplates: () => [] };
