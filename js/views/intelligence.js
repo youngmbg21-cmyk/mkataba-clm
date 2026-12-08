@@ -3939,7 +3939,7 @@ async function intelGraphAsk(q){
       const all=state.contracts||[];
       const cards=all.slice(0,GRAPH_ASK_CAP).map(graphCopilotCard);
       if(all.length>cards.length) capped={ sent:cards.length, total:all.length };
-      payload={ query:q, contracts:cards, sent:cards.length, total:all.length,
+      payload={ query:q, contracts:cards, total:all.length,
         history: intel.history.slice(-9,-1).filter(m=>m.text).map(m=>({role:m.role,text:m.text})),
         activeIds: act.ids?[...act.ids]:null,
         screen: graphAskScreen() };
