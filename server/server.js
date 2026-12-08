@@ -251,6 +251,12 @@ const fileInsert = (id, name, mime, dataUrl, at) => db.prepare('INSERT INTO file
   .run(id, name, mime, fileDataSeal(id, dataUrl), at);
 /* the settings rows that are secrets (getSetting/setSetting seal and open them) */
 const SECRET_SETTINGS = new Set(['aiKey', 'mailKey']);
+/* the settings rows that are an OBJECT holding a secret beside parts that are not: only the named fields are sealed
+   (Deep Check of round 2, E11: the phone-alert key pair's private half, `pushVapid.priv`, was kept in plain; its public
+   half is handed to every browser and stays readable). A field that does not open reads as null — refused, said, and
+   never used nor replaced by its reader. */
+const SECRET_SETTING_FIELDS = { pushVapid: ['priv'] };
+const SECRET_FIELD_CTX = (k, f) => 'settings:' + k + '.' + f;
 const TOTP_SECRET_CTX = id => 'users.totp_secret:' + id;
 const TOTP_PENDING_CTX = id => 'users.totp_pending:' + id;
 const WEBHOOK_SECRET_CTX = id => 'webhooks.secret:' + id;
@@ -576,15 +582,39 @@ const _histActorClear = db.prepare('UPDATE history_actor SET actor = NULL WHERE 
    and is recorded as such — never pinned on the last person who used HaTi. */
 const HISTORY_WRITE_RE = /^\s*(?:INSERT|REPLACE|UPDATE|DELETE)\b[\s\S]*?\bcontracts\b(?!_)/i;
 const _dbPrepare = db.prepare.bind(db);
+const _histActorGet = db.prepare('SELECT actor FROM history_actor WHERE id = 1');
+/* A WRITER IS NEVER LEFT BEHIND (Deep Check of round 2, Rule 8). The clear used to run after the write in its own
+   statement, its failure swallowed — so a failed clear left the last person who used HaTi set, to be pinned on the next
+   write made from outside the app. Now the set, the write and the clear are ONE transaction (or, inside a transaction
+   already open, part of it, with the writer it found put back — the erasure names its own): what any other connection
+   can ever see is the writer cleared. A clear that fails is said (srvFailLog) and takes the write back with it — a
+   contract change is never kept with its writer left standing. And the start-up clears a writer an older run left. */
+_histActorClear.run();
 function histWrite(fn) {
-  _histActorSet.run(JSON.stringify(histActorNow()));
-  try { return fn(); } finally { try { _histActorClear.run(); } catch (_) { hatiQuiet('server:histWrite', _);} }
+  const own = !db.isTransaction;
+  if (own) db.exec('BEGIN IMMEDIATE');
+  let out, err = null, prev = null;
+  try {
+    if (!own) prev = (_histActorGet.get() || {}).actor || null;
+    _histActorSet.run(JSON.stringify(histActorNow()));
+    out = fn();
+  } catch (e) { err = e; }
+  try { if (prev == null) _histActorClear.run(); else _histActorSet.run(prev); }
+  catch (e) { srvFailLog('clearing who was writing a contract (the history\'s writer)', e); if (!err) err = e; }
+  if (own) {
+    if (err) { try { db.exec('ROLLBACK'); } catch (e) { srvFailLog('taking back a contract write whose writer could not be cleared', e); } }
+    else { try { db.exec('COMMIT'); } catch (e) { err = e; try { db.exec('ROLLBACK'); } catch (e2) { srvFailLog('taking back a contract write that did not commit', e2); } } }
+  }
+  if (err) throw err;
+  return out;
 }
 db.prepare = function prepareWithHistory(sql) {
   const st = _dbPrepare(sql);
   if (!HISTORY_WRITE_RE.test(String(sql))) return st;
   return new Proxy(st, { get(t, p) {
-    if (p === 'run') return (...a) => histWrite(() => t.run(...a));
+    /* every way a statement runs is seen: run, and get / all for a write that answers rows (RETURNING) */
+    if (p === 'run' || p === 'get' || p === 'all') return (...a) => histWrite(() => t[p](...a));
+    if (p === 'iterate') return (...a) => histWrite(() => t.all(...a))[Symbol.iterator]();
     const v = t[p]; return typeof v === 'function' ? v.bind(t) : v;
   } });
 };
@@ -638,6 +668,11 @@ const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.
    as '' — no key — and is never used (E11, security round 2). */
 const getSetting = k => { const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k); if (!r) return null;
   const v = JSON.parse(r.json);
+  if (SECRET_SETTING_FIELDS[k] && v && typeof v === 'object' && !Array.isArray(v)) {
+    const out = { ...v };
+    for (const f of SECRET_SETTING_FIELDS[k]) if (typeof out[f] === 'string' && out[f]) out[f] = secretOpen(out[f], SECRET_FIELD_CTX(k, f));
+    return out;
+  }
   return SECRET_SETTINGS.has(k) && typeof v === 'string' && v ? (secretOpen(v, 'settings:' + k) || '') : v; };
 /* The private-stream list, parsed once per write (privateStreamsAll): every
    access check and every money figure asks it, and the settings blob it lives
@@ -663,6 +698,10 @@ function mailroomSeal(v) {
 }
 const setSetting = (k, v) => { if (k === 'appSettings') { _psMemo = null; v = mailroomSeal(v); }
   if (SECRET_SETTINGS.has(k) && typeof v === 'string') v = secretSeal(v.trim(), 'settings:' + k);
+  if (SECRET_SETTING_FIELDS[k] && v && typeof v === 'object' && !Array.isArray(v)) {
+    v = { ...v };
+    for (const f of SECRET_SETTING_FIELDS[k]) if (typeof v[f] === 'string' && v[f] && !secretIsSealed(v[f])) v[f] = secretSeal(v[f], SECRET_FIELD_CTX(k, f));
+  }
   return db.prepare('INSERT INTO settings (key,json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET json=excluded.json').run(k, JSON.stringify(v)); };
 /* a key an older HaTi saved in plain is sealed the first time this server starts */
 { const st0 = getSetting('appSettings');
@@ -1232,6 +1271,19 @@ function secretsSealAtRest() {
     if (typeof v !== 'string') continue;
     const next = textNext(v.trim() === v ? v : v.trim(), 'settings:' + k);
     if (next != null) db.prepare('UPDATE settings SET json=? WHERE key=?').run(JSON.stringify(next), k);
+  }
+  /* an object setting's secret fields (pushVapid.priv), one field at a time, the rest of the object kept as it is */
+  for (const [k, fields] of Object.entries(SECRET_SETTING_FIELDS)) {
+    const r = db.prepare('SELECT json FROM settings WHERE key=?').get(k);
+    let v = null; try { v = r ? JSON.parse(r.json) : null; } catch (e) { hatiQuiet('server:secretsSealAtRest (fields)', e); v = null; }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    let moved = false;
+    for (const f of fields) {
+      if (typeof v[f] !== 'string') continue;
+      const next = textNext(v[f], SECRET_FIELD_CTX(k, f));
+      if (next != null) { v[f] = next; moved = true; }
+    }
+    if (moved) db.prepare('UPDATE settings SET json=? WHERE key=?').run(JSON.stringify(v), k);
   }
   for (const u of db.prepare('SELECT id, totp_secret, totp_pending FROM users WHERE totp_secret IS NOT NULL OR totp_pending IS NOT NULL').all()) {
     const a = textNext(u.totp_secret, TOTP_SECRET_CTX(u.id)), b = textNext(u.totp_pending, TOTP_PENDING_CTX(u.id));
@@ -4141,7 +4193,9 @@ const BODY_SHAPES_USED = new Set();
 /* where in a route's chain the check stands: before the first part that reads the body — the route's own handler, or
    a middleware that trims or masks what the body carries (capAiInput, scopeAiPortfolio) — and so after every check
    of WHO is asking (auth, editor, admin, a rate count …), which answer 401 / 403 / 429 first, as they always did */
-const SHAPE_BODY_READERS = new Set(['capAiInput', 'scopeAiPortfolio']);
+/* shareTokenKnown is no reader, but what follows it is the file scan (inlineFilesGate): the shape is checked before the
+   link is looked up, the link before a single byte is scanned (Deep Check of round 2, Rule 12) */
+const SHAPE_BODY_READERS = new Set(['capAiInput', 'scopeAiPortfolio', 'shareTokenKnown']);
 function bodyShapeAt(handlers) {
   const i = handlers.findIndex(h => typeof h === 'function' && SHAPE_BODY_READERS.has(h.name));
   return i >= 0 ? i : Math.max(0, handlers.length - 1);
@@ -4155,6 +4209,8 @@ function bodyShapeGate(verb, route) {
   return function bodyShapeCheck(req, res, next) {
     const p = bodyShapeProblem(shape, req.body, { ticket });
     if (!p) return next();
+    /* a door that writes its refusals down (the Mailroom's mailroom_log) is told of this one too */
+    if (typeof req.shapeRefusedSay === 'function') req.shapeRefusedSay(p);
     return res.status(400).json({ error: p.say, field: p.field || undefined, kind: 'shape' });
   };
 }
@@ -16420,6 +16476,14 @@ function jobWait(id, ms, opts = {}) {
     }, ms);
   });
 }
+/* THE ONE WRITER OF A JOB'S "DONE": called inside the transaction that does a job's work where it has one (the
+   Mailroom's filing — Deep Check of round 2, Rule 13: the filing committed and only then was the job marked done, so a
+   crash between the two filed an email with no Message-ID again on the restart), else just after the work. Only a
+   running job becomes done, so a second call changes nothing. */
+function jobDoneIn(id, result) {
+  return db.prepare("UPDATE jobs SET status='done', result=?, error=NULL, updated_at=? WHERE id=? AND status='running'")
+    .run(JSON.stringify(result == null ? null : result), now(), id).changes === 1;
+}
 /* one try of one job: claimed (so it runs once), run in its door's context, then done — or back in the queue with a
    later time, or failed once its tries are spent */
 async function jobRunOne(id) {
@@ -16430,8 +16494,9 @@ async function jobRunOne(id) {
   let lastErr = null;
   try {
     const result = await histCtx.run({ req: def.via }, () => def.run(job));
-    db.prepare("UPDATE jobs SET status='done', result=?, error=NULL, updated_at=? WHERE id=?")
-      .run(JSON.stringify(result == null ? null : result), now(), id);
+    /* a job whose work wrote its own "done" in the same transaction as the work (the Mailroom's filing, jobDoneIn) is
+       already done: nothing is written twice */
+    jobDoneIn(id, result);
     /* what it carried goes once it is done — overwritten on disk, so on the heavy-work thread — and whoever waits is
        told only after (so nothing of the job is still being written when the sender's answer goes) */
     await HEAVYWORK.heavyRun('jobDrop', { id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
@@ -16674,8 +16739,10 @@ function mailroomSignatureUnclaim(req) {
   catch (e) { console.warn('[mailroom] could not give back a signature: ' + e.message); }
 }
 /* every refusal is said in the server's log and kept in mailroom_log (never the key, never the body) */
+/* a shape refusal in the log's words: which field and why, never its value */
+const mailroomShapeWhy = p => 'odd body (shape): ' + (p && p.field ? '"' + String(p.field).slice(0, 60) + '" ' : '') + ((p && p.why) || 'not the shape the Mailroom reads');
 function mailroomRefused(req, why) {
-  const ip = String(req.ip || '').slice(0, 64);
+  const ip = String((req && req.ip) || '').slice(0, 64);
   /* E13: the address is kept in mailroom_log (admins, 90 days), never in the host's log */
   console.warn('[mailroom] refused: ' + why);
   try {
@@ -16746,12 +16813,14 @@ async function mailroomJobRun(job) {
   const read = await HEAVYWORK.heavyRun('mailroomRead', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id),
     max: MAILROOM_MAX_FILES, maxBytes: MAILROOM_MAX_BYTES, fileCtx: FILE_CTX('') });
   if (read.bad === 'unopened') throw jobRefusal('The saved email does not open with this server\'s key.');
-  if (read.bad) { const e = jobRefusal('The email could not be read: its body is not a JSON object.'); e.notJson = true; throw e; }
+  /* a body refused here (one too big to read on the request line) is written to mailroom_log as every refusal at the
+     door is — the sender was already let in by its key or signature (Deep Check of round 2) */
+  if (read.bad) { mailroomRefused(null, 'odd body: not a JSON object'); const e = jobRefusal('The email could not be read: its body is not a JSON object.'); e.notJson = true; throw e; }
   const b = read.meta || {};
   /* RULE 6 ON EVERY EMAIL, whatever its size: the body (each attachment's content left on the heavy-work thread) is
      checked against the route's own shape by the one checker, as every other write route's body is */
   const odd = bodyShapeProblem(BODY_SHAPES['POST /api/mailroom'], b);
-  if (odd) { const e = jobRefusal(odd.say); e.shape = odd; throw e; }
+  if (odd) { mailroomRefused(null, mailroomShapeWhy(odd)); const e = jobRefusal(odd.say); e.shape = odd; throw e; }
   const from = clean(b.from).slice(0, 200);
   const subject = clean(b.subject).slice(0, 300);
   jobAbout(job.id, `An email from ${from || 'an unnamed sender'}` + (subject ? ` — "${subject}"` : ''));
@@ -16884,6 +16953,10 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   /* remembered only once something was filed: an email turned away whole (storage full, nothing readable) may come
      again; one partly filed is remembered, and its reply names what was skipped */
   if (messageId && filed.length) db.prepare('INSERT INTO mailroom_messages (message_id, at, ids) VALUES (?,?,?)').run(messageId, now(), JSON.stringify(filed));
+  /* AND THE JOB IS DONE IN THE SAME TRANSACTION (Rule 13): the filing and its job's end commit together, so no crash can
+     leave a filed email whose job is still "running" — to be filed again on the restart. The answer is the one
+     mailroomJobRun gives. */
+  if (filed.length) jobDoneIn(jobId, { ids: filed, skipped, ...(scan ? { scan } : {}), messageId });
   });
   } catch (e) {
     /* rolled back: the documents written for it are taken back, and nothing was counted */
@@ -16894,7 +16967,23 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   if (_storedBytes != null) _storedBytes += keep.reduce((n, k) => n + k.one.dataUrlLength, 0);
   return { ids: filed, skipped, ...(scan ? { scan } : {}) };
 }
-app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, async (req, res) => {
+/* WHO IS SENDING, BEFORE THE BODY'S SHAPE (Deep Check of round 2, Rules 6 + 12): with the Mailroom ON, the key or the
+   signature is checked here, in front of the route's shape gate — a stranger's post is refused 401 and written to
+   mailroom_log, whatever its body — and a shape refusal of a post let in is written to mailroom_log too
+   (req.shapeRefusedSay, which the gate calls). With the Mailroom OFF this door stands aside: the shape gate answers an
+   odd body 400 and the route answers everything else 404. Answering an odd body 404 as well (so an off route gives
+   nothing away) waits for the owner: audit-tests/rule6-input-shapes 6.2–6.5 pin a 400 from every write route. The
+   route's own check below stays as it was. */
+function mailroomDoor(req, res, next) {
+  if (!mailroomOn()) return next();
+  const signedWay = req.get('x-hati-signature') != null;
+  const refused = signedWay ? mailroomSignatureWhy(req)
+    : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
+  if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
+  req.shapeRefusedSay = p => mailroomRefused(req, mailroomShapeWhy(p));
+  next();
+}
+app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, mailroomDoor, async (req, res) => {
   if (!mailroomOn()) return res.status(404).json({ error: 'Not found' });
   const arrived = Date.now();
   const signedWay = req.get('x-hati-signature') != null;
@@ -29533,7 +29622,16 @@ const sigImageOk = v => v == null || v === ''
   || (typeof v === 'string' && v.length <= SIG_IMAGE_MAX && SIG_IMAGE_RE.test(v)
     && (d => !!d && fileBytesCheck(d.bytes, { mime: d.mime, allow: FILE_KINDS_IMAGE, max: SIG_IMAGE_MAX }).ok)(fileDataUrlBytes(v)));
 const SIG_FORMS = ['draw', 'type', 'upload'];
-app.post('/api/shares/:token/respond', rlShare, inlineFilesGate(null), (req, res) => {   // public: counterparty responds
+/* THE LINK BEFORE ITS FILES (Deep Check of round 2, Rule 12): a public door that carries files in its body asks
+   whether the link exists before a single byte is checked or sent to the virus scanner — a made-up token costs a
+   lookup, never a scan. The body's shape is checked just before this (SHAPE_BODY_READERS). The same answer as the
+   route's own for a link that is not there. */
+function shareTokenKnown(req, res, next) {
+  const t = String(req.params.token || '');
+  if (!t || !db.prepare('SELECT 1 FROM shares WHERE token=?').get(t)) return res.status(404).json({ error: 'Share link not found or expired' });
+  next();
+}
+app.post('/api/shares/:token/respond', rlShare, shareTokenKnown, inlineFilesGate(null), (req, res) => {   // public: counterparty responds
   const s = db.prepare('SELECT * FROM shares WHERE token=?').get(req.params.token);
   if (!s) return res.status(404).json({ error: 'Share link not found or expired' });
   if (refuseIfViewOnly(s, res)) return;
@@ -30378,7 +30476,7 @@ app.get('/api/book/snapshots', auth, (req, res) => {
     let live = kept ? 0 : null, value = 0; const byFolder = {};
     for (const [folder, x0] of Object.entries(f)) { if (!inScope(scope, folder)) continue;
       const x = { live: kept ? (Number(x0.inForce) || 0) : null, value: Number(x0.value) || 0 };
-      if (kept) live += x.live; value += x.value;
+      if (kept) live += x.live; value = fxPlus(value, x.value);   /* in whole cents (Rule 5) */
       /* THEN AND NOW (owner, 28 Nov 2026): each stream this person may open, as the picture kept it — never another's */
       byFolder[folder] = money ? { live: x.live, value: x.value } : { live: x.live }; }
     const out = { month: r.month, takenAt: r.taken_at, live, byFolder };
@@ -31287,6 +31385,9 @@ function pushKeys() {
   const ep = process.env.VAPID_PUBLIC_KEY, ek = process.env.VAPID_PRIVATE_KEY;
   if (ep && ek) return { pub: ep, priv: ek };
   let k = getSetting('pushVapid');
+  /* a private half that is stored but does not open (changed, or sealed under another key) is REFUSED: nothing is
+     signed with it, and it is never replaced by a new pair behind the admin's back (E11; said once by secretRefused) */
+  if (k && k.pub && k.priv === null) return null;
   if (!k || !k.pub || !k.priv) {
     const ec = crypto.createECDH('prime256v1'); ec.generateKeys();
     k = { pub: pushB64u(ec.getPublicKey()), priv: pushB64u(ec.getPrivateKey()) };
@@ -31326,6 +31427,7 @@ async function pushSendOne(sub, msg) {
   if (!pushEndpointOk(sub.endpoint)) return { ok: false, why: 'endpoint' };
   try {
     const k = pushKeys();
+    if (!k) return { ok: false, why: 'key' };
     const r = await fetch(sub.endpoint, { method: 'POST',
       headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(PUSH_TTL_S),
         Urgency: msg.urgent ? 'high' : 'normal', Authorization: `vapid t=${pushJwt(new URL(sub.endpoint).origin, k)}, k=${k.pub}` },
@@ -31367,7 +31469,11 @@ function pushUrgent(user, kind, c, url) {
   return pushTell(user, L => ({ kind, urgent: true, cid: c && c.id, tag: `${kind}:${c && c.id}`, url,
     title: tFor(L, `push_${kind}_title`), body: pushAbout(c) }));
 }
-app.get('/api/push/key', auth, (req, res) => res.json({ key: pushKeys().pub, devices: pushDevicesOf(req.user.id).length }));
+app.get('/api/push/key', auth, (req, res) => {
+  const k = pushKeys();
+  if (!k) { const f = srvFailSaid('the phone-alert key', 'the stored private key does not open with this server\'s key'); return res.status(503).json({ error: f.say }); }
+  res.json({ key: k.pub, devices: pushDevicesOf(req.user.id).length });
+});
 app.post('/api/push/subscribe', auth, async (req, res) => {
   const b = req.body || {}, keys = b.keys || {};
   const endpoint = String(b.endpoint || '').slice(0, 1000);

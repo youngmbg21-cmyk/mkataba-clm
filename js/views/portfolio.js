@@ -251,7 +251,7 @@ function pfCatData(){
   rs.forEach(c=>{ const k=pfCategoryOf(c);
     const e=per.get(k)||{k, v:0, n:0}; e.v = fxPlus(e.v, pfWeight(c)); e.n++; per.set(k,e); });
   const rows=[...per.values()].sort((a,b)=>b.v-a.v);
-  return { rows, total:rows.reduce((a,r)=>a+r.v,0), max:rows.length?rows[0].v:0, money:pfMoneyOk() };
+  return { rows, total:rows.reduce((a,r)=>fxPlus(a, r.v),0), max:rows.length?rows[0].v:0, money:pfMoneyOk() };
 }
 const pfRowFigure = (d, r) => d.money ? pfEsc(pfMoney(r.v)) : String(r.n);
 /* The row list of a Portfolio card: it scrolls inside the card (`.igx-scroll`),
@@ -301,7 +301,7 @@ function pfStageData(){
   const rank=k=>{ const i=PF_STAGE_ORDER.indexOf(k); return i<0?PF_STAGE_ORDER.length:i; };
   const rows=[...per.values()].sort((a,b)=>rank(a.k)-rank(b.k) || b.v-a.v)
     .map(r=>Object.assign(r,{ label:pfStageLabel(r.k), tone:pfStageTone(r.k) }));
-  return { rows, total:rows.reduce((a,r)=>a+r.v,0), money:pfMoneyOk() };
+  return { rows, total:rows.reduce((a,r)=>fxPlus(a, r.v),0), money:pfMoneyOk() };
 }
 function pfValueByStage(){
   const d=pfStageData(), F=pfState();
@@ -353,7 +353,7 @@ function pfRiskData(){
   const pts=on.map(c=>({ c, v:pfWeight(c), r:pfRounds(c), find:pfFindState(c) }));
   const hi=pts.filter(p=>p.find==='high');
   return { pts, off:all.length-on.length, money:pfMoneyOk(),
-    high:{ contracts:hi.length, value:hi.reduce((a,p)=>a+p.v,0) },
+    high:{ contracts:hi.length, value:hi.reduce((a,p)=>fxPlus(a, p.v),0) },
     unread:pts.filter(p=>!p.find).length };
 }
 function pfRiskSay(d){
@@ -1025,8 +1025,8 @@ function pfMoneyHeldData(){
     money:{ visible:pfMoneyOk(), currency:(typeof jxCurrency==='function'?jxCurrency():'') },
     method:'retention is the contract value times the retention percentage on its record; it falls due the stated number of days after the end date, or on the end date where no delay is recorded',
     scope:pfScopeOf(),
-    totals:{ contracts:rows.length, held:rows.reduce((a,c)=>a+pfRetVal(c),0), overdue:late.length,
-      overdueValue:late.reduce((a,c)=>a+pfRetVal(c),0) },
+    totals:{ contracts:rows.length, held:rows.reduce((a,c)=>fxPlus(a, pfRetVal(c)),0), overdue:late.length,
+      overdueValue:late.reduce((a,c)=>fxPlus(a, pfRetVal(c)),0) },
     /* The panel shows five and says how many more; the data hands over every
        row, and says which of them the reader can actually see. */
     contracts:capped.rows, contractsShown:capped.shown, contractsTruncated:capped.truncated,
@@ -1254,13 +1254,13 @@ function pfRenewalRunwayData(opts){
     buckets, peakTotal,
     peak:buckets.find(p=>p.total===peakTotal&&p.total>0)||null,
     totals:{ contracts:rs.length-openEnded.length,
-      nextSixMonths:buckets.slice(0,6).reduce((a,p)=>a+p.total,0),
+      nextSixMonths:buckets.slice(0,6).reduce((a,p)=>fxPlus(a, p.total),0),
       decided:buckets.reduce((a,p)=>a+p.decided,0),
       undecided:buckets.reduce((a,p)=>a+p.undecided,0),
       /* THE CARD'S ANSWER, counted here so the renderer counts nothing: what
          ends in the next six months, across how many, and how much of it has
          nothing filed — and how many end anywhere on the chart. */
-      sixMonths:{ value:buckets.slice(0,6).reduce((a,p)=>a+p.total,0),
+      sixMonths:{ value:buckets.slice(0,6).reduce((a,p)=>fxPlus(a, p.total),0),
         contracts:buckets.slice(0,6).reduce((a,p)=>a+p.contracts,0),
         undecided:buckets.slice(0,6).reduce((a,p)=>a+p.undecided,0),
         undecidedContracts:buckets.slice(0,6).reduce((a,p)=>a+p.why.nothingFiledContracts,0) },

@@ -777,7 +777,7 @@ function calHorizonHtml(){
   const bands=CAL_LADDER.map((b,i)=>{
     const lo=i?CAL_LADDER[i-1].max:-1;
     const inBand=rows.filter(r=>r.days>lo && r.days<=b.max);
-    const val=inBand.reduce((s,r)=>s+(r.value||0),0);
+    const val=inBand.reduce((s,r)=>fxPlus(s, r.value||0),0);
     return `<div class="cal-lad cal-lad-${b.k}" style="border-top-color:${b.tone}">
       <div class="cal-lad-k">${_esc(b.label)}</div>
       <div class="cal-lad-n" style="color:${b.tone}">${inBand.length}</div>

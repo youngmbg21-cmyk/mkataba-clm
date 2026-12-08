@@ -323,7 +323,7 @@ function graphNodeFacts(c){
     const late=(c.obligations||[]).filter(o=>o&&(typeof obState==='function'?obState(o):o.status)==='overdue'&&!(typeof obligationWaits==='function'?obligationWaits(o,c):(typeof obligationBlocked==='function'&&obligationBlocked(o,c))));
     out.overdue=late.length;
     const money=(typeof canViewValues!=='function')||canViewValues();
-    if(money&&late.length){ let v=0,any=false; late.forEach(o=>{ const n=(typeof obligationAmount==='function')?obligationAmount(o):null; if(n!==null){ v+=n; any=true; } }); out.overdueValue=any?v:null; }
+    if(money&&late.length){ let v=0,any=false; late.forEach(o=>{ const n=(typeof obligationAmount==='function')?obligationAmount(o):null; if(n!==null){ v=fxPlus(v, n); any=true; } }); out.overdueValue=any?v:null; }
   }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (3)', _);}
   try{ if(typeof deviationSummary==='function'){ const sm=deviationSummary(c); if(sm&&sm.total) out.offStandard=sm.dev+sm.miss; } }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (4)', _);}
   try{ if(typeof copilotRead==='function') out.unread=!copilotRead(c); }catch(_){ globalThis.hatiQuiet?.('views/intelligence:graphNodeFacts (5)', _);}
@@ -5538,7 +5538,7 @@ function igbDraw(G,t,rest){
       (G.floors||[]).forEach((f,fi)=>{ let rn=0; for(let ci=0;ci<nC;ci++){ const x=g.cells[ci+'|'+fi]; if(x) rn+=x.n; } if(!rn) return;
         const pc=Math.round(rn/all*100), q=pj([g.x0-.04, 0, g.z0+(fi+.5)*g.ch]); pair(String(rn), ' · '+(pc<1?'<1':pc)+'%', q[0], q[1]+17, 'right'); });
       if(nC>1){ const ql=pj([g.x0-.04, 0, g.z0-.09]); txt(word, ql[0], ql[1]+13, igbTone().mute, .9*a3, 10, 600, 'right');
-        (G.cols||[]).forEach((c,ci)=>{ if(!c.label) return; let cn=0, cv=0; for(let fi=0;fi<nF;fi++){ const x=g.cells[ci+'|'+fi]; if(x){ cn+=x.n; cv+=x.v||0; } } if(!cn) return;
+        (G.cols||[]).forEach((c,ci)=>{ if(!c.label) return; let cn=0, cv=0; for(let fi=0;fi<nF;fi++){ const x=g.cells[ci+'|'+fi]; if(x){ cn+=x.n; cv=fxPlus(cv, x.v||0); } } if(!cn) return;
           const q=pj([g.x0+(ci+.5)*g.cw, 0, g.z0-.09]); pair(String(cn), money&&cv>0?' · '+fmt(cv):'', q[0], q[1]+13, 'center'); }); } }
   }
   /* THE TIMELINE: dates along, one lane per group, today marked, the undated counted. */

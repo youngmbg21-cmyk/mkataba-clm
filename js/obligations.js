@@ -2281,10 +2281,11 @@ function obligationRoll(list){
   (list || []).forEach(o => {
     const n = obligationAmount(o);
     if(n === null) return;
-    committed += n;
-    if(obState(o) === 'done'){ paid += n; return; }
-    outstanding += n;
-    if(obState(o) === 'overdue') overdue += n;
+    /* in whole cents (Rule 5) */
+    committed = fxPlus(committed, n);
+    if(obState(o) === 'done'){ paid = fxPlus(paid, n); return; }
+    outstanding = fxPlus(outstanding, n);
+    if(obState(o) === 'overdue') overdue = fxPlus(overdue, n);
   });
   return { committed, paid, outstanding, overdue };
 }
@@ -2313,7 +2314,7 @@ const obligationHasAmount = o => obligationAmount(o) !== null;
    no amount contribute nothing rather than a zero. */
 const obligationBandTotal = rows => (rows || []).reduce((sum, r) => {
   const n = obligationAmount(r && r.o ? r.o : r);
-  return n === null ? sum : sum + n;
+  return n === null ? sum : fxPlus(sum, n);   /* in whole cents (Rule 5) */
 }, 0);
 /* Money obeys the product's existing permission, never a new rule of this
    feature's own. Read through `window`: this module draws on stages that do

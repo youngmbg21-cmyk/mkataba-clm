@@ -242,7 +242,7 @@ function payTermsData(){
                   folder:(c.folder || ''),
                   side:s, days:d, standard:std, over:d > std, value:w, bucket:payBucketOf(d) };
     const S = side[s];
-    S.rows.push(row); S.n++; S.value += w;
+    S.rows.push(row); S.n++; S.value = fxPlus(S.value, w);
     if(row.over){ S.over.push(row); S.overValue += w; }
   });
 
@@ -260,7 +260,7 @@ function payTermsData(){
      which is a correctness fault rather than a cosmetic one. Value only where
      money is visible AND every side that has rows can actually be weighted;
      otherwise both are a straight mean. */
-  const weightOf = S => S.rows.reduce((a, r) => a + r.value, 0);
+  const weightOf = S => S.rows.reduce((a, r) => fxPlus(a, r.value), 0);
   const withRows = ['customer','supplier'].map(k => side[k]).filter(S => S.rows.length);
   const basis = (moneyOk && withRows.length && withRows.every(S => weightOf(S) > 0)) ? 'value' : 'count';
   const avg = S => {
@@ -271,7 +271,7 @@ function payTermsData(){
 
   const buckets = S => PAY_BUCKETS.map(b => {
     const rows = S.rows.filter(r => r.bucket === b.k);
-    return { k:b.k, n:rows.length, value:rows.reduce((a, r) => a + r.value, 0) };
+    return { k:b.k, n:rows.length, value:rows.reduce((a, r) => fxPlus(a, r.value), 0) };
   });
 
   ['customer','supplier'].forEach(k => {

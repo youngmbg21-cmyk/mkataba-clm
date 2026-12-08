@@ -4290,7 +4290,7 @@ function regFoldersGlanceHtml(rows, head, gaps, live){
     :n&&signed===n?`<span class="rfg-chip is-green">${esc(i18t('rfg_all_signed'))}</span>`:n?`<span class="rfg-chip">${esc(i18t('rfg_signed_k',{ k:signed, n }))}</span>`:'';
   const top=`<div class="rfg-top"><b class="rfg-n">${n}</b><span>${esc(i18tn('rfg_contracts', n))} ${esc(i18tn('rfg_in_folders', rows.length, { n:rows.length }))}</span><span class="rfg-sp"></span>${chip}</div><p class="rfg-sub">${esc(head)}</p>`;
   let money='';
-  const seeMoney=!(typeof canViewValues==='function'&&!canViewValues()), sum=rows.reduce((t,x)=>t+(x.r.val||0),0);
+  const seeMoney=!(typeof canViewValues==='function'&&!canViewValues()), sum=rows.reduce((t,x)=>fxPlus(t, x.r.val||0),0);
   if(seeMoney&&sum>0){ const R=rows.filter(x=>x.r.val>0).sort((a,b)=>b.r.val-a.r.val);
     money=cap(i18t('ctfp_money')+' · '+fmtMoneyShort(sum))+`<div class="rfg-split" aria-hidden="true">${R.map((x,i)=>`<i class="is-${Math.min(i+1,5)}" style="width:${(x.r.val/sum*100).toFixed(2)}%"></i>`).join('')}</div>
       <div class="rfg-legend">${R.map((x,i)=>`<button type="button" class="rfg-lg" data-ctf-folder="${esc(x.fid)}" title="${esc(x.name)}"><i class="is-${Math.min(i+1,5)}" aria-hidden="true"></i><span class="rfg-bar-n">${esc(x.name)}</span><b>${esc(fmtMoneyShort(x.r.val))}</b><span class="rfg-pc">${Math.round(x.r.val/sum*100)}%</span></button>`).join('')}</div>`; }

@@ -863,7 +863,7 @@ function hmMapData(sl){
     return { k:d.k, word:d.word, tone:hmStageTone(d.k), n:s.n||0, v:money?(s.val||0):null };
   });
   const total = { n:stages.reduce((a,s)=>a+s.n,0),
-                  v:money?stages.reduce((a,s)=>a+(s.v||0),0):null };
+                  v:money?stages.reduce((a,s)=>fxPlus(a, s.v||0),0):null };
   /* "19 IN NEGOTIATION" IS negoLiveList's OWN, narrowed to the stage it is
      printed under — a live negotiation on a record in any other stage would
      make the line claim more than the segment holds. */

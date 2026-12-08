@@ -562,7 +562,7 @@ function hbFigSeries(k, d){
     const byId = new Map(cs.map(c => [c.id, c]));
     const avg = S => { const rows = (S && S.rows || []).filter(r => { const c = byId.get(r.id), b = c ? born(c) : null; return !b || b <= iso; });
       if (!rows.length) return null;
-      if (S.basis === 'value'){ const w = rows.reduce((a, r) => a + r.value, 0); if (w > 0) return Math.round(rows.reduce((a, r) => a + r.days * r.value, 0) / w); }
+      if (S.basis === 'value'){ const w = rows.reduce((a, r) => fxPlus(a, r.value), 0); if (w > 0) return Math.round(rows.reduce((a, r) => a + r.days * r.value, 0) / w); }
       return Math.round(rows.reduce((a, r) => a + r.days, 0) / rows.length); };
     const cu = avg(PT.customer), su = avg(PT.supplier);
     if (k === 'wewait') return cu;
@@ -778,7 +778,7 @@ function hbPanelData(kind, lens){
       const S0 = (P && P[k]) || { rows: [], over: [] };
       /* the counted set: the side's rows narrowed, the average re-read off them (by value where it carries any, else plainly) */
       const S = hbCountKey() ? { rows: S0.rows.filter(r => ids.has(r.id)), over: S0.over.filter(r => ids.has(r.id)), avgDays: null } : S0;
-      if (S !== S0 && S.rows.length){ const w = S.rows.reduce((a, r) => a + (r.value || 0), 0); S.avgDays = Math.round(w > 0 ? S.rows.reduce((a, r) => a + r.days * (r.value || 0), 0) / w : S.rows.reduce((a, r) => a + r.days, 0) / S.rows.length); }
+      if (S !== S0 && S.rows.length){ const w = S.rows.reduce((a, r) => fxPlus(a, r.value || 0), 0); S.avgDays = Math.round(w > 0 ? S.rows.reduce((a, r) => a + r.days * (r.value || 0), 0) / w : S.rows.reduce((a, r) => a + r.days, 0) / S.rows.length); }
       const buckets = (window.PAY_BUCKETS || []).map((b, i) => ({ i, label: b.k, ids: S.rows.filter(r => r.bucket === b.k).map(r => r.id) }));
       return { key: k, n: S.rows.length, avg: S.avgDays != null ? S.avgDays : null,
         std: (S.rows[0] && S.rows[0].standard) || null, over: S.over.length, overIds: S.over.map(r => r.id), buckets };
@@ -2421,7 +2421,7 @@ function hbRingSvg(D, cs, field, money, P){
   /* ranked by the card's own measure: a count ranks by contracts, value by money */
   const cut = hbGroupsCut(hbGroupsOf(cs, field, money), P || {}, HB_RING_MAX, P && P.measure === 'value' && money ? 'value' : 'count', field);
   const rows = cut.rest ? cut.rows.concat([cut.rest]) : cut.rows;
-  const whole = rows.reduce((a, r) => a + (money ? r.v : r.n), 0) || 1;
+  const whole = rows.reduce((a, r) => (money ? fxPlus(a, r.v) : a + r.n), 0) || 1;
   /* ---- A RING IN A NARROW CARD STANDS TALL (Young, 7 Oct 2026, work order
      W-5: "graph cards not utilizing the space") ---- in a chapter that does
      not take the whole row the legend goes UNDER the ring, full width, so
@@ -2493,7 +2493,7 @@ function hbRingSvg(D, cs, field, money, P){
    fit, sentence case; the groups past HB_BLOCK_GROUPS are one grey block,
    a door onto them. 1px surface gaps between blocks. */
 function hbSquarify(items, x, y, w, h){
-  const tot = items.reduce((a, it) => a + it.v, 0) || 1, area = w * h;
+  const tot = items.reduce((a, it) => fxPlus(a, it.v), 0) || 1, area = w * h;
   const q = items.map(it => Object.assign({}, it, { a: it.v / tot * area }));
   const out = []; let row = [];
   const worst = (r, len) => { if (!r.length) return Infinity; const s = r.reduce((a, t) => a + t.a, 0), mx = Math.max(...r.map(t => t.a)), mn = Math.min(...r.map(t => t.a)); return Math.max(len * len * mx / (s * s), (s * s) / (len * len * mn)); };
@@ -2520,7 +2520,7 @@ function hbBlocksSvg(D, cs, field, money, P){
   if (!groups.length) return hbRingSvg(D, cs, field, money, P);
   const cut = hbGroupsCut(groups, P || {}, HB_BLOCK_GROUPS, 'value', field);
   groups = cut.rest ? cut.rows.concat([cut.rest]) : cut.rows;
-  const whole = groups.reduce((a, g) => a + g.v, 0) || 1;
+  const whole = groups.reduce((a, g) => fxPlus(a, g.v), 0) || 1;
   const vmax = Math.max(1, ...groups.filter(g => !g.rest).map(g => g.v));
   const hue = hbHues()[0], grey = '#8A9BB0';
   const W = hbFW(), H = hbFH(330);
@@ -3439,7 +3439,7 @@ function hbGroupBars(D, cs, P){
   if (cut.rest){ const M = hbMeasure(cut.rest.list, m);
     rows = rows.concat([{ g: null, rest: true, label: cut.rest.label, n: cut.rest.n, v: M.y || 0, say: hbMeasureFmt(m, M.y) + (m === 'count' ? '' : ' · ' + _hbN(cut.rest.n)), dig: hbRestDig(D, field, cut.kept, m === 'value'), color: '' }]); }
   /* SHARE OF TOTAL: each bar says its part of the whole */
-  if (P.show === 'share'){ const tot = rows.reduce((a, r) => a + (r.v || 0), 0) || 1; rows.forEach(r => { r.say = _hbN(Math.round((r.v || 0) / tot * 100)) + '% · ' + r.say; }); }
+  if (P.show === 'share'){ const tot = rows.reduce((a, r) => fxPlus(a, r.v || 0), 0) || 1; rows.forEach(r => { r.say = _hbN(Math.round((r.v || 0) / tot * 100)) + '% · ' + r.say; }); }
   return { body: hbChartBarsHtml(rows, true, P.show === 'share' ? _hbYKind(m) : _hbYKind(m, P.show)), by: hbSplitWord(P.split) + (m !== 'count' ? ' · ' + i18t('hb_ms_' + m).toLowerCase() : '') + (P.show ? ' · ' + i18t('hb_show_' + P.show).toLowerCase() : ''), note: '', rows };
 }
 /* ---- the words for each part ---- */
@@ -3899,7 +3899,7 @@ function hbGroupsCut(rows, P, cap, m, field){
   const keep = want ? Math.min(want, cap || want) : cap;
   if (!keep || rows.length <= keep) return { rows, rest: null, kept: rows.length };
   const shown = rows.slice(0, want ? keep : keep - 1), left = rows.slice(shown.length);
-  const rest = { g: null, rest: true, label: i18tn('hb_top_rest', left.length, { n: _hbN(left.length) }), list: left.flatMap(r => r.list), n: left.reduce((a, r) => a + r.n, 0), v: left.reduce((a, r) => a + r.v, 0), groups: left.length };
+  const rest = { g: null, rest: true, label: i18tn('hb_top_rest', left.length, { n: _hbN(left.length) }), list: left.flatMap(r => r.list), n: left.reduce((a, r) => a + r.n, 0), v: left.reduce((a, r) => fxPlus(a, r.v), 0), groups: left.length };
   return { rows: shown, rest, kept: shown.length };
 }
 /* the door onto the rest: the groups past the first `kept` in the card's own
@@ -4928,8 +4928,8 @@ function hbReadTwoOf(D, cs, P, R){
     return { lines, counts, keys };
   }
   const f2 = P.split2.by, by = new Map();
-  R.cells.forEach(c => c.parts.forEach(p => { if (p.g == null) return; const t = by.get(p.g) || { label: p.label, k: 0, y: 0 }; t.k += p.k; t.y += (p.y || 0); by.set(p.g, t); }));
-  const tot = [...by.values()].reduce((a, t) => a + (money ? t.y : t.k), 0) || 1;
+  R.cells.forEach(c => c.parts.forEach(p => { if (p.g == null) return; const t = by.get(p.g) || { label: p.label, k: 0, y: 0 }; t.k += p.k; t.y = fxPlus(t.y, p.y || 0); by.set(p.g, t); }));
+  const tot = [...by.values()].reduce((a, t) => (money ? fxPlus(a, t.y) : a + t.k), 0) || 1;
   const lead = [...by.entries()].sort((a, b) => (money ? b[1].y - a[1].y : b[1].k - a[1].k))[0];
   if (lead && !hbAvgMeasure(m)){ counts.add(lead[1].k);
     say('hb_read_two_top', { who: lead[1].label, x: { html: hbReadDoor(lead[1].k, 'qg:' + D.key + HB_KEY_SEP + f2 + HB_KEY_SEP + lead[0], money ? _hbM(lead[1].y) : _hbN(lead[1].k)) }, pct: _hbN(Math.round((money ? lead[1].y : lead[1].k) / tot * 100)) }, lead[1].k); }
@@ -4958,7 +4958,7 @@ function hbReadingCore(D, cs, P, R){
          card's, the same as its headline */
       const counted = cols.reduce((a, c) => a + c.k, 0) + edges.reduce((a, c) => a + c.k, 0) + (R.none || 0);
       counts.add(counted);
-      const tot = cols.reduce((a, c) => a + (c.y || 0), 0) + edges.reduce((a, c) => a + (c.y || 0), 0) + (R.noneY || 0);
+      const tot = fxPlus(fxPlus(cols.reduce((a, c) => fxPlus(a, c.y || 0), 0), edges.reduce((a, c) => fxPlus(a, c.y || 0), 0)), R.noneY || 0);
       /* the signed are the dated AND the undated executed ones (the "No date" column) */
       const signedN = counted;
       if ((R.date === 'signed' || hbSignM(m)) && R.unsigned){ counts.add(signedN); say('hb_read_signed', { n: _hbN(signedN), t: _hbN(cs.length) }, signedN); }
@@ -5027,7 +5027,7 @@ function hbReadingCore(D, cs, P, R){
     /* exposure ranks by the money at risk, not by the money under contract */
     if (expo){ rows.forEach(r => { r.v = hbMeasure(r.list, 'exposure').y || 0; }); rows.sort((a, b) => b.v - a.v); }
     rows.forEach(r => counts.add(r.n));
-    const tot = rows.reduce((a, r) => a + (money ? r.v : r.n), 0) || 1;
+    const tot = rows.reduce((a, r) => (money ? fxPlus(a, r.v) : a + r.n), 0) || 1;
     const dig = r => 'qg:' + D.key + HB_KEY_SEP + field + HB_KEY_SEP + r.g;
     say('hb_read_groups', { n: _hbN(cs.length), k: _hbN(rows.length), by: hbSplitWord(P.split).toLowerCase() }, rows.length);
     /* the LARGEST first: hbGroupsOf keeps stages in stage order (the ring's
@@ -5036,7 +5036,7 @@ function hbReadingCore(D, cs, P, R){
     if (named.length){
       const top = named[0], pct = Math.round((money ? top.v : top.n) / tot * 100);
       say(expo ? 'hb_read_top_exposure' : money ? 'hb_read_top_value' : 'hb_read_top', { who: top.label, n: { html: hbReadDoor(top.n, dig(top)) }, v: _hbM(top.v), pct: _hbN(pct) }, top.n);
-      if (named.length > 3){ const three = named.slice(0, 3), sum = three.reduce((a, r) => a + (money ? r.v : r.n), 0);
+      if (named.length > 3){ const three = named.slice(0, 3), sum = three.reduce((a, r) => (money ? fxPlus(a, r.v) : a + r.n), 0);
         counts.add(three.reduce((a, r) => a + r.n, 0));
         say('hb_read_top_three', { pct: _hbN(Math.round(sum / tot * 100)) }); }
     }
@@ -6470,9 +6470,9 @@ function hbRdnRead(){
   /* renewing by itself, by the ONE reading (contractRenewsItself); c.autoRenew was a field nothing writes — it always said 0 */
   const autoEnd = ending.filter(c => typeof contractRenewsItself === 'function' && contractRenewsItself(c));
   /* streams by value, then the party holding the most of the signed value */
-  const byStream = new Map(); L.forEach(c => { const n = (window.FOLDERS && FOLDERS[c.folder] && FOLDERS[c.folder].name) || ''; if (!n) return; const e = byStream.get(n) || { n, v: 0, cs: [] }; e.v += val(c); e.cs.push(c); byStream.set(n, e); });
+  const byStream = new Map(); L.forEach(c => { const n = (window.FOLDERS && FOLDERS[c.folder] && FOLDERS[c.folder].name) || ''; if (!n) return; const e = byStream.get(n) || { n, v: 0, cs: [] }; e.v = fxPlus(e.v, val(c)); e.cs.push(c); byStream.set(n, e); });
   const streams = [...byStream.values()].sort((a, b) => b.v - a.v || b.cs.length - a.cs.length);
-  const byParty = new Map(); sig.forEach(c => { const p = String(c.counterparty || '').trim(); if (!p) return; const e = byParty.get(p) || { p, v: 0, cs: [] }; e.v += val(c); e.cs.push(c); byParty.set(p, e); });
+  const byParty = new Map(); sig.forEach(c => { const p = String(c.counterparty || '').trim(); if (!p) return; const e = byParty.get(p) || { p, v: 0, cs: [] }; e.v = fxPlus(e.v, val(c)); e.cs.push(c); byParty.set(p, e); });
   const top = [...byParty.values()].sort((a, b) => b.v - a.v)[0] || null;
   const share = top && sigV > 0 ? Math.round(top.v * 100 / sigV) : 0;
   const nego = L.filter(c => { try { return typeof negoIsLive === 'function' && negoIsLive(c); } catch (_){ globalThis.hatiQuiet?.('views/homeboard:hbRdnRead (1)', _); return false; } });
@@ -6494,7 +6494,7 @@ function hbRdnRead(){
     if (due >= today && due.slice(0, 7) === today.slice(0, 7) && /pay|invoice|fee|betal|faktur/i.test(String(o.text || o.title || o.note || ''))) pay++; }));
   /* what ends, by quarter: value on paper, the count, dark where it is signed */
   const qs = new Map(); L.forEach(c => { const e = exp(c); if (!e || e < today) return; const y = e.slice(0, 4), q = Math.floor((Number(e.slice(5, 7)) - 1) / 3);
-    const k = y + '-' + q; const r = qs.get(k) || { k, y, q, v: 0, n: 0, signed: false }; r.v += val(c); r.n++; r.signed = r.signed || signed(c); qs.set(k, r); });
+    const k = y + '-' + q; const r = qs.get(k) || { k, y, q, v: 0, n: 0, signed: false }; r.v = fxPlus(r.v, val(c)); r.n++; r.signed = r.signed || signed(c); qs.set(k, r); });
   const quarters = [...qs.values()].sort((a, b) => a.k.localeCompare(b.k)).slice(0, 6);
   /* THE FIRST DECISION IS ONE THAT IS DUE (owner-reported 1 Dec 2026: "Decide on the renewal" named a contract with no
      decision due and landed on a Duties page with nothing to decide): the renewal card's own question (hmRenewalDue —
@@ -10673,7 +10673,7 @@ function hbDataSuggestions(key){
     const D = hbDigData(key, s.lens); if (!D || D.kind !== 'list') return out;
     const P = hbPlan(D), cs = hbWinCs(hbListOf(D.ids, s.lens), D); if (cs.length < 2) return out;
     if (P.split && P.split.by !== 'date' && P.split.by !== 'valueBand'){
-      const money = P.measure === 'value' && hbMoneyOk(), gs = hbGroupsOf(cs, P.split.by, money), tot = gs.reduce((a, g) => a + (money ? g.v : g.n), 0);
+      const money = P.measure === 'value' && hbMoneyOk(), gs = hbGroupsOf(cs, P.split.by, money), tot = gs.reduce((a, g) => (money ? fxPlus(a, g.v) : a + g.n), 0);
       const top = gs[0]; if (top && gs.length > 1 && tot > 0 && (money ? top.v : top.n) / tot >= HB_SUG_SHARE)
         out.push(i18t('hb_sug_only', { who: top.label, p: _hbN(Math.round((money ? top.v : top.n) / tot * 100)) }));
     }

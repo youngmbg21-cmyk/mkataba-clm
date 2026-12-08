@@ -84,7 +84,7 @@ function cuStreamName(id){ return (typeof FOLDERS !== 'undefined' && FOLDERS[id]
 function cuMoney(){ return !(typeof canViewValues === 'function' && !canViewValues()); }
 function cuSum(items){
   return (typeof regAggregate === 'function') ? regAggregate(items)
-    : (items || []).reduce((s, c) => s + Number((c && c.value) || 0), 0);
+    : (items || []).reduce((s, c) => fxPlus(s, Number((c && c.value) || 0)), 0);
 }
 function cuMoneyWords(items){
   const priced = (items || []).filter(c => c.status !== 'Declined' && (typeof isMonetary !== 'function' || isMonetary(c)));

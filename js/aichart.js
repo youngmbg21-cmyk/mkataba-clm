@@ -310,7 +310,7 @@ const AI_CHART_RECIPES = {
     if (!ids.length) return null;
     const cs = _acContracts();
     const count = ids.map(id => cs.filter(c => c.folder === id).length);
-    const value = ids.map(id => cs.filter(c => c.folder === id).reduce((s, c) => s + _acVal(c), 0));
+    const value = ids.map(id => cs.filter(c => c.folder === id).reduce((s, c) => fxPlus(s, _acVal(c)), 0));
     if (!count.some(Boolean)) return null;
     const cfg = _acConfig('bar', { labels: ids.map(id => F[id].name), datasets: [
       { type: 'bar', label: _acT('ch_s_contracts','Contracts'), data: count, backgroundColor: AC_ACCENT, borderRadius: 0, yAxisID: 'y' },
@@ -404,7 +404,7 @@ const AI_SERIES = {
   'contracts.expiring':  { get label(){ return _acT('ch_s_contracts_expiring','Contracts expiring'); },     unit: 'count',
     at: (cs, k) => cs.filter(c => String(_acExpiry(c) || '').slice(0, 7) === k).length },
   'value.expiring':      { get label(){ return _acT('ch_s_value_expiring','Value expiring'); },         unit: 'money',
-    at: (cs, k) => cs.filter(c => String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => s + _acVal(c), 0) },
+    at: (cs, k) => cs.filter(c => String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => fxPlus(s, _acVal(c)), 0) },
   'renewals.due':        { get label(){ return _acT('ch_s_renewal_decisions_due','Renewal decisions due'); },  unit: 'count',
     /* Its own label is "Renewal decisions due", so an answered renewal is not
        one of them. Guarded because this file is also loaded on stages that
@@ -434,10 +434,10 @@ function aiDynamicSeries(){
   }
   const out = {};
   for (const [name] of [...by.entries()].sort((a, b) =>
-    b[1].reduce((s, c) => s + _acVal(c), 0) - a[1].reduce((s, c) => s + _acVal(c), 0)).slice(0, 12)){
+    b[1].reduce((s, c) => fxPlus(s, _acVal(c)), 0) - a[1].reduce((s, c) => fxPlus(s, _acVal(c)), 0)).slice(0, 12)){
     out['counterparty.' + aiSeriesSlug(name)] = { label: name + ' — value expiring', unit: 'money',
       at: (cs, k) => cs.filter(c => (c.counterparty || '').trim() === name
-        && String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => s + _acVal(c), 0) };
+        && String(_acExpiry(c) || '').slice(0, 7) === k).reduce((s, c) => fxPlus(s, _acVal(c)), 0) };
   }
   return out;
 }
@@ -804,7 +804,7 @@ const AC_BD_MEASURE_LABEL = { value: 'Contract value', count: 'Contracts' };
    FOLDERS, no contractRisk); [] and all-zero are handled by the caller. */
 function _acBreakdownRows(group, measure){
   const val = measure === 'value'
-    ? (cs => cs.reduce((s, c) => s + _acVal(c), 0))
+    ? (cs => cs.reduce((s, c) => fxPlus(s, _acVal(c)), 0))
     : (cs => cs.length);
   if (group === 'stream'){
     const F = (typeof window.FOLDERS === 'object' && FOLDERS) || {};
@@ -825,7 +825,7 @@ function _acBreakdownRows(group, measure){
       .filter(r => r.value > 0).sort((a, b) => b.value - a.value);
     if (rows.length <= AC_BD_TOPN) return rows;
     const top = rows.slice(0, AC_BD_TOPN);
-    const rest = rows.slice(AC_BD_TOPN).reduce((s, r) => s + r.value, 0);
+    const rest = rows.slice(AC_BD_TOPN).reduce((s, r) => fxPlus(s, r.value), 0);
     if (rest) top.push({ get label(){ return _acT('ch_s_other_slice','Other'); }, value: rest });
     return top;
   }
