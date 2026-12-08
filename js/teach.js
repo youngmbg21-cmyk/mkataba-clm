@@ -159,7 +159,7 @@ function teachHintSweep(){
   document.querySelectorAll('textarea[placeholder], input[placeholder]').forEach(el => {
     if (el.getAttribute('placeholder') !== hint) return;
     const back = el.id === 'igd-input' && typeof igAskPlaceholder === 'function' ? igAskPlaceholder()
-      : el.id === 'jl-q' && typeof jlPagePh === 'function' ? jlPagePh() : _thT('jl_ph_any');
+      : el.id === 'jl-q' && typeof jlPagePh === 'function' ? jlPagePh() : el.id === 'cal-plan-in' ? _thT('cal_jb_ph') : _thT('jl_ph_any');
     el.setAttribute('placeholder', back); if (el.getAttribute('aria-label') === hint) el.setAttribute('aria-label', back);
   });
 }
