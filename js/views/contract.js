@@ -17243,6 +17243,7 @@ function wireKeyTerms(c){
       }
       else if(key==='nonmonetary'){
         c.valueType=inp.checked?'none':(c.valueType==='none'?'estimated':c.valueType||'estimated');
+        if(inp.checked) c.value=0;   /* no payment and an amount cannot both be said: the server refuses the pair */
         const v=document.querySelector('[data-kt="value"]');
         if(v){ v.disabled=inp.checked; v.style.opacity=inp.checked?'.45':''; }
       }

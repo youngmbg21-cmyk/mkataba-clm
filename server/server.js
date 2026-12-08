@@ -8142,6 +8142,12 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   if (!existing && db.prepare('SELECT 1 FROM contracts WHERE contract_no=?').get(String(c.id)))
     return res.status(409).json({ error: `${c.id} is already in use as a contract number. Refresh the page and try again.`, idTaken: true });
 
+  /* "NO PAYMENT INVOLVED" AND AN AMOUNT CANNOT BOTH BE TRUE (owner, 8 Dec 2026, contract value option 1). A record that says
+     no money passes is exempt from the signing cap and from approval-by-value, so a figure left beside that tick would
+     slip a big deal past both. Refused when a save NEWLY makes it so (a difference against the stored record, as every PUT
+     guard); an older record that already holds both is not blocked from saving something else. */
+  if (c && c.valueType === 'none' && Number(c.value) > 0 && !(prev && prev.valueType === 'none' && Number(prev.value) === Number(c.value)))
+    return res.status(400).json({ error: 'A contract that says no payment is involved cannot also carry an amount. Clear the amount, or untick "No payment involved".', kind: 'value_none_conflict' });
   /* A member without can_view_values was sent a record with the money stripped
      out. Saving it back must not write those holes over the stored contract, so
      every monetary field is restored from what is already on the record — the
