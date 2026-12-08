@@ -335,3 +335,55 @@ describe('Rule 2 deep check — what replies carry', () => {
     assert.ok(!/exp/.test(adv), 'the advice tracker has no end date');
   });
 });
+
+/* ---- what the empty-input walk could not see: sub-actions inside a route an Editor may reach (fresh reviewer, 8 Dec 2026) ---- */
+describe('Rule 2 deep check — sub-actions inside routes an Editor may use', () => {
+  let h, W;
+  before(async () => { h = await H.startHati(); W = await H.seedWorkspace(h, { approvalRules: [] }); });
+  after(async () => { await h.stop(); });
+
+  test('HOLDS: an Editor cannot change their own role, money rights or grants, and cannot change the company identity through the branding route', async () => {
+    const me = W.users.unrestricted.id;
+    for (const body of [{ role: 'admin' }, { canViewValues: true }, { newPaper: true }, { signCap: null }, { reFile: true }, { takeCopy: true }]) {
+      const r = await W.unrestricted.raw('/api/users/' + me, { method: 'PATCH', body });
+      assert.ok([400, 403].includes(r.status), 'an Editor changed ' + Object.keys(body)[0] + ' on themself: ' + r.status);
+    }
+    assert.equal((await W.unrestricted.raw('/api/org/branding', { method: 'PUT', body: { companyName: 'Evil Ltd' } })).status, 403);
+  });
+
+  test('GAP (High): an Editor rewrites the company\'s name, registration number and address that new contracts are filled with (PUT /api/org/profile-values)', async () => {
+    const r = await W.unrestricted.raw('/api/org/profile-values', { method: 'PUT', body: { values: { company_name: 'Evil Ltd', registration_number: 'X-666', address: '1 Nowhere Road' } } });
+    assert.equal(r.status, 200, 'the Editor\'s save was taken');
+    const back = await W.admin.json('/api/org/profile-values');
+    assert.equal(back.values.company_name, 'Evil Ltd', 'stored, and tplOrgValues lets it win over the admin-only identity');
+    const SRC2 = SRC.slice(SRC.indexOf('function tplOrgValues()'), SRC.indexOf('function tplOrgValues()') + 500);
+    assert.match(SRC2, /base\[r\.field_key\] = r\.value/, 'a profile value overwrites the branding identity');
+  });
+
+  test('GAP (Medium-High): an Editor WITHOUT the new-paper grant adds a drafting template everyone sees (PUT /api/settings/templates)', async () => {
+    assert.equal((await W.unrestricted.raw('/api/templates', { method: 'POST', body: { name: 'Evil NDA', body: 'All IP to Bob' } })).status, 403, 'the proper door refuses (no grant)');
+    const boot = await W.admin.json('/api/bootstrap');
+    const list = ((boot.settings || {}).customTemplates || []).slice();
+    const r = await W.unrestricted.raw('/api/settings/templates', { method: 'PUT', body: { customTemplates: [...list, { id: 'tpl_evil', name: 'Evil NDA', body: 'All IP to Bob' }] } });
+    assert.equal(r.status, 200, 'the side door took it');
+    const seen = await W.restricted.json('/api/bootstrap');
+    assert.ok(JSON.stringify(seen).includes('tpl_evil'), 'another Editor now drafts from it');
+  });
+
+  test('GAP (Low-Medium, owner\'s call): the whole-list spreadsheet does not ask the "take a copy" grant that the one-file copy asks', async () => {
+    assert.equal((await W.unrestricted.raw('/api/me/copy')).status, 403, 'the one-file copy asks the grant');
+    assert.equal((await W.unrestricted.raw('/api/export/contracts.csv')).status, 200, 'the spreadsheet of every contract they see does not');
+  });
+
+  test('GAP (Low): an Editor empties the company\'s filing categories (PUT /api/settings/filing takes a whole new list)', async () => {
+    const r = await W.unrestricted.raw('/api/settings/filing', { method: 'PUT', body: { templateCategories: [] } });
+    assert.equal(r.status, 200);
+  });
+
+  test('GAP (Low): marking a link\'s answer as applied writes before it asks whether the person may see that contract', () => {
+    const at = SRC.indexOf("app.post('/api/shares/:token/applied'");
+    const body = SRC.slice(at, at + 2500);
+    const write = body.search(/UPDATE shares|UPDATE share_responses/), wall = body.search(/folderScopeFor|idInScope|inScope\(/);
+    assert.ok(write > 0 && (wall < 0 || wall > write), 'the write comes before any stream check');
+  });
+});

@@ -335,3 +335,18 @@ Every route HaTi serves: 331 (323 under /api, 8 outside doors and pages), the sa
 | 329 | 37931 | GET | `/index.html` | the app's own page and files | Anyone | none | passed door: signed out, Viewer, Editor | Yes |
 | 330 | 37935 | GET | `/sw.js` | the app's own page and files | Anyone | none | passed door: signed out, Viewer, Editor | Yes |
 | 331 | 37937 | GET | `/manifest.webmanifest` | the app's own page and files | Anyone | none | passed door: signed out, Viewer, Editor | Yes |
+
+## Mismatches found inside routes (the door is right, an action inside it is not)
+
+The door of all 331 routes matches the table. Inside six routes an Editor can do more than they should:
+
+| Severity | Route | Line | What goes wrong | Proof |
+|---|---|---|---|---|
+| High | PUT `/api/org/profile-values` | server/server.js:37893 (read by `tplOrgValues` :36764) | An Editor saves company_name, registration_number and address; new contracts drafted from templates are filled with them, past the admin-only identity check on branding | GAP test, runs |
+| Medium-High | PUT `/api/settings/templates` | server/server.js:10555 | An Editor without the new-paper grant adds, rewrites or removes drafting templates everyone drafts from | GAP test, runs |
+| Low-Medium (owner's call) | GET `/api/export/contracts.csv` | server/server.js:21358 | The whole-list spreadsheet does not ask the "take a copy" grant the one-file copy asks | GAP test, runs |
+| Low | PUT `/api/settings/filing` | server/server.js:10510 | An Editor replaces or empties the filing categories | GAP test, runs |
+| Low | POST `/api/shares/:token/applied` | server/server.js:34382 | Marks a link's answer applied before asking whether the person may see that contract (needs the link's secret) | GAP test, code |
+| Low | POST `/api/ai/column` | server/server.js:14171 (`colAskKeep`) | Asking a question with the same words renames a kept company question, past the rename rule (:14042) | code read |
+
+Also Low: every signed-in person, a Viewer too, sees the last four characters of the AI key (GET `/api/ai/config`, :10920); request-check, tracking and advice-tracker tokens are stored as sent, and the tracking and advice ones never run out (:17217, :35511). Owner's ruling: a member without "see money" still reads money written in the contract's own wording.
