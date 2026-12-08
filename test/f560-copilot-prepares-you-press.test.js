@@ -20,6 +20,7 @@
    the job reader do not exist there.
    ═══════════════════════════════════════════════════════════════════════════ */
 const { test, describe, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -103,11 +104,11 @@ describe('f560 (1)(2)(3) — the pass route, the ladder, and Just do it', () => 
     assert.equal(lv.ok, true, 'an admin may choose Just do it for keeping links');
     await put(inRound('MK-AK-1'));
     const s = await mint('MK-AK-1');
-    sql('UPDATE shares SET expires_at=? WHERE token=?', iso(1), s.token);
+    sql('UPDATE shares SET expires_at=? WHERE token=?', iso(1), shareKey(s.token));
     const out = await W.admin.json('/api/agents/link/run', { method: 'POST', body: {} });
     const res = out.result || out;
     assert.equal(res.kept, 1, JSON.stringify(out));
-    const d = db(); let row; try { row = d.prepare('SELECT expires_at FROM shares WHERE token=?').get(s.token); } finally { d.close(); }
+    const d = db(); let row; try { row = d.prepare('SELECT expires_at FROM shares WHERE token=?').get(shareKey(s.token)); } finally { d.close(); }
     assert.ok(Date.parse(row.expires_at) > Date.now() + 10 * 864e5, row.expires_at);
     const c = await W.admin.json('/api/contracts/MK-AK-1');
     assert.match(c.audit[c.audit.length - 1].detail, /kept open until/);
@@ -120,10 +121,10 @@ describe('f560 (1)(2)(3) — the pass route, the ladder, and Just do it', () => 
     await put(inRound('MK-AK-2'));
     const s = await mint('MK-AK-2');
     const soon = iso(1);
-    sql('UPDATE shares SET expires_at=? WHERE token=?', soon, s.token);
+    sql('UPDATE shares SET expires_at=? WHERE token=?', soon, shareKey(s.token));
     const out = await W.admin.json('/api/agents/link/run', { method: 'POST', body: {} });
     assert.ok(!(out.result || out).kept, JSON.stringify(out));
-    const d = db(); let row; try { row = d.prepare('SELECT expires_at FROM shares WHERE token=?').get(s.token); } finally { d.close(); }
+    const d = db(); let row; try { row = d.prepare('SELECT expires_at FROM shares WHERE token=?').get(shareKey(s.token)); } finally { d.close(); }
     assert.equal(row.expires_at, soon);
   });
 });

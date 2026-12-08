@@ -21,6 +21,7 @@
     (12) r9 a paper filing verifies against its scan and is not called migrated.
    (3) and the server halves of (1)(2)(4) are driven against a real server. */
 const { test, describe, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -81,7 +82,7 @@ describe('f420 — the server halves', () => {
     await W.admin.json('/api/contracts/MK-ADV-2', { method: 'DELETE' });
     const { DatabaseSync } = require('node:sqlite');
     const db = (d => (d.exec('PRAGMA busy_timeout = 5000'), d))(new DatabaseSync(path.join(h.dataDir, 'hati.db'), { readOnly: true }));
-    const row = db.prepare('SELECT recipient_name, recipient_email FROM shares WHERE token=?').get(tok);
+    const row = db.prepare('SELECT recipient_name, recipient_email FROM shares WHERE token=?').get(shareKey(tok));
     db.close();
     assert.ok(row, 'the row is kept (it says a link went)');
     assert.equal(row.recipient_name, '');

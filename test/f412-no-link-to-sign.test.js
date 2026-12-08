@@ -26,7 +26,7 @@ const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { startHati, startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_A, nameASigner } = require('./helpers');
+const { startHati, startHatiWithMail, seedWorkspace, fixtureContract, FOLDER_A, nameASigner, shareKey } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const R = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -92,7 +92,7 @@ describe('f412 (1) — can the other side still answer: the server works it out'
     recipient: o.recipient || { name: 'Erik Lindqvist', email: 'erik@nordkust.example' } } });
   const listReach = async id => { const pg = await W.admin.json('/api/contracts?limit=200&offset=0');
     const r = pg.rows.find(x => x.id === id); return r ? r._reach : 'no row'; };
-  const backdate = (token, col, n) => { const d = db(); d.prepare(`UPDATE shares SET ${col}=? WHERE token=?`).run(iso(n), token); d.close(); };
+  const backdate = (token, col, n) => { const d = db(); d.prepare(`UPDATE shares SET ${col}=? WHERE token=?`).run(iso(n), shareKey(token)); d.close(); };
 
   test('1a on FIRST LOOK — nothing opened — the list says a deal with nothing sent cannot be answered', async () => {
     await put(inRound('MK-R1'));

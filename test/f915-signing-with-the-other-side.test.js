@@ -15,6 +15,7 @@
    (7) every new word is in both books.
    */
 const { test, describe, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -71,7 +72,7 @@ describe('f915 (1)(2) — the server', () => {
     const d = db();
     d.prepare('UPDATE shares SET response=?, responded_at=?, applied=0 WHERE token=?').run(JSON.stringify({
       v: 1, kind: 'hati-response', action: 'sign', name: 'Grace Njeri', title: 'Legal Counsel',
-      at: '2026-10-07T12:00:00.000Z', signatureImage: PNG, verify: 'tok' }), '2026-10-07T12:00:00.000Z', s.token);
+      at: '2026-10-07T12:00:00.000Z', signatureImage: PNG, verify: 'tok' }), '2026-10-07T12:00:00.000Z', shareKey(s.token));
     d.close();
     const d1 = await them.json('/api/shares/' + s.token);
     const mine = d1.signatures.find(x => x.side === 'theirs');

@@ -4,6 +4,7 @@
    standing link has run out. A round sent onto an expired link is mailed ("Open the same link you already have"),
    stamped sent, and the page reads it as reached — while the link answers 410 "This share link has expired". */
 const { test, before, after } = require('node:test');
+const { shareKey } = require('./helpers');
 const assert = require('node:assert/strict');
 const S = require('./f1299-deep-check-r9-steps');
 let h, W;
@@ -16,7 +17,7 @@ test('R9-2 a round is not sent onto a standing link that has run out', async () 
   const m = await S.sendTo(W, id, { name: 'Grace Njeri', email: 'grace@client.co.ke' });
   assert.equal(m.status, 200, m.text);
   const tok = m.json.token;
-  S.sql(h, 'UPDATE shares SET expires_at=? WHERE token=?', new Date(Date.now() - 86400000).toISOString(), tok);
+  S.sql(h, 'UPDATE shares SET expires_at=? WHERE token=?', new Date(Date.now() - 86400000).toISOString(), shareKey(tok));
   const open = await h.client('them').raw('/api/shares/' + tok);
   assert.equal(open.status, 410, 'their link has run out');
   h.mail.sent.length = 0;
