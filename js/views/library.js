@@ -2164,8 +2164,14 @@ function tplRowMoreMenu(ref){
   const sym=n=>`<svg class="tpl-m-i" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   /* a row of new paper an Editor without the grant may not use is grey, its reason as the title (Rule 2 fix P2) */
   const ourPaperShut=!!(cp && cp.theirs!==true && typeof newPaperBlocked==='function' && newPaperBlocked());
-  const item=(id,ic,label,sub,n,danger,dead)=>`<button id="${id}" type="button" title="${_tplEsc(dead?newPaperBlockLine():(sub||''))}"${dead?' disabled aria-disabled="true"':''}${danger||dead?` style="${danger?'color:var(--st-ruby-fg);':''}${dead?'opacity:.5;cursor:not-allowed':''}"`:''} class="tpl-m-row">
+  const item=(id,ic,label,sub,n,danger)=>`<button id="${id}" type="button" title="${_tplEsc(sub||'')}"${danger?' style="color:var(--st-ruby-fg)"':''} class="tpl-m-row">
     ${sym(ic)}<b>${label}</b>${n==null?'':`<i>${n}</i>`}</button>`;
+  /* a row the reader may not use: grey, pressing nothing, its title the reason (the row itself drawn as every row is) */
+  const deadRow=html=>{
+    const h=html.replace(/ title="[^"]*"/,` title="${_tplEsc(newPaperBlockLine())}"`).replace(' class="tpl-m-row"',' class="tpl-m-row" disabled aria-disabled="true"');
+    return h.includes(' style="') ? h.replace(' style="',' style="opacity:.5;cursor:not-allowed;') : h.replace(' class="tpl-m-row"',' style="opacity:.5;cursor:not-allowed" class="tpl-m-row"');
+  };
+  const maybeDead=html=>ourPaperShut?deadRow(html):html;
   /* ---- EVERY ROW'S ACT IS NAMED ONCE (19 Sep 2026) ----
      The listeners below used to be the only statement of what a row does, so
      the single-row shortcut further down would have needed a second copy of
@@ -2189,13 +2195,13 @@ function tplRowMoreMenu(ref){
   if(lib) push('tm-vers',item('tm-vers','clock',i18t('lib_m_versions'),i18t('lib_m_versions_sub')));
   if(cp) push('tm-vers-cp',item('tm-vers-cp','clock',i18t('lib_m_versions'),i18t('lib_m_versions_sub'),templateVersions(cp).length+1));
   if(cp) push('tm-edit',item('tm-edit','edit',i18t('lib_m_edit'),i18t('lib_m_edit_sub')));
-  if(cp) push('tm-blanks',item('tm-blanks','file',templateFields(cp).length?i18t('lib_m_blanks'):i18t('lib_m_blanks_add'),i18t('lib_m_blanks_sub'),templateFields(cp).length||null,0,ourPaperShut));
+  if(cp) push('tm-blanks',maybeDead(item('tm-blanks','file',templateFields(cp).length?i18t('lib_m_blanks'):i18t('lib_m_blanks_add'),i18t('lib_m_blanks_sub'),templateFields(cp).length||null)));
   if(lib) push('tm-meta',item('tm-meta','edit',i18t('lib_m_rename'),i18t('lib_m_rename_sub')));
   if(cp&&templateFields(cp).length) push('tm-bulk',item('tm-bulk','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(built) push('tm-bulk-b',item('tm-bulk-b','grid',i18t('lib_m_bulk'),i18t('lib_m_bulk_sub')));
   if(lib) push('tm-shelf',item('tm-shelf','import',i18t('lib_m_shelf'),i18t('lib_m_shelf_sub')));
   const sep=`<div class="tpl-m-sep"></div>`;
-  if(cp) push('tm-del',sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1,ourPaperShut));
+  if(cp) push('tm-del',maybeDead(sep+item('tm-del','bin',i18t('lib_m_delete'),i18t('lib_m_delete_sub'),null,1)));
   const only=(rows.length===1)?ACT[ids[0]]:null;
   /* ════ A POP-UP WITH ONE ROW IN IT IS A BUTTON WEARING A COSTUME ════════
      (Young reported it 19 Sep 2026, off a built-in template's menu.) Every

@@ -897,7 +897,7 @@ async function openTemplateLibDetail(id) {
       <span class="tpl-dt-facts" title="${esc(facts.replace(/&amp;/g, '&'))}"><span class="tpl-dt-f">${esc(i18t('tl_dt_cat'))} <b>${esc(tplCategoryName(t.category))}</b></span><span class="tpl-dt-f">${esc(i18t('tl_dt_made'))} <b>${t.contractsCreated}</b></span>${t.lastUsedAt ? `<span class="tpl-dt-f">${esc(i18t('tl_dt_last'))} <b>${esc(fmtAt(t.lastUsedAt))}</b></span>` : ''}</span>
       <span class="tpl-dt-sp"></span>
       ${menu.length ? `<span class="tpl-dt-more"><span class="ins-more-wrap"><button type="button" class="ui-btn tpl-dt-morebtn" data-ins-more aria-haspopup="true" aria-expanded="false">${esc(i18t('tb_more'))} ${icon('chevD', 'w-3 h-3')}</button><div class="ins-menu" data-ins-menu hidden>${typeof insMenuItemHtml === 'function' ? menu.map(insMenuItemHtml).join('') : ''}</div></span></span>` : ''}
-      ${editShown && !blackNew ? `<button id="tpllib-edit-wording" type="button" class="ui-btn ui-btn-primary"${newPaperBlocked() ? ` disabled aria-disabled="true" title="${esc(newPaperBlockLine())}"` : ''}>${esc(i18t('tl_dt_edit_builder'))}</button>` : ''}
+      ${editShown && !blackNew ? `<button id="tpllib-edit-wording" type="button" class="ui-btn ui-btn-primary">${esc(i18t('tl_dt_edit_builder'))}</button>` : ''}
       ${blackNew ? `<button id="tpllib-use" type="button" class="ui-btn ui-btn-primary">${icon('plus', 'w-3 h-3')} ${i18t('tl_new_contract')}</button>` : ''}
     </div>
     ${t.status === 'archived' ? `<p class="tpl-dt-arch">
@@ -924,6 +924,9 @@ async function openTemplateLibDetail(id) {
 
   document.getElementById('tpllib-back')?.addEventListener('click', () => setView('templates'));
   document.getElementById('tpllib-use')?.addEventListener('click', () => (window.tplDraftFrom || tplLibNewContract)(t.id));
+  /* editing the wording is new paper: without the grant the black button is grey with the reason (Rule 2 fix P2) */
+  { const ew = document.getElementById('tpllib-edit-wording');
+    if (ew && newPaperBlocked()) { ew.disabled = true; ew.setAttribute('aria-disabled', 'true'); ew.title = newPaperBlockLine(); } }
   document.getElementById('tpllib-edit-wording')?.addEventListener('click', () => tplLibEdit(t.id));
   /* THE ⋯'S ACTS — each the page's one door for it */
   const acts = {
