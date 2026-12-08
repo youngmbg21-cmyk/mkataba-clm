@@ -76,6 +76,32 @@ const TEXT = [
     await P.click('#li-go');
     await until(P, () => !!(window.currentUser && currentUser() && typeof getContract === 'function'), null, 15000);
     await P.evaluate(() => { state.aiConfigured = true; });
+    /* EVIDENCE RECORDER (8 Dec 2026, check 6 unsteady: the read ended, yet his first words waited for a refresh): each
+       time his words are owed (firstReadOwe) or asked for at a paint (firstReadDue), what every one of firstReadDue's
+       conditions read is written down when it changes, and printed on 1b's FAIL line. Records only; the wrapped functions
+       are called exactly as before and their answers handed back unchanged. */
+    await P.evaluate(() => {
+      window.__frLog = []; const t0 = performance.now();
+      const snap = () => { const c = typeof pdContract === 'function' ? pdContract() : null; const t = c && typeof triageOf === 'function' ? triageOf(c) : null;
+        const f = fn => { try { return typeof window[fn] === 'function' ? window[fn](c) : 'n/a'; } catch (e){ return 'threw'; } };
+        const onPaper = f('pdOnPaper');
+        /* pdHandIn marks a landing, so it is asked only where firstReadDue itself asks it: on the paper */
+        return { paper: c ? c.id : null, onPaper, hand: (c && onPaper === true) ? f('pdHandIn') : null, face: typeof pdFaceNow === 'function' ? pdFaceNow() || '' : 'n/a',
+          tab: typeof pdTab === 'function' ? pdTab() : 'n/a', busy: !!(window.intel && intel.busy), triaging: !!(c && c._triaging),
+          owed: !!(t && t.sayOwed), said: !!(t && t.saidAt), tri: t ? { at: !!t.at, err: t.error ? String(t.error).slice(0, 80) : null,
+            steps: Object.entries(t.steps || {}).map(([k, v]) => k + ':' + (v && v.ok ? 'ok' : 'no')).join(',') } : null,
+          reading: c ? f('readOnceBusy') : null, read: c ? f('contractReadDone') : null, view: window.state && state.view, dock: !!(window.intel && intel.dockOpen) }; };
+      let last = '';
+      const g = (fn, x) => { try { return typeof window[fn] === 'function' ? !!window[fn](x) : 'n/a'; } catch (e){ return 'threw'; } };
+      const note = (what, ret, arg) => { const s = snap(); const k = JSON.stringify([what, ret, s]); if (k === last) return; last = k;
+        /* for the contract handed to firstReadOwe: is it an upload, and is it on Home (else no repaint asks firstReadDue) */
+        const own = (what === 'owe' && arg) ? { upload: g('isUpload', arg), home: g('contractOnHome', arg), turns: (() => { try { return firstReadTurns(arg).length; } catch (e){ return 'threw'; } })() } : null;
+        window.__frLog.push(Object.assign({ ms: Math.round(performance.now() - t0), what, ret, arg: arg && arg.id, own }, s));
+        if (window.__frLog.length > 30) window.__frLog.shift(); };
+      const owe = window.firstReadOwe, due = window.firstReadDue;
+      if (typeof owe === 'function') window.firstReadOwe = function(c){ const r = owe.apply(this, arguments); note('owe', r, c); return r; };
+      if (typeof due === 'function') window.firstReadDue = function(){ const r = due.apply(this, arguments); note('due', r); return r; };
+    });
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): the dropped file lands on its Plan tab with nothing read; the reader presses
        "Read without a plan" — the ONE read, whose arrival reading ends in his first words. Pressed, never called. */
     /* RE-POINTED 3 Dec 2026 (owner, 2 Dec 2026, Request to contract step 2 round A, decision 5: "Jambo reads every contract
@@ -108,7 +134,7 @@ const TEXT = [
       const H = (window.intel && intel.history) || [];
       return H.some(m => m && m.firstRead === i) && !!document.querySelector('#ig-dock .jb-turn');
     }, id, 60000);
-    check(spoke, '1b when the one read lands, he speaks in his panel');
+    check(spoke, '1b when the one read lands, he speaks in his panel', spoke ? undefined : await P.evaluate(() => window.__frLog || null).catch(e => String(e)));
     /* the panel finishes its repaint before it is measured or photographed (no dimmed frame) */
     await until(P, () => { const t = document.querySelector('#ig-dock .jb-turn'); if (!t) return false;
       for (let n = t; n && n !== document.body; n = n.parentElement){ const cs = getComputedStyle(n); if (cs.opacity !== '1' || cs.filter !== 'none') return false; } return true; }, null, 8000);

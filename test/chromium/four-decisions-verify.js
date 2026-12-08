@@ -111,6 +111,37 @@ const blocked = [];
       await clean(); await ev(id => pdOpenOnHome(id, 'copilot'), reviewId);
       await until(() => document.querySelector('#ig-paper'));
       /* the opening's own failure is kept for the FAIL line below (a thrown or refused opening, not a silent one) */
+      /* EVIDENCE RECORDER (8 Dec 2026, check 6 unsteady: the letter opened, then left by itself before any press, on
+         3 Dec twice and 8 Dec): every way the letter's page can leave #modal-root is written down with its time and the
+         code path that did it, and printed on the FAIL line below. Records only; changes nothing the page does. */
+      await ev(() => {
+        window.__q2Gone = []; window.__q2T0 = performance.now();
+        if (window.__q2Rec) return;
+        window.__q2Rec = true;
+        const page = () => document.querySelector('#modal-root .modal-in[data-sh-page]');
+        const has = n => !!(n && n.nodeType === 1 && (n.matches?.('[data-sh-page]') || n.querySelector?.('[data-sh-page]')));
+        const note = how => { if (window.__q2Gone.length < 12) window.__q2Gone.push({ ms: Math.round(performance.now() - window.__q2T0), how,
+          view: window.state && state.view, at: String(new Error().stack || '').split('\n').slice(2, 12).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ') }); };
+        const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+        Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, get(){ return d.get.call(this); },
+          set(v){ if ((this.id === 'modal-root' || this.id === 'modal-under') && has(this)) note('innerHTML on #' + this.id); return d.set.call(this, v); } });
+        const rc = Node.prototype.removeChild;
+        Node.prototype.removeChild = function(n){ if (has(n)) note('removeChild'); return rc.call(this, n); };
+        const rm = Element.prototype.remove;
+        Element.prototype.remove = function(){ if (has(this)) note('remove'); return rm.call(this); };
+        const rp = Element.prototype.replaceChildren;
+        Element.prototype.replaceChildren = function(...a){ if (has(this)) note('replaceChildren'); return rp.apply(this, a); };
+        /* a MOVE out of #modal-root (modalParkPage parks it under a pop-up with appendChild) */
+        const into = (n, to, how) => { if (has(n) && !(to && to.closest && to.closest('#modal-root'))) note(how + ' into ' + ((to && (to.id ? '#' + to.id : to.nodeName)) || '?')); };
+        const ac = Node.prototype.appendChild, ib = Node.prototype.insertBefore, rpc = Node.prototype.replaceChild;
+        Node.prototype.appendChild = function(n){ into(n, this, 'appendChild'); return ac.call(this, n); };
+        Node.prototype.insertBefore = function(n, r){ into(n, this, 'insertBefore'); return ib.call(this, n, r); };
+        Node.prototype.replaceChild = function(n, o){ if (has(o)) note('replaceChild'); return rpc.call(this, n, o); };
+        /* THE CATCH-ALL: any other route (outerHTML, textContent, replaceWith…) is still written down, without its caller */
+        let up = false;
+        new MutationObserver(() => { const now = !!page(); if (up && !now) note('left #modal-root (seen by the watcher)'); up = now; })
+          .observe(document.documentElement, { childList: true, subtree: true });
+      });
       await ev(id => { window.__q2ShErr = null; try { const p = openShareModal(getContract(id)); if (p && typeof p.catch === 'function') p.catch(e => { window.__q2ShErr = String((e && e.message) || e); }); }
         catch (e){ window.__q2ShErr = String((e && e.message) || e); } return true; }, reviewId);
       const q2Modal = await until(() => document.querySelector('#modal-root .modal-in[data-sh-page]'));
@@ -124,7 +155,7 @@ const blocked = [];
         const f = (fn) => { try { return typeof window[fn] === 'function' ? window[fn]() : 'n/a'; } catch (e){ return 'threw: ' + e.message; } };
         return JSON.stringify({ modalSeen: m0, modal: !!document.querySelector('#modal-root .modal-in[data-sh-page]'), sendface: !!document.getElementById('pd-sendface'),
           held: f('pdSendHeld'), shows: f('pdSendShows'), onPaper: f('pdOnPaper'), paper: c ? c.id : null, loaded: c ? c._loaded !== false : null, shErr: window.__q2ShErr || null,
-          toasts: [...document.querySelectorAll('#toast-root [data-toast-msg]')].map(x => x.getAttribute('data-toast-msg').slice(0, 120)), view: state.view, w: innerWidth,
+          gone: window.__q2Gone || null, toasts: [...document.querySelectorAll('#toast-root [data-toast-msg]')].map(x => x.getAttribute('data-toast-msg').slice(0, 120)), view: state.view, w: innerWidth,
           tabs: [...document.querySelectorAll('#ig-dock .igd-head [data-pd-tab], #ig-dock .igd-head button')].map(b => (b.getAttribute('data-pd-tab') || b.id || '') + ':' + b.textContent.trim().slice(0, 14)) }); }, q2Modal));
       else {
         const m = await ev(() => { const hd = document.querySelector('#ig-dock > .igd-head'), dock = document.querySelector('#ig-dock').getBoundingClientRect();
