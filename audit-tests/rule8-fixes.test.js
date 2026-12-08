@@ -733,6 +733,35 @@ describe('D11/D12 — the keyed seal binds the title, the end date, our entity a
     assert.equal(r.ok, false, 'the server\'s "broken" wins over an older seal\'s own check');
   });
 
+  /* SECOND FRESH REVIEW (8 Dec 2026): a contract signed ON PAPER carries the scan's own fingerprint as its seal, and an
+     import carries 'MIGRATED' — neither is a seal HaTi makes with the key, so neither is "an older kind of seal made
+     after keyed sealing began". Read as such, every paper contract filed after the key was set showed as broken. */
+  test('a paper-signed or imported contract filed after keyed sealing began is never called "downgraded" nor broken', async () => {
+    const at = new Date().toISOString();
+    for (const [id, set] of [
+      ['MK-KP1', c => { c.status = 'Signed'; c.hash = 'f'.repeat(64); c.execution = { at, by: 'A', method: 'paper', offPlatform: true, fileHash: 'f'.repeat(64) }; }],
+      ['MK-KP2', c => { c.status = 'Signed'; c.hash = 'MIGRATED'; c.execution = { at, by: 'A', offPlatform: true }; }]]) {
+      await S.make(W, id, [S.ours(W, { order: 1 }), S.grace({ order: 2 })]);
+      tamper(id, set);
+      const r = await W.admin.json('/api/history/verify');
+      const kinds = r.problems.filter(p => p.contractId === id).map(p => p.kind);
+      assert.ok(!kinds.includes('seal-downgraded') && !kinds.includes('seal-broken'), id + ': ' + JSON.stringify(kinds));
+      for (const who of [W.admin, W.novalues]) assert.notEqual((await who.json('/api/contracts/' + id))._sealRecordOk, false, id + ': never "broken" for a reader');
+    }
+    /* the page's own report: a scan's fingerprint is not compared with the record's seal string (that is Verify seal's
+       work, against the file); it is said unchecked here, never "altered" */
+    const { buildWorld } = require('../test/world');
+    const win = buildWorld({ negotiationView: true }).win;
+    for (const extra of [{ hash: 'f'.repeat(64), execution: { at, method: 'paper', offPlatform: true } }, { hash: 'MIGRATED', execution: { at, offPlatform: true } }]) {
+      const c = { id: 'MK-KP9', name: 'Paper', counterparty: 'X', status: 'Signed', folder: 'dist', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
+        signatures: [{ name: 'A', at }], comments: [], ...extra };
+      win.negoInit(c);
+      const r = await win.negoIntegrityReport(c);
+      assert.notEqual(r.seal && r.seal.ok, false, JSON.stringify(r.seal));
+      assert.doesNotMatch(r.detail, /altered|FAILED/, r.detail);
+    }
+  });
+
   test('without the key: nothing is sealed, the record says why, the admin is warned, the outside filing is refused', async () => {
     const h2 = await H.startHati({ HATI_INTEGRITY_KEY: '' });
     try {

@@ -7586,7 +7586,7 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   if (out._valuesHidden) out._ruleState = srvValueRuleState(c, req.user);
   /* VERIFY SEAL FOR A READER WITHOUT THE MONEY (Deep Check R8-14): the seal binds the value they are never sent, so the
      record half of the check is made here, off the stored record, and only its answer travels. Transport, never record. */
-  if (out._valuesHidden && c.hash && !['PRE-SEEDED', 'MIGRATED'].includes(c.hash)) out._sealRecordOk = srvSealRecordOk(c);
+  if (out._valuesHidden && c.hash && !srvSealIsFile(c)) out._sealRecordOk = srvSealRecordOk(c);
   /* A KEYED SEAL (v4+, Rule 8 D11) is checked only here, where the key is: its answer travels to every reader (null = the
      key is missing, so it cannot be checked) */
   if (srvSealKeyed(c) && c.hash) out._sealRecordOk = srvSealRecordOk(c);
@@ -23081,8 +23081,12 @@ const srvSealPrepReady = c => srvStoredWords(c) ? (srvDrawSealPrep(c) && srvSeal
 /* the record half of Verify seal, off the stored record (sealString's twin; a seal made before the first party's name
    was frozen onto it reads the workspace's name, as the page does) */
 const SEALS_KEYED_SINCE = (() => { try { const r = db.prepare("SELECT at FROM integrity_events WHERE kind='seals-keyed' ORDER BY id LIMIT 1").get(); return r ? Date.parse(r.at) : 0; } catch (_) { hatiQuiet('server:SEALS_KEYED_SINCE', _); return 0; } })();
+/* A SEAL THAT IS A FILE'S OWN FINGERPRINT, NOT ONE HaTi MAKES (second fresh review, 8 Dec 2026): paper signed and
+   scanned (the scan's hash), an import of paper signed elsewhere ('MIGRATED') and a sample ('PRE-SEEDED'). Verify seal
+   checks those against their file; neither the keyed check nor "downgraded" is theirs. */
+const srvSealIsFile = c => !!(c && (['PRE-SEEDED', 'MIGRATED'].includes(c.hash) || (c.execution && c.execution.method === 'paper')));
 /* an older kind of seal on a contract signed after HaTi began sealing with the key: HaTi never made it */
-const srvSealDowngraded = c => !!(c && c.hash && !srvSealKeyed(c) && SEALS_KEYED_SINCE && c.execution && Date.parse(c.execution.at) > SEALS_KEYED_SINCE);
+const srvSealDowngraded = c => !!(c && c.hash && !srvSealIsFile(c) && !srvSealKeyed(c) && SEALS_KEYED_SINCE && c.execution && Date.parse(c.execution.at) > SEALS_KEYED_SINCE);
 function srvSealRecordOk(c) {
   if (!c || !c.hash) return false;
   if (srvSealDowngraded(c)) return false;
@@ -26397,8 +26401,7 @@ function sealsVerify() {
   const out = { checked: 0, oldSeals: 0, problems: [] };
   for (const r of db.prepare("SELECT id, json FROM contracts WHERE json LIKE '%\"hash\"%'").iterate()) {
     let c = null; try { c = JSON.parse(r.json); } catch (_) { hatiQuiet('server:sealsVerify', _); continue; }
-    if (!c || !c.hash || ['PRE-SEEDED', 'MIGRATED'].includes(c.hash) || !isExecutedRow(c)) continue;
-    if (c.execution && c.execution.method === 'paper') continue;     /* a scan's seal is the scan's own fingerprint, checked by reading it */
+    if (!c || !c.hash || srvSealIsFile(c) || !isExecutedRow(c)) continue;     /* a scan's seal is the scan's own fingerprint, checked by reading it */
     out.checked++; if (!srvSealKeyed(c)) out.oldSeals++;
     if (srvSealDowngraded(c)) { out.problems.push({ kind: 'seal-downgraded', contractId: c.id }); continue; }
     const ok = srvSealRecordOk(c);
@@ -28828,7 +28831,7 @@ function contractExecution(contractId) {
      signed, in what capacity, or under which seal. */
   /* and whether the stored record still matches its seal — the server's own check (it holds the key): true, false, or
      null when it cannot check (no key, or no seal yet). A yes/no about the seal, never the seal itself. */
-  const sealOk = c.hash && !['PRE-SEEDED', 'MIGRATED'].includes(c.hash) && !(c.execution && c.execution.method === 'paper') ? srvSealRecordOk(c) : null;
+  const sealOk = c.hash && !srvSealIsFile(c) ? srvSealRecordOk(c) : null;
   return { at: at || contractSignedOn(c) || null, sealOk };
 }
 

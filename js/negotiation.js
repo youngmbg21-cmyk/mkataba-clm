@@ -823,7 +823,12 @@ async function negoIntegrityReport(c){
   /* a keyed seal (v4+, Rule 8 D11) is the server's to check: its answer, or "cannot be checked here" */
   /* the server's own "broken" wins over any check made here (an older kind of seal re-made after keyed sealing began);
      a keyed seal whose answer did not come with this copy is UNCHECKED (ok null), said as such — never "altered" */
-  if (executed && c.hash && c._sealRecordOk === false){
+  /* a seal that is a file's own fingerprint (paper signed and scanned, an import, a sample) is checked against that file by
+     Verify seal, never against the record's seal string here (second fresh review, 8 Dec 2026) */
+  const fileSeal = c.hash === 'MIGRATED' || c.hash === 'PRE-SEEDED' || !!(c.execution && c.execution.method === 'paper');
+  if (executed && c.hash && fileSeal){
+    seal = { ok: null, unchecked: true, file: true, detail: 'This seal is the signed file\'s own fingerprint: Verify seal checks it against the file' };
+  } else if (executed && c.hash && c._sealRecordOk === false){
     seal = { ok: false, detail: 'The seal does NOT match the stored record — the sealed content or the seal itself has been altered' };
   } else if (executed && c.hash && Number(c.sealVersion || 0) >= 4){
     seal = c._sealRecordOk === true ? { ok: true, detail: 'The seal matches the stored record (checked by the server, with its key)' }
@@ -842,7 +847,7 @@ async function negoIntegrityReport(c){
     : divergence ? divergence.detail : null;
   return { ok, at, chain, seal, divergence, firstBroken,
     detail: ok
-      ? `Record verified — ${chain.checked} entr${chain.checked === 1 ? 'y' : 'ies'} recomputed from stored content, no alteration found${seal ? (seal.unchecked ? '; the seal was not checked here (only the server can check a keyed seal)' : '; the seal matches') : ''}`
+      ? `Record verified — ${chain.checked} entr${chain.checked === 1 ? 'y' : 'ies'} recomputed from stored content, no alteration found${seal ? (seal.file ? '; the seal is the signed file\'s own fingerprint, checked against the file by Verify seal' : seal.unchecked ? '; the seal was not checked here (only the server can check a keyed seal)' : '; the seal matches') : ''}`
       : `Integrity check FAILED — ${firstBroken}` };
 }
 
