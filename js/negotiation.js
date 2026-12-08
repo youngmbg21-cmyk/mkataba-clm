@@ -821,10 +821,13 @@ async function negoIntegrityReport(c){
   const executed = negoExecuted(c);
   let seal = null;
   /* a keyed seal (v4+, Rule 8 D11) is the server's to check: its answer, or "cannot be checked here" */
-  if (executed && c.hash && Number(c.sealVersion || 0) >= 4){
+  /* the server's own "broken" wins over any check made here (an older kind of seal re-made after keyed sealing began);
+     a keyed seal whose answer did not come with this copy is UNCHECKED (ok null), said as such — never "altered" */
+  if (executed && c.hash && c._sealRecordOk === false){
+    seal = { ok: false, detail: 'The seal does NOT match the stored record — the sealed content or the seal itself has been altered' };
+  } else if (executed && c.hash && Number(c.sealVersion || 0) >= 4){
     seal = c._sealRecordOk === true ? { ok: true, detail: 'The seal matches the stored record (checked by the server, with its key)' }
-      : c._sealRecordOk === false ? { ok: false, detail: 'The seal does NOT match the stored record — the sealed content or the seal itself has been altered' }
-      : { ok: false, detail: 'This keyed seal cannot be checked: the server has no integrity key' };
+      : { ok: null, unchecked: true, detail: 'This keyed seal was not checked here: only the server can check it, with its key (it has none, or this copy came without its answer)' };
   } else if (executed && c.hash && window.sealString && window.sha256){
     const expect = await sha256(sealString(c));
     seal = expect === c.hash
@@ -832,14 +835,14 @@ async function negoIntegrityReport(c){
       : { ok: false, detail: 'The seal does NOT match the stored record — the sealed content or the seal itself has been altered' };
   }
   const divergence = executed ? executedDivergence(c) : null;
-  const ok = chain.ok && (!seal || seal.ok) && !divergence;
+  const ok = chain.ok && (!seal || seal.ok !== false) && !divergence;
   const firstBroken = !chain.ok
     ? `${chain.failedAt ? '#' + chain.failedAt + ': ' : ''}${chain.detail}`
-    : (seal && !seal.ok) ? seal.detail
+    : (seal && seal.ok === false) ? seal.detail
     : divergence ? divergence.detail : null;
   return { ok, at, chain, seal, divergence, firstBroken,
     detail: ok
-      ? `Record verified — ${chain.checked} entr${chain.checked === 1 ? 'y' : 'ies'} recomputed from stored content, no alteration found${seal ? '; the seal matches' : ''}`
+      ? `Record verified — ${chain.checked} entr${chain.checked === 1 ? 'y' : 'ies'} recomputed from stored content, no alteration found${seal ? (seal.unchecked ? '; the seal was not checked here (only the server can check a keyed seal)' : '; the seal matches') : ''}`
       : `Integrity check FAILED — ${firstBroken}` };
 }
 

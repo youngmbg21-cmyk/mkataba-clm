@@ -28782,7 +28782,10 @@ function contractExecution(contractId) {
   /* WHEN, and nothing else. This is served on a public no-login endpoint, so
      it carries the one fact the reader's page needs and not a word about who
      signed, in what capacity, or under which seal. */
-  return { at: at || contractSignedOn(c) || null };
+  /* and whether the stored record still matches its seal — the server's own check (it holds the key): true, false, or
+     null when it cannot check (no key, or no seal yet). A yes/no about the seal, never the seal itself. */
+  const sealOk = c.hash && !['PRE-SEEDED', 'MIGRATED'].includes(c.hash) && !(c.execution && c.execution.method === 'paper') ? srvSealRecordOk(c) : null;
+  return { at: at || contractSignedOn(c) || null, sealOk };
 }
 
 /* ============================================================

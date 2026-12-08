@@ -683,6 +683,35 @@ describe('D11/D12 — the keyed seal binds the title, the end date, our entity a
     assert.ok(c.hash);
   });
 
+  /* FRESH REVIEW (8 Dec 2026): a copy without the server's answer (the other side's page, the history export, a light
+     copy) read a keyed seal as "altered". The other side's link now carries the server's yes/no about the seal (never
+     the seal itself), and a keyed seal with no answer is said UNCHECKED, never broken nor whole. */
+  test('the other side\'s link carries the server\'s seal answer; a copy without one says "not checked", never "altered"', async () => {
+    await signBoth('MK-K9');
+    const tok = signBoth.token;
+    const anon = h.client('their-' + rid());
+    let g = await anon.raw('/api/shares/' + tok);
+    assert.equal(g.status, 200, g.text);
+    assert.equal(g.json.executed && g.json.executed.sealOk, true, 'the seal checked by the server: ' + JSON.stringify(g.json.executed));
+    assert.ok(!('hash' in (g.json.executed || {})), 'a yes/no, never the seal');
+    tamper('MK-K9', c => { c.value = 2; });
+    g = await anon.raw('/api/shares/' + tok);
+    assert.equal(g.json.executed.sealOk, false, 'and its "broken" when the record no longer matches');
+    /* the page's own reading of a keyed seal with no answer, as the browser draws it */
+    const { buildWorld } = require('../test/world');
+    const win = buildWorld({ negotiationView: true }).win;
+    const c = { id: 'MK-K9X', name: 'Keyed', counterparty: 'X', status: 'Signed', folder: 'dist', fields: {}, metadata: {}, audit: [], rounds: [], versions: [],
+      signatures: [{ name: 'A', at: '2026-11-01T10:00:00.000Z' }], comments: [], hash: 'a'.repeat(64), sealVersion: 4, execution: { at: '2026-11-01T10:00:00.000Z' } };
+    win.negoInit(c);
+    let r = await win.negoIntegrityReport(c);
+    assert.equal(r.seal.ok, null); assert.equal(r.seal.unchecked, true);
+    assert.doesNotMatch(r.seal.detail, /altered/); assert.match(r.detail, /not checked here/);
+    r = await win.negoIntegrityReport({ ...c, _sealRecordOk: false });
+    assert.equal(r.ok, false); assert.match(r.firstBroken, /does NOT match/);
+    r = await win.negoIntegrityReport({ ...c, sealVersion: 2, _sealRecordOk: false });
+    assert.equal(r.ok, false, 'the server\'s "broken" wins over an older seal\'s own check');
+  });
+
   test('without the key: nothing is sealed, the record says why, the admin is warned, the outside filing is refused', async () => {
     const h2 = await H.startHati({ HATI_INTEGRITY_KEY: '' });
     try {
