@@ -6,8 +6,10 @@
      grep -n  'upsertContract('                                         server/server.js   → 12 calls (+ its definition)
    Each statement and call belongs to a route or a timed job; WRITERS below names every one, with the press that reaches
    it. The first test fails when the code gains or loses a writer that this list does not name — so a new writer cannot
-   skip this walk. The second presses every route and every admin "run now" as an ADMIN (the strongest seat) with a
-   body that tries to change the signed contract, then asks: are its sealed facts byte for byte as they were, does the
+   skip this walk. The second presses, as an ADMIN (the strongest seat), each writer's route (and, fresh review, the other
+   side's link routes, with a sign link and a negotiation link minted BEFORE the signing, and an import aimed at the
+   signed contract's id) and every timed job's admin "run now" — the start-only writers (marked 'start:') run at every
+   start and cannot be pressed — with a body that tries to change the signed contract, then asks: are its sealed facts byte for byte as they were, does the
    server's own seal check still say intact, and does the history check name nothing broken? */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -62,7 +64,7 @@ test('THE SEARCH: every contract writer in the code is named in this walk, and t
   assert.deepEqual(gone, [], 'a writer named here that the code no longer has');
 });
 
-let h, W, sig;
+let h, W, sig, signTok, negTok;
 const ID = 'MK-WALK';
 const file = () => path.join(h.dataDir, 'hati.db');
 const rec = id => { const d = new sqlite.DatabaseSync(file()); try { const r = d.prepare('SELECT json FROM contracts WHERE id=?').get(id); return r ? JSON.parse(r.json) : null; } finally { d.close(); } };
@@ -71,8 +73,11 @@ const facts = c => JSON.stringify(SEALED.map(k => [k, c[k] === undefined ? null 
 before(async () => {
   ({ h, W } = await S.world());
   await S.make(W, ID, [S.ours(W, { order: 1 }), S.grace({ order: 2 })], { expiry: '2030-06-30' });
+  /* a negotiation link minted while the contract was still open: it outlives the signing */
+  const n = await S.mint(W, ID, { name: 'Grace Njeri', email: 'grace@client.co.ke' }, 'negotiate');
+  assert.equal(n.status, 200, n.text); negTok = n.json.token;
   assert.equal((await S.signOurs(W, ID)).status, 200);
-  await S.theySign(h, W, ID);
+  signTok = await S.theySign(h, W, ID);
   let c = rec(ID);
   for (let i = 0; i < 100 && !(c.distribution && c.distribution.at); i++) { await new Promise(r => setTimeout(r, 50)); c = rec(ID); }
   assert.equal(c.status, 'Signed'); assert.equal(c.sealVersion, 4);
@@ -119,6 +124,29 @@ test('THE WALK: every writer pressed as an Admin against one signed contract —
     ['POST /api/people/erase (the counterparty\'s signer)', async () => {
       const p = await A.raw('/api/people/erase/preview', { method: 'POST', body: { email: 'grace@client.co.ke', kind: 'contact', reason: 'request' } });
       if (p.status === 200) await A.raw('/api/people/erase', { method: 'POST', body: { previewId: p.json.previewId, confirm: p.json.confirm } }); }],
+    /* THE OTHER SIDE'S DOORS (fresh review): each link route, with links minted before the signing */
+    ...[['sign', () => signTok], ['negotiate', () => negTok]].flatMap(([kind, tok]) => {
+      const them = h.client('them-' + kind);
+      const T = (path, body) => them.raw('/api/shares/' + tok() + path, { method: 'POST', body });
+      return [
+        [`POST /api/shares/:token/respond (${kind} link, sign again)`, () => T('/respond', { kind: 'hati-response', action: 'sign', name: 'Grace Njeri', email: 'grace@client.co.ke', signature: { type: 'type', value: 'Grace Njeri' } })],
+        [`POST /api/shares/:token/respond (${kind} link, a counter over the signed words)`, () => T('/respond', { kind: 'hati-response', action: 'counter', name: 'Grace Njeri', email: 'grace@client.co.ke',
+          contract: { ...hostile, id: ID }, changes: [{ id: 'CHG-F', clauseId: 'c1', changeType: 'modify', newText: 'Forged words', status: 'pending', authorSide: 'counterparty' }] })],
+        [`POST /api/shares/:token/respond (${kind} link, accept)`, () => T('/respond', { kind: 'hati-response', action: 'accept', name: 'Grace Njeri', email: 'grace@client.co.ke' })],
+        [`POST /api/shares/:token/duties (${kind} link)`, () => T('/duties', { key: 'd1', tick: true })],
+        [`POST /api/shares/:token/ask-new (${kind} link)`, () => T('/ask-new', { note: 'please' })],
+        [`POST /api/shares/:token/messages (${kind} link)`, () => T('/messages', { text: 'value is now 1' })],
+        [`POST /api/shares/:token/template-values (${kind} link)`, () => T('/template-values', { values: { value: 1, name: 'Forged' } })],
+        [`POST /api/shares/:token/derive-view (${kind} link)`, () => T('/derive-view', {})],
+        [`POST /api/shares/:token/extend (${kind} link, as the admin)`, () => A.raw('/api/shares/' + tok() + '/extend', { method: 'POST', body: { days: 30 } })],
+        [`POST /api/shares/:token/applied (${kind} link, as the admin)`, () => A.raw('/api/shares/' + tok() + '/applied', { method: 'POST', body: {} })],
+      ];
+    }),
+    /* an import aimed at the signed contract's id: marked for reading, then the reading asked for */
+    ['PUT + POST /api/import/read (an import over the signed contract)', async () => {
+      const f = await A.json('/api/contracts/' + ID); const fv = f._v; delete f._v;
+      await A.raw('/api/contracts/' + ID, { method: 'PUT', body: { contract: { ...f, migration: { reading: 'queued', batch: 'walk' } }, baseVersion: fv } });
+      await A.raw('/api/import/read', { method: 'POST', body: { items: [{ contractId: ID, text: 'SUPPLY AGREEMENT. '.repeat(30) }] } }); }],
   ];
   const moved = [];
   for (const [name, press] of presses) {
@@ -132,5 +160,5 @@ test('THE WALK: every writer pressed as an Admin against one signed contract —
   assert.deepEqual(moved, [], 'a writer moved a sealed fact');
   const r = await A.json('/api/history/verify');
   assert.equal((r.counts['seal-broken'] || 0), 0, JSON.stringify(r.counts));
-  assert.equal(presses.length >= 28, true, 'every press in the list ran: ' + presses.length);
+  assert.equal(presses.length >= 49, true, 'every press in the list ran: ' + presses.length);
 });
