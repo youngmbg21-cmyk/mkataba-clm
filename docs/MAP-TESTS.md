@@ -1643,3 +1643,7 @@ audit-tests/e12-file-intake.test.js: (1) the inventory — every route handler t
 
 ## SECURITY ROUND 2 — Rule 3: strict comparisons (7 Dec 2026)
 - audit-tests/rule3-strict-equality.test.js (red at the parent 26 of 31): 3.1 the real config gives eqeqeq ["error","always",{null:"ignore"}] on server, app scripts, the five ES modules, js/aimd.js, tests, audit-tests, scripts (none ignored); 3.2 a planted `== "1"`, `!= "0"`, `== 0`, `== undefined`, `a == b` in server/, js/, js/views/ is an eqeqeq error, `== null`/`!= null` is not; 3.3 eslint over server/ and js/: 0 eqeqeq, aimd.js read; 3.4 an AST walk of every .js (server, js, scripts, audit-tests, test) and index.html's inline scripts: no loose compare but the null form, every file parsed; 3.5 the signing limit sent as "5000" and 5000 reads back as the number, bad text refused 400, '' → null, 'none' stays 'none' (a guard: green at the parent).
+## SECURITY ROUND 2 — Rules 12/13, the signed replay (8 Dec 2026)
+- audit-tests/rule12-13-replay.test.js — same signed post twice refused 409 + logged; re-signed body taken but its Message-ID files nothing new; ISO-written twin stamp refused; six at once → one taken; only a hash kept, rows swept; replay after a restart refused.
+- audit-tests/independent-check-r12-r13.test.js — "FIXED (was GAP (Rules 12/13) … SIGNED post … files twice)".
+- audit-tests/security-audit.test.js — the Mailroom's Rule 12/13 tests still pass.

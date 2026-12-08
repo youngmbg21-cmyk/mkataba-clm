@@ -290,6 +290,10 @@ db.exec(`
   -- EVERY REFUSED MAILROOM POST IS WRITTEN DOWN (Rule 12): when, why (wrong key, bad signature, old time stamp…)
   -- and the caller's address. Never the key or the body. Kept 90 days.
   CREATE TABLE IF NOT EXISTS mailroom_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, why TEXT NOT NULL, ip TEXT);
+  -- A SIGNED MAILROOM POST IS TAKEN ONCE (Rules 12/13, security round 2, 8 Dec 2026): a hash of each accepted signature
+  -- (never the signature) and the Unix second its time stamp runs out. The same signature again is a replay, refused.
+  -- Kept here, not in memory, so a restart forgets nothing; rows past their time are swept.
+  CREATE TABLE IF NOT EXISTS mailroom_signatures (sig_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
   -- THE STORED JOB QUEUE (security round 2, Rules 14 and 15, 7 Dec 2026): work that arrives (an email at the Mailroom)
   -- or leaves (a webhook delivery) is SAVED here first and done from here, so a failure part-way or a restart loses
   -- nothing. queued → running → done, or back to queued with a later next_at (a retry), or failed once its tries are
@@ -16639,6 +16643,30 @@ function mailroomSignatureWhy(req) {
   const expect = crypto.createHmac('sha256', want.slice(7)).update(at + '.').update(req.rawBody).digest();
   return crypto.timingSafeEqual(expect, Buffer.from(m[1], 'hex')) ? null : 'wrong signature';
 }
+/* A SIGNATURE IS TAKEN ONCE (Rules 12/13, security round 2, 8 Dec 2026). Inside the five-minute window the very same
+   signed post could be sent again and was taken again (an email with no Message-ID filed twice). A checked signature is
+   CLAIMED here: its hash goes into mailroom_signatures under a "must be unique" rule, with the second its time stamp
+   runs out (the stamp plus the window, so the row lives exactly as long as the post could be accepted). The claim is
+   one INSERT — the database decides, so six copies at once still make one claim. Answers true when this post is the
+   first with that signature; false = a replay. Rows past their time are swept on the way. Called only after
+   mailroomSignatureWhy has passed, so the stamp is readable. A sender that re-signs (a new time stamp) is a new
+   delivery; the Message-ID check (Rule 13) still keeps it from filing the same email twice. */
+const mailroomSigHash = req => crypto.createHash('sha256')
+  .update(String(req.get('x-hati-signature') || '').trim().toLowerCase()).digest('hex');
+function mailroomSignatureClaim(req) {
+  const at = String(req.get('x-hati-timestamp') || '').trim();
+  const secs = /^\d{9,11}$/.test(at) ? Number(at) : Math.floor(Date.parse(at) / 1000);
+  const nowS = Math.floor(Date.now() / 1000);
+  db.prepare('DELETE FROM mailroom_signatures WHERE expires < ?').run(nowS);
+  const r = db.prepare('INSERT OR IGNORE INTO mailroom_signatures (sig_hash, expires) VALUES (?,?)')
+    .run(mailroomSigHash(req), secs + MAILROOM_SIG_WINDOW_S + 1);
+  return r.changes === 1;
+}
+/* the claim given back when the post was never saved, so the sender's retry of the same post is not called a replay */
+function mailroomSignatureUnclaim(req) {
+  try { db.prepare('DELETE FROM mailroom_signatures WHERE sig_hash=?').run(mailroomSigHash(req)); }
+  catch (e) { console.warn('[mailroom] could not give back a signature: ' + e.message); }
+}
 /* every refusal is said in the server's log and kept in mailroom_log (never the key, never the body) */
 function mailroomRefused(req, why) {
   const ip = String(req.ip || '').slice(0, 64);
@@ -16867,9 +16895,16 @@ app.post('/api/mailroom', rlMailroom, ...mailroomBody, histEnter, async (req, re
   const refused = signedWay ? mailroomSignatureWhy(req)
     : (mailroomKeyOk(req.get('x-hati-mailroom-key')) ? null : (req.get('x-hati-mailroom-key') ? 'wrong key' : 'no key and no signature'));
   if (refused) { mailroomRefused(req, refused); return res.status(401).json({ error: 'Not authorised' }); }
+  /* the same signed post a second time is a replay: refused, said, written down (mailroomSignatureClaim) */
+  if (signedWay && !mailroomSignatureClaim(req)) {
+    mailroomRefused(req, 'signature already used (a replay)');
+    return res.status(409).json({ error: 'This signed post was already received. Sign it again with a new time stamp to send it again.' });
+  }
   /* a post with no JSON body is an email with nothing in it, as it always read */
   const raw = Buffer.isBuffer(req.rawBody) && req.rawBody.length ? req.rawBody : Buffer.from('{}');
-  const jobId = await mailroomSave(raw);
+  let jobId;
+  try { jobId = await mailroomSave(raw); }
+  catch (e) { if (signedWay) mailroomSignatureUnclaim(req); throw e; }
   jobsPump();
   let row = await jobWait(jobId, Math.max(0, MAILROOM_REPLY_MS - (Date.now() - arrived)), { tried: true });
   /* filed in time, its saved email still being taken off the disk (waiters are told after that): answered as filed */
