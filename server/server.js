@@ -668,7 +668,14 @@ function hcStateOf(id, row) {
 }
 const hcStateLast = id => { const r = hcSt('stlast', "SELECT content_hash FROM history_chain WHERE ref=? AND kind='state' ORDER BY seq DESC LIMIT 1").get(String(id)); return r ? r.content_hash : 'GONE'; };
 const hcStateNow = id => hcStateOf(id, hcSt('strow', `SELECT json, ${HC_STATE_COLS.join(', ')} FROM contracts WHERE id=?`).get(String(id)));
-const hcStateOn = () => !!hcSt('ststart', "SELECT 1 FROM history_chain WHERE kind='state-start' LIMIT 1").get();
+/* once the marker is in the chain it is there for good (add-only): remembered, so a write does not look for it again */
+let _hcStateOn = false;
+function hcStateOn() {
+  if (_hcStateOn) return true;
+  const on = !!hcSt('ststart', "SELECT 1 FROM history_chain WHERE kind='state-start' LIMIT 1").get();
+  if (on && !db.isTransaction) _hcStateOn = true;   /* only a committed marker is remembered */
+  return on;
+}
 /* after a HaTi write (inside its transaction): each contract it touched must have stood as HaTi last left it — unless a
    history line written outside HaTi (`foreign`, already named) explains it; one that did not is written in the
    protections' log, kept for ever and shown to admins for PROT_SAY_DAYS days. Then its new state is chained. */
@@ -689,7 +696,9 @@ function hcStateAfterWrite(foreign) {
     if (now !== last) hcAppend('state', 0, now, id);
   }
 }
-const hcLastRowId = () => (hcSt('lastrow', "SELECT MAX(history_id) m FROM history_chain WHERE kind IN ('row','backfill','foreign')").get() || {}).m || 0;
+/* the last history line chained: line entries go in line order, so the newest one by seq holds the highest line — read
+   from the end of the chain, never a walk of all of it (fresh review: this runs on every write) */
+const hcLastRowId = () => (hcSt('lastrow', "SELECT history_id m FROM history_chain WHERE kind IN ('row','backfill','foreign') ORDER BY seq DESC LIMIT 1").get() || {}).m || 0;
 const histMaxId = () => (hcSt('maxh', 'SELECT MAX(id) m FROM contract_history').get() || {}).m || 0;
 /* chain every line after the last one chained: those above `ownAbove` are this write's own, the rest were written by
    someone else since HaTi's last write ('foreign') */
@@ -6673,6 +6682,8 @@ function backupManifestWrite(full, { file, at, bytes, sha256 }) {
       if (ok) console.log(`[HaTi] Started on a restored backup: ${detail.file} (verified against its manifest), restored ${detail.at}.`);
       else console.error(`[HaTi] RESTORED FROM A BACKUP THAT COULD NOT BE VERIFIED: ${detail.file} — ${detail.why}. Accepted by hand: "${detail.reason}". Admins are shown this.`);
       fs.renameSync(note, note + '.seen-' + Date.now());
+      /* the start's history check was made before this line was written: the check after the start reads it all again */
+      historyIntegrity = null;
     }
   } catch (e) { srvFailLog('reading the restore note', e); }
 }
@@ -26393,8 +26404,10 @@ function sealsVerify() {
   }
   return out;
 }
-function historyCheckNow() {
-  historyIntegrity = historyChainVerify();
+/* `chain` given = the chain's check already made (the start's, made before anything was written): only the seals are
+   added, so a start reads the whole chain once, not twice (fresh review) */
+function historyCheckNow(chain) {
+  historyIntegrity = chain || historyChainVerify();
   const seals = sealsVerify();
   for (const p of seals.problems) { historyIntegrity.problems.push(p); historyIntegrity.counts[p.kind] = (historyIntegrity.counts[p.kind] || 0) + 1; }
   historyIntegrity.seals = { checked: seals.checked, oldSeals: seals.oldSeals };
@@ -26431,7 +26444,7 @@ async function anchorSend(why) {
 setInterval(() => { try { historyCheckNow(); } catch (e) { srvFailLog('the six-hourly history check', e); }
   Promise.resolve(anchorSend('check')).catch(err => hatiQuiet('server:anchorSend (check)', err)); }, 6 * 3600 * 1000).unref();
 /* at the start too, once everything is loaded: the chain was checked before any write (above); now the seals with it */
-setImmediate(() => { try { const r = historyCheckNow(); if (r.counts['seal-broken']) console.error(`[HaTi] SEAL CHECK FAILED AT START: ${r.counts['seal-broken']} sealed contracts no longer match their seal.`); }
+setImmediate(() => { try { const r = historyCheckNow(historyIntegrity && !historyIntegrity.seals ? historyIntegrity : null); if (r.counts['seal-broken']) console.error(`[HaTi] SEAL CHECK FAILED AT START: ${r.counts['seal-broken']} sealed contracts no longer match their seal.`); }
   catch (e) { srvFailLog('the history and seal check at the start', e); } });
 app.get('/api/history/verify', auth, admin, (req, res) => { res.json(historyCheckNow()); });
 /* what an admin is warned of: the history check's last answer, and the key it could not use */

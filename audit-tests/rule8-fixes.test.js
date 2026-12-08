@@ -886,6 +886,25 @@ describe('D1/D2/D8 — the history\'s protections', () => {
       assert.match(h2.log(), /PROTECTION MISSING AT START: contract_history_no_delete \(changed\)/);
     } finally { if (h2) await h2.stop(); await h.stop(); fs2.rmSync(dir, { recursive: true, force: true }); }
   });
+  /* fresh review (speed): the lookup every write makes reads from the chain's end, never all of it; the start reads the
+     chain once (the check after it only adds the seals), and a restore's note makes it read again */
+  test('speed: the per-write lookups use the chain\'s end or an index, never a walk of the chain; the start reads it once', async () => {
+    const h = await H.startHati();
+    try {
+      const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
+      try {
+        for (const name of ['lastrow', 'stlast']) {
+          const sql = SRC.match(new RegExp(`hcSt\\('${name}', "([^"]+)"\\)`))[1];
+          const plan = d.prepare('EXPLAIN QUERY PLAN ' + sql).all(...(name === 'stlast' ? ['x'] : [])).map(r => r.detail).join(' | ');
+          /* newest first and one row: SQLite walks back from the chain's end and stops at the first match */
+          assert.match(sql, /ORDER BY seq DESC LIMIT 1$/, name + ' reads from the end: ' + sql);
+          assert.doesNotMatch(sql, /\bMAX\(|\bCOUNT\(/, name + ' never counts or measures the whole chain');
+          assert.doesNotMatch(plan, /TEMP B-TREE/, name + ' sorts nothing: ' + plan);
+        }
+      } finally { d.close(); }
+      assert.match(SRC, /historyCheckNow\(historyIntegrity && !historyIntegrity\.seals \? historyIntegrity : null\)/, 'the check after the start reuses the start\'s');
+    } finally { await h.stop(); }
+  });
   test('a fresh start raises no alarm and its history is clean', async () => {
     const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
     try {
