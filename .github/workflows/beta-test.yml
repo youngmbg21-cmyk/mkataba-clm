@@ -47,7 +47,7 @@ jobs:
       - name: Put the report on the run's page
         if: always()
         run: test -f beta-report/report.md && cat beta-report/report.md >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: beta-report
