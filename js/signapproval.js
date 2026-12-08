@@ -155,11 +155,21 @@ function saNeeds(c, users, legacyOn, opts){
    whitespace collapsed — so bold, indentation and list levels move nothing,
    which is the owner's rule ("formatting-only changes do not lapse it"), and
    the same hash on both hosts because both run this line. */
+/* Rule 16: the tags are cut by ONE walk forward (what `<[^>]*>` did, without starting again at every "<": a body of 60,000 "<"
+   held the server for seconds). Same answer, so the hash is the same on both hosts. */
+function _saCutTags(s){
+  let out = '', i = 0;
+  for (;;) {
+    const a = s.indexOf('<', i); if (a < 0) break;
+    const b = s.indexOf('>', a + 1); if (b < 0) break;
+    out += s.slice(i, a); i = b + 1;
+  }
+  return out + s.slice(i);
+}
 function saText(html){
-  return String(html == null ? '' : html)
+  return _saCutTags(String(html == null ? '' : html)
     .replace(/<\/(p|h[1-6]|li|tr|div|blockquote|pre)>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
+    .replace(/<br\s*\/?>/gi, ' '))
     .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ').trim();

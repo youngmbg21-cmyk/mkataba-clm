@@ -48,7 +48,8 @@ test('f1366 (2) a contract that renews itself is not "Expired" when its date pas
 
 test('f1366 (3) the overnight run rolls every contract the browser calls self-renewing', () => {
   const srv = read('server/server.js');
-  assert.match(srv, /contracts WHERE status='Signed' AND parent_id IS NULL AND json LIKE '%auto%'/);
+  /* the pre-filter is the same three conditions (signed, no parent, the record says "auto"); since Rule 16 (8 Dec 2026) they are read in slices off the book instead of one SQL LIKE over every record */
+  assert.match(srv, /r\.status === 'Signed' && !r\.parent_id && \/auto\/i\.test\(r\.json\)/);
   assert.match(srv, /const srvRenewsItself = c => \{ const m = \(c && c\.metadata\) \|\| \{\}; return m\.renewalType === 'auto-renew' \|\| m\.autoRenew === true \|\| m\.autoRenewal === true; \};/);
   assert.match(srv, /if \(!srvRenewsItself\(\{ metadata: m \}\)\) continue;/);
 });
