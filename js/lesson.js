@@ -53,7 +53,9 @@ function _lnMonths(n, back){
   return out;
 }
 const _lnExpiry = c => (typeof effectiveExpiry === 'function' ? effectiveExpiry(c) : (c && c.expiry)) || null;
-const _lnValue = cs => (typeof hbValueOf === 'function') ? hbValueOf(cs).v : cs.reduce((s, c) => fxPlus(s, Number(c.value) || 0), 0);
+/* whole cents through the money core (Rule 5); a world without js/jurisdiction.js adds as it always did */
+const _lnPlus = (a, b) => (typeof fxPlus === 'function' ? fxPlus(a, b) : a + b);
+const _lnValue = cs => (typeof hbValueOf === 'function') ? hbValueOf(cs).v : cs.reduce((s, c) => _lnPlus(s, Number(c.value) || 0), 0);
 const _lnDuty = o => String((o && (o.desc || o.title || o.text)) || '').trim();
 const _lnWhose = o => { const w = (typeof obWhoseOf === 'function') ? obWhoseOf(o) : (o && o.party); return w === 'us' || w === 'them' || w === 'both' ? w : 'unsure'; };
 const _lnWhoseKey = w => ({ us: 'ls_ours', them: 'ls_theirs', both: 'ls_both' }[w] || 'ls_unsure');
@@ -161,7 +163,7 @@ function _lnUnderRow(c, extra){
     where: o.first ? { sec: o.first.sec, label: o.first.label } : null, owed: o.n }, extra || {});
 }
 /* money summed the Board's way (hbValueOf): what cannot be converted is LEFT OUT AND COUNTED, and the count is drawn */
-function _lnSum(cs, acc){ const r = (typeof hbValueOf === 'function') ? hbValueOf(cs) : { v: cs.reduce((t, c) => fxPlus(t, Number(c.value) || 0), 0), left: 0 }; if (acc) acc.left += r.left || 0; return r.v; }
+function _lnSum(cs, acc){ const r = (typeof hbValueOf === 'function') ? hbValueOf(cs) : { v: cs.reduce((t, c) => _lnPlus(t, Number(c.value) || 0), 0), left: 0 }; if (acc) acc.left += r.left || 0; return r.v; }
 const _lnStageOrder = { 'Draft': 0, 'Under Review': 1, 'Signed': 2, 'Declined': 3 };
 
 /* ---------------- THE READINGS: one per WALK_SHOWS key, each from HaTi's own counting ----------------
@@ -577,7 +579,7 @@ function lessonFigures(L){
     add((b.items || b.pts || b.parts || []).length);
     [].concat(b.items || [], b.parts || [], b.cols || []).forEach(x => { String(_lnLabel(x)).replace(/\d+/g, d => { add(Number(d)); return d; }); });
     (b.rows || []).forEach(r => r.cells.forEach(x => { if (x.lk) String(_lnT(x.lk, x.vars)).replace(/\d+/g, d => { add(Number(d)); return d; }); }));
-    const tot = b.money ? nums.reduce((a, v) => fxPlus(a, v), 0) : nums.reduce((a, v) => a + v, 0);   /* a money total in whole cents (Rule 5) */
+    const tot = b.money ? nums.reduce((a, v) => _lnPlus(a, v), 0) : nums.reduce((a, v) => a + v, 0);   /* a money total in whole cents (Rule 5) */
     if (b.money){ nums.forEach(v => money.push(v)); money.push(tot); }
     else { nums.forEach(add); add(tot); add(nums.filter(v => v > 0).length); }
     if (tot > 0 && (b.type === 'bars' || b.type === 'ring')) nums.forEach(v => { const p = v / tot * 100; pct.add(Math.floor(p)); pct.add(Math.round(p)); pct.add(Math.ceil(p)); });

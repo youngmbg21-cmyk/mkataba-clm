@@ -130,7 +130,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 // E8-T4: minimal ZIP writer (deflate) using only built-ins — no new deps. It lives in server/heavy.js now (Rule 15,
 // security round 2): the export builds its ZIP on the worker thread there, off the request line.
-const HEAVYWORK = require('./heavy.js');
+const heavyWork = require('./heavy.js');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.HATI_DATA || path.join(__dirname, 'data');
@@ -200,11 +200,11 @@ const SECRET_KEYS = (() => {
 })();
 /* iv(12) | tag(16) | ciphertext, under the current key, bound to `ctx` — ONE format, written once in server/heavy.js,
    because the heavy-work thread seals the Mailroom's documents too (Rule 15) */
-const secretSealBytes = (buf, ctx) => HEAVYWORK.sealWith(SECRET_KEYS.current, buf, ctx);
+const secretSealBytes = (buf, ctx) => heavyWork.sealWith(SECRET_KEYS.current, buf, ctx);
 /* → { buf, old } (old: opened only by an older key, so it is sealed again on start), or null when it does not open */
-const secretOpenBytes = (packed, ctx) => HEAVYWORK.openWith([SECRET_KEYS.current, ...SECRET_KEYS.older], packed, ctx);
+const secretOpenBytes = (packed, ctx) => heavyWork.openWith([SECRET_KEYS.current, ...SECRET_KEYS.older], packed, ctx);
 /* the heavy-work thread is given the same keys, so what it seals opens here and what is sealed here opens there */
-HEAVYWORK.heavySetup({ keys: [SECRET_KEYS.current, ...SECRET_KEYS.older], fileMagic: SECRET_FILE_MAGIC.toString('latin1'),
+heavyWork.heavySetup({ keys: [SECRET_KEYS.current, ...SECRET_KEYS.older], fileMagic: SECRET_FILE_MAGIC.toString('latin1'),
   dbPath: path.join(DATA_DIR, 'hati.db') });
 /* said once per place a sitting, never with the value */
 const _secretSaid = new Set();
@@ -3995,14 +3995,14 @@ const BODY_SHAPES = {
   'POST /api/ai/outline': { sentence: 'str', kind: 'str', required: 'arr', title: 'bool', notebook: 'obj|arr' },
   'POST /api/ai/obligations': { text: 'text', ours: 'str', theirs: 'str' },
   'POST /api/ai/windows': { text: 'text', start: 'str', end: 'str' },
-  'POST /api/ai/breakdown': { $held: { point: 'json' }, delta: 'bool', plan: 'arr', role: 'str', text: 'text', side: 'str', contractId: 'str' },
+  'POST /api/ai/breakdown': { $held: { point: 'json' }, delta: 'bool', plan: 'arr', role: 'obj', text: 'text', side: 'str', contractId: 'str' },
   'POST /api/ai/readplan': { ask: 'str', kind: 'str' },
   'POST /api/ai/breakdown/point': { text: 'text', side: 'str', point: 'obj' },
   'POST /api/ai/amend': { mode: 'str', text: 'text', ask: 'str', facts: 'obj', ref: 'str' },
   'POST /api/ai/brief': { id: 'str', text: 'text', force: 'bool' },
   'POST /api/ai/readings': { only: 'arr', run: 'str', id: 'str', clauses: 'arr', force: 'bool' },
   'POST /api/ai/renewal': { id: 'str', force: 'bool' },
-  'POST /api/ai/playbook': { role: 'str', text: 'text', playbook: 'arr|obj', kind: 'str' },
+  'POST /api/ai/playbook': { role: 'obj', text: 'text', playbook: 'arr|obj', kind: 'str' },
   'POST /api/ai/chat': { $held: { q: 'json' }, messages: 'arr', context: 'obj', contractId: 'str' },
   'POST /api/ai/chat/stream': { messages: 'arr', context: 'obj' },
   'POST /api/ai/party-brief': { name: 'str', force: 'bool' },
@@ -16499,7 +16499,7 @@ async function jobRunOne(id) {
     jobDoneIn(id, result);
     /* what it carried goes once it is done — overwritten on disk, so on the heavy-work thread — and whoever waits is
        told only after (so nothing of the job is still being written when the sender's answer goes) */
-    await HEAVYWORK.heavyRun('jobDrop', { id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
+    await heavyWork.heavyRun('jobDrop', { id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
   } catch (e) {
     const ref = srvFailLog(`a queued ${job.kind} job (${id}, try ${job.tries} of ${job.max_tries})`, e);
     const last = !!(e && e.permanent) || job.tries >= job.max_tries;
@@ -16551,7 +16551,7 @@ async function jobRunNow(kind, about, fn, tries = 2) {
    filed twice); an export nobody is waiting for any more is ended, said; finished rows past their time go */
 function jobsBoot() {
   /* the heavy-work thread is made now, not by the first email: that email's reply would otherwise wait for it */
-  HEAVYWORK.heavyRun('ready', {}).catch(e => srvFailLog('starting the heavy-work thread', e));
+  heavyWork.heavyRun('ready', {}).catch(e => srvFailLog('starting the heavy-work thread', e));
   try {
     db.prepare("UPDATE jobs SET status='failed', error=?, updated_at=? WHERE kind='export' AND status IN ('queued','running')")
       .run('The server restarted while this export was being made. Press Download again.', now());
@@ -16562,7 +16562,7 @@ function jobsBoot() {
     db.prepare("DELETE FROM jobs WHERE status='done' AND updated_at < ? AND id NOT IN (SELECT id FROM job_payloads)").run(new Date(Date.now() - JOB_KEEP_DAYS * 864e5).toISOString());
     /* a job finished just before the stop may still carry its payload: it goes now */
     for (const r of db.prepare("SELECT p.id FROM job_payloads p JOIN jobs j ON j.id=p.id WHERE j.status='done'").all())
-      HEAVYWORK.heavyRun('jobDrop', { id: r.id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
+      heavyWork.heavyRun('jobDrop', { id: r.id }).catch(e => srvFailLog('dropping a finished job\'s payload', e));
   } catch (e) { srvFailLog('the job queue at start', e); }
   jobsPump();
 }
@@ -16804,13 +16804,13 @@ async function mailroomSave(raw) {
   /* the bytes are HANDED to the thread, not copied, when they are a whole buffer of their own (nothing reads them here
      after this) */
   const own = raw.byteOffset === 0 && raw.buffer.byteLength === raw.length && raw.length > 4096;
-  await HEAVYWORK.heavyRun('jobSave', { id, kind: 'mailroom', raw, ctx: MAILROOM_JOB_CTX(id), tries: MAILROOM_TRIES,
+  await heavyWork.heavyRun('jobSave', { id, kind: 'mailroom', raw, ctx: MAILROOM_JOB_CTX(id), tries: MAILROOM_TRIES,
     about: 'An email, not read yet', at: now() }, own ? [raw.buffer] : []);
   return id;
 }
 /* ONE TRY OF ONE SAVED EMAIL: read on the heavy-work thread, then filed — everything or nothing */
 async function mailroomJobRun(job) {
-  const read = await HEAVYWORK.heavyRun('mailroomRead', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id),
+  const read = await heavyWork.heavyRun('mailroomRead', { jobId: job.id, ctx: MAILROOM_JOB_CTX(job.id),
     max: MAILROOM_MAX_FILES, maxBytes: MAILROOM_MAX_BYTES, fileCtx: FILE_CTX('') });
   if (read.bad === 'unopened') throw jobRefusal('The saved email does not open with this server\'s key.');
   /* a body refused here (one too big to read on the request line) is written to mailroom_log as every refusal at the
@@ -16835,7 +16835,7 @@ const mailroomSeen = messageId => {
 };
 async function mailroomFile(jobId, b, got, from, subject, messageId) {
   const files = Array.isArray(b.attachments) ? b.attachments : [];
-  const forget = () => HEAVYWORK.heavyRun('mailroomForget', { jobId }).catch(e => srvFailLog('the Mailroom', e));
+  const forget = () => heavyWork.heavyRun('mailroomForget', { jobId }).catch(e => srvFailLog('the Mailroom', e));
   /* ONE EMAIL, ONE FILING (Rule 13): the Mailroom's lane files one email at a time, and the look is made again inside
      the transaction that files, so two copies of one email can never both file */
   const seen = mailroomSeen(messageId);
@@ -16856,7 +16856,7 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   for (let i = 0; i < Math.min(files.length, MAILROOM_MAX_FILES); i++) {
     const f = files[i], one = got[i] || {};
     if (!one.bytes) continue;
-    const bytes = HEAVYWORK.toBuf(one.bytes); delete one.bytes;
+    const bytes = heavyWork.toBuf(one.bytes); delete one.bytes;
     const name = clean(f && f.filename).slice(0, 200);
     const kind = one.kind || {};
     const g = await fileGate(bytes, { name, mime: kind.type || (f && f.contentType) || '', allow: FILE_KINDS_PAPER, max: MAILROOM_MAX_BYTES });
@@ -16894,7 +16894,7 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   /* the documents' bytes (sealed on the heavy-work thread under each file's own id) are written there too, in one
      transaction; the drafts that hold them are written here, in another. A failure in the second takes the first back,
      so a failure part-way files nothing — and a retry cannot file twice (the Message-ID is written with the drafts). */
-  await HEAVYWORK.heavyRun('mailroomWrite', { jobId, keep: keep.map(k => ({ i: k.i, fileId: k.fileId, name: k.name })) });
+  await heavyWork.heavyRun('mailroomWrite', { jobId, keep: keep.map(k => ({ i: k.i, fileId: k.fileId, name: k.name })) });
   /* ALL OR NOTHING (Deep Check of the fix round): the drafts and the email's Message-ID are written in one transaction,
      so a failure part-way leaves neither — never drafts with no record of the email, so a retry cannot file twice */
   let twin = null;
@@ -16960,10 +16960,10 @@ async function mailroomFile(jobId, b, got, from, subject, messageId) {
   });
   } catch (e) {
     /* rolled back: the documents written for it are taken back, and nothing was counted */
-    await HEAVYWORK.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('taking back a failed filing\'s documents', x));
+    await heavyWork.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('taking back a failed filing\'s documents', x));
     throw e;
   }
-  if (twin) { await HEAVYWORK.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('the Mailroom', x)); return twin; }
+  if (twin) { await heavyWork.heavyRun('filesDrop', { ids: keep.map(k => k.fileId) }).catch(x => srvFailLog('the Mailroom', x)); return twin; }
   if (_storedBytes != null) _storedBytes += keep.reduce((n, k) => n + k.one.dataUrlLength, 0);
   return { ids: filed, skipped, ...(scan ? { scan } : {}) };
 }
@@ -20091,7 +20091,7 @@ app.get('/api/export/workspace.zip', auth, admin, async (req, res) => {
   let zip;
   try {
     zip = await jobRunNow('export', `Workspace export for ${req.user.name || req.user.email || 'an admin'}`,
-      async () => HEAVYWORK.toBuf(await HEAVYWORK.heavyRun('zipWorkspace', { head: files, fileIds, fileCtx: FILE_CTX('') })));
+      async () => heavyWork.toBuf(await heavyWork.heavyRun('zipWorkspace', { head: files, fileIds, fileCtx: FILE_CTX('') })));
   } catch (e) {
     return res.status(500).json({ error: `${SRV_FAIL_SAY} Reference ${e.jobRef || srvFailLog('the workspace export', e)}.` });
   }

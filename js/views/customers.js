@@ -82,9 +82,11 @@ function cuNextEnd(items){
 }
 function cuStreamName(id){ return (typeof FOLDERS !== 'undefined' && FOLDERS[id] && FOLDERS[id].name) || ''; }
 function cuMoney(){ return !(typeof canViewValues === 'function' && !canViewValues()); }
+/* whole cents through the money core (Rule 5); a page or test world without js/jurisdiction.js adds as it always did */
+const cuPlus = (a, b) => (typeof fxPlus === 'function' ? fxPlus(a, b) : a + b);
 function cuSum(items){
   return (typeof regAggregate === 'function') ? regAggregate(items)
-    : (items || []).reduce((s, c) => fxPlus(s, Number((c && c.value) || 0)), 0);
+    : (items || []).reduce((s, c) => cuPlus(s, Number((c && c.value) || 0)), 0);
 }
 function cuMoneyWords(items){
   const priced = (items || []).filter(c => c.status !== 'Declined' && (typeof isMonetary !== 'function' || isMonetary(c)));
