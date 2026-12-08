@@ -846,17 +846,22 @@ function protectionsNow() {
 }
 function protectionsCheckAtStart() {
   const last = db.prepare("SELECT detail FROM integrity_events WHERE kind='installed' ORDER BY id DESC LIMIT 1").get();
-  let had = [];
-  try { had = last ? (JSON.parse(last.detail || '{}').names || []) : []; } catch (_) { hatiQuiet('server:protectionsCheckAtStart', _); }
-  /* only what HaTi itself put in last time can be missed: a new database, or a protection new in this version, is not */
-  const gone = had.filter(n => !PROT_FOUND.has(n)), changed = had.filter(n => PROT_FOUND.has(n) && PROT_FOUND.get(n) !== PROT_WANT.get(n));
+  let had = [], hadSql = null;
+  try { const d = last ? JSON.parse(last.detail || '{}') : {}; had = d.names || []; hadSql = d.sql && typeof d.sql === 'object' ? d.sql : null; } catch (_) { hatiQuiet('server:protectionsCheckAtStart', _); }
+  /* only what HaTi itself put in last time can be missed: a new database, or a protection new in this version, is not.
+     CHANGED is measured against the words HaTi wrote LAST TIME (their fingerprints, kept in the 'installed' line), so a
+     new version that words a protection differently is not taken for tampering (fresh review); an older line without
+     them is measured against this version's words */
+  const wasSql = n => hadSql && hadSql[n] ? hadSql[n] : integSha(PROT_WANT.get(n) || '');
+  const gone = had.filter(n => !PROT_FOUND.has(n)), changed = had.filter(n => PROT_FOUND.has(n) && integSha(PROT_FOUND.get(n)) !== wasSql(n));
   txn0(() => {
     if (gone.length || changed.length) {
       integrityEvent('protection-removed', { names: [...gone, ...changed], gone, changed });
       console.error(`[HaTi] PROTECTION MISSING AT START: ${[...gone.map(n => n + ' (removed)'), ...changed.map(n => n + ' (changed)')].join(', ')}. `
         + 'They were put back now; what was written while they were gone is named by the history check. Admins are shown this.');
     }
-    if (!last || JSON.stringify(had) !== JSON.stringify(PROT_NAMES)) integrityEvent('installed', { names: PROT_NAMES });
+    const nowSql = Object.fromEntries(PROT_NAMES.map(n => [n, integSha(PROT_WANT.get(n) || '')]));
+    if (!last || JSON.stringify(had) !== JSON.stringify(PROT_NAMES) || JSON.stringify(hadSql) !== JSON.stringify(nowSql)) integrityEvent('installed', { names: PROT_NAMES, sql: nowSql });
   });
 }
 let historyIntegrity = null;
@@ -917,10 +922,14 @@ let historyIntegrity = null;
 /* NOTHING IN HaTi REMOVES A PROTECTION WHILE IT RUNS (D1/D8): from here on, a statement that would drop or change a
    trigger, drop or alter a protected table, or switch the database's own safety rules off is refused — whichever route,
    script or job asks */
-const PROT_LOCK_RE = new RegExp(String.raw`\bDROP\s+TRIGGER\b|\bPRAGMA\s+(?:\w+\.)?(?:writable_schema|recursive_triggers|trusted_schema|ignore_check_constraints)\b`
-  + String.raw`|\b(?:DROP\s+TABLE|ALTER\s+TABLE)\s+(?:IF\s+EXISTS\s+)?["\x60\[]?(?:main\.)?(?:${PROT_TABLES.join('|')})\b`, 'i');
+const PROT_LOCK_RE = new RegExp(String.raw`\bDROP\s+TRIGGER\b|\bPRAGMA\s+(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?(?:writable_schema|recursive_triggers|trusted_schema|ignore_check_constraints)\b`
+  + String.raw`|(?:^|;)\s*ATTACH\b`
+  + String.raw`|\b(?:DROP\s+TABLE|ALTER\s+TABLE)\s+(?:IF\s+EXISTS\s+)?(?:["\x60\[]?\w+["\x60\]]?\s*\.\s*)?["\x60\[]?(?:${PROT_TABLES.join('|')})\b`, 'i');
+/* read twice: as written, and with its comments taken out (DROP/ * * /TRIGGER is still a drop); HaTi itself never
+   attaches a second database, so ATTACH is refused too (fresh review) */
+const sqlNoComments = q => String(q).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ').replace(/--[^\n]*/g, ' ');
 function protectionLock(sql) {
-  if (PROT_LOCK_RE.test(String(sql))) throw new Error('Refused: this would remove or change one of the history\'s protections, which nothing in HaTi may do while it runs.');
+  if (PROT_LOCK_RE.test(String(sql)) || PROT_LOCK_RE.test(sqlNoComments(sql))) throw new Error('Refused: this would remove or change one of the history\'s protections, which nothing in HaTi may do while it runs.');
 }
 { const _exec = db.exec.bind(db); db.exec = sql => { protectionLock(sql); return _exec(sql); }; }
 /* BEGIN IMMEDIATE (security round 2, Rule 15): the heavy-work thread (server/heavy.js) writes to this database through

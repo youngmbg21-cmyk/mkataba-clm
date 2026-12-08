@@ -770,10 +770,18 @@ describe('D1/D2/D8 — the history\'s protections', () => {
     const reSrc = SRC.slice(SRC.indexOf('const PROT_LOCK_RE = '), SRC.indexOf("'i');", SRC.indexOf('const PROT_LOCK_RE = ')) + 5);
     const re = new Function('PROT_TABLES', reSrc + '; return PROT_LOCK_RE;')(eval(line));
     for (const bad of ['DROP TRIGGER contract_history_no_update', 'drop   trigger if exists x', 'PRAGMA writable_schema = ON', 'PRAGMA main.recursive_triggers=0',
-      'DROP TABLE contract_history', 'DROP TABLE IF EXISTS "history_chain"', 'ALTER TABLE history_redactions RENAME TO x', 'alter table integrity_events add column z'])
+      'DROP TABLE contract_history', 'DROP TABLE IF EXISTS "history_chain"', 'ALTER TABLE history_redactions RENAME TO x', 'alter table integrity_events add column z',
+      /* fresh review: any schema's name before the table, quoted or not; a second database attached */
+      'DROP TABLE "main"."contract_history"', 'ALTER TABLE temp . erase_records RENAME TO y', 'PRAGMA "main".writable_schema=1', "ATTACH DATABASE 'x.db' AS other", ' attach  ? as two'])
       assert.ok(re.test(bad), bad);
+    /* and read with its comments taken out: a comment between the words is no way round */
+    const strip = new Function(SRC.slice(SRC.indexOf('const sqlNoComments = '), SRC.indexOf('\n', SRC.indexOf('const sqlNoComments = '))) + '; return sqlNoComments;')();
+    for (const bad of ['DROP/**/TRIGGER contract_history_no_update', 'DROP -- note\n TRIGGER x', 'ALTER /* x */ TABLE history_chain RENAME TO z'])
+      assert.ok(re.test(bad) || re.test(strip(bad)), bad);
+    assert.match(SRC, /PROT_LOCK_RE\.test\(String\(sql\)\) \|\| PROT_LOCK_RE\.test\(sqlNoComments\(sql\)\)/, 'the lock reads both');
     for (const ok of ['SELECT * FROM contract_history', 'INSERT INTO contracts (id) VALUES (1)', 'DROP TABLE IF EXISTS hs_docs', 'PRAGMA wal_checkpoint(TRUNCATE)',
-      'ALTER TABLE contracts ADD COLUMN x TEXT', "CREATE TRIGGER IF NOT EXISTS hs_x AFTER INSERT ON contracts BEGIN SELECT 1; END"])
+      'ALTER TABLE contracts ADD COLUMN x TEXT', "CREATE TRIGGER IF NOT EXISTS hs_x AFTER INSERT ON contracts BEGIN SELECT 1; END",
+      "INSERT INTO outbox (body) VALUES ('please attach the file')", 'SELECT attachments FROM intake'])
       assert.ok(!re.test(ok), ok);
   });
   test('the protections\' own log is chained: a line edited with its trigger dropped, or one added from outside, is named; who must not: only an admin runs the check', async () => {
@@ -855,6 +863,28 @@ describe('D1/D2/D8 — the history\'s protections', () => {
       assert.ok(!after.has('MK-STOK'), 'an untouched contract is not named');
       for (const c of [h2.client('anon')]) assert.equal((await c.raw('/api/history/verify')).status, 401);
     } finally { if (h2) await h2.stop(); await h.stop(); if (dir) fs2.rmSync(dir, { recursive: true, force: true }); }
+  });
+  /* fresh review: "changed" is measured against the words HaTi wrote last time (kept as fingerprints in the 'installed'
+     line), so a later version that rewords a protection raises no false alarm, and a protection reworded in the file does */
+  test('a protection reworded in the file while HaTi is stopped is named "changed" at the start, against the words HaTi last wrote', async () => {
+    const fs2 = require('node:fs'), os = require('node:os');
+    const h = await H.startHati(); await H.seedWorkspace(h, { approvalRules: [] });
+    const dir = fs2.mkdtempSync(path.join(os.tmpdir(), 'hati-pw-'));
+    let h2 = null;
+    try {
+      const f = path.join(dir, 'hati.db');
+      { const d = new sqlite.DatabaseSync(path.join(h.dataDir, 'hati.db'));
+        try {
+          const inst = JSON.parse(d.prepare("SELECT detail FROM integrity_events WHERE kind='installed' ORDER BY id DESC").get().detail);
+          const live = d.prepare("SELECT sql FROM sqlite_master WHERE name='contract_history_no_delete'").get().sql;
+          assert.equal(inst.sql.contract_history_no_delete, crypto.createHash('sha256').update(live, 'utf8').digest('hex'), 'the words HaTi wrote are kept as a fingerprint');
+          d.exec(`VACUUM INTO '${f}'`);
+        } finally { d.close(); } }
+      { const d = new sqlite.DatabaseSync(f);
+        try { d.exec("DROP TRIGGER contract_history_no_delete; CREATE TRIGGER contract_history_no_delete BEFORE DELETE ON contract_history WHEN 0 BEGIN SELECT 1; END"); } finally { d.close(); } }
+      h2 = await H.startHati({ HATI_DATA: dir });
+      assert.match(h2.log(), /PROTECTION MISSING AT START: contract_history_no_delete \(changed\)/);
+    } finally { if (h2) await h2.stop(); await h.stop(); fs2.rmSync(dir, { recursive: true, force: true }); }
   });
   test('a fresh start raises no alarm and its history is clean', async () => {
     const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
