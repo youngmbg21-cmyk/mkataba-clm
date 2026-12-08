@@ -84,16 +84,22 @@ const TEXT = [
       window.__frLog = []; const t0 = performance.now();
       const snap = () => { const c = typeof pdContract === 'function' ? pdContract() : null; const t = c && typeof triageOf === 'function' ? triageOf(c) : null;
         const f = fn => { try { return typeof window[fn] === 'function' ? window[fn](c) : 'n/a'; } catch (e){ return 'threw'; } };
-        return { paper: c ? c.id : null, onPaper: f('pdOnPaper'), hand: c ? f('pdHandIn') : null, face: typeof pdFaceNow === 'function' ? pdFaceNow() || '' : 'n/a',
+        const onPaper = f('pdOnPaper');
+        /* pdHandIn marks a landing, so it is asked only where firstReadDue itself asks it: on the paper */
+        return { paper: c ? c.id : null, onPaper, hand: (c && onPaper === true) ? f('pdHandIn') : null, face: typeof pdFaceNow === 'function' ? pdFaceNow() || '' : 'n/a',
           tab: typeof pdTab === 'function' ? pdTab() : 'n/a', busy: !!(window.intel && intel.busy), triaging: !!(c && c._triaging),
           owed: !!(t && t.sayOwed), said: !!(t && t.saidAt), tri: t ? { at: !!t.at, err: t.error ? String(t.error).slice(0, 80) : null,
             steps: Object.entries(t.steps || {}).map(([k, v]) => k + ':' + (v && v.ok ? 'ok' : 'no')).join(',') } : null,
           reading: c ? f('readOnceBusy') : null, read: c ? f('contractReadDone') : null, view: window.state && state.view, dock: !!(window.intel && intel.dockOpen) }; };
       let last = '';
-      const note = (what, ret, arg) => { const s = snap(); const k = JSON.stringify([what, ret, s]); if (k === last || window.__frLog.length >= 30) return; last = k;
-        window.__frLog.push(Object.assign({ ms: Math.round(performance.now() - t0), what, ret, arg }, s)); };
+      const g = (fn, x) => { try { return typeof window[fn] === 'function' ? !!window[fn](x) : 'n/a'; } catch (e){ return 'threw'; } };
+      const note = (what, ret, arg) => { const s = snap(); const k = JSON.stringify([what, ret, s]); if (k === last) return; last = k;
+        /* for the contract handed to firstReadOwe: is it an upload, and is it on Home (else no repaint asks firstReadDue) */
+        const own = (what === 'owe' && arg) ? { upload: g('isUpload', arg), home: g('contractOnHome', arg), turns: (() => { try { return firstReadTurns(arg).length; } catch (e){ return 'threw'; } })() } : null;
+        window.__frLog.push(Object.assign({ ms: Math.round(performance.now() - t0), what, ret, arg: arg && arg.id, own }, s));
+        if (window.__frLog.length > 30) window.__frLog.shift(); };
       const owe = window.firstReadOwe, due = window.firstReadDue;
-      if (typeof owe === 'function') window.firstReadOwe = function(c){ const r = owe.apply(this, arguments); note('owe', r, c && c.id); return r; };
+      if (typeof owe === 'function') window.firstReadOwe = function(c){ const r = owe.apply(this, arguments); note('owe', r, c); return r; };
       if (typeof due === 'function') window.firstReadDue = function(){ const r = due.apply(this, arguments); note('due', r); return r; };
     });
     /* RE-POINTED 28 Nov 2026 (Jambo reads once, owner 27 Nov 2026: "when you upload a new contract … the [notes] do not appear until the contract is read … add a plan if you want or not then it reads"): the dropped file lands on its Plan tab with nothing read; the reader presses

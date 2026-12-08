@@ -115,11 +115,12 @@ const blocked = [];
          3 Dec twice and 8 Dec): every way the letter's page can leave #modal-root is written down with its time and the
          code path that did it, and printed on the FAIL line below. Records only; changes nothing the page does. */
       await ev(() => {
-        if (window.__q2Rec) { window.__q2Gone = []; return; }
-        window.__q2Rec = true; window.__q2Gone = [];
-        const t0 = performance.now();
+        window.__q2Gone = []; window.__q2T0 = performance.now();
+        if (window.__q2Rec) return;
+        window.__q2Rec = true;
+        const page = () => document.querySelector('#modal-root .modal-in[data-sh-page]');
         const has = n => !!(n && n.nodeType === 1 && (n.matches?.('[data-sh-page]') || n.querySelector?.('[data-sh-page]')));
-        const note = how => { if (window.__q2Gone.length < 12) window.__q2Gone.push({ ms: Math.round(performance.now() - t0), how,
+        const note = how => { if (window.__q2Gone.length < 12) window.__q2Gone.push({ ms: Math.round(performance.now() - window.__q2T0), how,
           view: window.state && state.view, at: String(new Error().stack || '').split('\n').slice(2, 12).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ') }); };
         const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
         Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, get(){ return d.get.call(this); },
@@ -130,6 +131,16 @@ const blocked = [];
         Element.prototype.remove = function(){ if (has(this)) note('remove'); return rm.call(this); };
         const rp = Element.prototype.replaceChildren;
         Element.prototype.replaceChildren = function(...a){ if (has(this)) note('replaceChildren'); return rp.apply(this, a); };
+        /* a MOVE out of #modal-root (modalParkPage parks it under a pop-up with appendChild) */
+        const into = (n, to, how) => { if (has(n) && !(to && to.closest && to.closest('#modal-root'))) note(how + ' into ' + ((to && (to.id ? '#' + to.id : to.nodeName)) || '?')); };
+        const ac = Node.prototype.appendChild, ib = Node.prototype.insertBefore, rpc = Node.prototype.replaceChild;
+        Node.prototype.appendChild = function(n){ into(n, this, 'appendChild'); return ac.call(this, n); };
+        Node.prototype.insertBefore = function(n, r){ into(n, this, 'insertBefore'); return ib.call(this, n, r); };
+        Node.prototype.replaceChild = function(n, o){ if (has(o)) note('replaceChild'); return rpc.call(this, n, o); };
+        /* THE CATCH-ALL: any other route (outerHTML, textContent, replaceWith…) is still written down, without its caller */
+        let up = false;
+        new MutationObserver(() => { const now = !!page(); if (up && !now) note('left #modal-root (seen by the watcher)'); up = now; })
+          .observe(document.documentElement, { childList: true, subtree: true });
       });
       await ev(id => { window.__q2ShErr = null; try { const p = openShareModal(getContract(id)); if (p && typeof p.catch === 'function') p.catch(e => { window.__q2ShErr = String((e && e.message) || e); }); }
         catch (e){ window.__q2ShErr = String((e && e.message) || e); } return true; }, reviewId);
