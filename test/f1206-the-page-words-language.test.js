@@ -91,7 +91,9 @@ test('f1206 (4) the sealed PDF speaks the language it was sealed in (rendered)',
   const src = S.slice(S.indexOf('const PDF_PAGE_W'), S.indexOf('\nfunction executedAttachment('));
   const ctx = Object.assign({}, br, { zlib: require('zlib'), Buffer, console, contractRef: c => String(c.contractNo || c.id),
     sealWhen: () => '24 Nov 2026', orgJx: () => ({ esignatureShort: 'Electronic signatures' }) });
-  vm.createContext(ctx); vm.runInContext(src, ctx);
+  /* RE-POINTED 8 Dec 2026 (Rule 16): the PDF's text reader now uses the server's shared one-pass tag helpers, which stand just above; they are loaded too */
+  const helpers = S.slice(S.indexOf('const EMAIL_LIKE'), S.indexOf('const richBodyToSearchText'));
+  vm.createContext(ctx); vm.runInContext(helpers, ctx); vm.runInContext(src, ctx);
   const c = (pm) => ({ id: 'MK-9', name: 'Equipment Lease', counterparty: 'Saw Sawa AB', status: 'Signed', signatures: [],
     execution: { html: '<h2>1. Rent</h2><p>The rent is due monthly.</p>', textHash: 'abc' },
     branding: { designId: 'classic-letterhead', companyName: 'Highland Sweden AB', footerText: 'Konfidentiellt', pageMarks: pm } });

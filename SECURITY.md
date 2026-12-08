@@ -84,6 +84,20 @@ This is an honest description of where the MVP stands today, for pilot customers
 - **Same cost controls.** `/api/ai/chat` inherits the per-user rate limits, per-request input caps, and per-workspace daily ceiling described above; no key configured → the client silently falls back to a built-in keyword assistant and never calls the API.
 - **Not legal advice.** Copilot is positioned as contract intelligence, not a lawyer, and is instructed to route genuine legal judgement to counsel. It does **not** draft or rewrite contract wording in this release.
 
+## If the server freezes (security round 2, Rule 16 — 8 Dec 2026)
+
+HaTi is one Node process, so one endless loop holds everyone. Three nets, from the inside out:
+
+- **Time and size limits on the work that can run long:** unpacked-size caps on Word, PDF and PNG files, a linear (not
+  repeated) read of markup, a time limit on the mail call and on a Jambo answer, and the overnight sweeps that read the
+  whole book hand the line back every 100 contracts.
+- **A freeze watchdog** (`server/watchdog.js`): a second thread watches a heartbeat; if the main line stops for
+  `HATI_FREEZE_RESTART_S` seconds (default 120, `0` = off) the process is ended and the host restarts it clean. It logs
+  `[watchdog] …` first.
+- **Outside the code, still to be set by the owner (not visible from the repository):** an uptime alert on
+  `/api/status` (any monitoring service, alert to the owner's phone) and, in the Render dashboard, confirmation that a
+  failing health check restarts the service.
+
 ## What HaTi writes to the host's logs
 
 The server prints short operational lines to its standard output and standard error, which the host (Render, or any process manager) keeps. Security round 2 (E13, 7 Dec 2026) checked every `console` call in `server/server.js` and in each `js/` file the server loads; the audit test `audit-tests/rule16-e13-limits-and-logs.test.js` fails if one prints a person's name or email address, a network address, a request URL or query string, a model's output, a Jambo question or answer, or contract words.

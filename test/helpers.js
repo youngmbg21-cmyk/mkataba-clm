@@ -210,6 +210,7 @@ function startMailStub({ mode = 'ok', status = 422, message = 'The from address 
     req.on('end', () => {
       let body = {}; try { body = JSON.parse(raw); } catch (_) {}
       if (state.mode === 'dead') { req.socket.destroy(); return; }
+      if (state.mode === 'hang') return;   /* the provider takes the call and never answers (Rule 16) */
       sent.push({ url: req.url, to: (body.to || [])[0] || null, from: body.from || null,
         subject: body.subject || '', text: body.text || '',
         attachments: body.attachments || [], body });
