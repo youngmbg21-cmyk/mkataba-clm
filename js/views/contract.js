@@ -4075,14 +4075,13 @@ function docBody(c, opts){
    wording is this?" once the template has moved on. Says so explicitly, and
    flags when the template has since been revised. */
 function templateProvenanceHtml(c){
-  const tid=c.templateId||c.templateRef;
-  if(!tid || !window.customTemplates) return '';
-  const name=c.templateName||'';
-  const v=Number(c.templateVersion||0);
-  const live=customTemplates().find(t=>t.id===tid);
-  const liveV=live?templateVersionNo(live):0;
-  const label=`${(live?live.name:name)||'a template'}${v?` v${v}`:''}`;
-  const moved=live && v && liveV>v;
+  /* the ONE reading (templateOriginOf, both lists): "deleted" only when the server says so, never for a template that is
+     only hidden from this reader (owner, 8 Dec 2026) */
+  const o=(typeof window.templateOriginOf==='function')?window.templateOriginOf(c):null;
+  if(!o) return '';
+  const v=o.v, liveV=o.now||0;
+  const label=`${o.name||'a template'}${v?` v${v}`:''}`;
+  const moved=o.state==='live' && v && liveV>v;
   const esc=x=>String(x||'').replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
   /* A CARD IN THE COLUMN, not a band over the sheet. The 660px width and the
      auto margins were centring it on the paper it sat above; here it takes the
@@ -4092,7 +4091,9 @@ function templateProvenanceHtml(c){
     <span>${i18t('ct_created_from')} <b>${esc(label)}</b>.${moved
       ? ` That template has since been revised — it is now <b>v${liveV}</b>. <b>${i18t('ct_keeps_wording')}</b>; editing a template never changes a contract already made from it.`
       : ` Editing the template later does not change this contract — its wording was copied at creation.`}${
-      !live ? ` <span style="color:var(--color-neutral-500)">${i18t('ct_template_deleted')}</span>` : ''}</span>
+      o.state==='deleted' ? ` <span style="color:var(--color-neutral-500)">${i18t('ct_template_deleted')}</span>`
+      : o.state==='hidden' ? ` <span style="color:var(--color-neutral-500)">${i18t('ct_template_hidden')}</span>`
+      : o.state==='archived' ? ` <span style="color:var(--color-neutral-500)">${i18t('ct_template_archived')}</span>` : ''}</span>
   </div>`;
 }
 

@@ -7116,6 +7116,8 @@ app.get('/api/contracts/:id', auth, (req, res) => {
      reader the folder names gets this far (the scope check above). */
   const psTrail = psTrailFor(r.folder, req.params.id);
   if (psTrail) { out._opens = psTrail.opens; out._access = psTrail.access; if (psTrail.cut) out._opensCut = psTrail.cut; }
+  /* where it came from, told through the reader's walls (srvTplOriginOf): transport, never the record */
+  { const o = srvTplOriginOf(c, req.user); if (o) out._tpl = o; }
   /* APPROVAL BEFORE SIGNING (23 Sep 2026): who on this contract needs a named
      approval, read with the whole roster — a colleague's rule is an admin-only
      fact about THEM, but that this contract cannot be signed until somebody
@@ -7996,6 +7998,7 @@ app.put('/api/contracts/:id', auth, editor, inlineFilesGate(filePrevContract), (
   delete c._readings;        // idea 7: the plain-English layer, off its own table
   delete c._signNeeds; delete c._signState; delete c._ruleState; delete c._sealRecordOk;   // approval before signing: read here, never stored
   delete c._opens; delete c._access; delete c._opensCut;   // a private folder's trail: read here, never stored
+  delete c._tpl;   // where it came from (srvTplOriginOf): read on GET, never stored
   delete c._codeName; delete c._codeNamed;   // a confidential deal's code name: its own table, never the record
   delete c._reach;           // can they still answer: read off the links, never stored (srvReach)
   delete c._roundPrep;       // Copilot's prepared answers to their round: its own table (runRoundPrep)
@@ -36301,6 +36304,29 @@ const tplIsManager = u => u && (u.role === 'admin' || u.role === 'legal');
 const tplStreamOpenTo = (t, u) => !!t && (!t.folder || !psFolderPrivate(t.folder) || (!!u && inScope(folderScopeFor(u), t.folder)));
 const tplVisibleTo = (t, u) => !!t && tplStreamOpenTo(t, u) && (tplIsManager(u) || t.status !== 'draft');
 const tplUsage = tid => db.prepare("SELECT COUNT(*) n FROM contracts WHERE template_id=?").get(tid).n;
+/* WHERE A CONTRACT CAME FROM, TOLD TRUE (owner, 8 Dec 2026: "fix both" — a template only hidden from the reader read as
+   "deleted", and a company standard's contracts had no "Created from" at all). One reading for both lists, through the
+   reader's walls: 'live' · 'archived' · 'hidden' (it exists, in a stream this reader is not named in — no name, stream or
+   version of it said) · 'deleted'. `now` is its current version, only where the reader may see it. Transport on
+   GET /api/contracts/:id (`_tpl`), never the record: stripped on PUT. Null when the contract came from no template. */
+function srvTplOriginOf(c, u) {
+  if (!c) return null;
+  const lib = c.libraryTemplateId || null;
+  if (lib) {
+    const t = db.prepare('SELECT id, name, status, folder FROM templates WHERE id=?').get(String(lib));
+    if (!t) return { kind: 'library', state: 'deleted' };
+    if (!tplStreamOpenTo(t, u)) return { kind: 'library', state: 'hidden' };
+    const pub = tplPublishedVersion(t.id);
+    return { kind: 'library', state: t.status === 'archived' ? 'archived' : 'live', now: pub ? Number(pub.version_number) || null : null };
+  }
+  const tid = c.templateId || c.templateRef;
+  if (!tid) return null;
+  const list = (getSetting('appSettings') || {}).customTemplates;
+  const t = (Array.isArray(list) ? list : []).find(x => x && x.id != null && String(x.id) === String(tid));
+  if (!t) return { kind: 'list', state: 'deleted' };
+  if (!tplRecOpenTo(t, u)) return { kind: 'list', state: 'hidden' };
+  return { kind: 'list', state: t.archived === true ? 'archived' : 'live', now: Number(t.version) || 1 };
+}
 /* A TEMPLATE CONTRACTS CAME FROM IS NEVER DELETED, ON EITHER LIST (owner, 8 Dec 2026: "yes" to "make the list refuse
    too"). Every contract that names it counts: the template_id column, the record's own libraryTemplateId (a row written
    before the column existed — audit-tests/template-delete.test.js found it let the delete through), and the drafting
