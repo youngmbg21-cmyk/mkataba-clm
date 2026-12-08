@@ -611,6 +611,23 @@ db.exec(`
   -- THE PROTECTIONS' OWN LOG (D1/D2/D8): when they were put in, and every time one was found missing or changed (add-only, chained)
   CREATE TABLE IF NOT EXISTS integrity_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT);
 `);
+/* THE STORED RECORD'S OWN FINGERPRINT (fresh review of D1/D8/D9): a 'state' entry names one contract (ref) and the
+   fingerprint of its stored record as HaTi left it — so a contract changed in the file with its history rule switched
+   off (and put back), which leaves no history line, is still named: its record no longer matches its last state. */
+addColumnIfMissing('history_chain', 'ref', 'TEXT');
+/* the list columns a state reads exist before the first state is taken (added again, harmlessly, further down) */
+addColumnIfMissing('contracts', 'parent_id', 'TEXT');
+addColumnIfMissing('contracts', 'contract_no', 'TEXT');
+db.exec(`CREATE INDEX IF NOT EXISTS idx_history_chain_ref ON history_chain (ref, seq);
+  -- this connection's own note of each contract row a HaTi write touches, as it stood before (a TEMP table and TEMP
+  -- triggers: they live only on HaTi's own connection; another program's writes are never noted here)
+  CREATE TEMP TABLE IF NOT EXISTS hc_touch (id TEXT, had INTEGER, json TEXT, name TEXT, counterparty TEXT, folder TEXT,
+    status TEXT, value, expiry TEXT, parent_id TEXT, contract_no TEXT);
+  CREATE TEMP TRIGGER IF NOT EXISTS hc_touch_upd BEFORE UPDATE ON main.contracts BEGIN INSERT INTO hc_touch
+    VALUES (old.id, 1, old.json, old.name, old.counterparty, old.folder, old.status, old.value, old.expiry, old.parent_id, old.contract_no); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS hc_touch_del BEFORE DELETE ON main.contracts BEGIN INSERT INTO hc_touch
+    VALUES (old.id, 1, old.json, old.name, old.counterparty, old.folder, old.status, old.value, old.expiry, old.parent_id, old.contract_no); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS hc_touch_ins AFTER INSERT ON main.contracts BEGIN INSERT INTO hc_touch (id, had) VALUES (new.id, 0); END;`);
 txn0(() => {
   for (const t of ['history_chain_no_update', 'history_chain_no_delete', 'history_chain_no_replace',
     'integrity_events_no_update', 'integrity_events_no_delete', 'integrity_events_no_replace']) db.exec(`DROP TRIGGER IF EXISTS ${t}`);
@@ -625,27 +642,65 @@ txn0(() => {
 });
 /* row kinds are history lines; 'redaction' a lawful rewrite of one; 'redlog' one line of the rewrite log
    (history_redactions) as HaTi wrote it, and 'redlog-start' where that began; 'event' one line of integrity_events */
-const HC_KINDS = ['row', 'backfill', 'foreign', 'redaction', 'redlog', 'redlog-start', 'event'];
+const HC_KINDS = ['row', 'backfill', 'foreign', 'redaction', 'redlog', 'redlog-start', 'event', 'state', 'state-start'];
 const HC_ROW_KINDS = ['row', 'backfill', 'foreign'];
 /* the fingerprint of one history line: every column, in one fixed order */
 const histContentHash = r => integSha(JSON.stringify([r.id, r.contract_id, r.at, r.kind, r.actor, r.version_before, r.version_after, r.changes, r.columns]));
-const hcEntryHash = (e, keyed) => (keyed ? integMac : integSha)(JSON.stringify([e.seq, e.kind, e.history_id, e.content_hash, e.prev_hash]));
+const hcEntryHash = (e, keyed) => (keyed ? integMac : integSha)(JSON.stringify(e.kind === 'state'
+  ? [e.seq, e.kind, e.history_id, e.content_hash, e.prev_hash, e.ref] : [e.seq, e.kind, e.history_id, e.content_hash, e.prev_hash]));
 const _hc = {};
 const hcSt = (k, sql) => _hc[k] || (_hc[k] = db.prepare(sql));
-function hcAppend(kind, historyId, contentHash) {
+function hcAppend(kind, historyId, contentHash, ref) {
   const last = hcSt('last', 'SELECT seq, row_hash FROM history_chain ORDER BY seq DESC LIMIT 1').get();
-  const e = { seq: last ? last.seq + 1 : 1, kind, history_id: historyId, content_hash: contentHash, prev_hash: last ? last.row_hash : 'GENESIS' };
-  hcSt('ins', 'INSERT INTO history_chain (seq, kind, history_id, content_hash, prev_hash, row_hash, keyed, at) VALUES (?,?,?,?,?,?,?,?)')
-    .run(e.seq, kind, historyId, contentHash, e.prev_hash, hcEntryHash(e, !!INTEGRITY_KEY), INTEGRITY_KEY ? 1 : 0, new Date().toISOString());
+  const e = { seq: last ? last.seq + 1 : 1, kind, history_id: historyId, content_hash: contentHash, prev_hash: last ? last.row_hash : 'GENESIS', ref: ref == null ? null : String(ref) };
+  hcSt('ins', 'INSERT INTO history_chain (seq, kind, history_id, content_hash, prev_hash, row_hash, keyed, at, ref) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(e.seq, kind, historyId, contentHash, e.prev_hash, hcEntryHash(e, !!INTEGRITY_KEY), INTEGRITY_KEY ? 1 : 0, new Date().toISOString(), e.ref);
+}
+/* THE STATE OF ONE STORED CONTRACT: its record (all but the sitting marks HISTORY_NOT_RECORD, never history either) and
+   its list columns; 'GONE' when there is no row */
+const HC_STATE_COLS = ['name', 'counterparty', 'folder', 'status', 'value', 'expiry', 'parent_id', 'contract_no'];
+function hcStateOf(id, row) {
+  if (!row) return 'GONE';
+  let body = row.json;
+  try { const j = JSON.parse(row.json); if (j && typeof j === 'object' && !Array.isArray(j)) { for (const k of HISTORY_NOT_RECORD) delete j[k]; body = JSON.stringify(j); } }
+  catch (_) { hatiQuiet('server:hcStateOf', _); }
+  return integSha(JSON.stringify([String(id), body, HC_STATE_COLS.map(c => row[c] == null ? null : row[c])]));
+}
+const hcStateLast = id => { const r = hcSt('stlast', "SELECT content_hash FROM history_chain WHERE ref=? AND kind='state' ORDER BY seq DESC LIMIT 1").get(String(id)); return r ? r.content_hash : 'GONE'; };
+const hcStateNow = id => hcStateOf(id, hcSt('strow', `SELECT json, ${HC_STATE_COLS.join(', ')} FROM contracts WHERE id=?`).get(String(id)));
+const hcStateOn = () => !!hcSt('ststart', "SELECT 1 FROM history_chain WHERE kind='state-start' LIMIT 1").get();
+/* after a HaTi write (inside its transaction): each contract it touched must have stood as HaTi last left it — unless a
+   history line written outside HaTi (`foreign`, already named) explains it; one that did not is written in the
+   protections' log, kept for ever and shown to admins for PROT_SAY_DAYS days. Then its new state is chained. */
+function hcStateAfterWrite(foreign) {
+  const rows = hcSt('touch', 'SELECT rowid AS r, * FROM temp.hc_touch ORDER BY rowid').all();
+  if (!rows.length) return;
+  hcSt('touchclr', 'DELETE FROM temp.hc_touch').run();
+  if (!hcStateOn()) return;
+  const first = new Map();
+  for (const r of rows) if (!first.has(r.id)) first.set(r.id, r);
+  for (const [id, r] of first) {
+    const last = hcStateLast(id), before = r.had ? hcStateOf(id, r) : 'GONE';
+    if (last !== before && !(foreign && foreign.has(id))) {
+      integrityEvent('record-changed-outside-hati', { contractId: id, found: 'at a write' });
+      console.error(`[HaTi] CONTRACT CHANGED OUTSIDE HaTi: ${id}'s stored record was not as HaTi left it (no history line says why). Admins are shown this.`);
+    }
+    const now = hcStateNow(id);
+    if (now !== last) hcAppend('state', 0, now, id);
+  }
 }
 const hcLastRowId = () => (hcSt('lastrow', "SELECT MAX(history_id) m FROM history_chain WHERE kind IN ('row','backfill','foreign')").get() || {}).m || 0;
 const histMaxId = () => (hcSt('maxh', 'SELECT MAX(id) m FROM contract_history').get() || {}).m || 0;
 /* chain every line after the last one chained: those above `ownAbove` are this write's own, the rest were written by
    someone else since HaTi's last write ('foreign') */
 function hcCatchUp(ownAbove, kindOwn) {
-  const from = hcLastRowId();
-  for (const r of hcSt('after', 'SELECT * FROM contract_history WHERE id > ? ORDER BY id').all(from))
-    hcAppend(r.id > ownAbove ? kindOwn : 'foreign', r.id, histContentHash(r));
+  const from = hcLastRowId(), foreign = new Set();
+  for (const r of hcSt('after', 'SELECT * FROM contract_history WHERE id > ? ORDER BY id').all(from)) {
+    const own = r.id > ownAbove;
+    hcAppend(own ? kindOwn : 'foreign', r.id, histContentHash(r));
+    if (!own || kindOwn !== 'row') foreign.add(String(r.contract_id));
+  }
+  return foreign;
 }
 /* a lawful erasure's rewrites, each chained with the line's new content (called inside the erase's transaction) */
 function hcRedactions(eraseId) {
@@ -672,7 +727,8 @@ function historyChainVerify() {
   const counts = {};
   let prev = 'GENESIS', expect = 1, lastRowHid = 0, sawKeyed = false, unkeyed = 0, lines = 0;
   const latest = new Map(), redlogs = new Map(), events = new Map();
-  let redlogFrom = null, rowEntries = 0;
+  let redlogFrom = null, rowEntries = 0, stateOn = false;
+  const states = new Map();
   for (const e of db.prepare('SELECT * FROM history_chain ORDER BY seq').iterate()) {
     if (e.seq !== expect) say(e.seq > expect ? 'gap' : 'reordered', { seq: e.seq, expected: expect });
     expect = e.seq + 1;
@@ -690,6 +746,8 @@ function historyChainVerify() {
     if (e.kind === 'redlog') { if (redlogs.has(e.history_id)) say('chained-twice', { seq: e.seq, redactionLogId: e.history_id }); redlogs.set(e.history_id, e.content_hash); prev = e.row_hash; continue; }
     if (e.kind === 'event') { if (events.has(e.history_id)) say('chained-twice', { seq: e.seq, eventId: e.history_id }); events.set(e.history_id, e.content_hash); prev = e.row_hash; continue; }
     if (e.kind === 'redlog-start') { redlogFrom = e.history_id; prev = e.row_hash; continue; }
+    if (e.kind === 'state-start') { stateOn = true; prev = e.row_hash; continue; }
+    if (e.kind === 'state') { states.set(String(e.ref), e.content_hash); prev = e.row_hash; continue; }
     if (HC_ROW_KINDS.includes(e.kind)) {
       rowEntries++;
       if (e.history_id <= lastRowHid) say('reordered', { seq: e.seq, historyId: e.history_id });
@@ -709,6 +767,18 @@ function historyChainVerify() {
     else if (want !== histContentHash(r)) say('edited', { historyId: r.id, contractId: r.contract_id });
   }
   for (const hid of latest.keys()) if (!seen.has(hid)) say('deleted', { historyId: hid });
+  /* EVERY STORED CONTRACT AS HaTi LAST LEFT IT: one changed, made or removed with no history line to say so (its history
+     rule switched off while it was done) is named; one whose history line is still waiting to be chained is already
+     named above (not-yet-chained) */
+  if (stateOn) {
+    const waiting = new Set(db.prepare('SELECT DISTINCT contract_id FROM contract_history WHERE id > ?').all(lastRowHid).map(r => String(r.contract_id)));
+    const live = new Set();
+    for (const r of db.prepare(`SELECT id, json, ${HC_STATE_COLS.join(', ')} FROM contracts`).iterate()) {
+      live.add(String(r.id));
+      if (!waiting.has(String(r.id)) && hcStateOf(r.id, r) !== (states.get(String(r.id)) || 'GONE')) say('record-changed-outside-hati', { contractId: String(r.id) });
+    }
+    for (const [id, h] of states) if (h !== 'GONE' && !live.has(id) && !waiting.has(id)) say('record-changed-outside-hati', { contractId: id, gone: true });
+  }
   /* THE REWRITE LOG (D1/D2): every line HaTi wrote is in the chain as written; a line it did not write (a minted permit,
      a forged actor), a line changed or a line gone is named. Lines from before the log was chained (id <= redlogFrom)
      were vouched for once at the upgrade. */
@@ -731,6 +801,9 @@ function historyChainVerify() {
     else if (v.kind === 'restored-unverified' && Date.parse(v.at) >= soon) {
       let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (2)', _); }
       say('restored-unverified', { eventId: v.id, at: v.at, file: d.file || '', why: d.why || '' });
+    } else if (v.kind === 'record-changed-outside-hati' && Date.parse(v.at) >= soon) {
+      let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify (3)', _); }
+      say('record-changed-outside-hati', { eventId: v.id, at: v.at, contractId: d.contractId || '' });
     } else if (v.kind === 'protection-removed' && Date.parse(v.at) >= soon) {
       let d = {}; try { d = JSON.parse(v.detail || '{}'); } catch (_) { hatiQuiet('server:historyChainVerify', _); }
       say('protection-removed', { eventId: v.id, at: v.at, names: d.names || [] });
@@ -790,12 +863,39 @@ let historyIntegrity = null;
   if (!db.prepare("SELECT 1 FROM history_chain WHERE kind='redlog-start' LIMIT 1").get())
     txn0(() => hcAppend('redlog-start', (db.prepare('SELECT MAX(id) m FROM history_redactions').get() || {}).m || 0, integSha('redlog-start')));
   protectionsCheckAtStart();
+  /* from the first start with the key, every seal HaTi makes is keyed (v4/v5): the day is written once, so an older
+     kind of seal on a contract signed after it can only be a re-made one (srvSealRecordOk says it broken) */
+  if (INTEGRITY_KEY && !db.prepare("SELECT 1 FROM integrity_events WHERE kind='seals-keyed' LIMIT 1").get()) txn0(() => integrityEvent('seals-keyed', {}));
   historyIntegrity = historyChainVerify();
   if (!historyIntegrity.ok) {
     const c = Object.entries(historyIntegrity.counts).map(([k, n]) => `${n} ${k}`).join(', ');
     console.error(`[HaTi] HISTORY CHECK FAILED AT START: ${c}. Admins are shown this on Settings and the Board. Nothing was repaired.`);
   }
-  txn0(() => hcCatchUp(histMaxId(), 'row'));
+  txn0(() => {
+    const foreign = hcCatchUp(histMaxId(), 'row');
+    db.prepare('DELETE FROM temp.hc_touch').run();
+    /* the stored records' states: vouched for once where this version starts (like the backfill); after that, at every
+       start, one not as HaTi left it and not explained by a history line written outside HaTi is written in the
+       protections' log (shown to admins for PROT_SAY_DAYS days) before its state moves on */
+    const first = !hcStateOn();
+    if (first) hcAppend('state-start', 0, integSha('state-start'));
+    const live = new Set();
+    for (const r of db.prepare(`SELECT id, json, ${HC_STATE_COLS.join(', ')} FROM contracts`).all()) {
+      live.add(String(r.id));
+      const now = hcStateOf(r.id, r), last = hcStateLast(r.id);
+      if (now === last) continue;
+      if (!first && !foreign.has(String(r.id))) {
+        integrityEvent('record-changed-outside-hati', { contractId: String(r.id), found: 'at the start' });
+        console.error(`[HaTi] CONTRACT CHANGED OUTSIDE HaTi: ${r.id}'s stored record is not as HaTi left it and no history line says why. Admins are shown this.`);
+      }
+      hcAppend('state', 0, now, r.id);
+    }
+    for (const x of db.prepare("SELECT DISTINCT ref FROM history_chain WHERE kind='state'").all()) {
+      if (live.has(String(x.ref)) || hcStateLast(x.ref) === 'GONE') continue;
+      if (!foreign.has(String(x.ref))) integrityEvent('record-changed-outside-hati', { contractId: String(x.ref), found: 'at the start', gone: true });
+      hcAppend('state', 0, 'GONE', x.ref);
+    }
+  });
 }
 /* NOTHING IN HaTi REMOVES A PROTECTION WHILE IT RUNS (D1/D8): from here on, a statement that would drop or change a
    trigger, drop or alter a protected table, or switch the database's own safety rules off is refused — whichever route,
@@ -859,7 +959,7 @@ function histWrite(fn) {
     out = fn();
     /* D9: the lines this write made are chained in the same transaction; any line someone else wrote since HaTi's
        last write is chained as foreign, and reported */
-    hcCatchUp(hiBefore, 'row');
+    hcStateAfterWrite(hcCatchUp(hiBefore, 'row'));
   } catch (e) { err = e; }
   try { if (prev == null) _histActorClear.run(); else _histActorSet.run(prev); }
   catch (e) { srvFailLog('clearing who was writing a contract (the history\'s writer)', e); if (!err) err = e; }
@@ -7450,6 +7550,8 @@ app.get('/api/contracts/:id', auth, (req, res) => {
   /* A KEYED SEAL (v4+, Rule 8 D11) is checked only here, where the key is: its answer travels to every reader (null = the
      key is missing, so it cannot be checked) */
   if (srvSealKeyed(c) && c.hash) out._sealRecordOk = srvSealRecordOk(c);
+  /* an older kind of seal on a contract signed after keyed sealing began is broken for every reader (fresh review) */
+  if (srvSealDowngraded(c)) out._sealRecordOk = false;
   /* The Contract Brief rides along as TRANSPORT (_brief, from its own table —
      WO-2): never part of the record, stripped again on PUT. A reader without
      canViewValues gets it with the money section removed — the same masking
@@ -22938,8 +23040,12 @@ const srvSealPrepReady = c => srvStoredWords(c) ? (srvDrawSealPrep(c) && srvSeal
    other paper, or a copy with no words. */
 /* the record half of Verify seal, off the stored record (sealString's twin; a seal made before the first party's name
    was frozen onto it reads the workspace's name, as the page does) */
+const SEALS_KEYED_SINCE = (() => { try { const r = db.prepare("SELECT at FROM integrity_events WHERE kind='seals-keyed' ORDER BY id LIMIT 1").get(); return r ? Date.parse(r.at) : 0; } catch (_) { hatiQuiet('server:SEALS_KEYED_SINCE', _); return 0; } })();
+/* an older kind of seal on a contract signed after HaTi began sealing with the key: HaTi never made it */
+const srvSealDowngraded = c => !!(c && c.hash && !srvSealKeyed(c) && SEALS_KEYED_SINCE && c.execution && Date.parse(c.execution.at) > SEALS_KEYED_SINCE);
 function srvSealRecordOk(c) {
   if (!c || !c.hash) return false;
+  if (srvSealDowngraded(c)) return false;
   const ex = c.execution || {};
   const k = ex.firstParty ? c : { ...c, execution: { ...ex, firstParty: String(((getSetting('org') || {}).name) || '') } };
   /* a keyed seal cannot be checked without the key: said as null, never as broken nor as whole */
@@ -26254,6 +26360,7 @@ function sealsVerify() {
     if (!c || !c.hash || ['PRE-SEEDED', 'MIGRATED'].includes(c.hash) || !isExecutedRow(c)) continue;
     if (c.execution && c.execution.method === 'paper') continue;     /* a scan's seal is the scan's own fingerprint, checked by reading it */
     out.checked++; if (!srvSealKeyed(c)) out.oldSeals++;
+    if (srvSealDowngraded(c)) { out.problems.push({ kind: 'seal-downgraded', contractId: c.id }); continue; }
     const ok = srvSealRecordOk(c);
     if (ok === false) out.problems.push({ kind: 'seal-broken', contractId: c.id });
     else if (ok === null) out.problems.push({ kind: 'seal-cannot-check', contractId: c.id });

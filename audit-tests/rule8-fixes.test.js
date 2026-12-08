@@ -589,6 +589,9 @@ describe('D9 — the history chain notices every change made around HaTi, and an
         /* a database from before this version: no chain, no protections' log (both new in it) */
         for (const t of d.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND (tbl_name='history_chain' OR tbl_name='integrity_events')").all()) d.exec('DROP TRIGGER ' + t.name);
         d.exec('DROP TABLE history_chain; DROP TABLE integrity_events');
+        /* nor the erase's records and marks (also new in it): an older file never held them */
+        for (const t of d.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND (tbl_name IN ('history_redactions','erase_records','history_permit') OR name='contract_history_redacted')").all()) d.exec('DROP TRIGGER ' + t.name);
+        d.exec('DROP TABLE IF EXISTS erase_records; DROP TABLE IF EXISTS erase_requests; ALTER TABLE history_redactions DROP COLUMN erase_id; ALTER TABLE history_permit DROP COLUMN erase_id');
         before = d.prepare('SELECT id, json, version, seq FROM contracts ORDER BY id').all();
       } finally { d.close(); } }
     const h5 = await H.startHati({ HATI_DATA: dir });
@@ -599,11 +602,15 @@ describe('D9 — the history chain notices every change made around HaTi, and an
         const n = d.prepare('SELECT COUNT(*) n FROM contract_history').get().n;
         assert.equal(d.prepare("SELECT COUNT(*) n FROM history_chain WHERE kind='backfill'").get().n, n, 'every line chained once, as backfill');
       } finally { d.close(); }
-      assert.doesNotMatch(h5.log(), /HISTORY CHECK FAILED AT START/, 'a freshly chained history is clean');
+      assert.doesNotMatch(h5.log(), /HISTORY CHECK FAILED AT START/, 'a freshly chained history is clean: ' + (h5.log().match(/HISTORY CHECK FAILED AT START[^\n]*/) || [''])[0]);
       assert.doesNotMatch(h5.log(), /PROTECTION MISSING AT START/, 'an older database raises no false alarm: nothing was put in by HaTi before');
       { const d2 = new sqlite.DatabaseSync(f); try { assert.ok(d2.prepare("SELECT 1 FROM integrity_events WHERE kind='installed'").get(), 'the protections are written down from now on'); } finally { d2.close(); } }
+      { const d3 = new sqlite.DatabaseSync(f); try { assert.ok(d3.prepare("SELECT 1 FROM history_chain WHERE kind='state-start'").get(), 'each record\'s state is chained from now on');
+        assert.equal(d3.prepare("SELECT COUNT(*) n FROM history_chain WHERE kind='state'").get().n, before.length, 'one state per contract, vouched for once');
+        assert.equal(d3.prepare("SELECT COUNT(*) n FROM integrity_events WHERE kind='record-changed-outside-hati'").get().n, 0, 'no false alarm'); } finally { d3.close(); } }
     } finally { await h5.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
+
 });
 
 /* D11 · D12 — THE KEYED SEAL: a contract signed and sealed by the server itself (both sides, through the real routes) gets
@@ -620,7 +627,7 @@ describe('D11/D12 — the keyed seal binds the title, the end date, our entity a
   const signBoth = async id => {
     await S.make(W, id, [S.ours(W, { order: 1 }), S.grace({ order: 2 })], { expiry: '2030-06-30' });
     assert.equal((await S.signOurs(W, id)).status, 200);
-    await S.theySign(h, W, id);
+    signBoth.token = await S.theySign(h, W, id);
     /* the signed copies go out after the seal and write the record once more: wait for that write (bounded), so a
        tamper below is not overwritten by it */
     let c = rec(id);
@@ -670,6 +677,9 @@ describe('D11/D12 — the keyed seal binds the title, the end date, our entity a
     const r = await W.admin.json('/api/history/verify');
     const k7 = r.problems.filter(p => p.contractId === 'MK-K7').map(p => p.kind);
     assert.ok(k7.some(k => k === 'not-yet-chained' || k === 'written-outside-hati'), 'the downgrade is a write outside HaTi, and named: ' + JSON.stringify(r.problems));
+    /* fresh review: and an older kind of seal on a contract signed after keyed sealing began is never "intact" */
+    assert.ok(k7.includes('seal-downgraded'), JSON.stringify(k7));
+    for (const who of [W.admin, W.novalues]) assert.equal((await who.json('/api/contracts/MK-K7'))._sealRecordOk, false, 'broken, for every reader');
     assert.ok(c.hash);
   });
 
@@ -744,6 +754,57 @@ describe('D1/D2/D8 — the history\'s protections', () => {
       assert.equal((await W.admin.json('/api/bootstrap')).integrity.history.ok, false, 'the admin is warned');
       assert.equal((await W.viewer.json('/api/bootstrap')).integrity, undefined, 'a Viewer is not');
     } finally { await h.stop(); }
+  });
+  /* FRESH REVIEW (8 Dec 2026): with the file, a contract's history rule switched off, the record changed, and the rule put
+     back EXACTLY as it was — no history line, no protection missing — went unnoticed. Each stored record's state is now
+     chained (keyed); one not as HaTi left it is named at the next check, written in the protections' log at the next
+     write or start (shown 30 days), and an older kind of seal on a contract signed after keyed sealing began is broken. */
+  test('a contract changed in the file with its history rule off and put back exactly is named — at the check, at the next write, after a restart; removed too', async () => {
+    const fs2 = require('node:fs'), os = require('node:os');
+    const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });
+    let dir = null, h2 = null;
+    const f = path.join(h.dataDir, 'hati.db');
+    const db = fn => { const d = new sqlite.DatabaseSync(f); try { d.exec('PRAGMA busy_timeout = 5000'); return fn(d); } finally { d.close(); } };
+    const put = c => W.admin.json('/api/contracts/' + c.id, { method: 'PUT', body: { contract: c, baseVersion: 0 } });
+    const quiet = (id, sql) => db(d => {   /* the history rule off, the change, the rule put back as it was */
+      const trig = id.endsWith('DEL') ? 'contract_history_on_delete' : 'contract_history_on_update';
+      const was = d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(trig).sql;
+      const n0 = d.prepare('SELECT COUNT(*) n FROM contract_history').get().n;
+      d.exec('DROP TRIGGER ' + trig); d.prepare(sql).run(id); d.exec(was);
+      assert.equal(d.prepare('SELECT COUNT(*) n FROM contract_history').get().n, n0, 'no history line written');
+      assert.equal(d.prepare("SELECT sql FROM sqlite_master WHERE name=?").get(trig).sql, was, 'the rule is back exactly');
+    });
+    try {
+      for (const id of ['MK-ST1', 'MK-ST2', 'MK-STDEL', 'MK-STOK']) await put(H.fixtureContract(id, 'State ' + id, 'St Co', H.FOLDER_A, 500000, 'Under Review'));
+      assert.equal((await W.admin.json('/api/history/verify')).ok, true, 'clean before');
+      quiet('MK-ST1', "UPDATE contracts SET value=1, json=json_set(json, '$.value', 1) WHERE id=?");
+      quiet('MK-STDEL', 'DELETE FROM contracts WHERE id=?');
+      let r = await W.admin.json('/api/history/verify');
+      const named = r.problems.filter(p => p.kind === 'record-changed-outside-hati').map(p => p.contractId).sort();
+      assert.deepEqual(named, ['MK-ST1', 'MK-STDEL'], JSON.stringify(r.problems));
+      assert.ok(!r.problems.some(p => p.kind === 'protection-missing-now'), 'nothing else to see: the rule is back');
+      assert.equal((await W.admin.json('/api/bootstrap')).integrity.history.ok, false, 'the admin is warned');
+      /* HaTi writes to it next: the change is written in the protections' log, never blessed */
+      const full = await W.admin.json('/api/contracts/MK-ST1'); const v = full._v; delete full._v;
+      assert.equal((await W.admin.raw('/api/contracts/MK-ST1', { method: 'PUT', body: { contract: { ...full, lastAction: 'a later save' }, baseVersion: v } })).status, 200);
+      assert.match(h.log(), /CONTRACT CHANGED OUTSIDE HaTi: MK-ST1/);
+      r = await W.admin.json('/api/history/verify');
+      assert.ok(r.problems.some(p => p.kind === 'record-changed-outside-hati' && p.contractId === 'MK-ST1' && p.eventId), 'still shown, from the log: ' + JSON.stringify(r.problems));
+      db(d => assert.throws(() => d.prepare("DELETE FROM integrity_events WHERE kind='record-changed-outside-hati'").run(), /add-only/));
+      /* changed while HaTi is stopped: said at the start */
+      quiet('MK-ST2', "UPDATE contracts SET json=json_set(json, '$.name', 'Renamed In The File'), name='Renamed In The File' WHERE id=?");
+      dir = fs2.mkdtempSync(path.join(os.tmpdir(), 'hati-st-'));
+      db(d => d.exec(`VACUUM INTO '${path.join(dir, 'hati.db')}'`));
+      h2 = await H.startHati({ HATI_DATA: dir });
+      assert.match(h2.log(), /CONTRACT CHANGED OUTSIDE HaTi: MK-ST2/);
+      const a = h2.client('a2');
+      await a.json('/api/login', { method: 'POST', body: { email: 'admin@example.co.ke', password: 'adminpassword1' } });
+      r = await a.json('/api/history/verify');
+      const after = new Set(r.problems.filter(p => p.kind === 'record-changed-outside-hati').map(p => p.contractId));
+      assert.ok(after.has('MK-ST2') && after.has('MK-ST1') && after.has('MK-STDEL'), JSON.stringify([...after]));
+      assert.ok(!after.has('MK-STOK'), 'an untouched contract is not named');
+      for (const c of [h2.client('anon')]) assert.equal((await c.raw('/api/history/verify')).status, 401);
+    } finally { if (h2) await h2.stop(); await h.stop(); if (dir) fs2.rmSync(dir, { recursive: true, force: true }); }
   });
   test('a fresh start raises no alarm and its history is clean', async () => {
     const h = await H.startHati(); const W = await H.seedWorkspace(h, { approvalRules: [] });

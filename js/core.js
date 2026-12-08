@@ -5069,7 +5069,8 @@ async function verifySeal(c){
     catch(_){ globalThis.hatiQuiet?.('core:verifySeal (keyed)', _); }
   }
   if(keyed && typeof c._sealRecordOk!=='boolean'){ toast(i18t('co_seal_nokey'),'err'); return; }
-  const recOk=((c._valuesHidden||keyed) && typeof c._sealRecordOk==='boolean') ? c._sealRecordOk : (await sha256(sealString(c)))===c.hash;
+  /* the server's "broken" wins whatever the version (an older seal re-made after keyed sealing began, Rule 8 fresh review) */
+  const recOk=c._sealRecordOk===false ? false : ((c._valuesHidden||keyed) && typeof c._sealRecordOk==='boolean') ? c._sealRecordOk : (await sha256(sealString(c)))===c.hash;
   if(!recOk){ toast(i18t('co_seal_mismatch_record'),'err'); return; }
   /* The seal can be perfectly valid and the workspace still be showing
      different wording, because the seal is computed over the frozen copy and
