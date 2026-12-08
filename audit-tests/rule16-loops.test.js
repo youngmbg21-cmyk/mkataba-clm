@@ -213,6 +213,28 @@ describe('Rule 16 — loops over data the server is given', () => {
     assert.equal(off, false, '0 turns it off');
   });
 
+  test('HOLDS: a job that asked the watchdog for time (the backup) is not ended; the backup asks for it', async () => {
+    const { spawn } = require('node:child_process');
+    const run = (code, ms) => new Promise(resolve => { const c = spawn(process.execPath, ['-e', code], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; c.stderr.on('data', d => { err += d; });
+      const t = setTimeout(() => { c.kill('SIGTERM'); }, ms); c.on('exit', (code2, sig) => { clearTimeout(t); resolve({ code2, sig, err }); }); });
+    const w = "const W = require('./server/watchdog.js'); W.startWatchdog({ seconds: 2, beatMs: 200, everyMs: 300 });";
+    const graced = await run(w + "setTimeout(() => { W.watchdogGrace(60000); const e = Date.now() + 5000; while (Date.now() < e) {} setInterval(() => {}, 100); }, 500);", 9000);
+    assert.equal(graced.sig, 'SIGTERM', 'a job that asked for time was left alone: ' + JSON.stringify(graced));
+    assert.match(SERVER, /watchdogGrace\(/, 'backupNow asks for time before VACUUM INTO');
+  });
+
+  test('FIXED (was GAP): the file sniffer and the template-from-contract span swap no longer search again and again', () => {
+    assert.match(SERVER, /function fileTagHas\(/);
+    assert.match(SERVER, /srvSpanSwap\(html,/);
+    const m = SERVER.match(/function fileTagHas[\s\S]*?\n\}/);
+    assert.ok(m, 'fileTagHas found');
+    const fileTagHas = new Function(m[0] + '; return fileTagHas;')();
+    const big = '<img '.repeat(100000), t0 = Date.now();
+    assert.equal(fileTagHas(big, /<img\s/gi, /\son[a-z]+\s*=/i), false);
+    assert.equal(fileTagHas('<img src=x onerror=alert(1)>', /<img\s/gi, /\son[a-z]+\s*=/i), true);
+    assert.ok(Date.now() - t0 < 600, 'fast on 100k repeats: ' + (Date.now() - t0) + ' ms');
+  });
+
   /* ---- 11  the small ones, pinned in the code they live in ---- */
   test('FIXED (was GAP): the small ones — working-day walk, monthly-report note, uncaught errors, one start of the watchdog', () => {
     assert.match(bodyOfFn(SERVER, 'function adviceAddBusinessDays('), /Math\.min\(Number\(days\) \|\| 0, 2600\)/);

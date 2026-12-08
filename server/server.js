@@ -963,6 +963,20 @@ function srvDropTagBlocks(s, name, selfClosing) {
   }
   return out + s.slice(i);
 }
+/* `html.replace(/<span\b([^>]*)>([^<]*)<\/span>/g, fn)` read once (Rule 16: the regex began again at every "<span" and read to the end
+   each time): a span whose text holds no "<" and which closes at once. An opening that cannot be such a span is passed, and so is
+   everything up to its ">" (a later opening in that stretch would fail the same way). */
+function srvSpanSwap(html, fn) {
+  const s = String(html); const re = /<span\b/g; let out = '', i = 0, m;
+  while ((m = re.exec(s)) !== null) {
+    const g = s.indexOf('>', m.index + 5); if (g < 0) break;
+    const c = s.indexOf('<', g + 1);
+    if (c >= 0 && s.startsWith('</span>', c)) {
+      out += s.slice(i, m.index) + fn(s.slice(m.index, c + 7), s.slice(m.index + 5, g), s.slice(g + 1, c)); i = c + 7; re.lastIndex = i;
+    } else re.lastIndex = g + 1;
+  }
+  return out + s.slice(i);
+}
 const richBodyToSearchText = html => srvStripTags(String(html || '')
   .replace(/<\/(p|h[1-4]|li|tr|div|blockquote|pre)>/gi, ' \n')
   .replace(/<br\s*\/?>/gi, ' \n'))
@@ -6222,6 +6236,7 @@ async function backupNow({ reason = 'schedule', by = null } = {}) {
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
     const full = path.join(BACKUP_DIR, file), part = full + '.part';
     try { fs.unlinkSync(part); } catch (_) { hatiQuiet('server:backupNow (1)', _);}
+    try { require('./watchdog.js').watchdogGrace(15 * 60 * 1000); } catch (_) { hatiQuiet('server:backupNow grace', _); }
     db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
     fs.renameSync(part, full);
     const bytes = fs.statSync(full).size;
@@ -25562,7 +25577,21 @@ function fileZipPart(bytes, wanted) {
   return null;
 }
 const FILE_ACTIVE_SVG = /<script[\s>/]|\son[a-z]+\s*=|javascript:|<foreignObject[\s>/]|<iframe[\s>/]|<embed[\s>/]|<object[\s>/]|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)[;,]))|<!ENTITY/i;
-const FILE_HTML = /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]|<iframe[\s>]|<object[\s>]|<embed[\s>]|<meta\s[^>]*http-equiv|<form[\s>]|<img\s[^>]*\son[a-z]+\s*=|javascript:\s*[a-z(]/i;
+/* RULE 16: the two alternatives that looked INSIDE a tag (`<meta\s[^>]*http-equiv`, `<img\s[^>]*\son[a-z]+\s*=`) began again at every
+   "<meta " or "<img " and read to the end each time (100 KB of "<img " took 3.3 s). They are asked by fileTagHas below: each opening
+   found once, its own tag looked at to its first ">" only. The rest are literal and read once. */
+const FILE_HTML_LIT = /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]|<iframe[\s>]|<object[\s>]|<embed[\s>]|<form[\s>]|javascript:\s*[a-z(]/i;
+function fileTagHas(t, openRe, innerRe) {
+  openRe.lastIndex = 0; let m;
+  while ((m = openRe.exec(t)) !== null) {
+    const g = t.indexOf('>', m.index + m[0].length);
+    if (innerRe.test(t.slice(m.index + m[0].length, g < 0 ? t.length : g))) return true;
+    if (g < 0) return false;
+    openRe.lastIndex = g + 1;
+  }
+  return false;
+}
+const FILE_HTML = { test: t => FILE_HTML_LIT.test(t) || fileTagHas(t, /<meta\s/gi, /http-equiv/i) || fileTagHas(t, /<img\s/gi, /\son[a-z]+\s*=/i) };
 /* WHAT THE BYTES ARE: { kind, why? } — `why` names what made a file dangerous */
 function fileSniff(bytes) {
   if (!bytes || !bytes.length) return { kind: 'unknown', why: 'empty' };
@@ -31091,7 +31120,10 @@ async function runAutoRenewals(nowMs) {
   const allById = new Map(all.map(r => [r.id, r]));
   let renewed = 0;
   for (const row of rows) {
-    const c = parsed.get(row.id); if (!c || c.archived) continue;
+    /* RULE 16: the book was read in slices with the line handed back between them, so a person may have saved this contract since;
+       it is read again HERE, just before anything is decided or written, and never written back from the older copy */
+    let c = null; try { const fr = db.prepare('SELECT json FROM contracts WHERE id=?').get(row.id); c = fr ? JSON.parse(fr.json) : null; } catch (e) { hatiQuiet('server:runAutoRenewals (fresh)', e); }
+    if (!c || c.archived) continue;
     const m = c.metadata || {};
     if (!srvRenewsItself({ metadata: m })) continue;   // the browser's contractRenewsItself, one reading
     /* a renewal whose email the provider refused is told again on this run (FE19-2) */
@@ -36625,7 +36657,7 @@ app.post('/api/contracts/:id/save-as-template', auth, paperMaker, passwordCurren
     const tf = (c.templateForm && Array.isArray(c.templateForm.fields)) ? c.templateForm.fields : [];
     const tfBy = new Map(tf.filter(f => f && TPL_KEY_RE.test(String(f.fieldKey || ''))).map(f => [f.fieldKey, f]));
     const used = new Set();
-    html = html.replace(/<span\b([^>]*)>([^<]*)<\/span>/g, (m, attrs, inner) => {
+    html = srvSpanSwap(html, (m, attrs, inner) => {
       const cls = /\bclass="(hati-field(?:-done)?)"/.exec(attrs);
       const key = /\bdata-field-key="([a-z][a-z0-9_]{0,63})"/.exec(attrs);
       if (!cls || !key || !tfBy.has(key[1])) return m;
