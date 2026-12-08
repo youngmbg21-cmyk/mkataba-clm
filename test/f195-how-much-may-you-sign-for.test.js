@@ -403,6 +403,8 @@ describe('f195 — the server asks whether money passes at all', () => {
     const full = await W.admin.json('/api/contracts/' + id);
     const baseVersion = full._v; delete full._v;
     full.valueType = valueType;
+    /* RE-POINTED 8 Dec 2026 (owner's contract-value ruling, #1230): "no payment involved" and an amount cannot both be saved, so the page clears the amount and so does this */
+    if (valueType === 'none') full.value = 0;
     const r = await W.admin.raw('/api/contracts/' + id, { method: 'PUT', body: { contract: full, baseVersion } });
     assert.equal(r.status, 200, 'the admin could record what kind of contract this is');
   };

@@ -319,7 +319,8 @@ describe('f253 (4) — "nobody owns this", and it is the server’s own reading'
     const fn = SRV.match(/function obligationRecipient\(assignee(?:, folder)?\)[\s\S]*?\n\}/)[0];
     assert.match(fn, /LOWER\(email\)=\?/, 'email first');
     assert.match(fn, /LOWER\(name\)=\?/, 'then name');
-    assert.match(fn, /\/\.\+@\.\+\\\.\.\+\/\.test/, 'and only where there is an address');
+    /* RE-POINTED 8 Dec 2026 (Rule 16): the "something @ something . something" test is now one shared one-pass check, EMAIL_LIKE, same meaning */
+    assert.match(fn, /EMAIL_LIKE\.test/, 'and only where there is an address');
   });
 });
 
