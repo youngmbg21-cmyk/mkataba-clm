@@ -32,4 +32,11 @@ describe('value: blank, no payment, or an amount — never two at once', () => {
     assert.equal(r.status, 400, 'tick + amount refused: ' + r.text.slice(0, 120));
     assert.equal(r.json.kind, 'value_none_conflict', 'for this reason, not another');
   });
+  test('unticking (back to a money type, no amount yet) is saved — the amount is then owed again, not guessed', async () => {
+    const c = rec('MK-V6', { valueType: 'none', value: 0 });
+    assert.equal((await put(c)).status, 200);
+    const got = await W.admin.json('/api/contracts/MK-V6');
+    const back = Object.assign({}, got.contract || got, { valueType: 'estimated', value: 0 });
+    assert.equal((await put(back, got.version != null ? got.version : 1)).status, 200);
+  });
 });

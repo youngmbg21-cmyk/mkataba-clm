@@ -6308,7 +6308,7 @@ function ktTermsRowsHtml(c,opts={}){
          <span style="font-size:var(--t-label);color:var(--color-neutral-500);flex:none">${jxCurrency()}</span>
          <input data-kt="value" type="text" inputmode="numeric" value="${isMonetary(c)&&c.value?Number(c.value).toLocaleString(jxLocale()):''}" placeholder="0" ${isMonetary(c)?'':'disabled'} style="${KIN};font-family:var(--font-mono)"/>
          <label style="display:flex;align-items:center;gap:5px;font-size:var(--t-label);color:var(--color-neutral-600);flex:none;white-space:nowrap">
-           <input data-kt="nonmonetary" type="checkbox" ${!isMonetary(c)?'checked':''} style="width:14px;height:14px;accent-color:var(--color-accent)"/>none</label></span>`, edK('value'))],
+           <input data-kt="nonmonetary" type="checkbox" ${!isMonetary(c)?'checked':''} style="width:14px;height:14px;accent-color:var(--color-accent)"/>${esc(i18t('og_no_money'))}</label></span>`, edK('value'))],
     ['effDate', ktRowHtml('effDate','Effective', paperTermFrozenRead(c,'effDate',day(c.fields&&c.fields.effDate)),
       `<input data-kt="effDate" type="date" value="${(c.fields&&c.fields.effDate)||''}" style="${KIN}"/>`, edK('effDate'), 'calendar')],
     ['expiry', ktRowHtml('expiry','Expiry', paperTermFrozenRead(c,'expiry',day(c.expiry)),
@@ -7436,7 +7436,7 @@ function ktFieldCell(c,k,edit,marks){
         `<span class="ov-val-edit" style="display:flex;align-items:center;gap:8px">
            <input data-kt="value" type="text" inputmode="numeric" value="${isMonetary(c)&&c.value?Number(c.value).toLocaleString(jxLocale()):''}" placeholder="0" ${isMonetary(c)?'':'disabled'} style="${OV_IN};font-family:var(--font-mono)"/>
            <label style="display:flex;align-items:center;gap:5px;font-size:var(--t-label);color:var(--color-neutral-600)">
-             <input data-kt="nonmonetary" type="checkbox" ${!isMonetary(c)?'checked':''} style="width:13px;height:13px;accent-color:var(--color-accent)"/><span style="white-space:nowrap">${esc(i18t('ct_non_monetary'))}</span></label>
+             <input data-kt="nonmonetary" type="checkbox" ${!isMonetary(c)?'checked':''} style="width:13px;height:13px;accent-color:var(--color-accent)"/><span style="white-space:nowrap">${esc(i18t('og_no_money'))}</span></label>
          </span>`];
     }
     case 'effDate': return [i18t('ov_f_effective'), edit
@@ -17245,7 +17245,7 @@ function wireKeyTerms(c){
         c.valueType=inp.checked?'none':(c.valueType==='none'?'estimated':c.valueType||'estimated');
         if(inp.checked) c.value=0;   /* no payment and an amount cannot both be said: the server refuses the pair */
         const v=document.querySelector('[data-kt="value"]');
-        if(v){ v.disabled=inp.checked; v.style.opacity=inp.checked?'.45':''; }
+        if(v){ v.disabled=inp.checked; v.style.opacity=inp.checked?'.45':''; if(inp.checked) v.value=''; }
       }
       else if(key==='effDate'){ c.fields=c.fields||{}; c.fields.effDate=inp.value; }
       else if(key==='expiry') c.expiry=inp.value;
